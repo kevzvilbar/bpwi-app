@@ -79,12 +79,17 @@ export default function AccomplishmentReports(p: Props) {
   const opById = useMemo(() => new Map(p.operators.map((o) => [o.id, o])), [p.operators]);
   const headById = useMemo(() => new Map(p.heads.map((h) => [h.id, h])), [p.heads]);
 
+  const canSubmitRealReport = p.userRole === 'admin' || p.userRole === 'operator';
+  const sampleOnlyReport = !canSubmitRealReport && Boolean(p.canLogSample);
+  const canSubmitReport = canSubmitRealReport || sampleOnlyReport;
+  const canReviewRole = p.userRole === 'admin' || p.userRole === 'manager';
+
   const myOp = p.operatorId ? opById.get(p.operatorId) : undefined;
   const defaultHeadId = myOp?.department_head_id ?? p.heads[0]?.id ?? '';
 
   const [reports, setReports] = useState<AccomplishmentReportRow[]>(p.initialReports);
   const [reportDate, setReportDate] = useState<string>(p.today);
-  const [tab, setTab] = useState<'my' | 'inbox'>(p.canVerify ? 'inbox' : 'my');
+  const [tab, setTab] = useState<'my' | 'inbox'>(p.canVerify || !canSubmitReport ? 'inbox' : 'my');
   const [inboxFilter, setInboxFilter] = useState<'pending' | 'checked' | 'all'>('pending');
   const [inboxScope, setInboxScope] = useState<'mine' | 'org'>(p.userRole === 'manager' ? 'mine' : 'org');
 
@@ -137,7 +142,9 @@ export default function AccomplishmentReports(p: Props) {
   useEffect(() => {
     if (window.innerWidth <= 640) setShowPreview(false);
   }, []);
-  const [isSample, setIsSample] = useState<boolean>(Boolean(existingForDate?.is_sample));
+  const [isSample, setIsSample] = useState<boolean>(
+    sampleOnlyReport ? true : Boolean(existingForDate?.is_sample),
+  );
   const [busy, setBusy] = useState<boolean>(false);
   const [msg, setMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(
     p.error ? { kind: 'err', text: p.error } : null,
@@ -205,7 +212,7 @@ export default function AccomplishmentReports(p: Props) {
       }
     } else {
       setEditingId(null);
-      setIsSample(false);
+      setIsSample(sampleOnlyReport);
       const dayActs = p.initialActivities.filter((a) => !a.is_sample && a.activity_date === nextDate);
       const base = dayActs.length
         ? dayActs.map((a) => activityToAccomplishmentEntry(a, a.area_code_id ? areaById.get(a.area_code_id)?.code : undefined))
@@ -294,7 +301,7 @@ export default function AccomplishmentReports(p: Props) {
       status: targetStatus,
       entries: cleanEntries,
       summary_notes: summaryNotes.trim() || null,
-      is_sample: p.canLogSample ? isSample : false,
+      is_sample: sampleOnlyReport ? true : (p.canLogSample ? isSample : false),
       ...(targetStatus === 'submitted' ? { submitted_at: new Date().toISOString() } : {}),
     };
 
@@ -459,7 +466,7 @@ export default function AccomplishmentReports(p: Props) {
           </span>
         </div>
 
-        {p.canVerify && (
+        {p.canVerify && canSubmitReport && (
           <SegmentedTabs
             ariaLabel="Accomplishment report view"
             size="sm"
@@ -468,7 +475,7 @@ export default function AccomplishmentReports(p: Props) {
             onChange={setTab}
             items={[
               { id: 'inbox', label: `Head Inbox${pendingCount > 0 ? ` (${pendingCount})` : ''}` },
-              { id: 'my', label: 'My Shift Report' },
+              { id: 'my', label: sampleOnlyReport ? 'My Sample Report' : 'My Shift Report' },
             ]}
           />
         )}
@@ -587,32 +594,38 @@ export default function AccomplishmentReports(p: Props) {
 
           {selectedInboxReport && (
             <>
-              <div className="no-print card" style={{ padding: 12, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-                <input
-                  className="input"
-                  style={{ flex: 1, minWidth: 220 }}
-                  placeholder="Head remarks / review note (optional)..."
-                  value={headRemarksInput}
-                  onChange={(e) => setHeadRemarksInput(e.target.value)}
-                />
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  disabled={busy || selectedInboxReport.status === 'checked'}
-                  onClick={() => reviewReport(selectedInboxReport, 'checked')}
-                >
-                  {selectedInboxReport.status === 'checked' ? '✓ Checked' : 'Check & Approve'}
-                </button>
-                <button
-                  type="button"
-                  className="btn"
-                  style={{ color: 'var(--danger)' }}
-                  disabled={busy}
-                  onClick={() => reviewReport(selectedInboxReport, 'returned')}
-                >
-                  Return for Revision
-                </button>
-              </div>
+              {canReviewRole ? (
+                <div className="no-print card" style={{ padding: 12, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <input
+                    className="input"
+                    style={{ flex: 1, minWidth: 220 }}
+                    placeholder="Head remarks / review note (optional)..."
+                    value={headRemarksInput}
+                    onChange={(e) => setHeadRemarksInput(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    disabled={busy || selectedInboxReport.status === 'checked'}
+                    onClick={() => reviewReport(selectedInboxReport, 'checked')}
+                  >
+                    {selectedInboxReport.status === 'checked' ? '✓ Checked' : 'Check & Approve'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn"
+                    style={{ color: 'var(--danger)' }}
+                    disabled={busy}
+                    onClick={() => reviewReport(selectedInboxReport, 'returned')}
+                  >
+                    Return for Revision
+                  </button>
+                </div>
+              ) : (
+                <div className="no-print card" style={{ padding: '10px 14px', fontSize: 12.5, color: 'var(--text-secondary)' }}>
+                  Read-only view — only admins and department heads can check or return accomplishment reports.
+                </div>
+              )}
 
               <AccomplishmentFormSheet
                 reportDate={selectedInboxReport.report_date}
@@ -632,7 +645,7 @@ export default function AccomplishmentReports(p: Props) {
       )}
 
       {/* MY SHIFT REPORT TAB */}
-      {tab === 'my' && (
+      {tab === 'my' && canSubmitReport && (
         <div style={{ display: 'grid', gap: 12 }}>
           <div className="no-print card mobile-toolbar-compact" style={{ padding: 14, display: 'grid', gap: 12 }}>
             {activeReportForMy?.status === 'returned' && activeReportForMy.head_remarks && (
@@ -707,7 +720,12 @@ export default function AccomplishmentReports(p: Props) {
               </label>
             </div>
 
-            {p.canLogSample && (
+            {sampleOnlyReport ? (
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', padding: '7px 10px', borderRadius: 6, background: 'var(--warn-bg)', color: 'var(--warn-fg)', border: '1px solid var(--warn-border)', fontSize: 12, fontWeight: 600 }}>
+                <span>Sample mode only — department head reports auto-delete in 24h (real accomplishment reports are submitted by operators or admins).</span>
+                {activeReportForMy?.is_sample && <SampleBadge expiresAt={activeReportForMy.sample_expires_at} />}
+              </div>
+            ) : p.canLogSample && (
               <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', padding: '7px 10px', borderRadius: 6, background: 'var(--warn-bg)', color: 'var(--warn-fg)', border: '1px solid var(--warn-border)', fontSize: 12, fontWeight: 600, cursor: editingId || isLocked ? 'default' : 'pointer' }}>
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
                   <input

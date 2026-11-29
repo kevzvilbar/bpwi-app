@@ -97,9 +97,9 @@ export default function ActivitiesMonitor(p: {
   const [purging, setPurging] = useState(false);
   const [bannerMsg, setBannerMsg] = useState('');
 
-  const canManageJo = p.isAdmin || p.role === 'scheduler' || p.role === 'manager';
+  const canManageJo = Boolean(p.isAdmin || p.canLogSampleActivity);
   const [joFilter, setJoFilter] = useState<'open' | 'completed' | 'all'>('open');
-  const canLogHandover = p.canLogActivity || p.canVerifyActivity;
+  const canLogHandover = Boolean(p.canLogActivity || p.canLogSampleActivity);
 
   useEffect(() => setActivities(p.activities), [p.activities]);
   useEffect(() => setJobOrders(p.jobOrders), [p.jobOrders]);
@@ -541,7 +541,7 @@ export default function ActivitiesMonitor(p: {
 
       {tab === 'job-orders' && (
         <JobOrdersTab
-          orgId={p.orgId} userId={p.userId} canManageJo={canManageJo} canLogActivity={p.canLogActivity} canLogSample={p.canLogSampleActivity} role={p.role}
+          orgId={p.orgId} userId={p.userId} canManageJo={canManageJo} canManageRealJo={p.isAdmin} canLogActivity={p.canLogActivity} canLogSample={p.canLogSampleActivity} role={p.role}
           joFilter={joFilter} onChangeJoFilter={setJoFilter} filteredJobOrders={filteredJobOrders} operators={p.operators} stationAreas={stationAreas} opBy={opBy} areaBy={areaBy}
           onJobOrderCreated={(jo) => setJobOrders((prev) => [jo, ...prev])}
           onJobOrderUpdated={(jo) => setJobOrders((prev) => prev.map((x) => (x.id === jo.id ? jo : x)))}
@@ -552,7 +552,7 @@ export default function ActivitiesMonitor(p: {
 
       {tab === 'handovers' && (
         <ShiftHandoversTab
-          orgId={p.orgId} userId={p.userId} operatorId={p.operatorId} date={p.date} canLogHandover={canLogHandover} canLogSample={p.canLogSampleActivity}
+          orgId={p.orgId} userId={p.userId} operatorId={p.operatorId} date={p.date} canLogHandover={canLogHandover} canLogRealHandover={p.canLogActivity} canLogSample={p.canLogSampleActivity}
           dateActivities={dateActivities} idleOnDutyCount={idleOnDutyCount} openHighJos={openHighJos} overduePms={overduePms}
           handovers={handovers} operators={p.operators} stationAreas={stationAreas} opBy={opBy} areaBy={areaBy}
           onHandoverCreated={(ho) => setHandovers((prev) => [ho, ...prev])} onBannerMsg={setBannerMsg}

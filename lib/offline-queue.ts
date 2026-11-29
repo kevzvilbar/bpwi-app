@@ -15,6 +15,7 @@ import {
   type PhotoUploader,
 } from './offline-sync-core';
 import {
+  countActivityDrafts,
   deleteOfflinePhotoBlobs,
   DRAFT_STORE_NAME,
   extractBlobIdsFromPhotoUrls,
@@ -35,8 +36,11 @@ import {
   type StoredPhotoBlobRecord,
 } from './offline-storage';
 
+export { describeSignOutOfflineWarning } from './offline-sync-core';
+
 export {
   buildActivityDraftKey,
+  countActivityDrafts,
   deleteActivityDraft,
   deleteOfflinePhotoBlobs,
   FIELD_LAST_USER_KEY,
@@ -522,6 +526,12 @@ async function runMutationFlush(
   return { synced, failed: errors.length, errors };
 }
 
+export interface OfflineWorkSummary {
+  queued: number;
+  drafts: number;
+  total: number;
+}
+
 /**
  * Counts all queued offline activities, reports, and field mutations belonging to the specified user
  * (or across the device when ownerUserId is omitted).
@@ -533,6 +543,17 @@ export async function countOfflineItems(ownerUserId?: string | null): Promise<nu
     getOfflineMutations(ownerUserId),
   ]);
   return acts.length + reps.length + muts.length;
+}
+
+/**
+ * Summarizes both queued offline items and saved form drafts (with photo blobs) for sign-out warnings.
+ */
+export async function getOfflineWorkSummary(ownerUserId?: string | null): Promise<OfflineWorkSummary> {
+  const [queued, drafts] = await Promise.all([
+    countOfflineItems(ownerUserId),
+    countActivityDrafts(ownerUserId),
+  ]);
+  return { queued, drafts, total: queued + drafts };
 }
 
 /**

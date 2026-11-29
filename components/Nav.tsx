@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import NotificationBell from '@/components/NotificationBell';
-import { clearOfflineQueues, countOfflineItems } from '@/lib/offline-queue';
+import { clearOfflineQueues, describeSignOutOfflineWarning, getOfflineWorkSummary, type OfflineWorkSummary } from '@/lib/offline-queue';
 import { getScheduleNavHref } from '@/lib/home-route';
 import { getDocumentTitle } from '@/lib/nav-title';
 import { OPEN_INSTALL_EVENT } from '@/lib/pwa-install';
@@ -125,7 +125,7 @@ export default function Nav(p: {
   const [editingTitle, setEditingTitle] = useState(false);
   const [savingTitle, setSavingTitle] = useState(false);
   const [titleErr, setTitleErr] = useState('');
-  const [signOutConfirmCount, setSignOutConfirmCount] = useState<number | null>(null);
+  const [signOutConfirmSummary, setSignOutConfirmSummary] = useState<OfflineWorkSummary | null>(null);
   const [signingOut, setSigningOut] = useState(false);
   const [isStandalone, setIsStandalone] = useState(true);
   const menuBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -235,10 +235,10 @@ export default function Nav(p: {
   }
 
   async function handleSignOutClick() {
-    const queued = await countOfflineItems(p.userId);
-    if (queued > 0) {
+    const summary = await getOfflineWorkSummary(p.userId);
+    if (summary.total > 0) {
       setDrawerOpen(false);
-      setSignOutConfirmCount(queued);
+      setSignOutConfirmSummary(summary);
       return;
     }
     await executeSignOut();
@@ -619,28 +619,27 @@ export default function Nav(p: {
         </div>
       )}
 
-      {signOutConfirmCount !== null && (
+      {signOutConfirmSummary !== null && (
         <div
           className="modal-overlay no-print"
           role="dialog"
           aria-modal="true"
           aria-labelledby="signout-offline-title"
-          onClick={() => !signingOut && setSignOutConfirmCount(null)}
+          onClick={() => !signingOut && setSignOutConfirmSummary(null)}
         >
           <div className="modal-sheet" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 420, display: 'grid', gap: 12 }}>
             <h2 id="signout-offline-title" style={{ margin: 0, fontSize: 17 }}>
-              Unsynced offline items on this device
+              Unsaved offline work on this device
             </h2>
             <p style={{ margin: 0, fontSize: 13.5, color: 'var(--text-secondary)', lineHeight: 1.45 }}>
-              You have <strong>{signOutConfirmCount}</strong> queued field log{signOutConfirmCount === 1 ? '' : 's'} or report
-              {signOutConfirmCount === 1 ? '' : 's'} not yet uploaded. Signing out will clear your unsynced queue from this device so it cannot leak to the next user.
+              {describeSignOutOfflineWarning(signOutConfirmSummary)}
             </p>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
               <button
                 type="button"
                 className="btn"
                 disabled={signingOut}
-                onClick={() => setSignOutConfirmCount(null)}
+                onClick={() => setSignOutConfirmSummary(null)}
               >
                 Stay signed in
               </button>
@@ -656,7 +655,7 @@ export default function Nav(p: {
                 }}
                 onClick={() => void executeSignOut()}
               >
-                {signingOut ? 'Signing out…' : 'Discard queue & Sign out'}
+                {signingOut ? 'Signing out…' : 'Discard offline work & Sign out'}
               </button>
             </div>
           </div>

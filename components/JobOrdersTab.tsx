@@ -45,6 +45,7 @@ interface JobOrdersTabProps {
   orgId: string;
   userId: string;
   canManageJo: boolean;
+  canManageRealJo?: boolean;
   canLogActivity: boolean;
   canLogSample?: boolean;
   /** Viewer role; department heads ('manager') may change sample job orders only. */
@@ -67,6 +68,7 @@ export default function JobOrdersTab({
   orgId,
   userId,
   canManageJo,
+  canManageRealJo,
   canLogActivity,
   canLogSample = false,
   role,
@@ -83,6 +85,8 @@ export default function JobOrdersTab({
   onPrintJobOrder,
   onBannerMsg,
 }: JobOrdersTabProps) {
+  const allowsRealDispatch = canManageRealJo ?? role === 'admin';
+  const sampleOnlyDispatch = !allowsRealDispatch && canLogSample;
   const [joModalOpen, setJoModalOpen] = useState(false);
   const [joSlaId, setJoSlaId] = useState('leakage');
   const [joTitle, setJoTitle] = useState('');
@@ -123,7 +127,7 @@ export default function JobOrdersTab({
     setJoAccountName('');
     setJoDesc('');
     setJoAssignedOps([]);
-    setJoIsSample(false);
+    setJoIsSample(sampleOnlyDispatch);
     applySlaPreset('leakage');
     setJoModalOpen(true);
   }
@@ -155,7 +159,7 @@ export default function JobOrdersTab({
         estimated_hours: Number(joEstHours) || 24,
         status: 'pending',
         created_by: userId,
-        is_sample: canLogSample ? joIsSample : false,
+        is_sample: sampleOnlyDispatch ? true : (canLogSample ? joIsSample : false),
       })
       .select(JOB_ORDER_COLUMNS)
       .single();
@@ -268,7 +272,7 @@ export default function JobOrdersTab({
         />
         {canManageJo && (
           <button type="button" className="btn btn-primary" onClick={openDispatchModal} style={{ fontWeight: 700 }}>
-            + Dispatch Job Order
+            {sampleOnlyDispatch ? '+ Dispatch Sample JO' : '+ Dispatch Job Order'}
           </button>
         )}
       </div>
@@ -306,7 +310,7 @@ export default function JobOrdersTab({
                 ? ((new Date(jo.completed_at).getTime() - new Date(jo.created_at).getTime()) / (1000 * 60 * 60)).toFixed(1)
                 : null;
             const canEditThisJo = canEditLogRow(role, jo);
-            const canCompleteJo = canEditThisJo && (canManageJo || canLogActivity) && (jo.status === 'pending' || jo.status === 'in_progress');
+            const canCompleteJo = canEditThisJo && (allowsRealDispatch || canLogActivity || (jo.is_sample && canLogSample)) && (jo.status === 'pending' || jo.status === 'in_progress');
 
             return (
               <div
@@ -588,7 +592,11 @@ export default function JobOrdersTab({
               Instructions / Description
               <textarea className="input" rows={2} value={joDesc} onChange={(e) => setJoDesc(e.target.value)} style={{ minHeight: 54 }} />
             </label>
-            {canLogSample && (
+            {sampleOnlyDispatch ? (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, fontWeight: 600, padding: '6px 10px', borderRadius: 6, background: 'var(--warn-bg)', color: 'var(--warn-fg)', border: '1px solid var(--warn-border)' }}>
+                <span>Sample mode only — department head job orders auto-delete in 24h (real job orders are dispatched by admins).</span>
+              </div>
+            ) : canLogSample && (
               <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, fontWeight: 600, padding: '6px 10px', borderRadius: 6, background: 'var(--warn-bg)', color: 'var(--warn-fg)', border: '1px solid var(--warn-border)', cursor: 'pointer' }}>
                 <input type="checkbox" checked={joIsSample} onChange={(e) => setJoIsSample(e.target.checked)} />
                 <span>Log as sample (auto-deletes in 24h)</span>
@@ -607,7 +615,7 @@ export default function JobOrdersTab({
               }}
             >
               <button type="button" className="btn" onClick={() => setJoModalOpen(false)} disabled={savingJo}>Cancel</button>
-              <button type="submit" className="btn btn-primary" disabled={savingJo}>{savingJo ? 'Dispatching…' : 'Dispatch JO'}</button>
+              <button type="submit" className="btn btn-primary" disabled={savingJo}>{savingJo ? 'Dispatching…' : sampleOnlyDispatch ? 'Dispatch Sample JO' : 'Dispatch JO'}</button>
             </div>
           </form>
         </div>

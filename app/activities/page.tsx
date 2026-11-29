@@ -9,6 +9,7 @@ import {
   SHIFT_HANDOVER_COLUMNS,
 } from '@/lib/query-columns';
 import { isMissingCompletedByColumnError } from '@/lib/pm-credit';
+import { mergeJobOrders } from '@/lib/job-order-merge';
 import type { DailyActivityRow, JobOrderRow, ShiftHandoverRow } from '@/lib/activity-types';
 import ActivitiesMonitor from '@/components/ActivitiesMonitor';
 
@@ -18,6 +19,30 @@ function addDays(d: string, n: number) {
   const t = new Date(d + 'T00:00:00Z');
   t.setUTCDate(t.getUTCDate() + n);
   return t.toISOString().slice(0, 10);
+}
+
+async function fetchAllOpenJobOrders(
+  sb: Awaited<ReturnType<typeof getProfile>>['sb'],
+): Promise<{ data: JobOrderRow[]; error: { message: string } | null }> {
+  const PAGE_SIZE = 1000;
+  const MAX_PAGES = 5;
+  const all: JobOrderRow[] = [];
+  for (let page = 0; page < MAX_PAGES; page += 1) {
+    const from = page * PAGE_SIZE;
+    const to = from + PAGE_SIZE - 1;
+    const res = await sb
+      .from('job_orders')
+      .select(JOB_ORDER_COLUMNS)
+      .in('status', ['pending', 'in_progress'])
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: true })
+      .range(from, to);
+    if (res.error) return { data: [], error: res.error };
+    const chunk = (res.data ?? []) as unknown as JobOrderRow[];
+    all.push(...chunk);
+    if (chunk.length < PAGE_SIZE) break;
+  }
+  return { data: all, error: null };
 }
 
 export default async function ActivitiesPage({ searchParams }: { searchParams: Promise<{ d?: string }> }) {
@@ -31,7 +56,7 @@ export default async function ActivitiesPage({ searchParams }: { searchParams: P
   const overdueFrom = addDays(date, -180);
   const ownActFilter = !p.canVerifyActivity ? buildOwnActivityOrFilter(p.user?.id, p.operatorId) : null;
 
-  const [areasPrimary, opsRes, shiftsRes, asgRes, standbyRes, pmPrimary, actRes, joRes, hoRes] = await Promise.all([
+  const [areasPrimary, opsRes, shiftsRes, asgRes, standbyRes, pmPrimary, actRes, openJoRes, recentClosedJoRes, hoRes] = await Promise.all([
     p.sb
       .from('area_codes')
       .select('id, code, name, category, background_color, text_color, sub_sites')
@@ -65,10 +90,12 @@ export default async function ActivitiesPage({ searchParams }: { searchParams: P
       if (ownActFilter) q = q.or(ownActFilter);
       return q;
     })(),
+    fetchAllOpenJobOrders(p.sb),
     p.sb
       .from('job_orders')
       .select(JOB_ORDER_COLUMNS)
-      .or(`status.in.(pending,in_progress),created_at.gte.${joFrom}T00:00:00Z`)
+      .not('status', 'in', '(pending,in_progress)')
+      .gte('created_at', `${joFrom}T00:00:00Z`)
       .order('created_at', { ascending: false })
       .limit(150),
     p.sb
@@ -79,6 +106,11 @@ export default async function ActivitiesPage({ searchParams }: { searchParams: P
       .order('created_at', { ascending: false })
       .limit(30),
   ]);
+
+  const joError = openJoRes.error ?? recentClosedJoRes.error;
+  const mergedJobOrders = joError
+    ? []
+    : mergeJobOrders(openJoRes.data, (recentClosedJoRes.data ?? []) as unknown as JobOrderRow[]);
 
   let pmTasksData = pmPrimary.data ?? [];
   let pmError = pmPrimary.error;
@@ -102,7 +134,7 @@ export default async function ActivitiesPage({ searchParams }: { searchParams: P
 
   const missing010 = actRes.error && /daily_activities/i.test(actRes.error.message);
   const missing011 =
-    (joRes.error && /job_orders/i.test(joRes.error.message)) ||
+    (joError && /job_orders/i.test(joError.message)) ||
     (hoRes.error && /shift_handovers/i.test(hoRes.error.message));
 
   let schemaWarning = '';
@@ -121,7 +153,7 @@ export default async function ActivitiesPage({ searchParams }: { searchParams: P
       standbyRes.error?.message ||
       pmError?.message ||
       actRes.error?.message ||
-      joRes.error?.message ||
+      joError?.message ||
       hoRes.error?.message ||
       '';
   }
@@ -147,7 +179,7 @@ export default async function ActivitiesPage({ searchParams }: { searchParams: P
       standby={standbyRes.data ?? []}
       pmTasks={pmTasksData}
       activities={actRes.error ? [] : ((actRes.data ?? []) as DailyActivityRow[])}
-      jobOrders={joRes.error ? [] : ((joRes.data ?? []) as JobOrderRow[])}
+      jobOrders={mergedJobOrders}
       handovers={hoRes.error ? [] : ((hoRes.data ?? []) as ShiftHandoverRow[])}
       schemaWarning={schemaWarning}
     />

@@ -4,9 +4,11 @@ import {
   describeQueuedActivity,
   describeQueuedMutation,
   describeQueuedReport,
+  describeSignOutOfflineWarning,
   extractOfflineBlobId,
   isOwnedByUser,
   OFFLINE_BLOB_PREFIX,
+  rowAlreadyMatchesPatch,
   syncQueuedActivity,
   syncQueuedJobOrderStatus,
   syncQueuedPmTaskStatus,
@@ -18,7 +20,7 @@ import {
 type Err = { code?: string; message: string } | null;
 
 /** Minimal in-memory stand-in for the Supabase client calls the sync uses. */
-function fakeSb(opts: { insertFailsOnce?: boolean; pmError?: boolean; updateError?: boolean; pmMissingCol?: boolean } = {}) {
+function fakeSb(opts: { insertFailsOnce?: boolean; updateFailsOnce?: boolean; pmError?: boolean; updateError?: boolean; pmMissingCol?: boolean } = {}) {
   const rows = new Map<string, Record<string, unknown>>();
   const pm: Record<string, unknown>[] = [];
   const updates: Array<{
@@ -29,6 +31,7 @@ function fakeSb(opts: { insertFailsOnce?: boolean; pmError?: boolean; updateErro
   }> = [];
   let insertCalls = 0;
   let failNext = Boolean(opts.insertFailsOnce);
+  let failNextUpdate = Boolean(opts.updateFailsOnce);
   const sb = {
     from(table: string) {
       return {
@@ -78,8 +81,18 @@ function fakeSb(opts: { insertFailsOnce?: boolean; pmError?: boolean; updateErro
               if (expectedStatus !== undefined && existing?.status !== expectedStatus) {
                 return { data: null, error: null as Err };
               }
-              const updated = { ...(existing ?? {}), ...patch, id };
+              const updated = {
+                ...(existing ?? {}),
+                ...patch,
+                id,
+                ...(expectedUpdatedAt !== undefined ? { updated_at: `${expectedUpdatedAt}-bumped` } : {}),
+              };
               if (id) rows.set(id, updated);
+              if (failNextUpdate) {
+                failNextUpdate = false;
+                // the update landed and bumped updated_at/status, but the response was lost
+                return { data: null, error: { message: 'network' } as Err };
+              }
               return { data: updated, error: null as Err };
             };
             return { single: execute, maybeSingle: execute };
@@ -182,6 +195,8 @@ describe('offline activity sync is idempotent', () => {
     });
     const p = {
       ...payload(),
+      created_at: '2020-01-01T00:00:00Z',
+      activity_date: '2026-10-01',
       pm_task_id: 'pm-1',
       job_order_id: 'jo-1',
       tat_justification: 'Awaited parts',
@@ -196,7 +211,7 @@ describe('offline activity sync is idempotent', () => {
     assert.equal(row.notes, 'after edit');
     assert.equal(f.updates.length, 1);
     const patch = f.updates[0].patch;
-    for (const stripped of ['id', 'organization_id', 'logged_by', 'is_sample', 'pm_task_id', 'job_order_id', 'tat_justification']) {
+    for (const stripped of ['id', 'organization_id', 'logged_by', 'created_at', 'activity_date', 'is_sample', 'pm_task_id', 'job_order_id', 'tat_justification']) {
       assert.equal(stripped in patch, false, `Expected ${stripped} to be stripped from update patch`);
     }
 
@@ -505,6 +520,10 @@ describe('offline PM task, shift handover, and job order mutations', () => {
       () => syncQueuedJobOrderStatus(f.sb, 'jo-1', { status: 'completed' }, '2026-11-26T00:00:00Z'),
       /Conflict: this record was updated by someone else while you were offline/,
     );
+    await assert.rejects(
+      () => syncQueuedJobOrderStatus(f.sb, 'jo-1', { status: 'in_progress', completed_at: null }, '2026-11-27T01:00:00Z'),
+      /Conflict: this record was updated by someone else while you were offline/,
+    );
   });
 
   it('formats readable queue descriptions for PM tasks, handovers, and job orders', () => {
@@ -519,6 +538,127 @@ describe('offline PM task, shift handover, and job order mutations', () => {
     assert.deepEqual(
       describeQueuedMutation('job_order_status', { joNumber: 'JO-102', status: 'completed', tat_justification: 'Road closure' }),
       { title: 'Job Order (JO-102)', subtitle: 'completed · Road closure' },
+    );
+  });
+
+  it('does not raise false conflicts when retrying updates after a lost response across activities, reports, job orders, and PM tasks', async () => {
+    // 1. Activity edit retry after lost response
+    const actSb = fakeSb({ updateFailsOnce: true });
+    actSb.rows.set('act-retry-1', {
+      id: 'act-retry-1',
+      organization_id: 'org1',
+      notes: 'before',
+      details: { a: 1, b: 2 },
+      photo_urls: [],
+      updated_at: '2026-11-28T08:00:00Z',
+    });
+    const actEditPayload = {
+      organization_id: 'org1',
+      notes: 'retry note',
+      details: { b: 2, a: 1 },
+      photo_urls: [] as string[],
+    };
+    await assert.rejects(
+      () => syncQueuedActivity(actSb.sb, 'q-r-1', actEditPayload, okUpload, 'act-retry-1', '2026-11-28T08:00:00Z'),
+      /network/,
+    );
+    const actRetried = await syncQueuedActivity(actSb.sb, 'q-r-1', actEditPayload, okUpload, 'act-retry-1', '2026-11-28T08:00:00Z');
+    assert.equal(actRetried.notes, 'retry note');
+
+    // 2. Report edit retry after lost response (including timestamp format normalization)
+    const repSb = fakeSb({ updateFailsOnce: true });
+    repSb.rows.set('rep-retry-1', {
+      id: 'rep-retry-1',
+      organization_id: 'org1',
+      status: 'draft',
+      submitted_at: null,
+      entries: [],
+      updated_at: '2026-11-28T08:00:00Z',
+    });
+    const repEditPayload = {
+      organization_id: 'org1',
+      report_date: '2026-11-28',
+      status: 'submitted',
+      submitted_at: '2026-11-28T09:15:00.000Z',
+      entries: [{ remark: 'All pumps checked' }],
+    };
+    await assert.rejects(
+      () => syncQueuedReport(repSb.sb, 'rep-retry-1', repEditPayload, '2026-11-28T08:00:00Z'),
+      /network/,
+    );
+    // Simulate Postgres returning +00:00 without .000Z
+    const storedRep = repSb.rows.get('rep-retry-1')!;
+    repSb.rows.set('rep-retry-1', { ...storedRep, submitted_at: '2026-11-28T09:15:00+00:00' });
+    const repRetried = await syncQueuedReport(repSb.sb, 'rep-retry-1', repEditPayload, '2026-11-28T08:00:00Z');
+    assert.equal(repRetried.status, 'submitted');
+
+    // 3. Job Order retry after lost response
+    const joSb = fakeSb({ updateFailsOnce: true });
+    joSb.rows.set('jo-retry-1', {
+      id: 'jo-retry-1',
+      status: 'in_progress',
+      completed_at: null,
+      updated_at: '2026-11-28T08:00:00Z',
+    });
+    const joPatch = { joNumber: 'JO-2026-010', status: 'completed', completed_at: '2026-11-28T10:00:00.000Z' };
+    await assert.rejects(
+      () => syncQueuedJobOrderStatus(joSb.sb, 'jo-retry-1', joPatch, '2026-11-28T08:00:00Z'),
+      /network/,
+    );
+    const joRetried = await syncQueuedJobOrderStatus(joSb.sb, 'jo-retry-1', joPatch, '2026-11-28T08:00:00Z');
+    assert.equal(joRetried.status, 'completed');
+
+    // 4. PM Task retry after lost response vs different caller conflict
+    const pmSb = fakeSb({ updateFailsOnce: true });
+    pmSb.rows.set('pm-retry-1', { id: 'pm-retry-1', status: 'planned' });
+    const pmPatch = {
+      taskTitle: 'Pump Check',
+      status: 'done',
+      completed_at: '2026-11-28',
+      completed_by_operator_ids: ['op-1'],
+      remarks: 'Checked OK',
+    };
+    await assert.rejects(
+      () => syncQueuedPmTaskStatus(pmSb.sb, 'pm-retry-1', pmPatch, 'planned'),
+      /network/,
+    );
+    const pmRetried = await syncQueuedPmTaskStatus(pmSb.sb, 'pm-retry-1', pmPatch, 'planned');
+    assert.equal(pmRetried.status, 'done');
+
+    await assert.rejects(
+      () =>
+        syncQueuedPmTaskStatus(
+          pmSb.sb,
+          'pm-retry-1',
+          { status: 'done', completed_at: '2026-11-28', completed_by_operator_ids: ['op-other'], remarks: 'Someone else' },
+          'planned',
+        ),
+      /Conflict: this record was updated by someone else while you were offline/,
+    );
+  });
+
+  it('rowAlreadyMatchesPatch ignores updated_at/undefined and compares nested objects cleanly', () => {
+    assert.equal(
+      rowAlreadyMatchesPatch(
+        { id: '1', notes: 'ok', details: { a: 1, b: [1, 2] }, updated_at: '2026-11-29T00:00:00Z' },
+        { notes: 'ok', details: { b: [1, 2], a: 1 }, updated_at: '2026-11-28T00:00:00Z', optionalField: undefined },
+      ),
+      true,
+    );
+    assert.equal(rowAlreadyMatchesPatch({ id: '1', notes: 'server' }, { notes: 'client' }), false);
+    assert.equal(rowAlreadyMatchesPatch({ id: '1' }, {}), false);
+  });
+
+  it('formats sign-out warnings when queued items and/or saved form drafts exist', () => {
+    assert.equal(describeSignOutOfflineWarning({ queued: 0, drafts: 0 }), '');
+    assert.match(describeSignOutOfflineWarning({ queued: 2, drafts: 0 }), /2 queued offline items not yet uploaded/);
+    assert.match(
+      describeSignOutOfflineWarning({ queued: 0, drafts: 1 }),
+      /1 saved form draft \(including attached photos\)/,
+    );
+    assert.match(
+      describeSignOutOfflineWarning({ queued: 1, drafts: 3 }),
+      /1 queued offline item not yet uploaded and 3 saved form drafts/,
     );
   });
 });

@@ -135,6 +135,72 @@ export function describeQueuedMutation(kind: OfflineMutationKind, payload: Row):
 const CONFLICT_ERROR_MESSAGE =
   'Conflict: this record was updated by someone else while you were offline. Refresh to review the latest version or discard this queued edit.';
 
+const ISO_TIMESTAMP_PREFIX_RE = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}/;
+
+function isPlainObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+function patchValuesEqual(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (a == null && b == null) return true;
+  if (typeof a === 'string' && typeof b === 'string') {
+    if (ISO_TIMESTAMP_PREFIX_RE.test(a) && ISO_TIMESTAMP_PREFIX_RE.test(b)) {
+      const ta = Date.parse(a);
+      const tb = Date.parse(b);
+      if (Number.isFinite(ta) && Number.isFinite(tb)) return ta === tb;
+    }
+    return false;
+  }
+  if (Array.isArray(a) && Array.isArray(b)) {
+    if (a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i += 1) {
+      if (!patchValuesEqual(a[i], b[i])) return false;
+    }
+    return true;
+  }
+  if (isPlainObject(a) && isPlainObject(b)) {
+    const keysA = Object.keys(a).filter((k) => a[k] !== undefined);
+    const keysB = Object.keys(b).filter((k) => b[k] !== undefined);
+    if (keysA.length !== keysB.length) return false;
+    for (const k of keysA) {
+      if (!Object.prototype.hasOwnProperty.call(b, k)) return false;
+      if (!patchValuesEqual(a[k], b[k])) return false;
+    }
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Checks whether the current server row already reflects every field in `patch`
+ * (used when a conditional optimistic-concurrency update affects 0 rows so lost-response
+ * retries do not raise false conflicts).
+ */
+export function rowAlreadyMatchesPatch(serverRow: Row, patch: Row): boolean {
+  let compared = 0;
+  for (const [key, val] of Object.entries(patch)) {
+    if (val === undefined || key === 'updated_at') continue;
+    compared += 1;
+    if (!patchValuesEqual(serverRow[key], val)) return false;
+  }
+  return compared > 0;
+}
+
+/** Formats the sign-out warning message across queued mutations/logs and saved form drafts. */
+export function describeSignOutOfflineWarning(summary: { queued: number; drafts: number }): string {
+  const { queued, drafts } = summary;
+  const parts: string[] = [];
+  if (queued > 0) {
+    parts.push(`${queued} queued offline item${queued === 1 ? '' : 's'} not yet uploaded`);
+  }
+  if (drafts > 0) {
+    parts.push(`${drafts} saved form draft${drafts === 1 ? '' : 's'} (including attached photos)`);
+  }
+  if (parts.length === 0) return '';
+  return `You have ${parts.join(' and ')} on this device. Signing out will permanently delete your unsaved and queued offline work so it cannot leak to the next user.`;
+}
+
 async function updateWithOptimisticConcurrency(
   sb: SupabaseClient,
   table: 'daily_activities' | 'accomplishment_reports' | 'job_orders',
@@ -153,6 +219,18 @@ async function updateWithOptimisticConcurrency(
       throw new Error(upd.error.message);
     }
     if (!upd.data) {
+      const current = await sb.from(table).select('*').eq('id', targetEditId).maybeSingle();
+      if (!current.error && current.data) {
+        const cur = current.data as Row;
+        const ambiguousCompletedJo =
+          table === 'job_orders' &&
+          !('completed_at' in patch) &&
+          !('tat_justification' in patch) &&
+          (cur.completed_at != null || cur.tat_justification != null);
+        if (!ambiguousCompletedJo && rowAlreadyMatchesPatch(cur, patch)) {
+          return cur;
+        }
+      }
       throw new Error(CONFLICT_ERROR_MESSAGE);
     }
     return upd.data as Row;
@@ -214,6 +292,8 @@ export async function syncQueuedActivity(
       id: _dropId,
       organization_id: _dropOrgId,
       logged_by: _dropLoggedBy,
+      created_at: _dropCreatedAt,
+      activity_date: _dropActivityDate,
       is_sample: _dropIsSample,
       pm_task_id: _dropPmTaskId,
       job_order_id: _dropJobOrderId,
@@ -360,13 +440,34 @@ export async function syncQueuedPmTaskStatus(
     return query.select('id, status').maybeSingle();
   };
 
+  let effectivePatch = dbPatch;
   let res = await runUpdate(dbPatch);
   if (res.error && 'completed_by_operator_ids' in dbPatch && isMissingCompletedByColumnError(res.error)) {
+    effectivePatch = basePatch;
     res = await runUpdate(basePatch);
   }
   if (res.error) throw new Error(res.error.message);
   if (!res.data) {
-    throw new Error(expected ? CONFLICT_ERROR_MESSAGE : 'PM task update failed');
+    if (expected) {
+      const current = await sb.from('pm_tasks').select('*').eq('id', taskId).maybeSingle();
+      if (!current.error && current.data) {
+        const cur = current.data as Row;
+        const statusOnlyPatch =
+          !('completed_at' in effectivePatch) &&
+          !('remarks' in effectivePatch) &&
+          !('completed_by_operator_ids' in effectivePatch);
+        const ambiguousOtherCompletion =
+          statusOnlyPatch &&
+          (cur.completed_at != null ||
+            cur.remarks != null ||
+            (Array.isArray(cur.completed_by_operator_ids) && cur.completed_by_operator_ids.length > 0));
+        if (!ambiguousOtherCompletion && rowAlreadyMatchesPatch(cur, effectivePatch)) {
+          return cur;
+        }
+      }
+      throw new Error(CONFLICT_ERROR_MESSAGE);
+    }
+    throw new Error('PM task update failed');
   }
   return res.data as Row;
 }

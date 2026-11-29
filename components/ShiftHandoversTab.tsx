@@ -18,6 +18,7 @@ interface ShiftHandoversTabProps {
   operatorId: string | null;
   date: string;
   canLogHandover: boolean;
+  canLogRealHandover?: boolean;
   canLogSample?: boolean;
   dateActivities: DailyActivityRow[];
   idleOnDutyCount: number;
@@ -38,6 +39,7 @@ export default function ShiftHandoversTab({
   operatorId,
   date,
   canLogHandover,
+  canLogRealHandover = true,
   canLogSample = false,
   dateActivities,
   idleOnDutyCount,
@@ -51,6 +53,7 @@ export default function ShiftHandoversTab({
   onHandoverCreated,
   onBannerMsg,
 }: ShiftHandoversTabProps) {
+  const sampleOnlyHandover = !canLogRealHandover && canLogSample;
   const [hoAreaId, setHoAreaId] = useState('');
   const [hoOutOpId, setHoOutOpId] = useState(operatorId ?? '');
   const [hoInOpId, setHoInOpId] = useState('');
@@ -58,7 +61,7 @@ export default function ShiftHandoversTab({
   const [hoSummary, setHoSummary] = useState('');
   const [hoPending, setHoPending] = useState('');
   const [hoChemFuel, setHoChemFuel] = useState('');
-  const [hoIsSample, setHoIsSample] = useState(false);
+  const [hoIsSample, setHoIsSample] = useState(sampleOnlyHandover);
   const [savingHo, setSavingHo] = useState(false);
   const realDateActivities = dateActivities.filter((a) => !a.is_sample);
 
@@ -82,7 +85,7 @@ export default function ShiftHandoversTab({
       pending_items: hoPending.trim() || null,
       chemical_fuel_notes: hoChemFuel.trim() || null,
       created_by: userId,
-      is_sample: canLogSample ? hoIsSample : false,
+      is_sample: sampleOnlyHandover ? true : (canLogSample ? hoIsSample : false),
       created_at: createdAtIso,
     };
 
@@ -98,7 +101,7 @@ export default function ShiftHandoversTab({
       setHoSummary('');
       setHoPending('');
       setHoChemFuel('');
-      setHoIsSample(false);
+      setHoIsSample(sampleOnlyHandover);
       onBannerMsg('Saved offline — shift handover will sync when signal returns.');
     };
 
@@ -128,7 +131,7 @@ export default function ShiftHandoversTab({
       setHoSummary('');
       setHoPending('');
       setHoChemFuel('');
-      setHoIsSample(false);
+      setHoIsSample(sampleOnlyHandover);
       onBannerMsg('✓ Shift handover recorded.');
     } catch (err: unknown) {
       const message = getErrorMessage(err, 'Handover save failed');
@@ -223,7 +226,11 @@ export default function ShiftHandoversTab({
               Chemical / Fuel Notes
               <input className="input" value={hoChemFuel} onChange={(e) => setHoChemFuel(e.target.value)} placeholder="Chlorine stock, diesel level, etc." />
             </label>
-            {canLogSample && (
+            {sampleOnlyHandover ? (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, fontWeight: 600, padding: '6px 10px', borderRadius: 6, background: 'var(--warn-bg)', color: 'var(--warn-fg)', border: '1px solid var(--warn-border)' }}>
+                <span>Sample mode only — department head handover entries auto-delete in 24h (real handovers are logged by operators or admins).</span>
+              </div>
+            ) : canLogSample && (
               <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, fontWeight: 600, padding: '6px 10px', borderRadius: 6, background: 'var(--warn-bg)', color: 'var(--warn-fg)', border: '1px solid var(--warn-border)', cursor: 'pointer' }}>
                 <input type="checkbox" checked={hoIsSample} onChange={(e) => setHoIsSample(e.target.checked)} />
                 <span>Log as sample (auto-deletes in 24h)</span>
@@ -231,7 +238,7 @@ export default function ShiftHandoversTab({
             )}
             <div style={{ display: 'flex', justifyContent: 'flex-start' }}>
               <button type="submit" className="btn btn-primary" style={{ justifySelf: 'start' }} disabled={savingHo}>
-                {savingHo ? 'Saving Handover…' : 'Save Handover Entry'}
+                {savingHo ? 'Saving Handover…' : sampleOnlyHandover ? 'Save Sample Handover' : 'Save Handover Entry'}
               </button>
             </div>
           </form>

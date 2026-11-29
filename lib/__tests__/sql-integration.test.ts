@@ -1117,7 +1117,7 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
            values ($1, $2, 'pump_monitoring', false)`,
           [orgId, mgr1Id],
         ),
-      /row-level security/i,
+      /row-level security|Department heads can only create sample logs/i,
     );
     await db.exec('rollback;');
 
@@ -1174,12 +1174,14 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
     );
     assert.match(sampleJoRes.rows[0].jo_number, /^SAMPLE-JO-\d{6}-001$/);
 
+    await setAuthUid(db, adminId);
     const realJoRes = await db.query<{ id: string; jo_number: string }>(
       `insert into job_orders (organization_id, jo_number, title, created_by, is_sample)
        values ($1, 'AUTO', 'Real JO', $2, false) returning id, jo_number`,
-      [orgId, mgr1Id],
+      [orgId, adminId],
     );
     assert.match(realJoRes.rows[0].jo_number, /^JO-\d{6}-001$/);
+    await setAuthUid(db, mgr1Id);
 
     // Sample handover & sample accomplishment report (verify 0 notifications fired on sample report)
     const sampleHoRes = await db.query<{ id: string }>(
@@ -2854,7 +2856,295 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
     await setAuthUid(db, null);
     await db.exec(sql42);
 
-    // 26. End-state catalog audit: RLS, policies, and SECURITY DEFINER search_path
+    // 26. 043 Role boundaries (user_profiles WITH CHECK, scheduler/manager limits) and log date/created_at locks
+    const sql43 = fs.readFileSync(path.join(MIGRATIONS_DIR, '043_harden_role_boundaries_and_log_dates.sql'), 'utf8');
+    await setAuthUid(db, null);
+    await db.exec(sql43);
+    await db.exec(`
+      grant select, insert, update, delete on user_profiles, daily_activities, job_orders, shift_handovers, accomplishment_reports to authenticated;
+    `);
+
+    const DENIED_ERR = /row-level security|not allowed|Department heads|Schedulers|Only admins|Operators/i;
+    const assertBlockedSql = async (uid: string, sql: string, params: unknown[], label: string) => {
+      let affected = 0;
+      try {
+        affected = await runAs(uid, async () => (await db.query(sql, params)).affectedRows ?? 0);
+      } catch (err) {
+        assert.match(String(err instanceof Error ? err.message : err), DENIED_ERR, `${label} rejected with unexpected error`);
+        return;
+      }
+      assert.equal(affected, 0, `${label} should affect 0 rows when not throwing`);
+    };
+
+    // 26a. Non-admin cannot insert an admin user_profiles row for a login without a profile
+    const orphanUserId = 'cccccccc-4343-4343-8434-cccccccccccc';
+    await db.query(
+      `insert into auth.users (id, email, raw_user_meta_data, raw_app_meta_data)
+       values ($1, 'orphan043@bpwi.test', $2::jsonb, $3::jsonb)`,
+      [orphanUserId, JSON.stringify({ full_name: 'Orphan User' }), JSON.stringify({ organization_id: orgId })],
+    );
+    await db.query(`delete from user_profiles where id = $1`, [orphanUserId]);
+
+    for (const [roleName, uid] of [
+      ['viewer', viewerUserId],
+      ['operator', assignedUserId],
+      ['scheduler', schedUserId],
+      ['manager', mgr1Id],
+    ] as const) {
+      await assertBlockedSql(
+        uid,
+        `insert into user_profiles (id, organization_id, full_name, role, is_active) values ($1, $2, 'Escalated', 'admin', true)`,
+        [orphanUserId, orgId],
+        `${roleName} inserting admin user_profiles row`,
+      );
+    }
+
+    await runAs(adminId, async () => {
+      const ins = await db.query(
+        `insert into user_profiles (id, organization_id, full_name, role, is_active) values ($1, $2, 'Approved Orphan', 'viewer', false)`,
+        [orphanUserId, orgId],
+      );
+      assert.equal(ins.affectedRows, 1, 'admin can insert user_profiles row');
+    });
+
+    // 26b. daily_activities: lock created_at for everyone, lock activity_date for non-admins, and limit scheduler to verify/flag/hold
+    await setAuthUid(db, null);
+    const opAct26Res = await runAs(
+      assignedUserId,
+      () =>
+        db.query<{ id: string }>(
+          `insert into daily_activities (organization_id, logged_by, lead_operator_id, activity_type, activity_date, created_at, is_sample)
+           values ($1, $2, $3, 'pump_monitoring', '2026-11-28', '2026-11-28T01:00:00Z', false) returning id`,
+          [orgId, assignedUserId, opId],
+        ),
+      true,
+    );
+    const opAct26Id = opAct26Res.rows[0].id;
+
+    // Operator cannot backdate activity_date after submission
+    await assert.rejects(
+      () =>
+        runAs(assignedUserId, () =>
+          db.query(`update daily_activities set activity_date = '2026-11-18' where id = $1`, [opAct26Id]),
+        ),
+      /Only admins can change activity_date after submission/i,
+    );
+
+    // Operator cannot alter created_at (remains locked while non-date edits succeed)
+    await runAs(assignedUserId, async () => {
+      const res = await db.query<{ same_created: boolean; notes: string | null }>(
+        `update daily_activities set created_at = '2020-01-01T00:00:00Z', notes = 'op ok'
+         where id = $1
+         returning (created_at = '2026-11-28T01:00:00Z'::timestamptz) as same_created, notes`,
+        [opAct26Id],
+      );
+      assert.equal(res.rows[0]?.same_created, true, 'created_at must remain locked for operators');
+      assert.equal(res.rows[0]?.notes, 'op ok');
+    });
+
+    // Admin can fix activity_date while created_at stays locked
+    await runAs(adminId, async () => {
+      const res = await db.query<{ activity_date: string; same_created: boolean }>(
+        `update daily_activities set activity_date = '2026-11-27', created_at = '2020-01-01T00:00:00Z'
+         where id = $1
+         returning activity_date::text, (created_at = '2026-11-28T01:00:00Z'::timestamptz) as same_created`,
+        [opAct26Id],
+      );
+      assert.equal(res.rows[0]?.activity_date, '2026-11-27');
+      assert.equal(res.rows[0]?.same_created, true, 'created_at must remain locked even for admins');
+    });
+
+    // Scheduler can verify/flag/photo_hold real activities, but cannot insert, delete, or edit log content/dates
+    await assertBlockedSql(
+      schedUserId,
+      `insert into daily_activities (organization_id, logged_by, activity_type, is_sample) values ($1, $2, 'pump_monitoring', false)`,
+      [orgId, schedUserId],
+      'scheduler insert real daily_activities',
+    );
+    await assertBlockedSql(
+      schedUserId,
+      `update daily_activities set notes = 'scheduler rewrite' where id = $1`,
+      [opAct26Id],
+      'scheduler edit real daily_activities notes',
+    );
+    await assertBlockedSql(
+      schedUserId,
+      `update daily_activities set activity_date = '2026-11-01' where id = $1`,
+      [opAct26Id],
+      'scheduler backdate daily_activities',
+    );
+    await assertBlockedSql(
+      schedUserId,
+      `delete from daily_activities where id = $1`,
+      [opAct26Id],
+      'scheduler delete real daily_activities',
+    );
+    await runAs(schedUserId, async () => {
+      const ver = await db.query(
+        `update daily_activities set status = 'verified', verified_by = $2, verified_at = now(), photo_hold = true where id = $1`,
+        [opAct26Id, schedUserId],
+      );
+      assert.equal(ver.affectedRows, 1, 'scheduler can verify & photo_hold real activity');
+    });
+
+    // Manager cannot insert real daily_activities; viewer has zero write access
+    await assertBlockedSql(
+      mgr1Id,
+      `insert into daily_activities (organization_id, logged_by, activity_type, is_sample) values ($1, $2, 'pump_monitoring', false)`,
+      [orgId, mgr1Id],
+      'manager insert real daily_activities',
+    );
+    await assertBlockedSql(
+      viewerUserId,
+      `insert into daily_activities (organization_id, logged_by, activity_type, is_sample) values ($1, $2, 'pump_monitoring', false)`,
+      [orgId, viewerUserId],
+      'viewer insert daily_activities',
+    );
+    await assertBlockedSql(
+      viewerUserId,
+      `update daily_activities set notes = 'viewer tamper' where id = $1`,
+      [opAct26Id],
+      'viewer update daily_activities',
+    );
+
+    // 26c. job_orders full role matrix: admin=full, operator=real update status only, manager=sample only, scheduler/viewer=read/none
+    const jo26Res = await runAs(
+      adminId,
+      () =>
+        db.query<{ id: string }>(
+          `insert into job_orders (organization_id, jo_number, title, assigned_operator_ids, created_by, is_sample)
+           values ($1, 'AUTO', 'Matrix JO 043', array[$2]::uuid[], $3, false) returning id`,
+          [orgId, opId, adminId],
+        ),
+      true,
+    );
+    const jo26Id = jo26Res.rows[0].id;
+
+    for (const [roleName, uid] of [
+      ['scheduler', schedUserId],
+      ['manager', mgr1Id],
+      ['operator', assignedUserId],
+      ['viewer', viewerUserId],
+    ] as const) {
+      await assertBlockedSql(
+        uid,
+        `insert into job_orders (organization_id, jo_number, title, created_by, is_sample) values ($1, 'AUTO', 'Bad JO', $2, false)`,
+        [orgId, uid],
+        `${roleName} insert real job_orders`,
+      );
+      await assertBlockedSql(
+        uid,
+        `delete from job_orders where id = $1`,
+        [jo26Id],
+        `${roleName} delete real job_orders`,
+      );
+    }
+    for (const [roleName, uid] of [
+      ['scheduler', schedUserId],
+      ['manager', mgr1Id],
+      ['viewer', viewerUserId],
+    ] as const) {
+      await assertBlockedSql(
+        uid,
+        `update job_orders set title = 'Rewrite' where id = $1`,
+        [jo26Id],
+        `${roleName} update real job_orders title`,
+      );
+      await assertBlockedSql(
+        uid,
+        `update job_orders set status = 'completed' where id = $1`,
+        [jo26Id],
+        `${roleName} complete real job_orders`,
+      );
+    }
+    await runAs(assignedUserId, async () => {
+      const res = await db.query(`update job_orders set status = 'completed' where id = $1`, [jo26Id]);
+      assert.equal(res.affectedRows, 1, 'assigned operator can complete real JO');
+    });
+    await assertBlockedSql(
+      assignedUserId,
+      `update job_orders set deadline = now() where id = $1`,
+      [jo26Id],
+      'operator update job_orders deadline',
+    );
+    await runAs(mgr1Id, async () => {
+      const ins = await db.query<{ id: string }>(
+        `insert into job_orders (organization_id, jo_number, title, created_by, is_sample) values ($1, 'AUTO', 'Sample Matrix JO', $2, true) returning id`,
+        [orgId, mgr1Id],
+      );
+      assert.equal(ins.affectedRows, 1, 'manager can create sample JO');
+    });
+
+    // 26d. shift_handovers & accomplishment_reports full role matrix
+    const ho26Res = await runAs(
+      adminId,
+      () =>
+        db.query<{ id: string }>(
+          `insert into shift_handovers (organization_id, summary, created_by, is_sample)
+           values ($1, 'Matrix Handover 043', $2, false) returning id`,
+          [orgId, adminId],
+        ),
+      true,
+    );
+    const ho26Id = ho26Res.rows[0].id;
+    const rep26Res = await runAs(
+      assignedUserId,
+      () =>
+        db.query<{ id: string }>(
+          `insert into accomplishment_reports (organization_id, report_date, submitted_by, assigned_head_id, status, is_sample)
+           values ($1, '2026-11-28', $2, $3, 'submitted', false) returning id`,
+          [orgId, assignedUserId, mgr1Id],
+        ),
+      true,
+    );
+    const rep26Id = rep26Res.rows[0].id;
+
+    // Scheduler & viewer & manager cannot insert real handovers/reports; scheduler & viewer cannot update/delete either
+    for (const [roleName, uid] of [
+      ['scheduler', schedUserId],
+      ['manager', mgr1Id],
+      ['viewer', viewerUserId],
+    ] as const) {
+      await assertBlockedSql(
+        uid,
+        `insert into shift_handovers (organization_id, summary, created_by, is_sample) values ($1, 'Bad HO', $2, false)`,
+        [orgId, uid],
+        `${roleName} insert real shift_handovers`,
+      );
+      await assertBlockedSql(
+        uid,
+        `insert into accomplishment_reports (organization_id, report_date, submitted_by, status, is_sample) values ($1, '2026-11-28', $2, 'draft', false)`,
+        [orgId, uid],
+        `${roleName} insert real accomplishment_reports`,
+      );
+    }
+    for (const [roleName, uid] of [
+      ['scheduler', schedUserId],
+      ['viewer', viewerUserId],
+    ] as const) {
+      await assertBlockedSql(uid, `update shift_handovers set summary = 'Tamper' where id = $1`, [ho26Id], `${roleName} update handover`);
+      await assertBlockedSql(uid, `delete from shift_handovers where id = $1`, [ho26Id], `${roleName} delete handover`);
+      await assertBlockedSql(uid, `update accomplishment_reports set status = 'checked' where id = $1`, [rep26Id], `${roleName} check report`);
+      await assertBlockedSql(uid, `delete from accomplishment_reports where id = $1`, [rep26Id], `${roleName} delete report`);
+    }
+
+    // Clean up committed section-26 rows
+    await runAs(
+      adminId,
+      async () => {
+        await db.query(`delete from daily_activities where id = $1`, [opAct26Id]);
+        await db.query(`delete from job_orders where id = $1`, [jo26Id]);
+        await db.query(`delete from shift_handovers where id = $1`, [ho26Id]);
+        await db.query(`delete from accomplishment_reports where id = $1`, [rep26Id]);
+      },
+      true,
+    );
+
+    // Re-running 043 migration is idempotent
+    await setAuthUid(db, null);
+    await db.exec(sql43);
+
+    // 27. End-state catalog audit: RLS, policies, and SECURITY DEFINER search_path
     const definerFns = await db.query<{ name: string; proconfig: string[] | null }>(
       `select p.proname::text as name, p.proconfig
        from pg_proc p

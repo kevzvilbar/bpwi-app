@@ -18,7 +18,7 @@
   - `GET /api/reports/leave-export` — Leave summary CSV export.
   - `POST /api/routes/compute` — OSRM / Haversine route calculation backed by Postgres shared cache and per-user rate limits (`028`/`029`).
 - **Offline Sync & Visibility-Aware Realtime:**
-  - Field activity logs and accomplishment reports submitted offline queue in browser IndexedDB (`bpwi-field-sync-db`, stores `pending_activities` and `pending_reports` in `lib/offline-queue.ts`) and auto-sync when connectivity returns.
+  - Field work queued offline stores in browser IndexedDB (`bpwi-field-sync-db` in `lib/offline-storage.ts` & `lib/offline-queue.ts`): `pending_activities`, `pending_reports`, `pending_mutations` (PM task status/reopens, shift handovers, and job-order status updates), `activity_drafts`, binary `photo_blobs`, and per-user `reference_snapshots`, auto-syncing with idempotent conflict verification when connectivity returns.
   - Client islands (`ActivitiesMonitor`, `EditAccessBanner`, `MobileView`, `NotificationBell`) subscribe to Supabase Realtime channels with `visibilitychange`-aware pause/refresh behavior, including live `edit_grants` window notifications (`036`).
 
 ---
@@ -32,8 +32,8 @@
    - Every table in `supabase/migrations/` enables `ROW LEVEL SECURITY` (enforced by `lib/__tests__/migrations.test.ts`), scoped by `organization_id = current_org()` and `current_role_name()`.
    - Storage bucket `activity-media` is private and org-prefixed (`<org_id>/<user_id>/...`), with role- and ownership-scoped delete protection (`activity_media_is_protected()` in `037`).
 3. **JSONB Column-Diff & Integrity `BEFORE` Triggers:**
-   - `guard_dept_head_real_log_changes()` (`035`): Iterates `jsonb_each(to_jsonb(new))` vs `to_jsonb(old)` so `manager` (department head) users cannot edit or delete real `daily_activities`, `job_orders`, `shift_handovers`, or `accomplishment_reports` rows — allowing only narrow review fields (`status`/`verified_*`/`review_note` on `daily_activities`; `status`/`checked_*`/`head_remarks` on `accomplishment_reports`) while keeping `is_sample = true` rows editable by their creator.
-   - `enforce_sample_log_lifecycle()` (`034`, `037`), `touch_daily_activities_updated_at()` (`010`, `037`), and `guard_accomplishment_report_integrity()` (`037`) enforce immutable sample flags/expiry, `sample-*` photo isolation, `logged_by = auth.uid()` attribution, verified/checked immutability, and anti-self-review guards.
+   - `guard_dept_head_real_log_changes()` (`035`, `042`, `043`): Fires `BEFORE INSERT OR UPDATE OR DELETE` on `daily_activities`, `job_orders`, `shift_handovers`, and `accomplishment_reports` so `manager` (department head) and `scheduler` users cannot create, edit, or delete real log records — allowing only narrow supervision updates (`status`/`verified_*`/`review_note`/`photo_hold*` on `daily_activities` for `manager`/`scheduler`; `status`/`checked_*`/`head_remarks` on `accomplishment_reports` for `manager`) while letting `manager` keep `is_sample = true` CRUD.
+   - `enforce_sample_log_lifecycle()` (`034`, `037`), `touch_daily_activities_updated_at()` (`010`, `037`, `042`, `043`), and `guard_accomplishment_report_integrity()` (`037`) enforce immutable sample flags/expiry, `sample-*` photo isolation, `logged_by = auth.uid()` attribution, immutable `created_at`/`received_at` and non-admin `activity_date`, verified/checked immutability, and anti-self-review guards.
 4. **`SECURITY DEFINER` RPCs & `service_role` Isolation:**
    - Privileged multi-table mutations and maintenance jobs run inside `SECURITY DEFINER SET search_path = public` functions (e.g., `approve_change_request` with row locking, `bootstrap_initial_org_admin`, `purge_expired_sample_records()`, `purge_expired_telemetry_pii(int)`, and route cache/rate-limit RPCs restricted to `service_role`).
 
@@ -74,8 +74,8 @@ All UI and helper checks derive from `computePermissions(ctx)` in `lib/permissio
 | Job | Trigger / Schedule | Mechanism | Purpose |
 | --- | --- | --- | --- |
 | Hourly Sample Purge | `pg_cron` `bpwi-purge-expired-samples` (`15 * * * *`) | `public.purge_expired_sample_records()` (`035`, `037`) | Deletes expired 24h `is_sample` rows across 4 log tables; queues Storage paths in `sample_photo_cleanup`. Monitored by `sample_cleanup_health()`. |
-| Daily Photo & Cache Purge | Vercel Cron (`vercel.json`: `0 18 * * *`) or manual `POST` | `GET /api/activities/purge-photos` (`Authorization: Bearer $CRON_SECRET`) | Calls `purge_expired_route_compute_state()`, `purge_expired_sample_records()`, drains `sample_photo_cleanup`, and deletes >30-day `activity-media` objects. |
-| Telemetry PII Retention | Periodic Admin / SQL maintenance | `SELECT * FROM public.purge_expired_telemetry_pii(365);` (`038`, `service_role`) | Scrubs expired GPS coordinates, `signature_data`, `gpsSource`/`gpsAccuracyM`, and closed JO `contact_number` (min 30 days). |
+| Daily Photo, Cache & PII Purge | Vercel Cron (`vercel.json`: `0 18 * * *`) or manual `POST` | `GET /api/activities/purge-photos` (`Authorization: Bearer $CRON_SECRET`) | Calls `purge_expired_route_compute_state()`, `purge_expired_sample_records()`, drains `sample_photo_cleanup`, deletes >30d/>180d/≤365d `activity-media` objects, and runs `purge_expired_telemetry_pii(365)` to scrub expired GPS/signatures/witness & customer names (`038`, `042`). |
+| Telemetry PII Retention (Manual Override) | On-demand SQL maintenance | `SELECT * FROM public.purge_expired_telemetry_pii(365);` (`038`, `042`, `service_role`) | Manual `service_role` invocation of the same 365-day (min 30-day) telemetry & customer PII scrub while retaining `job_orders.account_number` for billing audit. |
 
 ### 4.3 Production Environment Variables (`.env.example`)
 - **Required:**

@@ -47,12 +47,14 @@ export function isMissingSampleColumnsError(
 }
 
 /**
- * Department heads (role 'manager') may edit/delete only SAMPLE logs; real records are read-only for them
- * (review actions such as verify/flag or check/return are separate and stay allowed). Mirrors the database
- * guard in migration 035 so the UI never offers an action the server will refuse.
+ * Only `admin` and `operator` may modify real log rows; department heads (`manager`) may
+ * edit/delete only SAMPLE logs, while `scheduler` and `viewer` have read-only access to logs
+ * (review actions such as verify/flag or check/return are separate and stay allowed for supervisors).
+ * Mirrors the database guards in migrations 035 and 043 so the UI never offers actions the server refuses.
  */
 export function canEditLogRow(role: string | null | undefined, row: SampleLogFields): boolean {
   if (role === 'manager') return Boolean(row.is_sample);
+  if (role === 'scheduler' || role === 'viewer') return false;
   return true;
 }
 

@@ -291,8 +291,9 @@ describe('Supabase SQL migrations integrity', () => {
 
     const rootReadme = fs.readFileSync(path.resolve(process.cwd(), 'README.md'), 'utf8');
     const migrationsReadme = fs.readFileSync(path.join(MIGRATIONS_DIR, 'README.md'), 'utf8');
-    assert.match(rootReadme, /042_photo_storage_retention_and_jo_rls\.sql/);
+    assert.match(rootReadme, /043_harden_role_boundaries_and_log_dates\.sql/);
     assert.match(migrationsReadme, /\b042\b/);
+    assert.match(migrationsReadme, /\b043\b/);
   });
 
   it('closes flagged-reset delete bypass and requires chlorine chemicalType/unit match in 041_harden_reviewed_deletes_and_chlorine_units.sql', () => {
@@ -322,6 +323,21 @@ describe('Supabase SQL migrations integrity', () => {
       "current_role_name() in ('admin', 'scheduler', 'manager', 'operator')",
     ]) {
       assert.ok(sql42.includes(required), `042_photo_storage_retention_and_jo_rls.sql missing required construct: ${required}`);
+    }
+  });
+
+  it('hardens user_profiles write WITH CHECK, log dates/created_at, and scheduler/manager boundaries in 043', () => {
+    const sql43 = fs.readFileSync(path.join(MIGRATIONS_DIR, '043_harden_role_boundaries_and_log_dates.sql'), 'utf8');
+    for (const required of [
+      'profile admin write',
+      'with check (organization_id = current_org() and current_role_name() = \'admin\')',
+      'new.created_at := old.created_at;',
+      'Only admins can change activity_date after submission',
+      'Schedulers cannot create',
+      'Department heads can only create sample logs, not real records',
+      'guard_dept_head_real_log_changes',
+    ]) {
+      assert.ok(sql43.includes(required), `043_harden_role_boundaries_and_log_dates.sql missing required construct: ${required}`);
     }
   });
 });

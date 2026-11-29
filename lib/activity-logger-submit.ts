@@ -65,25 +65,26 @@ export function buildActivitySubmitPayload(input: BuildActivitySubmitPayloadInpu
   effectiveIsSample: boolean;
 } {
   const { activityType, details, date, startedHHMM, completedHHMM, notes, siteOrWell, blockLot } = input;
+  const effectiveDate = input.editingActivity?.activity_date?.trim() || date;
   const isPullout = activityType === 'well_pull_out';
   const isTankClean = activityType === 'tank_cleaning';
 
-  const wpStartYmd = normalizePulloutDateYMD(details.wellPullout.dateStarted, date);
+  const wpStartYmd = normalizePulloutDateYMD(details.wellPullout.dateStarted, effectiveDate);
   const wpEndYmd = normalizePulloutDateYMD(details.wellPullout.dateFinished, wpStartYmd);
-  const tcStartYmd = normalizePulloutDateYMD(details.tankCleaning.dateStarted, date);
+  const tcStartYmd = normalizePulloutDateYMD(details.tankCleaning.dateStarted, effectiveDate);
   const tcEndYmd = normalizePulloutDateYMD(details.tankCleaning.dateFinished, tcStartYmd);
 
   const resolvedStartedAt = isPullout
     ? toManilaTimestampIso(wpStartYmd, normalizePulloutTimeHHMM(details.wellPullout.timeStarted))
     : isTankClean
       ? toManilaTimestampIso(tcStartYmd, normalizePulloutTimeHHMM(details.tankCleaning.timeStarted))
-      : toManilaTimestampIso(date, startedHHMM);
+      : toManilaTimestampIso(effectiveDate, startedHHMM);
 
   const resolvedCompletedAt = isPullout
     ? toManilaTimestampIso(wpEndYmd, normalizePulloutTimeHHMM(details.wellPullout.timeFinished)) ?? new Date().toISOString()
     : isTankClean
       ? toManilaTimestampIso(tcEndYmd, normalizePulloutTimeHHMM(details.tankCleaning.timeFinished)) ?? new Date().toISOString()
-      : toManilaTimestampIso(date, completedHHMM) ?? new Date().toISOString();
+      : toManilaTimestampIso(effectiveDate, completedHHMM) ?? new Date().toISOString();
 
   const resolvedNotes = isPullout
     ? details.wellPullout.overallRemarks.trim() || notes.trim() || null
@@ -146,7 +147,7 @@ export function buildActivitySubmitPayload(input: BuildActivitySubmitPayloadInpu
 
   const payload: ActivitySubmitPayload = {
     organization_id: input.orgId,
-    activity_date: date,
+    activity_date: effectiveDate,
     logged_by: input.userId,
     lead_operator_id: input.leadOpId || null,
     crew_operator_ids: input.crewOpIds.filter((id) => id && id !== input.leadOpId),
@@ -302,6 +303,7 @@ export async function persistActivitySubmission(
     const {
       organization_id: _org,
       logged_by: _loggedBy,
+      activity_date: _activityDate,
       is_sample: _isSample,
       pm_task_id: _pmTaskId,
       job_order_id: _jobOrderId,

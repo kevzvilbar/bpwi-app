@@ -325,6 +325,33 @@ export async function deleteActivityDraft(draftKey: string): Promise<void> {
   }
 }
 
+/** Counts non-expired saved activity form drafts belonging to `ownerUserId` (or all drafts if omitted). */
+export async function countActivityDrafts(
+  ownerUserId?: string | null,
+  maxAgeMs = DEFAULT_DRAFT_TTL_MS,
+): Promise<number> {
+  try {
+    const db = await openSyncDb();
+    const allDrafts = await new Promise<ActivityFormDraft[]>((resolve, reject) => {
+      const tx = db.transaction(DRAFT_STORE_NAME, 'readonly');
+      const req = tx.objectStore(DRAFT_STORE_NAME).getAll();
+      req.onsuccess = () => resolve((req.result ?? []) as ActivityFormDraft[]);
+      req.onerror = () => reject(req.error);
+    });
+    db.close();
+    const cleanOwner = ownerUserId?.trim() || '';
+    const nowMs = Date.now();
+    return allDrafts.filter((d) => {
+      if (cleanOwner && d.ownerUserId !== cleanOwner) return false;
+      const savedMs = Date.parse(d.savedAt);
+      if (Number.isFinite(savedMs) && nowMs - savedMs > maxAgeMs) return false;
+      return true;
+    }).length;
+  } catch {
+    return 0;
+  }
+}
+
 function redactSnapshotPhoneNumbers(snapshot: FieldReferenceSnapshot): FieldReferenceSnapshot {
   return {
     ...snapshot,

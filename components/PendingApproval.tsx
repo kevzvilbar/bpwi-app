@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { supabaseBrowser } from '@/lib/supabase/client';
-import { clearOfflineQueues, countOfflineItems } from '@/lib/offline-queue';
+import { clearOfflineQueues, describeSignOutOfflineWarning, getOfflineWorkSummary, type OfflineWorkSummary } from '@/lib/offline-queue';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { Badge } from '@/components/ui';
 
@@ -21,7 +21,7 @@ export default function PendingApproval({
   children: React.ReactNode;
 }) {
   const path = usePathname();
-  const [confirmDiscardCount, setConfirmDiscardCount] = useState(0);
+  const [confirmDiscardSummary, setConfirmDiscardSummary] = useState<OfflineWorkSummary | null>(null);
   const [signingOut, setSigningOut] = useState(false);
 
   if (!pending || path.startsWith('/login')) {
@@ -49,9 +49,9 @@ export default function PendingApproval({
 
   async function handleSignOutClick() {
     if (userId) {
-      const queued = await countOfflineItems(userId);
-      if (queued > 0) {
-        setConfirmDiscardCount(queued);
+      const summary = await getOfflineWorkSummary(userId);
+      if (summary.total > 0) {
+        setConfirmDiscardSummary(summary);
         return;
       }
     }
@@ -93,13 +93,13 @@ export default function PendingApproval({
         </div>
       </div>
       <ConfirmDialog
-        open={confirmDiscardCount > 0}
+        open={Boolean(confirmDiscardSummary && confirmDiscardSummary.total > 0)}
         title="Discard unsent offline work?"
-        description={`You still have ${confirmDiscardCount} unsent offline item${confirmDiscardCount === 1 ? '' : 's'} saved for this account. Signing out will permanently delete your queued logs on this device.`}
+        description={confirmDiscardSummary ? describeSignOutOfflineWarning(confirmDiscardSummary) : ''}
         confirmLabel={signingOut ? 'Signing out…' : 'Sign out & discard'}
         tone="danger"
         busy={signingOut}
-        onCancel={() => setConfirmDiscardCount(0)}
+        onCancel={() => setConfirmDiscardSummary(null)}
         onConfirm={() => void executeSignOut()}
       />
     </div>

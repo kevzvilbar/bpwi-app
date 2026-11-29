@@ -61,11 +61,15 @@ describe('sample-logs helpers', () => {
     assert.match(routeSrc, /sample_photo_cleanup[\s\S]*removeStoragePathsInChunks[\s\S]*failedPaths/);
   });
 
-  it('only lets department heads change sample rows (UI mirrors the database guard)', () => {
+  it('enforces sample-only edits for managers and read-only logs for schedulers/viewers (mirrors 035/043 DB guards)', () => {
     assert.equal(canEditLogRow('manager', { is_sample: true }), true);
     assert.equal(canEditLogRow('manager', { is_sample: false }), false);
     assert.equal(canEditLogRow('manager', {}), false);
-    for (const role of ['admin', 'scheduler', 'operator']) {
+    for (const role of ['scheduler', 'viewer']) {
+      assert.equal(canEditLogRow(role, { is_sample: false }), false, role);
+      assert.equal(canEditLogRow(role, { is_sample: true }), false, role);
+    }
+    for (const role of ['admin', 'operator']) {
       assert.equal(canEditLogRow(role, { is_sample: false }), true, role);
     }
   });
