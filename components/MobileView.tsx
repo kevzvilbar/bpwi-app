@@ -9,6 +9,7 @@ import PmCompleteModal from '@/components/PmCompleteModal';
 import MobileActivitiesAndSchedule, { type MobileArea, type MobileOp, type MobileShift } from '@/components/MobileActivitiesAndSchedule';
 import MobileTaskCard, { type MobileActType, type MobileTask } from '@/components/MobileTaskCard';
 import { ACTIVITY_BY_ID, type DailyActivityRow } from '@/lib/activity-types';
+import type { ActivityProfileLookup } from '@/lib/activity-report-parameters';
 import { manilaToday } from '@/lib/date';
 import { isNetworkErrorMessage } from '@/lib/error-utils';
 import { enqueueOfflineActivity, enqueueOfflineMutation, saveFieldReferenceSnapshot } from '@/lib/offline-queue';
@@ -77,6 +78,7 @@ export default function MobileView(p: {
   canLogSampleActivity?: boolean;
   canVerifyActivity?: boolean;
   operators: MobileOp[];
+  profiles?: ActivityProfileLookup[];
   shifts: MobileShift[];
   areas: MobileArea[];
   assignments: Asg[];
@@ -550,7 +552,7 @@ export default function MobileView(p: {
         <MobileActivitiesAndSchedule
           tab={tab} date={p.date} today={p.today} role={p.role} userId={p.userId}
           canLogActivity={p.canLogActivity} canLogSampleActivity={p.canLogSampleActivity}
-          scopedActivities={scopedActivities} scheduleList={scheduleList} opBy={opBy} areaBy={areaBy}
+          scopedActivities={scopedActivities} scheduleList={scheduleList} opBy={opBy} areaBy={areaBy} profiles={p.profiles}
           onEditActivity={(act) => { setLinkedPmForLog(null); setEditingActivity(act); setLoggerOpen(true); }}
           onActivityDeleted={(actId) => setActivities((prev) => prev.filter((x) => x.id !== actId))}
           onNavigateDate={(nextDate) => router.push(`/mobile?d=${nextDate}`)} onError={setMsg}

@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { ACTIVITY_BY_ID, canDeleteActivity, canEditActivity, type DailyActivityRow } from '@/lib/activity-types';
+import { resolveActivityReviewer, type ActivityProfileLookup } from '@/lib/activity-report-parameters';
+import { fmtTimeManila } from '@/lib/date';
 import { resolveActivityPhotoUrl } from '@/lib/activity-media';
 import { DEFAULT_STATION_CODE } from '@/lib/roster-helpers';
 import { SampleBadge } from '@/components/SampleBadge';
@@ -65,6 +67,7 @@ interface MobileActivitiesAndScheduleProps {
   scheduleList: MobileScheduleRow[];
   opBy: Map<string, MobileOp>;
   areaBy: Map<string, MobileArea>;
+  profiles?: ActivityProfileLookup[];
   onEditActivity: (act: DailyActivityRow) => void;
   onActivityDeleted: (actId: string) => void;
   onNavigateDate: (nextDate: string) => void;
@@ -83,6 +86,7 @@ export default function MobileActivitiesAndSchedule({
   scheduleList,
   opBy,
   areaBy,
+  profiles = [],
   onEditActivity,
   onActivityDeleted,
   onNavigateDate,
@@ -90,6 +94,7 @@ export default function MobileActivitiesAndSchedule({
 }: MobileActivitiesAndScheduleProps) {
   const [pendingDeleteAct, setPendingDeleteAct] = useState<DailyActivityRow | null>(null);
   const [deletingAct, setDeletingAct] = useState(false);
+  const profileById = new Map(profiles.map((u) => [u.id, u]));
 
   async function confirmDeleteActivity() {
     if (!pendingDeleteAct) return;
@@ -147,6 +152,7 @@ export default function MobileActivitiesAndSchedule({
               const area = act.area_code_id ? areaBy.get(act.area_code_id) : undefined;
               const lead = act.lead_operator_id ? opBy.get(act.lead_operator_id) : undefined;
               const crewNames = (act.crew_operator_ids ?? []).map((id) => opBy.get(id)?.full_name).filter(Boolean);
+              const reviewer = resolveActivityReviewer(act, profileById);
               const sc = statusColors[act.status] ?? statusColors.submitted;
               const avgErr = act.details?.avgErr;
               const hasAvgErr = typeof avgErr === 'number' || typeof avgErr === 'string';
@@ -197,6 +203,19 @@ export default function MobileActivitiesAndSchedule({
                     </div>
                   )}
                   {act.notes && <div style={{ fontSize: 12.5, color: 'var(--text)' }}>{act.notes}</div>}
+                  {reviewer && (
+                    <div
+                      style={{
+                        fontSize: 11.5,
+                        fontWeight: 700,
+                        color: reviewer.action === 'verified' ? 'var(--ok-fg)' : 'var(--danger)',
+                      }}
+                    >
+                      {reviewer.action === 'verified' ? '✓ Verified by ' : '⚠ Flagged by '}
+                      {reviewer.name}
+                      {reviewer.reviewedAt ? ` · ${fmtTimeManila(reviewer.reviewedAt)}` : ''}
+                    </div>
+                  )}
                   {Array.isArray(act.photo_urls) && act.photo_urls.length > 0 && !act.photos_purged_at && (
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 2 }}>
                       {act.photo_urls.map((u, i) => (

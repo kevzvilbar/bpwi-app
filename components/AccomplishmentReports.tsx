@@ -632,8 +632,18 @@ export default function AccomplishmentReports(p: Props) {
                 entries={selectedInboxReport.entries}
                 preparedByName={selectedInboxReport.prepared_by_name}
                 preparedByTitle={selectedInboxReport.prepared_by_title}
-                checkedByName={selectedInboxReport.checked_by_name}
-                checkedByTitle={selectedInboxReport.checked_by_title}
+                checkedByName={
+                  selectedInboxReport.checked_by_name ||
+                  (selectedInboxReport.status === 'checked' && selectedInboxReport.checked_by
+                    ? headById.get(selectedInboxReport.checked_by)?.full_name
+                    : null)
+                }
+                checkedByTitle={
+                  selectedInboxReport.checked_by_title ||
+                  (selectedInboxReport.status === 'checked' && selectedInboxReport.checked_by
+                    ? headById.get(selectedInboxReport.checked_by)?.job_title
+                    : null)
+                }
                 status={selectedInboxReport.status}
                 submittedAt={selectedInboxReport.submitted_at}
                 checkedAt={selectedInboxReport.checked_at}
@@ -793,8 +803,18 @@ export default function AccomplishmentReports(p: Props) {
               entries={entries}
               preparedByName={preparedName}
               preparedByTitle={preparedTitle}
-              checkedByName={activeReportForMy?.checked_by_name}
-              checkedByTitle={activeReportForMy?.checked_by_title}
+              checkedByName={
+                activeReportForMy?.checked_by_name ||
+                (activeReportForMy?.status === 'checked' && activeReportForMy.checked_by
+                  ? headById.get(activeReportForMy.checked_by)?.full_name
+                  : null)
+              }
+              checkedByTitle={
+                activeReportForMy?.checked_by_title ||
+                (activeReportForMy?.status === 'checked' && activeReportForMy.checked_by
+                  ? headById.get(activeReportForMy.checked_by)?.job_title
+                  : null)
+              }
               status={activeReportForMy?.status}
               submittedAt={activeReportForMy?.submitted_at}
               checkedAt={activeReportForMy?.checked_at}

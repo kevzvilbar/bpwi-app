@@ -5,6 +5,7 @@ import { extractGpsMetadata, formatGpsBadgeLabel } from '@/lib/gps-accuracy';
 import { resolveActivityPhotoUrl } from '@/lib/activity-media';
 import { ACTIVITY_BY_ID, type DailyActivityRow } from '@/lib/activity-types';
 import { formatTelemetrySummary } from '@/lib/activity-telemetry';
+import type { ActivityResolvedReview } from '@/lib/activity-report-parameters';
 import { Badge } from '@/components/ui';
 import { SampleBadge } from '@/components/SampleBadge';
 
@@ -35,6 +36,7 @@ export interface ActivityFeedCardProps {
   area?: { code: string; name: string | null };
   leadName?: string;
   crewNames: string[];
+  reviewer?: ActivityResolvedReview | null;
   canVerifyActivity: boolean;
   canEdit: boolean;
   canDelete: boolean;
@@ -56,6 +58,7 @@ export default function ActivityFeedCard({
   area,
   leadName,
   crewNames,
+  reviewer,
   canVerifyActivity,
   canEdit,
   canDelete,
@@ -129,6 +132,17 @@ export default function ActivityFeedCard({
       )}
 
       {act.notes && <div className="text-sm">{act.notes}</div>}
+
+      {reviewer && (
+        <div
+          className="text-xs font-bold"
+          style={{ color: reviewer.action === 'verified' ? 'var(--ok-fg)' : 'var(--danger)' }}
+        >
+          {reviewer.action === 'verified' ? '✓ Verified by ' : '⚠ Flagged by '}
+          {reviewer.name}
+          {reviewer.reviewedAt ? ` · ${fmtTimeManila(reviewer.reviewedAt)}` : ''}
+        </div>
+      )}
 
       {act.review_note && (
         <div className="alert alert-danger card-pad-xs text-xs">

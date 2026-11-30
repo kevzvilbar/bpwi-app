@@ -115,4 +115,50 @@ describe('ActivityFeedCard Edit/Delete visibility', () => {
     expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument();
   });
+
+  it('displays verifier and flagger attribution when reviewer metadata is provided', () => {
+    const { rerender } = render(
+      <ActivityFeedCard
+        act={{ ...BASE_ACT, status: 'verified', verified_by: 'u-kv', verified_at: '2026-11-27T02:00:00Z' }}
+        crewNames={[]}
+        reviewer={{ action: 'verified', name: 'Kevin Vilbar', title: 'Operations Head', reviewedAt: '2026-11-27T02:00:00Z' }}
+        canVerifyActivity={false}
+        canEdit={false}
+        canDelete={false}
+        isFlagging={false}
+        flagReason=""
+        onFlagReasonChange={vi.fn()}
+        onToggleFlag={vi.fn()}
+        onVerify={vi.fn()}
+        onConfirmFlag={vi.fn()}
+        onPrint={vi.fn()}
+        onEdit={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText(/✓ Verified by Kevin Vilbar/)).toBeInTheDocument();
+
+    rerender(
+      <ActivityFeedCard
+        act={{ ...BASE_ACT, status: 'flagged', verified_by: 'u-kv', verified_at: '2026-11-27T02:00:00Z' }}
+        crewNames={[]}
+        reviewer={{ action: 'flagged', name: 'Kevin Vilbar', title: 'Operations Head', reviewedAt: '2026-11-27T02:00:00Z' }}
+        canVerifyActivity={false}
+        canEdit={false}
+        canDelete={false}
+        isFlagging={false}
+        flagReason=""
+        onFlagReasonChange={vi.fn()}
+        onToggleFlag={vi.fn()}
+        onVerify={vi.fn()}
+        onConfirmFlag={vi.fn()}
+        onPrint={vi.fn()}
+        onEdit={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText(/⚠ Flagged by Kevin Vilbar/)).toBeInTheDocument();
+  });
 });

@@ -3,26 +3,27 @@
 import { useEffect, useState } from 'react';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { ACTIVITY_BY_ID, type DailyActivityRow, type JobOrderRow } from '@/lib/activity-types';
-import { formatTaggedGpsPosition, GPS_INTERNAL_DETAIL_KEYS } from '@/lib/gps-accuracy';
+import { formatTaggedGpsPosition } from '@/lib/gps-accuracy';
 import {
-  LEAK_INTERNAL_DETAIL_KEYS,
   computeLeakVolumeLoss,
   hydrateLeakLossDetails,
 } from '@/lib/leak-volume-loss';
 import {
-  FLUSHING_INTERNAL_DETAIL_KEYS,
   formatFlushingMeterStatusLabel,
   hydrateFlushingSummaryFromDetails,
 } from '@/lib/flushing-volume';
 import {
-  GENSET_INTERNAL_DETAIL_KEYS,
   evaluateGensetDurationGuidance,
   evaluateGensetHealth,
   formatGensetRunModeLabel,
   hasGensetChecklistDetails,
   hydrateGensetMonitoringDetails,
 } from '@/lib/genset-monitoring';
-import { describeChlorineRefill } from '@/lib/chlorine-refill';
+import {
+  formatActivityParameterRows,
+  resolveActivityVerifier,
+  type ActivityProfileLookup,
+} from '@/lib/activity-report-parameters';
 import { computeJobOrderSlaStatus, formatSlaDurationLabel } from '@/lib/job-order-sla';
 import WellPulloutReportSheet from '@/components/WellPulloutReportSheet';
 import TankCleaningReportSheet from '@/components/TankCleaningReportSheet';
@@ -72,15 +73,21 @@ export default function PrintableActivityReport(p: {
   activity?: DailyActivityRow | null;
   jobOrder?: JobOrderRow | null;
   operators: LookupOp[];
+  profiles?: ActivityProfileLookup[];
   areas: LookupArea[];
   shifts: LookupShift[];
   onClose: () => void;
 }) {
   const [sheetView, setSheetView] = useState<'form' | 'standard'>('form');
   const [fetchedSig, setFetchedSig] = useState<{ id: string; data: string | null } | null>(null);
+  const [fetchedVerifier, setFetchedVerifier] = useState<ActivityProfileLookup | null>(null);
   const actId = p.activity?.id ?? '';
   const actType = p.activity?.activity_type;
   const actSignatureProp = p.activity?.signature_data;
+  const verifiedById = p.activity?.status === 'verified' ? (p.activity.verified_by ?? '') : '';
+  const hasVerifierInProps = Boolean(
+    verifiedById && (p.profiles ?? []).some((u) => u.id === verifiedById && u.full_name?.trim()),
+  );
 
   useEffect(() => {
     const preferForm =
@@ -112,11 +119,33 @@ export default function PrintableActivityReport(p: {
     };
   }, [actId, p.mode, actType, actSignatureProp]);
 
+  useEffect(() => {
+    if (!verifiedById || hasVerifierInProps) return;
+    let active = true;
+    void supabaseBrowser()
+      .from('user_profiles')
+      .select('id, full_name, job_title, role')
+      .eq('id', verifiedById)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (!active || !data) return;
+        setFetchedVerifier(data as unknown as ActivityProfileLookup);
+      });
+    return () => {
+      active = false;
+    };
+  }, [verifiedById, hasVerifierInProps]);
+
   if (!p.activity && !p.jobOrder) return null;
 
   const opBy = new Map(p.operators.map((o) => [o.id, o]));
   const areaBy = new Map(p.areas.map((a) => [a.id, a]));
   const shiftBy = new Map(p.shifts.map((s) => [s.id, s]));
+  const profileById = new Map<string, ActivityProfileLookup>();
+  if (fetchedVerifier) profileById.set(fetchedVerifier.id, fetchedVerifier);
+  for (const prof of p.profiles ?? []) {
+    profileById.set(prof.id, prof);
+  }
 
   const act = p.activity ?? null;
   const jo = p.jobOrder ?? null;
@@ -171,52 +200,11 @@ export default function PrintableActivityReport(p: {
   const gensetGuidance = gensetChecklist
     ? evaluateGensetDurationGuidance(gensetChecklist.runMode, gensetChecklist.runDurationMin, gensetChecklist.unitFuelType)
     : null;
-  const isChlorineRefill = act?.activity_type === 'chlorine_refill';
-  const telemetryEntries = isChlorineRefill
-    ? describeChlorineRefill(det).map((row) => ({ key: row.label, formattedVal: row.value }))
-    : act
-    ? Object.entries(det)
-        .filter(
-          ([key]) =>
-            !GPS_INTERNAL_DETAIL_KEYS.has(key) &&
-            !LEAK_INTERNAL_DETAIL_KEYS.has(key) &&
-            !FLUSHING_INTERNAL_DETAIL_KEYS.has(key) &&
-            !(gensetChecklist && GENSET_INTERNAL_DETAIL_KEYS.has(key)),
-        )
-        .map(([key, val]) => {
-          if (val === null || val === undefined || val === '') return null;
-          const formattedVal = Array.isArray(val)
-            ? val
-                .map((item) => {
-                  if (key === 'usedMaterials' && typeof item === 'object' && item !== null) {
-                    const m = item as { item?: unknown; qty?: unknown; unit?: unknown };
-                    const u = typeof m.unit === 'string' && m.unit.trim() ? ` ${m.unit.trim()}` : '';
-                    return `${String(m.item ?? '')} (${String(m.qty ?? '1')}${u})`;
-                  }
-                  if (key === 'blowOffs' && typeof item === 'object' && item !== null) {
-                    const b = item as { name?: unknown; initialRead?: unknown; finalRead?: unknown; diameterMm?: unknown; pressurePsi?: unknown; durationMinutes?: unknown; volumeM3?: unknown };
-                    if (b.volumeM3 != null && b.diameterMm != null) {
-                      return `${String(b.name ?? 'Blow-off')} (${String(b.diameterMm)}mm @ ${String(b.pressurePsi ?? '—')} PSI, ${String(b.durationMinutes ?? '—')} min = ${Number(b.volumeM3).toFixed(2)} m³)`;
-                    }
-                    if (b.initialRead != null || b.finalRead != null) {
-                      return `${String(b.name ?? 'Blow-off')} (${String(b.initialRead ?? '—')} → ${String(b.finalRead ?? '—')} m³)`;
-                    }
-                    return String(b.name ?? 'Blow-off');
-                  }
-                  if (key === 'fuelDistributions' && typeof item === 'object' && item !== null) {
-                    const s = item as { destinationSite?: unknown; liters?: unknown; containerNote?: unknown };
-                    const note = typeof s.containerNote === 'string' && s.containerNote.trim() ? ` (${s.containerNote.trim()})` : '';
-                    return `${String(s.destinationSite ?? 'Site')}: ${String(s.liters ?? '—')} L${note}`;
-                  }
-                  return typeof item === 'object' && item !== null ? Object.values(item).filter(Boolean).join(' · ') : String(item);
-                })
-                .join('; ')
-            : typeof val === 'object'
-              ? JSON.stringify(val)
-              : String(val);
-          return formattedVal ? { key, formattedVal } : null;
-        })
-        .filter((entry): entry is { key: string; formattedVal: string } => Boolean(entry))
+  const verifier = resolveActivityVerifier(act, profileById);
+  const telemetryEntries = act
+    ? formatActivityParameterRows(act.activity_type, det, {
+        skipGensetChecklist: Boolean(gensetChecklist),
+      })
     : [];
 
   return (
@@ -340,6 +328,9 @@ export default function PrintableActivityReport(p: {
               areaLabel={areaLabel}
               leadOpName={leadOp?.full_name ?? ''}
               crewNames={crewOps}
+              verifiedByName={verifier?.name ?? null}
+              verifiedByTitle={verifier?.title ?? null}
+              verifiedAt={verifier?.reviewedAt ?? null}
             />
           </ReportViewport>
         ) : showTankCleaningSheet && act ? (
@@ -350,6 +341,9 @@ export default function PrintableActivityReport(p: {
               areaLabel={areaLabel}
               leadOp={leadOp ?? null}
               crewOps={crewOpObjects}
+              verifiedByName={verifier?.name ?? null}
+              verifiedByTitle={verifier?.title ?? null}
+              verifiedAt={verifier?.reviewedAt ?? null}
             />
           </ReportViewport>
         ) : showLeakVolumeSheet && act ? (
@@ -360,6 +354,9 @@ export default function PrintableActivityReport(p: {
               areaLabel={areaLabel}
               leadOpName={leadOp?.full_name ?? ''}
               crewNames={crewOps}
+              verifiedByName={verifier?.name ?? null}
+              verifiedByTitle={verifier?.title ?? null}
+              verifiedAt={verifier?.reviewedAt ?? null}
             />
           </ReportViewport>
         ) : showFlushingVolumeSheet && act ? (
@@ -370,6 +367,9 @@ export default function PrintableActivityReport(p: {
               areaLabel={areaLabel}
               leadOpName={leadOp?.full_name ?? ''}
               crewNames={crewOps}
+              verifiedByName={verifier?.name ?? null}
+              verifiedByTitle={verifier?.title ?? null}
+              verifiedAt={verifier?.reviewedAt ?? null}
             />
           </ReportViewport>
         ) : (
@@ -393,11 +393,17 @@ export default function PrintableActivityReport(p: {
                     <div><b>Area / Station:</b> {areaObj ? `${areaObj.code}${areaObj.name ? ` (${areaObj.name})` : ''}` : 'N/A'}</div>
                     <div><b>Block &amp; Lot / Site:</b> {act?.block_lot ?? jo?.block_lot ?? act?.site_or_well ?? 'N/A'}</div>
                     <div><b>Meter Brand:</b> {detPrim('meterBrand') ?? 'N/A'}</div>
-                    <div><b>Meter Serial #:</b> {detPrim('meterSerialNumber') ?? 'N/A'}</div>
-                    <div><b>Meter Size:</b> {detPrim('meterSize') ?? '1/2"'} ({detPrim('meterNature') ?? 'Old'})</div>
+                    <div><b>Serial #:</b> {detPrim('meterSerialNumber') ?? 'N/A'}</div>
+                    <div><b>Size:</b> {detPrim('meterSize') ?? '1/2"'} ({detPrim('meterNature') ?? 'Old'})</div>
                     <div><b>Test Type:</b> {detPrim('testNature') ?? 'Re-testing'} (Ref: {detPrim('refVolumeM3') ?? 0.01} m³)</div>
+                    {verifier && (
+                      <div style={{ gridColumn: gpsInfo ? undefined : '1 / -1' }}>
+                        <b>Checked / Verified By:</b> {verifier.name}
+                        {verifier.reviewedAt ? ` (${fmtTs(verifier.reviewedAt)})` : ''}
+                      </div>
+                    )}
                     {gpsInfo && (
-                      <div style={{ gridColumn: '1 / -1' }}>
+                      <div style={{ gridColumn: verifier ? undefined : '1 / -1' }}>
                         <b>GPS Position:</b>{' '}
                         <a href={gpsInfo.mapUrl} target="_blank" rel="noreferrer" style={{ color: '#0f172a', textDecoration: 'underline' }}>
                           {gpsInfo.coords}
@@ -471,8 +477,11 @@ export default function PrintableActivityReport(p: {
                         subtitle: 'Signature over Printed Name',
                       },
                       {
+                        printedName: verifier?.name ?? '',
                         roleTitle: 'Verified / Noted By',
-                        subtitle: 'Supervisor / Operations Head',
+                        subtitle: verifier
+                          ? [verifier.title || 'Supervisor / Operations Head', verifier.reviewedAt ? `Verified ${fmtTs(verifier.reviewedAt)}` : null].filter(Boolean).join(' · ')
+                          : 'Supervisor / Operations Head',
                       },
                     ]}
                     lineHeight={52}
@@ -495,6 +504,15 @@ export default function PrintableActivityReport(p: {
                     <div><b>Turnaround Time:</b> {calcTatHours(jo?.created_at ?? act?.started_at, jo?.completed_at ?? act?.completed_at) ?? 'N/A'}</div>
                     <div><b>Started / Created:</b> {fmtTs(jo?.created_at ?? act?.started_at ?? act?.created_at)}</div>
                     <div><b>Completed:</b> {fmtTs(jo?.completed_at ?? act?.completed_at)}</div>
+                    {verifier && (
+                      <>
+                        <div>
+                          <b>Checked / Verified By:</b> {verifier.name}
+                          {verifier.title ? ` (${verifier.title})` : ''}
+                        </div>
+                        <div><b>Verified At:</b> {fmtTs(verifier.reviewedAt)}</div>
+                      </>
+                    )}
                     {act && (
                       <>
                         <div>
@@ -607,10 +625,13 @@ export default function PrintableActivityReport(p: {
                         </span>
                       </div>
                       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
-                        <div><b>Unit Type:</b> {gensetChecklist.unitFuelType}</div>
-                        <div><b>Run Mode:</b> {formatGensetRunModeLabel(gensetChecklist.runMode)}</div>
+                        <div><b>Unit Fuel Type:</b> {gensetChecklist.unitFuelType}</div>
+                        <div><b>Run / Exercise Mode:</b> {formatGensetRunModeLabel(gensetChecklist.runMode)}</div>
+                        {detStr('gensetCause') && (
+                          <div><b>Run Cause:</b> {detStr('gensetCause')}</div>
+                        )}
                         <div>
-                          <b>Run Duration:</b>{' '}
+                          <b>Run Duration (mins):</b>{' '}
                           {gensetChecklist.runMode === 'skipped_ran_outage'
                             ? 'Skipped (Already Ran on Outage)'
                             : gensetChecklist.runDurationMin
@@ -627,7 +648,7 @@ export default function PrintableActivityReport(p: {
                           {det.gensetFinalFuel != null && String(det.gensetFinalFuel).trim() !== '' ? String(det.gensetFinalFuel) : '—'}
                         </div>
                         <div><b>Engine Oil Level:</b> {gensetChecklist.oilLevel}</div>
-                        <div><b>Coolant Level:</b> {gensetChecklist.coolantLevel}</div>
+                        <div><b>Coolant / Radiator:</b> {gensetChecklist.coolantLevel}</div>
                         <div>
                           <b>Battery &amp; Cranking:</b> {gensetChecklist.batteryStatus}
                           {gensetChecklist.batteryVoltageV ? ` (${gensetChecklist.batteryVoltageV} V)` : ''}
@@ -654,7 +675,7 @@ export default function PrintableActivityReport(p: {
                       )}
                       {gensetChecklist.standbyNote && (
                         <div style={{ fontSize: 11 }}>
-                          <b>Standby Observation Notes:</b> {gensetChecklist.standbyNote}
+                          <b>Additional Observations / Maintenance Needed:</b> {gensetChecklist.standbyNote}
                         </div>
                       )}
                     </div>
@@ -673,12 +694,12 @@ export default function PrintableActivityReport(p: {
                           </tr>
                         </thead>
                         <tbody>
-                          {telemetryEntries.map(({ key, formattedVal }) => (
+                          {telemetryEntries.map(({ key, label, value }) => (
                             <tr key={key}>
-                              <td style={{ border: '1px solid #334155', padding: '5px 8px', fontWeight: 600, textTransform: isChlorineRefill ? 'none' : 'capitalize' }}>
-                                {isChlorineRefill ? key : key.replace(/([A-Z])/g, ' $1')}
+                              <td style={{ border: '1px solid #334155', padding: '5px 8px', fontWeight: 600 }}>
+                                {label}
                               </td>
-                              <td style={{ border: '1px solid #334155', padding: '5px 8px' }}>{formattedVal}</td>
+                              <td style={{ border: '1px solid #334155', padding: '5px 8px' }}>{value}</td>
                             </tr>
                           ))}
                         </tbody>
@@ -694,8 +715,11 @@ export default function PrintableActivityReport(p: {
                         subtitle: 'Assigned Operator / Personnel',
                       },
                       {
+                        printedName: verifier?.name ?? '',
                         roleTitle: 'Checked / Verified By',
-                        subtitle: 'Signature over Printed Name',
+                        subtitle: verifier
+                          ? [verifier.title || 'Supervisor / Operations Head', verifier.reviewedAt ? `Verified ${fmtTs(verifier.reviewedAt)}` : null].filter(Boolean).join(' · ')
+                          : 'Signature over Printed Name',
                       },
                     ]}
                     lineHeight={38}

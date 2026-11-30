@@ -21,6 +21,7 @@ import {
   REPORT_BORDER_LIGHT,
   ReportLetterhead,
   ReportSignatureGrid,
+  formatReportPrintedTs,
 } from '@/components/ReportSheetPrimitives';
 
 type LookupOp = { id: string; full_name: string; position: string | null };
@@ -31,6 +32,9 @@ interface TankCleaningReportSheetProps {
   areaLabel: string;
   leadOp: LookupOp | null;
   crewOps: LookupOp[];
+  verifiedByName?: string | null;
+  verifiedByTitle?: string | null;
+  verifiedAt?: string | null;
 }
 
 const B = REPORT_BORDER_LIGHT;
@@ -139,6 +143,9 @@ export default function TankCleaningReportSheet({
   areaLabel,
   leadOp,
   crewOps,
+  verifiedByName = null,
+  verifiedByTitle = null,
+  verifiedAt = null,
 }: TankCleaningReportSheetProps) {
   const tc = hydrateTankCleaningDetails(activity.details ?? {});
   const evalRes = evaluateTankWaterQuality(tc);
@@ -363,6 +370,16 @@ export default function TankCleaningReportSheet({
               <strong>{preparedByName}</strong> ({preparedByRole})
             </td>
           </tr>
+          {verifiedByName && (
+            <tr>
+              <th style={TH_CELL}>Verified By</th>
+              <td colSpan={3} style={TD_CELL}>
+                <strong>{verifiedByName}</strong>
+                {verifiedByTitle ? ` (${verifiedByTitle})` : ''}
+                {verifiedAt ? ` · Verified ${formatReportPrintedTs(verifiedAt)}` : ''}
+              </td>
+            </tr>
+          )}
         </tbody>
       </table>
 
@@ -554,9 +571,13 @@ export default function TankCleaningReportSheet({
             },
             {
               topLabel: 'Noted By',
-              printedName: tc.notedByName || ' ',
+              printedName: tc.notedByName.trim() || verifiedByName?.trim() || ' ',
               roleTitle: 'Noted By',
-              subtitle: 'Technical Head / Supervisor · Date: __________',
+              subtitle: verifiedByName
+                ? tc.notedByName.trim() && tc.notedByName.trim().toLowerCase() !== verifiedByName.trim().toLowerCase()
+                  ? `Technical Head / Supervisor · Verified by ${verifiedByName}${verifiedAt ? ` (${formatReportPrintedTs(verifiedAt)})` : ''}`
+                  : `${verifiedByTitle || 'Technical Head / Supervisor'}${verifiedAt ? ` · Verified ${formatReportPrintedTs(verifiedAt)}` : ''}`
+                : 'Technical Head / Supervisor · Date: __________',
             },
             {
               topLabel: 'Approved By',

@@ -14,6 +14,7 @@ import {
   REPORT_SECTION_BAR_STYLE,
   ReportLetterhead,
   ReportSignatureGrid,
+  formatReportPrintedTs,
 } from '@/components/ReportSheetPrimitives';
 
 interface WellPulloutReportSheetProps {
@@ -22,6 +23,9 @@ interface WellPulloutReportSheetProps {
   areaLabel: string;
   leadOpName: string;
   crewNames?: string[];
+  verifiedByName?: string | null;
+  verifiedByTitle?: string | null;
+  verifiedAt?: string | null;
 }
 
 type FieldRowSpec = {
@@ -252,6 +256,9 @@ export default function WellPulloutReportSheet({
   areaLabel,
   leadOpName,
   crewNames = [],
+  verifiedByName = null,
+  verifiedByTitle = null,
+  verifiedAt = null,
 }: WellPulloutReportSheetProps) {
   const w = resolveInstalledPulloutSpecs(hydrateWellPulloutDetails(activity.details ?? {}), activity.activity_date);
   const derivedMY = deriveMonthYear(activity.activity_date || w.dateStarted);
@@ -677,7 +684,16 @@ export default function WellPulloutReportSheet({
       </div>
       <ReportSignatureGrid
         entries={[
-          { topLabel: 'Checked By:', printedName: w.checkedByCoordinator, roleTitle: '', subtitle: 'Site Coordinator / Electrician' },
+          {
+            topLabel: 'Checked By:',
+            printedName: w.checkedByCoordinator.trim() || verifiedByName?.trim() || '',
+            roleTitle: '',
+            subtitle: verifiedByName
+              ? w.checkedByCoordinator.trim() && w.checkedByCoordinator.trim().toLowerCase() !== verifiedByName.trim().toLowerCase()
+                ? `Site Coordinator / Electrician · Verified by ${verifiedByName}${verifiedAt ? ` (${formatReportPrintedTs(verifiedAt)})` : ''}`
+                : `${verifiedByTitle || 'Site Coordinator / Electrician'}${verifiedAt ? ` · Verified ${formatReportPrintedTs(verifiedAt)}` : ''}`
+              : 'Site Coordinator / Electrician',
+          },
           { topLabel: 'Noted By:', printedName: w.notedByEngineer, roleTitle: '', subtitle: 'Electromechanical Engineer / Technical Head' },
         ]}
         lineHeight={18}

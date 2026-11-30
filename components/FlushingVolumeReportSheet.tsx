@@ -25,6 +25,9 @@ interface FlushingVolumeReportSheetProps {
   areaLabel: string;
   leadOpName: string;
   crewNames?: string[];
+  verifiedByName?: string | null;
+  verifiedByTitle?: string | null;
+  verifiedAt?: string | null;
 }
 
 const B = REPORT_BORDER;
@@ -39,6 +42,9 @@ export default function FlushingVolumeReportSheet({
   areaLabel,
   leadOpName,
   crewNames = [],
+  verifiedByName = null,
+  verifiedByTitle = null,
+  verifiedAt = null,
 }: FlushingVolumeReportSheetProps) {
   const d = activity.details ?? {};
   const summary = hydrateFlushingSummaryFromDetails(d);
@@ -73,9 +79,15 @@ export default function FlushingVolumeReportSheet({
         <div><b>Location / Line:</b> {locationLine}</div>
         <div><b>Mother Meter Status:</b> {formatFlushingMeterStatusLabel(summary.meterStatus)}</div>
         <div><b>Volume Basis:</b> {basisLabel}</div>
-        <div style={{ gridColumn: '1 / -1' }}>
+        <div style={{ gridColumn: verifiedByName ? undefined : '1 / -1' }}>
           <b>GPS Position:</b> {gpsInfo ? `${gpsInfo.coords} (${gpsInfo.sourceLabel})` : 'Not tagged'}
         </div>
+        {verifiedByName && (
+          <div>
+            <b>Checked / Verified By:</b> {verifiedByName}
+            {verifiedAt ? ` (${formatReportPrintedTs(verifiedAt)})` : ''}
+          </div>
+        )}
       </div>
 
       {/* Section I: Formula & Total Volume Callout */}
@@ -252,8 +264,11 @@ export default function FlushingVolumeReportSheet({
             subtitle: crewNames.length > 0 ? `Crew: ${crewNames.join(', ')}` : 'Lead Operator / Personnel',
           },
           {
+            printedName: verifiedByName ?? '',
             roleTitle: 'Checked / Verified By',
-            subtitle: 'Supervisor / Operations Head',
+            subtitle: verifiedByName
+              ? [verifiedByTitle || 'Supervisor / Operations Head', verifiedAt ? `Verified ${formatReportPrintedTs(verifiedAt)}` : null].filter(Boolean).join(' · ')
+              : 'Supervisor / Operations Head',
           },
         ]}
         gap={36}

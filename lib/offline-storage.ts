@@ -1,4 +1,5 @@
 import type { DailyActivityRow } from './activity-types';
+import type { ActivityProfileLookup } from './activity-report-parameters';
 import type { ActivityDetailFieldsState } from './activity-logger-details';
 import type { GpsSource } from './gps-accuracy';
 import { extractOfflineBlobId, newClientId, OFFLINE_BLOB_PREFIX } from './offline-sync-core';
@@ -85,6 +86,7 @@ export interface FieldReferenceSnapshot {
   savedAt: string;
   snapshotDate: string;
   operators: FieldSnapshotOperator[];
+  profiles?: ActivityProfileLookup[];
   shifts: FieldSnapshotShift[];
   areas: FieldSnapshotArea[];
   assignments: FieldSnapshotAssignment[];

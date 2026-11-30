@@ -14,6 +14,7 @@ import {
 } from '@/lib/query-columns';
 import { getErrorMessage } from '@/lib/error-utils';
 import type { DailyActivityRow } from '@/lib/activity-types';
+import type { ActivityProfileLookup } from '@/lib/activity-report-parameters';
 import {
   loadFieldReferenceSnapshot,
   saveFieldReferenceSnapshot,
@@ -101,13 +102,17 @@ export default function FieldOfflineShell() {
         const pmTo = addIsoDays(targetDate, 30);
         const ownActFilter = !perms.canVerifyActivity ? buildOwnActivityOrFilter(user.id, operatorId) : null;
 
-        const [areasPrimary, ops, shifts, allAsg, standby, tasksPrimary, actTypes, dailyActs] = await Promise.all([
+        const [areasPrimary, ops, profilesRes, shifts, allAsg, standby, tasksPrimary, actTypes, dailyActs] = await Promise.all([
           sb.from('area_codes').select('id, code, name, category, sub_sites'),
           sb
             .from('operators')
             .select('id, full_name, position, default_station')
             .eq('is_active', true)
             .order('sort_order'),
+          sb
+            .from('user_profiles')
+            .select('id, full_name, job_title, role')
+            .order('full_name'),
           sb
             .from('shift_types')
             .select('id, code, description, start_time, end_time, background_color, text_color, is_off')
@@ -205,6 +210,9 @@ export default function FieldOfflineShell() {
             phone_number: null,
             default_station: o.default_station,
           })),
+          profiles: profilesRes.error
+            ? (cachedForUser?.profiles ?? [])
+            : ((profilesRes.data ?? []) as ActivityProfileLookup[]),
           shifts: (shifts.data ?? []) as FieldReferenceSnapshot['shifts'],
           areas: (areasRes.data ?? []) as FieldSnapshotArea[],
           assignments: asgRows
@@ -389,6 +397,7 @@ export default function FieldOfflineShell() {
         canLogSampleActivity={snapshot.canLogSampleActivity}
         canVerifyActivity={snapshot.canVerifyActivity}
         operators={snapshot.operators}
+        profiles={snapshot.profiles}
         shifts={snapshot.shifts}
         areas={snapshot.areas}
         assignments={snapshot.assignments}

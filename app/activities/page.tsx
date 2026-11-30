@@ -11,6 +11,7 @@ import {
 import { isMissingCompletedByColumnError } from '@/lib/pm-credit';
 import { mergeJobOrders } from '@/lib/job-order-merge';
 import type { DailyActivityRow, JobOrderRow, ShiftHandoverRow } from '@/lib/activity-types';
+import type { ActivityProfileLookup } from '@/lib/activity-report-parameters';
 import ActivitiesMonitor from '@/components/ActivitiesMonitor';
 
 export const dynamic = 'force-dynamic';
@@ -56,7 +57,7 @@ export default async function ActivitiesPage({ searchParams }: { searchParams: P
   const overdueFrom = addDays(date, -180);
   const ownActFilter = !p.canVerifyActivity ? buildOwnActivityOrFilter(p.user?.id, p.operatorId) : null;
 
-  const [areasPrimary, opsRes, shiftsRes, asgRes, standbyRes, pmPrimary, actRes, openJoRes, recentClosedJoRes, hoRes] = await Promise.all([
+  const [areasPrimary, opsRes, profilesRes, shiftsRes, asgRes, standbyRes, pmPrimary, actRes, openJoRes, recentClosedJoRes, hoRes] = await Promise.all([
     p.sb
       .from('area_codes')
       .select('id, code, name, category, background_color, text_color, sub_sites')
@@ -66,6 +67,10 @@ export default async function ActivitiesPage({ searchParams }: { searchParams: P
       .select('id, full_name, position, phone_number, default_station')
       .eq('is_active', true)
       .order('sort_order'),
+    p.sb
+      .from('user_profiles')
+      .select('id, full_name, job_title, role')
+      .order('full_name'),
     p.sb
       .from('shift_types')
       .select('id, code, description, duration_hours, start_time, end_time, background_color, text_color, is_off')
@@ -173,6 +178,7 @@ export default async function ActivitiesPage({ searchParams }: { searchParams: P
       canVerifyActivity={p.canVerifyActivity}
       isAdmin={p.isAdmin}
       operators={opsRes.data ?? []}
+      profiles={profilesRes.error ? [] : ((profilesRes.data ?? []) as ActivityProfileLookup[])}
       shifts={shiftsRes.data ?? []}
       areas={areasRes.data ?? []}
       assignments={asgRes.data ?? []}

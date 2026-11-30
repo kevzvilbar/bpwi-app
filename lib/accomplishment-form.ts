@@ -196,18 +196,55 @@ export function buildActivityRemarks(a: DailyActivityRow): string {
   const parts: string[] = [];
   if (a.site_or_well) parts.push(a.site_or_well);
   const d = (a.details ?? {}) as Record<string, unknown>;
+  const pick = (...keys: string[]): unknown => {
+    for (const k of keys) {
+      if (d[k] != null && d[k] !== '') return d[k];
+    }
+    return null;
+  };
   const readings: string[] = [];
-  if (d.pressure_psi != null && d.pressure_psi !== '') readings.push(`PG: ${d.pressure_psi} PSI`);
-  if (d.flow_lps != null && d.flow_lps !== '') readings.push(`Flow: ${d.flow_lps} LPS`);
-  if (d.totalizer_m3 != null && d.totalizer_m3 !== '') readings.push(`FM: ${d.totalizer_m3} m³`);
-  if (d.chlorine_mg_l != null && d.chlorine_mg_l !== '') readings.push(`Cl2: ${d.chlorine_mg_l} mg/L`);
+  const pressure = pick('pressure_psi', 'pressurePsi');
+  const flow = pick('flow_lps', 'flowLps');
+  const totalizer = pick('totalizer_m3', 'totalizerReading');
+  const chlorine = pick('chlorine_mg_l', 'chlorineResidual');
+  if (pressure !== null) readings.push(`PG: ${pressure} PSI`);
+  if (flow !== null) readings.push(`Flow: ${flow} LPS`);
+  if (totalizer !== null) readings.push(`FM: ${totalizer} m³`);
+  if (chlorine !== null && a.activity_type !== 'chlorine_refill') readings.push(`Cl2: ${chlorine} mg/L`);
   if (a.activity_type === 'chlorine_refill') {
     readings.push(...describeChlorineRefill(d).map((row) => `${row.label}: ${row.value}`));
   }
+  if (a.activity_type === 'backwash') {
+    const dur = pick('backwashDurationMin');
+    const pIn = pick('backwashPressureInPsi');
+    const pOut = pick('backwashPressureOutPsi');
+    const clarity = pick('waterClarity');
+    const tStart = pick('productTurbidityStartNtu');
+    const tEnd = pick('productTurbidityEndNtu');
+    if (dur !== null) readings.push(`Duration: ${dur} mins`);
+    if (pIn !== null || pOut !== null) readings.push(`Before BW: ${pIn ?? '—'}/${pOut ?? '—'} PSI`);
+    if (clarity !== null) readings.push(`Discharge Clarity: ${clarity}`);
+    if (tStart !== null || tEnd !== null) readings.push(`Product Turb: ${tStart ?? '—'}→${tEnd ?? '—'} NTU`);
+  }
+  const turbidity = pick('turbidityNtu');
+  const ph = pick('phLevel');
+  if (turbidity !== null) readings.push(`Turbidity: ${turbidity} NTU`);
+  if (ph !== null) readings.push(`pH: ${ph}`);
+  const swl = pick('swlMeters');
+  const pwl = pick('pwlMeters');
+  const drawdown = pick('drawdownMeters');
+  if (swl !== null) readings.push(`SWL: ${swl} m`);
+  if (pwl !== null) readings.push(`PWL: ${pwl} m`);
+  if (drawdown !== null) readings.push(`Drawdown: ${drawdown} m`);
   if (d.pipe_scope) readings.push(String(d.pipe_scope));
-  if (d.pipe_size) readings.push(`Ø${d.pipe_size}`);
-  if (d.fm_before != null && d.fm_before !== '') readings.push(`FM Before: ${d.fm_before}`);
-  if (d.fm_after != null && d.fm_after !== '') readings.push(`FM After: ${d.fm_after}`);
+  const pipeSize = pick('pipe_size', 'pipeSize');
+  if (pipeSize !== null) readings.push(`Ø${pipeSize}`);
+  const leakType = pick('leakType');
+  if (leakType !== null) readings.push(String(leakType));
+  const fmBefore = pick('fm_before', 'flushingInitialRead');
+  const fmAfter = pick('fm_after', 'flushingFinalRead');
+  if (fmBefore !== null) readings.push(`FM Before: ${fmBefore}`);
+  if (fmAfter !== null) readings.push(`FM After: ${fmAfter}`);
   if (d.verdict) readings.push(`${d.verdict}${d.recommendation ? ` (${d.recommendation})` : ''}`);
   if (readings.length) parts.push(readings.join(' · '));
   if (a.notes) parts.push(a.notes);

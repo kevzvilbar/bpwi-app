@@ -11,6 +11,7 @@ import { addIsoDays as addDays, fmtTimeManila } from '@/lib/date';
 import { isValidCoordinate } from '@/lib/route-footprints';
 import { resolvePmCreditedOperators } from '@/lib/pm-credit';
 import { ACTIVITY_TYPES, canDeleteActivity, canEditActivity, type DailyActivityRow, type JobOrderRow, type ShiftHandoverRow } from '@/lib/activity-types';
+import { resolveActivityReviewer, type ActivityProfileLookup } from '@/lib/activity-report-parameters';
 import { isPhotoPurgeEligible } from '@/lib/photo-retention';
 import type { LinkedJobOrder } from '@/components/ActivityLoggerModal';
 import ActivityFeedCard, { type PrintPreviewMode } from '@/components/ActivityFeedCard';
@@ -62,6 +63,7 @@ export default function ActivitiesMonitor(p: {
   canVerifyActivity: boolean;
   isAdmin: boolean;
   operators: MonOp[];
+  profiles?: ActivityProfileLookup[];
   shifts: MonShift[];
   areas: MonArea[];
   assignments: MonAsg[];
@@ -138,6 +140,7 @@ export default function ActivitiesMonitor(p: {
   }, [p.date]);
 
   const opBy = useMemo(() => new Map(p.operators.map((o) => [o.id, o])), [p.operators]);
+  const profileById = useMemo(() => new Map((p.profiles ?? []).map((u) => [u.id, u])), [p.profiles]);
   const shiftBy = useMemo(() => new Map(p.shifts.map((s) => [s.id, s])), [p.shifts]);
   const areaBy = useMemo(() => new Map(p.areas.map((a) => [a.id, a])), [p.areas]);
   const standbyByOp = useMemo(() => new Map(p.standby.map((s) => [s.operator_id, s.standby_type])), [p.standby]);
@@ -516,6 +519,7 @@ export default function ActivitiesMonitor(p: {
                   area={act.area_code_id ? areaBy.get(act.area_code_id) : undefined}
                   leadName={act.lead_operator_id ? opBy.get(act.lead_operator_id)?.full_name : undefined}
                   crewNames={(act.crew_operator_ids ?? []).map((id) => opBy.get(id)?.full_name).filter(Boolean) as string[]}
+                  reviewer={resolveActivityReviewer(act, profileById)}
                   canVerifyActivity={p.canVerifyActivity}
                   canEdit={canEditActivity(act, p.userId, p.isAdmin)}
                   canDelete={canDeleteActivity(act, p.userId, p.isAdmin)}
@@ -590,7 +594,7 @@ export default function ActivitiesMonitor(p: {
       )}
 
       {printState && (
-        <PrintableActivityReport mode={printState.mode} orgName={p.orgName} activity={printState.activity} jobOrder={printState.jobOrder} operators={p.operators} areas={p.areas} shifts={p.shifts} onClose={() => setPrintState(null)} />
+        <PrintableActivityReport mode={printState.mode} orgName={p.orgName} activity={printState.activity} jobOrder={printState.jobOrder} operators={p.operators} profiles={p.profiles} areas={p.areas} shifts={p.shifts} onClose={() => setPrintState(null)} />
       )}
 
       <ConfirmDialog

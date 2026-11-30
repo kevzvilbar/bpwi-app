@@ -25,6 +25,9 @@ interface LeakVolumeLossReportSheetProps {
   areaLabel: string;
   leadOpName: string;
   crewNames?: string[];
+  verifiedByName?: string | null;
+  verifiedByTitle?: string | null;
+  verifiedAt?: string | null;
 }
 
 const B = REPORT_BORDER;
@@ -40,6 +43,9 @@ export default function LeakVolumeLossReportSheet({
   areaLabel,
   leadOpName,
   crewNames = [],
+  verifiedByName = null,
+  verifiedByTitle = null,
+  verifiedAt = null,
 }: LeakVolumeLossReportSheetProps) {
   const d = activity.details ?? {};
   const leak = hydrateLeakLossDetails(d);
@@ -75,8 +81,11 @@ export default function LeakVolumeLossReportSheet({
       subtitle: crewNames.length > 0 ? `Crew: ${crewNames.join(', ')}` : 'Lead Operator / Technician',
     },
     {
+      printedName: verifiedByName ?? '',
       roleTitle: 'Checked / Verified By',
-      subtitle: 'Supervisor / Billing Representative',
+      subtitle: verifiedByName
+        ? [verifiedByTitle || 'Supervisor / Billing Representative', verifiedAt ? `Verified ${formatReportPrintedTs(verifiedAt)}` : null].filter(Boolean).join(' · ')
+        : 'Supervisor / Billing Representative',
     },
     ...(isThirdParty
       ? [
@@ -113,6 +122,12 @@ export default function LeakVolumeLossReportSheet({
           </span>
         </div>
         <div><b>GPS Position:</b> {gpsInfo ? `${gpsInfo.coords} (${gpsInfo.sourceLabel})` : 'Not tagged'}</div>
+        {verifiedByName && (
+          <div style={{ gridColumn: isThirdParty ? '1 / -1' : undefined }}>
+            <b>Checked / Verified By:</b> {verifiedByName}
+            {verifiedAt ? ` (${formatReportPrintedTs(verifiedAt)})` : ''}
+          </div>
+        )}
         {isThirdParty && (
           <>
             <div><b>Responsible Party / Customer:</b> {leak.responsibleParty || '—'}</div>
