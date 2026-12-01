@@ -677,6 +677,10 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
         backwashPressureOutPsi: details.backwashPressureOutPsi,
         productTurbidityStartNtu: details.productTurbidityStartNtu,
         productTurbidityEndNtu: details.productTurbidityEndNtu,
+        backwashVolumeMode: details.backwashVolumeMode,
+        backwashMeterBefore: details.backwashMeterBefore,
+        backwashMeterAfter: details.backwashMeterAfter,
+        backwashFlowRate: details.backwashFlowRate,
       });
       if (problem) {
         setErrMsg(problem);

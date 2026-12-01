@@ -223,10 +223,19 @@ export function buildActivityRemarks(a: DailyActivityRow): string {
     const clarity = pick('waterClarity');
     const tStart = pick('productTurbidityStartNtu');
     const tEnd = pick('productTurbidityEndNtu');
+    const bwBefore = pick('backwashMeterBefore');
+    const bwAfter = pick('backwashMeterAfter');
+    const bwVol = pick('backwashVolumeM3');
     if (dur !== null) readings.push(`Duration: ${dur} mins`);
     if (pIn !== null || pOut !== null) readings.push(`Before BW: ${pIn ?? '—'}/${pOut ?? '—'} PSI`);
     if (clarity !== null) readings.push(`Discharge Clarity: ${clarity}`);
     if (tStart !== null || tEnd !== null) readings.push(`Product Turb: ${tStart ?? '—'}→${tEnd ?? '—'} NTU`);
+    if (bwBefore !== null && bwAfter !== null) readings.push(`FM: ${bwBefore}→${bwAfter} m³`);
+    if (bwVol !== null && Number.isFinite(Number(bwVol))) {
+      readings.push(
+        `${d.backwashVolumeMode === 'flow_rate' ? 'Est. Water Used' : 'Water Used'}: ${Number(bwVol).toFixed(2)} m³`,
+      );
+    }
   }
   const turbidity = pick('turbidityNtu');
   const ph = pick('phLevel');

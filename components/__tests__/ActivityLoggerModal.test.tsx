@@ -584,6 +584,15 @@ describe('ActivityLoggerModal', () => {
     await user.type(screen.getByLabelText(/Pressure Out — Before Backwash \(PSI\)/i), '22');
     await user.type(screen.getByLabelText(/Product Turbidity — Start \(NTU\)/i), '1.85');
     await user.type(screen.getByLabelText(/Product Turbidity — End \(NTU\)/i), '0.42');
+
+    // Requires meter Before/After readings when Water Meter Available is selected
+    fireEvent.submit(durationInput.closest('form')!);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Meter Reading Before Backwash/i);
+
+    await user.type(screen.getByLabelText(/Meter Reading — Before Backwash \(m³\)/i), '1050.2');
+    await user.type(screen.getByLabelText(/Meter Reading — After Backwash \(m³\)/i), '1068.7');
+    expect(screen.getByText(/Volume Used: 1068\.7 − 1050\.2 = 18\.50 m³/i)).toBeInTheDocument();
+
     await user.click(screen.getByRole('button', { name: 'Submit Activity Log' }));
 
     await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
@@ -596,6 +605,59 @@ describe('ActivityLoggerModal', () => {
         productTurbidityStartNtu: 1.85,
         productTurbidityEndNtu: 0.42,
         waterClarity: 'Clear',
+        backwashVolumeMode: 'metered',
+        backwashMeterBefore: 1050.2,
+        backwashMeterAfter: 1068.7,
+        backwashVolumeM3: 18.5,
+      },
+    });
+  });
+
+  it('calculates and saves backwash water volume from flow rate and duration when no water meter is available', async () => {
+    const user = userEvent.setup();
+    const onSaved = vi.fn();
+    activityInsertSingleMock.mockResolvedValue({
+      data: makeSavedRow({ id: 'act-bw-flow', activity_type: 'backwash' }),
+      error: null,
+    });
+
+    render(<ActivityLoggerModal {...loggerProps} onClose={vi.fn()} onSaved={onSaved} />);
+    await user.selectOptions(screen.getByLabelText(/Activity Type/i), 'backwash');
+
+    fireEvent.change(screen.getByLabelText(/Start Time \*/i), { target: { value: '01:00' } });
+    fireEvent.change(screen.getByLabelText(/Completion Time \*/i), { target: { value: '01:30' } });
+    await waitFor(() =>
+      expect((screen.getByLabelText(/Duration \(mins, auto from time\)/i) as HTMLInputElement).value).toBe('30'),
+    );
+
+    await user.type(screen.getByLabelText(/Pressure In — Before Backwash \(PSI\)/i), '30');
+    await user.type(screen.getByLabelText(/Pressure Out — Before Backwash \(PSI\)/i), '19');
+    await user.type(screen.getByLabelText(/Product Turbidity — Start \(NTU\)/i), '1.1');
+    await user.type(screen.getByLabelText(/Product Turbidity — End \(NTU\)/i), '0.35');
+
+    await user.click(screen.getByRole('button', { name: 'No Water Meter / Defective' }));
+    const flowInput = screen.getByLabelText(/Backwash Flow Rate \*/i);
+    fireEvent.submit(flowInput.closest('form')!);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Backwash Flow Rate/i);
+
+    await user.type(flowInput, '5');
+    expect(screen.getByText(/Est\. Volume Used: 5 LPS × 30 mins × 0\.06 = 9\.00 m³/i)).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText(/Flow Unit/i), 'm3h');
+    expect(screen.getByText(/Est\. Volume Used: 5 m³\/hr × \(30 ÷ 60\) hr = 2\.50 m³/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Test attach GPS' }));
+    await user.click(screen.getByRole('button', { name: 'Submit Activity Log' }));
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+    expect(activityInsertPayloads[0]).toMatchObject({
+      activity_type: 'backwash',
+      details: {
+        backwashDurationMin: 30,
+        backwashVolumeMode: 'flow_rate',
+        backwashFlowRate: 5,
+        backwashFlowUnit: 'm3h',
+        backwashVolumeM3: 2.5,
       },
     });
   });

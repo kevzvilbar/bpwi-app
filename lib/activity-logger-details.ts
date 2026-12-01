@@ -43,7 +43,15 @@ import {
   hydrateGensetMonitoringDetails,
   type GensetMonitoringFormState,
 } from './genset-monitoring.ts';
+import {
+  computeBackwashVolume,
+  hydrateBackwashFlowUnit,
+  hydrateBackwashVolumeMode,
+  type BackwashFlowUnit,
+  type BackwashVolumeMode,
+} from './backwash-volume.ts';
 
+export type { BackwashFlowUnit, BackwashVolumeMode } from './backwash-volume.ts';
 export type { WellPulloutFormDetails } from './well-pullout-types.ts';
 export { INITIAL_WELL_PULLOUT_DETAILS } from './well-pullout-types.ts';
 export type { TankCleaningFormDetails } from './tank-cleaning-types.ts';
@@ -153,6 +161,11 @@ export interface ActivityDetailFieldsState {
   waterClarity: 'Clear' | 'Slightly Turbid' | 'Turbid';
   productTurbidityStartNtu: string;
   productTurbidityEndNtu: string;
+  backwashVolumeMode: BackwashVolumeMode;
+  backwashMeterBefore: string;
+  backwashMeterAfter: string;
+  backwashFlowRate: string;
+  backwashFlowUnit: BackwashFlowUnit;
   scannedEquipment: string;
   maxTempC: string;
   hotspotFound: 'No' | 'Yes';
@@ -226,6 +239,11 @@ export const INITIAL_ACTIVITY_DETAIL_FIELDS: ActivityDetailFieldsState = {
   waterClarity: 'Clear',
   productTurbidityStartNtu: '',
   productTurbidityEndNtu: '',
+  backwashVolumeMode: 'metered',
+  backwashMeterBefore: '',
+  backwashMeterAfter: '',
+  backwashFlowRate: '',
+  backwashFlowUnit: 'lps',
   scannedEquipment: '',
   maxTempC: '',
   hotspotFound: 'No',
@@ -345,6 +363,11 @@ export function hydrateActivityDetailFields(
   }
   if (d.productTurbidityStartNtu != null) next.productTurbidityStartNtu = String(d.productTurbidityStartNtu);
   if (d.productTurbidityEndNtu != null) next.productTurbidityEndNtu = String(d.productTurbidityEndNtu);
+  next.backwashVolumeMode = hydrateBackwashVolumeMode(d);
+  if (d.backwashMeterBefore != null) next.backwashMeterBefore = String(d.backwashMeterBefore);
+  if (d.backwashMeterAfter != null) next.backwashMeterAfter = String(d.backwashMeterAfter);
+  if (d.backwashFlowRate != null) next.backwashFlowRate = String(d.backwashFlowRate);
+  next.backwashFlowUnit = hydrateBackwashFlowUnit(d);
   if (d.scannedEquipment) next.scannedEquipment = String(d.scannedEquipment);
   if (d.maxTempC != null) next.maxTempC = String(d.maxTempC);
   if (d.hotspotFound === 'No' || d.hotspotFound === 'Yes') next.hotspotFound = d.hotspotFound;
@@ -545,6 +568,14 @@ export function buildActivityDetailsPayload(
     };
   }
   if (activityType === 'backwash') {
+    const vol = computeBackwashVolume({
+      mode: f.backwashVolumeMode,
+      meterBefore: f.backwashMeterBefore,
+      meterAfter: f.backwashMeterAfter,
+      flowRate: f.backwashFlowRate,
+      flowUnit: f.backwashFlowUnit,
+      durationMin: f.backwashDurationMin,
+    });
     return {
       filterUnit: f.filterUnit.trim() || null,
       backwashDurationMin: f.backwashDurationMin !== '' ? Number(f.backwashDurationMin) : null,
@@ -553,6 +584,17 @@ export function buildActivityDetailsPayload(
       waterClarity: f.waterClarity,
       productTurbidityStartNtu: f.productTurbidityStartNtu !== '' ? Number(f.productTurbidityStartNtu) : null,
       productTurbidityEndNtu: f.productTurbidityEndNtu !== '' ? Number(f.productTurbidityEndNtu) : null,
+      backwashVolumeMode: f.backwashVolumeMode,
+      ...(f.backwashVolumeMode === 'metered'
+        ? {
+            backwashMeterBefore: vol.meterBefore,
+            backwashMeterAfter: vol.meterAfter,
+          }
+        : {
+            backwashFlowRate: vol.flowRate,
+            backwashFlowUnit: f.backwashFlowUnit,
+          }),
+      backwashVolumeM3: vol.volumeM3,
     };
   }
   if (activityType === 'thermal_scanning') {
@@ -619,7 +661,7 @@ export function calcDurationMinutes(startHHMM: string, endHHMM: string): string 
   return diff > 0 ? String(diff) : '';
 }
 
-/** Validates required Start/Completion times, Start Pressure In/Out, and Start/End Product Turbidity (NTU) for backwash logs. */
+/** Validates required Start/Completion times, Start Pressure In/Out, Product Turbidity (NTU), and Backwash Water Volume inputs. */
 export function validateBackwashTelemetry(input: {
   startedHHMM: string;
   completedHHMM: string;
@@ -627,6 +669,10 @@ export function validateBackwashTelemetry(input: {
   backwashPressureOutPsi: string;
   productTurbidityStartNtu: string;
   productTurbidityEndNtu: string;
+  backwashVolumeMode: BackwashVolumeMode;
+  backwashMeterBefore: string;
+  backwashMeterAfter: string;
+  backwashFlowRate: string;
 }): string | null {
   const durationMin = calcDurationMinutes(input.startedHHMM, input.completedHHMM);
   if (!input.startedHHMM || !input.completedHHMM || !durationMin) {
@@ -647,6 +693,27 @@ export function validateBackwashTelemetry(input: {
   const endRaw = input.productTurbidityEndNtu.trim();
   if (!endRaw || !Number.isFinite(Number(endRaw)) || Number(endRaw) < 0) {
     return 'Please enter Product Turbidity at End of Backwash (NTU, 0 or higher).';
+  }
+  if (input.backwashVolumeMode === 'metered') {
+    const beforeRaw = input.backwashMeterBefore.trim();
+    const beforeNum = Number(beforeRaw);
+    if (!beforeRaw || !Number.isFinite(beforeNum) || beforeNum < 0) {
+      return 'Please enter Meter Reading Before Backwash (m³, 0 or higher).';
+    }
+    const afterRaw = input.backwashMeterAfter.trim();
+    const afterNum = Number(afterRaw);
+    if (!afterRaw || !Number.isFinite(afterNum) || afterNum < 0) {
+      return 'Please enter Meter Reading After Backwash (m³, 0 or higher).';
+    }
+    if (afterNum <= beforeNum) {
+      return 'Meter Reading After Backwash must be greater than Before Backwash reading.';
+    }
+  } else {
+    const flowRaw = input.backwashFlowRate.trim();
+    const flowNum = Number(flowRaw);
+    if (!flowRaw || !Number.isFinite(flowNum) || flowNum <= 0) {
+      return 'Please enter Backwash Flow Rate (greater than 0) to calculate water volume.';
+    }
   }
   return null;
 }

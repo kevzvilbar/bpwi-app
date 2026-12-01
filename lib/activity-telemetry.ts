@@ -168,6 +168,14 @@ export function formatTelemetrySummary(act: DailyActivityRow): string[] {
     } else if (turbEnd !== null) {
       parts.push(`Product Turb (End): ${turbEnd} NTU`);
     }
+    const volM3 = prim('backwashVolumeM3');
+    if (volM3 !== null && Number.isFinite(Number(volM3))) {
+      parts.push(
+        d.backwashVolumeMode === 'flow_rate'
+          ? `Est. Water Used: ${Number(volM3).toFixed(2)} m³`
+          : `Water Used: ${Number(volM3).toFixed(2)} m³`,
+      );
+    }
   }
 
   if (act.activity_type === 'thermal_scanning') {

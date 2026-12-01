@@ -38,6 +38,39 @@ describe('activity-report-parameters', () => {
       { key: 'productTurbidityStartNtu', label: 'Product Turbidity — Start (NTU)', value: '0.45 NTU' },
       { key: 'productTurbidityEndNtu', label: 'Product Turbidity — End (NTU)', value: '0.11 NTU' },
     ]);
+
+    const meteredRows = formatActivityParameterRows('backwash', {
+      backwashVolumeM3: 18.5,
+      backwashMeterAfter: 1068.7,
+      backwashMeterBefore: 1050.2,
+      backwashVolumeMode: 'metered',
+      backwashDurationMin: 28,
+    });
+    assert.deepEqual(meteredRows, [
+      { key: 'backwashDurationMin', label: 'Duration (mins)', value: '28 mins' },
+      { key: 'backwashVolumeMode', label: 'Water Volume Method', value: 'Water Meter (After − Before)' },
+      { key: 'backwashMeterBefore', label: 'Meter Reading — Before Backwash (m³)', value: '1050.2 m³' },
+      { key: 'backwashMeterAfter', label: 'Meter Reading — After Backwash (m³)', value: '1068.7 m³' },
+      { key: 'backwashVolumeM3', label: 'Total Backwash Water Used (m³)', value: '18.50 m³' },
+    ]);
+
+    const flowRows = formatActivityParameterRows('backwash', {
+      backwashFlowUnit: 'm3h',
+      backwashFlowRate: 24,
+      backwashVolumeM3: 18,
+      backwashVolumeMode: 'flow_rate',
+      backwashDurationMin: 45,
+    });
+    assert.deepEqual(flowRows, [
+      { key: 'backwashDurationMin', label: 'Duration (mins)', value: '45 mins' },
+      { key: 'backwashVolumeMode', label: 'Water Volume Method', value: 'Calculated (Flow Rate × Duration)' },
+      { key: 'backwashFlowRate', label: 'Backwash Flow Rate', value: '24 m³/hr' },
+      {
+        key: 'backwashVolumeM3',
+        label: 'Total Backwash Water Used (m³)',
+        value: '18.00 m³ (Est. from Flow × Time)',
+      },
+    ]);
   });
 
   it('formats pump_monitoring, water_sampling, thermal_scanning, water_level_monitoring, and low_pressure with form labels', () => {

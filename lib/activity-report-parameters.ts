@@ -10,6 +10,11 @@ import { GPS_INTERNAL_DETAIL_KEYS } from './gps-accuracy.ts';
 import { LEAK_INTERNAL_DETAIL_KEYS } from './leak-volume-loss.ts';
 import { FLUSHING_INTERNAL_DETAIL_KEYS } from './flushing-volume.ts';
 import { GENSET_INTERNAL_DETAIL_KEYS } from './genset-monitoring.ts';
+import {
+  formatBackwashFlowUnit,
+  formatBackwashVolumeModeLabel,
+  hydrateBackwashFlowUnit,
+} from './backwash-volume.ts';
 
 export interface ActivityProfileLookup {
   id: string;
@@ -218,6 +223,36 @@ const BACKWASH_SPECS: readonly FieldSpec[] = [
   { key: 'waterClarity', label: 'Discharge Clarity' },
   { key: 'productTurbidityStartNtu', label: 'Product Turbidity — Start (NTU)', format: withUnit('NTU') },
   { key: 'productTurbidityEndNtu', label: 'Product Turbidity — End (NTU)', format: withUnit('NTU') },
+  {
+    key: 'backwashVolumeMode',
+    label: 'Water Volume Method',
+    format: (val) => {
+      if (val === 'flow_rate' || val === 'metered') return formatBackwashVolumeModeLabel(val);
+      return null;
+    },
+  },
+  { key: 'backwashMeterBefore', label: 'Meter Reading — Before Backwash (m³)', format: withUnit('m³') },
+  { key: 'backwashMeterAfter', label: 'Meter Reading — After Backwash (m³)', format: withUnit('m³') },
+  {
+    key: 'backwashFlowRate',
+    label: 'Backwash Flow Rate',
+    format: (val, d) => {
+      const s = scalarStr(val);
+      if (!s) return null;
+      return `${s} ${formatBackwashFlowUnit(hydrateBackwashFlowUnit(d))}`;
+    },
+  },
+  {
+    key: 'backwashVolumeM3',
+    label: 'Total Backwash Water Used (m³)',
+    format: (val, d) => {
+      const s = scalarStr(val);
+      if (!s) return null;
+      const n = Number(s);
+      const formatted = Number.isFinite(n) ? `${n.toFixed(2)} m³` : `${s} m³`;
+      return d.backwashVolumeMode === 'flow_rate' ? `${formatted} (Est. from Flow × Time)` : formatted;
+    },
+  },
 ];
 
 const PUMP_MONITORING_SPECS: readonly FieldSpec[] = [
@@ -657,6 +692,8 @@ export function formatActivityParameterRows(
     if (isRecord(raw.wellPullout)) {
       source = { ...raw.wellPullout, ...raw };
     }
+  } else if (activityType === 'backwash') {
+    skipKeys.add('backwashFlowUnit');
   }
 
   const skipLeak = opts?.skipLeakLossInternal !== false;
