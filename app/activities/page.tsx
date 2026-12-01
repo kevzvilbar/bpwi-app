@@ -9,6 +9,7 @@ import {
   SHIFT_HANDOVER_COLUMNS,
 } from '@/lib/query-columns';
 import { isMissingCompletedByColumnError } from '@/lib/pm-credit';
+import { isMissingPmLocationsTableError, type PmLocationRow } from '@/lib/pm-locations';
 import { mergeJobOrders } from '@/lib/job-order-merge';
 import type { DailyActivityRow, JobOrderRow, ShiftHandoverRow } from '@/lib/activity-types';
 import type { ActivityProfileLookup } from '@/lib/activity-report-parameters';
@@ -57,7 +58,7 @@ export default async function ActivitiesPage({ searchParams }: { searchParams: P
   const overdueFrom = addDays(date, -180);
   const ownActFilter = !p.canVerifyActivity ? buildOwnActivityOrFilter(p.user?.id, p.operatorId) : null;
 
-  const [areasPrimary, opsRes, profilesRes, shiftsRes, asgRes, standbyRes, pmPrimary, actRes, openJoRes, recentClosedJoRes, hoRes] = await Promise.all([
+  const [areasPrimary, opsRes, profilesRes, shiftsRes, asgRes, standbyRes, pmPrimary, actRes, openJoRes, recentClosedJoRes, hoRes, locationsRes] = await Promise.all([
     p.sb
       .from('area_codes')
       .select('id, code, name, category, background_color, text_color, sub_sites')
@@ -110,6 +111,7 @@ export default async function ActivitiesPage({ searchParams }: { searchParams: P
       .lte('handover_date', date)
       .order('created_at', { ascending: false })
       .limit(30),
+    p.sb.from('pm_locations').select('id, name, sort_order').order('sort_order').order('name'),
   ]);
 
   const joError = openJoRes.error ?? recentClosedJoRes.error;
@@ -137,6 +139,9 @@ export default async function ActivitiesPage({ searchParams }: { searchParams: P
         .order('code')
     : areasPrimary;
 
+  const pmLocationsTableReady = !isMissingPmLocationsTableError(locationsRes.error);
+  const pmLocations: PmLocationRow[] = locationsRes.error ? [] : (locationsRes.data ?? []);
+
   const missing010 = actRes.error && /daily_activities/i.test(actRes.error.message);
   const missing011 =
     (joError && /job_orders/i.test(joError.message)) ||
@@ -160,6 +165,7 @@ export default async function ActivitiesPage({ searchParams }: { searchParams: P
       actRes.error?.message ||
       joError?.message ||
       hoRes.error?.message ||
+      (pmLocationsTableReady ? locationsRes.error?.message : '') ||
       '';
   }
 
@@ -187,6 +193,8 @@ export default async function ActivitiesPage({ searchParams }: { searchParams: P
       activities={actRes.error ? [] : ((actRes.data ?? []) as DailyActivityRow[])}
       jobOrders={mergedJobOrders}
       handovers={hoRes.error ? [] : ((hoRes.data ?? []) as ShiftHandoverRow[])}
+      pmLocations={pmLocations}
+      canManagePmLocations={p.canEdit}
       schemaWarning={schemaWarning}
     />
   );

@@ -10,10 +10,16 @@ import ActivityLoggerModal, {
 import type { DailyActivityRow, LinkedJobOrder, LinkedPmTask } from '@/lib/activity-types';
 
 type InsertResult = Promise<{ data: DailyActivityRow | null; error: { message: string } | null }>;
+type PmLocationInsertResult = Promise<{
+  data: { id: string; name: string; sort_order: number } | null;
+  error: { code?: string; message: string } | null;
+}>;
 type UpdateResult = Promise<{ error: { message: string } | null }>;
 
 const activityInsertSingleMock = vi.fn<() => InsertResult>();
 const activityInsertPayloads: Record<string, unknown>[] = [];
+const pmLocationInsertSingleMock = vi.fn<() => PmLocationInsertResult>();
+const pmLocationInsertPayloads: Record<string, unknown>[] = [];
 const pmUpdateEqMock = vi.fn<(col: string, val: string) => UpdateResult>();
 const pmUpdateMock = vi.fn((_values: Record<string, unknown>) => ({
   eq: pmUpdateEqMock,
@@ -46,6 +52,18 @@ vi.mock('@/lib/supabase/client', () => ({
       if (table === 'job_orders') {
         return {
           update: joUpdateMock,
+        };
+      }
+      if (table === 'pm_locations') {
+        return {
+          insert: (payload: Record<string, unknown>) => {
+            pmLocationInsertPayloads.push(payload);
+            return {
+              select: (_cols: string) => ({
+                single: pmLocationInsertSingleMock,
+              }),
+            };
+          },
         };
       }
       throw new Error(`Unexpected table mock: ${table}`);
@@ -141,6 +159,7 @@ describe('ActivityLoggerModal', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     activityInsertPayloads.length = 0;
+    pmLocationInsertPayloads.length = 0;
     pmUpdateEqMock.mockResolvedValue({ error: null });
     joUpdateEqMock.mockResolvedValue({ error: null });
     Object.defineProperty(navigator, 'onLine', {
@@ -159,6 +178,14 @@ describe('ActivityLoggerModal', () => {
       });
     }
   });
+
+  async function selectLocation(user: ReturnType<typeof userEvent.setup>, name = 'Well 1') {
+    const input = screen.getByLabelText(/Well \/ Pump \/ Site \*/i);
+    await user.clear(input);
+    await user.type(input, name);
+    const opt = await screen.findByRole('option', { name: new RegExp(`^${name}`, 'i') });
+    await user.click(opt);
+  }
 
   it('submits daily_activities insert with is_sample: false for an operator', async () => {
     const user = userEvent.setup();
@@ -187,6 +214,7 @@ describe('ActivityLoggerModal', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(screen.queryByRole('checkbox', { name: /Log as sample/i })).not.toBeInTheDocument();
 
+    await selectLocation(user, 'Well 1');
     await user.type(screen.getByLabelText(/Field Notes \/ Observations/i), 'Routine pump check');
     await user.click(screen.getByRole('button', { name: 'Test attach GPS' }));
     await user.click(screen.getByRole('button', { name: 'Submit Activity Log' }));
@@ -199,6 +227,7 @@ describe('ActivityLoggerModal', () => {
       activity_date: '2026-04-10',
       logged_by: 'user-op',
       lead_operator_id: 'op-1',
+      site_or_well: 'Well 1',
       activity_type: 'pump_monitoring',
       notes: 'Routine pump check',
       is_sample: false,
@@ -289,6 +318,7 @@ describe('ActivityLoggerModal', () => {
       />,
     );
 
+    await selectLocation(user, 'Well 1');
     await user.click(screen.getByRole('button', { name: 'Test attach GPS' }));
     await user.click(screen.getByRole('button', { name: 'Submit Activity Log' }));
 
@@ -436,6 +466,7 @@ describe('ActivityLoggerModal', () => {
       activityInsertSingleMock.mockResolvedValue({ data: null, error: { message } });
 
       render(<ActivityLoggerModal {...loggerProps} onClose={vi.fn()} onSaved={vi.fn()} onQueuedOffline={onQueuedOffline} />);
+      await selectLocation(user, 'Well 1');
       await user.click(screen.getByRole('button', { name: 'Test attach GPS' }));
       await user.click(screen.getByRole('button', { name: 'Submit Activity Log' }));
 
@@ -453,6 +484,7 @@ describe('ActivityLoggerModal', () => {
       .mockResolvedValueOnce({ data: makeSavedRow(), error: null });
 
     render(<ActivityLoggerModal {...loggerProps} onClose={vi.fn()} onSaved={onSaved} />);
+    await selectLocation(user, 'Well 1');
     await user.click(screen.getByRole('button', { name: 'Test attach GPS' }));
     await user.click(screen.getByRole('button', { name: 'Submit Activity Log' }));
     await screen.findByText(/Service unavailable/);
@@ -468,6 +500,7 @@ describe('ActivityLoggerModal', () => {
     activityInsertSingleMock.mockResolvedValue({ data: makeSavedRow({ activity_type: 'chlorine_refill' }), error: null });
 
     render(<ActivityLoggerModal {...loggerProps} onClose={vi.fn()} onSaved={onSaved} />);
+    await selectLocation(user, 'Well 1');
     await user.selectOptions(screen.getByLabelText(/Activity Type/i), 'chlorine_refill');
     await user.click(screen.getByRole('button', { name: 'Test attach GPS' }));
     await user.click(screen.getByRole('button', { name: 'Submit Activity Log' }));
@@ -498,6 +531,7 @@ describe('ActivityLoggerModal', () => {
     Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
 
     render(<ActivityLoggerModal {...loggerProps} onClose={vi.fn()} onSaved={vi.fn()} onQueuedOffline={onQueuedOffline} />);
+    await selectLocation(user, 'Well 1');
     await user.click(screen.getByRole('button', { name: 'Submit Activity Log' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(/GPS location is required/);
     expect(onQueuedOffline).not.toHaveBeenCalled();
@@ -538,7 +572,7 @@ describe('ActivityLoggerModal', () => {
         areas={AREAS}
         shifts={SHIFTS}
         assignments={ASSIGNMENTS}
-        editingActivity={makeSavedRow({ id: 'act-edit-99', status: 'flagged', updated_at: '2026-04-10T09:15:30.123Z' })}
+        editingActivity={makeSavedRow({ id: 'act-edit-99', status: 'flagged', site_or_well: 'Well 1', updated_at: '2026-04-10T09:15:30.123Z' })}
         sampleOnly={false}
       />,
     );
@@ -564,6 +598,7 @@ describe('ActivityLoggerModal', () => {
     });
 
     render(<ActivityLoggerModal {...loggerProps} onClose={vi.fn()} onSaved={onSaved} />);
+    await selectLocation(user, 'Well 1');
     await user.selectOptions(screen.getByLabelText(/Activity Type/i), 'backwash');
 
     const durationInput = screen.getByLabelText(/Duration \(mins, auto from time\)/i) as HTMLInputElement;
@@ -627,6 +662,7 @@ describe('ActivityLoggerModal', () => {
       });
 
     const { rerender } = render(<ActivityLoggerModal {...loggerProps} onClose={vi.fn()} onSaved={onSaved} />);
+    await selectLocation(user, 'Well 1');
     await user.selectOptions(screen.getByLabelText(/Activity Type/i), 'backwash');
 
     fireEvent.change(screen.getByLabelText(/Start Time \*/i), { target: { value: '01:00' } });
@@ -667,6 +703,7 @@ describe('ActivityLoggerModal', () => {
 
     rerender(<ActivityLoggerModal {...loggerProps} open={false} onClose={vi.fn()} onSaved={onSaved} />);
     rerender(<ActivityLoggerModal {...loggerProps} open onClose={vi.fn()} onSaved={onSaved} />);
+    await selectLocation(user, 'Well 1');
     await user.selectOptions(screen.getByLabelText(/Activity Type/i), 'backwash');
 
     fireEvent.change(screen.getByLabelText(/Start Time \*/i), { target: { value: '02:00' } });
@@ -719,6 +756,7 @@ describe('ActivityLoggerModal', () => {
       });
 
     const { rerender } = render(<ActivityLoggerModal {...loggerProps} onClose={vi.fn()} onSaved={onSaved} />);
+    await selectLocation(user, 'Well 1');
     await user.selectOptions(screen.getByLabelText(/Activity Type/i), 'reconnection');
 
     expect(screen.queryByLabelText(/Old Brand \/ Serial/i)).not.toBeInTheDocument();
@@ -746,6 +784,7 @@ describe('ActivityLoggerModal', () => {
 
     rerender(<ActivityLoggerModal {...loggerProps} open={false} onClose={vi.fn()} onSaved={onSaved} />);
     rerender(<ActivityLoggerModal {...loggerProps} open onClose={vi.fn()} onSaved={onSaved} />);
+    await selectLocation(user, 'Well 1');
     await user.selectOptions(screen.getByLabelText(/Activity Type/i), 'disconnection');
 
     expect(screen.queryByLabelText(/Old Brand \/ Serial/i)).not.toBeInTheDocument();
@@ -766,5 +805,234 @@ describe('ActivityLoggerModal', () => {
         disconnectionReading: 88.25,
       },
     });
+  });
+
+  const SAVED_PM_LOCATIONS = [
+    { id: 'loc-1', name: 'Pavia Plant', sort_order: 0 },
+    { id: 'loc-2', name: 'Wakeboard Plant', sort_order: 1 },
+    { id: 'loc-3', name: 'BAR Phase 2', sort_order: 2 },
+  ];
+
+  it('requires selecting Well / Pump / Site * from Saved PM Locations', async () => {
+    const user = userEvent.setup();
+    render(
+      <ActivityLoggerModal
+        {...loggerProps}
+        pmLocations={SAVED_PM_LOCATIONS}
+        onClose={vi.fn()}
+        onSaved={vi.fn()}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Test attach GPS' }));
+    await user.click(screen.getByRole('button', { name: 'Submit Activity Log' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Well \/ Pump \/ Site is required/i);
+    expect(activityInsertSingleMock).not.toHaveBeenCalled();
+  });
+
+  it('filters Saved PM Locations by initial letter and submits the selected saved location', async () => {
+    const user = userEvent.setup();
+    const onSaved = vi.fn();
+    activityInsertSingleMock.mockResolvedValue({
+      data: makeSavedRow({ site_or_well: 'Wakeboard Plant' }),
+      error: null,
+    });
+
+    render(
+      <ActivityLoggerModal
+        {...loggerProps}
+        pmLocations={SAVED_PM_LOCATIONS}
+        onClose={vi.fn()}
+        onSaved={onSaved}
+      />,
+    );
+
+    const input = screen.getByLabelText(/Well \/ Pump \/ Site \*/i);
+    await user.type(input, 'wa');
+
+    expect(await screen.findByRole('option', { name: /Wakeboard Plant/i })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /Pavia Plant/i })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('option', { name: /Wakeboard Plant/i }));
+    await user.click(screen.getByRole('button', { name: 'Test attach GPS' }));
+    await user.click(screen.getByRole('button', { name: 'Submit Activity Log' }));
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+    expect(activityInsertPayloads[0]).toMatchObject({
+      site_or_well: 'Wakeboard Plant',
+    });
+  });
+
+  it('blocks operators from adding new Saved PM Locations or submitting unlisted custom text', async () => {
+    const user = userEvent.setup();
+    render(
+      <ActivityLoggerModal
+        {...loggerProps}
+        role="operator"
+        canManagePmLocations={false}
+        pmLocations={SAVED_PM_LOCATIONS}
+        onClose={vi.fn()}
+        onSaved={vi.fn()}
+      />,
+    );
+
+    const input = screen.getByLabelText(/Well \/ Pump \/ Site \*/i);
+    await user.type(input, 'New Booster 9');
+
+    expect(screen.queryByRole('button', { name: /\+ Add "New Booster 9"/i })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Test attach GPS' }));
+    await user.click(screen.getByRole('button', { name: 'Submit Activity Log' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/not in Saved PM Locations/i);
+    expect(pmLocationInsertSingleMock).not.toHaveBeenCalled();
+    expect(activityInsertSingleMock).not.toHaveBeenCalled();
+  });
+
+  it('lets authorized managers/admins add a new location into Saved PM Locations inline and submit', async () => {
+    const user = userEvent.setup();
+    const onSaved = vi.fn();
+    const onPmLocationAdded = vi.fn();
+    pmLocationInsertSingleMock.mockResolvedValue({
+      data: { id: 'loc-new', name: 'New Booster 9', sort_order: 3 },
+      error: null,
+    });
+    activityInsertSingleMock.mockResolvedValue({
+      data: makeSavedRow({ site_or_well: 'New Booster 9' }),
+      error: null,
+    });
+
+    render(
+      <ActivityLoggerModal
+        {...loggerProps}
+        role="admin"
+        canManagePmLocations
+        pmLocations={SAVED_PM_LOCATIONS}
+        onPmLocationAdded={onPmLocationAdded}
+        onClose={vi.fn()}
+        onSaved={onSaved}
+      />,
+    );
+
+    const input = screen.getByLabelText(/Well \/ Pump \/ Site \*/i);
+    await user.type(input, 'New Booster 9');
+
+    const addBtn = await screen.findByRole('button', { name: /\+ Add "New Booster 9" to Saved PM Locations/i });
+    fireEvent.mouseDown(addBtn);
+
+    await waitFor(() => expect(pmLocationInsertSingleMock).toHaveBeenCalledTimes(1));
+    expect(pmLocationInsertPayloads[0]).toEqual({
+      organization_id: 'org-1',
+      name: 'New Booster 9',
+      sort_order: 3,
+    });
+    expect(onPmLocationAdded).toHaveBeenCalledWith({ id: 'loc-new', name: 'New Booster 9', sort_order: 3 });
+    expect((input as HTMLInputElement).value).toBe('New Booster 9');
+
+    await user.click(screen.getByRole('button', { name: 'Test attach GPS' }));
+    await user.click(screen.getByRole('button', { name: 'Submit Activity Log' }));
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+    expect(activityInsertPayloads[0]).toMatchObject({
+      site_or_well: 'New Booster 9',
+    });
+  });
+
+  it('preserves a legacy site_or_well on edit, while requiring a Saved PM Location if cleared', async () => {
+    const user = userEvent.setup();
+    const onSaved = vi.fn();
+    const onQueuedOffline = vi.fn();
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
+
+    const { rerender } = render(
+      <ActivityLoggerModal
+        {...loggerProps}
+        pmLocations={SAVED_PM_LOCATIONS}
+        editingActivity={makeSavedRow({ id: 'act-leg-1', site_or_well: 'Old Unlisted Site' })}
+        onQueuedOffline={onQueuedOffline}
+        onClose={vi.fn()}
+        onSaved={onSaved}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await waitFor(() => expect(onQueuedOffline).toHaveBeenCalledTimes(1));
+    expect(onQueuedOffline.mock.calls[0][0]).toMatchObject({
+      site_or_well: 'Old Unlisted Site',
+    });
+
+    rerender(
+      <ActivityLoggerModal
+        {...loggerProps}
+        open={false}
+        pmLocations={SAVED_PM_LOCATIONS}
+        editingActivity={makeSavedRow({ id: 'act-leg-1', site_or_well: 'Old Unlisted Site' })}
+        onQueuedOffline={onQueuedOffline}
+        onClose={vi.fn()}
+        onSaved={onSaved}
+      />,
+    );
+    rerender(
+      <ActivityLoggerModal
+        {...loggerProps}
+        open
+        pmLocations={SAVED_PM_LOCATIONS}
+        editingActivity={makeSavedRow({ id: 'act-leg-1', site_or_well: 'Old Unlisted Site' })}
+        onQueuedOffline={onQueuedOffline}
+        onClose={vi.fn()}
+        onSaved={onSaved}
+      />,
+    );
+
+    await user.clear(screen.getByLabelText(/Well \/ Pump \/ Site \*/i));
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Well \/ Pump \/ Site is required/i);
+  });
+
+  it('auto-fills matched Saved PM Location from 12-digit customer account and leaves field empty if unmatched', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(
+      <ActivityLoggerModal
+        {...loggerProps}
+        initialActivityType="meter_inst"
+        pmLocations={SAVED_PM_LOCATIONS}
+        onClose={vi.fn()}
+        onSaved={vi.fn()}
+      />,
+    );
+
+    const accInput = screen.getByLabelText(/Account #/i);
+    await user.type(accInput, 'BAR002003004');
+    await waitFor(() => {
+      expect((screen.getByLabelText(/Well \/ Pump \/ Site \*/i) as HTMLInputElement).value).toBe('BAR Phase 2');
+    });
+
+    rerender(
+      <ActivityLoggerModal
+        {...loggerProps}
+        open={false}
+        initialActivityType="meter_inst"
+        pmLocations={SAVED_PM_LOCATIONS}
+        onClose={vi.fn()}
+        onSaved={vi.fn()}
+      />,
+    );
+    rerender(
+      <ActivityLoggerModal
+        {...loggerProps}
+        open
+        initialActivityType="meter_inst"
+        pmLocations={SAVED_PM_LOCATIONS}
+        onClose={vi.fn()}
+        onSaved={vi.fn()}
+      />,
+    );
+
+    await user.type(screen.getByLabelText(/Account #/i), 'XYZ099003004');
+    await waitFor(() => {
+      expect((screen.getByLabelText(/Block & Lot/i) as HTMLInputElement).value).toBe('Block 003 Lot 004');
+    });
+    expect((screen.getByLabelText(/Well \/ Pump \/ Site \*/i) as HTMLInputElement).value).toBe('');
   });
 });

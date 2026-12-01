@@ -14,6 +14,7 @@ import { manilaToday } from '@/lib/date';
 import { isNetworkErrorMessage } from '@/lib/error-utils';
 import { enqueueOfflineActivity, enqueueOfflineMutation, saveFieldReferenceSnapshot } from '@/lib/offline-queue';
 import { buildPmActualPerformerIds, isMissingCompletedByColumnError } from '@/lib/pm-credit';
+import type { PmLocationRow } from '@/lib/pm-locations';
 import { AlertBanner, Badge, SegmentedTabs } from '@/components/ui';
 
 type Asg = { operator_id: string; shift_type_id: string | null; area_code_id: string | null };
@@ -87,6 +88,9 @@ export default function MobileView(p: {
   tasks: MobileTask[];
   activityTypes: MobileActType[];
   initialActivities?: DailyActivityRow[];
+  pmLocations?: PmLocationRow[];
+  canManagePmLocations?: boolean;
+  onPmLocationAdded?: (row: PmLocationRow) => void;
   disableSnapshotSave?: boolean;
   error: string;
 }) {
@@ -94,6 +98,11 @@ export default function MobileView(p: {
   const [tab, setTab] = useState<'tasks' | 'activities' | 'schedule'>('tasks');
   const [tasks, setTasks] = useState<MobileTask[]>(p.tasks);
   const [activities, setActivities] = useState<DailyActivityRow[]>(p.initialActivities ?? []);
+  const [pmLocations, setPmLocations] = useState<PmLocationRow[]>(p.pmLocations ?? []);
+
+  useEffect(() => {
+    setPmLocations(p.pmLocations ?? []);
+  }, [p.pmLocations]);
   const [loggerOpen, setLoggerOpen] = useState(false);
   const [linkedPmForLog, setLinkedPmForLog] = useState<LinkedPmTask | null>(null);
   const [editingActivity, setEditingActivity] = useState<DailyActivityRow | null>(null);
@@ -212,12 +221,14 @@ export default function MobileView(p: {
       tasks,
       activityTypes: p.activityTypes,
       recentActivities: activities,
+      pmLocations,
+      canManagePmLocations: Boolean(p.canManagePmLocations),
     });
   }, [
     p.disableSnapshotSave, p.userId, p.orgId, p.error, online, p.role, p.operatorId,
     p.canClosePm, p.canLogActivity, p.canLogSampleActivity, p.canVerifyActivity,
     p.date, p.operators, p.shifts, p.areas, p.assignments, p.yesterdayAssignments,
-    p.standby, tasks, p.activityTypes, activities,
+    p.standby, tasks, p.activityTypes, activities, pmLocations, p.canManagePmLocations,
   ]);
 
   useEffect(() => () => { if (undoTimerRef.current) clearTimeout(undoTimerRef.current); }, []);
@@ -632,6 +643,12 @@ export default function MobileView(p: {
           orgId={p.orgId} userId={p.userId ?? ''} role={p.role} operatorId={p.operatorId} date={effectiveLogDate}
           operators={p.operators} areas={p.areas} shifts={p.shifts} assignments={p.assignments}
           linkedPmTask={linkedPmForLog} pmActivityTypes={p.activityTypes} editingActivity={editingActivity}
+          pmLocations={pmLocations}
+          canManagePmLocations={Boolean(p.canManagePmLocations)}
+          onPmLocationAdded={(row) => {
+            setPmLocations((prev) => (prev.some((x) => x.id === row.id) ? prev : [...prev, row]));
+            p.onPmLocationAdded?.(row);
+          }}
         />
       )}
 

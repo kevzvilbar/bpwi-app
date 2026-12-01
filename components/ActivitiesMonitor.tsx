@@ -10,6 +10,7 @@ import { getErrorMessage } from '@/lib/error-utils';
 import { addIsoDays as addDays, fmtTimeManila } from '@/lib/date';
 import { isValidCoordinate } from '@/lib/route-footprints';
 import { resolvePmCreditedOperators } from '@/lib/pm-credit';
+import type { PmLocationRow } from '@/lib/pm-locations';
 import { ACTIVITY_TYPES, canDeleteActivity, canEditActivity, type DailyActivityRow, type JobOrderRow, type ShiftHandoverRow } from '@/lib/activity-types';
 import { resolveActivityReviewer, type ActivityProfileLookup } from '@/lib/activity-report-parameters';
 import { isPhotoPurgeEligible } from '@/lib/photo-retention';
@@ -72,6 +73,8 @@ export default function ActivitiesMonitor(p: {
   activities: DailyActivityRow[];
   jobOrders: JobOrderRow[];
   handovers: ShiftHandoverRow[];
+  pmLocations?: PmLocationRow[];
+  canManagePmLocations?: boolean;
   schemaWarning: string;
 }) {
   const router = useRouter();
@@ -79,6 +82,11 @@ export default function ActivitiesMonitor(p: {
   const [activities, setActivities] = useState<DailyActivityRow[]>(p.activities);
   const [jobOrders, setJobOrders] = useState<JobOrderRow[]>(p.jobOrders);
   const [handovers, setHandovers] = useState<ShiftHandoverRow[]>(p.handovers);
+  const [pmLocations, setPmLocations] = useState<PmLocationRow[]>(p.pmLocations ?? []);
+
+  useEffect(() => {
+    setPmLocations(p.pmLocations ?? []);
+  }, [p.pmLocations]);
 
   const [filterAreaId, setFilterAreaId] = useState('');
   const [filterType, setFilterType] = useState('');
@@ -590,6 +598,9 @@ export default function ActivitiesMonitor(p: {
           }}
           orgId={p.orgId} userId={p.userId} operatorId={p.operatorId} date={p.date} operators={p.operators} areas={p.areas}
           shifts={p.shifts} assignments={dateAssignments} initialLeadOperatorId={loggerLeadOpId} linkedJobOrder={linkedJoForLog} editingActivity={editingActivity}
+          pmLocations={pmLocations}
+          canManagePmLocations={p.canManagePmLocations ?? p.isAdmin}
+          onPmLocationAdded={(row) => setPmLocations((prev) => (prev.some((x) => x.id === row.id) ? prev : [...prev, row]))}
         />
       )}
 

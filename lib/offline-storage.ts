@@ -2,6 +2,7 @@ import type { DailyActivityRow } from './activity-types';
 import type { ActivityProfileLookup } from './activity-report-parameters';
 import type { ActivityDetailFieldsState } from './activity-logger-details';
 import type { GpsSource } from './gps-accuracy';
+import type { PmLocationRow } from './pm-locations';
 import { extractOfflineBlobId, newClientId, OFFLINE_BLOB_PREFIX } from './offline-sync-core';
 
 export const DB_NAME = 'bpwi-field-sync-db';
@@ -95,6 +96,8 @@ export interface FieldReferenceSnapshot {
   tasks: FieldSnapshotTask[];
   activityTypes: FieldSnapshotActType[];
   recentActivities: DailyActivityRow[];
+  pmLocations?: PmLocationRow[];
+  canManagePmLocations?: boolean;
 }
 
 export interface StoredPhotoBlobRecord {

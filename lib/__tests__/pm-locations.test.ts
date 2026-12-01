@@ -6,8 +6,10 @@ import {
   expandPmTaskGroups,
   filterLocationSuggestions,
   isMissingPmLocationsTableError,
+  matchAccountPhaseLocation,
   resolveSavedLocation,
   validateSelectedLocations,
+  validateSingleSavedLocation,
   type PmAreaWithSubSites,
   type PmLocationRow,
 } from '../pm-locations.ts';
@@ -115,5 +117,59 @@ describe('one task per location expansion & independent series prefixes', () => 
     assert.equal(isMissingPmLocationsTableError({ code: '42P01', message: 'relation "pm_locations" does not exist' }), true);
     assert.equal(isMissingPmLocationsTableError({ code: 'PGRST205', message: 'Could not find the table public.pm_locations' }), true);
     assert.equal(isMissingPmLocationsTableError({ code: '23505', message: 'duplicate key' }), false);
+  });
+});
+
+describe('validateSingleSavedLocation & matchAccountPhaseLocation', () => {
+  const catalog = buildSavedLocationCatalog(
+    [
+      ...SAMPLE_LOCS,
+      { id: 'l4', name: 'Phase 002', sort_order: 3 },
+    ],
+    SAMPLE_AREAS,
+  );
+
+  it('rejects empty or whitespace-only values', () => {
+    const empty = validateSingleSavedLocation('   ', catalog);
+    assert.equal(empty.ok, false);
+    if (!empty.ok) {
+      assert.match(empty.error, /Well \/ Pump \/ Site is required/i);
+    }
+  });
+
+  it('returns canonical casing for saved locations and preserves allowed legacy sites', () => {
+    assert.deepEqual(validateSingleSavedLocation('  wakeboard plant ', catalog), {
+      ok: true,
+      value: 'Wakeboard Plant',
+    });
+    assert.deepEqual(
+      validateSingleSavedLocation('Old Legacy Well', catalog, { legacyAllowed: ['old legacy well'] }),
+      { ok: true, value: 'Old Legacy Well' },
+    );
+  });
+
+  it('rejects unsaved values with role-appropriate guidance', () => {
+    const opErr = validateSingleSavedLocation('Unlisted Pump', catalog, { canManage: false });
+    assert.equal(opErr.ok, false);
+    if (!opErr.ok) {
+      assert.match(opErr.error, /Pick a saved location from the list/i);
+    }
+
+    const mgrErr = validateSingleSavedLocation('Unlisted Pump', catalog, { canManage: true });
+    assert.equal(mgrErr.ok, false);
+    if (!mgrErr.ok) {
+      assert.match(mgrErr.error, /click "\+ Add" to save it first/i);
+    }
+  });
+
+  it('matches 12-digit customer account project & phase codes against Saved PM Locations', () => {
+    const barMatch = matchAccountPhaseLocation(catalog, 'BAR', '002');
+    assert.equal(barMatch?.name, 'BAR Phase 2');
+
+    const phaseFallback = matchAccountPhaseLocation(catalog, 'XYZ', '002');
+    assert.equal(phaseFallback?.name, 'Phase 002');
+
+    const noMatch = matchAccountPhaseLocation(catalog, 'XYZ', '099');
+    assert.equal(noMatch, null);
   });
 });

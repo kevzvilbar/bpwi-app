@@ -33,6 +33,14 @@ import {
 } from '@/lib/activity-logger-details';
 import { compressImageFile, uploadActivityPhoto } from '@/lib/image-compress';
 import { CHLORINE_REFILL_ACTIVITY_TYPE, validateChlorineRefill } from '@/lib/chlorine-refill';
+import {
+  buildSavedLocationCatalog,
+  matchAccountPhaseLocation,
+  normalizeLocationKey,
+  resolveSavedLocation,
+  validateSingleSavedLocation,
+  type PmLocationRow,
+} from '@/lib/pm-locations';
 import { extractOfflineBlobId, newClientId, OFFLINE_BLOB_PREFIX } from '@/lib/offline-sync-core';
 import {
   buildActivityDraftKey,
@@ -82,6 +90,9 @@ export type ActivityLoggerModalProps = {
   pmActivityTypes?: Array<{ code: string; label: string; short_label?: string }>;
   linkedJobOrder?: LinkedJobOrder | null;
   editingActivity?: DailyActivityRow | null;
+  pmLocations?: PmLocationRow[];
+  canManagePmLocations?: boolean;
+  onPmLocationAdded?: (row: PmLocationRow) => void;
   canLogSample?: boolean;
   sampleOnly?: boolean;
   onQueuedOffline?: (
@@ -124,6 +135,8 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
   const [areaCodeId, setAreaCodeId] = useState<string>('');
   const [areaTouched, setAreaTouched] = useState(false);
   const [siteOrWell, setSiteOrWell] = useState<string>('');
+  const [legacyAllowedSites, setLegacyAllowedSites] = useState<string[]>([]);
+  const [localPmLocations, setLocalPmLocations] = useState<PmLocationRow[]>(() => p.pmLocations ?? []);
   const [blockLot, setBlockLot] = useState<string>('');
   const [startedHHMM, setStartedHHMM] = useState<string>('');
   const [completedHHMM, setCompletedHHMM] = useState<string>(currentManilaHHMM());
@@ -197,6 +210,33 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
   const newLogIdRef = useRef('');
   const initCtxRef = useRef({ p, asgByOp, stationAreas, stationIdSet });
   initCtxRef.current = { p, asgByOp, stationAreas, stationIdSet };
+
+  const { onPmLocationAdded } = p;
+  useEffect(() => {
+    setLocalPmLocations(p.pmLocations ?? []);
+  }, [p.pmLocations]);
+
+  const handlePmLocationAdded = useCallback(
+    (row: PmLocationRow) => {
+      setLocalPmLocations((prev) => {
+        const key = normalizeLocationKey(row.name);
+        if (prev.some((x) => x.id === row.id || normalizeLocationKey(x.name) === key)) return prev;
+        return [...prev, row];
+      });
+      onPmLocationAdded?.(row);
+    },
+    [onPmLocationAdded],
+  );
+
+  const locationCatalog = useMemo(
+    () => buildSavedLocationCatalog(localPmLocations, p.areas),
+    [localPmLocations, p.areas],
+  );
+  const maxPmLocationSortOrder = useMemo(
+    () => (localPmLocations.length > 0 ? Math.max(...localPmLocations.map((l) => l.sort_order)) : -1),
+    [localPmLocations],
+  );
+  const canManagePmLocations = Boolean(p.canManagePmLocations ?? (p.role === 'admin' || p.role === 'scheduler'));
 
   const leadOpName = useMemo(
     () => p.operators.find((o) => o.id === leadOpId)?.full_name ?? '',
@@ -280,7 +320,8 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
       setStartedHHMM(toManilaHHMM(ea.started_at));
       setCompletedHHMM(toManilaHHMM(ea.completed_at) || currentManilaHHMM());
       const hydrated = hydrateActivityDetailFields(d);
-      if (!ea.site_or_well) {
+      let initialEditSite = ea.site_or_well ?? '';
+      if (!initialEditSite) {
         const legacySite =
           ea.activity_type === 'tank_cleaning'
             ? hydrated.tankCleaning.tankId
@@ -291,8 +332,12 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
                 : ea.activity_type === 'water_sampling'
                   ? hydrated.samplePoint
                   : '';
-        if (legacySite) setSiteOrWell(legacySite);
+        if (legacySite) {
+          initialEditSite = legacySite;
+          setSiteOrWell(legacySite);
+        }
       }
+      setLegacyAllowedSites(initialEditSite ? [initialEditSite] : []);
       if (ea.activity_type === 'well_pull_out') {
         hydrated.wellPullout = {
           ...hydrated.wellPullout,
@@ -345,12 +390,29 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
       setAreaCodeId(stAreas[0]?.id ?? '');
     }
 
-    setSiteOrWell(
-      props.linkedJobOrder?.site_or_well ??
-        (props.linkedPmTask
-          ? [props.linkedPmTask.locations?.join(', '), props.linkedPmTask.asset].filter(Boolean).join(' · ')
-          : ''),
-    );
+    let initialSite = '';
+    let legacyAllowed: string[] = [];
+    if (props.linkedJobOrder?.site_or_well) {
+      initialSite = props.linkedJobOrder.site_or_well;
+      legacyAllowed = [initialSite];
+    } else if (props.linkedPmTask) {
+      const initCatalog = buildSavedLocationCatalog(props.pmLocations ?? [], props.areas);
+      const pmLocs = (props.linkedPmTask.locations ?? []).map((x) => x.trim()).filter(Boolean);
+      if (pmLocs.length === 1 && !props.linkedPmTask.asset) {
+        const matched = resolveSavedLocation(initCatalog, pmLocs[0]);
+        if (matched) {
+          initialSite = matched.name;
+        } else {
+          initialSite = pmLocs[0];
+          legacyAllowed = [pmLocs[0]];
+        }
+      } else {
+        initialSite = [pmLocs.join(', '), props.linkedPmTask.asset].filter(Boolean).join(' · ');
+        if (initialSite) legacyAllowed = [initialSite];
+      }
+    }
+    setSiteOrWell(initialSite);
+    setLegacyAllowedSites(legacyAllowed);
     setBlockLot(props.linkedJobOrder?.block_lot ?? '');
 
     setTimeout(() => {
@@ -432,7 +494,10 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
     lastParsedRef.current = clean;
 
     setBlockLot((prev) => (prev ? prev : parsed.blockLotFormatted));
-    setSiteOrWell((prev) => (prev ? prev : `Phase ${parsed.phaseCode}`));
+    const matchedLoc = matchAccountPhaseLocation(locationCatalog, parsed.projectCode, parsed.phaseCode);
+    if (matchedLoc) {
+      setSiteOrWell((prev) => (prev ? prev : matchedLoc.name));
+    }
     if (!areaTouched) {
       const matchedArea = stationAreas.find(
         (a) =>
@@ -441,7 +506,7 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
       );
       if (matchedArea) setAreaCodeId(matchedArea.id);
     }
-  }, [details.accountNumber, areaTouched, stationAreas]);
+  }, [details.accountNumber, areaTouched, stationAreas, locationCatalog]);
 
   const currentSnapshot = useMemo(
     () =>
@@ -662,6 +727,14 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
       setErrMsg('Please select an activity type.');
       return;
     }
+    const siteCheck = validateSingleSavedLocation(siteOrWell, locationCatalog, {
+      legacyAllowed: legacyAllowedSites,
+      canManage: canManagePmLocations,
+    });
+    if (!siteCheck.ok) {
+      setErrMsg(siteCheck.error);
+      return;
+    }
     if (activityType === CHLORINE_REFILL_ACTIVITY_TYPE) {
       const problem = validateChlorineRefill(details.chlorine, details.chlorineResidual);
       if (problem) {
@@ -725,7 +798,7 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
       performedBySummary,
       shiftTypeId,
       areaCodeId,
-      siteOrWell,
+      siteOrWell: siteCheck.value,
       blockLot,
       startedHHMM,
       completedHHMM,
@@ -859,6 +932,7 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
   return {
     stationAreas, activityType, setActivityType, leadOpId, setLeadOpId, crewOpIds, showAllOps, setShowAllOps,
     shiftTypeId, setShiftTypeId, areaCodeId, setAreaCodeId, setAreaTouched, siteOrWell, setSiteOrWell,
+    locationCatalog, legacyAllowedSites, canManagePmLocations, maxPmLocationSortOrder, handlePmLocationAdded,
     blockLot, setBlockLot, startedHHMM, setStartedHHMM, completedHHMM, setCompletedHHMM, notes, setNotes,
     gpsLat, gpsLng, gpsAccuracyM, gpsSource, handleGpsChange, photos, savedBytesTotal, uploadingPhoto,
     handlePhotoUpload, handleRemovePhoto, details, setDetails, sigCanvasRef, sigDrawingRef, setHasSignature,

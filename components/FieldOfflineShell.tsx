@@ -6,6 +6,7 @@ import { supabaseBrowser } from '@/lib/supabase/client';
 import { addIsoDays, fmtTimeManila, manilaNowMinutes, manilaToday } from '@/lib/date';
 import { computePermissions } from '@/lib/permissions';
 import { isMissingCompletedByColumnError } from '@/lib/pm-credit';
+import { isMissingPmLocationsTableError, type PmLocationRow } from '@/lib/pm-locations';
 import {
   buildOwnActivityOrFilter,
   DAILY_ACTIVITY_LIST_COLUMNS,
@@ -102,7 +103,7 @@ export default function FieldOfflineShell() {
         const pmTo = addIsoDays(targetDate, 30);
         const ownActFilter = !perms.canVerifyActivity ? buildOwnActivityOrFilter(user.id, operatorId) : null;
 
-        const [areasPrimary, ops, profilesRes, shifts, allAsg, standby, tasksPrimary, actTypes, dailyActs] = await Promise.all([
+        const [areasPrimary, ops, profilesRes, shifts, allAsg, standby, tasksPrimary, actTypes, dailyActs, locationsRes] = await Promise.all([
           sb.from('area_codes').select('id, code, name, category, sub_sites'),
           sb
             .from('operators')
@@ -138,6 +139,7 @@ export default function FieldOfflineShell() {
             if (ownActFilter) q = q.or(ownActFilter);
             return q;
           })(),
+          sb.from('pm_locations').select('id, name, sort_order').order('sort_order').order('name'),
         ]);
 
         let tasksData = (tasksPrimary.data ?? []) as FieldSnapshotTask[];
@@ -176,6 +178,9 @@ export default function FieldOfflineShell() {
         const partialWarnings = [
           actTypes.error ? `activity types (${actTypes.error.message})` : '',
           dailyActs.error ? `recent activities (${dailyActs.error.message})` : '',
+          locationsRes.error && !isMissingPmLocationsTableError(locationsRes.error)
+            ? `saved locations (${locationsRes.error.message})`
+            : '',
         ].filter(Boolean);
         if (partialWarnings.length > 0) {
           setSyncError(`Could not refresh all field data: ${partialWarnings.join(' · ')}`);
@@ -237,6 +242,10 @@ export default function FieldOfflineShell() {
           recentActivities: dailyActs.error
             ? (cachedForUser?.recentActivities ?? [])
             : ((dailyActs.data ?? []) as DailyActivityRow[]),
+          pmLocations: locationsRes.error
+            ? (cachedForUser?.pmLocations ?? [])
+            : ((locationsRes.data ?? []) as PmLocationRow[]),
+          canManagePmLocations: perms.canEditSchedule,
         };
 
         await saveFieldReferenceSnapshot(nextSnapshot);
@@ -406,6 +415,21 @@ export default function FieldOfflineShell() {
         tasks={snapshot.tasks}
         activityTypes={snapshot.activityTypes}
         initialActivities={effectiveActivities}
+        pmLocations={snapshot.pmLocations ?? []}
+        canManagePmLocations={Boolean(snapshot.canManagePmLocations)}
+        onPmLocationAdded={(row) => {
+          setSnapshot((prev) => {
+            if (!prev) return prev;
+            const existing = prev.pmLocations ?? [];
+            if (existing.some((x) => x.id === row.id)) return prev;
+            const updated: FieldReferenceSnapshot = {
+              ...prev,
+              pmLocations: [...existing, row],
+            };
+            void saveFieldReferenceSnapshot(updated);
+            return updated;
+          });
+        }}
         disableSnapshotSave={true}
         error={syncError && online ? syncError : ''}
       />

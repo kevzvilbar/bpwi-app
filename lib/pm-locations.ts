@@ -108,6 +108,61 @@ export function resolveSavedLocation(
   return catalog.find((opt) => normalizeLocationKey(opt.name) === key) ?? null;
 }
 
+export function validateSingleSavedLocation(
+  rawValue: string,
+  catalog: PmLocationOption[],
+  opts?: { legacyAllowed?: string[]; canManage?: boolean },
+): { ok: true; value: string } | { ok: false; error: string } {
+  const cleaned = rawValue.trim().replace(/\s+/g, ' ');
+  if (!cleaned) {
+    return {
+      ok: false,
+      error: 'Well / Pump / Site is required. Select a location from Saved PM Locations.',
+    };
+  }
+  const saved = resolveSavedLocation(catalog, cleaned);
+  if (saved) {
+    return { ok: true, value: saved.name };
+  }
+  const key = normalizeLocationKey(cleaned);
+  if ((opts?.legacyAllowed ?? []).some((leg) => normalizeLocationKey(leg) === key)) {
+    return { ok: true, value: cleaned };
+  }
+  return {
+    ok: false,
+    error: opts?.canManage
+      ? `"${cleaned}" is not in Saved PM Locations. Pick a saved location or click "+ Add" to save it first.`
+      : `"${cleaned}" is not in Saved PM Locations. Pick a saved location from the list.`,
+  };
+}
+
+export function matchAccountPhaseLocation(
+  catalog: PmLocationOption[],
+  projectCode: string,
+  phaseCode: string,
+): PmLocationOption | null {
+  const proj = projectCode.trim();
+  const phase = phaseCode.trim();
+  if (!phase) return null;
+
+  const phaseNum = /^\d+$/.test(phase) ? String(Number(phase)) : phase;
+  const rawCandidates = [
+    ...(proj ? [`${proj} Phase ${phaseNum}`, `${proj} Phase ${phase}`] : []),
+    `Phase ${phaseNum}`,
+    `Phase ${phase}`,
+  ];
+
+  const seen = new Set<string>();
+  for (const candidate of rawCandidates) {
+    const k = normalizeLocationKey(candidate);
+    if (!k || seen.has(k)) continue;
+    seen.add(k);
+    const match = resolveSavedLocation(catalog, candidate);
+    if (match) return match;
+  }
+  return null;
+}
+
 export function validateSelectedLocations(
   selectedLocations: string[],
   catalog: PmLocationOption[],

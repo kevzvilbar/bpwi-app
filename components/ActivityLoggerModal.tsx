@@ -14,6 +14,7 @@ import { fmtTimeManila } from '@/lib/date';
 import ActivityCategoryFields from '@/components/ActivityCategoryFields';
 import ActivityMediaCapture from '@/components/ActivityMediaCapture';
 import ConfirmDialog from '@/components/ConfirmDialog';
+import PmLocationCombobox from '@/components/PmLocationCombobox';
 import {
   MAX_ACTIVITY_PHOTOS,
   useActivityLoggerForm,
@@ -182,47 +183,17 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
         </div>
 
         <div className="grid-auto-sm">
-          <label className="field-label">
-            Well / Pump / Site (optional)
-            <input
-              className="input"
-              list="station-sub-sites-list"
-              placeholder="e.g. Well 2, Booster 1, Mainline"
-              value={f.siteOrWell}
-              onChange={(e) => f.setSiteOrWell(e.target.value)}
-            />
-            {subSites.length > 0 && (
-              <>
-                <datalist id="station-sub-sites-list">
-                  {subSites.map((s) => (
-                    <option key={s} value={s} />
-                  ))}
-                </datalist>
-                <div className="row-wrap" style={{ gap: 4, marginTop: 2 }}>
-                  {subSites.map((s) => {
-                    const active = f.siteOrWell === s;
-                    return (
-                      <button
-                        key={s}
-                        type="button"
-                        className="chip-btn badge"
-                        aria-pressed={active}
-                        onClick={() => f.setSiteOrWell(s)}
-                        style={{
-                          cursor: 'pointer',
-                          border: active ? '1.5px solid var(--primary)' : '1px solid var(--border)',
-                          background: active ? 'var(--primary)' : 'var(--surface-muted)',
-                          color: active ? 'var(--primary-fg)' : 'var(--text-secondary)',
-                        }}
-                      >
-                        {s}
-                      </button>
-                    );
-                  })}
-                </div>
-              </>
-            )}
-          </label>
+          <PmLocationCombobox
+            value={f.siteOrWell}
+            catalog={f.locationCatalog}
+            canManage={f.canManagePmLocations}
+            orgId={p.orgId}
+            legacyAllowed={f.legacyAllowedSites}
+            maxSortOrder={f.maxPmLocationSortOrder}
+            quickSites={subSites}
+            onChange={f.setSiteOrWell}
+            onLocationAdded={f.handlePmLocationAdded}
+          />
           <label className="field-label">
             Block &amp; Lot / Location Detail
             <input
