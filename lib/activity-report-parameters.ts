@@ -227,12 +227,20 @@ const BACKWASH_SPECS: readonly FieldSpec[] = [
     key: 'backwashVolumeMode',
     label: 'Water Volume Method',
     format: (val) => {
-      if (val === 'flow_rate' || val === 'metered') return formatBackwashVolumeModeLabel(val);
+      if (val === 'metered' || val === 'orifice' || val === 'bucket_test' || val === 'flow_rate') {
+        return formatBackwashVolumeModeLabel(val);
+      }
       return null;
     },
   },
   { key: 'backwashMeterBefore', label: 'Meter Reading — Before Backwash (m³)', format: withUnit('m³') },
   { key: 'backwashMeterAfter', label: 'Meter Reading — After Backwash (m³)', format: withUnit('m³') },
+  { key: 'backwashPipeDiameterMm', label: 'Backwash Pipe / Drain Diameter (mm)', format: withUnit('mm') },
+  { key: 'backwashOrificePressurePsi', label: 'Pressure During Backwash (PSI)', format: withUnit('PSI') },
+  { key: 'backwashDischargeCoeff', label: 'Discharge Coefficient (μ)' },
+  { key: 'backwashContainerLiters', label: 'Test Container Volume (L)', format: withUnit('L') },
+  { key: 'backwashFillSeconds', label: 'Time to Fill Container (sec)', format: withUnit('sec') },
+  { key: 'backwashEstimatedFlowLps', label: 'Computed Backwash Flow Rate (LPS)', format: withUnit('LPS') },
   {
     key: 'backwashFlowRate',
     label: 'Backwash Flow Rate',
@@ -250,7 +258,10 @@ const BACKWASH_SPECS: readonly FieldSpec[] = [
       if (!s) return null;
       const n = Number(s);
       const formatted = Number.isFinite(n) ? `${n.toFixed(2)} m³` : `${s} m³`;
-      return d.backwashVolumeMode === 'flow_rate' ? `${formatted} (Est. from Flow × Time)` : formatted;
+      if (d.backwashVolumeMode === 'orifice') return `${formatted} (Est. via Orifice Calc)`;
+      if (d.backwashVolumeMode === 'bucket_test') return `${formatted} (Est. via Bucket Test)`;
+      if (d.backwashVolumeMode === 'flow_rate') return `${formatted} (Est. from Flow × Time)`;
+      return formatted;
     },
   },
 ];

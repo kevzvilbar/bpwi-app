@@ -15,6 +15,7 @@ import {
   hasGensetChecklistDetails,
   hydrateGensetMonitoringDetails,
 } from './genset-monitoring.ts';
+import { isEstimatedBackwashMode } from './backwash-volume.ts';
 
 export function formatTelemetrySummary(act: DailyActivityRow): string[] {
   const d = act.details ?? {};
@@ -171,7 +172,7 @@ export function formatTelemetrySummary(act: DailyActivityRow): string[] {
     const volM3 = prim('backwashVolumeM3');
     if (volM3 !== null && Number.isFinite(Number(volM3))) {
       parts.push(
-        d.backwashVolumeMode === 'flow_rate'
+        isEstimatedBackwashMode(typeof d.backwashVolumeMode === 'string' ? d.backwashVolumeMode : null)
           ? `Est. Water Used: ${Number(volM3).toFixed(2)} m³`
           : `Water Used: ${Number(volM3).toFixed(2)} m³`,
       );

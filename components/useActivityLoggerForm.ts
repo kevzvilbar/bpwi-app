@@ -680,6 +680,11 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
         backwashVolumeMode: details.backwashVolumeMode,
         backwashMeterBefore: details.backwashMeterBefore,
         backwashMeterAfter: details.backwashMeterAfter,
+        backwashPipeDiameterMm: details.backwashPipeDiameterMm,
+        backwashOrificePressurePsi: details.backwashOrificePressurePsi,
+        backwashDischargeCoeff: details.backwashDischargeCoeff,
+        backwashContainerLiters: details.backwashContainerLiters,
+        backwashFillSeconds: details.backwashFillSeconds,
         backwashFlowRate: details.backwashFlowRate,
       });
       if (problem) {

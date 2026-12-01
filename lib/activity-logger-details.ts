@@ -164,6 +164,11 @@ export interface ActivityDetailFieldsState {
   backwashVolumeMode: BackwashVolumeMode;
   backwashMeterBefore: string;
   backwashMeterAfter: string;
+  backwashPipeDiameterMm: string;
+  backwashOrificePressurePsi: string;
+  backwashDischargeCoeff: string;
+  backwashContainerLiters: string;
+  backwashFillSeconds: string;
   backwashFlowRate: string;
   backwashFlowUnit: BackwashFlowUnit;
   scannedEquipment: string;
@@ -242,6 +247,11 @@ export const INITIAL_ACTIVITY_DETAIL_FIELDS: ActivityDetailFieldsState = {
   backwashVolumeMode: 'metered',
   backwashMeterBefore: '',
   backwashMeterAfter: '',
+  backwashPipeDiameterMm: '',
+  backwashOrificePressurePsi: '',
+  backwashDischargeCoeff: '0.6',
+  backwashContainerLiters: '20',
+  backwashFillSeconds: '',
   backwashFlowRate: '',
   backwashFlowUnit: 'lps',
   scannedEquipment: '',
@@ -366,6 +376,11 @@ export function hydrateActivityDetailFields(
   next.backwashVolumeMode = hydrateBackwashVolumeMode(d);
   if (d.backwashMeterBefore != null) next.backwashMeterBefore = String(d.backwashMeterBefore);
   if (d.backwashMeterAfter != null) next.backwashMeterAfter = String(d.backwashMeterAfter);
+  if (d.backwashPipeDiameterMm != null) next.backwashPipeDiameterMm = String(d.backwashPipeDiameterMm);
+  if (d.backwashOrificePressurePsi != null) next.backwashOrificePressurePsi = String(d.backwashOrificePressurePsi);
+  if (d.backwashDischargeCoeff != null) next.backwashDischargeCoeff = String(d.backwashDischargeCoeff);
+  if (d.backwashContainerLiters != null) next.backwashContainerLiters = String(d.backwashContainerLiters);
+  if (d.backwashFillSeconds != null) next.backwashFillSeconds = String(d.backwashFillSeconds);
   if (d.backwashFlowRate != null) next.backwashFlowRate = String(d.backwashFlowRate);
   next.backwashFlowUnit = hydrateBackwashFlowUnit(d);
   if (d.scannedEquipment) next.scannedEquipment = String(d.scannedEquipment);
@@ -572,10 +587,38 @@ export function buildActivityDetailsPayload(
       mode: f.backwashVolumeMode,
       meterBefore: f.backwashMeterBefore,
       meterAfter: f.backwashMeterAfter,
+      pipeDiameterMm: f.backwashPipeDiameterMm,
+      orificePressurePsi: f.backwashOrificePressurePsi,
+      dischargeCoeff: f.backwashDischargeCoeff,
+      containerLiters: f.backwashContainerLiters,
+      fillSeconds: f.backwashFillSeconds,
       flowRate: f.backwashFlowRate,
       flowUnit: f.backwashFlowUnit,
       durationMin: f.backwashDurationMin,
     });
+    const modeFields: Record<string, unknown> =
+      f.backwashVolumeMode === 'metered'
+        ? {
+            backwashMeterBefore: vol.meterBefore,
+            backwashMeterAfter: vol.meterAfter,
+          }
+        : f.backwashVolumeMode === 'orifice'
+          ? {
+              backwashPipeDiameterMm: vol.pipeDiameterMm,
+              backwashOrificePressurePsi: vol.orificePressurePsi,
+              backwashDischargeCoeff: vol.dischargeCoeff,
+              backwashEstimatedFlowLps: vol.estimatedFlowLps,
+            }
+          : f.backwashVolumeMode === 'bucket_test'
+            ? {
+                backwashContainerLiters: vol.containerLiters,
+                backwashFillSeconds: vol.fillSeconds,
+                backwashEstimatedFlowLps: vol.estimatedFlowLps,
+              }
+            : {
+                backwashFlowRate: vol.flowRate,
+                backwashFlowUnit: f.backwashFlowUnit,
+              };
     return {
       filterUnit: f.filterUnit.trim() || null,
       backwashDurationMin: f.backwashDurationMin !== '' ? Number(f.backwashDurationMin) : null,
@@ -585,15 +628,7 @@ export function buildActivityDetailsPayload(
       productTurbidityStartNtu: f.productTurbidityStartNtu !== '' ? Number(f.productTurbidityStartNtu) : null,
       productTurbidityEndNtu: f.productTurbidityEndNtu !== '' ? Number(f.productTurbidityEndNtu) : null,
       backwashVolumeMode: f.backwashVolumeMode,
-      ...(f.backwashVolumeMode === 'metered'
-        ? {
-            backwashMeterBefore: vol.meterBefore,
-            backwashMeterAfter: vol.meterAfter,
-          }
-        : {
-            backwashFlowRate: vol.flowRate,
-            backwashFlowUnit: f.backwashFlowUnit,
-          }),
+      ...modeFields,
       backwashVolumeM3: vol.volumeM3,
     };
   }
@@ -672,7 +707,12 @@ export function validateBackwashTelemetry(input: {
   backwashVolumeMode: BackwashVolumeMode;
   backwashMeterBefore: string;
   backwashMeterAfter: string;
-  backwashFlowRate: string;
+  backwashPipeDiameterMm?: string;
+  backwashOrificePressurePsi?: string;
+  backwashDischargeCoeff?: string;
+  backwashContainerLiters?: string;
+  backwashFillSeconds?: string;
+  backwashFlowRate?: string;
 }): string | null {
   const durationMin = calcDurationMinutes(input.startedHHMM, input.completedHHMM);
   if (!input.startedHHMM || !input.completedHHMM || !durationMin) {
@@ -708,8 +748,35 @@ export function validateBackwashTelemetry(input: {
     if (afterNum <= beforeNum) {
       return 'Meter Reading After Backwash must be greater than Before Backwash reading.';
     }
+  } else if (input.backwashVolumeMode === 'orifice') {
+    const diaRaw = (input.backwashPipeDiameterMm ?? '').trim();
+    const diaNum = Number(diaRaw);
+    if (!diaRaw || !Number.isFinite(diaNum) || diaNum <= 0) {
+      return 'Please enter Backwash Pipe / Drain Diameter (mm, greater than 0).';
+    }
+    const psiRaw = (input.backwashOrificePressurePsi ?? '').trim();
+    const psiNum = Number(psiRaw);
+    if (!psiRaw || !Number.isFinite(psiNum) || psiNum <= 0) {
+      return 'Please enter Pressure During Backwash (PSI, greater than 0).';
+    }
+    const muRaw = (input.backwashDischargeCoeff ?? '0.6').trim();
+    const muNum = muRaw === '' ? 0.6 : Number(muRaw);
+    if (!Number.isFinite(muNum) || muNum <= 0 || muNum > 1) {
+      return 'Discharge coefficient (μ) must be between 0.01 and 1.00.';
+    }
+  } else if (input.backwashVolumeMode === 'bucket_test') {
+    const litersRaw = (input.backwashContainerLiters ?? '').trim();
+    const litersNum = Number(litersRaw);
+    if (!litersRaw || !Number.isFinite(litersNum) || litersNum <= 0) {
+      return 'Please enter Test Container Volume (liters, greater than 0).';
+    }
+    const secRaw = (input.backwashFillSeconds ?? '').trim();
+    const secNum = Number(secRaw);
+    if (!secRaw || !Number.isFinite(secNum) || secNum <= 0) {
+      return 'Please enter Time to Fill Container (seconds, greater than 0).';
+    }
   } else {
-    const flowRaw = input.backwashFlowRate.trim();
+    const flowRaw = (input.backwashFlowRate ?? '').trim();
     const flowNum = Number(flowRaw);
     if (!flowRaw || !Number.isFinite(flowNum) || flowNum <= 0) {
       return 'Please enter Backwash Flow Rate (greater than 0) to calculate water volume.';

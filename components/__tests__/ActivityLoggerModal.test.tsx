@@ -613,15 +613,20 @@ describe('ActivityLoggerModal', () => {
     });
   });
 
-  it('calculates and saves backwash water volume from flow rate and duration when no water meter is available', async () => {
+  it('calculates and saves backwash water volume via Torricelli pipe/pressure calc and bucket fill test when no water meter is available', async () => {
     const user = userEvent.setup();
     const onSaved = vi.fn();
-    activityInsertSingleMock.mockResolvedValue({
-      data: makeSavedRow({ id: 'act-bw-flow', activity_type: 'backwash' }),
-      error: null,
-    });
+    activityInsertSingleMock
+      .mockResolvedValueOnce({
+        data: makeSavedRow({ id: 'act-bw-orifice', activity_type: 'backwash' }),
+        error: null,
+      })
+      .mockResolvedValueOnce({
+        data: makeSavedRow({ id: 'act-bw-bucket', activity_type: 'backwash' }),
+        error: null,
+      });
 
-    render(<ActivityLoggerModal {...loggerProps} onClose={vi.fn()} onSaved={onSaved} />);
+    const { rerender } = render(<ActivityLoggerModal {...loggerProps} onClose={vi.fn()} onSaved={onSaved} />);
     await user.selectOptions(screen.getByLabelText(/Activity Type/i), 'backwash');
 
     fireEvent.change(screen.getByLabelText(/Start Time \*/i), { target: { value: '01:00' } });
@@ -635,16 +640,14 @@ describe('ActivityLoggerModal', () => {
     await user.type(screen.getByLabelText(/Product Turbidity — Start \(NTU\)/i), '1.1');
     await user.type(screen.getByLabelText(/Product Turbidity — End \(NTU\)/i), '0.35');
 
-    await user.click(screen.getByRole('button', { name: 'No Water Meter / Defective' }));
-    const flowInput = screen.getByLabelText(/Backwash Flow Rate \*/i);
-    fireEvent.submit(flowInput.closest('form')!);
-    expect(await screen.findByRole('alert')).toHaveTextContent(/Backwash Flow Rate/i);
+    await user.click(screen.getByRole('button', { name: 'No Meter — Pipe & Pressure (Flushing Calc)' }));
+    const diaInput = screen.getByLabelText(/Backwash Pipe \/ Drain Diameter \(mm\)/i);
+    fireEvent.submit(diaInput.closest('form')!);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Pipe \/ Drain Diameter/i);
 
-    await user.type(flowInput, '5');
-    expect(screen.getByText(/Est\. Volume Used: 5 LPS × 30 mins × 0\.06 = 9\.00 m³/i)).toBeInTheDocument();
-
-    await user.selectOptions(screen.getByLabelText(/Flow Unit/i), 'm3h');
-    expect(screen.getByText(/Est\. Volume Used: 5 m³\/hr × \(30 ÷ 60\) hr = 2\.50 m³/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '2" (50mm)' }));
+    await user.type(screen.getByLabelText(/Pressure During Backwash \(PSI\)/i), '15');
+    expect(screen.getByText(/Est\. Volume Used \(Q = μ·A·√\(2ΔP\/ρ\) × t\):/i)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Test attach GPS' }));
     await user.click(screen.getByRole('button', { name: 'Submit Activity Log' }));
@@ -654,10 +657,50 @@ describe('ActivityLoggerModal', () => {
       activity_type: 'backwash',
       details: {
         backwashDurationMin: 30,
-        backwashVolumeMode: 'flow_rate',
-        backwashFlowRate: 5,
-        backwashFlowUnit: 'm3h',
-        backwashVolumeM3: 2.5,
+        backwashVolumeMode: 'orifice',
+        backwashPipeDiameterMm: 50,
+        backwashOrificePressurePsi: 15,
+        backwashDischargeCoeff: 0.6,
+      },
+    });
+    expect(Number(activityInsertPayloads[0]?.details && (activityInsertPayloads[0].details as Record<string, unknown>).backwashVolumeM3)).toBeGreaterThan(25);
+
+    rerender(<ActivityLoggerModal {...loggerProps} open={false} onClose={vi.fn()} onSaved={onSaved} />);
+    rerender(<ActivityLoggerModal {...loggerProps} open onClose={vi.fn()} onSaved={onSaved} />);
+    await user.selectOptions(screen.getByLabelText(/Activity Type/i), 'backwash');
+
+    fireEvent.change(screen.getByLabelText(/Start Time \*/i), { target: { value: '02:00' } });
+    fireEvent.change(screen.getByLabelText(/Completion Time \*/i), { target: { value: '02:30' } });
+    await waitFor(() =>
+      expect((screen.getByLabelText(/Duration \(mins, auto from time\)/i) as HTMLInputElement).value).toBe('30'),
+    );
+
+    await user.type(screen.getByLabelText(/Pressure In — Before Backwash \(PSI\)/i), '28');
+    await user.type(screen.getByLabelText(/Pressure Out — Before Backwash \(PSI\)/i), '18');
+    await user.type(screen.getByLabelText(/Product Turbidity — Start \(NTU\)/i), '0.9');
+    await user.type(screen.getByLabelText(/Product Turbidity — End \(NTU\)/i), '0.3');
+
+    await user.click(screen.getByRole('button', { name: 'No Meter — Bucket / Drum Fill Test' }));
+    const secInput = screen.getByLabelText(/Time to Fill Container \(seconds\)/i);
+    fireEvent.submit(secInput.closest('form')!);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Time to Fill Container/i);
+
+    await user.type(secInput, '10');
+    expect(screen.getByText(/Est\. Volume Used: \(20 L ÷ 10 s = 2\.00 LPS\) × 30 mins = 3\.60 m³/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Test attach GPS' }));
+    await user.click(screen.getByRole('button', { name: 'Submit Activity Log' }));
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(2));
+    expect(activityInsertPayloads[1]).toMatchObject({
+      activity_type: 'backwash',
+      details: {
+        backwashDurationMin: 30,
+        backwashVolumeMode: 'bucket_test',
+        backwashContainerLiters: 20,
+        backwashFillSeconds: 10,
+        backwashEstimatedFlowLps: 2,
+        backwashVolumeM3: 3.6,
       },
     });
   });

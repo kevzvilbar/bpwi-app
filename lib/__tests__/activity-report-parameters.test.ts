@@ -54,21 +54,47 @@ describe('activity-report-parameters', () => {
       { key: 'backwashVolumeM3', label: 'Total Backwash Water Used (m³)', value: '18.50 m³' },
     ]);
 
-    const flowRows = formatActivityParameterRows('backwash', {
-      backwashFlowUnit: 'm3h',
-      backwashFlowRate: 24,
-      backwashVolumeM3: 18,
-      backwashVolumeMode: 'flow_rate',
-      backwashDurationMin: 45,
+    const orificeRows = formatActivityParameterRows('backwash', {
+      backwashEstimatedFlowLps: 16.94,
+      backwashVolumeM3: 30.5,
+      backwashDischargeCoeff: 0.6,
+      backwashOrificePressurePsi: 15,
+      backwashPipeDiameterMm: 50,
+      backwashVolumeMode: 'orifice',
+      backwashDurationMin: 30,
     });
-    assert.deepEqual(flowRows, [
-      { key: 'backwashDurationMin', label: 'Duration (mins)', value: '45 mins' },
-      { key: 'backwashVolumeMode', label: 'Water Volume Method', value: 'Calculated (Flow Rate × Duration)' },
-      { key: 'backwashFlowRate', label: 'Backwash Flow Rate', value: '24 m³/hr' },
+    assert.deepEqual(orificeRows, [
+      { key: 'backwashDurationMin', label: 'Duration (mins)', value: '30 mins' },
+      { key: 'backwashVolumeMode', label: 'Water Volume Method', value: 'Calculated — Pipe & Pressure (Orifice)' },
+      { key: 'backwashPipeDiameterMm', label: 'Backwash Pipe / Drain Diameter (mm)', value: '50 mm' },
+      { key: 'backwashOrificePressurePsi', label: 'Pressure During Backwash (PSI)', value: '15 PSI' },
+      { key: 'backwashDischargeCoeff', label: 'Discharge Coefficient (μ)', value: '0.6' },
+      { key: 'backwashEstimatedFlowLps', label: 'Computed Backwash Flow Rate (LPS)', value: '16.94 LPS' },
       {
         key: 'backwashVolumeM3',
         label: 'Total Backwash Water Used (m³)',
-        value: '18.00 m³ (Est. from Flow × Time)',
+        value: '30.50 m³ (Est. via Orifice Calc)',
+      },
+    ]);
+
+    const bucketRows = formatActivityParameterRows('backwash', {
+      backwashVolumeM3: 3.6,
+      backwashEstimatedFlowLps: 2,
+      backwashFillSeconds: 10,
+      backwashContainerLiters: 20,
+      backwashVolumeMode: 'bucket_test',
+      backwashDurationMin: 30,
+    });
+    assert.deepEqual(bucketRows, [
+      { key: 'backwashDurationMin', label: 'Duration (mins)', value: '30 mins' },
+      { key: 'backwashVolumeMode', label: 'Water Volume Method', value: 'Calculated — Bucket / Drum Fill Test' },
+      { key: 'backwashContainerLiters', label: 'Test Container Volume (L)', value: '20 L' },
+      { key: 'backwashFillSeconds', label: 'Time to Fill Container (sec)', value: '10 sec' },
+      { key: 'backwashEstimatedFlowLps', label: 'Computed Backwash Flow Rate (LPS)', value: '2 LPS' },
+      {
+        key: 'backwashVolumeM3',
+        label: 'Total Backwash Water Used (m³)',
+        value: '3.60 m³ (Est. via Bucket Test)',
       },
     ]);
   });

@@ -1,4 +1,5 @@
 import { describeChlorineRefill } from './chlorine-refill.ts';
+import { isEstimatedBackwashMode } from './backwash-volume.ts';
 import type { DailyActivityRow } from '@/lib/activity-types';
 
 export interface FormColumnDef {
@@ -233,7 +234,7 @@ export function buildActivityRemarks(a: DailyActivityRow): string {
     if (bwBefore !== null && bwAfter !== null) readings.push(`FM: ${bwBefore}→${bwAfter} m³`);
     if (bwVol !== null && Number.isFinite(Number(bwVol))) {
       readings.push(
-        `${d.backwashVolumeMode === 'flow_rate' ? 'Est. Water Used' : 'Water Used'}: ${Number(bwVol).toFixed(2)} m³`,
+        `${isEstimatedBackwashMode(typeof d.backwashVolumeMode === 'string' ? d.backwashVolumeMode : null) ? 'Est. Water Used' : 'Water Used'}: ${Number(bwVol).toFixed(2)} m³`,
       );
     }
   }

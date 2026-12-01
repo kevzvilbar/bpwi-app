@@ -706,11 +706,52 @@ describe('activity-telemetry formatTelemetrySummary', () => {
     assert.match(validateBackwashTelemetry({ ...baseBw, backwashMeterAfter: '' }) ?? '', /After Backwash/i);
     assert.match(validateBackwashTelemetry({ ...baseBw, backwashMeterAfter: '90' }) ?? '', /greater than Before/i);
     assert.match(
-      validateBackwashTelemetry({ ...baseBw, backwashVolumeMode: 'flow_rate', backwashFlowRate: '0' }) ?? '',
-      /Backwash Flow Rate/i,
+      validateBackwashTelemetry({
+        ...baseBw,
+        backwashVolumeMode: 'orifice',
+        backwashPipeDiameterMm: '',
+        backwashOrificePressurePsi: '15',
+      }) ?? '',
+      /Pipe \/ Drain Diameter/i,
+    );
+    assert.match(
+      validateBackwashTelemetry({
+        ...baseBw,
+        backwashVolumeMode: 'orifice',
+        backwashPipeDiameterMm: '50',
+        backwashOrificePressurePsi: '0',
+      }) ?? '',
+      /Pressure During Backwash/i,
+    );
+    assert.match(
+      validateBackwashTelemetry({
+        ...baseBw,
+        backwashVolumeMode: 'bucket_test',
+        backwashContainerLiters: '20',
+        backwashFillSeconds: '',
+      }) ?? '',
+      /Time to Fill Container/i,
     );
     assert.equal(validateBackwashTelemetry({ ...baseBw, productTurbidityEndNtu: '0', backwashMeterBefore: '0' }), null);
-    assert.equal(validateBackwashTelemetry({ ...baseBw, backwashVolumeMode: 'flow_rate', backwashFlowRate: '5' }), null);
+    assert.equal(
+      validateBackwashTelemetry({
+        ...baseBw,
+        backwashVolumeMode: 'orifice',
+        backwashPipeDiameterMm: '50',
+        backwashOrificePressurePsi: '15',
+        backwashDischargeCoeff: '0.6',
+      }),
+      null,
+    );
+    assert.equal(
+      validateBackwashTelemetry({
+        ...baseBw,
+        backwashVolumeMode: 'bucket_test',
+        backwashContainerLiters: '20',
+        backwashFillSeconds: '10',
+      }),
+      null,
+    );
 
     const hydrated = hydrateActivityDetailFields({
       backwashDurationMin: 28,
@@ -719,17 +760,19 @@ describe('activity-telemetry formatTelemetrySummary', () => {
       waterClarity: 'Slightly Turbid',
       productTurbidityStartNtu: 1.85,
       productTurbidityEndNtu: 0.42,
-      backwashVolumeMode: 'flow_rate',
-      backwashFlowRate: 6,
-      backwashFlowUnit: 'm3h',
+      backwashVolumeMode: 'orifice',
+      backwashPipeDiameterMm: 50,
+      backwashOrificePressurePsi: 15,
+      backwashDischargeCoeff: 0.8,
     });
     assert.equal(hydrated.backwashPressureInPsi, '35');
     assert.equal(hydrated.backwashPressureOutPsi, '22');
     assert.equal(hydrated.productTurbidityStartNtu, '1.85');
     assert.equal(hydrated.productTurbidityEndNtu, '0.42');
-    assert.equal(hydrated.backwashVolumeMode, 'flow_rate');
-    assert.equal(hydrated.backwashFlowRate, '6');
-    assert.equal(hydrated.backwashFlowUnit, 'm3h');
+    assert.equal(hydrated.backwashVolumeMode, 'orifice');
+    assert.equal(hydrated.backwashPipeDiameterMm, '50');
+    assert.equal(hydrated.backwashOrificePressurePsi, '15');
+    assert.equal(hydrated.backwashDischargeCoeff, '0.8');
 
     assert.deepEqual(
       formatTelemetrySummary(
@@ -759,11 +802,11 @@ describe('activity-telemetry formatTelemetrySummary', () => {
       formatTelemetrySummary(
         makeActivity('backwash', {
           backwashDurationMin: 30,
-          backwashVolumeMode: 'flow_rate',
-          backwashVolumeM3: 9,
+          backwashVolumeMode: 'orifice',
+          backwashVolumeM3: 30.5,
         }),
       ),
-      ['30 mins', 'Est. Water Used: 9.00 m³'],
+      ['30 mins', 'Est. Water Used: 30.50 m³'],
     );
 
     assert.deepEqual(

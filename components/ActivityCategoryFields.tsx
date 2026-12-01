@@ -8,9 +8,13 @@ import {
   type ActivityDetailFieldsState,
 } from '@/lib/activity-logger-details';
 import {
+  BACKWASH_CONTAINER_PRESETS_L,
+  BACKWASH_DISCHARGE_COEFF_PRESETS,
   BACKWASH_FLOW_UNIT_OPTIONS,
+  BACKWASH_PIPE_BORE_PRESETS_MM,
   BACKWASH_VOLUME_MODE_OPTIONS,
   computeBackwashVolume,
+  isEstimatedBackwashMode,
   type BackwashFlowUnit,
   type BackwashVolumeMode,
 } from '@/lib/backwash-volume';
@@ -482,13 +486,19 @@ export default function ActivityCategoryFields({
           mode: fields.backwashVolumeMode,
           meterBefore: fields.backwashMeterBefore,
           meterAfter: fields.backwashMeterAfter,
+          pipeDiameterMm: fields.backwashPipeDiameterMm,
+          orificePressurePsi: fields.backwashOrificePressurePsi,
+          dischargeCoeff: fields.backwashDischargeCoeff,
+          containerLiters: fields.backwashContainerLiters,
+          fillSeconds: fields.backwashFillSeconds,
           flowRate: fields.backwashFlowRate,
           flowUnit: fields.backwashFlowUnit,
           durationMin: fields.backwashDurationMin,
         });
-        const isFlowMode = fields.backwashVolumeMode === 'flow_rate';
+        const mode = fields.backwashVolumeMode;
+        const isEstimated = isEstimatedBackwashMode(mode);
         const meterInvalidOrder =
-          !isFlowMode &&
+          mode === 'metered' &&
           bwVol.meterBefore !== null &&
           bwVol.meterAfter !== null &&
           bwVol.meterAfter <= bwVol.meterBefore;
@@ -500,15 +510,15 @@ export default function ActivityCategoryFields({
               {bwVol.volumeM3 !== null && (
                 <span
                   style={{
-                    background: isFlowMode ? 'var(--warn-bg)' : 'var(--ok-bg)',
-                    color: isFlowMode ? 'var(--warn-fg)' : 'var(--ok-fg)',
+                    background: isEstimated ? 'var(--warn-bg)' : 'var(--ok-bg)',
+                    color: isEstimated ? 'var(--warn-fg)' : 'var(--ok-fg)',
                     padding: '2px 8px',
                     borderRadius: 999,
                     fontSize: 11.5,
                     fontWeight: 700,
                   }}
                 >
-                  {isFlowMode ? 'Est. Water Used' : 'Water Used'}: {bwVol.volumeM3.toFixed(2)} m³
+                  {isEstimated ? 'Est. Water Used' : 'Water Used'}: {bwVol.volumeM3.toFixed(2)} m³
                 </span>
               )}
             </div>
@@ -608,7 +618,7 @@ export default function ActivityCategoryFields({
               </span>
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                 {BACKWASH_VOLUME_MODE_OPTIONS.map((opt) => {
-                  const active = fields.backwashVolumeMode === opt.id;
+                  const active = mode === opt.id;
                   return (
                     <button
                       key={opt.id}
@@ -641,7 +651,7 @@ export default function ActivityCategoryFields({
                 })}
               </div>
 
-              {!isFlowMode ? (
+              {mode === 'metered' && (
                 <div style={{ display: 'grid', gap: 6 }}>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8, alignItems: 'end' }}>
                     <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
@@ -681,7 +691,150 @@ export default function ActivityCategoryFields({
                     </span>
                   ) : null}
                 </div>
-              ) : (
+              )}
+
+              {mode === 'orifice' && (
+                <div style={{ display: 'grid', gap: 8 }}>
+                  <div style={{ display: 'grid', gap: 4 }}>
+                    <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center' }}>
+                      <span style={{ fontSize: 11, color: 'var(--text-secondary)', fontWeight: 600 }}>Quick Pipe Size:</span>
+                      {BACKWASH_PIPE_BORE_PRESETS_MM.map((preset) => {
+                        const selected = fields.backwashPipeDiameterMm === preset.mm;
+                        return (
+                          <button
+                            key={preset.mm}
+                            type="button"
+                            className="btn btn-xs"
+                            onClick={() => patch({ backwashPipeDiameterMm: preset.mm })}
+                            style={{
+                              fontSize: 11,
+                              background: selected ? 'var(--accent)' : 'var(--surface)',
+                              color: selected ? '#ffffff' : 'var(--text)',
+                              borderColor: selected ? 'var(--accent)' : 'var(--border)',
+                            }}
+                          >
+                            {preset.label} ({preset.mm}mm)
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8, alignItems: 'end' }}>
+                    <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
+                      Backwash Pipe / Drain Diameter (mm) *
+                      <input
+                        className="input"
+                        type="number"
+                        step="0.1"
+                        min="0.1"
+                        required
+                        placeholder="e.g. 50"
+                        value={fields.backwashPipeDiameterMm}
+                        onChange={(e) => patch({ backwashPipeDiameterMm: e.target.value })}
+                      />
+                    </label>
+                    <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
+                      Pressure During Backwash (PSI) *
+                      <input
+                        className="input"
+                        type="number"
+                        step="0.1"
+                        min="0.1"
+                        required
+                        placeholder="e.g. 15"
+                        value={fields.backwashOrificePressurePsi}
+                        onChange={(e) => patch({ backwashOrificePressurePsi: e.target.value })}
+                      />
+                    </label>
+                    <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
+                      Discharge Coefficient (μ)
+                      <select
+                        className="input"
+                        value={fields.backwashDischargeCoeff}
+                        onChange={(e) => patch({ backwashDischargeCoeff: e.target.value })}
+                      >
+                        {BACKWASH_DISCHARGE_COEFF_PRESETS.map((p) => (
+                          <option key={p.value} value={p.value}>
+                            {p.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+                  <span style={{ fontSize: 11.5, color: bwVol.formulaText ? 'var(--warn-fg)' : 'var(--text-muted)', fontWeight: bwVol.formulaText ? 600 : 400 }}>
+                    {bwVol.formulaText
+                      ? `Est. Volume Used (Q = μ·A·√(2ΔP/ρ) × t): ${bwVol.formulaText}`
+                      : 'Uses the same Torricelli orifice calculation as Line Flushing with auto-calculated Backwash Duration.'}
+                  </span>
+                  {bwVol.orifice?.highPressureDropWarning && (
+                    <span style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
+                      Note: Measure pressure at the backwash drain/outlet side when possible — filter media headloss lowers discharge flow compared to raw inlet PSI.
+                    </span>
+                  )}
+                </div>
+              )}
+
+              {mode === 'bucket_test' && (
+                <div style={{ display: 'grid', gap: 8 }}>
+                  <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center' }}>
+                    <span style={{ fontSize: 11, color: 'var(--text-secondary)', fontWeight: 600 }}>Container Preset:</span>
+                    {BACKWASH_CONTAINER_PRESETS_L.map((preset) => {
+                      const selected = fields.backwashContainerLiters === preset.liters;
+                      return (
+                        <button
+                          key={preset.liters}
+                          type="button"
+                          className="btn btn-xs"
+                          onClick={() => patch({ backwashContainerLiters: preset.liters })}
+                          style={{
+                            fontSize: 11,
+                            background: selected ? 'var(--accent)' : 'var(--surface)',
+                            color: selected ? '#ffffff' : 'var(--text)',
+                            borderColor: selected ? 'var(--accent)' : 'var(--border)',
+                          }}
+                        >
+                          {preset.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8, alignItems: 'end' }}>
+                    <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
+                      Test Container Volume (Liters) *
+                      <input
+                        className="input"
+                        type="number"
+                        step="0.1"
+                        min="0.1"
+                        required
+                        placeholder="e.g. 20"
+                        value={fields.backwashContainerLiters}
+                        onChange={(e) => patch({ backwashContainerLiters: e.target.value })}
+                      />
+                    </label>
+                    <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
+                      Time to Fill Container (seconds) *
+                      <input
+                        className="input"
+                        type="number"
+                        step="0.1"
+                        min="0.1"
+                        required
+                        placeholder="e.g. 12"
+                        value={fields.backwashFillSeconds}
+                        onChange={(e) => patch({ backwashFillSeconds: e.target.value })}
+                      />
+                    </label>
+                  </div>
+                  <span style={{ fontSize: 11.5, color: bwVol.formulaText ? 'var(--warn-fg)' : 'var(--text-muted)', fontWeight: bwVol.formulaText ? 600 : 400 }}>
+                    {bwVol.formulaText
+                      ? `Est. Volume Used: ${bwVol.formulaText}`
+                      : 'Time how many seconds it takes to fill a known pail/drum at the waste line; multiplied automatically by Backwash Duration.'}
+                  </span>
+                </div>
+              )}
+
+              {mode === 'flow_rate' && (
                 <div style={{ display: 'grid', gap: 6 }}>
                   <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 150px', gap: 8, alignItems: 'end' }}>
                     <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
