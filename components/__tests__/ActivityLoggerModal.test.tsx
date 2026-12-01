@@ -494,7 +494,7 @@ describe('ActivityLoggerModal', () => {
     expect(activityInsertPayloads[1].id).toBe(activityInsertPayloads[0].id);
   });
 
-  it('blocks an incomplete chlorine refill, then saves the drum and dosing readings', async () => {
+  it('blocks an incomplete chlorine refill, omits dosing pump fields, and saves drum readings', async () => {
     const user = userEvent.setup();
     const onSaved = vi.fn();
     activityInsertSingleMock.mockResolvedValue({ data: makeSavedRow({ activity_type: 'chlorine_refill' }), error: null });
@@ -502,6 +502,11 @@ describe('ActivityLoggerModal', () => {
     render(<ActivityLoggerModal {...loggerProps} onClose={vi.fn()} onSaved={onSaved} />);
     await selectLocation(user, 'Well 1');
     await user.selectOptions(screen.getByLabelText(/Activity Type/i), 'chlorine_refill');
+    expect(screen.queryByLabelText(/Pump stroke/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Pump speed/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/New stroke/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/New speed/i)).not.toBeInTheDocument();
+
     await user.click(screen.getByRole('button', { name: 'Test attach GPS' }));
     await user.click(screen.getByRole('button', { name: 'Submit Activity Log' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(/before refilling/);
@@ -515,14 +520,17 @@ describe('ActivityLoggerModal', () => {
     await user.selectOptions(screen.getByLabelText(/Chlorine type/i), 'Sodium Hypochlorite 12.5% (liquid)');
     expect((screen.getByRole('option', { name: 'Kilograms (kg)' }) as HTMLOptionElement).disabled).toBe(true);
     await user.type(screen.getByLabelText(/Chlorine added/i), '4.25');
-    await user.type(screen.getByLabelText(/^Pump stroke/i), '55');
     await user.click(screen.getByRole('button', { name: 'Submit Activity Log' }));
 
     await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
     expect(activityInsertPayloads[0]).toMatchObject({
       activity_type: 'chlorine_refill',
-      details: { drumLevelBefore: 15, amountAdded: 4.25, amountUnit: 'L', pumpStrokePct: 55, newPumpStrokePct: null },
+      details: { drumLevelBefore: 15, amountAdded: 4.25, amountUnit: 'L' },
     });
+    expect(activityInsertPayloads[0]?.details).not.toHaveProperty('pumpStrokePct');
+    expect(activityInsertPayloads[0]?.details).not.toHaveProperty('pumpSpeedPct');
+    expect(activityInsertPayloads[0]?.details).not.toHaveProperty('newPumpStrokePct');
+    expect(activityInsertPayloads[0]?.details).not.toHaveProperty('newPumpSpeedPct');
   });
 
   it('requires GPS before a new log can be saved or queued offline', async () => {

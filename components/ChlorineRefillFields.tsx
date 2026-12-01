@@ -18,7 +18,6 @@ interface ChlorineRefillFieldsProps {
 
 const GRID = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 8, alignItems: 'end' } as const;
 const LABEL = { display: 'grid', gap: 3, fontSize: 12 } as const;
-const HEADING = { fontSize: 12, fontWeight: 700 } as const;
 
 /** Form section for the Chlorine Refilling (Dosing Drum) activity. */
 export default function ChlorineRefillFields({ fields, setFields }: ChlorineRefillFieldsProps) {
@@ -110,18 +109,6 @@ export default function ChlorineRefillFields({ fields, setFields }: ChlorineRefi
           </select>
         </label>
         {numberInput('Water added (L)', cl.waterAddedLiters, (v) => patch({ waterAddedLiters: v }))}
-      </div>
-
-      <span style={HEADING}>Current dosing setting (stroke, speed, or both) *</span>
-      <div style={GRID}>
-        {numberInput('Pump stroke (%)', cl.pumpStrokePct, (v) => patch({ pumpStrokePct: v }))}
-        {numberInput('Pump speed / frequency (%)', cl.pumpSpeedPct, (v) => patch({ pumpSpeedPct: v }))}
-      </div>
-
-      <span style={HEADING}>New dosing setting (leave blank if unchanged)</span>
-      <div style={GRID}>
-        {numberInput('New stroke (%)', cl.newPumpStrokePct, (v) => patch({ newPumpStrokePct: v }), 'Unchanged')}
-        {numberInput('New speed / frequency (%)', cl.newPumpSpeedPct, (v) => patch({ newPumpSpeedPct: v }), 'Unchanged')}
       </div>
 
       <div style={{ ...GRID, maxWidth: 260 }}>

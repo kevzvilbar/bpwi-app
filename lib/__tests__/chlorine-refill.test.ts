@@ -25,9 +25,6 @@ const filled: ChlorineRefillFormState = {
   amountAdded: '2.5',
   amountUnit: 'kg',
   waterAddedLiters: '40',
-  pumpStrokePct: '50',
-  pumpSpeedPct: '70',
-  newPumpStrokePct: '60',
 };
 
 const payloadOf = (chlorine: ChlorineRefillFormState, residual = '0.8') =>
@@ -42,11 +39,14 @@ describe('chlorine refill activity', () => {
     assert.equal(ACTIVITY_BY_ID.chlorine_refill?.category, 'plant');
   });
 
-  it('saves numbers and restores them when the log is edited', () => {
+  it('saves numbers without dosing pump settings and restores them when the log is edited', () => {
     const details = payloadOf(filled);
     assert.equal(details.amountAdded, 2.5);
     assert.equal(details.amountUnit, 'kg');
-    assert.equal(details.newPumpSpeedPct, null);
+    assert.equal('pumpStrokePct' in details, false);
+    assert.equal('pumpSpeedPct' in details, false);
+    assert.equal('newPumpStrokePct' in details, false);
+    assert.equal('newPumpSpeedPct' in details, false);
     const hydrated = hydrateActivityDetailFields(details);
     assert.deepEqual(hydrated.chlorine, filled);
     assert.equal(hydrated.chlorineResidual, '0.8');
@@ -58,7 +58,7 @@ describe('chlorine refill activity', () => {
     assert.equal(hydrateActivityDetailFields(details).chlorine.drumLevelBefore, '0');
   });
 
-  it('requires drum level, amount and one current dosing setting', () => {
+  it('requires drum level, chemical type, and amount added', () => {
     const check = (patch: Partial<ChlorineRefillFormState>, residual = '') =>
       validateChlorineRefill({ ...filled, ...patch }, residual);
     assert.equal(check({}), null);
@@ -77,10 +77,7 @@ describe('chlorine refill activity', () => {
     assert.equal(expectedChlorineUnit('Unrecognized chemical'), null);
     assert.match(check({ amountAdded: '' })!, /how much chlorine/);
     assert.match(check({ amountAdded: '0' })!, /how much chlorine/);
-    assert.match(check({ pumpStrokePct: '', pumpSpeedPct: '' })!, /current dosing setting/);
-    assert.equal(check({ pumpStrokePct: '' }), null);
     assert.match(check({ amountAdded: '-1' })!, /0 or more/);
-    assert.match(check({ newPumpStrokePct: '101' })!, /more than 100%/);
     assert.match(check({ drumLevelUnit: '%', drumLevelAfter: '120' })!, /more than 100%/);
     assert.equal(check({ drumLevelUnit: 'L', drumLevelAfter: '120' }), null);
     assert.match(check({}, '-0.2')!, /Residual chlorine/);
@@ -92,13 +89,24 @@ describe('chlorine refill activity', () => {
     assert.equal(isDrumLevelLowerAfterRefill({ ...filled, drumLevelAfter: '' }), false);
   });
 
-  it('shows old and new dosing settings only where they changed', () => {
-    const rows = Object.fromEntries(describeChlorineRefill(payloadOf(filled)).map((r) => [r.label, r.value]));
-    assert.equal(rows['Drum level (before → after)'], '20 L → 60 L');
-    assert.equal(rows['Chlorine added'], '2.5 kg');
-    assert.equal(rows['Dosing pump stroke'], '50% → 60%');
-    assert.equal(rows['Dosing pump speed'], '70%');
-    assert.equal(rows['Residual Cl₂'], '0.8 mg/L');
+  it('omits dosing settings on new logs while still formatting legacy logs that recorded them', () => {
+    const newRows = Object.fromEntries(describeChlorineRefill(payloadOf(filled)).map((r) => [r.label, r.value]));
+    assert.equal(newRows['Drum level (before → after)'], '20 L → 60 L');
+    assert.equal(newRows['Chlorine added'], '2.5 kg');
+    assert.equal(newRows['Residual Cl₂'], '0.8 mg/L');
+    assert.equal('Dosing pump stroke' in newRows, false);
+    assert.equal('Dosing pump speed' in newRows, false);
+
+    const legacyRows = Object.fromEntries(
+      describeChlorineRefill({
+        ...payloadOf(filled),
+        pumpStrokePct: 50,
+        newPumpStrokePct: 60,
+        pumpSpeedPct: 70,
+      }).map((r) => [r.label, r.value]),
+    );
+    assert.equal(legacyRows['Dosing pump stroke'], '50% → 60%');
+    assert.equal(legacyRows['Dosing pump speed'], '70%');
   });
 
   it('appears in the activity feed and accomplishment report', () => {

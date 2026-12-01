@@ -1,6 +1,6 @@
 /**
  * Pure helpers for the Chlorine Refilling (Dosing Drum) activity (`chlorine_refill`):
- * drum level, chlorine added (kg or L), and dosing pump settings before and after adjustment.
+ * drum level, chlorine added (kg or L), water added, and optional residual chlorine.
  */
 
 export const CHLORINE_REFILL_ACTIVITY_TYPE = 'chlorine_refill';
@@ -39,10 +39,6 @@ export interface ChlorineRefillFormState {
   amountAdded: string;
   amountUnit: ChlorineAmountUnit;
   waterAddedLiters: string;
-  pumpStrokePct: string;
-  pumpSpeedPct: string;
-  newPumpStrokePct: string;
-  newPumpSpeedPct: string;
 }
 
 export const INITIAL_CHLORINE_REFILL_STATE: ChlorineRefillFormState = {
@@ -53,10 +49,6 @@ export const INITIAL_CHLORINE_REFILL_STATE: ChlorineRefillFormState = {
   amountAdded: '',
   amountUnit: 'kg',
   waterAddedLiters: '',
-  pumpStrokePct: '',
-  pumpSpeedPct: '',
-  newPumpStrokePct: '',
-  newPumpSpeedPct: '',
 };
 
 const NUMERIC_KEYS = [
@@ -64,10 +56,6 @@ const NUMERIC_KEYS = [
   'drumLevelAfter',
   'amountAdded',
   'waterAddedLiters',
-  'pumpStrokePct',
-  'pumpSpeedPct',
-  'newPumpStrokePct',
-  'newPumpSpeedPct',
 ] as const;
 
 function numOrNull(raw: string): number | null {
@@ -100,10 +88,6 @@ export function buildChlorineRefillPayload(
     amountUnit: f.amountUnit,
     waterAddedLiters: numOrNull(f.waterAddedLiters),
     drumLevelAfter: numOrNull(f.drumLevelAfter),
-    pumpStrokePct: numOrNull(f.pumpStrokePct),
-    pumpSpeedPct: numOrNull(f.pumpSpeedPct),
-    newPumpStrokePct: numOrNull(f.newPumpStrokePct),
-    newPumpSpeedPct: numOrNull(f.newPumpSpeedPct),
     chlorineResidual: numOrNull(chlorineResidual),
   };
 }
@@ -116,10 +100,6 @@ export function validateChlorineRefill(f: ChlorineRefillFormState, chlorineResid
     ['Drum level after refill', f.drumLevelAfter, levelMax],
     ['Chlorine added', f.amountAdded, null],
     ['Water added', f.waterAddedLiters, null],
-    ['Current pump stroke', f.pumpStrokePct, 100],
-    ['Current pump speed', f.pumpSpeedPct, 100],
-    ['New pump stroke', f.newPumpStrokePct, 100],
-    ['New pump speed', f.newPumpSpeedPct, 100],
     ['Residual chlorine', chlorineResidual, null],
   ];
   for (const [label, raw, max] of fields) {
@@ -138,9 +118,6 @@ export function validateChlorineRefill(f: ChlorineRefillFormState, chlorineResid
     return `${f.chemicalType} must be measured in ${expectedUnit === 'L' ? 'liters (L)' : 'kilograms (kg)'}.`;
   }
   if (!((numOrNull(f.amountAdded) ?? 0) > 0)) return 'Enter how much chlorine was added (more than 0).';
-  if (!f.pumpStrokePct.trim() && !f.pumpSpeedPct.trim()) {
-    return 'Enter the current dosing setting (pump stroke, speed, or both).';
-  }
   return null;
 }
 
@@ -162,6 +139,7 @@ export function describeChlorineRefill(d: Record<string, unknown>): ChlorineRefi
   const rows: ChlorineRefillRow[] = [];
   const add = (label: string, value: string) => rows.push({ label, value });
   const level = (v: string) => (v ? `${v}${f.drumLevelUnit === '%' ? '%' : ` ${f.drumLevelUnit}`}` : '—');
+  const rawStr = (key: string) => (d[key] != null ? String(d[key]).trim() : '');
   const setting = (current: string, changed: string) => {
     if (changed && changed !== current) return `${current ? `${current}%` : '—'} → ${changed}%`;
     return current ? `${current}%` : '';
@@ -173,9 +151,9 @@ export function describeChlorineRefill(d: Record<string, unknown>): ChlorineRefi
   }
   if (f.amountAdded) add('Chlorine added', `${f.amountAdded} ${f.amountUnit}`);
   if (f.waterAddedLiters) add('Water added', `${f.waterAddedLiters} L`);
-  const stroke = setting(f.pumpStrokePct, f.newPumpStrokePct);
+  const stroke = setting(rawStr('pumpStrokePct'), rawStr('newPumpStrokePct'));
   if (stroke) add('Dosing pump stroke', stroke);
-  const speed = setting(f.pumpSpeedPct, f.newPumpSpeedPct);
+  const speed = setting(rawStr('pumpSpeedPct'), rawStr('newPumpSpeedPct'));
   if (speed) add('Dosing pump speed', speed);
   if (d.chlorineResidual != null && d.chlorineResidual !== '') add('Residual Cl₂', `${String(d.chlorineResidual)} mg/L`);
   return rows;
