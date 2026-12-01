@@ -38,6 +38,9 @@ describe('sample-logs helpers', () => {
     const isSampleFilterCount = (kpiSrc.match(/\.eq\('is_sample',\s*false\)/g) ?? []).length;
     assert.equal(isSampleFilterCount, 3, 'ActivitiesKpiTab must filter is_sample=false on acts, gensetActs, and jobOrders queries');
 
+    const waterLossSrc = fs.readFileSync(path.resolve(process.cwd(), 'components/ActivitiesWaterLossTab.tsx'), 'utf8');
+    assert.match(waterLossSrc, /from\('daily_activities'\)[\s\S]*?\.eq\('is_sample',\s*false\)/);
+
     const profileSrc = fs.readFileSync(path.resolve(process.cwd(), 'lib/profile.ts'), 'utf8');
     assert.match(profileSrc, /from\('accomplishment_reports'\)[\s\S]*?\.eq\('is_sample',\s*false\)/);
 

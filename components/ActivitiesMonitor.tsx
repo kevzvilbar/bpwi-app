@@ -25,6 +25,7 @@ import { enqueueOfflineActivity } from '@/lib/offline-queue';
 const ActivityLoggerModal = dynamic(() => import('@/components/ActivityLoggerModal'), { ssr: false });
 const PrintableActivityReport = dynamic(() => import('@/components/PrintableActivityReport'), { ssr: false });
 const ActivitiesKpiTab = dynamic(() => import('@/components/ActivitiesKpiTab'), { ssr: false });
+const ActivitiesWaterLossTab = dynamic(() => import('@/components/ActivitiesWaterLossTab'), { ssr: false });
 const ActivitiesRoutesTab = dynamic(() => import('@/components/ActivitiesRoutesTab'), { ssr: false });
 const JobOrdersTab = dynamic(() => import('@/components/JobOrdersTab'), { ssr: false });
 const ShiftHandoversTab = dynamic(() => import('@/components/ShiftHandoversTab'), { ssr: false });
@@ -78,7 +79,7 @@ export default function ActivitiesMonitor(p: {
   schemaWarning: string;
 }) {
   const router = useRouter();
-  const [tab, setTab] = useState<'monitor' | 'routes' | 'job-orders' | 'handovers' | 'kpis'>('monitor');
+  const [tab, setTab] = useState<'monitor' | 'routes' | 'job-orders' | 'handovers' | 'kpis' | 'water-loss'>('monitor');
   const [activities, setActivities] = useState<DailyActivityRow[]>(p.activities);
   const [jobOrders, setJobOrders] = useState<JobOrderRow[]>(p.jobOrders);
   const [handovers, setHandovers] = useState<ShiftHandoverRow[]>(p.handovers);
@@ -378,7 +379,12 @@ export default function ActivitiesMonitor(p: {
             { id: 'routes', label: `Routes & Distance (${dateActivities.filter((a) => isValidCoordinate(a.gps_lat, a.gps_lng)).length} GPS)` },
             { id: 'job-orders', label: `Job Orders (${filteredJobOrders.filter((j) => !j.is_sample && (j.status === 'pending' || j.status === 'in_progress')).length} open)` },
             { id: 'handovers', label: `Shift Handover & Huddle (${handovers.filter((h) => !h.is_sample && h.handover_date === p.date).length})` },
-            ...(p.canVerifyActivity ? [{ id: 'kpis' as const, label: 'Employee KPIs & Fuel' }] : []),
+            ...(p.canVerifyActivity
+              ? [
+                  { id: 'kpis' as const, label: 'Employee KPIs & Fuel' },
+                  { id: 'water-loss' as const, label: 'Water Loss' },
+                ]
+              : []),
           ]}
         />
       </div>
@@ -573,6 +579,17 @@ export default function ActivitiesMonitor(p: {
 
       {tab === 'kpis' && p.canVerifyActivity && (
         <ActivitiesKpiTab anchorDate={p.date} operators={p.operators} areas={p.areas} shifts={p.shifts} />
+      )}
+
+      {tab === 'water-loss' && p.canVerifyActivity && (
+        <ActivitiesWaterLossTab
+          anchorDate={p.date}
+          orgName={p.orgName}
+          operators={p.operators}
+          profiles={p.profiles}
+          areas={p.areas}
+          pmLocations={pmLocations}
+        />
       )}
 
       {(p.canLogActivity || p.canLogSampleActivity) && loggerOpen && (
