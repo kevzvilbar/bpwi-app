@@ -51,6 +51,7 @@ export const ACTIVITY_TYPES: ActivityTypeDef[] = [
   { id: 'meter_check_bulk', label: 'Meter Checking (Bulk)', shortLabel: 'Bulk Meter', category: 'metering', color: '#6d28d9' },
   { id: 'meter_check_indiv', label: 'Meter Checking (Individual)', shortLabel: 'Indiv Meter', category: 'metering', color: '#7e22ce' },
   { id: 'reconnection', label: 'Reconnection', shortLabel: 'Reconnect', category: 'metering', color: '#059669' },
+  { id: 'disconnection', label: 'Disconnection', shortLabel: 'Disconnect', category: 'metering', color: '#dc2626' },
 
   // Grounds, Fleet & General
   { id: 'vehicle_fueling', label: 'Vehicle Refueling', shortLabel: 'Vehicle Fuel', category: 'grounds', color: '#0f766e' },
@@ -127,13 +128,14 @@ export function resolveActivityTypeFromPm(
   if (/no\s*water/.test(combined)) return 'no_water_supply';
   if (/valve.*repl|repl.*valve/.test(combined)) return 'valve_replacement';
   if (/haul|tanker/.test(combined)) return 'tankering';
+  if (/disconnect/.test(combined)) return 'disconnection';
+  if (/reconnect/.test(combined)) return 'reconnection';
   if (/meter.*test/.test(combined)) return 'meter_test';
   if (/meter.*reloc|reloc.*meter/.test(combined)) return 'meter_relocation';
   if (/meter.*repl/.test(combined)) return 'meter_replacement';
   if (/meter.*inst/.test(combined)) return 'meter_inst';
   if (/meter.*bulk/.test(combined)) return 'meter_check_bulk';
   if (/meter/.test(combined)) return 'meter_check_indiv';
-  if (/reconnect/.test(combined)) return 'reconnection';
   if (/garbage/.test(combined)) return 'garbage_collection';
   if (/plant\s*water|ground/.test(combined)) return 'plant_watering';
 

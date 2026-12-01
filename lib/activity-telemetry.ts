@@ -87,6 +87,14 @@ export function formatTelemetrySummary(act: DailyActivityRow): string[] {
     parts.push(`Acct: ${[str('accountNumber'), str('accountName')].filter(Boolean).join(' · ')}`);
   }
 
+  if (act.activity_type === 'reconnection') {
+    const read = prim('reconnectionReading') ?? prim('currentMeterReading');
+    if (read !== null) parts.push(`Reading Upon Reconnection: ${read} m³`);
+  } else if (act.activity_type === 'disconnection') {
+    const read = prim('disconnectionReading') ?? prim('currentMeterReading');
+    if (read !== null) parts.push(`Reading Upon Disconnection: ${read} m³`);
+  }
+
   if (act.activity_type === 'leak_repair' || act.activity_type === 'leak_detection' || act.activity_type === 'valve_replacement') {
     if (str('pipeSize')) parts.push(`Pipe: ${str('pipeSize')}`);
     if (str('leakType')) parts.push(`Cause: ${str('leakType')}`);

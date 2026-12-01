@@ -126,6 +126,40 @@ describe('activity-report-parameters', () => {
     assert.equal(meterRows.find((r) => r.key === 'oldMeterReading')?.value, '412 m³');
     assert.equal(meterRows.find((r) => r.key === 'newMeterReading')?.value, '0 m³');
 
+    assert.deepEqual(
+      formatActivityParameterRows('reconnection', {
+        reconnectionReading: 124.5,
+        accountName: 'Juan Dela Cruz',
+        accountNumber: '001002003004',
+      }),
+      [
+        { key: 'accountNumber', label: 'Account #', value: '001002003004' },
+        { key: 'accountName', label: 'Account Name', value: 'Juan Dela Cruz' },
+        {
+          key: 'reconnectionReading',
+          label: 'Current Meter Reading Upon Reconnection (m³)',
+          value: '124.5 m³',
+        },
+      ],
+    );
+
+    assert.deepEqual(
+      formatActivityParameterRows('disconnection', {
+        disconnectionReading: 0,
+        accountName: 'Maria Santos',
+        accountNumber: '001002003005',
+      }),
+      [
+        { key: 'accountNumber', label: 'Account #', value: '001002003005' },
+        { key: 'accountName', label: 'Account Name', value: 'Maria Santos' },
+        {
+          key: 'disconnectionReading',
+          label: 'Meter Reading Upon Disconnection (m³)',
+          value: '0 m³',
+        },
+      ],
+    );
+
     const valveRows = formatActivityParameterRows('valve_replacement', {
       usedMaterials: [{ item: 'Gate Valve 50mm', qty: 1, unit: 'set' }],
       leakType: 'Broken spindle',

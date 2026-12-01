@@ -7,7 +7,9 @@ import {
   buildActivityDetailsPayload,
   hydrateActivityDetailFields,
   isMeterFieldActivity,
+  isMeterServiceActivity,
   validateBackwashTelemetry,
+  validateMeterServiceReading,
   type ActivityDetailFieldsState,
 } from '../activity-logger-details.ts';
 import { formatTelemetrySummary } from '../activity-telemetry.ts';
@@ -151,12 +153,18 @@ describe('activity-logger-details helpers', () => {
     ]);
   });
 
-  it('identifies meter field activities accurately', () => {
-    for (const t of ['meter_inst', 'meter_replacement', 'meter_check_indiv', 'meter_check_bulk', 'reconnection']) {
+  it('identifies meter field and meter service activities accurately', () => {
+    for (const t of ['meter_inst', 'meter_replacement', 'meter_relocation', 'meter_check_indiv', 'meter_check_bulk']) {
       assert.equal(isMeterFieldActivity(t), true);
+      assert.equal(isMeterServiceActivity(t), false);
+    }
+    for (const t of ['reconnection', 'disconnection']) {
+      assert.equal(isMeterFieldActivity(t), false);
+      assert.equal(isMeterServiceActivity(t), true);
     }
     for (const t of ['meter_test', 'genset_monitoring', 'pump_monitoring', 'flushing', 'leak_repair', 'tankering']) {
       assert.equal(isMeterFieldActivity(t), false);
+      assert.equal(isMeterServiceActivity(t), false);
     }
   });
 
@@ -793,5 +801,56 @@ describe('activity-telemetry formatTelemetrySummary', () => {
       ),
       ['20 mins', '10 PSI', 'Clarity: Clear'],
     );
+  });
+
+  it('validates, serializes, hydrates, and summarizes meter reconnection and disconnection readings', () => {
+    assert.match(validateMeterServiceReading('reconnection', '')!, /upon reconnection/i);
+    assert.match(validateMeterServiceReading('reconnection', '-1')!, /upon reconnection/i);
+    assert.match(validateMeterServiceReading('disconnection', '')!, /upon disconnection/i);
+    assert.match(validateMeterServiceReading('disconnection', '-0.5')!, /upon disconnection/i);
+    assert.equal(validateMeterServiceReading('reconnection', '0'), null);
+    assert.equal(validateMeterServiceReading('disconnection', '124.5'), null);
+
+    const reconnPayload = buildActivityDetailsPayload(
+      'reconnection',
+      {
+        ...INITIAL_ACTIVITY_DETAIL_FIELDS,
+        accountNumber: '001002003004',
+        accountName: 'Juan Dela Cruz',
+        currentMeterReading: '124.5',
+      },
+      SAMPLE_METER_CALC,
+    );
+    assert.deepEqual(reconnPayload, {
+      accountNumber: '001002003004',
+      accountName: 'Juan Dela Cruz',
+      reconnectionReading: 124.5,
+    });
+    assert.equal(hydrateActivityDetailFields(reconnPayload).currentMeterReading, '124.5');
+    assert.deepEqual(formatTelemetrySummary(makeActivity('reconnection', reconnPayload)), [
+      'Acct: 001002003004 · Juan Dela Cruz',
+      'Reading Upon Reconnection: 124.5 m³',
+    ]);
+
+    const disconnPayload = buildActivityDetailsPayload(
+      'disconnection',
+      {
+        ...INITIAL_ACTIVITY_DETAIL_FIELDS,
+        accountNumber: '001002003005',
+        accountName: 'Maria Santos',
+        currentMeterReading: '0',
+      },
+      SAMPLE_METER_CALC,
+    );
+    assert.deepEqual(disconnPayload, {
+      accountNumber: '001002003005',
+      accountName: 'Maria Santos',
+      disconnectionReading: 0,
+    });
+    assert.equal(hydrateActivityDetailFields(disconnPayload).currentMeterReading, '0');
+    assert.deepEqual(formatTelemetrySummary(makeActivity('disconnection', disconnPayload)), [
+      'Acct: 001002003005 · Maria Santos',
+      'Reading Upon Disconnection: 0 m³',
+    ]);
   });
 });

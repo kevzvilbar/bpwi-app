@@ -6,6 +6,7 @@ import {
   mapActivityToFormColumn,
   parseLocationParts,
   formatManilaTime12,
+  buildActivityRemarks,
   activityToAccomplishmentEntry,
 } from '../accomplishment-form.ts';
 import type { DailyActivityRow } from '../activity-types.ts';
@@ -28,6 +29,26 @@ describe('BPEMS-F-002 accomplishment form mapping', () => {
     assert.deepEqual(mapActivityToFormColumn('well_pull_out'), { column_id: 'pm_pull_out', others_specify: '' });
     assert.deepEqual(mapActivityToFormColumn('water_sampling'), { column_id: 'wq_insp', others_specify: '' });
     assert.deepEqual(mapActivityToFormColumn('water_level_monitoring'), { column_id: null, others_specify: 'W.M' });
+    assert.deepEqual(mapActivityToFormColumn('reconnection'), { column_id: 'rec', others_specify: '' });
+    assert.deepEqual(mapActivityToFormColumn('disconnection'), { column_id: 'disc', others_specify: '' });
+  });
+
+  it('includes reconnection and disconnection readings in BPEMS-F-002 remarks', () => {
+    const reconnRemarks = buildActivityRemarks({
+      activity_type: 'reconnection',
+      site_or_well: 'Phase 1 Blk 2 Lot 3',
+      details: { reconnectionReading: 124.5 },
+      notes: null,
+    } as never);
+    assert.match(reconnRemarks, /Reading Upon Reconnection: 124\.5 m³/);
+
+    const disconnRemarks = buildActivityRemarks({
+      activity_type: 'disconnection',
+      site_or_well: 'Phase 1 Blk 2 Lot 4',
+      details: { disconnectionReading: 89 },
+      notes: null,
+    } as never);
+    assert.match(disconnRemarks, /Reading Upon Disconnection: 89 m³/);
   });
 
   it('parses PH, BLK, and LOT from free-text block_lot', () => {

@@ -104,6 +104,8 @@ export function mapActivityToFormColumn(activityType: string): {
       return { column_id: 'pm_testing', others_specify: '' };
     case 'reconnection':
       return { column_id: 'rec', others_specify: '' };
+    case 'disconnection':
+      return { column_id: 'disc', others_specify: '' };
     case 'pump_monitoring':
       return { column_id: 'ps_mon', others_specify: '' };
     case 'chlorine_refill':
@@ -245,6 +247,10 @@ export function buildActivityRemarks(a: DailyActivityRow): string {
   const fmAfter = pick('fm_after', 'flushingFinalRead');
   if (fmBefore !== null) readings.push(`FM Before: ${fmBefore}`);
   if (fmAfter !== null) readings.push(`FM After: ${fmAfter}`);
+  const reconnRead = pick('reconnectionReading');
+  const disconnRead = pick('disconnectionReading');
+  if (reconnRead !== null) readings.push(`Reading Upon Reconnection: ${reconnRead} m³`);
+  if (disconnRead !== null) readings.push(`Reading Upon Disconnection: ${disconnRead} m³`);
   if (d.verdict) readings.push(`${d.verdict}${d.recommendation ? ` (${d.recommendation})` : ''}`);
   if (readings.length) parts.push(readings.join(' · '));
   if (a.notes) parts.push(a.notes);

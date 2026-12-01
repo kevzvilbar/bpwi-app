@@ -26,7 +26,9 @@ import {
   currentManilaHHMM,
   hydrateActivityDetailFields,
   INITIAL_ACTIVITY_DETAIL_FIELDS,
+  isMeterServiceActivity,
   validateBackwashTelemetry,
+  validateMeterServiceReading,
   type ActivityDetailFieldsState,
 } from '@/lib/activity-logger-details';
 import { compressImageFile, uploadActivityPhoto } from '@/lib/image-compress';
@@ -307,6 +309,8 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
           timeFinished: hydrated.tankCleaning.timeFinished || toManilaHHMM(ea.completed_at),
           conclusionRecommendations: hydrated.tankCleaning.conclusionRecommendations || (ea.notes ?? ''),
         };
+      } else if ((ea.activity_type === 'reconnection' || ea.activity_type === 'disconnection') && !hydrated.currentMeterReading) {
+        hydrated.currentMeterReading = hydrated.newMeterReading || hydrated.oldMeterReading;
       }
       setDetails(hydrated);
       return;
@@ -674,6 +678,16 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
         productTurbidityStartNtu: details.productTurbidityStartNtu,
         productTurbidityEndNtu: details.productTurbidityEndNtu,
       });
+      if (problem) {
+        setErrMsg(problem);
+        return;
+      }
+    }
+    if (isMeterServiceActivity(activityType)) {
+      const problem = validateMeterServiceReading(
+        activityType as 'reconnection' | 'disconnection',
+        details.currentMeterReading,
+      );
       if (problem) {
         setErrMsg(problem);
         return;

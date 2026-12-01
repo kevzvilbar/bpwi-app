@@ -124,6 +124,7 @@ export interface ActivityDetailFieldsState {
   newMeterBrand: string;
   newMeterSerial: string;
   newMeterReading: string;
+  currentMeterReading: string;
   isMeterRunning: 'Yes' | 'No';
   needsDeclogging: 'No' | 'Yes';
 
@@ -204,6 +205,7 @@ export const INITIAL_ACTIVITY_DETAIL_FIELDS: ActivityDetailFieldsState = {
   newMeterBrand: '',
   newMeterSerial: '',
   newMeterReading: '',
+  currentMeterReading: '',
   isMeterRunning: 'Yes',
   needsDeclogging: 'No',
   pipeSize: '',
@@ -300,6 +302,8 @@ export function hydrateActivityDetailFields(
   if (d.newMeterBrand) next.newMeterBrand = String(d.newMeterBrand);
   if (d.newMeterSerial) next.newMeterSerial = String(d.newMeterSerial);
   if (d.newMeterReading != null) next.newMeterReading = String(d.newMeterReading);
+  const serviceReading = d.reconnectionReading ?? d.disconnectionReading ?? d.currentMeterReading;
+  if (serviceReading != null) next.currentMeterReading = String(serviceReading);
   if (d.isMeterRunning === 'Yes' || d.isMeterRunning === 'No') next.isMeterRunning = d.isMeterRunning;
   if (d.needsDeclogging === 'No' || d.needsDeclogging === 'Yes') next.needsDeclogging = d.needsDeclogging;
   if (d.pipeSize) next.pipeSize = String(d.pipeSize);
@@ -360,9 +364,27 @@ export function isMeterFieldActivity(activityType: string): boolean {
     activityType === 'meter_replacement' ||
     activityType === 'meter_relocation' ||
     activityType === 'meter_check_indiv' ||
-    activityType === 'meter_check_bulk' ||
-    activityType === 'reconnection'
+    activityType === 'meter_check_bulk'
   );
+}
+
+export function isMeterServiceActivity(activityType: string): boolean {
+  return activityType === 'reconnection' || activityType === 'disconnection';
+}
+
+/** Validates required current meter reading (m³ >= 0) for reconnection and disconnection logs. */
+export function validateMeterServiceReading(
+  activityType: 'reconnection' | 'disconnection',
+  rawReading: string,
+): string | null {
+  const trimmed = rawReading.trim();
+  const n = Number(trimmed);
+  if (!trimmed || !Number.isFinite(n) || n < 0) {
+    return activityType === 'reconnection'
+      ? 'Please enter the current meter reading upon reconnection (m³, 0 or higher).'
+      : 'Please enter the meter reading upon disconnection (m³, 0 or higher).';
+  }
+  return null;
 }
 
 export function buildActivityDetailsPayload(
@@ -452,6 +474,17 @@ export function buildActivityDetailsPayload(
       reading3: f.reading3 !== '' ? Number(f.reading3) : null,
       ...meterCalc,
       witnessedBy: f.witnessedBy.trim() || null,
+    };
+  }
+  if (isMeterServiceActivity(activityType)) {
+    const trimmed = f.currentMeterReading.trim();
+    const readingNum = trimmed !== '' ? Number(trimmed) : null;
+    return {
+      accountNumber: f.accountNumber.trim() || null,
+      accountName: f.accountName.trim() || null,
+      ...(activityType === 'reconnection'
+        ? { reconnectionReading: readingNum }
+        : { disconnectionReading: readingNum }),
     };
   }
   if (isMeterFieldActivity(activityType)) {

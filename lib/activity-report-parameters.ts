@@ -287,6 +287,29 @@ const METER_FIELD_SPECS: readonly FieldSpec[] = [
   { key: 'newMeterReading', label: 'New Initial Read (m³)', format: withUnit('m³') },
 ];
 
+const RECONNECTION_SPECS: readonly FieldSpec[] = [
+  { key: 'accountNumber', label: 'Account #' },
+  { key: 'accountName', label: 'Account Name' },
+  { key: 'reconnectionReading', label: 'Current Meter Reading Upon Reconnection (m³)', format: withUnit('m³') },
+  { key: 'currentMeterReading', label: 'Current Meter Reading Upon Reconnection (m³)', format: withUnit('m³') },
+  // Legacy fallback fields for historical reconnection records
+  { key: 'isMeterRunning', label: 'Meter Running?' },
+  { key: 'needsDeclogging', label: 'Needs Declogging?' },
+  { key: 'oldMeterBrand', label: 'Old Meter Brand' },
+  { key: 'oldMeterSerial', label: 'Old Brand / Serial' },
+  { key: 'oldMeterReading', label: 'Old Reading (m³)', format: withUnit('m³') },
+  { key: 'newMeterBrand', label: 'New Meter Brand' },
+  { key: 'newMeterSerial', label: 'New Brand / Serial' },
+  { key: 'newMeterReading', label: 'New Initial Read (m³)', format: withUnit('m³') },
+];
+
+const DISCONNECTION_SPECS: readonly FieldSpec[] = [
+  { key: 'accountNumber', label: 'Account #' },
+  { key: 'accountName', label: 'Account Name' },
+  { key: 'disconnectionReading', label: 'Meter Reading Upon Disconnection (m³)', format: withUnit('m³') },
+  { key: 'currentMeterReading', label: 'Meter Reading Upon Disconnection (m³)', format: withUnit('m³') },
+];
+
 const LEAK_REPAIR_SPECS: readonly FieldSpec[] = [
   { key: 'pipeSize', label: 'Pipe Size & Spec' },
   { key: 'leakType', label: 'Leak Classification / Cause' },
@@ -538,7 +561,8 @@ const SPECS_BY_ACTIVITY_TYPE: Record<string, readonly FieldSpec[]> = {
   meter_relocation: METER_FIELD_SPECS,
   meter_check_indiv: METER_FIELD_SPECS,
   meter_check_bulk: METER_FIELD_SPECS,
-  reconnection: METER_FIELD_SPECS,
+  reconnection: RECONNECTION_SPECS,
+  disconnection: DISCONNECTION_SPECS,
   leak_repair: LEAK_REPAIR_SPECS,
   leak_detection: LEAK_REPAIR_SPECS,
   valve_replacement: VALVE_REPLACEMENT_SPECS,

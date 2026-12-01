@@ -599,4 +599,67 @@ describe('ActivityLoggerModal', () => {
       },
     });
   });
+
+  it('asks only for account & current meter reading on reconnection and disconnection without brand/serial fields', async () => {
+    const user = userEvent.setup();
+    const onSaved = vi.fn();
+    activityInsertSingleMock
+      .mockResolvedValueOnce({
+        data: makeSavedRow({ id: 'act-reconn-1', activity_type: 'reconnection' }),
+        error: null,
+      })
+      .mockResolvedValueOnce({
+        data: makeSavedRow({ id: 'act-disconn-1', activity_type: 'disconnection' }),
+        error: null,
+      });
+
+    const { rerender } = render(<ActivityLoggerModal {...loggerProps} onClose={vi.fn()} onSaved={onSaved} />);
+    await user.selectOptions(screen.getByLabelText(/Activity Type/i), 'reconnection');
+
+    expect(screen.queryByLabelText(/Old Brand \/ Serial/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/New Brand \/ Serial/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Meter Running\?/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Needs Declogging\?/i)).not.toBeInTheDocument();
+
+    const reconnReading = screen.getByLabelText(/Current Meter Reading Upon Reconnection \(m³\)/i);
+    fireEvent.submit(reconnReading.closest('form')!);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/upon reconnection/i);
+
+    await user.click(screen.getByRole('button', { name: 'Test attach GPS' }));
+    await user.type(reconnReading, '124.5');
+    await user.click(screen.getByRole('button', { name: 'Submit Activity Log' }));
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+    expect(activityInsertPayloads[0]).toMatchObject({
+      activity_type: 'reconnection',
+      details: {
+        reconnectionReading: 124.5,
+      },
+    });
+    expect(activityInsertPayloads[0]?.details).not.toHaveProperty('oldMeterSerial');
+    expect(activityInsertPayloads[0]?.details).not.toHaveProperty('newMeterSerial');
+
+    rerender(<ActivityLoggerModal {...loggerProps} open={false} onClose={vi.fn()} onSaved={onSaved} />);
+    rerender(<ActivityLoggerModal {...loggerProps} open onClose={vi.fn()} onSaved={onSaved} />);
+    await user.selectOptions(screen.getByLabelText(/Activity Type/i), 'disconnection');
+
+    expect(screen.queryByLabelText(/Old Brand \/ Serial/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/New Brand \/ Serial/i)).not.toBeInTheDocument();
+
+    const disconnReading = screen.getByLabelText(/Meter Reading Upon Disconnection \(m³\)/i);
+    fireEvent.submit(disconnReading.closest('form')!);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/upon disconnection/i);
+
+    await user.click(screen.getByRole('button', { name: 'Test attach GPS' }));
+    await user.type(disconnReading, '88.25');
+    await user.click(screen.getByRole('button', { name: 'Submit Activity Log' }));
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(2));
+    expect(activityInsertPayloads[1]).toMatchObject({
+      activity_type: 'disconnection',
+      details: {
+        disconnectionReading: 88.25,
+      },
+    });
+  });
 });

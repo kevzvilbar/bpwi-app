@@ -4,6 +4,7 @@ import type { MutableRefObject } from 'react';
 import type { computeMeterTestResult } from '@/lib/activity-types';
 import {
   isMeterFieldActivity,
+  isMeterServiceActivity,
   type ActivityDetailFieldsState,
 } from '@/lib/activity-logger-details';
 import WellPulloutFields from '@/components/WellPulloutFields';
@@ -223,6 +224,61 @@ export default function ActivityCategoryFields({
                 }}
               />
             </div>
+          </div>
+        </div>
+      )}
+
+      {isMeterServiceActivity(activityType) && (
+        <div
+          className="card"
+          style={{
+            padding: 10,
+            display: 'grid',
+            gap: 8,
+            borderColor: activityType === 'disconnection' ? 'var(--danger-border, var(--danger))' : 'var(--ok-border)',
+          }}
+        >
+          <strong
+            style={{
+              fontSize: 12.5,
+              color: activityType === 'disconnection' ? 'var(--danger)' : 'var(--ok-fg)',
+            }}
+          >
+            {activityType === 'disconnection' ? 'Meter Disconnection Details' : 'Meter Reconnection Details'}
+          </strong>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 8, alignItems: 'end' }}>
+            <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
+              Account # (12-char auto-parse)
+              <input
+                className="input"
+                value={fields.accountNumber}
+                onChange={(e) => patch({ accountNumber: e.target.value })}
+                placeholder="e.g. 001002003004"
+              />
+            </label>
+            <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
+              Account Name
+              <input
+                className="input"
+                value={fields.accountName}
+                onChange={(e) => patch({ accountName: e.target.value })}
+              />
+            </label>
+            <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
+              {activityType === 'disconnection'
+                ? 'Meter Reading Upon Disconnection (m³) *'
+                : 'Current Meter Reading Upon Reconnection (m³) *'}
+              <input
+                className="input"
+                type="number"
+                step="0.01"
+                min="0"
+                required
+                placeholder="e.g. 124.50"
+                value={fields.currentMeterReading}
+                onChange={(e) => patch({ currentMeterReading: e.target.value })}
+              />
+            </label>
           </div>
         </div>
       )}
