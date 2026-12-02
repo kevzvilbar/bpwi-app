@@ -150,7 +150,9 @@ export function extractGpsMetadata(details: Record<string, unknown> | null | und
   return { gpsAccuracyM: parsedAcc, gpsSource };
 }
 
-export const GPS_INTERNAL_DETAIL_KEYS: ReadonlySet<string> = new Set(['gpsSource', 'gpsAccuracyM']);
+import { GPS_INTERNAL_DETAIL_KEYS } from './activities/types.ts';
+
+export { GPS_INTERNAL_DETAIL_KEYS };
 
 export interface TaggedGpsDisplay {
   coords: string;

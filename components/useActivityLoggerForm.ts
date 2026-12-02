@@ -26,13 +26,10 @@ import {
   currentManilaHHMM,
   hydrateActivityDetailFields,
   INITIAL_ACTIVITY_DETAIL_FIELDS,
-  isMeterServiceActivity,
-  validateBackwashTelemetry,
-  validateMeterServiceReading,
   type ActivityDetailFieldsState,
 } from '@/lib/activity-logger-details';
+import { validateActivityDetails } from '@/lib/activities/registry';
 import { compressImageFile, uploadActivityPhoto } from '@/lib/image-compress';
-import { CHLORINE_REFILL_ACTIVITY_TYPE, validateChlorineRefill } from '@/lib/chlorine-refill';
 import {
   buildSavedLocationCatalog,
   matchAccountPhaseLocation,
@@ -735,45 +732,15 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
       setErrMsg(siteCheck.error);
       return;
     }
-    if (activityType === CHLORINE_REFILL_ACTIVITY_TYPE) {
-      const problem = validateChlorineRefill(details.chlorine, details.chlorineResidual);
-      if (problem) {
-        setErrMsg(problem);
-        return;
-      }
-    }
-    if (activityType === 'backwash') {
-      const problem = validateBackwashTelemetry({
-        startedHHMM,
-        completedHHMM,
-        backwashPressureInPsi: details.backwashPressureInPsi,
-        backwashPressureOutPsi: details.backwashPressureOutPsi,
-        productTurbidityStartNtu: details.productTurbidityStartNtu,
-        productTurbidityEndNtu: details.productTurbidityEndNtu,
-        backwashVolumeMode: details.backwashVolumeMode,
-        backwashMeterBefore: details.backwashMeterBefore,
-        backwashMeterAfter: details.backwashMeterAfter,
-        backwashPipeDiameterMm: details.backwashPipeDiameterMm,
-        backwashOrificePressurePsi: details.backwashOrificePressurePsi,
-        backwashDischargeCoeff: details.backwashDischargeCoeff,
-        backwashContainerLiters: details.backwashContainerLiters,
-        backwashFillSeconds: details.backwashFillSeconds,
-        backwashFlowRate: details.backwashFlowRate,
-      });
-      if (problem) {
-        setErrMsg(problem);
-        return;
-      }
-    }
-    if (isMeterServiceActivity(activityType)) {
-      const problem = validateMeterServiceReading(
-        activityType as 'reconnection' | 'disconnection',
-        details.currentMeterReading,
-      );
-      if (problem) {
-        setErrMsg(problem);
-        return;
-      }
+    const detailProblem = validateActivityDetails({
+      activityType,
+      startedHHMM,
+      completedHHMM,
+      details,
+    });
+    if (detailProblem) {
+      setErrMsg(detailProblem);
+      return;
     }
     const gpsProblem = validateRequiredGps(gpsLat, gpsLng, p.editingActivity);
     if (gpsProblem) {

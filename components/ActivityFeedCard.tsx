@@ -4,26 +4,13 @@ import { fmtTimeManila } from '@/lib/date';
 import { extractGpsMetadata, formatGpsBadgeLabel } from '@/lib/gps-accuracy';
 import { resolveActivityPhotoUrl } from '@/lib/activity-media';
 import { ACTIVITY_BY_ID, type DailyActivityRow } from '@/lib/activity-types';
+import { getSpecialPrintDef, type ActivityPrintMode } from '@/lib/activities/registry';
 import { formatTelemetrySummary } from '@/lib/activity-telemetry';
 import type { ActivityResolvedReview } from '@/lib/activity-report-parameters';
 import { Badge } from '@/components/ui';
 import { SampleBadge } from '@/components/SampleBadge';
 
-export type PrintPreviewMode =
-  | 'activity'
-  | 'meter_test'
-  | 'well_pull_out'
-  | 'tank_cleaning'
-  | 'leak_volume_loss'
-  | 'flushing_volume';
-
-const SPECIAL_PRINT_BUTTONS: Record<string, { mode: PrintPreviewMode; label: string; color: string }> = {
-  meter_test: { mode: 'meter_test', label: '🖨 Meter Certificate', color: 'var(--violet)' },
-  well_pull_out: { mode: 'well_pull_out', label: '🖨 Pull-Out Form', color: 'var(--accent)' },
-  tank_cleaning: { mode: 'tank_cleaning', label: '🖨 Tank Cleaning Report', color: 'var(--ok-fg)' },
-  leak_repair: { mode: 'leak_volume_loss', label: '💧 Volume Loss Sheet', color: 'var(--danger)' },
-  flushing: { mode: 'flushing_volume', label: '💧 Flushing Volume Sheet', color: 'var(--accent)' },
-};
+export type PrintPreviewMode = ActivityPrintMode;
 
 function daysUntil(iso: string | null | undefined) {
   if (!iso) return null;
@@ -77,7 +64,7 @@ export default function ActivityFeedCard({
   const telemetry = formatTelemetrySummary(act);
   const expDays = daysUntil(act.photos_expires_at);
   const statusTone = act.status === 'verified' ? 'ok' : act.status === 'flagged' ? 'danger' : 'info';
-  const specialPrint = SPECIAL_PRINT_BUTTONS[act.activity_type];
+  const specialPrint = getSpecialPrintDef(act.activity_type);
 
   return (
     <div

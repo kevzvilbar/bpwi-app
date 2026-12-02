@@ -1,6 +1,7 @@
+import { mapActivityToFormColumnFromRegistry } from './activities/registry.ts';
 import { describeChlorineRefill } from './chlorine-refill.ts';
 import { isEstimatedBackwashMode } from './backwash-volume.ts';
-import type { DailyActivityRow } from '@/lib/activity-types';
+import type { DailyActivityRow } from './activities/types.ts';
 
 export interface FormColumnDef {
   id: string;
@@ -83,70 +84,7 @@ export function mapActivityToFormColumn(activityType: string): {
   column_id: string | null;
   others_specify: string;
 } {
-  switch (activityType) {
-    case 'leak_repair':
-      return { column_id: 'leak_repair', others_specify: '' };
-    case 'leak_detection':
-      return { column_id: 'leak_detection', others_specify: '' };
-    case 'well_pull_out':
-      return { column_id: 'pm_pull_out', others_specify: '' };
-    case 'tank_cleaning':
-      return { column_id: 'tank_cleaning', others_specify: '' };
-    case 'flushing':
-      return { column_id: 'flushing', others_specify: '' };
-    case 'meter_inst':
-    case 'meter_replacement':
-      return { column_id: 'meter_installation', others_specify: '' };
-    case 'meter_relocation':
-      return { column_id: null, others_specify: 'METER RELOC' };
-    case 'valve_replacement':
-      return { column_id: null, others_specify: 'VALVE REPL' };
-    case 'hydro_testing':
-      return { column_id: 'pm_testing', others_specify: '' };
-    case 'reconnection':
-      return { column_id: 'rec', others_specify: '' };
-    case 'disconnection':
-      return { column_id: 'disc', others_specify: '' };
-    case 'pump_monitoring':
-      return { column_id: 'ps_mon', others_specify: '' };
-    case 'chlorine_refill':
-      return { column_id: null, others_specify: 'CHLORINE' };
-    case 'water_sampling':
-      return { column_id: 'wq_insp', others_specify: '' };
-    case 'low_pressure':
-      return { column_id: 'lp_insp', others_specify: '' };
-    case 'no_water_supply':
-      return { column_id: 'nw_insp', others_specify: '' };
-    case 'meter_test':
-    case 'meter_check_bulk':
-    case 'meter_check_indiv':
-      return { column_id: 'meter_test', others_specify: '' };
-    case 'water_level_monitoring':
-      return { column_id: null, others_specify: 'W.M' };
-    case 'backwash':
-      return { column_id: null, others_specify: 'BACKWASH' };
-    case 'genset_monitoring':
-      return { column_id: null, others_specify: 'GENSET' };
-    case 'genset_fuel_refill':
-      return { column_id: null, others_specify: 'GENSET REFILL' };
-    case 'genset_fuel_purchase':
-      return { column_id: null, others_specify: 'FUEL PURCH' };
-    case 'genset_fuel_distribution':
-      return { column_id: null, others_specify: 'FUEL DIST' };
-    case 'vehicle_fueling':
-      return { column_id: null, others_specify: 'VEHICLE FUEL' };
-    case 'thermal_scanning':
-      return { column_id: null, others_specify: 'THERMAL' };
-    case 'tank_opening':
-      return { column_id: null, others_specify: 'VALVE' };
-    case 'tankering':
-      return { column_id: null, others_specify: 'HAULING' };
-    case 'garbage_collection':
-    case 'plant_watering':
-      return { column_id: null, others_specify: 'GROUNDS' };
-    default:
-      return { column_id: null, others_specify: 'W.M' };
-  }
+  return mapActivityToFormColumnFromRegistry(activityType);
 }
 
 /**
