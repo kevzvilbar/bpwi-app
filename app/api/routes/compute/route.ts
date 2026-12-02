@@ -373,7 +373,7 @@ export async function POST(req: NextRequest) {
         ...(profile.isAdmin && totalRate.degradedReason
           ? { storeWarning: formatSharedStoreDegradedNotice(totalRate.degradedReason) }
           : {}),
-        fallbackReason: 'Road routing server is not configured (set OSRM_BASE_URL to a self-hosted OSRM instance).',
+        fallbackReason: 'Public road routing is disabled (set ALLOW_PUBLIC_OSRM_FALLBACK=true or configure OSRM_BASE_URL).',
         totalDistanceMeters: fallback.totalDistanceMeters,
         totalDurationSeconds: 0,
         legs: fallback.legs,

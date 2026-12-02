@@ -86,5 +86,5 @@ All UI and helper checks derive from `computePermissions(ctx)` in `lib/permissio
 - **Optional (Auth, CSP & Maps):**
   - `NEXT_PUBLIC_ALLOW_PUBLIC_SIGNUP` — Set `false` for invite-only deployments (`true` by default; `organizations.allowed_signup_domains` also restricts domains).
   - `CSP_REPORT_ONLY` — Set `false` in production (`true` emits `Content-Security-Policy-Report-Only` for diagnostics).
-  - `OSRM_BASE_URL` / `ALLOW_PUBLIC_OSRM_FALLBACK` — Self-hosted OSRM URL; in production, unset `OSRM_BASE_URL` falls back to straight-line Haversine unless `ALLOW_PUBLIC_OSRM_FALLBACK=true`.
+  - `OSRM_BASE_URL` / `ALLOW_PUBLIC_OSRM_FALLBACK` — Optional self-hosted OSRM URL; when `OSRM_BASE_URL` is unset, public OSRM servers are used by default (set `ALLOW_PUBLIC_OSRM_FALLBACK=false` to force straight-line Haversine only).
   - `NEXT_PUBLIC_MAP_STREET_TILE_URL`, `NEXT_PUBLIC_MAP_STREET_ATTRIBUTION`, `NEXT_PUBLIC_MAP_SATELLITE_TILE_URL`, `NEXT_PUBLIC_MAP_SATELLITE_ATTRIBUTION` — Custom XYZ tile templates (`{z}/{x}/{y}`) and attributions.

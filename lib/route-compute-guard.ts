@@ -123,8 +123,8 @@ export interface RoutingPolicy {
 /**
  * Resolves OSRM upstream routing policy:
  * - When `OSRM_BASE_URL` is configured, exclusively routes through that self-hosted server.
- * - Otherwise permits public demo servers in non-production environments, or in production only
- *   when `ALLOW_PUBLIC_OSRM_FALLBACK=true` is explicitly opted in.
+ * - Otherwise permits free public OSRM servers by default across all environments, unless
+ *   `ALLOW_PUBLIC_OSRM_FALLBACK=false` is explicitly set to disable them.
  */
 export function resolveRoutingPolicy(env: {
   osrmBaseUrl?: string;
@@ -135,10 +135,9 @@ export function resolveRoutingPolicy(env: {
   if (customBaseUrl) {
     return { customBaseUrl, allowPublicFallback: false };
   }
-  const explicitOptIn = env.allowPublicFallback?.trim().toLowerCase() === 'true';
-  const isProd = env.nodeEnv === 'production';
+  const explicitDisable = env.allowPublicFallback?.trim().toLowerCase() === 'false';
   return {
-    allowPublicFallback: explicitOptIn || !isProd,
+    allowPublicFallback: !explicitDisable,
   };
 }
 
