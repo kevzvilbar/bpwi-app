@@ -3144,6 +3144,93 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
     await setAuthUid(db, null);
     await db.exec(sql43);
 
+    // 26b. 044 route_bases shared multi-base starting points, constraints, and RLS
+    let paviaBaseId = '';
+    let wakeBaseId = '';
+    await runAs(
+      adminId,
+      async () => {
+        const b1 = await db.query<{ id: string }>(
+          `insert into route_bases (organization_id, name, lat, lng, is_default, operator_ids, sort_order)
+           values ($1, 'Pavia Plant', 10.7751, 122.5432, true, array[$2]::uuid[], 0)
+           returning id`,
+          [orgId, opId],
+        );
+        paviaBaseId = b1.rows[0].id;
+
+        const b2 = await db.query<{ id: string }>(
+          `insert into route_bases (organization_id, name, lat, lng, is_default, operator_ids, sort_order)
+           values ($1, 'Wakeboard Plant', 10.761, 122.518, false, array[$2]::uuid[], 1)
+           returning id`,
+          [orgId, subOpId],
+        );
+        wakeBaseId = b2.rows[0].id;
+      },
+      true,
+    );
+
+    // Second default base in the same org is rejected by partial unique index
+    await assert.rejects(
+      () =>
+        runAs(adminId, () =>
+          db.query(
+            `insert into route_bases (organization_id, name, lat, lng, is_default)
+             values ($1, 'Extra Default', 10.75, 122.52, true)`,
+            [orgId],
+          ),
+        ),
+      /duplicate key|route_bases_org_default_uidx/i,
+    );
+
+    // Nonexistent / cross-org operator in operator_ids is rejected by trigger
+    await assert.rejects(
+      () =>
+        runAs(adminId, () =>
+          db.query(
+            `insert into route_bases (organization_id, name, lat, lng, operator_ids)
+             values ($1, 'Invalid Ops Base', 10.75, 122.52, array['99999999-9999-4999-8999-999999999999']::uuid[])`,
+            [orgId],
+          ),
+        ),
+      /does not belong to this organization/i,
+    );
+
+    // Operator can read org route_bases, but cannot insert
+    await runAs(subUserId, async () => {
+      const opReadBases = await db.query<{ name: string }>(
+        `select name from route_bases where organization_id = $1 order by sort_order`,
+        [orgId],
+      );
+      assert.deepEqual(
+        opReadBases.rows.map((r) => r.name),
+        ['Pavia Plant', 'Wakeboard Plant'],
+      );
+    });
+    await assert.rejects(
+      () =>
+        runAs(subUserId, () =>
+          db.query(
+            `insert into route_bases (organization_id, name, lat, lng) values ($1, 'Unauthorized Base', 10.7, 122.5)`,
+            [orgId],
+          ),
+        ),
+      /row-level security policy/i,
+    );
+
+    // Admin can update and clean up bases
+    await runAs(
+      adminId,
+      async () => {
+        const upd = await db.query(
+          `update route_bases set name = 'Wakeboard Base' where id = $1`,
+          [wakeBaseId],
+        );
+        assert.equal(upd.rowCount, 1);
+        await db.query(`delete from route_bases where id in ($1, $2)`, [paviaBaseId, wakeBaseId]);
+      },
+      true,
+    );
+
     // 27. End-state catalog audit: RLS, policies, and SECURITY DEFINER search_path
     const definerFns = await db.query<{ name: string; proconfig: string[] | null }>(
       `select p.proname::text as name, p.proconfig

@@ -291,9 +291,10 @@ describe('Supabase SQL migrations integrity', () => {
 
     const rootReadme = fs.readFileSync(path.resolve(process.cwd(), 'README.md'), 'utf8');
     const migrationsReadme = fs.readFileSync(path.join(MIGRATIONS_DIR, 'README.md'), 'utf8');
-    assert.match(rootReadme, /043_harden_role_boundaries_and_log_dates\.sql/);
+    assert.match(rootReadme, /044_route_bases\.sql/);
     assert.match(migrationsReadme, /\b042\b/);
     assert.match(migrationsReadme, /\b043\b/);
+    assert.match(migrationsReadme, /\b044\b/);
   });
 
   it('closes flagged-reset delete bypass and requires chlorine chemicalType/unit match in 041_harden_reviewed_deletes_and_chlorine_units.sql', () => {
@@ -338,6 +339,21 @@ describe('Supabase SQL migrations integrity', () => {
       'guard_dept_head_real_log_changes',
     ]) {
       assert.ok(sql43.includes(required), `043_harden_role_boundaries_and_log_dates.sql missing required construct: ${required}`);
+    }
+  });
+
+  it('adds shared multi-base starting points table and RLS in 044_route_bases.sql', () => {
+    const sql44 = fs.readFileSync(path.join(MIGRATIONS_DIR, '044_route_bases.sql'), 'utf8');
+    for (const required of [
+      'create table if not exists route_bases',
+      'route_bases_org_name_lower_uidx',
+      'route_bases_org_default_uidx',
+      'validate_route_base_row',
+      'enable row level security',
+      'route_bases read',
+      'route_bases write',
+    ]) {
+      assert.ok(sql44.includes(required), `044_route_bases.sql missing required construct: ${required}`);
     }
   });
 });

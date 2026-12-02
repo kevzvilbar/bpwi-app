@@ -1,6 +1,6 @@
 # Supabase Migrations (`bpwi-app`)
 
-Migrations in this folder are strictly numbered (`001`–`043`) and verified by `npm test` (`lib/__tests__/migrations.test.ts`), which checks:
+Migrations in this folder are strictly numbered (`001`–`044`) and verified by `npm test` (`lib/__tests__/migrations.test.ts`), which checks:
 - Sequential numbering with no gaps or duplicates.
 - Every newly created table enables Row Level Security (`ENABLE ROW LEVEL SECURITY`).
 
@@ -13,7 +13,7 @@ supabase db push
 ```
 
 ### Option B — Supabase SQL Editor (Manual Fallback)
-Run each file in ascending numeric order (`001_init.sql` → `043_harden_role_boundaries_and_log_dates.sql`). All migrations are written idempotently (`IF NOT EXISTS`, `CREATE OR REPLACE`, `DROP POLICY IF EXISTS`).
+Run each file in ascending numeric order (`001_init.sql` → `044_route_bases.sql`). All migrations are written idempotently (`IF NOT EXISTS`, `CREATE OR REPLACE`, `DROP POLICY IF EXISTS`).
 
 ## Optional Local Seeds
 Org-chart structural templates do not commit employee names in migrations. To assign local directory names outside version control, copy `supabase/seeds/org_chart.example.sql` to `supabase/seeds/org_chart.local.sql` (gitignored) or assign holders in `/org-chart`.
@@ -53,3 +53,4 @@ Org-chart structural templates do not commit employee names in migrations. To as
 - `041`: Block two-step deletion of reviewed `daily_activities` logs by requiring `verified_at is null` for non-admin, non-sample deletes, and require an explicit chlorine `chemicalType` with unit enforcement (`L` for liquid, `kg` for granules) in `sync_consumable_inventory_from_activity()`.
 - `042`: Scope `storage.objects` `"activity-media org read"` by caller visibility on `daily_activities` RLS, add supervisor-only `photo_hold` columns with `180d` meter_test/leak_repair retention and a `365d` ceiling in `touch_daily_activities_updated_at()`, expand `purge_expired_telemetry_pii()` to scrub witness/customer names (`witnessedBy`, `witnessName`, `accountName`, `job_orders.account_name`, `contact_number`) while keeping `account_number`, and exclude `viewer` from `"job_orders read"`.
 - `043`: Fix `user_profiles` `"profile admin write"` `WITH CHECK` to require `current_role_name() = 'admin'`, lock `created_at` (all roles) and `activity_date` (non-admins) on `daily_activities` updates, extend `guard_dept_head_real_log_changes()` to `INSERT` and `scheduler`, restrict `scheduler` on field logs to verify/flag/hold only, and enforce read-only real `job_orders`, `shift_handovers`, and `accomplishment_reports` for `scheduler` and `manager` (managers retain 24h `is_sample` CRUD and checking/returning reports).
+- `044`: Add shared multi-base starting points (`route_bases`) for `/activities` Route Footprints with org-unique names, a unique partial default-base index (`route_bases_org_default_uidx`), same-org `operator_ids` & non-zero coordinate validation (`validate_route_base_row()`), audit logging, and org-read / admin-scheduler-granted-manager-write RLS policies.

@@ -1369,6 +1369,45 @@ export type Database = {
         };
         Relationships: [];
       };
+      route_bases: {
+        Row: {
+          id: string;
+          organization_id: string;
+          name: string;
+          lat: number;
+          lng: number;
+          is_default: boolean;
+          operator_ids: string[];
+          sort_order: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          organization_id: string;
+          name: string;
+          lat: number;
+          lng: number;
+          is_default?: boolean;
+          operator_ids?: string[];
+          sort_order?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          organization_id?: string;
+          name?: string;
+          lat?: number;
+          lng?: number;
+          is_default?: boolean;
+          operator_ids?: string[];
+          sort_order?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: {
       [_ in never]: never;

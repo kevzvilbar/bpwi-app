@@ -10,6 +10,7 @@ import {
 } from '@/lib/query-columns';
 import { isMissingCompletedByColumnError } from '@/lib/pm-credit';
 import { isMissingPmLocationsTableError, type PmLocationRow } from '@/lib/pm-locations';
+import { isMissingRouteBasesTableError, type RouteBaseRow } from '@/lib/route-bases';
 import { mergeJobOrders } from '@/lib/job-order-merge';
 import type { DailyActivityRow, JobOrderRow, ShiftHandoverRow } from '@/lib/activity-types';
 import type { ActivityProfileLookup } from '@/lib/activity-report-parameters';
@@ -58,7 +59,7 @@ export default async function ActivitiesPage({ searchParams }: { searchParams: P
   const overdueFrom = addDays(date, -180);
   const ownActFilter = !p.canVerifyActivity ? buildOwnActivityOrFilter(p.user?.id, p.operatorId) : null;
 
-  const [areasPrimary, opsRes, profilesRes, shiftsRes, asgRes, standbyRes, pmPrimary, actRes, openJoRes, recentClosedJoRes, hoRes, locationsRes] = await Promise.all([
+  const [areasPrimary, opsRes, profilesRes, shiftsRes, asgRes, standbyRes, pmPrimary, actRes, openJoRes, recentClosedJoRes, hoRes, locationsRes, routeBasesRes] = await Promise.all([
     p.sb
       .from('area_codes')
       .select('id, code, name, category, background_color, text_color, sub_sites')
@@ -112,6 +113,7 @@ export default async function ActivitiesPage({ searchParams }: { searchParams: P
       .order('created_at', { ascending: false })
       .limit(30),
     p.sb.from('pm_locations').select('id, name, sort_order').order('sort_order').order('name'),
+    p.sb.from('route_bases').select('id, name, lat, lng, is_default, operator_ids, sort_order').order('sort_order').order('name'),
   ]);
 
   const joError = openJoRes.error ?? recentClosedJoRes.error;
@@ -141,6 +143,8 @@ export default async function ActivitiesPage({ searchParams }: { searchParams: P
 
   const pmLocationsTableReady = !isMissingPmLocationsTableError(locationsRes.error);
   const pmLocations: PmLocationRow[] = locationsRes.error ? [] : (locationsRes.data ?? []);
+  const routeBasesTableReady = !isMissingRouteBasesTableError(routeBasesRes.error);
+  const routeBases: RouteBaseRow[] = routeBasesRes.error ? [] : (routeBasesRes.data ?? []);
 
   const missing010 = actRes.error && /daily_activities/i.test(actRes.error.message);
   const missing011 =
@@ -166,6 +170,7 @@ export default async function ActivitiesPage({ searchParams }: { searchParams: P
       joError?.message ||
       hoRes.error?.message ||
       (pmLocationsTableReady ? locationsRes.error?.message : '') ||
+      (routeBasesTableReady ? routeBasesRes.error?.message : '') ||
       '';
   }
 
@@ -194,6 +199,8 @@ export default async function ActivitiesPage({ searchParams }: { searchParams: P
       jobOrders={mergedJobOrders}
       handovers={hoRes.error ? [] : ((hoRes.data ?? []) as ShiftHandoverRow[])}
       pmLocations={pmLocations}
+      routeBases={routeBases}
+      routeBasesTableReady={routeBasesTableReady}
       canManagePmLocations={p.canEdit}
       schemaWarning={schemaWarning}
     />

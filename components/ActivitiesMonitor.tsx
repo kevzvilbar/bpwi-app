@@ -11,6 +11,7 @@ import { addIsoDays as addDays, fmtTimeManila } from '@/lib/date';
 import { isValidCoordinate } from '@/lib/route-footprints';
 import { resolvePmCreditedOperators } from '@/lib/pm-credit';
 import type { PmLocationRow } from '@/lib/pm-locations';
+import type { RouteBaseRow } from '@/lib/route-bases';
 import { ACTIVITY_TYPES, canDeleteActivity, canEditActivity, type DailyActivityRow, type JobOrderRow, type ShiftHandoverRow } from '@/lib/activity-types';
 import { resolveActivityReviewer, type ActivityProfileLookup } from '@/lib/activity-report-parameters';
 import { isPhotoPurgeEligible } from '@/lib/photo-retention';
@@ -75,6 +76,8 @@ export default function ActivitiesMonitor(p: {
   jobOrders: JobOrderRow[];
   handovers: ShiftHandoverRow[];
   pmLocations?: PmLocationRow[];
+  routeBases?: RouteBaseRow[];
+  routeBasesTableReady?: boolean;
   canManagePmLocations?: boolean;
   schemaWarning: string;
 }) {
@@ -84,10 +87,15 @@ export default function ActivitiesMonitor(p: {
   const [jobOrders, setJobOrders] = useState<JobOrderRow[]>(p.jobOrders);
   const [handovers, setHandovers] = useState<ShiftHandoverRow[]>(p.handovers);
   const [pmLocations, setPmLocations] = useState<PmLocationRow[]>(p.pmLocations ?? []);
+  const [routeBases, setRouteBases] = useState<RouteBaseRow[]>(p.routeBases ?? []);
 
   useEffect(() => {
     setPmLocations(p.pmLocations ?? []);
   }, [p.pmLocations]);
+
+  useEffect(() => {
+    setRouteBases(p.routeBases ?? []);
+  }, [p.routeBases]);
 
   const [filterAreaId, setFilterAreaId] = useState('');
   const [filterType, setFilterType] = useState('');
@@ -554,7 +562,20 @@ export default function ActivitiesMonitor(p: {
       )}
 
       {tab === 'routes' && (
-        <ActivitiesRoutesTab date={p.date} canVerifyActivity={p.canVerifyActivity} isAdmin={p.isAdmin} operatorId={p.operatorId} operators={p.operators} areas={p.areas} activities={activities} />
+        <ActivitiesRoutesTab
+          date={p.date}
+          canVerifyActivity={p.canVerifyActivity}
+          isAdmin={p.isAdmin}
+          orgId={p.orgId}
+          canManageRouteBases={p.canManagePmLocations ?? p.isAdmin}
+          routeBases={routeBases}
+          routeBasesTableReady={p.routeBasesTableReady ?? true}
+          onRouteBasesChange={setRouteBases}
+          operatorId={p.operatorId}
+          operators={p.operators}
+          areas={p.areas}
+          activities={activities}
+        />
       )}
 
       {tab === 'job-orders' && (

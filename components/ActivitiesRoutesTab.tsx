@@ -24,7 +24,9 @@ import {
   type RouteStop,
   type RouteTravelMode,
 } from '@/lib/route-footprints';
+import { resolveOperatorBase, type RouteBaseRow } from '@/lib/route-bases';
 import FreeRouteMap, { type FreeMapStyle } from '@/components/FreeRouteMap';
+import RouteBasesManager from '@/components/RouteBasesManager';
 import RouteStopsList from '@/components/RouteStopsList';
 import RoutesTeamOverview from '@/components/RoutesTeamOverview';
 import { AlertBanner, EmptyState, SegmentedTabs, StatCard } from '@/components/ui';
@@ -42,6 +44,7 @@ type ComputedRouteResult = {
 };
 
 const BASE_HQ_STORAGE_KEY = 'bpwi-base-hq-v1';
+const ROUNDTRIP_STORAGE_KEY = 'bpwi-route-roundtrip-enabled';
 const TRAVEL_MODE_LABELS: Record<RouteTravelMode, string> = {
   DRIVE: 'Driving',
   TWO_WHEELER: 'Motorcycle',
@@ -83,6 +86,11 @@ export default function ActivitiesRoutesTab(p: {
   date: string;
   canVerifyActivity: boolean;
   isAdmin?: boolean;
+  orgId?: string;
+  canManageRouteBases?: boolean;
+  routeBases?: RouteBaseRow[];
+  routeBasesTableReady?: boolean;
+  onRouteBasesChange?: (next: RouteBaseRow[]) => void;
   operatorId: string | null;
   operators: RouteOp[];
   areas: RouteArea[];
@@ -92,6 +100,20 @@ export default function ActivitiesRoutesTab(p: {
   const [travelMode, setTravelMode] = useState<RouteTravelMode>('DRIVE');
   const [mapStyle, setMapStyle] = useState<FreeMapStyle>('street');
   const [selectedStopId, setSelectedStopId] = useState<string | null>(null);
+
+  const [localRouteBases, setLocalRouteBases] = useState<RouteBaseRow[]>(() => p.routeBases ?? []);
+  useEffect(() => {
+    setLocalRouteBases(p.routeBases ?? []);
+  }, [p.routeBases]);
+
+  const handleRouteBasesChange = (next: RouteBaseRow[]) => {
+    setLocalRouteBases(next);
+    p.onRouteBasesChange?.(next);
+  };
+
+  const [roundTripEnabled, setRoundTripEnabled] = useState(() => (p.routeBases?.length ?? 0) > 0);
+  const [roundTripPrefLoaded, setRoundTripPrefLoaded] = useState(false);
+  const [overrideBaseId, setOverrideBaseId] = useState<string>('auto');
 
   const [baseHqEnabled, setBaseHqEnabled] = useState(false);
   const [baseHqLabel, setBaseHqLabel] = useState('Main Plant / Base HQ');
@@ -111,6 +133,12 @@ export default function ActivitiesRoutesTab(p: {
 
   useEffect(() => {
     try {
+      const savedRt = localStorage.getItem(ROUNDTRIP_STORAGE_KEY);
+      if (savedRt === 'true' || savedRt === 'false') {
+        setRoundTripEnabled(savedRt === 'true');
+        setRoundTripPrefLoaded(true);
+      }
+
       const raw = localStorage.getItem(BASE_HQ_STORAGE_KEY);
       if (!raw) return;
       const parsed = JSON.parse(raw) as Partial<BaseHqConfig>;
@@ -118,15 +146,24 @@ export default function ActivitiesRoutesTab(p: {
       if (isValidCoordinate(parsed.lat, parsed.lng)) {
         setBaseHqLatStr(String(parsed.lat));
         setBaseHqLngStr(String(parsed.lng));
-        if (parsed.enabled) setBaseHqEnabled(true);
+        if (parsed.enabled) {
+          setBaseHqEnabled(true);
+          if (savedRt === null) setRoundTripEnabled(true);
+        }
       }
     } catch {
       // ignore invalid storage payload
     }
   }, []);
 
+  useEffect(() => {
+    if (!roundTripPrefLoaded && localRouteBases.length > 0) {
+      setRoundTripEnabled(true);
+    }
+  }, [localRouteBases.length, roundTripPrefLoaded]);
+
   const parsedHqCoords = useMemo(() => parseLatLngPair(baseHqLatStr, baseHqLngStr), [baseHqLatStr, baseHqLngStr]);
-  const baseHqConfig: BaseHqConfig | null = useMemo(() => {
+  const localFallbackBase: BaseHqConfig | null = useMemo(() => {
     if (!baseHqEnabled || !parsedHqCoords) return null;
     return { enabled: true, label: baseHqLabel.trim() || 'Base HQ', lat: parsedHqCoords.lat, lng: parsedHqCoords.lng };
   }, [baseHqEnabled, baseHqLabel, parsedHqCoords]);
@@ -138,8 +175,17 @@ export default function ActivitiesRoutesTab(p: {
   }, [p.areas]);
 
   const teamSummary = useMemo(
-    () => summarizeTeamFootprints(p.activities, p.operators, { date: p.date, includeCrew, baseHq: baseHqConfig }),
-    [p.activities, p.operators, p.date, includeCrew, baseHqConfig],
+    () =>
+      summarizeTeamFootprints(p.activities, p.operators, {
+        date: p.date,
+        includeCrew,
+        resolveBaseHq: (opId) =>
+          resolveOperatorBase(opId, localRouteBases, {
+            enabled: roundTripEnabled,
+            fallbackBase: localFallbackBase,
+          }).base,
+      }),
+    [p.activities, p.operators, p.date, includeCrew, localRouteBases, roundTripEnabled, localFallbackBase],
   );
 
   const defaultSelectedOpId = useMemo(() => {
@@ -161,6 +207,31 @@ export default function ActivitiesRoutesTab(p: {
   }, [p.canVerifyActivity, p.operatorId, p.operators, selectedOpId, defaultSelectedOpId]);
 
   const effectiveOpId = p.canVerifyActivity ? selectedOpId : p.operatorId ?? '';
+
+  useEffect(() => {
+    setOverrideBaseId('auto');
+  }, [effectiveOpId]);
+
+  const autoBaseResolution = useMemo(
+    () =>
+      resolveOperatorBase(effectiveOpId, localRouteBases, {
+        enabled: roundTripEnabled,
+        fallbackBase: localFallbackBase,
+      }),
+    [effectiveOpId, localRouteBases, roundTripEnabled, localFallbackBase],
+  );
+
+  const activeBaseResolution = useMemo(
+    () =>
+      resolveOperatorBase(effectiveOpId, localRouteBases, {
+        enabled: roundTripEnabled,
+        overrideBaseId,
+        fallbackBase: localFallbackBase,
+      }),
+    [effectiveOpId, localRouteBases, roundTripEnabled, overrideBaseId, localFallbackBase],
+  );
+
+  const baseHqConfig = activeBaseResolution.base;
 
   const footprint = useMemo(() => {
     if (!effectiveOpId) return EMPTY_FOOTPRINT;
@@ -282,10 +353,31 @@ export default function ActivitiesRoutesTab(p: {
     [p.operators, effectiveOpId],
   );
 
+  const toggleRoundTrip = () => {
+    const next = !roundTripEnabled;
+    if (next && localRouteBases.length === 0 && !parsedHqCoords) {
+      setHqEditorOpen(true);
+      return;
+    }
+    setRoundTripEnabled(next);
+    setRoundTripPrefLoaded(true);
+    try {
+      localStorage.setItem(ROUNDTRIP_STORAGE_KEY, String(next));
+    } catch {
+      // ignore storage errors
+    }
+    if (localRouteBases.length === 0 && parsedHqCoords) {
+      setBaseHqEnabled(next);
+      saveHqToStorage(next, baseHqLabel, baseHqLatStr, baseHqLngStr);
+    }
+  };
+
   const applyHqCoords = (latStr: string, lngStr: string, statusText: string) => {
     setBaseHqLatStr(latStr);
     setBaseHqLngStr(lngStr);
     setBaseHqEnabled(true);
+    setRoundTripEnabled(true);
+    setRoundTripPrefLoaded(true);
     saveHqToStorage(true, baseHqLabel, latStr, lngStr);
     setHqStatusMsg(statusText);
   };
@@ -358,7 +450,7 @@ export default function ActivitiesRoutesTab(p: {
       : computedRoute?.source === 'straight-line'
         ? 'Straight-line fallback (road router unavailable)'
         : computedRoute
-          ? `${TRAVEL_MODE_LABELS[travelMode]} OSRM route${baseHqConfig ? ' · incl. Base HQ' : ''}`
+          ? `${TRAVEL_MODE_LABELS[travelMode]} OSRM route${baseHqConfig ? ` · ${baseHqConfig.label}` : ''}`
           : 'Road route unavailable';
   const travelTimeValue =
     footprint.stops.length < 2
@@ -433,30 +525,96 @@ export default function ActivitiesRoutesTab(p: {
             />
           </div>
 
-          <div className="field-label">
-            <span>Base HQ Round-Trip</span>
-            <div className="row-xs">
-              <button
-                type="button"
-                className={`btn ${baseHqEnabled && parsedHqCoords ? 'btn-primary' : ''}`}
-                onClick={() => {
-                  if (!parsedHqCoords) return setHqEditorOpen(true);
-                  const nextEnabled = !baseHqEnabled;
-                  setBaseHqEnabled(nextEnabled);
-                  saveHqToStorage(nextEnabled, baseHqLabel, baseHqLatStr, baseHqLngStr);
-                }}
-              >
-                {baseHqEnabled && parsedHqCoords ? '✓ Round-Trip On' : 'Off (Stops Only)'}
-              </button>
+          <div className="field-label" style={{ flex: '1 1 240px', minWidth: 0 }}>
+            <span>Starting Base (Round-Trip)</span>
+            <div className="row-xs" style={{ flexWrap: 'wrap' }}>
+              {localRouteBases.length > 0 ? (
+                <select
+                  className="input"
+                  aria-label="Starting Base"
+                  value={roundTripEnabled ? overrideBaseId : 'none'}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (val === 'none') {
+                      setRoundTripEnabled(false);
+                      setRoundTripPrefLoaded(true);
+                      setOverrideBaseId('auto');
+                      try {
+                        localStorage.setItem(ROUNDTRIP_STORAGE_KEY, 'false');
+                      } catch {
+                        // ignore
+                      }
+                    } else {
+                      setRoundTripEnabled(true);
+                      setRoundTripPrefLoaded(true);
+                      setOverrideBaseId(val);
+                      try {
+                        localStorage.setItem(ROUNDTRIP_STORAGE_KEY, 'true');
+                      } catch {
+                        // ignore
+                      }
+                    }
+                  }}
+                  style={{ flex: '1 1 170px', minWidth: 0 }}
+                >
+                  <option value="auto">
+                    Auto: {autoBaseResolution.base ? autoBaseResolution.base.label : 'Stops Only'}
+                  </option>
+                  {localRouteBases.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name}{b.is_default ? ' (Default)' : ''}
+                    </option>
+                  ))}
+                  <option value="none">Off (Stops Only)</option>
+                </select>
+              ) : (
+                <button
+                  type="button"
+                  className={`btn ${roundTripEnabled && baseHqConfig ? 'btn-primary' : ''}`}
+                  onClick={toggleRoundTrip}
+                >
+                  {roundTripEnabled && baseHqConfig ? '✓ Round-Trip On' : 'Off (Stops Only)'}
+                </button>
+              )}
               <button type="button" className="btn" onClick={() => setHqEditorOpen((v) => !v)}>
-                {hqEditorOpen ? 'Hide Base HQ' : 'Set Base HQ'}
+                {hqEditorOpen
+                  ? 'Hide Starting Bases'
+                  : p.orgId && p.routeBasesTableReady !== false
+                    ? p.canManageRouteBases
+                      ? 'Manage Starting Bases'
+                      : 'View Starting Bases'
+                    : 'Set Base HQ'}
               </button>
             </div>
           </div>
         </div>
 
-        {hqEditorOpen && (
+        {hqEditorOpen && p.orgId && p.routeBasesTableReady !== false && (
+          <RouteBasesManager
+            orgId={p.orgId}
+            canManage={Boolean(p.canManageRouteBases ?? p.isAdmin)}
+            isAdmin={p.isAdmin}
+            tableReady={p.routeBasesTableReady ?? true}
+            routeBases={localRouteBases}
+            operators={p.operators}
+            firstStopCoords={
+              (() => {
+                const firstAct = footprint.stops.find((s) => s.kind === 'activity');
+                return firstAct ? { lat: firstAct.lat, lng: firstAct.lng, sequence: firstAct.sequence } : null;
+              })()
+            }
+            onRouteBasesChange={handleRouteBasesChange}
+            onClose={() => setHqEditorOpen(false)}
+          />
+        )}
+
+        {hqEditorOpen && (!p.orgId || p.routeBasesTableReady === false) && (
           <div className="card-pad-sm stack-sm" style={MUTED_BOX_STYLE}>
+            {p.routeBasesTableReady === false && (
+              <AlertBanner tone="warn">
+                Run migration <code>044_route_bases.sql</code> in Supabase to enable shared multi-base employee groups. Using browser-local Base HQ fallback for now.
+              </AlertBanner>
+            )}
             <div className="text-sm font-bold">Plant / Base HQ Coordinates (saved in this browser)</div>
             <div className="row-wrap" style={{ alignItems: 'end' }}>
               {hqInputs.map((f) => (

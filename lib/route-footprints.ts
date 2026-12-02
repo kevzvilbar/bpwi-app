@@ -224,14 +224,16 @@ export function summarizeTeamFootprints(
     date: string;
     includeCrew: boolean;
     baseHq?: BaseHqConfig | null;
+    resolveBaseHq?: (operatorId: string) => BaseHqConfig | null;
   },
 ): TeamFootprintSummary[] {
   const rows: TeamFootprintSummary[] = operators.map((op) => {
+    const baseHq = opts.resolveBaseHq ? opts.resolveBaseHq(op.id) : opts.baseHq;
     const fp = extractOperatorStops(activities, {
       date: opts.date,
       operatorId: op.id,
       includeCrew: opts.includeCrew,
-      baseHq: opts.baseHq,
+      baseHq,
     });
     return {
       operatorId: op.id,

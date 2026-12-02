@@ -6,7 +6,7 @@
    supabase link --project-ref <your-project-ref>
    supabase db push
    ```
-   (Or run `supabase/migrations/001_init.sql` through `043_harden_role_boundaries_and_log_dates.sql` in ascending order in the SQL Editor; see [`supabase/migrations/README.md`](supabase/migrations/README.md).)
+   (Or run `supabase/migrations/001_init.sql` through `044_route_bases.sql` in ascending order in the SQL Editor; see [`supabase/migrations/README.md`](supabase/migrations/README.md).)
 2. Bootstrap the organization and initial admin (sign-ups never auto-promote to `admin`):
    - First, initialize the organization in the Supabase SQL Editor:
      ```sql

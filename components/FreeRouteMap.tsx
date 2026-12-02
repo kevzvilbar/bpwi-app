@@ -26,15 +26,20 @@ function resolveMapStyleInput(style: FreeMapStyle): string | MapLibreGL.StyleSpe
   return buildRasterMapStyle(tileConfig) as unknown as MapLibreGL.StyleSpecification;
 }
 
-function createPinElement(stop: RouteStop, isSelected: boolean): HTMLDivElement {
+function createPinElement(
+  stop: RouteStop,
+  isSelected: boolean,
+): { rootEl: HTMLDivElement; badgeEl: HTMLDivElement } {
   const isBase = stop.kind !== 'activity';
-  const el = document.createElement('div');
-  el.className = isSelected ? 'bpwi-map-pin is-selected' : 'bpwi-map-pin';
-  el.style.backgroundColor = isBase ? '#0f172a' : stop.color;
-  el.textContent = isBase ? 'HQ' : String(stop.sequence);
-  el.title = `#${stop.sequence} ${stop.label}`;
-  el.setAttribute('aria-label', `#${stop.sequence} ${stop.label}`);
-  return el;
+  const rootEl = document.createElement('div');
+  const badgeEl = document.createElement('div');
+  badgeEl.className = isSelected ? 'bpwi-map-pin is-selected' : 'bpwi-map-pin';
+  badgeEl.style.backgroundColor = isBase ? '#0f172a' : stop.color;
+  badgeEl.textContent = isBase ? 'HQ' : String(stop.sequence);
+  badgeEl.title = `#${stop.sequence} ${stop.label}`;
+  badgeEl.setAttribute('aria-label', `#${stop.sequence} ${stop.label}`);
+  rootEl.appendChild(badgeEl);
+  return { rootEl, badgeEl };
 }
 
 function appendExternalLink(parent: HTMLElement, label: string, href: string) {
@@ -229,9 +234,9 @@ export default function FreeRouteMap(p: {
   const maplibreRef = useRef<typeof MapLibreGL | null>(null);
   const mapRef = useRef<MapLibreGL.Map | null>(null);
   const activeStyleRef = useRef<FreeMapStyle>(p.mapStyle);
-  const markerByIdRef = useRef<Map<string, { marker: MapLibreGL.Marker; el: HTMLDivElement; popup: MapLibreGL.Popup }>>(
-    new Map(),
-  );
+  const markerByIdRef = useRef<
+    Map<string, { marker: MapLibreGL.Marker; rootEl: HTMLDivElement; badgeEl: HTMLDivElement; popup: MapLibreGL.Popup }>
+  >(new Map());
   const onSelectStopRef = useRef(p.onSelectStop);
   onSelectStopRef.current = p.onSelectStop;
 
@@ -342,8 +347,8 @@ export default function FreeRouteMap(p: {
     markerByIdRef.current.clear();
 
     for (const stop of p.stops) {
-      const pinEl = createPinElement(stop, false);
-      pinEl.style.zIndex = String(stop.kind !== 'activity' ? 15 : 10 + stop.sequence);
+      const { rootEl, badgeEl } = createPinElement(stop, false);
+      rootEl.style.zIndex = String(stop.kind !== 'activity' ? 15 : 10 + stop.sequence);
 
       const popup = new maplibregl.Popup({
         offset: 18,
@@ -351,17 +356,17 @@ export default function FreeRouteMap(p: {
         closeOnClick: false,
       }).setDOMContent(buildStopPopupElement(stop));
 
-      const marker = new maplibregl.Marker({ element: pinEl, anchor: 'center' })
+      const marker = new maplibregl.Marker({ element: rootEl, anchor: 'center' })
         .setLngLat([stop.lng, stop.lat])
         .setPopup(popup)
         .addTo(map);
 
-      pinEl.addEventListener('click', (ev) => {
+      badgeEl.addEventListener('click', (ev) => {
         ev.stopPropagation();
         onSelectStopRef.current(stop.id);
       });
 
-      markerByIdRef.current.set(stop.id, { marker, el: pinEl, popup });
+      markerByIdRef.current.set(stop.id, { marker, rootEl, badgeEl, popup });
     }
   }, [ready, p.stops]);
 
@@ -374,8 +379,8 @@ export default function FreeRouteMap(p: {
       const entry = markerByIdRef.current.get(stop.id);
       if (!entry) continue;
       const isSelected = stop.id === p.selectedStopId;
-      entry.el.className = isSelected ? 'bpwi-map-pin is-selected' : 'bpwi-map-pin';
-      entry.el.style.zIndex = String(isSelected ? 50 : stop.kind !== 'activity' ? 15 : 10 + stop.sequence);
+      entry.badgeEl.classList.toggle('is-selected', isSelected);
+      entry.rootEl.style.zIndex = String(isSelected ? 50 : stop.kind !== 'activity' ? 15 : 10 + stop.sequence);
       if (!isSelected && entry.popup.isOpen()) {
         entry.popup.remove();
       }
