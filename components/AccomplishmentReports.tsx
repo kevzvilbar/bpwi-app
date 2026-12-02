@@ -16,6 +16,7 @@ import AccomplishmentFormSheet from '@/components/AccomplishmentFormSheet';
 import AccomplishmentEntryEditor from '@/components/AccomplishmentEntryEditor';
 import EmployeeAccomplishmentGenerator from '@/components/EmployeeAccomplishmentGenerator';
 import { SampleBadge } from '@/components/SampleBadge';
+import { NAV_TAB_SYNC_EVENT, resolveReportsTab, type ReportsTabId } from '@/lib/navigation';
 import { AlertBanner, EmptyState, SegmentedTabs } from '@/components/ui';
 
 export interface HeadOption {
@@ -46,6 +47,7 @@ interface Props {
   userJobTitle: string | null;
   operatorId: string | null;
   today: string;
+  initialTab?: string;
   canVerify: boolean;
   canLogSample?: boolean;
   heads: HeadOption[];
@@ -90,7 +92,26 @@ export default function AccomplishmentReports(p: Props) {
 
   const [reports, setReports] = useState<AccomplishmentReportRow[]>(p.initialReports);
   const [reportDate, setReportDate] = useState<string>(p.today);
-  const [tab, setTab] = useState<'my' | 'inbox' | 'generate'>(p.canVerify || !canSubmitReport ? 'inbox' : 'my');
+  const resolvedInitialTab = resolveReportsTab(p.initialTab, {
+    canVerify: p.canVerify,
+    canSubmitReport,
+    canReviewRole,
+  });
+  const [tab, setTab] = useState<ReportsTabId>(resolvedInitialTab);
+
+  useEffect(() => {
+    setTab(resolveReportsTab(p.initialTab, { canVerify: p.canVerify, canSubmitReport, canReviewRole }));
+  }, [p.initialTab, p.canVerify, canSubmitReport, canReviewRole]);
+
+  function handleTabChange(nextTab: ReportsTabId) {
+    setTab(nextTab);
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      params.set('tab', nextTab);
+      window.history.replaceState(null, '', `${window.location.pathname}?${params.toString()}`);
+      window.dispatchEvent(new Event(NAV_TAB_SYNC_EVENT));
+    }
+  }
   const [inboxFilter, setInboxFilter] = useState<'pending' | 'checked' | 'all'>('pending');
   const [inboxScope, setInboxScope] = useState<'mine' | 'org'>(p.userRole === 'manager' ? 'mine' : 'org');
 
@@ -473,7 +494,7 @@ export default function AccomplishmentReports(p: Props) {
             size="sm"
             className="mobile-full-tabs"
             value={tab}
-            onChange={setTab}
+            onChange={handleTabChange}
             items={[
               { id: 'inbox', label: `Head Inbox${pendingCount > 0 ? ` (${pendingCount})` : ''}` },
               ...(canReviewRole ? [{ id: 'generate' as const, label: 'Generate Employee Report' }] : []),

@@ -11,7 +11,8 @@ import type { AccomplishmentReportRow } from '@/lib/accomplishment-form';
 
 export const dynamic = 'force-dynamic';
 
-export default async function ReportsPage() {
+export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
+  const sp = await searchParams;
   const { sb, user, role, orgId, operatorId, name, jobTitle, canLogSampleActivity, canVerifyActivity } = await getProfile();
   const today = manilaToday();
   const ownActFilter = buildOwnActivityOrFilter(user?.id, operatorId);
@@ -81,6 +82,7 @@ export default async function ReportsPage() {
       userJobTitle={jobTitle}
       operatorId={operatorId}
       today={today}
+      initialTab={sp.tab}
       canVerify={canVerifyActivity}
       canLogSample={canLogSampleActivity}
       heads={headsRes.data ?? []}

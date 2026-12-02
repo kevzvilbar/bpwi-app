@@ -13,6 +13,7 @@ import { resolvePmCreditedOperators } from '@/lib/pm-credit';
 import type { PmLocationRow } from '@/lib/pm-locations';
 import type { RouteBaseRow } from '@/lib/route-bases';
 import { ACTIVITY_TYPES, canDeleteActivity, canEditActivity, type DailyActivityRow, type JobOrderRow, type ShiftHandoverRow } from '@/lib/activity-types';
+import { NAV_TAB_SYNC_EVENT, type ActivitiesTabId } from '@/lib/navigation';
 import { resolveActivityReviewer, type ActivityProfileLookup } from '@/lib/activity-report-parameters';
 import { isPhotoPurgeEligible } from '@/lib/photo-retention';
 import type { LinkedJobOrder } from '@/components/ActivityLoggerModal';
@@ -56,6 +57,7 @@ function applyRealtimeRecord<T extends { id: string }>(
 export default function ActivitiesMonitor(p: {
   date: string;
   today: string;
+  initialTab?: ActivitiesTabId;
   orgId: string;
   orgName: string;
   userId: string;
@@ -82,8 +84,30 @@ export default function ActivitiesMonitor(p: {
   schemaWarning: string;
 }) {
   const router = useRouter();
-  const [tab, setTab] = useState<'monitor' | 'routes' | 'job-orders' | 'handovers' | 'kpis' | 'water-loss'>('monitor');
+  const [tab, setTab] = useState<ActivitiesTabId>(p.initialTab ?? 'monitor');
   const [activities, setActivities] = useState<DailyActivityRow[]>(p.activities);
+
+  useEffect(() => {
+    if (p.initialTab) setTab(p.initialTab);
+  }, [p.initialTab]);
+
+  function handleTabChange(nextTab: ActivitiesTabId) {
+    setTab(nextTab);
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      if (nextTab === 'monitor') params.delete('tab');
+      else params.set('tab', nextTab);
+      const qs = params.toString();
+      window.history.replaceState(null, '', qs ? `${window.location.pathname}?${qs}` : window.location.pathname);
+      window.dispatchEvent(new Event(NAV_TAB_SYNC_EVENT));
+    }
+  }
+
+  function navigateDate(nextDate: string) {
+    const params = new URLSearchParams({ d: nextDate });
+    if (tab !== 'monitor') params.set('tab', tab);
+    router.push(`/activities?${params.toString()}`);
+  }
   const [jobOrders, setJobOrders] = useState<JobOrderRow[]>(p.jobOrders);
   const [handovers, setHandovers] = useState<ShiftHandoverRow[]>(p.handovers);
   const [pmLocations, setPmLocations] = useState<PmLocationRow[]>(p.pmLocations ?? []);
@@ -341,16 +365,20 @@ export default function ActivitiesMonitor(p: {
       <div className="card card-pad-sm stack-xs mobile-toolbar-compact">
         <div className="row-between-wrap">
           <div>
-            <h1 className="page-title">Daily Employee Activity Monitor</h1>
-            <p className="page-subtitle">Schedule-linked field logs, Job Orders, Shift Huddle &amp; Performance KPIs</p>
+            <h1 className="page-title">{p.canVerifyActivity ? 'Operations Monitor & Analytics' : 'My Field Activities'}</h1>
+            <p className="page-subtitle">
+              {p.canVerifyActivity
+                ? 'Live duty feed, routes, job orders, shift handovers, KPIs & water loss'
+                : 'Your field logs, routes, job orders & shift handovers'}
+            </p>
           </div>
           <div className="row-wrap" style={{ flex: '1 1 auto', justifyContent: 'flex-end' }}>
             <div className="row-wrap" style={{ gap: 4 }}>
-              <button type="button" className="btn btn-sm" onClick={() => router.push(`/activities?d=${addDays(p.date, -1)}`)} aria-label="Previous day">‹</button>
-              <input type="date" className="input" aria-label="Monitoring date" value={p.date} onChange={(e) => e.target.value && router.push(`/activities?d=${e.target.value}`)} style={{ width: 'auto', minWidth: 132 }} />
-              <button type="button" className="btn btn-sm" onClick={() => router.push(`/activities?d=${addDays(p.date, 1)}`)} aria-label="Next day">›</button>
+              <button type="button" className="btn btn-sm" onClick={() => navigateDate(addDays(p.date, -1))} aria-label="Previous day">‹</button>
+              <input type="date" className="input" aria-label="Monitoring date" value={p.date} onChange={(e) => e.target.value && navigateDate(e.target.value)} style={{ width: 'auto', minWidth: 132 }} />
+              <button type="button" className="btn btn-sm" onClick={() => navigateDate(addDays(p.date, 1))} aria-label="Next day">›</button>
               {p.date !== p.today && (
-                <button type="button" className="btn btn-primary btn-sm" onClick={() => router.push(`/activities?d=${p.today}`)}>Today</button>
+                <button type="button" className="btn btn-primary btn-sm" onClick={() => navigateDate(p.today)}>Today</button>
               )}
             </div>
             {(p.canLogActivity || p.canLogSampleActivity) && (
@@ -381,15 +409,15 @@ export default function ActivitiesMonitor(p: {
         <SegmentedTabs
           ariaLabel="Activity monitoring sections"
           value={tab}
-          onChange={setTab}
+          onChange={handleTabChange}
           items={[
-            { id: 'monitor', label: `${p.canVerifyActivity ? 'Duty & Activity Feed' : 'My Activity Logs'} (${dateActivities.length})` },
-            { id: 'routes', label: `Routes & Distance (${dateActivities.filter((a) => isValidCoordinate(a.gps_lat, a.gps_lng)).length} GPS)` },
+            { id: 'monitor', label: `${p.canVerifyActivity ? 'Duty Feed' : 'My Logs'} (${dateActivities.length})` },
+            { id: 'routes', label: `Routes (${dateActivities.filter((a) => isValidCoordinate(a.gps_lat, a.gps_lng)).length})` },
             { id: 'job-orders', label: `Job Orders (${filteredJobOrders.filter((j) => !j.is_sample && (j.status === 'pending' || j.status === 'in_progress')).length} open)` },
-            { id: 'handovers', label: `Shift Handover & Huddle (${handovers.filter((h) => !h.is_sample && h.handover_date === p.date).length})` },
+            { id: 'handovers', label: `Handovers (${handovers.filter((h) => !h.is_sample && h.handover_date === p.date).length})` },
             ...(p.canVerifyActivity
               ? [
-                  { id: 'kpis' as const, label: 'Employee KPIs & Fuel' },
+                  { id: 'kpis' as const, label: 'KPIs & Fuel' },
                   { id: 'water-loss' as const, label: 'Water Loss' },
                 ]
               : []),

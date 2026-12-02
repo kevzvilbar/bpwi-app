@@ -74,6 +74,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     canApprove: false,
     isAdmin: false,
     isManager: false,
+    canVerifyActivity: false,
     editGrant: null as EditGrant | null,
     nextGrant: null as EditGrant | null,
   };
@@ -98,6 +99,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         canApprove: p.canApprove,
         isAdmin: p.isAdmin,
         isManager: p.isManager,
+        canVerifyActivity: p.canVerifyActivity,
         editGrant: p.editGrant,
         nextGrant: p.nextGrant,
       };
@@ -132,6 +134,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             canEdit={profile.canEdit}
             canGenerate={profile.canGenerate}
             canApprove={profile.canApprove}
+            canVerifyActivity={profile.canVerifyActivity}
             isAdmin={profile.isAdmin}
             pendingUsersCount={profile.pendingUsersCount}
             pendingRequestsCount={profile.pendingRequestsCount}

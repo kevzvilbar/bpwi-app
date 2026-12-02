@@ -263,7 +263,9 @@ export default function FieldOfflineShell() {
   useEffect(() => {
     let active = true;
     const isNowOnline = typeof navigator !== 'undefined' ? navigator.onLine : true;
-    const initialDate = manilaToday();
+    const rawQueryDate =
+      typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('d') : null;
+    const initialDate = rawQueryDate && /^\d{4}-\d{2}-\d{2}$/.test(rawQueryDate) ? rawQueryDate : manilaToday();
     setOnline(isNowOnline);
     setLiveToday(initialDate);
     setNowMinutes(manilaNowMinutes());

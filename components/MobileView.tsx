@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { subscribeVisibilityAwareChannel } from '@/lib/supabase/realtime';
@@ -439,10 +440,55 @@ export default function MobileView(p: {
 
   const isStaleOfflineDate = !online && p.date !== liveToday;
   const effectiveLogDate = editingActivity ? editingActivity.activity_date : isStaleOfflineDate ? liveToday : p.date;
+  const showFieldQuickBar = p.role === 'operator' || Boolean(p.operatorId);
+  const myAsg = p.operatorId ? asgBy.get(p.operatorId) : undefined;
+  const myShift = myAsg?.shift_type_id ? shiftBy.get(myAsg.shift_type_id) : undefined;
+  const myArea = myAsg?.area_code_id ? areaBy.get(myAsg.area_code_id) : undefined;
+  const myStandby = p.operatorId ? sbBy.get(p.operatorId) : undefined;
+  const myIsOff = Boolean(
+    !myShift ||
+      myShift.is_off ||
+      (myArea && (myArea.category === 'leave' || myArea.category === 'rest' || myArea.category === 'holiday')),
+  );
+  const myShiftLabel = myStandby
+    ? `Standby: ${myStandby}`
+    : !p.operatorId
+      ? `Today (${p.date})`
+      : myIsOff
+        ? `${myArea?.code ?? (myShift?.is_off ? myShift.code : 'Off Duty / Unscheduled')}`
+        : `Shift: ${myShift?.code ?? '—'}${myArea ? ` · ${myArea.code}` : ''}`;
+  const myOpenCount = useMemo(() => {
+    const open = tasks.filter((t) => t.status !== 'done');
+    if (!p.operatorId) return open.length;
+    return open.filter((t) => t.assigned_operator_ids.includes(p.operatorId!)).length;
+  }, [tasks, p.operatorId]);
+  const myLogsCount = useMemo(() => {
+    return activities.filter(
+      (a) =>
+        (p.userId && a.logged_by === p.userId) ||
+        (p.operatorId && (a.lead_operator_id === p.operatorId || (a.crew_operator_ids ?? []).includes(p.operatorId))),
+    ).length;
+  }, [activities, p.userId, p.operatorId]);
 
   return (
     <div className="tasks-shell stack-md">
       <h1 className="sr-only">Tasks, Field Logs and Schedule</h1>
+
+      {showFieldQuickBar && (
+        <div className="card card-pad-sm field-quick-bar" aria-label="Field shift summary and quick actions">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 12.5 }}>
+            <Badge tone={myIsOff && !myStandby ? 'neutral' : 'info'} size="sm">{myShiftLabel}</Badge>
+            <span className="tabular-nums" style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>
+              {myOpenCount} open task{myOpenCount === 1 ? '' : 's'} · {myLogsCount} log{myLogsCount === 1 ? '' : 's'} today
+            </span>
+          </div>
+          <div className="field-quick-links">
+            <Link href="/reports?tab=my" className="field-quick-pill">My Report</Link>
+            <Link href="/activities?tab=job-orders" className="field-quick-pill">Job Orders</Link>
+            <Link href="/activities?tab=handovers" className="field-quick-pill">Handover</Link>
+          </div>
+        </div>
+      )}
 
       {isStaleOfflineDate && (
         <AlertBanner tone="warn">
@@ -458,9 +504,9 @@ export default function MobileView(p: {
           value={tab}
           onChange={setTab}
           items={[
-            { id: 'tasks', label: `PM (${delayedTasks.length + upcomingTasks.length})` },
-            { id: 'activities', label: `Logs (${scopedActivities.length})` },
-            { id: 'schedule', label: 'Schedule' },
+            { id: 'tasks', label: `Tasks (${delayedTasks.length + upcomingTasks.length})` },
+            { id: 'activities', label: `Today's Logs (${scopedActivities.length})` },
+            { id: 'schedule', label: 'On Duty' },
           ]}
         />
 
@@ -566,7 +612,7 @@ export default function MobileView(p: {
           scopedActivities={scopedActivities} scheduleList={scheduleList} opBy={opBy} areaBy={areaBy} profiles={p.profiles}
           onEditActivity={(act) => { setLinkedPmForLog(null); setEditingActivity(act); setLoggerOpen(true); }}
           onActivityDeleted={(actId) => setActivities((prev) => prev.filter((x) => x.id !== actId))}
-          onNavigateDate={(nextDate) => router.push(`/mobile?d=${nextDate}`)} onError={setMsg}
+          onNavigateDate={(nextDate) => router.push(`/field?d=${nextDate}`)} onError={setMsg}
         />
       )}
 

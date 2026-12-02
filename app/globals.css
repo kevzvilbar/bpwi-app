@@ -697,6 +697,135 @@ textarea:focus-visible {
   overflow: auto;
 }
 
+.drawer-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid var(--border-light);
+  padding-bottom: 10px;
+}
+
+.workspace-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  background: var(--info-bg);
+  color: var(--info-fg);
+  border: 1px solid var(--info-border);
+}
+
+.workspace-pill.is-field {
+  background: var(--ok-bg);
+  color: var(--ok-fg);
+  border-color: var(--ok-border);
+}
+
+.drawer-section {
+  display: grid;
+  gap: 6px;
+  padding-top: 4px;
+}
+
+.drawer-section-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  text-transform: uppercase;
+}
+
+.drawer-nav-list {
+  display: grid;
+  gap: 5px;
+}
+
+.drawer-nav-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 38px;
+  padding: 6px 11px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: var(--shadow-xs);
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.drawer-nav-link:hover:not([aria-current='page']) {
+  background: var(--surface-hover);
+  border-color: var(--border-strong);
+}
+
+.drawer-nav-link[aria-current='page'] {
+  background: var(--info-bg);
+  color: var(--info-fg);
+  border-color: var(--info-border);
+  font-weight: 700;
+}
+
+.drawer-badge {
+  background: var(--warn-bg);
+  color: var(--warn-fg);
+  border: 1px solid var(--warn-border);
+  border-radius: 999px;
+  padding: 1px 7px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.drawer-badge.is-alert {
+  background: var(--danger-bg);
+  color: var(--danger-fg);
+  border-color: var(--danger-border);
+}
+
+.field-quick-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.field-quick-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.field-quick-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.field-quick-pill:hover {
+  background: var(--surface-hover);
+  border-color: var(--border-strong);
+}
+
 /* Atmospheric Login Shell */
 .login-shell {
   min-height: 100vh;
@@ -982,12 +1111,22 @@ textarea:focus-visible {
   }
 
   .app-main {
-    padding-bottom: calc(74px + env(safe-area-inset-bottom));
+    padding-bottom: calc(80px + env(safe-area-inset-bottom));
+  }
+
+  .drawer-nav-link {
+    min-height: 44px;
+    font-size: 13.5px;
+  }
+
+  .field-quick-pill {
+    min-height: 40px;
+    font-size: 13px;
   }
 
   .bottom-nav {
     display: grid;
-    grid-template-columns: repeat(6, 1fr);
+    grid-template-columns: repeat(5, 1fr);
     position: fixed;
     left: 0;
     right: 0;
@@ -1001,20 +1140,34 @@ textarea:focus-visible {
     box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.1);
   }
 
+  .bottom-nav[data-cols='4'] {
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  .bottom-nav[data-cols='5'] {
+    grid-template-columns: repeat(5, 1fr);
+  }
+
   .bottom-nav a {
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 2px;
-    min-height: 50px;
+    gap: 3px;
+    min-height: 54px;
+    padding: 4px 4px;
     text-decoration: none;
-    font-size: 10.5px;
+    font-size: 11.5px;
     font-weight: 600;
     white-space: nowrap;
     border-top: 2px solid transparent;
     border-radius: 0 0 var(--radius-md) var(--radius-md);
     color: var(--text-secondary);
+  }
+
+  .bottom-nav a svg {
+    width: 20px;
+    height: 20px;
   }
 
   .bottom-nav a[aria-current='page'] {

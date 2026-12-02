@@ -14,6 +14,7 @@ import { isMissingRouteBasesTableError, type RouteBaseRow } from '@/lib/route-ba
 import { mergeJobOrders } from '@/lib/job-order-merge';
 import type { DailyActivityRow, JobOrderRow, ShiftHandoverRow } from '@/lib/activity-types';
 import type { ActivityProfileLookup } from '@/lib/activity-report-parameters';
+import { resolveActivitiesTab } from '@/lib/navigation';
 import ActivitiesMonitor from '@/components/ActivitiesMonitor';
 
 export const dynamic = 'force-dynamic';
@@ -48,9 +49,10 @@ async function fetchAllOpenJobOrders(
   return { data: all, error: null };
 }
 
-export default async function ActivitiesPage({ searchParams }: { searchParams: Promise<{ d?: string }> }) {
+export default async function ActivitiesPage({ searchParams }: { searchParams: Promise<{ d?: string; tab?: string }> }) {
   const sp = await searchParams;
   const p = await getProfile();
+  const initialTab = resolveActivitiesTab(sp.tab, p.canVerifyActivity);
   const today = manilaToday();
   const date = /^\d{4}-\d{2}-\d{2}$/.test(sp.d ?? '') ? sp.d! : today;
   const hoFrom = addDays(date, -14);
@@ -179,6 +181,7 @@ export default async function ActivitiesPage({ searchParams }: { searchParams: P
       key={date}
       date={date}
       today={today}
+      initialTab={initialTab}
       orgId={p.orgId}
       orgName={p.orgName}
       userId={p.user?.id ?? ''}

@@ -7,11 +7,19 @@ import { usePathname } from 'next/navigation';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import NotificationBell from '@/components/NotificationBell';
 import { clearOfflineQueues, describeSignOutOfflineWarning, getOfflineWorkSummary, type OfflineWorkSummary } from '@/lib/offline-queue';
-import { getScheduleNavHref } from '@/lib/home-route';
 import { getDocumentTitle } from '@/lib/nav-title';
+import {
+  getDrawerSections,
+  getPrimaryNavItems,
+  isDrawerItemActive,
+  isPrimaryNavActive,
+  NAV_TAB_SYNC_EVENT,
+  resolveWorkspaceMode,
+  type NavIconName,
+} from '@/lib/navigation';
 import { OPEN_INSTALL_EVENT } from '@/lib/pwa-install';
 
-function Icon({ name }: { name: 'schedule' | 'tasks' | 'activity' | 'pm' | 'standby' | 'reports' | 'menu' | 'close' | 'sun' | 'moon' }) {
+function Icon({ name }: { name: NavIconName }) {
   const common = {
     width: 18,
     height: 18,
@@ -94,6 +102,8 @@ function Icon({ name }: { name: 'schedule' | 'tasks' | 'activity' | 'pm' | 'stan
           <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
         </svg>
       );
+    default:
+      return null;
   }
 }
 
@@ -108,6 +118,7 @@ export default function Nav(p: {
   /** Bulk schedule generation (admins and schedulers only). Defaults to canEdit. */
   canGenerate?: boolean;
   canApprove?: boolean;
+  canVerifyActivity?: boolean;
   isAdmin: boolean;
   pendingUsersCount?: number;
   pendingRequestsCount?: number;
@@ -116,8 +127,12 @@ export default function Nav(p: {
 }) {
   const path = usePathname();
   const canGenerate = p.canGenerate ?? p.canEdit;
+  const canVerifyActivity = p.canVerifyActivity ?? (p.isAdmin || p.role === 'scheduler' || p.role === 'manager');
+  const workspaceMode = resolveWorkspaceMode(p.role);
   const roleLabel = p.role === 'manager' ? 'dept head' : p.role;
+  const workspaceLabel = workspaceMode === 'field' ? 'Field Workspace' : 'Operations Hub';
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<string | null>(null);
   const [dark, setDark] = useState(false);
   const [highContrast, setHighContrast] = useState(false);
   const [appTitle, setAppTitle] = useState(p.appTitle);
@@ -159,6 +174,23 @@ export default function Nav(p: {
   }, [path]);
 
   useEffect(() => {
+    const syncTabFromLocation = () => {
+      try {
+        setActiveTab(new URLSearchParams(window.location.search).get('tab'));
+      } catch {
+        setActiveTab(null);
+      }
+    };
+    syncTabFromLocation();
+    window.addEventListener('popstate', syncTabFromLocation);
+    window.addEventListener(NAV_TAB_SYNC_EVENT, syncTabFromLocation);
+    return () => {
+      window.removeEventListener('popstate', syncTabFromLocation);
+      window.removeEventListener(NAV_TAB_SYNC_EVENT, syncTabFromLocation);
+    };
+  }, [path]);
+
+  useEffect(() => {
     if (!drawerOpen) return;
     closeBtnRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
@@ -187,14 +219,17 @@ export default function Nav(p: {
     document.documentElement.dataset.contrast = next ? 'high' : 'normal';
   }
 
-  const primaryLinks = [
-    { href: getScheduleNavHref(p.role), matchPath: '/', label: 'Schedule', mobileLabel: 'Schedule', icon: 'schedule' as const },
-    { href: '/field', matchPath: '/field', label: 'Tasks', mobileLabel: 'Tasks', icon: 'tasks' as const },
-    { href: '/activities', matchPath: '/activities', label: 'Activities', mobileLabel: 'Logs', icon: 'activity' as const },
-    { href: '/pm', matchPath: '/pm', label: 'PM Plan', mobileLabel: 'PM Plan', icon: 'pm' as const },
-    { href: '/call-sheet', matchPath: '/call-sheet', label: 'Standby', mobileLabel: 'Standby', icon: 'standby' as const },
-    { href: '/reports', matchPath: '/reports', label: 'Reports', mobileLabel: 'Reports', icon: 'reports' as const },
-  ];
+  const primaryLinks = getPrimaryNavItems(p.role);
+  const drawerSections = getDrawerSections({
+    role: p.role,
+    isAdmin: p.isAdmin,
+    canGenerate,
+    canApprove: Boolean(p.canApprove),
+    canVerifyActivity,
+    pendingUsersCount: p.pendingUsersCount,
+    pendingRequestsCount: p.pendingRequestsCount,
+    pendingReportsCount: p.pendingReportsCount,
+  });
 
   async function saveBranding(e: React.FormEvent) {
     e.preventDefault();
@@ -287,17 +322,18 @@ export default function Nav(p: {
 
         <nav aria-label="Main navigation" className="desktop-nav">
           {primaryLinks.map((l) => {
-            const on = l.matchPath === '/' ? path === '/' : path.startsWith(l.matchPath);
+            const on = isPrimaryNavActive(l, path);
+            const showReportsBadge = l.badgeKey === 'pendingReports' && (p.pendingReportsCount ?? 0) > 0;
             return (
               <Link
-                key={l.href}
+                key={l.id}
                 href={l.href}
                 className="desktop-nav-link"
                 aria-current={on ? 'page' : undefined}
               >
                 <Icon name={l.icon} />
                 <span>{l.label}</span>
-                {l.href === '/reports' && (p.pendingReportsCount ?? 0) > 0 && (
+                {showReportsBadge && (
                   <span
                     style={{
                       background: on ? 'var(--surface)' : 'var(--status-pending)',
@@ -319,13 +355,15 @@ export default function Nav(p: {
         </nav>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <Link
-            href="/inventory"
-            className={`btn btn-sm desktop-only${path.startsWith('/inventory') ? ' btn-primary' : ''}`}
-            style={{ textDecoration: 'none', whiteSpace: 'nowrap' }}
-          >
-            Inventory
-          </Link>
+          {workspaceMode === 'ops' && (
+            <Link
+              href="/inventory"
+              className={`btn btn-sm desktop-only${path.startsWith('/inventory') ? ' btn-primary' : ''}`}
+              style={{ textDecoration: 'none', whiteSpace: 'nowrap' }}
+            >
+              Inventory
+            </Link>
+          )}
           {(p.canApprove || p.role === 'manager') && (
             <Link
               href="/requests"
@@ -357,13 +395,13 @@ export default function Nav(p: {
               fontWeight: 700,
               padding: '2px 8px',
               borderRadius: 999,
-              background: p.canEdit ? 'var(--info-bg)' : 'var(--surface-muted)',
-              color: p.canEdit ? 'var(--info-fg)' : 'var(--text-secondary)',
+              background: workspaceMode === 'field' ? 'var(--ok-bg)' : p.canEdit ? 'var(--info-bg)' : 'var(--surface-muted)',
+              color: workspaceMode === 'field' ? 'var(--ok-fg)' : p.canEdit ? 'var(--info-fg)' : 'var(--text-secondary)',
               textTransform: 'uppercase',
               whiteSpace: 'nowrap',
             }}
           >
-            {roleLabel}
+            {workspaceMode === 'field' ? 'Field' : roleLabel}
           </span>
           <NotificationBell hasUser={Boolean(p.hasUser)} />
           <button
@@ -403,14 +441,15 @@ export default function Nav(p: {
       </header>
 
       {/* Bottom Navigation Bar (Mobile & Tablet <= 1024px) */}
-      <nav aria-label="Bottom navigation" className="bottom-nav no-print">
+      <nav aria-label="Bottom navigation" className="bottom-nav no-print" data-cols={String(primaryLinks.length)}>
         {primaryLinks.map((l) => {
-          const on = l.matchPath === '/' ? path === '/' : path.startsWith(l.matchPath);
+          const on = isPrimaryNavActive(l, path);
+          const showReportsBadge = l.badgeKey === 'pendingReports' && (p.pendingReportsCount ?? 0) > 0;
           return (
-            <Link key={l.href} href={l.href} aria-current={on ? 'page' : undefined} style={{ position: 'relative' }}>
+            <Link key={l.id} href={l.href} aria-current={on ? 'page' : undefined} style={{ position: 'relative' }}>
               <Icon name={l.icon} />
-              <span>{l.mobileLabel}</span>
-              {l.href === '/reports' && (p.pendingReportsCount ?? 0) > 0 && (
+              <span>{l.label}</span>
+              {showReportsBadge && (
                 <span
                   style={{
                     position: 'absolute',
@@ -449,19 +488,16 @@ export default function Nav(p: {
             aria-label="App menu"
             onClick={(e) => e.stopPropagation()}
           >
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                borderBottom: '1px solid var(--border-light)',
-                paddingBottom: 10,
-              }}
-            >
-              <div>
+            <div className="drawer-header">
+              <div style={{ minWidth: 0 }}>
                 <div style={{ fontWeight: 700, fontSize: 15 }}>{p.userName || 'BPWI User'}</div>
-                <div style={{ fontSize: 12, color: 'var(--text-secondary)', textTransform: 'uppercase', fontWeight: 700 }}>
-                  Role: {roleLabel}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginTop: 3 }}>
+                  <span className={`workspace-pill${workspaceMode === 'field' ? ' is-field' : ''}`}>
+                    {workspaceLabel}
+                  </span>
+                  <span style={{ fontSize: 11.5, color: 'var(--text-secondary)', textTransform: 'uppercase', fontWeight: 700 }}>
+                    {roleLabel}
+                  </span>
                 </div>
               </div>
               <button
@@ -477,76 +513,37 @@ export default function Nav(p: {
               </button>
             </div>
 
-            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-              Operations
-            </div>
-            <div style={{ display: 'grid', gap: 6 }}>
-              <Link href="/inventory" className="btn" style={{ justifyContent: 'flex-start', textDecoration: 'none' }}>
-                Consumables Inventory
-              </Link>
-            </div>
-
-            {(canGenerate || p.isAdmin || p.canApprove || p.role === 'manager') && (
-              <>
-                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-                  {p.isAdmin || p.canApprove ? 'Administration' : 'Management'}
+            {drawerSections.map((section) => (
+              <div key={section.id} className="drawer-section">
+                <div className="drawer-section-label">{section.title}</div>
+                <div className="drawer-nav-list">
+                  {section.items.map((item) => {
+                    const isActive = isDrawerItemActive(item, path, activeTab);
+                    return (
+                      <Link
+                        key={item.id}
+                        href={item.href}
+                        className="drawer-nav-link"
+                        aria-current={isActive ? 'page' : undefined}
+                        onClick={() => {
+                          setDrawerOpen(false);
+                          if (item.matchTab) setActiveTab(item.matchTab);
+                        }}
+                      >
+                        <span>{item.label}</span>
+                        {(item.badgeCount ?? 0) > 0 && (
+                          <span className={`drawer-badge${item.badgeTone === 'alert' ? ' is-alert' : ''}`}>
+                            {item.badgeCount} pending
+                          </span>
+                        )}
+                      </Link>
+                    );
+                  })}
                 </div>
-                <div style={{ display: 'grid', gap: 6 }}>
-                  {canGenerate && (
-                    <Link href="/generate" className="btn" style={{ justifyContent: 'flex-start', textDecoration: 'none' }}>
-                      Generate Schedule
-                    </Link>
-                  )}
-                  {(p.canApprove || p.role === 'manager') && (
-                    <Link href="/requests" className="btn" style={{ justifyContent: 'space-between', textDecoration: 'none' }}>
-                      <span>Change Requests</span>
-                      {(p.pendingRequestsCount ?? 0) > 0 && (
-                        <span
-                          style={{
-                            background: 'var(--warn-bg)',
-                            color: 'var(--warn-fg)',
-                            border: '1px solid var(--warn-border)',
-                            borderRadius: 999,
-                            padding: '1px 7px',
-                            fontSize: 11,
-                            fontWeight: 700,
-                          }}
-                        >
-                          {p.pendingRequestsCount} pending
-                        </span>
-                      )}
-                    </Link>
-                  )}
-                  {(p.isAdmin || p.role === 'manager' || p.role === 'scheduler') && (
-                    <Link href="/org-chart" className="btn" style={{ justifyContent: 'flex-start', textDecoration: 'none' }}>
-                      Org Chart (Heads &amp; Up)
-                    </Link>
-                  )}
-                  {p.isAdmin && (
-                    <Link href="/operators" className="btn" style={{ justifyContent: 'space-between', textDecoration: 'none' }}>
-                      <span>Operators, Users &amp; Setup</span>
-                      {(p.pendingUsersCount ?? 0) > 0 && (
-                        <span
-                          style={{
-                            background: 'var(--warn-bg)',
-                            color: 'var(--warn-fg)',
-                            border: '1px solid var(--warn-border)',
-                            borderRadius: 999,
-                            padding: '1px 7px',
-                            fontSize: 11,
-                            fontWeight: 700,
-                          }}
-                        >
-                          {p.pendingUsersCount} pending
-                        </span>
-                      )}
-                    </Link>
-                  )}
-                </div>
-              </>
-            )}
+              </div>
+            ))}
 
-            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', marginTop: 6 }}>
+            <div className="drawer-section-label" style={{ marginTop: 6 }}>
               Appearance
             </div>
             <div style={{ display: 'grid', gap: 8 }}>
