@@ -290,3 +290,46 @@ export function activityToAccomplishmentEntry(
     remarks: buildActivityRemarks(a),
   };
 }
+
+export function createBlankAccomplishmentEntry(idx = 0): AccomplishmentEntry {
+  return {
+    id: `manual-${Date.now()}-${idx}`,
+    source_activity_id: null,
+    column_id: null,
+    others_specify: 'W.M',
+    location_project: '',
+    location_ph: '',
+    location_blk: '',
+    location_lot: '',
+    time_started: '',
+    time_finished: '',
+    remarks: '',
+  };
+}
+
+/**
+ * Filters non-sample activities for a specific operator (as Lead Operator or tagged Crew),
+ * sorts chronologically, and converts them to editable BPEMS-F-002 entries.
+ */
+export function buildEmployeeAccomplishmentEntries(
+  activities: readonly DailyActivityRow[],
+  operatorId: string,
+  areaCodeById: ReadonlyMap<string, string>,
+): AccomplishmentEntry[] {
+  if (!operatorId) return [];
+  return activities
+    .filter(
+      (a) =>
+        !a.is_sample &&
+        (a.lead_operator_id === operatorId || (a.crew_operator_ids ?? []).includes(operatorId)),
+    )
+    .slice()
+    .sort((a, b) => {
+      const ta = a.started_at ?? a.completed_at ?? a.created_at ?? '';
+      const tb = b.started_at ?? b.completed_at ?? b.created_at ?? '';
+      return ta.localeCompare(tb) || a.id.localeCompare(b.id);
+    })
+    .map((a) =>
+      activityToAccomplishmentEntry(a, a.area_code_id ? areaCodeById.get(a.area_code_id) : undefined),
+    );
+}

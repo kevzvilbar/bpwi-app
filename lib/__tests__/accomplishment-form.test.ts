@@ -8,6 +8,7 @@ import {
   formatManilaTime12,
   buildActivityRemarks,
   activityToAccomplishmentEntry,
+  buildEmployeeAccomplishmentEntries,
 } from '../accomplishment-form.ts';
 import type { DailyActivityRow } from '../activity-types.ts';
 
@@ -104,5 +105,87 @@ describe('BPEMS-F-002 accomplishment form mapping', () => {
     assert.equal(entry.time_finished, '4:40 PM');
     assert.match(entry.remarks, /PG: 42 PSI/);
     assert.match(entry.remarks, /099097/);
+  });
+
+  it('builds chronological employee entries from both Lead and Crew logs while excluding samples and other employees', () => {
+    const base: DailyActivityRow = {
+      id: 'a0',
+      organization_id: 'o1',
+      activity_date: '2026-12-02',
+      logged_by: 'u1',
+      lead_operator_id: null,
+      crew_operator_ids: [],
+      shift_type_id: null,
+      area_code_id: 'area-pl',
+      site_or_well: null,
+      block_lot: null,
+      activity_type: 'pump_monitoring',
+      pm_task_id: null,
+      job_order_id: null,
+      status: 'verified',
+      started_at: '2026-12-02T01:00:00Z',
+      completed_at: '2026-12-02T02:00:00Z',
+      gps_lat: null,
+      gps_lng: null,
+      notes: null,
+      details: {},
+      photo_urls: [],
+      photo_storage_paths: [],
+      photos_expires_at: null,
+      photos_purged_at: null,
+      signature_data: null,
+      verified_by: null,
+      verified_at: null,
+      review_note: null,
+      is_sample: false,
+      created_at: '2026-12-02T02:00:00Z',
+      updated_at: '2026-12-02T02:00:00Z',
+    };
+
+    const rows: DailyActivityRow[] = [
+      {
+        ...base,
+        id: 'crew-later',
+        lead_operator_id: 'op-other',
+        crew_operator_ids: ['op-jp'],
+        activity_type: 'flushing',
+        site_or_well: 'BAR Phase 2',
+        started_at: '2026-12-02T05:00:00Z',
+        completed_at: '2026-12-02T06:00:00Z',
+      },
+      {
+        ...base,
+        id: 'lead-earlier',
+        lead_operator_id: 'op-jp',
+        crew_operator_ids: [],
+        activity_type: 'backwash',
+        site_or_well: 'Pavia Plant',
+        started_at: '2026-12-02T01:00:00Z',
+        completed_at: '2026-12-02T02:00:00Z',
+      },
+      {
+        ...base,
+        id: 'sample-ignored',
+        lead_operator_id: 'op-jp',
+        is_sample: true,
+        site_or_well: 'Sample Site',
+      },
+      {
+        ...base,
+        id: 'other-op-ignored',
+        lead_operator_id: 'op-other',
+        crew_operator_ids: ['op-third'],
+        site_or_well: 'Other Site',
+      },
+    ];
+
+    const areaMap = new Map([['area-pl', 'PL']]);
+    const entries = buildEmployeeAccomplishmentEntries(rows, 'op-jp', areaMap);
+    assert.equal(entries.length, 2);
+    assert.equal(entries[0].source_activity_id, 'lead-earlier');
+    assert.equal(entries[0].location_project, 'Pavia Plant');
+    assert.equal(entries[1].source_activity_id, 'crew-later');
+    assert.equal(entries[1].column_id, 'flushing');
+    assert.equal(entries[1].location_project, 'BAR Phase 2');
   });
 });

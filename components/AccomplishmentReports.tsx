@@ -14,6 +14,7 @@ import {
 } from '@/lib/accomplishment-form';
 import AccomplishmentFormSheet from '@/components/AccomplishmentFormSheet';
 import AccomplishmentEntryEditor from '@/components/AccomplishmentEntryEditor';
+import EmployeeAccomplishmentGenerator from '@/components/EmployeeAccomplishmentGenerator';
 import { SampleBadge } from '@/components/SampleBadge';
 import { AlertBanner, EmptyState, SegmentedTabs } from '@/components/ui';
 
@@ -89,7 +90,7 @@ export default function AccomplishmentReports(p: Props) {
 
   const [reports, setReports] = useState<AccomplishmentReportRow[]>(p.initialReports);
   const [reportDate, setReportDate] = useState<string>(p.today);
-  const [tab, setTab] = useState<'my' | 'inbox'>(p.canVerify || !canSubmitReport ? 'inbox' : 'my');
+  const [tab, setTab] = useState<'my' | 'inbox' | 'generate'>(p.canVerify || !canSubmitReport ? 'inbox' : 'my');
   const [inboxFilter, setInboxFilter] = useState<'pending' | 'checked' | 'all'>('pending');
   const [inboxScope, setInboxScope] = useState<'mine' | 'org'>(p.userRole === 'manager' ? 'mine' : 'org');
 
@@ -466,7 +467,7 @@ export default function AccomplishmentReports(p: Props) {
           </span>
         </div>
 
-        {p.canVerify && canSubmitReport && (
+        {p.canVerify && (canSubmitReport || canReviewRole) && (
           <SegmentedTabs
             ariaLabel="Accomplishment report view"
             size="sm"
@@ -475,7 +476,10 @@ export default function AccomplishmentReports(p: Props) {
             onChange={setTab}
             items={[
               { id: 'inbox', label: `Head Inbox${pendingCount > 0 ? ` (${pendingCount})` : ''}` },
-              { id: 'my', label: sampleOnlyReport ? 'My Sample Report' : 'My Shift Report' },
+              ...(canReviewRole ? [{ id: 'generate' as const, label: 'Generate Employee Report' }] : []),
+              ...(canSubmitReport
+                ? [{ id: 'my' as const, label: sampleOnlyReport ? 'My Sample Report' : 'My Shift Report' }]
+                : []),
             ]}
           />
         )}
@@ -491,9 +495,11 @@ export default function AccomplishmentReports(p: Props) {
               Leave/Holiday Export
             </a>
           )}
-          <button type="button" className="btn btn-primary" onClick={() => window.print()}>
-            Print / Save PDF
-          </button>
+          {tab !== 'generate' && (
+            <button type="button" className="btn btn-primary" onClick={() => window.print()}>
+              Print / Save PDF
+            </button>
+          )}
         </div>
       </div>
 
@@ -555,9 +561,16 @@ export default function AccomplishmentReports(p: Props) {
                         All Submitted
                       </button>
                     )}
-                    <button type="button" className="btn btn-sm" onClick={() => setTab('my')}>
-                      My Shift Report
-                    </button>
+                    {canReviewRole && (
+                      <button type="button" className="btn btn-sm" onClick={() => setTab('generate')}>
+                        Generate Employee Report
+                      </button>
+                    )}
+                    {canSubmitReport && (
+                      <button type="button" className="btn btn-sm" onClick={() => setTab('my')}>
+                        My Shift Report
+                      </button>
+                    )}
                   </div>
                 )}
               />
@@ -652,6 +665,19 @@ export default function AccomplishmentReports(p: Props) {
             </>
           )}
         </div>
+      )}
+
+      {/* GENERATE EMPLOYEE REPORT TAB (Admin & Department Head) */}
+      {tab === 'generate' && canReviewRole && (
+        <EmployeeAccomplishmentGenerator
+          orgId={p.orgId}
+          today={p.today}
+          userName={p.userName}
+          userJobTitle={p.userJobTitle}
+          operators={p.operators}
+          heads={p.heads}
+          areas={p.areas}
+        />
       )}
 
       {/* MY SHIFT REPORT TAB */}

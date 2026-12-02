@@ -50,6 +50,10 @@ describe('sample-logs helpers', () => {
     const reportsCompSrc = fs.readFileSync(path.resolve(process.cwd(), 'components/AccomplishmentReports.tsx'), 'utf8');
     const repSampleCount = (reportsCompSrc.match(/\.eq\('is_sample',\s*false\)/g) ?? []).length;
     assert.equal(repSampleCount, 2, 'AccomplishmentReports must filter is_sample=false when loading activities');
+
+    const empGenSrc = fs.readFileSync(path.resolve(process.cwd(), 'components/EmployeeAccomplishmentGenerator.tsx'), 'utf8');
+    const empGenSampleCount = (empGenSrc.match(/\.eq\('is_sample',\s*false\)/g) ?? []).length;
+    assert.equal(empGenSampleCount, 2, 'EmployeeAccomplishmentGenerator must filter is_sample=false on activities and saved reports');
   });
 
   it('queues sample photo paths before deleting expired samples, so deletion never waits for the cron route', () => {
