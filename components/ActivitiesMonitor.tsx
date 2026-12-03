@@ -7,7 +7,7 @@ import { supabaseBrowser } from '@/lib/supabase/client';
 import { subscribeVisibilityAwareChannel } from '@/lib/supabase/realtime';
 import { DAILY_ACTIVITY_LIST_COLUMNS } from '@/lib/query-columns';
 import { getErrorMessage } from '@/lib/error-utils';
-import { addIsoDays as addDays, fmtTimeManila } from '@/lib/date';
+import { addIsoDays as addDays } from '@/lib/date';
 import { isValidCoordinate } from '@/lib/route-footprints';
 import { resolvePmCreditedOperators } from '@/lib/pm-credit';
 import type { PmLocationRow } from '@/lib/pm-locations';
@@ -18,8 +18,8 @@ import { resolveActivityReviewer, type ActivityProfileLookup } from '@/lib/activ
 import { isPhotoPurgeEligible } from '@/lib/photo-retention';
 import type { LinkedJobOrder } from '@/components/ActivityLoggerModal';
 import ActivityFeedCard, { type PrintPreviewMode } from '@/components/ActivityFeedCard';
-import { AlertBanner, Badge, EmptyState, SegmentedTabs } from '@/components/ui';
-import { DEFAULT_STATION_CODE } from '@/lib/roster-helpers';
+import DutyMatrixSection from '@/components/activities/DutyMatrixSection';
+import { AlertBanner, Badge, EmptyState, PageHeader, SegmentedTabs } from '@/components/ui';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import SampleCleanupHealth from '@/components/SampleCleanupHealth';
 import { enqueueOfflineActivity } from '@/lib/offline-queue';
@@ -370,31 +370,32 @@ export default function ActivitiesMonitor(p: {
   return (
     <div className="stack-md" style={{ maxWidth: 1440, margin: '0 auto', padding: '12px 16px 40px' }}>
       <div className="card card-pad-sm stack-xs mobile-toolbar-compact">
-        <div className="row-between-wrap">
-          <div>
-            <h1 className="page-title">{p.canVerifyActivity ? 'Operations Monitor & Analytics' : 'My Field Activities'}</h1>
-            <p className="page-subtitle">
-              {p.canVerifyActivity
-                ? 'Live duty feed, routes, job orders, shift handovers, KPIs & water loss'
-                : 'Your field logs, routes, job orders & shift handovers'}
-            </p>
-          </div>
-          <div className="row-wrap" style={{ flex: '1 1 auto', justifyContent: 'flex-end' }}>
-            <div className="row-wrap" style={{ gap: 4 }}>
-              <button type="button" className="btn btn-sm" onClick={() => navigateDate(addDays(p.date, -1))} aria-label="Previous day">‹</button>
-              <input type="date" className="input" aria-label="Monitoring date" value={p.date} onChange={(e) => e.target.value && navigateDate(e.target.value)} style={{ width: 'auto', minWidth: 132 }} />
-              <button type="button" className="btn btn-sm" onClick={() => navigateDate(addDays(p.date, 1))} aria-label="Next day">›</button>
-              {p.date !== p.today && (
-                <button type="button" className="btn btn-primary btn-sm" onClick={() => navigateDate(p.today)}>Today</button>
+        <PageHeader
+          className="mb-0"
+          title={p.canVerifyActivity ? 'Operations Monitor & Analytics' : 'My Field Activities'}
+          subtitle={
+            p.canVerifyActivity
+              ? 'Live duty feed, routes, job orders, shift handovers, KPIs & water loss'
+              : 'Your field logs, routes, job orders & shift handovers'
+          }
+          actions={
+            <>
+              <div className="row-wrap" style={{ gap: 4 }}>
+                <button type="button" className="btn btn-sm" onClick={() => navigateDate(addDays(p.date, -1))} aria-label="Previous day">‹</button>
+                <input type="date" className="input" aria-label="Monitoring date" value={p.date} onChange={(e) => e.target.value && navigateDate(e.target.value)} style={{ width: 'auto', minWidth: 132 }} />
+                <button type="button" className="btn btn-sm" onClick={() => navigateDate(addDays(p.date, 1))} aria-label="Next day">›</button>
+                {p.date !== p.today && (
+                  <button type="button" className="btn btn-primary btn-sm" onClick={() => navigateDate(p.today)}>Today</button>
+                )}
+              </div>
+              {(p.canLogActivity || p.canLogSampleActivity) && (
+                <button type="button" className="btn btn-primary font-bold" onClick={() => openNewLogger()}>
+                  {p.canLogActivity ? '+ Log Activity' : '+ Log Sample'}
+                </button>
               )}
-            </div>
-            {(p.canLogActivity || p.canLogSampleActivity) && (
-              <button type="button" className="btn btn-primary font-bold" onClick={() => openNewLogger()}>
-                {p.canLogActivity ? '+ Log Activity' : '+ Log Sample'}
-              </button>
-            )}
-          </div>
-        </div>
+            </>
+          }
+        />
 
         <div className="row-wrap">
           <Badge tone="neutral" title="Default 30d retention; 180d for meter tests & leak repairs; flagged or held photos stay up to 365d.">
@@ -455,80 +456,21 @@ export default function ActivitiesMonitor(p: {
           )}
 
           {p.canVerifyActivity && (
-            <div className="card card-pad stack-sm">
-              <div className="row-between-wrap">
-                <div>
-                  <strong style={{ fontSize: 14.5 }}>On-Duty Operator Activity Matrix ({p.date})</strong>
-                  <div className="text-secondary-xs">Reconciles today&apos;s scheduled roster crew against logged activities and closed PM tasks.</div>
-                </div>
-                {idleOnDutyCount > 0 && (
-                  <Badge tone="warn">⚠️ {idleOnDutyCount} on-duty operator{idleOnDutyCount === 1 ? '' : 's'} with 0 logs yet</Badge>
-                )}
-              </div>
-
-              {dutyMatrix.length === 0 ? (
-                <div className="text-secondary-sm">No operators scheduled on duty or standby for {p.date}.</div>
-              ) : (
-                <>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 8 }}>
-                    {visibleDutyRows.map((row) => {
-                      const hasOutput = row.logsCount > 0 || row.pmsClosedToday > 0;
-                      const canLogForThisOp = p.isAdmin || (p.canLogActivity && p.operatorId === row.op.id);
-                      const isFiltered = filterOpId === row.op.id;
-                      return (
-                        <div
-                          key={row.op.id}
-                          className="card stack-xs"
-                          style={{
-                            padding: '8px 10px',
-                            background: isFiltered ? 'var(--info-bg)' : 'var(--surface-muted)',
-                            borderColor: isFiltered ? 'var(--accent)' : hasOutput ? 'var(--ok-border)' : row.isOnDuty ? 'var(--warn-border)' : 'var(--border)',
-                          }}
-                        >
-                          <div className="row-between" style={{ alignItems: 'start' }}>
-                            <div style={{ minWidth: 0 }}>
-                              <div className="font-bold" style={{ fontSize: 13 }}>{row.op.full_name}</div>
-                              <div className="text-secondary-xs">
-                                {row.shift ? row.shift.code : 'Unscheduled'} · {row.area ? row.area.code : row.isOnDuty ? DEFAULT_STATION_CODE : '—'}
-                                {row.standbyType && <span className="font-bold" style={{ marginLeft: 5, color: 'var(--violet)' }}>· {row.standbyType}</span>}
-                              </div>
-                            </div>
-                            <Badge size="sm" tone={hasOutput ? 'ok' : 'warn'}>
-                              {hasOutput ? `✓ ${row.logsCount} log${row.logsCount === 1 ? '' : 's'}${row.pmsClosedToday ? ` + ${row.pmsClosedToday} PM` : ''}` : '⚠️ 0 logs'}
-                            </Badge>
-                          </div>
-                          <div className="row-between text-secondary-xs">
-                            <span>Last: {row.lastTimestamp ? fmtTimeManila(row.lastTimestamp) : '—'}</span>
-                            <div className="row-xs">
-                              <button type="button" className="btn btn-xs" onClick={() => setFilterOpId(isFiltered ? '' : row.op.id)}>
-                                {isFiltered ? 'Clear Filter' : 'Filter Feed'}
-                              </button>
-                              {canLogForThisOp && (
-                                <button type="button" className="btn btn-primary btn-xs" onClick={() => openNewLogger(row.op.id)}>
-                                  + Log
-                                </button>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                  {dutyMatrix.length > MATRIX_PREVIEW_COUNT && (
-                    <div style={{ display: 'flex', justifyContent: 'center' }}>
-                      <button
-                        type="button"
-                        className="btn btn-sm"
-                        style={{ width: 'auto' }}
-                        onClick={() => setMatrixExpanded((prev) => !prev)}
-                      >
-                        {matrixExpanded ? 'Show fewer operators ▲' : `Show all ${dutyMatrix.length} on-duty operators ▾`}
-                      </button>
-                    </div>
-                  )}
-                </>
-              )}
-            </div>
+            <DutyMatrixSection
+              date={p.date}
+              dutyMatrix={dutyMatrix}
+              visibleDutyRows={visibleDutyRows}
+              idleOnDutyCount={idleOnDutyCount}
+              matrixPreviewCount={MATRIX_PREVIEW_COUNT}
+              matrixExpanded={matrixExpanded}
+              filterOpId={filterOpId}
+              isAdmin={p.isAdmin}
+              canLogActivity={p.canLogActivity}
+              currentOperatorId={p.operatorId}
+              onToggleFilterOp={setFilterOpId}
+              onOpenNewLogger={openNewLogger}
+              onToggleExpanded={() => setMatrixExpanded((prev) => !prev)}
+            />
           )}
 
           <div className="card card-pad-sm activity-filter-grid mobile-toolbar-compact">

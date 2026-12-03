@@ -15,9 +15,10 @@ import {
 import AccomplishmentFormSheet from '@/components/AccomplishmentFormSheet';
 import AccomplishmentEntryEditor from '@/components/AccomplishmentEntryEditor';
 import EmployeeAccomplishmentGenerator from '@/components/EmployeeAccomplishmentGenerator';
+import AccomplishmentInboxPanel from '@/components/reports/AccomplishmentInboxPanel';
 import { SampleBadge } from '@/components/SampleBadge';
 import { NAV_TAB_SYNC_EVENT, resolveReportsTab, type ReportsTabId } from '@/lib/navigation';
-import { AlertBanner, EmptyState, SegmentedTabs } from '@/components/ui';
+import { AlertBanner, SegmentedTabs } from '@/components/ui';
 import { buildPrintDocumentTitle, printDocument } from '@/lib/print-document';
 
 export interface HeadOption {
@@ -556,154 +557,27 @@ export default function AccomplishmentReports(p: Props) {
 
       {/* HEAD INBOX TAB */}
       {tab === 'inbox' && p.canVerify && (
-        <div style={{ display: 'grid', gap: 12 }}>
-          <div className="no-print card mobile-toolbar-compact" style={{ padding: 12, display: 'grid', gap: 10 }}>
-            <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-              <div className="mobile-filter-pair">
-                <span className="section-eyebrow">Scope</span>
-                <SegmentedTabs
-                  ariaLabel="Report inbox scope"
-                  size="sm"
-                  value={inboxScope}
-                  onChange={setInboxScope}
-                  items={[
-                    { id: 'mine', label: 'Assigned to Me' },
-                    { id: 'org', label: 'All Org' },
-                  ]}
-                />
-              </div>
-              <div className="mobile-filter-pair">
-                <span className="section-eyebrow">Status</span>
-                <SegmentedTabs
-                  ariaLabel="Report status filter"
-                  size="sm"
-                  value={inboxFilter}
-                  onChange={setInboxFilter}
-                  items={[
-                    { id: 'pending', label: `Pending Review (${pendingCount})` },
-                    { id: 'checked', label: 'Checked' },
-                    { id: 'all', label: 'All Submitted' },
-                  ]}
-                />
-              </div>
-            </div>
-
-            {!inboxReports.length ? (
-              <EmptyState
-                minHeight={150}
-                title={inboxFilter === 'pending' ? 'No reports pending review' : 'No accomplishment reports in this filter'}
-                description="Switch to All Submitted to browse past shift reports or draft a BPEMS-F-002 report."
-                action={(
-                  <div className="row-wrap" style={{ justifyContent: 'center' }}>
-                    {inboxFilter !== 'all' && (
-                      <button type="button" className="btn btn-primary btn-sm" onClick={() => setInboxFilter('all')}>
-                        All Submitted
-                      </button>
-                    )}
-                    {canReviewRole && (
-                      <button type="button" className="btn btn-sm" onClick={() => setTab('generate')}>
-                        Generate Employee Report
-                      </button>
-                    )}
-                    {canSubmitReport && (
-                      <button type="button" className="btn btn-sm" onClick={() => setTab('my')}>
-                        My Shift Report
-                      </button>
-                    )}
-                  </div>
-                )}
-              />
-            ) : (
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                {inboxReports.map((r) => {
-                  const isSel = selectedInboxReport?.id === r.id;
-                  const headName = r.assigned_head_id ? headById.get(r.assigned_head_id)?.full_name : null;
-                  return (
-                    <button
-                      key={r.id}
-                      type="button"
-                      onClick={() => {
-                        setSelectedInboxId(r.id);
-                        setHeadRemarksInput(r.head_remarks ?? '');
-                      }}
-                      className={`btn ${isSel ? 'btn-primary' : ''}`}
-                      style={{ textAlign: 'left', padding: '7px 11px', display: 'grid', gap: 2 }}
-                    >
-                      <span style={{ fontWeight: 700, fontSize: 12.5, display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
-                        <span>{r.prepared_by_name || 'Staff'} · {r.report_date}</span>
-                        {r.is_sample && <SampleBadge expiresAt={r.sample_expires_at} />}
-                      </span>
-                      <span style={{ fontSize: 11, opacity: 0.85 }}>
-                        {r.entries.length} row{r.entries.length === 1 ? '' : 's'} · {r.status.toUpperCase()}
-                        {headName ? ` → ${headName}` : ''}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          {selectedInboxReport && (
-            <>
-              {canReviewRole ? (
-                <div className="no-print card" style={{ padding: 12, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-                  <input
-                    className="input"
-                    style={{ flex: 1, minWidth: 220 }}
-                    placeholder="Head remarks / review note (optional)..."
-                    value={headRemarksInput}
-                    onChange={(e) => setHeadRemarksInput(e.target.value)}
-                  />
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    disabled={busy || selectedInboxReport.status === 'checked'}
-                    onClick={() => reviewReport(selectedInboxReport, 'checked')}
-                  >
-                    {selectedInboxReport.status === 'checked' ? '✓ Checked' : 'Check & Approve'}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn"
-                    style={{ color: 'var(--danger)' }}
-                    disabled={busy}
-                    onClick={() => reviewReport(selectedInboxReport, 'returned')}
-                  >
-                    Return for Revision
-                  </button>
-                </div>
-              ) : (
-                <div className="no-print card" style={{ padding: '10px 14px', fontSize: 12.5, color: 'var(--text-secondary)' }}>
-                  Read-only view — only admins and department heads can check or return accomplishment reports.
-                </div>
-              )}
-
-              <AccomplishmentFormSheet
-                reportDate={selectedInboxReport.report_date}
-                entries={selectedInboxReport.entries}
-                preparedByName={selectedInboxReport.prepared_by_name}
-                preparedByTitle={selectedInboxReport.prepared_by_title}
-                checkedByName={
-                  selectedInboxReport.checked_by_name ||
-                  (selectedInboxReport.status === 'checked' && selectedInboxReport.checked_by
-                    ? headById.get(selectedInboxReport.checked_by)?.full_name
-                    : null)
-                }
-                checkedByTitle={
-                  selectedInboxReport.checked_by_title ||
-                  (selectedInboxReport.status === 'checked' && selectedInboxReport.checked_by
-                    ? headById.get(selectedInboxReport.checked_by)?.job_title
-                    : null)
-                }
-                status={selectedInboxReport.status}
-                submittedAt={selectedInboxReport.submitted_at}
-                checkedAt={selectedInboxReport.checked_at}
-                isSample={Boolean(selectedInboxReport.is_sample)}
-              />
-            </>
-          )}
-        </div>
+        <AccomplishmentInboxPanel
+          inboxScope={inboxScope}
+          onChangeScope={setInboxScope}
+          inboxFilter={inboxFilter}
+          onChangeFilter={setInboxFilter}
+          pendingCount={pendingCount}
+          inboxReports={inboxReports}
+          selectedInboxReport={selectedInboxReport}
+          headById={headById}
+          headRemarksInput={headRemarksInput}
+          onChangeHeadRemarks={setHeadRemarksInput}
+          canReviewRole={canReviewRole}
+          canSubmitReport={canSubmitReport}
+          busy={busy}
+          onSelectReport={(r) => {
+            setSelectedInboxId(r.id);
+            setHeadRemarksInput(r.head_remarks ?? '');
+          }}
+          onReviewReport={(r, decision) => void reviewReport(r, decision)}
+          onSwitchTab={setTab}
+        />
       )}
 
       {/* GENERATE EMPLOYEE REPORT TAB (Admin & Department Head) */}

@@ -7,8 +7,10 @@ import {
   AlertBanner,
   Badge,
   EmptyState,
+  PageHeader,
   SegmentedTabs,
   StatCard,
+  Toolbar,
   type BadgeTone,
 } from '@/components/ui';
 import {
@@ -322,37 +324,35 @@ export default function InventoryManager(p: InventoryManagerProps) {
 
   return (
     <div className="card-pad w-full" style={{ maxWidth: 1280, margin: '0 auto' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
-        <div>
-          <h1 style={{ margin: 0, fontSize: 22, fontWeight: 800 }}>Consumables Inventory</h1>
-          <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 2 }}>
-            Stock per well &amp; pump site · Auto-synced from Chlorine, PAC/Polymer, Bag Filter, and Fuel logs
-          </div>
-        </div>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button type="button" className="btn" onClick={exportCsv} disabled={filteredSites.length === 0}>
-            Export CSV
-          </button>
-          {p.canManage && p.inventoryTableReady && (
-            <>
-              <button
-                type="button"
-                className="btn"
-                onClick={() => setItemModal({ open: true, editing: null })}
-              >
-                + Add Consumable
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => setMoveModal({ open: true, action: 'delivery' })}
-              >
-                + Record Stock
-              </button>
-            </>
-          )}
-        </div>
-      </div>
+      <PageHeader
+        title="Consumables Inventory"
+        subtitle="Stock per well & pump site · Auto-synced from Chlorine, PAC/Polymer, Bag Filter, and Fuel logs"
+        actions={
+          <>
+            <button type="button" className="btn" onClick={exportCsv} disabled={filteredSites.length === 0}>
+              Export CSV
+            </button>
+            {p.canManage && p.inventoryTableReady && (
+              <>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => setItemModal({ open: true, editing: null })}
+                >
+                  + Add Consumable
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => setMoveModal({ open: true, action: 'delivery' })}
+                >
+                  + Record Stock
+                </button>
+              </>
+            )}
+          </>
+        }
+      />
 
       {!p.inventoryTableReady && (
         <AlertBanner tone="warn" className="mb-12">
@@ -403,7 +403,7 @@ export default function InventoryManager(p: InventoryManagerProps) {
 
       {tab === 'sites' && (
         <>
-          <div className="card" style={{ padding: '10px 12px', marginBottom: 12, display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+          <Toolbar>
             <SegmentedTabs
               ariaLabel="Filter category"
               size="sm"
@@ -425,7 +425,7 @@ export default function InventoryManager(p: InventoryManagerProps) {
               <input type="checkbox" checked={showEmptySites} onChange={(e) => setShowEmptySites(e.target.checked)} />
               Show sites without stock yet ({sites.length - stats.sitesWithStock})
             </label>
-          </div>
+          </Toolbar>
 
           {filteredSites.length === 0 ? (
             <EmptyState

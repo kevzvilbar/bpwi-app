@@ -10,7 +10,7 @@ import { getErrorMessage } from '@/lib/error-utils';
 
 import { findOffShift, isOffPartnerArea } from '@/lib/roster-helpers';
 import { conflictLabel, describeReviewResult, toggleAllSelection, type ReviewRpcResult } from '@/lib/change-request-conflicts';
-import { AlertBanner, Badge, EmptyState, SegmentedTabs, type BadgeTone } from '@/components/ui';
+import { AlertBanner, Badge, EmptyState, PageHeader, SegmentedTabs, type BadgeTone } from '@/components/ui';
 import {
   ChangeRequestOverrideDialog,
   ChangeRequestRejectDialog,
@@ -336,26 +336,25 @@ export default function ChangeRequests(p: Props) {
         }
       `}</style>
       {/* Header */}
-      <div className="mobile-toolbar-compact" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 16 }}>
-        <div>
-          <h1 className="page-title">Change Requests &amp; Approvals</h1>
-          <p className="page-subtitle">
-            Review, conflict-check, and apply schedule changes proposed by Department Heads outside edit windows.
-          </p>
-        </div>
-        <button
-          type="button"
-          className="btn"
-          onClick={() => {
-            setActionMsg(null);
-            startTransition(() => router.refresh());
-          }}
-          disabled={isPending}
-          title="Refresh requests"
-        >
-          {isPending ? 'Refreshing…' : '↻ Refresh'}
-        </button>
-      </div>
+      <PageHeader
+        className="mobile-toolbar-compact"
+        title="Change Requests & Approvals"
+        subtitle="Review, conflict-check, and apply schedule changes proposed by Department Heads outside edit windows."
+        actions={
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              setActionMsg(null);
+              startTransition(() => router.refresh());
+            }}
+            disabled={isPending}
+            title="Refresh requests"
+          >
+            {isPending ? 'Refreshing…' : '↻ Refresh'}
+          </button>
+        }
+      />
 
       {p.liveCheckFailed && (
         <div style={{ marginBottom: 12 }}>

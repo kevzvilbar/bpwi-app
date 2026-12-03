@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
-import Link from 'next/link';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { BAG_FILTER_ACTIVITY_TYPE } from '@/lib/bag-filter';
 import { CHEMICAL_DOSING_ACTIVITY_TYPE } from '@/lib/chemical-dosing';
@@ -12,7 +11,7 @@ import { currentManilaHHMM } from '@/lib/activity-logger-details';
 import { getErrorMessage } from '@/lib/error-utils';
 import { enqueueOfflineActivity } from '@/lib/offline-queue';
 import type { PmLocationRow } from '@/lib/pm-locations';
-import { monthToDateRange, shiftMonth } from '@/lib/water-loss-tabulation';
+import { monthToDateRange } from '@/lib/water-loss-tabulation';
 import {
   buildPaviaAssetHealth,
   buildPaviaPlantCsv,
@@ -20,7 +19,6 @@ import {
   buildPaviaStockRunway,
   DEFAULT_PAVIA_PLANT_CONFIG,
   evaluatePaviaPlantAlerts,
-  formatPhp,
   isMissingPaviaPlantTableError,
   type PaviaCostRateRow,
   type PaviaDailyReadingRow,
@@ -34,7 +32,9 @@ import type {
   LoggerShift,
 } from '@/components/useActivityLoggerForm';
 import PaviaPlantDashboard from '@/components/pavia-plant/PaviaPlantDashboard';
-import { AlertBanner, Badge, EmptyState } from '@/components/ui';
+import PaviaPlantHeaderBar from '@/components/pavia-plant/PaviaPlantHeaderBar';
+import PaviaPlantDailyLogSection from '@/components/pavia-plant/PaviaPlantDailyLogSection';
+import { AlertBanner } from '@/components/ui';
 
 const PaviaDailyReadingModal = dynamic(() => import('@/components/pavia-plant/PaviaDailyReadingModal'), {
   ssr: false,
@@ -85,16 +85,6 @@ const PLANT_ACTIVITY_TYPES = [
   'genset_monitoring',
 ] as const;
 
-const QUICK_LOG_ACTIONS = [
-  { activityType: CHEMICAL_DOSING_ACTIVITY_TYPE, label: '+ PAC / Polymer' },
-  { activityType: CHLORINE_REFILL_ACTIVITY_TYPE, label: '+ Chlorine' },
-  { activityType: STOCK_TRANSFER_ACTIVITY_TYPE, label: '+ Transfer Stock' },
-  { activityType: 'backwash', label: '+ MMF Backwash' },
-  { activityType: BAG_FILTER_ACTIVITY_TYPE, label: '+ 5 µm Bag Filter' },
-  { activityType: 'water_sampling', label: '+ Water Sample' },
-  { activityType: 'genset_fuel_refill', label: '+ Genset Fuel' },
-] as const;
-
 interface ConsumableRunwayItemRow {
   id: string;
   code: string | null;
@@ -128,11 +118,6 @@ async function fetchAllClient<T>(
     if (!data || data.length < 1000) break;
   }
   return { data: out, error: '' };
-}
-
-function fmtNum(n: number | null | undefined, dec = 1): string {
-  if (n === null || n === undefined || !Number.isFinite(n)) return '—';
-  return n.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: dec });
 }
 
 export default function ActivitiesPaviaPlantTab({
@@ -469,132 +454,29 @@ export default function ActivitiesPaviaPlantTab({
 
   return (
     <div className="stack-md">
-      <div className="card card-pad stack-sm">
-        <div className="row-between-wrap" style={{ gap: 10 }}>
-          <div>
-            <strong style={{ fontSize: 15 }}>Pavia Plant Daily Operations &amp; Water Balance</strong>
-            <div className="text-secondary-xs">
-              Daily meters (Power, Intake Raw, Pre-MMF, optional Post-BF, Distribution, Free Water) wired with Chemical Dosing, Backwash &amp; 5 µm Bag Filters.
-            </div>
-          </div>
-          <div className="row-wrap" style={{ gap: 8 }}>
-            {canLogReadings && (
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
-                disabled={schemaMissing}
-                onClick={() => openReadingModal(today)}
-              >
-                + Log Daily Meters
-              </button>
-            )}
-            {canManageCosts && (
-              <>
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  disabled={schemaMissing}
-                  onClick={() => setConfigModalOpen(true)}
-                >
-                  Plant Settings
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  disabled={schemaMissing}
-                  onClick={() => setRatesModalOpen(true)}
-                >
-                  Cost &amp; Tariff Rates
-                </button>
-              </>
-            )}
-            <button type="button" className="btn btn-sm" disabled={loading} onClick={handleExportCsv}>
-              Export CSV
-            </button>
-            <button type="button" className="btn btn-sm" disabled={loading} onClick={() => setPrintOpen(true)}>
-              Print / Save PDF
-            </button>
-            {!isCockpitPage && (
-              <Link href="/pavia-plant" className="btn btn-sm">
-                Open Full Cockpit ↗
-              </Link>
-            )}
-          </div>
-        </div>
-
-        {(canLogActivity ?? canLogReadings) && operators.length > 0 && (
-          <div className="field-subpanel stack-xs">
-            <div className="text-secondary-xs font-bold">Unified Daily Check-In (Pavia Plant)</div>
-            <div className="row-wrap" style={{ gap: 6 }}>
-              {QUICK_LOG_ACTIONS.map((qa) => (
-                <button
-                  key={qa.activityType}
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => setQuickLoggerType(qa.activityType)}
-                >
-                  {qa.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        <div className="row-wrap" style={{ gap: 10, alignItems: 'flex-end' }}>
-          <div className="row-wrap" style={{ gap: 4, alignItems: 'center' }}>
-            <button
-              type="button"
-              className="btn btn-sm"
-              aria-label="Previous month"
-              onClick={() => applyMonth(shiftMonth(selectedMonth, -1))}
-            >
-              ‹
-            </button>
-            <input
-              type="month"
-              className="input"
-              aria-label="Monitoring month"
-              value={selectedMonth}
-              onChange={(e) => e.target.value && applyMonth(e.target.value)}
-              style={{ width: 'auto' }}
-            />
-            <button
-              type="button"
-              className="btn btn-sm"
-              aria-label="Next month"
-              onClick={() => applyMonth(shiftMonth(selectedMonth, 1))}
-            >
-              ›
-            </button>
-          </div>
-
-          {customRange ? (
-            <div className="row-wrap" style={{ gap: 6, alignItems: 'center' }}>
-              <input
-                type="date"
-                className="input"
-                aria-label="From date"
-                value={fromDate}
-                onChange={(e) => e.target.value && setFromDate(e.target.value)}
-                style={{ width: 'auto' }}
-              />
-              <span className="text-secondary-xs">to</span>
-              <input
-                type="date"
-                className="input"
-                aria-label="To date"
-                value={toDate}
-                onChange={(e) => e.target.value && setToDate(e.target.value)}
-                style={{ width: 'auto' }}
-              />
-            </div>
-          ) : (
-            <button type="button" className="btn btn-sm" onClick={() => setCustomRange(true)}>
-              Custom date range ({fromDate} → {toDate})
-            </button>
-          )}
-        </div>
-      </div>
+      <PaviaPlantHeaderBar
+        today={today}
+        selectedMonth={selectedMonth}
+        fromDate={fromDate}
+        toDate={toDate}
+        customRange={customRange}
+        loading={loading}
+        schemaMissing={schemaMissing}
+        canLogReadings={canLogReadings}
+        canManageCosts={canManageCosts}
+        showQuickLog={Boolean(canLogActivity ?? canLogReadings) && operators.length > 0}
+        isCockpitPage={isCockpitPage}
+        onLogDailyMeters={() => openReadingModal(today)}
+        onOpenConfig={() => setConfigModalOpen(true)}
+        onOpenRates={() => setRatesModalOpen(true)}
+        onExportCsv={handleExportCsv}
+        onPrint={() => setPrintOpen(true)}
+        onQuickLog={setQuickLoggerType}
+        onApplyMonth={applyMonth}
+        onSetCustomRange={setCustomRange}
+        onSetFromDate={setFromDate}
+        onSetToDate={setToDate}
+      />
 
       {schemaMissing && (
         <AlertBanner tone="warn">
@@ -619,219 +501,15 @@ export default function ActivitiesPaviaPlantTab({
         onLogMissingDate={openReadingModal}
       />
 
-      {/* Daily Operations Breakdown */}
-      <div className="card card-pad stack-sm">
-        <div className="row-between-wrap">
-          <div>
-            <strong style={{ fontSize: 14 }}>Daily Operations &amp; Meter Log ({visibleRows.length} day{visibleRows.length === 1 ? '' : 's'})</strong>
-            <div className="text-secondary-xs">
-              First baseline day establishes starting meter index; daily deltas begin on day 2.
-            </div>
-          </div>
-        </div>
-
-        {loading ? (
-          <div className="text-secondary-xs">Loading Pavia Plant data…</div>
-        ) : visibleRows.length === 0 ? (
-          <EmptyState
-            title="No Pavia Plant readings or dosing logs for this period"
-            description="Click + Log Daily Meters above to record today's readings."
-          />
-        ) : (
-          <>
-            {/* Mobile Cards */}
-            <div className="responsive-cards">
-              {visibleRows.map((d) => {
-                const canEditRow =
-                  Boolean(d.reading) &&
-                  (canManageCosts || (canLogReadings && !d.reading?.verified_by));
-                const photoCount = d.reading?.meter_photo_urls?.length ?? 0;
-                return (
-                  <div key={`card-${d.date}`} className="field-subpanel stack-xs">
-                    <div className="row-between-wrap">
-                      <strong>{d.date}</strong>
-                      <div className="row-wrap" style={{ gap: 6 }}>
-                        {photoCount > 0 && (
-                          <Badge tone="info" size="sm">
-                            📷 {photoCount}
-                          </Badge>
-                        )}
-                        {d.reading ? (
-                          <Badge tone={d.reading.verified_by ? 'ok' : 'info'} size="sm">
-                            {d.reading.verified_by ? 'Verified' : 'Logged'}
-                          </Badge>
-                        ) : (
-                          <Badge tone="warn" size="sm">Meter Missing</Badge>
-                        )}
-                      </div>
-                    </div>
-                    <div className="text-secondary-xs tabular-nums">
-                      Power: <strong>{fmtNum(d.powerKwh, 1)} kWh</strong> · Genset Diesel:{' '}
-                      <strong>{fmtNum(d.gensetDieselL, 1)} L</strong> · Intake:{' '}
-                      <strong>{fmtNum(d.intakeRawM3, 1)} m³</strong> · Pre-MMF:{' '}
-                      <strong>{fmtNum(d.preMmfM3, 1)} m³</strong> · Dist:{' '}
-                      <strong>{fmtNum(d.distributionM3, 1)} m³</strong> · Free:{' '}
-                      <strong>{fmtNum(d.freeWaterM3, 1)} m³</strong>
-                    </div>
-                    <div className="text-secondary-xs tabular-nums">
-                      BW: {fmtNum(d.backwashM3, 1)} m³ · PAC: {fmtNum(d.pacKg, 1)} kg · Poly:{' '}
-                      {fmtNum(d.polymerKg, 1)} kg · 5 µm Bags: {d.newBagFilters} new / {d.washedBagFilters} washed
-                    </div>
-                    {canManageCosts && (
-                      <div className="text-xs font-bold tabular-nums">
-                        Prod (Chem+Power+Diesel): {formatPhp(d.productionCostPhp)} · Diesel:{' '}
-                        {formatPhp(d.gensetDieselCostPhp)} · New Bags: {formatPhp(d.newBagFilterCostPhp)} · ₱/m³ (Dist):{' '}
-                        {formatPhp(d.costPerDistM3)}
-                      </div>
-                    )}
-                    <div className="row-wrap" style={{ gap: 6 }}>
-                      {canEditRow && d.reading && (
-                        <button type="button" className="btn btn-sm" onClick={() => openReadingModal(d.date)}>
-                          Edit Meters
-                        </button>
-                      )}
-                      {!d.reading && canLogReadings && (
-                        <button type="button" className="btn btn-sm btn-primary" onClick={() => openReadingModal(d.date)}>
-                          Log Meters
-                        </button>
-                      )}
-                      {canManageCosts && d.reading && !d.reading.verified_by && (
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-primary"
-                          disabled={verifyingId === d.reading.id}
-                          onClick={() => void handleVerifyReading(d.reading!)}
-                        >
-                          {verifyingId === d.reading.id ? 'Verifying…' : 'Verify'}
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* Desktop Table */}
-            <div className="responsive-table-wrap scroll-x">
-              <table className="data-table data-table-sticky">
-                <thead>
-                  <tr>
-                    <th>Date</th>
-                    <th style={{ textAlign: 'right' }}>Power (kWh)</th>
-                    <th style={{ textAlign: 'right' }}>Diesel (L)</th>
-                    <th style={{ textAlign: 'right' }}>Intake (m³)</th>
-                    <th style={{ textAlign: 'right' }}>Pre-MMF (m³)</th>
-                    <th style={{ textAlign: 'right' }}>Dist (m³)</th>
-                    <th style={{ textAlign: 'right' }}>Free (m³)</th>
-                    <th style={{ textAlign: 'right' }}>BW (m³)</th>
-                    <th style={{ textAlign: 'right' }}>PAC / Poly (kg)</th>
-                    <th style={{ textAlign: 'right' }}>Cl₂ (kg/L)</th>
-                    <th style={{ textAlign: 'right' }}>Bags (N/W)</th>
-                    {canManageCosts && (
-                      <>
-                        <th style={{ textAlign: 'right' }}>Chem ₱</th>
-                        <th style={{ textAlign: 'right' }}>Power ₱</th>
-                        <th style={{ textAlign: 'right' }}>Diesel ₱</th>
-                        <th style={{ textAlign: 'right' }}>Prod ₱</th>
-                        <th style={{ textAlign: 'right' }}>New Bags ₱</th>
-                        <th style={{ textAlign: 'right' }}>₱/m³ (Dist / Total)</th>
-                      </>
-                    )}
-                    <th style={{ textAlign: 'right' }}>Status / Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {visibleRows.map((d) => {
-                    const canEditRow =
-                      Boolean(d.reading) &&
-                      (canManageCosts || (canLogReadings && !d.reading?.verified_by));
-                    const photoCount = d.reading?.meter_photo_urls?.length ?? 0;
-                    return (
-                      <tr key={d.date}>
-                        <td className="tabular-nums" style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>
-                          {d.date}
-                          {!d.reading && <div className="text-secondary-xs">Baseline/No reading</div>}
-                        </td>
-                        <td className="tabular-nums" style={{ textAlign: 'right' }}>{fmtNum(d.powerKwh, 1)}</td>
-                        <td className="tabular-nums" style={{ textAlign: 'right' }}>{fmtNum(d.gensetDieselL, 1)}</td>
-                        <td className="tabular-nums" style={{ textAlign: 'right' }}>{fmtNum(d.intakeRawM3, 1)}</td>
-                        <td className="tabular-nums" style={{ textAlign: 'right' }}>{fmtNum(d.preMmfM3, 1)}</td>
-                        <td className="tabular-nums" style={{ textAlign: 'right' }}>{fmtNum(d.distributionM3, 1)}</td>
-                        <td className="tabular-nums" style={{ textAlign: 'right' }}>{fmtNum(d.freeWaterM3, 1)}</td>
-                        <td className="tabular-nums" style={{ textAlign: 'right' }}>{fmtNum(d.backwashM3, 1)}</td>
-                        <td className="tabular-nums" style={{ textAlign: 'right' }}>
-                          {fmtNum(d.pacKg, 1)} / {fmtNum(d.polymerKg, 1)}
-                        </td>
-                        <td className="tabular-nums" style={{ textAlign: 'right' }}>
-                          {d.chlorineGranKg > 0 || d.chlorineLiqL > 0
-                            ? `${fmtNum(d.chlorineGranKg, 1)}/${fmtNum(d.chlorineLiqL, 1)}`
-                            : '0'}
-                        </td>
-                        <td className="tabular-nums" style={{ textAlign: 'right' }}>
-                          {d.newBagFilters} / {d.washedBagFilters}
-                        </td>
-                        {canManageCosts && (
-                          <>
-                            <td className="tabular-nums" style={{ textAlign: 'right' }}>{formatPhp(d.totalChemCostPhp)}</td>
-                            <td className="tabular-nums" style={{ textAlign: 'right' }}>{formatPhp(d.powerCostPhp)}</td>
-                            <td className="tabular-nums" style={{ textAlign: 'right' }}>{formatPhp(d.gensetDieselCostPhp)}</td>
-                            <td className="tabular-nums" style={{ textAlign: 'right', fontWeight: 700 }}>
-                              {formatPhp(d.productionCostPhp)}
-                            </td>
-                            <td className="tabular-nums" style={{ textAlign: 'right' }}>{formatPhp(d.newBagFilterCostPhp)}</td>
-                            <td className="tabular-nums" style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                              {formatPhp(d.costPerDistM3)} / {formatPhp(d.costPerDeliveredM3)}
-                            </td>
-                          </>
-                        )}
-                        <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                          <div className="row-wrap" style={{ justifyContent: 'flex-end', gap: 6 }}>
-                            {photoCount > 0 && (
-                              <Badge tone="info" size="sm">
-                                📷 {photoCount}
-                              </Badge>
-                            )}
-                            {d.reading ? (
-                              <Badge tone={d.reading.verified_by ? 'ok' : 'info'} size="sm">
-                                {d.reading.verified_by ? 'Verified' : 'Logged'}
-                              </Badge>
-                            ) : (
-                              canLogReadings && (
-                                <button
-                                  type="button"
-                                  className="btn btn-sm btn-primary"
-                                  onClick={() => openReadingModal(d.date)}
-                                >
-                                  Log
-                                </button>
-                              )
-                            )}
-                            {canEditRow && (
-                              <button type="button" className="btn btn-sm" onClick={() => openReadingModal(d.date)}>
-                                Edit
-                              </button>
-                            )}
-                            {canManageCosts && d.reading && !d.reading.verified_by && (
-                              <button
-                                type="button"
-                                className="btn btn-sm btn-primary"
-                                disabled={verifyingId === d.reading.id}
-                                onClick={() => void handleVerifyReading(d.reading!)}
-                              >
-                                {verifyingId === d.reading.id ? '…' : 'Verify'}
-                              </button>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </>
-        )}
-      </div>
+      <PaviaPlantDailyLogSection
+        visibleRows={visibleRows}
+        loading={loading}
+        canLogReadings={canLogReadings}
+        canManageCosts={canManageCosts}
+        verifyingId={verifyingId}
+        onOpenReadingModal={openReadingModal}
+        onVerifyReading={(reading) => void handleVerifyReading(reading)}
+      />
 
       <PaviaDailyReadingModal
         open={readingModalOpen}

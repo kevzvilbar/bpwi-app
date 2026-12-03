@@ -1,0 +1,199 @@
+'use client';
+
+import type { AccomplishmentReportRow } from '@/lib/accomplishment-form';
+import AccomplishmentFormSheet from '@/components/AccomplishmentFormSheet';
+import { SampleBadge } from '@/components/SampleBadge';
+import { EmptyState, SegmentedTabs } from '@/components/ui';
+import type { ReportsTabId } from '@/lib/navigation';
+
+export interface InboxHeadLookup {
+  full_name: string | null;
+  job_title: string | null;
+}
+
+export interface AccomplishmentInboxPanelProps {
+  inboxScope: 'mine' | 'org';
+  onChangeScope: (scope: 'mine' | 'org') => void;
+  inboxFilter: 'pending' | 'checked' | 'all';
+  onChangeFilter: (filter: 'pending' | 'checked' | 'all') => void;
+  pendingCount: number;
+  inboxReports: AccomplishmentReportRow[];
+  selectedInboxReport: AccomplishmentReportRow | null;
+  headById: Map<string, InboxHeadLookup>;
+  headRemarksInput: string;
+  onChangeHeadRemarks: (value: string) => void;
+  canReviewRole: boolean;
+  canSubmitReport: boolean;
+  busy: boolean;
+  onSelectReport: (report: AccomplishmentReportRow) => void;
+  onReviewReport: (report: AccomplishmentReportRow, decision: 'checked' | 'returned') => void;
+  onSwitchTab: (tab: ReportsTabId) => void;
+}
+
+/** Head & Admin inbox view for reviewing, approving, or returning submitted BPEMS-F-002 reports. */
+export default function AccomplishmentInboxPanel({
+  inboxScope,
+  onChangeScope,
+  inboxFilter,
+  onChangeFilter,
+  pendingCount,
+  inboxReports,
+  selectedInboxReport,
+  headById,
+  headRemarksInput,
+  onChangeHeadRemarks,
+  canReviewRole,
+  canSubmitReport,
+  busy,
+  onSelectReport,
+  onReviewReport,
+  onSwitchTab,
+}: AccomplishmentInboxPanelProps) {
+  return (
+    <div style={{ display: 'grid', gap: 12 }}>
+      <div className="no-print card mobile-toolbar-compact" style={{ padding: 12, display: 'grid', gap: 10 }}>
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+          <div className="mobile-filter-pair">
+            <span className="section-eyebrow">Scope</span>
+            <SegmentedTabs
+              ariaLabel="Report inbox scope"
+              size="sm"
+              value={inboxScope}
+              onChange={onChangeScope}
+              items={[
+                { id: 'mine', label: 'Assigned to Me' },
+                { id: 'org', label: 'All Org' },
+              ]}
+            />
+          </div>
+          <div className="mobile-filter-pair">
+            <span className="section-eyebrow">Status</span>
+            <SegmentedTabs
+              ariaLabel="Report status filter"
+              size="sm"
+              value={inboxFilter}
+              onChange={onChangeFilter}
+              items={[
+                { id: 'pending', label: `Pending Review (${pendingCount})` },
+                { id: 'checked', label: 'Checked' },
+                { id: 'all', label: 'All Submitted' },
+              ]}
+            />
+          </div>
+        </div>
+
+        {!inboxReports.length ? (
+          <EmptyState
+            minHeight={150}
+            title={inboxFilter === 'pending' ? 'No reports pending review' : 'No accomplishment reports in this filter'}
+            description="Switch to All Submitted to browse past shift reports or draft a BPEMS-F-002 report."
+            action={(
+              <div className="row-wrap" style={{ justifyContent: 'center' }}>
+                {inboxFilter !== 'all' && (
+                  <button type="button" className="btn btn-primary btn-sm" onClick={() => onChangeFilter('all')}>
+                    All Submitted
+                  </button>
+                )}
+                {canReviewRole && (
+                  <button type="button" className="btn btn-sm" onClick={() => onSwitchTab('generate')}>
+                    Generate Employee Report
+                  </button>
+                )}
+                {canSubmitReport && (
+                  <button type="button" className="btn btn-sm" onClick={() => onSwitchTab('my')}>
+                    My Shift Report
+                  </button>
+                )}
+              </div>
+            )}
+          />
+        ) : (
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            {inboxReports.map((r) => {
+              const isSel = selectedInboxReport?.id === r.id;
+              const headName = r.assigned_head_id ? headById.get(r.assigned_head_id)?.full_name : null;
+              return (
+                <button
+                  key={r.id}
+                  type="button"
+                  onClick={() => onSelectReport(r)}
+                  className={`btn ${isSel ? 'btn-primary' : ''}`}
+                  style={{ textAlign: 'left', padding: '7px 11px', display: 'grid', gap: 2 }}
+                >
+                  <span style={{ fontWeight: 700, fontSize: 12.5, display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+                    <span>{r.prepared_by_name || 'Staff'} · {r.report_date}</span>
+                    {r.is_sample && <SampleBadge expiresAt={r.sample_expires_at} />}
+                  </span>
+                  <span style={{ fontSize: 11, opacity: 0.85 }}>
+                    {r.entries.length} row{r.entries.length === 1 ? '' : 's'} · {r.status.toUpperCase()}
+                    {headName ? ` → ${headName}` : ''}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {selectedInboxReport && (
+        <>
+          {canReviewRole ? (
+            <div className="no-print card" style={{ padding: 12, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+              <input
+                className="input"
+                style={{ flex: 1, minWidth: 220 }}
+                placeholder="Head remarks / review note (optional)..."
+                value={headRemarksInput}
+                onChange={(e) => onChangeHeadRemarks(e.target.value)}
+              />
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={busy || selectedInboxReport.status === 'checked'}
+                onClick={() => onReviewReport(selectedInboxReport, 'checked')}
+              >
+                {selectedInboxReport.status === 'checked' ? '✓ Checked' : 'Check & Approve'}
+              </button>
+              <button
+                type="button"
+                className="btn"
+                style={{ color: 'var(--danger)' }}
+                disabled={busy}
+                onClick={() => onReviewReport(selectedInboxReport, 'returned')}
+              >
+                Return for Revision
+              </button>
+            </div>
+          ) : (
+            <div className="no-print card" style={{ padding: '10px 14px', fontSize: 12.5, color: 'var(--text-secondary)' }}>
+              Read-only view — only admins and department heads can check or return accomplishment reports.
+            </div>
+          )}
+
+          <AccomplishmentFormSheet
+            reportDate={selectedInboxReport.report_date}
+            entries={selectedInboxReport.entries}
+            preparedByName={selectedInboxReport.prepared_by_name}
+            preparedByTitle={selectedInboxReport.prepared_by_title}
+            checkedByName={
+              selectedInboxReport.checked_by_name ||
+              (selectedInboxReport.status === 'checked' && selectedInboxReport.checked_by
+                ? headById.get(selectedInboxReport.checked_by)?.full_name
+                : null)
+            }
+            checkedByTitle={
+              selectedInboxReport.checked_by_title ||
+              (selectedInboxReport.status === 'checked' && selectedInboxReport.checked_by
+                ? headById.get(selectedInboxReport.checked_by)?.job_title
+                : null)
+            }
+            status={selectedInboxReport.status}
+            submittedAt={selectedInboxReport.submitted_at}
+            checkedAt={selectedInboxReport.checked_at}
+            isSample={Boolean(selectedInboxReport.is_sample)}
+          />
+        </>
+      )}
+    </div>
+  );
+}
