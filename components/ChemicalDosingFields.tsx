@@ -16,8 +16,8 @@ interface ChemicalDosingFieldsProps {
   setFields: React.Dispatch<React.SetStateAction<ActivityDetailFieldsState>>;
 }
 
-function previewKgSummary(amountRaw: string, unit: ChemicalDosingUnit): string | null {
-  const trimmed = amountRaw.trim();
+function previewKgSummary(amountRaw: string | null | undefined, unit: ChemicalDosingUnit): string | null {
+  const trimmed = (amountRaw ?? '').trim();
   if (!trimmed) return null;
   const num = Number(trimmed);
   if (!Number.isFinite(num) || num <= 0) return null;
@@ -26,7 +26,7 @@ function previewKgSummary(amountRaw: string, unit: ChemicalDosingUnit): string |
 
 /** Form section for logging Poly Aluminum Chloride (PAC) & Polymer (Cationic) dosing at Pavia Plant. */
 export default function ChemicalDosingFields({ fields, setFields }: ChemicalDosingFieldsProps) {
-  const cd = fields.chemicalDosing ?? INITIAL_CHEMICAL_DOSING_STATE;
+  const cd = { ...INITIAL_CHEMICAL_DOSING_STATE, ...(fields?.chemicalDosing ?? {}) };
   const patch = (updates: Partial<ChemicalDosingFormState>) =>
     setFields((prev) => ({
       ...prev,

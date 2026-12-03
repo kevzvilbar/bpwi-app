@@ -89,8 +89,9 @@ function normalizeUnit(raw: unknown): ChemicalDosingUnit | null {
   return null;
 }
 
-export function hydrateChemicalDosingDetails(d: Record<string, unknown>): ChemicalDosingFormState {
+export function hydrateChemicalDosingDetails(d: Record<string, unknown> | null | undefined): ChemicalDosingFormState {
   const next: ChemicalDosingFormState = { ...INITIAL_CHEMICAL_DOSING_STATE };
+  if (!d || typeof d !== 'object') return next;
   const pacUnit = normalizeUnit(d.pacUnit);
   if (pacUnit) next.pacUnit = pacUnit;
   if (d.pacAmount != null && String(d.pacAmount).trim() !== '') {
@@ -168,8 +169,9 @@ export function validateChemicalDosing(
   return null;
 }
 
-export function describeChemicalDosing(d: Record<string, unknown>): Array<{ label: string; value: string }> {
+export function describeChemicalDosing(d: Record<string, unknown> | null | undefined): Array<{ label: string; value: string }> {
   const out: Array<{ label: string; value: string }> = [];
+  if (!d || typeof d !== 'object') return out;
 
   let pacKg = posNumOrNull(d.pacKg);
   if (pacKg === null) {

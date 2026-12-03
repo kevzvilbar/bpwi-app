@@ -54,7 +54,11 @@ import {
   isPaviaPlantSite,
   resolvePaviaPlantSiteName,
 } from '@/lib/chemical-dosing';
-import { BAG_FILTER_ACTIVITY_TYPE, defaultMicronForSite } from '@/lib/bag-filter';
+import {
+  BAG_FILTER_ACTIVITY_TYPE,
+  defaultMicronForSite,
+  INITIAL_BAG_FILTER_STATE,
+} from '@/lib/bag-filter';
 import type { ActivityPhotoEntry } from '@/components/ActivityMediaCapture';
 
 export const MAX_ACTIVITY_PHOTOS = 4;
@@ -89,6 +93,7 @@ export type ActivityLoggerModalProps = {
   shifts: LoggerShift[];
   assignments: LoggerAssignment[];
   initialActivityType?: string;
+  initialSiteOrWell?: string;
   initialLeadOperatorId?: string | null;
   linkedPmTask?: LinkedPmTask | null;
   pmActivityTypes?: Array<{ code: string; label: string; short_label?: string }>;
@@ -265,7 +270,7 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
     if (!p.open || activityType !== BAG_FILTER_ACTIVITY_TYPE || p.editingActivity) return;
     const expectedMicron = defaultMicronForSite(siteOrWell);
     setDetails((prev) => {
-      const cur = prev.bagFilter;
+      const cur = { ...INITIAL_BAG_FILTER_STATE, ...(prev.bagFilter ?? {}) };
       if (
         cur.newCount !== '' ||
         cur.washedCount !== '' ||
@@ -451,6 +456,8 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
         initialSite = [pmLocs.join(', '), props.linkedPmTask.asset].filter(Boolean).join(' · ');
         if (initialSite) legacyAllowed = [initialSite];
       }
+    } else if (props.initialSiteOrWell) {
+      initialSite = props.initialSiteOrWell;
     }
     setSiteOrWell(initialSite);
     setLegacyAllowedSites(legacyAllowed);
@@ -513,7 +520,7 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
         setDraftRestoredAt(draft.savedAt);
       });
     }
-  }, [p.open, p.editingActivity?.id, p.linkedPmTask?.id, p.linkedJobOrder?.id, p.initialActivityType, p.initialLeadOperatorId, freshSeq, draftKey, revokeAllObjectUrls, trackObjectUrl]);
+  }, [p.open, p.editingActivity?.id, p.linkedPmTask?.id, p.linkedJobOrder?.id, p.initialActivityType, p.initialSiteOrWell, p.initialLeadOperatorId, freshSeq, draftKey, revokeAllObjectUrls, trackObjectUrl]);
 
   // Sync shift & area when Lead Operator changes
   useEffect(() => {

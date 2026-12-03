@@ -1,6 +1,6 @@
 # Supabase Migrations (`bpwi-app`)
 
-Migrations in this folder are strictly numbered (`001`–`046`) and verified by `npm test` (`lib/__tests__/migrations.test.ts`), which checks:
+Migrations in this folder are strictly numbered (`001`–`047`) and verified by `npm test` (`lib/__tests__/migrations.test.ts`), which checks:
 - Sequential numbering with no gaps or duplicates.
 - Every newly created table enables Row Level Security (`ENABLE ROW LEVEL SECURITY`).
 
@@ -13,7 +13,7 @@ supabase db push
 ```
 
 ### Option B — Supabase SQL Editor (Manual Fallback)
-Run each file in ascending numeric order (`001_init.sql` → `046_pavia_plant_ops_and_bag_filters.sql`). All migrations are written idempotently (`IF NOT EXISTS`, `CREATE OR REPLACE`, `DROP POLICY IF EXISTS`).
+Run each file in ascending numeric order (`001_init.sql` → `047_pavia_plant_overhaul.sql`). All migrations are written idempotently (`IF NOT EXISTS`, `CREATE OR REPLACE`, `DROP POLICY IF EXISTS`).
 
 ## Optional Local Seeds
 Org-chart structural templates do not commit employee names in migrations. To assign local directory names outside version control, copy `supabase/seeds/org_chart.example.sql` to `supabase/seeds/org_chart.local.sql` (gitignored) or assign holders in `/org-chart`.
@@ -56,3 +56,4 @@ Org-chart structural templates do not commit employee names in migrations. To as
 - `044`: Add shared multi-base starting points (`route_bases`) for `/activities` Route Footprints with org-unique names, a unique partial default-base index (`route_bases_org_default_uidx`), same-org `operator_ids` & non-zero coordinate validation (`validate_route_base_row()`), audit logging, and org-read / admin-scheduler-granted-manager-write RLS policies.
 - `045`: Seed Poly Aluminum Chloride (`PAC`, 50 kg threshold) and Polymer (Cationic) (`POLYMER_CATIONIC`, 25 kg threshold) consumables (25 kg/sack, tracked in kg), and extend `sync_consumable_inventory_from_activity()` to validate Pavia Plant only and auto-deduct `chemical_dosing` logs.
 - `046`: Add `consumable_items.unit_cost`, seed 4 Bag Filter micron SKUs (`BAG_FILTER_5UM`, `BAG_FILTER_50UM`, `BAG_FILTER_100UM`, `BAG_FILTER_150UM`), extend `sync_consumable_inventory_from_activity()` to deduct only `newCount` on `bag_filter_replacement` (washed/recycled bags stay 0 stock / ₱0), add `pavia_plant_daily_readings` (Power, Intake Raw, Pre-MMF, optional Post-BF Product, Distribution, Free Community Water), and add Head/Admin-only `pavia_plant_cost_rates`.
+- `047`: Pavia Plant Overhaul — add org-readable `pavia_plant_config` (power multiplier, meter serials, target reading time, alert thresholds), add `pavia_plant_cost_rates.diesel_cost_per_l`, extend `pavia_plant_daily_readings` with meter proof photos, Product Tanks 1–4 levels, Booster/Spare alternation, and Clarifier 1–2 desludging runs, and extend `activity_media_is_referenced()` / Storage policies for meter proof photos.

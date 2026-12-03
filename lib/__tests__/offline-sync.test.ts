@@ -15,6 +15,7 @@ import {
   rowAlreadyMatchesPatch,
   syncQueuedActivity,
   syncQueuedJobOrderStatus,
+  syncQueuedPaviaDailyReading,
   syncQueuedPmTaskStatus,
   syncQueuedReport,
   syncQueuedShiftHandover,
@@ -55,6 +56,18 @@ function fakeSb(opts: { insertFailsOnce?: boolean; updateFailsOnce?: boolean; pm
                 }
                 rows.set(body.id as string, body);
                 return { data: body, error: null as Err };
+              },
+            }),
+          };
+        },
+        upsert(body: Record<string, unknown>, _opts?: { onConflict?: string }) {
+          return {
+            select: () => ({
+              single: async () => {
+                const key = `${table}:${String(body.organization_id ?? '')}:${String(body.reading_date ?? body.id ?? '')}`;
+                const saved = { id: (body.id as string) ?? key, ...body };
+                rows.set(key, saved);
+                return { data: saved, error: null as Err };
               },
             }),
           };
@@ -719,5 +732,33 @@ describe('offline PM task, shift handover, and job order mutations', () => {
     assert.equal(findCoalescableMutationIndex(muts, { kind: 'pm_task_status', targetId: 'pm-1', ownerUserId: 'u-1' }), 0);
     assert.equal(findCoalescableMutationIndex(muts, { kind: 'job_order_status', targetId: 'jo-1', ownerUserId: 'u-1' }), 1);
     assert.equal(findCoalescableMutationIndex(muts, { kind: 'shift_handover', targetId: 'sh-1', ownerUserId: 'u-1' }), -1);
+  });
+
+  it('describes and syncs queued pavia_daily_reading mutations idempotently with meter proof photo upload', async () => {
+    const desc = describeQueuedMutation('pavia_daily_reading', {
+      reading_date: '2026-12-03',
+      power_meter_kwh: 145,
+      intake_raw_m3: 2000,
+    });
+    assert.match(desc.title, /2026-12-03/);
+    assert.match(desc.subtitle, /145/);
+
+    const f = fakeSb();
+    const row = await syncQueuedPaviaDailyReading(
+      f.sb,
+      'q-pavia-1',
+      {
+        organization_id: 'org1',
+        reading_date: '2026-12-03',
+        power_meter_kwh: 145,
+        intake_raw_m3: 2000,
+        meter_photo_urls: ['data:image/webp;base64,METER'],
+        meter_photo_storage_paths: [],
+      },
+      okUpload,
+    );
+    assert.equal(row.reading_date, '2026-12-03');
+    assert.deepEqual(row.meter_photo_storage_paths, ['org1/2026-11-20/pavia-meter-q-pavia-1-1.webp']);
+    assert.equal(f.rows.size, 1);
   });
 });

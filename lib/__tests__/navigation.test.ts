@@ -61,7 +61,7 @@ describe('navigation workspace & role helpers', () => {
     );
     assert.deepEqual(
       opSections[0].items.map((i) => i.href),
-      ['/field', '/activities?tab=monitor', '/activities?tab=pavia-plant', '/activities?tab=job-orders', '/activities?tab=handovers', '/reports?tab=my'],
+      ['/field', '/activities?tab=monitor', '/pavia-plant', '/activities?tab=job-orders', '/activities?tab=handovers', '/reports?tab=my'],
     );
 
     const delegatedOpSections = getDrawerSections({

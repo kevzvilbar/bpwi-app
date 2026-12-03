@@ -3503,6 +3503,101 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
     await setAuthUid(db, null);
     await db.exec(sql46);
 
+    // 27c. Migration 047: Decoupled pavia_plant_config, diesel_cost_per_l, meter proof photos & equipment snapshot
+    const sql47 = fs.readFileSync(path.join(MIGRATIONS_DIR, '047_pavia_plant_overhaul.sql'), 'utf8');
+    await db.exec(sql47);
+
+    // Org-seeded config is readable by operator, writable ONLY by Head/Admin
+    await runAs(subUserId, async () => {
+      const cfgRead = await db.query<{ power_meter_multiplier: string }>(
+        `select power_meter_multiplier::text from pavia_plant_config where organization_id = $1`,
+        [orgId],
+      );
+      assert.equal(cfgRead.rows.length, 1);
+      assert.equal(Number(cfgRead.rows[0].power_meter_multiplier), 1);
+    });
+    await assertBlockedSql(
+      subUserId,
+      `update pavia_plant_config set power_meter_multiplier = 20 where organization_id = $1`,
+      [orgId],
+      'operator update pavia_plant_config',
+    );
+    await runAs(
+      mgr1Id,
+      async () => {
+        const updCfg = await db.query<{ power_meter_multiplier: string }>(
+          `update pavia_plant_config set power_meter_multiplier = 20 where organization_id = $1 returning power_meter_multiplier::text`,
+          [orgId],
+        );
+        assert.equal(Number(updCfg.rows[0].power_meter_multiplier), 20);
+      },
+      true,
+    );
+
+    // Operator still sees 20x multiplier in pavia_plant_config while pavia_plant_cost_rates remains invisible
+    await runAs(subUserId, async () => {
+      const opCfg = await db.query<{ power_meter_multiplier: string }>(
+        `select power_meter_multiplier::text from pavia_plant_config where organization_id = $1`,
+        [orgId],
+      );
+      assert.equal(Number(opCfg.rows[0].power_meter_multiplier), 20);
+    });
+
+    // diesel_cost_per_l on pavia_plant_cost_rates & meter_photo_storage_paths in activity_media_is_referenced()
+    await runAs(
+      mgr1Id,
+      async () => {
+        const insRate47 = await db.query<{ diesel_cost_per_l: string }>(
+          `insert into pavia_plant_cost_rates (organization_id, effective_date, power_rate_per_kwh, diesel_cost_per_l)
+           values ($1, '2026-12-03', 11.5, 62.5) returning diesel_cost_per_l::text`,
+          [orgId],
+        );
+        assert.equal(Number(insRate47.rows[0].diesel_cost_per_l), 62.5);
+      },
+      true,
+    );
+
+    const meterPhotoPath = `${orgId}/2026-12-03/pavia-meter-q1-1.webp`;
+    let meterReadId = '';
+    await runAs(
+      subUserId,
+      async () => {
+        const insMeter = await db.query<{ id: string }>(
+          `insert into pavia_plant_daily_readings (
+             organization_id, reading_date, power_meter_kwh, intake_raw_m3, pre_mmf_m3, distribution_m3, free_water_m3,
+             meter_photo_urls, meter_photo_storage_paths, product_tank_levels, active_pumps, clarifier_desludging, logged_by
+           )
+           values (
+             $1, '2026-12-03', 1050, 5200, 5000, 4400, 220,
+             ARRAY['/api/activities/photo?path=' || $3], ARRAY[$3],
+             '{"tank1Pct":80}'::jsonb, '{"preMmfBooster":"main","distBooster":"spare"}'::jsonb, '{"clarifier1Runs":2}'::jsonb, $2
+           )
+           returning id`,
+          [orgId, subUserId, meterPhotoPath],
+        );
+        meterReadId = insMeter.rows[0].id;
+        const refCheck = await db.query<{ referenced: boolean }>(
+          `select activity_media_is_referenced($1) as referenced`,
+          [meterPhotoPath],
+        );
+        assert.equal(refCheck.rows[0].referenced, true);
+      },
+      true,
+    );
+
+    await runAs(
+      adminId,
+      async () => {
+        await db.query(`delete from pavia_plant_daily_readings where id = $1`, [meterReadId]);
+        await db.query(`delete from pavia_plant_cost_rates where organization_id = $1`, [orgId]);
+      },
+      true,
+    );
+
+    // Re-running 047 migration is idempotent
+    await setAuthUid(db, null);
+    await db.exec(sql47);
+
     // 28. End-state catalog audit: RLS, policies, and SECURITY DEFINER search_path
     const definerFns = await db.query<{ name: string; proconfig: string[] | null }>(
       `select p.proname::text as name, p.proconfig

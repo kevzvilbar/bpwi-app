@@ -68,6 +68,19 @@ export async function GET(req: Request) {
     }
 
     if (!actRow) {
+      // Also allow meter proof photos stored on Pavia Plant daily readings within the user's org.
+      const { data: paviaRow } = await me
+        .from('pavia_plant_daily_readings')
+        .select('id')
+        .contains('meter_photo_storage_paths', [storagePath])
+        .limit(1)
+        .maybeSingle();
+      if (paviaRow) {
+        actRow = { id: paviaRow.id, is_sample: false };
+      }
+    }
+
+    if (!actRow) {
       return NextResponse.json({ error: 'Photo not found' }, { status: 404 });
     }
 

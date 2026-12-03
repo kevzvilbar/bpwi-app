@@ -2,21 +2,36 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
+import Link from 'next/link';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { BAG_FILTER_ACTIVITY_TYPE } from '@/lib/bag-filter';
 import { CHEMICAL_DOSING_ACTIVITY_TYPE } from '@/lib/chemical-dosing';
 import { CHLORINE_REFILL_ACTIVITY_TYPE } from '@/lib/chlorine-refill';
+import { currentManilaHHMM } from '@/lib/activity-logger-details';
 import { getErrorMessage } from '@/lib/error-utils';
+import { enqueueOfflineActivity } from '@/lib/offline-queue';
+import type { PmLocationRow } from '@/lib/pm-locations';
 import { monthToDateRange, shiftMonth } from '@/lib/water-loss-tabulation';
 import {
+  buildPaviaAssetHealth,
   buildPaviaPlantCsv,
   buildPaviaPlantSummary,
+  buildPaviaStockRunway,
+  DEFAULT_PAVIA_PLANT_CONFIG,
+  evaluatePaviaPlantAlerts,
   formatPhp,
   isMissingPaviaPlantTableError,
   type PaviaCostRateRow,
   type PaviaDailyReadingRow,
   type PaviaPlantActivityRow,
+  type PaviaPlantConfigRow,
 } from '@/lib/pavia-plant-ops';
+import type {
+  LoggerArea,
+  LoggerAssignment,
+  LoggerOperator,
+  LoggerShift,
+} from '@/components/useActivityLoggerForm';
 import PaviaPlantDashboard from '@/components/pavia-plant/PaviaPlantDashboard';
 import { AlertBanner, Badge, EmptyState } from '@/components/ui';
 
@@ -24,6 +39,12 @@ const PaviaDailyReadingModal = dynamic(() => import('@/components/pavia-plant/Pa
   ssr: false,
 });
 const PaviaCostRatesModal = dynamic(() => import('@/components/pavia-plant/PaviaCostRatesModal'), {
+  ssr: false,
+});
+const PaviaPlantConfigModal = dynamic(() => import('@/components/pavia-plant/PaviaPlantConfigModal'), {
+  ssr: false,
+});
+const ActivityLoggerModal = dynamic(() => import('@/components/ActivityLoggerModal'), {
   ssr: false,
 });
 const PrintablePaviaPlantReport = dynamic(() => import('@/components/PrintablePaviaPlantReport'), {
@@ -36,9 +57,20 @@ export interface ActivitiesPaviaPlantTabProps {
   orgId: string;
   orgName: string;
   userId: string;
+  role?: string;
   operatorId: string | null;
   canLogReadings: boolean;
   canManageCosts: boolean;
+  canLogActivity?: boolean;
+  canLogSampleActivity?: boolean;
+  operators?: LoggerOperator[];
+  areas?: LoggerArea[];
+  shifts?: LoggerShift[];
+  assignments?: LoggerAssignment[];
+  pmLocations?: PmLocationRow[];
+  canManagePmLocations?: boolean;
+  onPmLocationAdded?: (row: PmLocationRow) => void;
+  isCockpitPage?: boolean;
   onTodayReadingSaved?: () => void;
 }
 
@@ -47,7 +79,41 @@ const PLANT_ACTIVITY_TYPES = [
   CHLORINE_REFILL_ACTIVITY_TYPE,
   'backwash',
   BAG_FILTER_ACTIVITY_TYPE,
+  'water_sampling',
+  'genset_fuel_refill',
+  'genset_monitoring',
 ] as const;
+
+const QUICK_LOG_ACTIONS = [
+  { activityType: CHEMICAL_DOSING_ACTIVITY_TYPE, label: '+ PAC / Polymer' },
+  { activityType: CHLORINE_REFILL_ACTIVITY_TYPE, label: '+ Chlorine' },
+  { activityType: 'backwash', label: '+ MMF Backwash' },
+  { activityType: BAG_FILTER_ACTIVITY_TYPE, label: '+ 5 µm Bag Filter' },
+  { activityType: 'water_sampling', label: '+ Water Sample' },
+  { activityType: 'genset_fuel_refill', label: '+ Genset Fuel' },
+] as const;
+
+interface ConsumableRunwayItemRow {
+  id: string;
+  code: string | null;
+  name?: string;
+  unit: string;
+  low_stock_threshold: number;
+  unit_cost?: number;
+}
+
+interface ConsumableSiteBalanceRow {
+  site_name: string;
+  site_key?: string;
+  item_id: string;
+  balance: number;
+}
+
+const EMPTY_OPERATORS: LoggerOperator[] = [];
+const EMPTY_AREAS: LoggerArea[] = [];
+const EMPTY_SHIFTS: LoggerShift[] = [];
+const EMPTY_ASSIGNMENTS: LoggerAssignment[] = [];
+const EMPTY_PM_LOCATIONS: PmLocationRow[] = [];
 
 async function fetchAllClient<T>(
   build: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
@@ -73,9 +139,20 @@ export default function ActivitiesPaviaPlantTab({
   orgId,
   orgName,
   userId,
+  role,
   operatorId,
   canLogReadings,
   canManageCosts,
+  canLogActivity,
+  canLogSampleActivity,
+  operators = EMPTY_OPERATORS,
+  areas = EMPTY_AREAS,
+  shifts = EMPTY_SHIFTS,
+  assignments = EMPTY_ASSIGNMENTS,
+  pmLocations = EMPTY_PM_LOCATIONS,
+  canManagePmLocations = false,
+  onPmLocationAdded,
+  isCockpitPage = false,
   onTodayReadingSaved,
 }: ActivitiesPaviaPlantTabProps) {
   const initialMonth = /^\d{4}-\d{2}/.test(anchorDate) ? anchorDate.slice(0, 7) : today.slice(0, 7);
@@ -91,6 +168,12 @@ export default function ActivitiesPaviaPlantTab({
   const [activities, setActivities] = useState<PaviaPlantActivityRow[]>([]);
   const [rateHistory, setRateHistory] = useState<PaviaCostRateRow[]>([]);
   const [unitCostsByCode, setUnitCostsByCode] = useState<Map<string, number>>(new Map());
+  const [plantConfig, setPlantConfig] = useState<PaviaPlantConfigRow>(() => ({
+    organization_id: orgId,
+    ...DEFAULT_PAVIA_PLANT_CONFIG,
+  }));
+  const [consumableItems, setConsumableItems] = useState<ConsumableRunwayItemRow[]>([]);
+  const [siteBalances, setSiteBalances] = useState<ConsumableSiteBalanceRow[]>([]);
 
   const [loading, setLoading] = useState<boolean>(true);
   const [schemaMissing, setSchemaMissing] = useState<boolean>(false);
@@ -100,8 +183,15 @@ export default function ActivitiesPaviaPlantTab({
   const [readingModalOpen, setReadingModalOpen] = useState<boolean>(false);
   const [readingModalDate, setReadingModalDate] = useState<string>(today);
   const [ratesModalOpen, setRatesModalOpen] = useState<boolean>(false);
+  const [configModalOpen, setConfigModalOpen] = useState<boolean>(false);
+  const [quickLoggerType, setQuickLoggerType] = useState<string | null>(null);
+  const [localPmLocations, setLocalPmLocations] = useState<PmLocationRow[]>(pmLocations);
   const [printOpen, setPrintOpen] = useState<boolean>(false);
   const [verifyingId, setVerifyingId] = useState<string | null>(null);
+
+  useEffect(() => {
+    setLocalPmLocations(pmLocations);
+  }, [pmLocations]);
 
   const applyMonth = (ym: string) => {
     setSelectedMonth(ym);
@@ -117,7 +207,18 @@ export default function ActivitiesPaviaPlantTab({
     setSchemaMissing(false);
     try {
       const sb = supabaseBrowser();
-      const [rangeReadingsRes, baselineRes, actsRes, ratesRes, itemsRes] = await Promise.all([
+      const itemColumns = canManageCosts
+        ? 'id, code, name, unit, low_stock_threshold, unit_cost'
+        : 'id, code, name, unit, low_stock_threshold';
+      const [
+        rangeReadingsRes,
+        baselineRes,
+        actsRes,
+        ratesRes,
+        itemsRes,
+        configRes,
+        balancesRes,
+      ] = await Promise.all([
         sb
           .from('pavia_plant_daily_readings')
           .select('*')
@@ -144,9 +245,11 @@ export default function ActivitiesPaviaPlantTab({
         canManageCosts
           ? sb.from('pavia_plant_cost_rates').select('*').order('effective_date', { ascending: false })
           : Promise.resolve({ data: [] as PaviaCostRateRow[], error: null }),
-        canManageCosts
-          ? sb.from('consumable_items').select('code, unit_cost').eq('is_active', true)
-          : Promise.resolve({ data: [] as Array<{ code: string | null; unit_cost?: number }>, error: null }),
+        sb.from('consumable_items').select(itemColumns).eq('is_active', true),
+        sb.from('pavia_plant_config').select('*').limit(1),
+        typeof sb.rpc === 'function'
+          ? sb.rpc('get_consumable_site_balances')
+          : Promise.resolve({ data: [] as ConsumableSiteBalanceRow[], error: null }),
       ]);
 
       if (
@@ -182,26 +285,60 @@ export default function ActivitiesPaviaPlantTab({
         setRateHistory([]);
       }
 
-      if (canManageCosts && !itemsRes.error) {
-        const nextMap = new Map<string, number>();
-        for (const it of (itemsRes.data ?? []) as Array<{ code: string | null; unit_cost?: number }>) {
-          if (it.code && it.unit_cost != null && Number.isFinite(Number(it.unit_cost))) {
-            nextMap.set(it.code, Number(it.unit_cost));
-          }
-        }
-        setUnitCostsByCode(nextMap);
+      if (!configRes.error && Array.isArray(configRes.data) && configRes.data[0]) {
+        setPlantConfig({
+          ...DEFAULT_PAVIA_PLANT_CONFIG,
+          ...(configRes.data[0] as PaviaPlantConfigRow),
+        });
       } else {
+        setPlantConfig({
+          organization_id: orgId,
+          ...DEFAULT_PAVIA_PLANT_CONFIG,
+        });
+      }
+
+      if (!itemsRes.error && Array.isArray(itemsRes.data)) {
+        const parsedItems = itemsRes.data as unknown as ConsumableRunwayItemRow[];
+        setConsumableItems(parsedItems);
+        if (canManageCosts) {
+          const nextMap = new Map<string, number>();
+          for (const it of parsedItems) {
+            if (it.code && it.unit_cost != null && Number.isFinite(Number(it.unit_cost))) {
+              nextMap.set(it.code, Number(it.unit_cost));
+            }
+          }
+          setUnitCostsByCode(nextMap);
+        } else {
+          setUnitCostsByCode(new Map());
+        }
+      } else {
+        setConsumableItems([]);
         setUnitCostsByCode(new Map());
+      }
+
+      if (!balancesRes.error && Array.isArray(balancesRes.data)) {
+        setSiteBalances(balancesRes.data as ConsumableSiteBalanceRow[]);
+      } else {
+        setSiteBalances([]);
       }
     } catch (ex: unknown) {
       setErrMsg(getErrorMessage(ex, 'Failed to load Pavia Plant operations data.'));
     } finally {
       setLoading(false);
     }
-  }, [fromDate, toDate, canManageCosts]);
+  }, [fromDate, toDate, canManageCosts, orgId]);
 
   useEffect(() => {
     void loadData();
+  }, [loadData]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const onSynced = () => {
+      void loadData();
+    };
+    window.addEventListener('bpwi-pavia-reading-synced', onSynced);
+    return () => window.removeEventListener('bpwi-pavia-reading-synced', onSynced);
   }, [loadData]);
 
   const summary = useMemo(
@@ -215,8 +352,36 @@ export default function ActivitiesPaviaPlantTab({
         activities,
         rateHistory: canManageCosts ? rateHistory : [],
         consumableUnitCostsByCode: canManageCosts ? unitCostsByCode : new Map(),
+        plantConfig,
       }),
-    [fromDate, toDate, today, readings, priorReading, activities, canManageCosts, rateHistory, unitCostsByCode],
+    [fromDate, toDate, today, readings, priorReading, activities, canManageCosts, rateHistory, unitCostsByCode, plantConfig],
+  );
+
+  const stockRunway = useMemo(
+    () => buildPaviaStockRunway({ summary, items: consumableItems, balances: siteBalances }),
+    [summary, consumableItems, siteBalances],
+  );
+
+  const alerts = useMemo(
+    () =>
+      evaluatePaviaPlantAlerts({
+        summary,
+        config: plantConfig,
+        stockRunway,
+        nowManilaHHMM: currentManilaHHMM(),
+        today,
+      }),
+    [summary, plantConfig, stockRunway, today],
+  );
+
+  const allExistingReadings = useMemo(
+    () => (priorReading ? [priorReading, ...readings] : [...readings]),
+    [priorReading, readings],
+  );
+
+  const assetHealth = useMemo(
+    () => buildPaviaAssetHealth({ readings: allExistingReadings, activities, today }),
+    [allExistingReadings, activities, today],
   );
 
   const visibleRows = useMemo(
@@ -231,16 +396,14 @@ export default function ActivitiesPaviaPlantTab({
             d.chlorineLiqL > 0 ||
             d.backwashM3 > 0 ||
             d.newBagFilters > 0 ||
-            d.washedBagFilters > 0,
+            d.washedBagFilters > 0 ||
+            d.gensetDieselL > 0 ||
+            d.rawTurbidityNtu !== null ||
+            d.productTurbidityNtu !== null,
         )
         .slice()
         .reverse(),
     [summary.days],
-  );
-
-  const allExistingReadings = useMemo(
-    () => (priorReading ? [priorReading, ...readings] : [...readings]),
-    [priorReading, readings],
   );
 
   function openReadingModal(targetDate: string) {
@@ -248,7 +411,7 @@ export default function ActivitiesPaviaPlantTab({
     setReadingModalOpen(true);
   }
 
-  function handleReadingSaved(saved: PaviaDailyReadingRow) {
+  function handleReadingSaved(saved: PaviaDailyReadingRow, opts?: { offline?: boolean }) {
     setReadings((prev) => {
       const rest = prev.filter((r) => r.id !== saved.id && r.reading_date !== saved.reading_date);
       if (saved.reading_date >= fromDate && saved.reading_date <= toDate) {
@@ -259,7 +422,11 @@ export default function ActivitiesPaviaPlantTab({
     if (saved.reading_date === today) {
       onTodayReadingSaved?.();
     }
-    setBannerMsg(`✓ Saved Pavia Plant meter reading for ${saved.reading_date}.`);
+    setBannerMsg(
+      opts?.offline
+        ? `✓ Offline — queued Pavia Plant meter reading for ${saved.reading_date}. It will sync automatically when online.`
+        : `✓ Saved Pavia Plant meter reading for ${saved.reading_date}.`,
+    );
   }
 
   async function handleVerifyReading(reading: PaviaDailyReadingRow) {
@@ -320,14 +487,24 @@ export default function ActivitiesPaviaPlantTab({
               </button>
             )}
             {canManageCosts && (
-              <button
-                type="button"
-                className="btn btn-sm"
-                disabled={schemaMissing}
-                onClick={() => setRatesModalOpen(true)}
-              >
-                Cost &amp; Tariff Rates
-              </button>
+              <>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={schemaMissing}
+                  onClick={() => setConfigModalOpen(true)}
+                >
+                  Plant Settings
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={schemaMissing}
+                  onClick={() => setRatesModalOpen(true)}
+                >
+                  Cost &amp; Tariff Rates
+                </button>
+              </>
             )}
             <button type="button" className="btn btn-sm" disabled={loading} onClick={handleExportCsv}>
               Export CSV
@@ -335,8 +512,31 @@ export default function ActivitiesPaviaPlantTab({
             <button type="button" className="btn btn-sm" disabled={loading} onClick={() => setPrintOpen(true)}>
               Print / Save PDF
             </button>
+            {!isCockpitPage && (
+              <Link href="/pavia-plant" className="btn btn-sm">
+                Open Full Cockpit ↗
+              </Link>
+            )}
           </div>
         </div>
+
+        {(canLogActivity ?? canLogReadings) && operators.length > 0 && (
+          <div className="field-subpanel stack-xs">
+            <div className="text-secondary-xs font-bold">Unified Daily Check-In (Pavia Plant)</div>
+            <div className="row-wrap" style={{ gap: 6 }}>
+              {QUICK_LOG_ACTIONS.map((qa) => (
+                <button
+                  key={qa.activityType}
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => setQuickLoggerType(qa.activityType)}
+                >
+                  {qa.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         <div className="row-wrap" style={{ gap: 10, alignItems: 'flex-end' }}>
           <div className="row-wrap" style={{ gap: 4, alignItems: 'center' }}>
@@ -408,6 +608,9 @@ export default function ActivitiesPaviaPlantTab({
 
       <PaviaPlantDashboard
         summary={summary}
+        alerts={alerts}
+        stockRunway={stockRunway}
+        assetHealth={assetHealth}
         today={today}
         canLogReadings={canLogReadings && !schemaMissing}
         canManageCosts={canManageCosts}
@@ -440,11 +643,17 @@ export default function ActivitiesPaviaPlantTab({
                 const canEditRow =
                   Boolean(d.reading) &&
                   (canManageCosts || (canLogReadings && !d.reading?.verified_by));
+                const photoCount = d.reading?.meter_photo_urls?.length ?? 0;
                 return (
                   <div key={`card-${d.date}`} className="field-subpanel stack-xs">
                     <div className="row-between-wrap">
                       <strong>{d.date}</strong>
                       <div className="row-wrap" style={{ gap: 6 }}>
+                        {photoCount > 0 && (
+                          <Badge tone="info" size="sm">
+                            📷 {photoCount}
+                          </Badge>
+                        )}
                         {d.reading ? (
                           <Badge tone={d.reading.verified_by ? 'ok' : 'info'} size="sm">
                             {d.reading.verified_by ? 'Verified' : 'Logged'}
@@ -455,7 +664,8 @@ export default function ActivitiesPaviaPlantTab({
                       </div>
                     </div>
                     <div className="text-secondary-xs tabular-nums">
-                      Power: <strong>{fmtNum(d.powerKwh, 1)} kWh</strong> · Intake:{' '}
+                      Power: <strong>{fmtNum(d.powerKwh, 1)} kWh</strong> · Genset Diesel:{' '}
+                      <strong>{fmtNum(d.gensetDieselL, 1)} L</strong> · Intake:{' '}
                       <strong>{fmtNum(d.intakeRawM3, 1)} m³</strong> · Pre-MMF:{' '}
                       <strong>{fmtNum(d.preMmfM3, 1)} m³</strong> · Dist:{' '}
                       <strong>{fmtNum(d.distributionM3, 1)} m³</strong> · Free:{' '}
@@ -467,8 +677,9 @@ export default function ActivitiesPaviaPlantTab({
                     </div>
                     {canManageCosts && (
                       <div className="text-xs font-bold tabular-nums">
-                        Prod (Chem+Power): {formatPhp(d.productionCostPhp)} · New Bags:{' '}
-                        {formatPhp(d.newBagFilterCostPhp)} · ₱/m³ (Dist): {formatPhp(d.costPerDistM3)}
+                        Prod (Chem+Power+Diesel): {formatPhp(d.productionCostPhp)} · Diesel:{' '}
+                        {formatPhp(d.gensetDieselCostPhp)} · New Bags: {formatPhp(d.newBagFilterCostPhp)} · ₱/m³ (Dist):{' '}
+                        {formatPhp(d.costPerDistM3)}
                       </div>
                     )}
                     <div className="row-wrap" style={{ gap: 6 }}>
@@ -505,6 +716,7 @@ export default function ActivitiesPaviaPlantTab({
                   <tr>
                     <th>Date</th>
                     <th style={{ textAlign: 'right' }}>Power (kWh)</th>
+                    <th style={{ textAlign: 'right' }}>Diesel (L)</th>
                     <th style={{ textAlign: 'right' }}>Intake (m³)</th>
                     <th style={{ textAlign: 'right' }}>Pre-MMF (m³)</th>
                     <th style={{ textAlign: 'right' }}>Dist (m³)</th>
@@ -517,6 +729,7 @@ export default function ActivitiesPaviaPlantTab({
                       <>
                         <th style={{ textAlign: 'right' }}>Chem ₱</th>
                         <th style={{ textAlign: 'right' }}>Power ₱</th>
+                        <th style={{ textAlign: 'right' }}>Diesel ₱</th>
                         <th style={{ textAlign: 'right' }}>Prod ₱</th>
                         <th style={{ textAlign: 'right' }}>New Bags ₱</th>
                         <th style={{ textAlign: 'right' }}>₱/m³ (Dist / Total)</th>
@@ -530,6 +743,7 @@ export default function ActivitiesPaviaPlantTab({
                     const canEditRow =
                       Boolean(d.reading) &&
                       (canManageCosts || (canLogReadings && !d.reading?.verified_by));
+                    const photoCount = d.reading?.meter_photo_urls?.length ?? 0;
                     return (
                       <tr key={d.date}>
                         <td className="tabular-nums" style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>
@@ -537,6 +751,7 @@ export default function ActivitiesPaviaPlantTab({
                           {!d.reading && <div className="text-secondary-xs">Baseline/No reading</div>}
                         </td>
                         <td className="tabular-nums" style={{ textAlign: 'right' }}>{fmtNum(d.powerKwh, 1)}</td>
+                        <td className="tabular-nums" style={{ textAlign: 'right' }}>{fmtNum(d.gensetDieselL, 1)}</td>
                         <td className="tabular-nums" style={{ textAlign: 'right' }}>{fmtNum(d.intakeRawM3, 1)}</td>
                         <td className="tabular-nums" style={{ textAlign: 'right' }}>{fmtNum(d.preMmfM3, 1)}</td>
                         <td className="tabular-nums" style={{ textAlign: 'right' }}>{fmtNum(d.distributionM3, 1)}</td>
@@ -557,6 +772,7 @@ export default function ActivitiesPaviaPlantTab({
                           <>
                             <td className="tabular-nums" style={{ textAlign: 'right' }}>{formatPhp(d.totalChemCostPhp)}</td>
                             <td className="tabular-nums" style={{ textAlign: 'right' }}>{formatPhp(d.powerCostPhp)}</td>
+                            <td className="tabular-nums" style={{ textAlign: 'right' }}>{formatPhp(d.gensetDieselCostPhp)}</td>
                             <td className="tabular-nums" style={{ textAlign: 'right', fontWeight: 700 }}>
                               {formatPhp(d.productionCostPhp)}
                             </td>
@@ -568,6 +784,11 @@ export default function ActivitiesPaviaPlantTab({
                         )}
                         <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                           <div className="row-wrap" style={{ justifyContent: 'flex-end', gap: 6 }}>
+                            {photoCount > 0 && (
+                              <Badge tone="info" size="sm">
+                                📷 {photoCount}
+                              </Badge>
+                            )}
                             {d.reading ? (
                               <Badge tone={d.reading.verified_by ? 'ok' : 'info'} size="sm">
                                 {d.reading.verified_by ? 'Verified' : 'Logged'}
@@ -618,18 +839,89 @@ export default function ActivitiesPaviaPlantTab({
         today={today}
         initialDate={readingModalDate}
         existingReadings={allExistingReadings}
+        plantConfig={plantConfig}
         onClose={() => setReadingModalOpen(false)}
         onSaved={handleReadingSaved}
       />
 
       {canManageCosts && (
-        <PaviaCostRatesModal
-          open={ratesModalOpen}
+        <>
+          <PaviaPlantConfigModal
+            open={configModalOpen}
+            orgId={orgId}
+            config={plantConfig}
+            onClose={() => setConfigModalOpen(false)}
+            onSaved={(nextCfg) => {
+              setPlantConfig(nextCfg);
+              setBannerMsg('✓ Updated Pavia Plant technical configuration.');
+            }}
+          />
+          <PaviaCostRatesModal
+            open={ratesModalOpen}
+            orgId={orgId}
+            today={today}
+            rates={rateHistory}
+            onClose={() => setRatesModalOpen(false)}
+            onRatesUpdated={setRateHistory}
+          />
+        </>
+      )}
+
+      {quickLoggerType && (
+        <ActivityLoggerModal
+          open={Boolean(quickLoggerType)}
+          role={role}
+          sampleOnly={!(canLogActivity ?? canLogReadings)}
+          canLogSample={Boolean(canLogSampleActivity)}
           orgId={orgId}
-          today={today}
-          rates={rateHistory}
-          onClose={() => setRatesModalOpen(false)}
-          onRatesUpdated={setRateHistory}
+          userId={userId}
+          operatorId={operatorId}
+          date={today}
+          operators={operators}
+          areas={areas}
+          shifts={shifts}
+          assignments={assignments}
+          initialActivityType={quickLoggerType}
+          initialSiteOrWell="Pavia Plant"
+          pmLocations={localPmLocations}
+          canManagePmLocations={canManagePmLocations}
+          onPmLocationAdded={(row) => {
+            setLocalPmLocations((prev) => (prev.some((x) => x.id === row.id) ? prev : [...prev, row]));
+            onPmLocationAdded?.(row);
+          }}
+          onQueuedOffline={async (
+            payload: Record<string, unknown>,
+            opts?: { editingId?: string | null; expectedUpdatedAt?: string | null },
+          ) => {
+            await enqueueOfflineActivity(payload, userId, opts);
+          }}
+          onClose={() => setQuickLoggerType(null)}
+          onSaved={(savedAct, opts) => {
+            setQuickLoggerType(null);
+            if (!opts?.offline && savedAct) {
+              if (savedAct.activity_date >= fromDate && savedAct.activity_date <= toDate && !savedAct.is_sample) {
+                setActivities((prev) => {
+                  const nextRow: PaviaPlantActivityRow = {
+                    id: savedAct.id,
+                    activity_date: savedAct.activity_date,
+                    activity_type: savedAct.activity_type,
+                    status: savedAct.status,
+                    site_or_well: savedAct.site_or_well,
+                    started_at: savedAct.started_at,
+                    completed_at: savedAct.completed_at,
+                    details: savedAct.details,
+                    is_sample: savedAct.is_sample,
+                  };
+                  return prev.some((x) => x.id === savedAct.id)
+                    ? prev.map((x) => (x.id === savedAct.id ? nextRow : x))
+                    : [...prev, nextRow];
+                });
+              }
+              setBannerMsg('✓ Logged Pavia Plant activity.');
+            } else {
+              setBannerMsg('✓ Offline — queued Pavia Plant activity.');
+            }
+          }}
         />
       )}
 

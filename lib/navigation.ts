@@ -103,7 +103,7 @@ export function getDrawerSections(ctx: NavRoleContext): DrawerSection[] {
         items: [
           { id: 'field-tasks', href: '/field', matchPath: '/field', label: "Today's Tasks & Shift" },
           { id: 'field-logs', href: '/activities?tab=monitor', matchPath: '/activities', matchTab: 'monitor', label: 'My Activity Logs' },
-          { id: 'field-pavia', href: '/activities?tab=pavia-plant', matchPath: '/activities', matchTab: 'pavia-plant', label: 'Pavia Plant Ops' },
+          { id: 'field-pavia', href: '/pavia-plant', matchPath: '/pavia-plant', label: 'Pavia Plant Ops' },
           { id: 'field-jo', href: '/activities?tab=job-orders', matchPath: '/activities', matchTab: 'job-orders', label: 'Job Orders' },
           { id: 'field-ho', href: '/activities?tab=handovers', matchPath: '/activities', matchTab: 'handovers', label: 'Shift Handover' },
           { id: 'field-report', href: '/reports?tab=my', matchPath: '/reports', matchTab: 'my', label: 'My Accomplishment Report' },
@@ -180,7 +180,7 @@ export function getDrawerSections(ctx: NavRoleContext): DrawerSection[] {
           : []),
         ...(ctx.canVerifyActivity
           ? [
-              { id: 'ops-pavia', href: '/activities?tab=pavia-plant', matchPath: '/activities', matchTab: 'pavia-plant', label: 'Pavia Plant Ops' },
+              { id: 'ops-pavia', href: '/pavia-plant', matchPath: '/pavia-plant', label: 'Pavia Plant Ops' },
               { id: 'ops-kpi', href: '/activities?tab=kpis', matchPath: '/activities', matchTab: 'kpis', label: 'Employee KPIs & Fuel' },
               { id: 'ops-water', href: '/activities?tab=water-loss', matchPath: '/activities', matchTab: 'water-loss', label: 'Water Loss Tabulation' },
             ]

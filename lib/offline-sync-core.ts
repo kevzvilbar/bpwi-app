@@ -101,9 +101,18 @@ export function describeQueuedReport(payload: Row, editingId: string | null): { 
   };
 }
 
-export type OfflineMutationKind = 'pm_task_status' | 'shift_handover' | 'job_order_status';
+export type OfflineMutationKind = 'pm_task_status' | 'shift_handover' | 'job_order_status' | 'pavia_daily_reading';
 
 export function describeQueuedMutation(kind: OfflineMutationKind, payload: Row): { title: string; subtitle: string } {
+  if (kind === 'pavia_daily_reading') {
+    const rDate = typeof payload.reading_date === 'string' ? payload.reading_date : 'Daily';
+    const power = payload.power_meter_kwh != null ? `${String(payload.power_meter_kwh)} kWh` : '';
+    const dist = payload.distribution_m3 != null ? `${String(payload.distribution_m3)} m³ Dist` : '';
+    return {
+      title: `Pavia Plant Meters (${rDate})`,
+      subtitle: [power, dist].filter(Boolean).join(' · ') || 'Queued Pavia Plant meter reading',
+    };
+  }
   if (kind === 'pm_task_status') {
     const status = typeof payload.status === 'string' ? payload.status : 'updated';
     const action = status === 'done' ? 'Mark Done' : status === 'planned' ? 'Reopen' : status;
@@ -516,6 +525,52 @@ export async function syncQueuedJobOrderStatus(
     expectedUpdatedAt,
     'Job order update failed',
   );
+}
+
+/**
+ * Syncs a queued Pavia Plant daily meter reading idempotently (`upsert` on org + reading_date),
+ * uploading any queued meter proof photos first.
+ */
+export async function syncQueuedPaviaDailyReading(
+  sb: SupabaseClient,
+  queueId: string,
+  payload: Row,
+  upload?: PhotoUploader,
+): Promise<Row> {
+  const body: Row = { ...payload };
+  const orgId = typeof body.organization_id === 'string' ? body.organization_id : '';
+  if (upload && Array.isArray(body.meter_photo_urls) && body.meter_photo_urls.length > 0 && orgId) {
+    const urls: string[] = [];
+    const paths: string[] = Array.isArray(body.meter_photo_storage_paths)
+      ? body.meter_photo_storage_paths.filter((p): p is string => typeof p === 'string')
+      : [];
+    let idx = 0;
+    for (const raw of body.meter_photo_urls) {
+      idx += 1;
+      if (typeof raw !== 'string') continue;
+      if (raw.startsWith('data:image/') || raw.startsWith(OFFLINE_BLOB_PREFIX)) {
+        const up = await upload(sb, orgId, raw, {
+          fileStem: `pavia-meter-${queueId}-${idx}`,
+          requireStorage: true,
+        });
+        urls.push(up.url);
+        if (up.storagePath && !paths.includes(up.storagePath)) paths.push(up.storagePath);
+      } else {
+        urls.push(raw);
+      }
+    }
+    body.meter_photo_urls = urls;
+    body.meter_photo_storage_paths = paths;
+  }
+
+  const res = await sb
+    .from('pavia_plant_daily_readings')
+    .upsert(body, { onConflict: 'organization_id,reading_date' })
+    .select('*')
+    .single();
+  if (res.error) throw new Error(res.error.message);
+  if (!res.data) throw new Error('Pavia Plant daily reading was not saved');
+  return res.data as Row;
 }
 
 /** True when a sync error indicates an optimistic-concurrency version or status conflict. */

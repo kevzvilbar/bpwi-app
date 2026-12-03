@@ -1,13 +1,17 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  buildPaviaAssetHealth,
   buildPaviaPlantCsv,
   buildPaviaPlantSummary,
+  buildPaviaStockRunway,
   computeMeterDelta,
+  evaluatePaviaPlantAlerts,
   resolveEffectiveRates,
   type PaviaCostRateRow,
   type PaviaDailyReadingRow,
   type PaviaPlantActivityRow,
+  type PaviaPlantConfigRow,
 } from '../pavia-plant-ops.ts';
 
 describe('pavia-plant-ops engine', () => {
@@ -215,7 +219,199 @@ describe('pavia-plant-ops engine', () => {
     const opCsv = buildPaviaPlantCsv(summary, { includeCosts: false });
     assert.doesNotMatch(opCsv, /Production Cost|PHP|Unit Cost/i);
     const mgrCsv = buildPaviaPlantCsv(summary, { includeCosts: true });
-    assert.match(mgrCsv, /Production Cost Chem\+Power \(PHP\)/);
+    assert.match(mgrCsv, /Production Cost Chem\+Energy \(PHP\)/);
     assert.match(mgrCsv, /3850\.00/);
+  });
+
+  it('uses pavia_plant_config multiplier when rateHistory is omitted, wires water quality + genset diesel + dieselCostPerL, stock runway, alerts, and PFD asset health', () => {
+    const prior: PaviaDailyReadingRow = {
+      id: 'r0',
+      reading_date: '2026-11-30',
+      reading_time: '08:00',
+      power_meter_kwh: 500,
+      intake_raw_m3: 2000,
+      pre_mmf_m3: 1900,
+      post_bf_product_m3: 1800,
+      distribution_m3: 1600,
+      free_water_m3: 100,
+    };
+
+    const readings: PaviaDailyReadingRow[] = [
+      {
+        id: 'r1',
+        reading_date: '2026-12-01',
+        reading_time: '08:00',
+        power_meter_kwh: 515, // raw delta = 15 * 20 multiplier = 300 kWh
+        intake_raw_m3: 2500, // +500
+        pre_mmf_m3: 2300, // +400 (100 clarifier loss = 20% > 15% threshold!)
+        post_bf_product_m3: 2150, // +350
+        distribution_m3: 1850, // +250
+        free_water_m3: 110, // +10 (total delivered = 260 => 52% recovery < 75%)
+        active_pumps: { preMmfBooster: 'main', distBooster: 'spare' },
+        product_tank_levels: { tank1Pct: 80, tank2Pct: 75, tank3Pct: 60, tank4Pct: 50 },
+        clarifier_desludging: { clarifier1Runs: 2, clarifier2Runs: 1 },
+      },
+    ];
+
+    const activities: PaviaPlantActivityRow[] = [
+      {
+        id: 'a-pac',
+        activity_date: '2026-12-01',
+        activity_type: 'chemical_dosing',
+        site_or_well: 'Pavia Plant',
+        details: { pacKg: 50, polymerKg: 2 },
+        is_sample: false,
+      },
+      {
+        id: 'a-bw1',
+        activity_date: '2026-12-01',
+        activity_type: 'backwash',
+        site_or_well: 'Pavia Plant',
+        details: {
+          filterUnit: 'MMF 1',
+          backwashVolumeMode: 'meter',
+          backwashMeterBefore: 100,
+          backwashMeterAfter: 120,
+          backwashPressureInPsi: 22,
+          backwashPressureOutPsi: 15,
+          productTurbidityEndNtu: 0.7,
+          waterClarity: 'Clear',
+        },
+        is_sample: false,
+      },
+      {
+        id: 'a-bf1',
+        activity_date: '2026-12-01',
+        activity_type: 'bag_filter_replacement',
+        site_or_well: 'Pavia Plant',
+        details: { micronRating: '5', newCount: 2, washedCount: 3, housings: ['BF7', 'BF8'] },
+        is_sample: false,
+      },
+      {
+        id: 'a-wq-raw',
+        activity_date: '2026-12-01',
+        activity_type: 'water_sampling',
+        site_or_well: 'Pavia Plant',
+        details: { samplePoint: 'Raw Intake', turbidityNtu: 18, phLevel: 7.4 },
+        is_sample: false,
+      },
+      {
+        id: 'a-wq-prod',
+        activity_date: '2026-12-01',
+        activity_type: 'water_sampling',
+        site_or_well: 'Pavia Plant',
+        details: { samplePoint: 'Product Outlet', turbidityNtu: 1.4, phLevel: 7.1, chlorineResidual: 0.6 },
+        is_sample: false,
+      },
+      {
+        id: 'a-diesel',
+        activity_date: '2026-12-01',
+        activity_type: 'genset_fuel_refill',
+        site_or_well: 'Pavia Plant',
+        details: { fuelType: 'Diesel', litersAdded: 40 },
+        is_sample: false,
+      },
+    ];
+
+    const plantConfig: PaviaPlantConfigRow = {
+      power_meter_multiplier: 20,
+      target_reading_time: '08:00:00',
+      min_recovery_pct: 75,
+      max_specific_energy_kwh_m3: 1.0,
+      max_product_turbidity_ntu: 1.0,
+      max_clarifier_loss_pct: 15,
+      max_pac_dose_mg_l: 60,
+    };
+
+    const opSummary = buildPaviaPlantSummary({
+      fromDate: '2026-12-01',
+      toDate: '2026-12-02',
+      today: '2026-12-02',
+      readings,
+      priorReading: prior,
+      activities,
+      rateHistory: [],
+      plantConfig,
+    });
+    assert.equal(opSummary.days[0].powerKwh, 300); // 15 * 20
+    assert.equal(opSummary.days[0].rawTurbidityNtu, 18);
+    assert.equal(opSummary.days[0].productTurbidityNtu, 1.4);
+    assert.equal(opSummary.days[0].gensetDieselL, 40);
+
+    const mgrSummary = buildPaviaPlantSummary({
+      fromDate: '2026-12-01',
+      toDate: '2026-12-02',
+      today: '2026-12-02',
+      readings,
+      priorReading: prior,
+      activities,
+      rateHistory: [
+        {
+          id: 'rt-cfg',
+          effective_date: '2026-12-01',
+          power_rate_per_kwh: 10,
+          power_meter_multiplier: 1,
+          pac_cost_per_kg: 40,
+          polymer_cost_per_kg: 200,
+          chlorine_gran_cost_per_kg: 0,
+          chlorine_liq_cost_per_l: 0,
+          bag_filter_5um_cost_per_pc: 300,
+          diesel_cost_per_l: 60,
+        },
+      ],
+      plantConfig,
+    });
+    assert.equal(mgrSummary.days[0].powerCostPhp, 3000);
+    assert.equal(mgrSummary.days[0].gensetDieselCostPhp, 2400);
+    assert.equal(mgrSummary.days[0].productionCostPhp, 7800);
+
+    const stockRunway = buildPaviaStockRunway({
+      summary: opSummary,
+      items: [
+        { id: 'i-pac', code: 'PAC', unit: 'kg', low_stock_threshold: 100 },
+        { id: 'i-poly', code: 'POLYMER_CATIONIC', unit: 'kg', low_stock_threshold: 10 },
+        { id: 'i-cl', code: 'CHLORINE_GRAN', unit: 'kg', low_stock_threshold: 25 },
+        { id: 'i-bf', code: 'BAG_FILTER_5UM', unit: 'pcs', low_stock_threshold: 10 },
+      ],
+      balances: [
+        { site_name: 'Pavia Plant', item_id: 'i-pac', balance: 75 },
+        { site_name: 'Pavia Plant', item_id: 'i-bf', balance: 0 },
+        { site_name: 'Well 4', item_id: 'i-pac', balance: 999 },
+      ],
+    });
+    assert.equal(stockRunway.find((r) => r.code === 'PAC')?.status, 'critical');
+    assert.equal(stockRunway.find((r) => r.code === 'PAC')?.daysRemaining, 1.5);
+    assert.equal(stockRunway.find((r) => r.code === 'BAG_FILTER_5UM')?.status, 'out');
+
+    const alerts = evaluatePaviaPlantAlerts({
+      summary: opSummary,
+      config: plantConfig,
+      stockRunway,
+      nowManilaHHMM: '09:30',
+      today: '2026-12-02',
+    });
+    const alertIds = alerts.map((a) => a.id);
+    assert.ok(alertIds.includes('reading-due'));
+    assert.ok(alertIds.includes('low-recovery'));
+    assert.ok(alertIds.includes('clarifier-loss'));
+    assert.ok(alertIds.includes('high-specific-energy'));
+    assert.ok(alertIds.includes('high-turbidity'));
+    assert.ok(alertIds.includes('stock-PAC'));
+    assert.ok(alertIds.includes('stock-BAG_FILTER_5UM'));
+    assert.equal(alerts.some((a) => `${a.title} ${a.detail}`.includes('₱')), false);
+
+    const health = buildPaviaAssetHealth({
+      readings,
+      activities,
+      today: '2026-12-02',
+    });
+    assert.equal(health.mmfUnits.find((m) => m.unitName === 'MMF 1')?.runs, 1);
+    assert.equal(health.mmfUnits.find((m) => m.unitName === 'MMF 1')?.latestDeltaPsi, 7);
+    assert.equal(health.bfHousings.find((b) => b.housing === 'BF7')?.lastMode, 'mixed');
+    assert.equal(health.clarifier1Runs, 2);
+    assert.equal(health.clarifier2Runs, 1);
+    assert.equal(health.preMmfPumpCounts.latest, 'main');
+    assert.equal(health.distPumpCounts.latest, 'spare');
+    assert.equal(health.latestTankLevels?.tank1Pct, 80);
   });
 });

@@ -32,6 +32,7 @@ export default function PaviaCostRatesModal({
   const [chlorineGranCost, setChlorineGranCost] = useState('');
   const [chlorineLiqCost, setChlorineLiqCost] = useState('');
   const [bagFilterCost, setBagFilterCost] = useState('');
+  const [dieselCost, setDieselCost] = useState('');
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -48,6 +49,7 @@ export default function PaviaCostRatesModal({
     setChlorineGranCost(latest?.chlorine_gran_cost_per_kg != null ? String(latest.chlorine_gran_cost_per_kg) : '');
     setChlorineLiqCost(latest?.chlorine_liq_cost_per_l != null ? String(latest.chlorine_liq_cost_per_l) : '');
     setBagFilterCost(latest?.bag_filter_5um_cost_per_pc != null ? String(latest.bag_filter_5um_cost_per_pc) : '');
+    setDieselCost(latest?.diesel_cost_per_l != null ? String(latest.diesel_cost_per_l) : '');
     setNotes('');
     setErr('');
   }, [open, today, rates]);
@@ -64,6 +66,7 @@ export default function PaviaCostRatesModal({
     setChlorineGranCost(r.chlorine_gran_cost_per_kg != null ? String(r.chlorine_gran_cost_per_kg) : '');
     setChlorineLiqCost(r.chlorine_liq_cost_per_l != null ? String(r.chlorine_liq_cost_per_l) : '');
     setBagFilterCost(r.bag_filter_5um_cost_per_pc != null ? String(r.bag_filter_5um_cost_per_pc) : '');
+    setDieselCost(r.diesel_cost_per_l != null ? String(r.diesel_cost_per_l) : '');
     setNotes(r.notes ?? '');
     setErr('');
   }
@@ -98,7 +101,8 @@ export default function PaviaCostRatesModal({
     const clGranN = optCost(chlorineGranCost);
     const clLiqN = optCost(chlorineLiqCost);
     const bfN = optCost(bagFilterCost);
-    if ([pacN, polyN, clGranN, clLiqN, bfN].some((v) => v !== null && Number.isNaN(v))) {
+    const dieselN = optCost(dieselCost);
+    if ([pacN, polyN, clGranN, clLiqN, bfN, dieselN].some((v) => v !== null && Number.isNaN(v))) {
       setErr('Optional unit cost overrides must be 0 or greater (or left blank to use Inventory unit costs).');
       return;
     }
@@ -115,6 +119,7 @@ export default function PaviaCostRatesModal({
         chlorine_gran_cost_per_kg: clGranN,
         chlorine_liq_cost_per_l: clLiqN,
         bag_filter_5um_cost_per_pc: bfN,
+        diesel_cost_per_l: dieselN,
         notes: notes.trim() || null,
       };
 
@@ -279,6 +284,18 @@ export default function PaviaCostRatesModal({
               onChange={(e) => setBagFilterCost(e.target.value)}
             />
           </FormField>
+          <FormField label="Genset Diesel Override (₱ / L)">
+            <input
+              type="number"
+              step="0.01"
+              min="0"
+              className="input"
+              aria-label="Genset Diesel Override (PHP/L)"
+              placeholder="Use Inventory DIESEL cost"
+              value={dieselCost}
+              onChange={(e) => setDieselCost(e.target.value)}
+            />
+          </FormField>
         </div>
 
         <FormField label="Tariff Note (optional)">
@@ -317,6 +334,7 @@ export default function PaviaCostRatesModal({
                           r.polymer_cost_per_kg != null ? `Poly ${formatPhp(Number(r.polymer_cost_per_kg))}` : null,
                           r.chlorine_gran_cost_per_kg != null ? `Cl₂ ${formatPhp(Number(r.chlorine_gran_cost_per_kg))}` : null,
                           r.bag_filter_5um_cost_per_pc != null ? `5µm ${formatPhp(Number(r.bag_filter_5um_cost_per_pc))}` : null,
+                          r.diesel_cost_per_l != null ? `Diesel ${formatPhp(Number(r.diesel_cost_per_l))}` : null,
                         ]
                           .filter(Boolean)
                           .join(' · ') || 'Uses Inventory costs'}

@@ -1,11 +1,22 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { formatPhp, type PaviaDayMetrics, type PaviaPlantSummary } from '@/lib/pavia-plant-ops';
+import {
+  formatPhp,
+  type PaviaAssetHealth,
+  type PaviaDayMetrics,
+  type PaviaPlantAlert,
+  type PaviaPlantSummary,
+  type PaviaStockRunwayItem,
+} from '@/lib/pavia-plant-ops';
+import PaviaAssetHealthBoard from '@/components/pavia-plant/PaviaAssetHealthBoard';
 import { AlertBanner, Badge, ChipButton, StatCard } from '@/components/ui';
 
 interface PaviaPlantDashboardProps {
   summary: PaviaPlantSummary;
+  alerts?: readonly PaviaPlantAlert[];
+  stockRunway?: readonly PaviaStockRunwayItem[];
+  assetHealth?: PaviaAssetHealth | null;
   today: string;
   canLogReadings: boolean;
   canManageCosts: boolean;
@@ -60,6 +71,9 @@ function LegendDot({ color, label }: { color: string; label: string }) {
  */
 export default function PaviaPlantDashboard({
   summary,
+  alerts = [],
+  stockRunway = [],
+  assetHealth = null,
   today,
   canLogReadings,
   canManageCosts,
@@ -75,7 +89,10 @@ export default function PaviaPlantDashboard({
       d.chlorineLiqL > 0 ||
       d.backwashM3 > 0 ||
       d.newBagFilters > 0 ||
-      d.washedBagFilters > 0,
+      d.washedBagFilters > 0 ||
+      d.gensetDieselL > 0 ||
+      d.rawTurbidityNtu !== null ||
+      d.productTurbidityNtu !== null,
   );
 
   const visibleWaterDays: PaviaDayMetrics[] = chartDays.filter(
@@ -94,11 +111,19 @@ export default function PaviaPlantDashboard({
   const maxPowerKwh = Math.max(1, ...visiblePowerDays.map((d) => d.powerKwh ?? 0));
 
   const visibleCostDays: PaviaDayMetrics[] = canManageCosts
-    ? chartDays.filter((d) => (d.productionCostPhp ?? 0) > 0 || d.totalChemCostPhp > 0 || d.newBagFilterCostPhp > 0)
+    ? chartDays.filter(
+        (d) =>
+          (d.productionCostPhp ?? 0) > 0 ||
+          d.totalChemCostPhp > 0 ||
+          d.gensetDieselCostPhp > 0 ||
+          d.newBagFilterCostPhp > 0,
+      )
     : [];
   const maxCostPhp = Math.max(
     1,
-    ...visibleCostDays.map((d) => (d.productionCostPhp ?? d.totalChemCostPhp) + d.newBagFilterCostPhp),
+    ...visibleCostDays.map(
+      (d) => (d.productionCostPhp ?? d.totalChemCostPhp + d.gensetDieselCostPhp) + d.newBagFilterCostPhp,
+    ),
   );
 
   const svgWidth = Math.max(360, chartDays.length * 26 + 44);
@@ -107,6 +132,17 @@ export default function PaviaPlantDashboard({
 
   return (
     <div className="stack-md">
+      {/* Operational Anomaly Alerts (non-cost, visible to all roles) */}
+      {alerts.length > 0 && (
+        <div className="stack-xs">
+          {alerts.map((al) => (
+            <AlertBanner key={al.id} tone={al.tone}>
+              <strong>{al.title}:</strong> {al.detail}
+            </AlertBanner>
+          ))}
+        </div>
+      )}
+
       {/* Daily Meter Reading Compliance Strip */}
       <div className="card card-pad-sm stack-xs">
         <div className="row-between-wrap">
@@ -185,13 +221,34 @@ export default function PaviaPlantDashboard({
           subtitleTone={totals.recoveryPct !== null && totals.recoveryPct < 75 ? 'warn' : 'ok'}
         />
         <StatCard
-          label="Power & Specific Energy"
+          label="Grid Power & Outage Genset"
           value={`${fmtNum(totals.powerKwh, 1)} kWh`}
           subtitle={
-            totals.specificEnergyDistKwhPerM3 !== null
-              ? `${totals.specificEnergyDistKwhPerM3.toFixed(2)} kWh/m³ Dist · ${totals.specificEnergyDeliveredKwhPerM3?.toFixed(2) ?? '—'} Total`
-              : `${totals.daysWithPowerDelta} day(s) metered`
+            <>
+              {totals.specificEnergyDistKwhPerM3 !== null
+                ? `${totals.specificEnergyDistKwhPerM3.toFixed(2)} kWh/m³ Dist`
+                : `${totals.daysWithPowerDelta} day(s) metered`}
+              {totals.gensetDieselL > 0 || totals.gensetRunHours > 0
+                ? ` · Genset: ${fmtNum(totals.gensetDieselL, 1)} L (${fmtNum(totals.gensetRunHours, 1)} hrs)`
+                : ''}
+            </>
           }
+        />
+        <StatCard
+          label="Water Quality (Avg / Max)"
+          value={
+            totals.avgProductTurbidityNtu !== null
+              ? `${totals.avgProductTurbidityNtu.toFixed(2)} NTU Prod`
+              : 'No samples'
+          }
+          subtitle={
+            <>
+              Raw: {totals.avgRawTurbidityNtu !== null ? `${totals.avgRawTurbidityNtu.toFixed(2)} NTU` : '—'} · Cl₂:{' '}
+              {totals.avgChlorineResidualMgL !== null ? `${totals.avgChlorineResidualMgL.toFixed(2)} mg/L` : '—'} · pH:{' '}
+              {totals.avgPhLevel !== null ? totals.avgPhLevel.toFixed(2) : '—'}
+            </>
+          }
+          subtitleTone={totals.maxProductTurbidityNtu !== null && totals.maxProductTurbidityNtu > 1 ? 'danger' : 'default'}
         />
         <StatCard
           label="Chemicals & Backwash"
@@ -218,7 +275,7 @@ export default function PaviaPlantDashboard({
             <div>
               <strong style={{ fontSize: 14 }}>Production Cost Summary (Heads &amp; Admin Only)</strong>
               <div className="text-secondary-xs">
-                Production Cost = Chemicals (PAC + Polymer + Chlorine) + Power. New 5 µm Bag Filters shown separately; Washed/Recycled = ₱0.
+                Production Cost = Chemicals + Grid Power + Genset Diesel. New 5 µm Bag Filters shown separately; Washed/Recycled = ₱0.
               </div>
             </div>
             <Badge tone="info" size="sm">Confidential · Heads &amp; Admin</Badge>
@@ -231,9 +288,9 @@ export default function PaviaPlantDashboard({
             }}
           >
             <StatCard
-              label="Production Cost (Chem + Power)"
+              label="Production Cost (Chem + Energy)"
               value={formatPhp(totals.productionCostPhp)}
-              subtitle={`Chem: ${formatPhp(totals.totalChemCostPhp)} · Power: ${formatPhp(totals.powerCostPhp)}`}
+              subtitle={`Chem: ${formatPhp(totals.totalChemCostPhp)} · Grid: ${formatPhp(totals.powerCostPhp)}${totals.gensetDieselCostPhp > 0 ? ` · Diesel: ${formatPhp(totals.gensetDieselCostPhp)}` : ''}`}
             />
             <StatCard
               label="Unit Cost (Distribution m³)"
@@ -326,6 +383,11 @@ export default function PaviaPlantDashboard({
         </div>
       </div>
 
+      {/* Stock Runway & Live PFD Equipment Train Health */}
+      {assetHealth && (
+        <PaviaAssetHealthBoard stockRunway={stockRunway} assetHealth={assetHealth} />
+      )}
+
       {/* SVG Charts */}
       {chartDays.length === 0 ? (
         <AlertBanner tone="info">
@@ -381,7 +443,7 @@ export default function PaviaPlantDashboard({
 
           <ChartCard
             title="Daily Power Consumption (kWh)"
-            subtitle="Includes configured Power Meter Multiplier"
+            subtitle="Includes shared Power Meter Multiplier"
             legend={<LegendDot color="#7c3aed" label="kWh" />}
           >
             <div className="scroll-x">
@@ -421,10 +483,11 @@ export default function PaviaPlantDashboard({
           {canManageCosts && (
             <ChartCard
               title="Daily Cost Breakdown (₱)"
-              subtitle="Power + Chemicals + New 5 µm Bag Filters (Washed = ₱0)"
+              subtitle="Grid Power + Genset Diesel + Chemicals + New 5 µm Bag Filters (Washed = ₱0)"
               legend={
                 <>
                   <LegendDot color="#7c3aed" label="Power ₱" />
+                  <LegendDot color="#ea580c" label="Diesel ₱" />
                   <LegendDot color="#0284c7" label="Chem ₱" />
                   <LegendDot color="#0f766e" label="New Bags ₱" />
                 </>
@@ -441,18 +504,21 @@ export default function PaviaPlantDashboard({
                   {chartDays.map((d, idx) => {
                     const x = 16 + idx * 26;
                     const pCost = d.powerCostPhp ?? 0;
+                    const dCost = d.gensetDieselCostPhp;
                     const cCost = d.totalChemCostPhp;
                     const bCost = d.newBagFilterCostPhp;
                     const hP = (pCost / maxCostPhp) * plotH;
+                    const hD = (dCost / maxCostPhp) * plotH;
                     const hC = (cCost / maxCostPhp) * plotH;
                     const hB = (bCost / maxCostPhp) * plotH;
                     const yBase = 12 + plotH;
                     return (
                       <g key={`c-${d.date}`}>
-                        <title>{`${d.date}: Power ${formatPhp(pCost)}, Chem ${formatPhp(cCost)}, New Bags ${formatPhp(bCost)}`}</title>
+                        <title>{`${d.date}: Power ${formatPhp(pCost)}, Diesel ${formatPhp(dCost)}, Chem ${formatPhp(cCost)}, New Bags ${formatPhp(bCost)}`}</title>
                         <rect x={x + 3} y={yBase - hP} width={14} height={hP} fill="#7c3aed" />
-                        <rect x={x + 3} y={yBase - hP - hC} width={14} height={hC} fill="#0284c7" />
-                        <rect x={x + 3} y={yBase - hP - hC - hB} width={14} height={hB} fill="#0f766e" />
+                        <rect x={x + 3} y={yBase - hP - hD} width={14} height={hD} fill="#ea580c" />
+                        <rect x={x + 3} y={yBase - hP - hD - hC} width={14} height={hC} fill="#0284c7" />
+                        <rect x={x + 3} y={yBase - hP - hD - hC - hB} width={14} height={hB} fill="#0f766e" />
                         <text x={x + 10} y={svgHeight - 6} textAnchor="middle" fontSize="9" fill="var(--text-secondary)">
                           {d.date.slice(8)}
                         </text>

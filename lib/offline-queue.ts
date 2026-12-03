@@ -11,6 +11,7 @@ import {
   newClientId,
   syncQueuedActivity,
   syncQueuedJobOrderStatus,
+  syncQueuedPaviaDailyReading,
   syncQueuedPmTaskStatus,
   syncQueuedReport,
   syncQueuedShiftHandover,
@@ -524,13 +525,25 @@ async function recordMutationError(item: PendingOfflineMutation, message: string
   }
 }
 
+export function notifyPaviaReadingSynced(row: Record<string, unknown>): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.dispatchEvent(new CustomEvent('bpwi-pavia-reading-synced', { detail: { row } }));
+  } catch {
+    /* ignore */
+  }
+}
+
 export async function retrySingleOfflineMutation(
   sb: SupabaseClient,
   item: PendingOfflineMutation,
   opts?: { forceOverwrite?: boolean },
 ): Promise<{ ok: boolean; error: string | null }> {
   try {
-    if (item.kind === 'pm_task_status') {
+    if (item.kind === 'pavia_daily_reading') {
+      const syncedRow = await syncQueuedPaviaDailyReading(sb, item.queueId, item.payload, uploadQueuedPhoto);
+      notifyPaviaReadingSynced(syncedRow);
+    } else if (item.kind === 'pm_task_status') {
       await syncQueuedPmTaskStatus(
         sb,
         item.targetId,

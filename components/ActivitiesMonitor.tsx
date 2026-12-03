@@ -653,9 +653,19 @@ export default function ActivitiesMonitor(p: {
           orgId={p.orgId}
           orgName={p.orgName}
           userId={p.userId}
+          role={p.role}
           operatorId={p.operatorId}
           canLogReadings={p.canLogActivity || p.isAdmin || p.role === 'manager'}
           canManageCosts={p.isAdmin || p.role === 'manager'}
+          canLogActivity={p.canLogActivity}
+          canLogSampleActivity={p.canLogSampleActivity}
+          operators={p.operators}
+          areas={p.areas}
+          shifts={p.shifts}
+          assignments={dateAssignments}
+          pmLocations={pmLocations}
+          canManagePmLocations={p.canManagePmLocations ?? p.isAdmin}
+          onPmLocationAdded={(row) => setPmLocations((prev) => (prev.some((x) => x.id === row.id) ? prev : [...prev, row]))}
           onTodayReadingSaved={() => setPaviaTodayDone(true)}
         />
       )}

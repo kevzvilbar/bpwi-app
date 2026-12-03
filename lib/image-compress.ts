@@ -87,13 +87,16 @@ export async function uploadActivityPhoto(
   sb: SupabaseClient,
   orgId: string,
   file: File,
-  opts: { sample?: boolean } = {},
+  opts: { sample?: boolean; filePrefix?: string } = {},
 ): Promise<{ url: string; storagePath: string | null; savedBytes: number; blob?: Blob; uploadError?: string }> {
   const compressed = await compressImageFile(file, 1024, 0.72);
   const ext = compressed.mimeType === 'image/webp' ? 'webp' : 'jpg';
   const rand = Math.random().toString(36).slice(2, 8);
   const dateFolder = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila' }).format(new Date());
-  const storagePath = `${orgId}/${dateFolder}/${samplePhotoStem(`${Date.now()}-${rand}`, opts.sample)}.${ext}`;
+  const stem = opts.filePrefix
+    ? `${opts.filePrefix}${Date.now()}-${rand}`
+    : samplePhotoStem(`${Date.now()}-${rand}`, opts.sample);
+  const storagePath = `${orgId}/${dateFolder}/${stem}.${ext}`;
 
   let uploadError = 'Photo upload failed';
   try {

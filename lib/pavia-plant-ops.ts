@@ -1,10 +1,13 @@
 /**
  * Pure domain calculation engine for Pavia Plant Daily Operations, Water Balance,
- * Chemical & Backwash Integration, Bag Filter Tracking, Production Costing, and Compliance.
+ * Chemical & Backwash Integration, Bag Filter Tracking, Water Quality & Alerts,
+ * Genset Diesel Energy Costing, Equipment Train Health, Stock Runway, and Compliance.
  *
  * Cost confidentiality note:
  * - Costs are calculated from `pavia_plant_cost_rates` + `consumable_items.unit_cost` when available.
- * - UI and CSV layers pass `{ includeCosts: canManageCosts }` so operators NEVER receive ₱ cost columns or panels.
+ * - Technical settings (`power_meter_multiplier`, serials, thresholds) live in `pavia_plant_config`
+ *   and apply identically for all roles without exposing ₱ prices to non-manager/non-admin roles.
+ * - UI and CSV layers pass `{ includeCosts: canManageCosts }` so operators NEVER receive ₱ columns.
  *
  * Intentionally free of `@/` path-alias imports so `node --test` executes it directly.
  */
@@ -12,7 +15,11 @@
 import { csvEscape } from './csv.ts';
 import { addIsoDays } from './date.ts';
 import { isPaviaPlantSite, CHEMICAL_DOSING_ACTIVITY_TYPE, roundChemQty } from './chemical-dosing.ts';
-import { BAG_FILTER_ACTIVITY_TYPE, extractBagFilterCounts } from './bag-filter.ts';
+import {
+  BAG_FILTER_ACTIVITY_TYPE,
+  extractBagFilterCounts,
+  PAVIA_BAG_FILTER_HOUSINGS,
+} from './bag-filter.ts';
 import { CHLORINE_REFILL_ACTIVITY_TYPE } from './chlorine-refill.ts';
 import { extractBackwashWaterLoss } from './water-loss-tabulation.ts';
 
@@ -32,6 +39,53 @@ export interface PaviaMeterResetSpec {
 
 export type PaviaMeterResetFlags = Partial<Record<PaviaMeterKey, PaviaMeterResetSpec>>;
 
+export interface PaviaProductTankLevels {
+  tank1Pct?: number | null;
+  tank2Pct?: number | null;
+  tank3Pct?: number | null;
+  tank4Pct?: number | null;
+}
+
+export type PumpDutyMode = 'main' | 'spare' | 'both' | null;
+
+export interface PaviaActivePumps {
+  preMmfBooster?: PumpDutyMode;
+  distBooster?: PumpDutyMode;
+}
+
+export interface PaviaClarifierDesludging {
+  clarifier1Runs?: number | null;
+  clarifier2Runs?: number | null;
+}
+
+export interface PaviaPlantConfigRow {
+  id?: string;
+  organization_id?: string;
+  power_meter_multiplier: number;
+  target_reading_time: string;
+  power_meter_serial?: string | null;
+  intake_meter_serial?: string | null;
+  pre_mmf_meter_serial?: string | null;
+  post_bf_meter_serial?: string | null;
+  distribution_meter_serial?: string | null;
+  free_water_meter_serial?: string | null;
+  min_recovery_pct: number;
+  max_specific_energy_kwh_m3: number;
+  max_product_turbidity_ntu: number;
+  max_clarifier_loss_pct: number;
+  max_pac_dose_mg_l: number;
+}
+
+export const DEFAULT_PAVIA_PLANT_CONFIG: PaviaPlantConfigRow = {
+  power_meter_multiplier: 1,
+  target_reading_time: '08:00:00',
+  min_recovery_pct: 75,
+  max_specific_energy_kwh_m3: 1.0,
+  max_product_turbidity_ntu: 1.0,
+  max_clarifier_loss_pct: 15,
+  max_pac_dose_mg_l: 60,
+};
+
 export interface PaviaDailyReadingRow {
   id: string;
   organization_id?: string;
@@ -44,6 +98,11 @@ export interface PaviaDailyReadingRow {
   distribution_m3: number;
   free_water_m3: number;
   meter_reset_flags?: PaviaMeterResetFlags | null;
+  meter_photo_urls?: string[] | null;
+  meter_photo_storage_paths?: string[] | null;
+  product_tank_levels?: PaviaProductTankLevels | null;
+  active_pumps?: PaviaActivePumps | null;
+  clarifier_desludging?: PaviaClarifierDesludging | null;
   logged_by?: string | null;
   logged_by_operator_id?: string | null;
   verified_by?: string | null;
@@ -64,6 +123,7 @@ export interface PaviaCostRateRow {
   chlorine_gran_cost_per_kg: number | null;
   chlorine_liq_cost_per_l: number | null;
   bag_filter_5um_cost_per_pc: number | null;
+  diesel_cost_per_l?: number | null;
   notes?: string | null;
   updated_by?: string | null;
 }
@@ -77,6 +137,7 @@ export interface PaviaEffectiveRates {
   chlorineGranCostPerKg: number;
   chlorineLiqCostPerL: number;
   bagFilter5umCostPerPc: number;
+  dieselCostPerL: number;
 }
 
 export interface PaviaPlantActivityRow {
@@ -132,6 +193,13 @@ export interface PaviaDayMetrics {
   newBagFilters: number;
   washedBagFilters: number;
   discardedBagFilters: number;
+  // Water quality & Genset (#3 & #4)
+  rawTurbidityNtu: number | null;
+  productTurbidityNtu: number | null;
+  phLevel: number | null;
+  chlorineResidualMgL: number | null;
+  gensetDieselL: number;
+  gensetRunHours: number;
   // Costs (₱) — rendered/exported ONLY when includeCosts = true
   rates: PaviaEffectiveRates;
   pacCostPhp: number;
@@ -139,7 +207,9 @@ export interface PaviaDayMetrics {
   chlorineCostPhp: number;
   totalChemCostPhp: number;
   powerCostPhp: number | null;
-  productionCostPhp: number | null; // Chem + Power
+  gensetDieselCostPhp: number;
+  totalEnergyCostPhp: number | null;
+  productionCostPhp: number | null; // Chem + Grid Power + Genset Diesel
   newBagFilterCostPhp: number; // Separate line; washed = ₱0
   allInCostPhp: number | null;
   costPerDistM3: number | null;
@@ -172,11 +242,20 @@ export interface PaviaPeriodTotals {
   newBagFilters: number;
   washedBagFilters: number;
   discardedBagFilters: number;
+  avgRawTurbidityNtu: number | null;
+  avgProductTurbidityNtu: number | null;
+  maxProductTurbidityNtu: number | null;
+  avgPhLevel: number | null;
+  avgChlorineResidualMgL: number | null;
+  gensetDieselL: number;
+  gensetRunHours: number;
   pacCostPhp: number;
   polymerCostPhp: number;
   chlorineCostPhp: number;
   totalChemCostPhp: number;
   powerCostPhp: number;
+  gensetDieselCostPhp: number;
+  totalEnergyCostPhp: number;
   productionCostPhp: number;
   newBagFilterCostPhp: number;
   allInCostPhp: number;
@@ -198,6 +277,55 @@ export interface PaviaPlantSummary {
   days: PaviaDayMetrics[];
   totals: PaviaPeriodTotals;
   compliance: PaviaPlantCompliance;
+}
+
+export interface PaviaStockRunwayItem {
+  code: string;
+  label: string;
+  unit: string;
+  currentBalance: number;
+  lowThreshold: number;
+  avgDailyBurn: number;
+  daysRemaining: number | null;
+  status: 'out' | 'critical' | 'low' | 'ok';
+}
+
+export interface PaviaPlantAlert {
+  id: string;
+  tone: 'danger' | 'warn' | 'info';
+  title: string;
+  detail: string;
+}
+
+export interface PaviaMmfUnitHealth {
+  unitName: 'MMF 1' | 'MMF 2' | 'MMF 3' | 'MMF 4';
+  runs: number;
+  totalBackwashM3: number;
+  lastBackwashDate: string | null;
+  daysSinceBackwash: number | null;
+  latestDeltaPsi: number | null;
+  latestEndTurbidityNtu: number | null;
+  latestClarity: string | null;
+}
+
+export interface PaviaBfHousingHealth {
+  housing: string;
+  mmfGroup: 'MMF 3' | 'MMF 4' | 'MMF 1' | 'MMF 2';
+  lastChangedDate: string | null;
+  daysSinceChange: number | null;
+  lastMode: 'new' | 'washed' | 'mixed' | 'unlogged';
+  swapCount: number;
+}
+
+export interface PaviaAssetHealth {
+  mmfUnits: PaviaMmfUnitHealth[];
+  bfHousings: PaviaBfHousingHealth[];
+  clarifier1Runs: number;
+  clarifier2Runs: number;
+  latestTankLevels: PaviaProductTankLevels | null;
+  latestTankDate: string | null;
+  preMmfPumpCounts: { main: number; spare: number; both: number; latest: PumpDutyMode };
+  distPumpCounts: { main: number; spare: number; both: number; latest: PumpDutyMode };
 }
 
 function round3(n: number): number {
@@ -224,20 +352,25 @@ function optNonNegNum(v: unknown): number | null {
   return Number.isFinite(n) && n >= 0 ? n : null;
 }
 
+function isoDayDiff(earlier: string, later: string): number | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(earlier) || !/^\d{4}-\d{2}-\d{2}$/.test(later)) return null;
+  const t1 = Date.parse(`${earlier}T00:00:00Z`);
+  const t2 = Date.parse(`${later}T00:00:00Z`);
+  if (!Number.isFinite(t1) || !Number.isFinite(t2)) return null;
+  return Math.round((t2 - t1) / 86_400_000);
+}
+
 export function isMissingPaviaPlantTableError(
   err: { code?: string; message?: string } | null | undefined,
 ): boolean {
   if (!err) return false;
   if (err.code === '42P01' || err.code === 'PGRST205') return true;
   const msg = err.message ?? '';
-  return /(pavia_plant_daily_readings|pavia_plant_cost_rates).*does not exist|could not find the table.*(pavia_plant_daily_readings|pavia_plant_cost_rates)/i.test(
+  return /(pavia_plant_daily_readings|pavia_plant_cost_rates|pavia_plant_config).*does not exist|could not find the table.*(pavia_plant_daily_readings|pavia_plant_cost_rates|pavia_plant_config)/i.test(
     msg,
   );
 }
 
-/**
- * Enumerates YYYY-MM-DD dates from `fromDate` to `toDate` inclusive.
- */
 export function enumerateIsoDates(fromDate: string, toDate: string): string[] {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(fromDate) || !/^\d{4}-\d{2}-\d{2}$/.test(toDate) || fromDate > toDate) {
     return [];
@@ -252,10 +385,6 @@ export function enumerateIsoDates(fromDate: string, toDate: string): string[] {
   return out;
 }
 
-/**
- * Computes daily meter difference between consecutive cumulative readings,
- * supporting explicit meter swaps/rollovers via `resetSpec` without negative spikes.
- */
 export function computeMeterDelta(
   prevReading: number | null | undefined,
   currReading: number | null | undefined,
@@ -287,13 +416,14 @@ export function computeMeterDelta(
 }
 
 /**
- * Picks the effective-dated tariff & chemical rates for `date`, falling back to
- * `consumable_items.unit_cost` by item code when a rate field override is null.
+ * Resolves effective-dated tariff & unit costs for `date`, falling back to `plantConfig.power_meter_multiplier`
+ * whenever no rate override is loaded (e.g. for operators) and to `consumable_items.unit_cost` for materials.
  */
 export function resolveEffectiveRates(
   date: string,
   rateHistory: readonly PaviaCostRateRow[],
   consumableUnitCostsByCode: ReadonlyMap<string, number> = new Map(),
+  plantConfig?: Partial<PaviaPlantConfigRow> | null,
 ): PaviaEffectiveRates {
   const sorted = rateHistory
     .slice()
@@ -311,30 +441,29 @@ export function resolveEffectiveRates(
     return nonNegNum(consumableUnitCostsByCode.get(code) ?? 0);
   };
 
-  const multRaw = Number(matched?.power_meter_multiplier ?? 1);
+  const configMult = Number(plantConfig?.power_meter_multiplier ?? 0);
+  const rateMult = Number(matched?.power_meter_multiplier ?? 0);
+  const effectiveMultiplier =
+    Number.isFinite(configMult) && configMult > 0
+      ? configMult
+      : Number.isFinite(rateMult) && rateMult > 0 && matched
+        ? rateMult
+        : 1;
+
   return {
     effectiveDate: matched?.effective_date ?? null,
     powerRatePerKwh: nonNegNum(matched?.power_rate_per_kwh ?? 0),
-    powerMeterMultiplier: Number.isFinite(multRaw) && multRaw > 0 ? multRaw : 1,
+    powerMeterMultiplier: effectiveMultiplier,
     pacCostPerKg: pickCost(matched?.pac_cost_per_kg, 'PAC'),
     polymerCostPerKg: pickCost(matched?.polymer_cost_per_kg, 'POLYMER_CATIONIC'),
     chlorineGranCostPerKg: pickCost(matched?.chlorine_gran_cost_per_kg, 'CHLORINE_GRAN'),
     chlorineLiqCostPerL: pickCost(matched?.chlorine_liq_cost_per_l, 'CHLORINE_LIQ'),
     bagFilter5umCostPerPc: pickCost(matched?.bag_filter_5um_cost_per_pc, 'BAG_FILTER_5UM'),
+    dieselCostPerL: pickCost(matched?.diesel_cost_per_l, 'DIESEL'),
   };
 }
 
-function extractActivityChemicalQuantities(act: PaviaPlantActivityRow): {
-  pacKg: number;
-  polymerKg: number;
-  chlorineGranKg: number;
-  chlorineLiqL: number;
-  backwashM3: number;
-  backwashRuns: number;
-  newBagFilters: number;
-  washedBagFilters: number;
-  discardedBagFilters: number;
-} {
+function extractActivitySignals(act: PaviaPlantActivityRow) {
   const out = {
     pacKg: 0,
     polymerKg: 0,
@@ -345,6 +474,12 @@ function extractActivityChemicalQuantities(act: PaviaPlantActivityRow): {
     newBagFilters: 0,
     washedBagFilters: 0,
     discardedBagFilters: 0,
+    rawTurbiditySamples: [] as number[],
+    productTurbiditySamples: [] as number[],
+    phSamples: [] as number[],
+    chlorineResidualSamples: [] as number[],
+    gensetDieselL: 0,
+    gensetRunHours: 0,
   };
   const d = act.details && typeof act.details === 'object' ? act.details : {};
 
@@ -387,9 +522,44 @@ function extractActivityChemicalQuantities(act: PaviaPlantActivityRow): {
     out.newBagFilters = counts.newCount;
     out.washedBagFilters = counts.washedCount;
     out.discardedBagFilters = counts.discardedCount;
+  } else if (act.activity_type === 'water_sampling') {
+    const turb = optNonNegNum(d.turbidityNtu);
+    const ph = optNonNegNum(d.phLevel);
+    const cl = optNonNegNum(d.chlorineResidual);
+    const sp = String(d.samplePoint ?? '').toLowerCase();
+    if (turb !== null) {
+      if (/(raw|intake|clarifier|settled|inlet)/i.test(sp)) {
+        out.rawTurbiditySamples.push(turb);
+      } else {
+        out.productTurbiditySamples.push(turb);
+      }
+    }
+    if (ph !== null) out.phSamples.push(ph);
+    if (cl !== null) out.chlorineResidualSamples.push(cl);
+  } else if (act.activity_type === 'genset_fuel_refill') {
+    const liters = posNumOrZero(d.litersAdded);
+    const fuel = String(d.fuelType ?? 'Diesel').toLowerCase();
+    if (liters > 0 && fuel !== 'gasoline') {
+      out.gensetDieselL = round3(liters);
+    }
+  } else if (act.activity_type === 'genset_monitoring') {
+    const runHrs = posNumOrZero(d.runningHours);
+    if (runHrs > 0) out.gensetRunHours = round2(runHrs);
+    const initF = optNonNegNum(d.gensetInitialFuel);
+    const finF = optNonNegNum(d.gensetFinalFuel);
+    if (initF !== null && finF !== null && initF > finF) {
+      out.gensetDieselL = round3(initF - finF);
+    }
   }
 
   return out;
+}
+
+function avgOrNull(nums: readonly number[], dec = 2): number | null {
+  if (nums.length === 0) return null;
+  const total = nums.reduce((acc, n) => acc + n, 0);
+  const pow = 10 ** dec;
+  return Math.round((total / nums.length) * pow) / pow;
 }
 
 export function buildPaviaPlantSummary(params: {
@@ -401,6 +571,7 @@ export function buildPaviaPlantSummary(params: {
   activities: readonly PaviaPlantActivityRow[];
   rateHistory?: readonly PaviaCostRateRow[];
   consumableUnitCostsByCode?: ReadonlyMap<string, number>;
+  plantConfig?: Partial<PaviaPlantConfigRow> | null;
 }): PaviaPlantSummary {
   const {
     fromDate,
@@ -411,6 +582,7 @@ export function buildPaviaPlantSummary(params: {
     activities,
     rateHistory = [],
     consumableUnitCostsByCode = new Map(),
+    plantConfig = null,
   } = params;
 
   const readingsByDate = new Map<string, PaviaDailyReadingRow>();
@@ -437,6 +609,12 @@ export function buildPaviaPlantSummary(params: {
       newBagFilters: number;
       washedBagFilters: number;
       discardedBagFilters: number;
+      rawTurbiditySamples: number[];
+      productTurbiditySamples: number[];
+      phSamples: number[];
+      chlorineResidualSamples: number[];
+      gensetDieselL: number;
+      gensetRunHours: number;
     }
   >();
 
@@ -455,8 +633,14 @@ export function buildPaviaPlantSummary(params: {
       newBagFilters: 0,
       washedBagFilters: 0,
       discardedBagFilters: 0,
+      rawTurbiditySamples: [],
+      productTurbiditySamples: [],
+      phSamples: [],
+      chlorineResidualSamples: [],
+      gensetDieselL: 0,
+      gensetRunHours: 0,
     };
-    const ext = extractActivityChemicalQuantities(act);
+    const ext = extractActivitySignals(act);
     agg.pacKg = round3(agg.pacKg + ext.pacKg);
     agg.polymerKg = round3(agg.polymerKg + ext.polymerKg);
     agg.chlorineGranKg = round3(agg.chlorineGranKg + ext.chlorineGranKg);
@@ -466,6 +650,12 @@ export function buildPaviaPlantSummary(params: {
     agg.newBagFilters += ext.newBagFilters;
     agg.washedBagFilters += ext.washedBagFilters;
     agg.discardedBagFilters += ext.discardedBagFilters;
+    agg.rawTurbiditySamples.push(...ext.rawTurbiditySamples);
+    agg.productTurbiditySamples.push(...ext.productTurbiditySamples);
+    agg.phSamples.push(...ext.phSamples);
+    agg.chlorineResidualSamples.push(...ext.chlorineResidualSamples);
+    agg.gensetDieselL = round3(agg.gensetDieselL + ext.gensetDieselL);
+    agg.gensetRunHours = round2(agg.gensetRunHours + ext.gensetRunHours);
     actAggByDate.set(act.activity_date, agg);
   }
 
@@ -479,7 +669,7 @@ export function buildPaviaPlantSummary(params: {
         .filter((r) => r.reading_date < d)
         .sort((a, b) => b.reading_date.localeCompare(a.reading_date))[0] ?? null;
 
-    const rates = resolveEffectiveRates(d, rateHistory, consumableUnitCostsByCode);
+    const rates = resolveEffectiveRates(d, rateHistory, consumableUnitCostsByCode, plantConfig);
     const act = actAggByDate.get(d) ?? {
       pacKg: 0,
       polymerKg: 0,
@@ -490,6 +680,12 @@ export function buildPaviaPlantSummary(params: {
       newBagFilters: 0,
       washedBagFilters: 0,
       discardedBagFilters: 0,
+      rawTurbiditySamples: [],
+      productTurbiditySamples: [],
+      phSamples: [],
+      chlorineResidualSamples: [],
+      gensetDieselL: 0,
+      gensetRunHours: 0,
     };
 
     const resets = reading?.meter_reset_flags ?? {};
@@ -577,7 +773,9 @@ export function buildPaviaPlantSummary(params: {
     );
     const totalChemCostPhp = round2(pacCostPhp + polymerCostPhp + chlorineCostPhp);
     const powerCostPhp = powerKwh !== null ? round2(powerKwh * rates.powerRatePerKwh) : null;
-    const productionCostPhp = powerCostPhp !== null ? round2(totalChemCostPhp + powerCostPhp) : null;
+    const gensetDieselCostPhp = round2(act.gensetDieselL * rates.dieselCostPerL);
+    const totalEnergyCostPhp = powerCostPhp !== null ? round2(powerCostPhp + gensetDieselCostPhp) : null;
+    const productionCostPhp = totalEnergyCostPhp !== null ? round2(totalChemCostPhp + totalEnergyCostPhp) : null;
     const newBagFilterCostPhp = round2(act.newBagFilters * rates.bagFilter5umCostPerPc);
     const allInCostPhp = productionCostPhp !== null ? round2(productionCostPhp + newBagFilterCostPhp) : null;
 
@@ -625,12 +823,21 @@ export function buildPaviaPlantSummary(params: {
       newBagFilters: act.newBagFilters,
       washedBagFilters: act.washedBagFilters,
       discardedBagFilters: act.discardedBagFilters,
+      rawTurbidityNtu: avgOrNull(act.rawTurbiditySamples, 2),
+      productTurbidityNtu:
+        act.productTurbiditySamples.length > 0 ? Math.max(...act.productTurbiditySamples) : null,
+      phLevel: avgOrNull(act.phSamples, 2),
+      chlorineResidualMgL: avgOrNull(act.chlorineResidualSamples, 2),
+      gensetDieselL: act.gensetDieselL,
+      gensetRunHours: act.gensetRunHours,
       rates,
       pacCostPhp,
       polymerCostPhp,
       chlorineCostPhp,
       totalChemCostPhp,
       powerCostPhp,
+      gensetDieselCostPhp,
+      totalEnergyCostPhp,
       productionCostPhp,
       newBagFilterCostPhp,
       allInCostPhp,
@@ -665,17 +872,31 @@ export function buildPaviaPlantSummary(params: {
     newBagFilters: 0,
     washedBagFilters: 0,
     discardedBagFilters: 0,
+    avgRawTurbidityNtu: null,
+    avgProductTurbidityNtu: null,
+    maxProductTurbidityNtu: null,
+    avgPhLevel: null,
+    avgChlorineResidualMgL: null,
+    gensetDieselL: 0,
+    gensetRunHours: 0,
     pacCostPhp: 0,
     polymerCostPhp: 0,
     chlorineCostPhp: 0,
     totalChemCostPhp: 0,
     powerCostPhp: 0,
+    gensetDieselCostPhp: 0,
+    totalEnergyCostPhp: 0,
     productionCostPhp: 0,
     newBagFilterCostPhp: 0,
     allInCostPhp: 0,
     costPerDistM3: null,
     costPerDeliveredM3: null,
   };
+
+  const rawTurbs: number[] = [];
+  const prodTurbs: number[] = [];
+  const phs: number[] = [];
+  const clRes: number[] = [];
 
   for (const day of days) {
     if (day.hasBaseline) totals.daysWithMeters += 1;
@@ -709,15 +930,30 @@ export function buildPaviaPlantSummary(params: {
     totals.washedBagFilters += day.washedBagFilters;
     totals.discardedBagFilters += day.discardedBagFilters;
 
+    if (day.rawTurbidityNtu !== null) rawTurbs.push(day.rawTurbidityNtu);
+    if (day.productTurbidityNtu !== null) prodTurbs.push(day.productTurbidityNtu);
+    if (day.phLevel !== null) phs.push(day.phLevel);
+    if (day.chlorineResidualMgL !== null) clRes.push(day.chlorineResidualMgL);
+    totals.gensetDieselL = round3(totals.gensetDieselL + day.gensetDieselL);
+    totals.gensetRunHours = round2(totals.gensetRunHours + day.gensetRunHours);
+
     totals.pacCostPhp = round2(totals.pacCostPhp + day.pacCostPhp);
     totals.polymerCostPhp = round2(totals.polymerCostPhp + day.polymerCostPhp);
     totals.chlorineCostPhp = round2(totals.chlorineCostPhp + day.chlorineCostPhp);
     totals.totalChemCostPhp = round2(totals.totalChemCostPhp + day.totalChemCostPhp);
     if (day.powerCostPhp !== null) totals.powerCostPhp = round2(totals.powerCostPhp + day.powerCostPhp);
+    totals.gensetDieselCostPhp = round2(totals.gensetDieselCostPhp + day.gensetDieselCostPhp);
     totals.newBagFilterCostPhp = round2(totals.newBagFilterCostPhp + day.newBagFilterCostPhp);
   }
 
-  totals.productionCostPhp = round2(totals.totalChemCostPhp + totals.powerCostPhp);
+  totals.avgRawTurbidityNtu = avgOrNull(rawTurbs, 2);
+  totals.avgProductTurbidityNtu = avgOrNull(prodTurbs, 2);
+  totals.maxProductTurbidityNtu = prodTurbs.length > 0 ? Math.max(...prodTurbs) : null;
+  totals.avgPhLevel = avgOrNull(phs, 2);
+  totals.avgChlorineResidualMgL = avgOrNull(clRes, 2);
+
+  totals.totalEnergyCostPhp = round2(totals.powerCostPhp + totals.gensetDieselCostPhp);
+  totals.productionCostPhp = round2(totals.totalChemCostPhp + totals.totalEnergyCostPhp);
   totals.allInCostPhp = round2(totals.productionCostPhp + totals.newBagFilterCostPhp);
 
   if (totals.intakeRawM3 > 0) {
@@ -733,7 +969,6 @@ export function buildPaviaPlantSummary(params: {
     totals.costPerDeliveredM3 = round2(totals.productionCostPhp / totals.totalDeliveredM3);
   }
 
-  // Compliance: count up to `min(toDate, today)` so future days in the current month don't count as missing.
   const effectiveEnd = toDate > today ? today : toDate;
   const dueDates = enumerateIsoDates(fromDate, effectiveEnd);
   const missingDates = dueDates.filter((d) => !readingsByDate.has(d));
@@ -762,6 +997,288 @@ export function buildPaviaPlantSummary(params: {
   };
 }
 
+const PAVIA_RUNWAY_CODES = [
+  { code: 'PAC', label: 'Poly Aluminum Chloride (PAC)', defaultUnit: 'kg' },
+  { code: 'POLYMER_CATIONIC', label: 'Polymer (Cationic)', defaultUnit: 'kg' },
+  { code: 'CHLORINE_GRAN', label: 'Chlorine (Granules)', defaultUnit: 'kg' },
+  { code: 'BAG_FILTER_5UM', label: 'Bag Filter — 5 µm', defaultUnit: 'pcs' },
+] as const;
+
+/**
+ * Estimates days of remaining stock at Pavia Plant using current inventory balances
+ * divided by average daily burn over active operating days in `summary`.
+ */
+export function buildPaviaStockRunway(params: {
+  summary: PaviaPlantSummary;
+  balances: ReadonlyArray<{ site_name: string; site_key?: string; item_id: string; balance: number }>;
+  items: ReadonlyArray<{ id: string; code: string | null; name?: string; unit: string; low_stock_threshold: number }>;
+}): PaviaStockRunwayItem[] {
+  const { summary, balances, items } = params;
+  const itemByCode = new Map(items.filter((i) => i.code).map((i) => [i.code!, i]));
+  const paviaBalByItem = new Map<string, number>();
+  for (const b of balances) {
+    if (!isPaviaPlantSite(b.site_name || b.site_key)) continue;
+    paviaBalByItem.set(b.item_id, (paviaBalByItem.get(b.item_id) ?? 0) + Number(b.balance ?? 0));
+  }
+
+  const windowDays = Math.max(1, summary.compliance.loggedDays || summary.days.filter((d) => d.pacKg > 0 || d.polymerKg > 0 || d.newBagFilters > 0).length || 1);
+
+  const burnTotals: Record<string, number> = {
+    PAC: summary.totals.pacKg,
+    POLYMER_CATIONIC: summary.totals.polymerKg,
+    CHLORINE_GRAN: summary.totals.chlorineGranKg,
+    BAG_FILTER_5UM: summary.totals.newBagFilters,
+  };
+
+  return PAVIA_RUNWAY_CODES.map((spec) => {
+    const item = itemByCode.get(spec.code);
+    const currentBalance = item ? round3(paviaBalByItem.get(item.id) ?? 0) : 0;
+    const lowThreshold = Number(item?.low_stock_threshold ?? 0);
+    const avgDailyBurn = round3((burnTotals[spec.code] ?? 0) / windowDays);
+    const daysRemaining = avgDailyBurn > 0 ? Math.max(0, Math.round((currentBalance / avgDailyBurn) * 10) / 10) : null;
+
+    let status: PaviaStockRunwayItem['status'] = 'ok';
+    if (currentBalance <= 0) status = 'out';
+    else if ((daysRemaining !== null && daysRemaining <= 3) || (lowThreshold > 0 && currentBalance <= lowThreshold * 0.5)) {
+      status = 'critical';
+    } else if ((daysRemaining !== null && daysRemaining <= 7) || (lowThreshold > 0 && currentBalance <= lowThreshold)) {
+      status = 'low';
+    }
+
+    return {
+      code: spec.code,
+      label: spec.label,
+      unit: item?.unit ?? spec.defaultUnit,
+      currentBalance,
+      lowThreshold,
+      avgDailyBurn,
+      daysRemaining,
+      status,
+    };
+  });
+}
+
+/**
+ * Evaluates operational, water quality, energy, and stock runway anomalies using `pavia_plant_config`.
+ * Intentionally emits zero ₱ cost numbers so alerts are safe for both operators and supervisors.
+ */
+export function evaluatePaviaPlantAlerts(params: {
+  summary: PaviaPlantSummary;
+  config?: Partial<PaviaPlantConfigRow> | null;
+  stockRunway?: readonly PaviaStockRunwayItem[];
+  nowManilaHHMM?: string;
+  today: string;
+}): PaviaPlantAlert[] {
+  const { summary, stockRunway = [], nowManilaHHMM, today } = params;
+  const cfg: PaviaPlantConfigRow = { ...DEFAULT_PAVIA_PLANT_CONFIG, ...(params.config ?? {}) };
+  const alerts: PaviaPlantAlert[] = [];
+
+  if (!summary.compliance.todayLogged && summary.toDate >= today) {
+    const cutoff = (cfg.target_reading_time || '08:00').slice(0, 5);
+    const pastCutoff = Boolean(nowManilaHHMM && nowManilaHHMM > cutoff);
+    alerts.push({
+      id: 'reading-due',
+      tone: pastCutoff ? 'warn' : 'info',
+      title: pastCutoff ? `Daily meter reading overdue (cutoff ${cutoff})` : `Daily meter reading due (${today})`,
+      detail: 'Log today’s Power, Intake Raw, Pre-MMF, Distribution & Free Water meter readings.',
+    });
+  }
+
+  const latestBaselineDay = [...summary.days].reverse().find((d) => d.hasBaseline);
+  if (latestBaselineDay) {
+    if (latestBaselineDay.recoveryPct !== null && latestBaselineDay.recoveryPct < cfg.min_recovery_pct) {
+      alerts.push({
+        id: 'low-recovery',
+        tone: 'warn',
+        title: `Plant recovery ${latestBaselineDay.recoveryPct.toFixed(1)}% (< ${cfg.min_recovery_pct}%)`,
+        detail: `On ${latestBaselineDay.date}, Delivered (${latestBaselineDay.totalDeliveredM3?.toFixed(1)} m³) vs Intake (${latestBaselineDay.intakeRawM3?.toFixed(1)} m³) dipped below target.`,
+      });
+    }
+
+    if (
+      latestBaselineDay.clarifierSettlingLossM3 !== null &&
+      latestBaselineDay.intakeRawM3 &&
+      latestBaselineDay.intakeRawM3 > 0
+    ) {
+      const lossPct = (latestBaselineDay.clarifierSettlingLossM3 / latestBaselineDay.intakeRawM3) * 100;
+      if (lossPct > cfg.max_clarifier_loss_pct) {
+        alerts.push({
+          id: 'clarifier-loss',
+          tone: 'warn',
+          title: `High Clarifier/Settling loss (${lossPct.toFixed(1)}% on ${latestBaselineDay.date})`,
+          detail: `${latestBaselineDay.clarifierSettlingLossM3.toFixed(1)} m³ lost between Intake and Pre-MMF — check Clarifier 1/2 drain valves.`,
+        });
+      }
+    }
+
+    if (
+      latestBaselineDay.specificEnergyDistKwhPerM3 !== null &&
+      latestBaselineDay.specificEnergyDistKwhPerM3 > cfg.max_specific_energy_kwh_m3
+    ) {
+      alerts.push({
+        id: 'high-specific-energy',
+        tone: 'warn',
+        title: `Elevated specific energy (${latestBaselineDay.specificEnergyDistKwhPerM3.toFixed(2)} kWh/m³)`,
+        detail: `Exceeded ${cfg.max_specific_energy_kwh_m3.toFixed(2)} kWh/m³ on ${latestBaselineDay.date}. Inspect pump throttling or fouled MMF/BF beds.`,
+      });
+    }
+
+    if (
+      latestBaselineDay.pacDoseMgL !== null &&
+      latestBaselineDay.pacDoseMgL > cfg.max_pac_dose_mg_l &&
+      (latestBaselineDay.rawTurbidityNtu === null || latestBaselineDay.rawTurbidityNtu < 20)
+    ) {
+      alerts.push({
+        id: 'pac-overdose',
+        tone: 'warn',
+        title: `High PAC dose (${latestBaselineDay.pacDoseMgL.toFixed(1)} mg/L on ${latestBaselineDay.date})`,
+        detail: `PAC dosing exceeded ${cfg.max_pac_dose_mg_l} mg/L threshold; verify jar test / flocculant feed setting.`,
+      });
+    }
+  }
+
+  const latestTurbDay = [...summary.days].reverse().find((d) => d.productTurbidityNtu !== null);
+  if (latestTurbDay?.productTurbidityNtu !== null && latestTurbDay?.productTurbidityNtu !== undefined) {
+    if (latestTurbDay.productTurbidityNtu > cfg.max_product_turbidity_ntu) {
+      alerts.push({
+        id: 'high-turbidity',
+        tone: 'danger',
+        title: `Product turbidity ${latestTurbDay.productTurbidityNtu.toFixed(2)} NTU exceeds ${cfg.max_product_turbidity_ntu.toFixed(1)} NTU`,
+        detail: `Logged on ${latestTurbDay.date}. Trigger MMF backwash or inspect 5 µm Bag Filters.`,
+      });
+    }
+  }
+
+  for (const item of stockRunway) {
+    if (item.status === 'out' || item.status === 'critical') {
+      alerts.push({
+        id: `stock-${item.code}`,
+        tone: item.status === 'out' ? 'danger' : 'warn',
+        title: `${item.label} ${item.status === 'out' ? 'out of stock' : `low (${item.daysRemaining ?? '<3'} days left)`}`,
+        detail: `Pavia Plant balance: ${item.currentBalance} ${item.unit}. Schedule delivery soon.`,
+      });
+    }
+  }
+
+  return alerts;
+}
+
+/**
+ * Computes PFD train health across MMF 1-4, BF1-BF12 housings, Clarifiers 1-2,
+ * Product Tanks 1-4, and Booster/Spare alternation.
+ */
+export function buildPaviaAssetHealth(params: {
+  readings: readonly PaviaDailyReadingRow[];
+  activities: readonly PaviaPlantActivityRow[];
+  today: string;
+}): PaviaAssetHealth {
+  const { readings, activities, today } = params;
+  const paviaActs = activities
+    .filter((a) => !a.is_sample && isPaviaPlantSite(a.site_or_well))
+    .slice()
+    .sort((a, b) => a.activity_date.localeCompare(b.activity_date));
+
+  const mmfUnits: PaviaMmfUnitHealth[] = (['MMF 1', 'MMF 2', 'MMF 3', 'MMF 4'] as const).map((unitName) => {
+    const unitNum = unitName.replace(/\s+/g, '');
+    const matching = paviaActs.filter((a) => {
+      if (a.activity_type !== 'backwash') return false;
+      const d = a.details ?? {};
+      const fu = String(d.filterUnit ?? '').toUpperCase().replace(/\s+/g, '');
+      return fu.includes(unitNum);
+    });
+    const latest = matching[matching.length - 1] ?? null;
+    const ld = latest?.details ?? {};
+    const pIn = optNonNegNum(ld.backwashPressureInPsi);
+    const pOut = optNonNegNum(ld.backwashPressureOutPsi);
+    const totalBw = matching.reduce(
+      (sum, a) => sum + (extractBackwashWaterLoss(a.details ?? {}, a.started_at, a.completed_at).volumeM3 ?? 0),
+      0,
+    );
+    return {
+      unitName,
+      runs: matching.length,
+      totalBackwashM3: round3(totalBw),
+      lastBackwashDate: latest?.activity_date ?? null,
+      daysSinceBackwash: latest ? isoDayDiff(latest.activity_date, today) : null,
+      latestDeltaPsi: pIn !== null && pOut !== null ? round2(pIn - pOut) : null,
+      latestEndTurbidityNtu: optNonNegNum(ld.productTurbidityEndNtu),
+      latestClarity: typeof ld.waterClarity === 'string' ? ld.waterClarity : null,
+    };
+  });
+
+  const groupForHousing = (h: string): PaviaBfHousingHealth['mmfGroup'] => {
+    if (h === 'BF1' || h === 'BF2' || h === 'BF3') return 'MMF 3';
+    if (h === 'BF4' || h === 'BF5' || h === 'BF6') return 'MMF 4';
+    if (h === 'BF7' || h === 'BF8' || h === 'BF9') return 'MMF 1';
+    return 'MMF 2';
+  };
+
+  const bfActs = paviaActs.filter((a) => a.activity_type === BAG_FILTER_ACTIVITY_TYPE);
+  const bfHousings: PaviaBfHousingHealth[] = PAVIA_BAG_FILTER_HOUSINGS.map((housing) => {
+    const matching = bfActs.filter((a) => extractBagFilterCounts(a.details ?? {}).housings.includes(housing));
+    const latest = matching[matching.length - 1] ?? null;
+    let lastMode: PaviaBfHousingHealth['lastMode'] = 'unlogged';
+    if (latest) {
+      const counts = extractBagFilterCounts(latest.details ?? {});
+      if (counts.newCount > 0 && counts.washedCount > 0) lastMode = 'mixed';
+      else if (counts.newCount > 0) lastMode = 'new';
+      else if (counts.washedCount > 0) lastMode = 'washed';
+    }
+    return {
+      housing,
+      mmfGroup: groupForHousing(housing),
+      lastChangedDate: latest?.activity_date ?? null,
+      daysSinceChange: latest ? isoDayDiff(latest.activity_date, today) : null,
+      lastMode,
+      swapCount: matching.length,
+    };
+  });
+
+  let clarifier1Runs = 0;
+  let clarifier2Runs = 0;
+  let latestTankLevels: PaviaProductTankLevels | null = null;
+  let latestTankDate: string | null = null;
+  const preMmfPumpCounts = { main: 0, spare: 0, both: 0, latest: null as PumpDutyMode };
+  const distPumpCounts = { main: 0, spare: 0, both: 0, latest: null as PumpDutyMode };
+
+  const sortedReadings = readings.slice().sort((a, b) => a.reading_date.localeCompare(b.reading_date));
+  for (const r of sortedReadings) {
+    if (r.clarifier_desludging) {
+      clarifier1Runs += nonNegNum(r.clarifier_desludging.clarifier1Runs);
+      clarifier2Runs += nonNegNum(r.clarifier_desludging.clarifier2Runs);
+    }
+    const tl = r.product_tank_levels;
+    if (
+      tl &&
+      (tl.tank1Pct != null || tl.tank2Pct != null || tl.tank3Pct != null || tl.tank4Pct != null)
+    ) {
+      latestTankLevels = tl;
+      latestTankDate = r.reading_date;
+    }
+    const pre = r.active_pumps?.preMmfBooster;
+    if (pre === 'main' || pre === 'spare' || pre === 'both') {
+      preMmfPumpCounts[pre] += 1;
+      preMmfPumpCounts.latest = pre;
+    }
+    const dist = r.active_pumps?.distBooster;
+    if (dist === 'main' || dist === 'spare' || dist === 'both') {
+      distPumpCounts[dist] += 1;
+      distPumpCounts.latest = dist;
+    }
+  }
+
+  return {
+    mmfUnits,
+    bfHousings,
+    clarifier1Runs,
+    clarifier2Runs,
+    latestTankLevels,
+    latestTankDate,
+    preMmfPumpCounts,
+    distPumpCounts,
+  };
+}
+
 export function formatPhp(amount: number | null | undefined): string {
   if (amount === null || amount === undefined || !Number.isFinite(amount)) return '—';
   return `₱${amount.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -774,6 +1291,7 @@ export function buildPaviaPlantCsv(
   const baseHeaders = [
     'Date',
     'Power (kWh)',
+    'Genset Diesel (L)',
     'Intake Raw (m3)',
     'Pre-MMF (m3)',
     'Post-BF Product (m3)',
@@ -783,6 +1301,8 @@ export function buildPaviaPlantCsv(
     'Backwash (m3)',
     'Clarifier Loss (m3)',
     'Recovery (%)',
+    'Raw Turb (NTU)',
+    'Prod Turb (NTU)',
     'PAC (kg)',
     'Polymer (kg)',
     'Chlorine Gran (kg)',
@@ -794,8 +1314,9 @@ export function buildPaviaPlantCsv(
   const costHeaders = opts.includeCosts
     ? [
         'Power Cost (PHP)',
+        'Genset Diesel Cost (PHP)',
         'Chem Cost (PHP)',
-        'Production Cost Chem+Power (PHP)',
+        'Production Cost Chem+Energy (PHP)',
         'New Bag Filters Cost (PHP)',
         'All-In Cost (PHP)',
         'Unit Cost Dist (PHP/m3)',
@@ -810,6 +1331,7 @@ export function buildPaviaPlantCsv(
     const baseRow = [
       day.date,
       fmt(day.powerKwh, 2),
+      day.gensetDieselL.toFixed(2),
       fmt(day.intakeRawM3, 2),
       fmt(day.preMmfM3, 2),
       fmt(day.postBfProductM3, 2),
@@ -819,6 +1341,8 @@ export function buildPaviaPlantCsv(
       day.backwashM3.toFixed(2),
       fmt(day.clarifierSettlingLossM3, 2),
       fmt(day.recoveryPct, 1),
+      fmt(day.rawTurbidityNtu, 2),
+      fmt(day.productTurbidityNtu, 2),
       day.pacKg.toFixed(2),
       day.polymerKg.toFixed(2),
       day.chlorineGranKg.toFixed(2),
@@ -830,6 +1354,7 @@ export function buildPaviaPlantCsv(
     const costRow = opts.includeCosts
       ? [
           fmt(day.powerCostPhp, 2),
+          day.gensetDieselCostPhp.toFixed(2),
           day.totalChemCostPhp.toFixed(2),
           fmt(day.productionCostPhp, 2),
           day.newBagFilterCostPhp.toFixed(2),
