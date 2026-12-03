@@ -250,16 +250,6 @@
     font-size: 13.5px;
   }
 
-  .app-sidebar,
-  .desktop-topbar-left {
-    display: none !important;
-  }
-
-  .mobile-topbar-brand,
-  .mobile-menu-btn {
-    display: flex;
-  }
-
   .field-quick-pill {
     min-height: 40px;
     font-size: 13px;
@@ -426,6 +416,11 @@
     max-width: 100% !important;
     border-radius: 16px 16px 0 0;
     padding: 18px 16px calc(20px + env(safe-area-inset-bottom));
+  }
+
+  .bottom-nav[data-cols='5'] a {
+    font-size: 10.5px;
+    padding: 4px 2px;
   }
 }
 

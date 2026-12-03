@@ -1,5 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import {
   getDrawerSections,
   getPrimaryNavItems,
@@ -193,5 +195,37 @@ describe('navigation workspace & role helpers', () => {
     assert.equal(resolveReportsTab('generate', { canVerify: true, canSubmitReport: false, canReviewRole: false }), 'inbox');
     assert.equal(resolveReportsTab(undefined, { canVerify: false, canSubmitReport: true, canReviewRole: false }), 'my');
     assert.equal(resolveReportsTab('my', { canVerify: true, canSubmitReport: false, canReviewRole: true }), 'inbox');
+  });
+
+  it('orders mobile shell CSS overrides after desktop hide defaults in globals.css imports', () => {
+    const entryPath = resolve(process.cwd(), 'app/globals.css');
+    const entry = readFileSync(entryPath, 'utf8');
+    const imports = [...entry.matchAll(/@import\s+['"]([^'"]+)['"]\s*;/g)].map((m) => m[1]);
+    assert.ok(imports.length >= 5);
+
+    const chunks = imports.map((rel) => {
+      const css = readFileSync(resolve(process.cwd(), 'app', rel), 'utf8');
+      let depth = 0;
+      for (const ch of css) {
+        if (ch === '{') depth++;
+        else if (ch === '}') depth--;
+        assert.ok(depth >= 0, `Unmatched closing brace in ${rel}`);
+      }
+      assert.equal(depth, 0, `Unclosed brace in ${rel}`);
+      return css;
+    });
+
+    const combined = chunks.join('\n');
+    const hideIdx = combined.indexOf('.mobile-topbar-brand,\n.mobile-menu-btn');
+    const hideIdxCrlf = combined.indexOf('.mobile-topbar-brand,\r\n.mobile-menu-btn');
+    const baseHidePos = hideIdx >= 0 ? hideIdx : hideIdxCrlf;
+    const mobileRestorePos = combined.indexOf('@media screen and (max-width: 1024px) {\n  .app-sidebar');
+    const mobileRestorePosCrlf = combined.indexOf('@media screen and (max-width: 1024px) {\r\n  .app-sidebar');
+    const restorePos = mobileRestorePos >= 0 ? mobileRestorePos : mobileRestorePosCrlf;
+
+    assert.ok(baseHidePos >= 0, 'Expected base mobile topbar hide rule');
+    assert.ok(restorePos > baseHidePos, 'Expected <=1024px mobile topbar restore rule AFTER base hide rule');
+    assert.match(combined, /\.mb-0\s*\{\s*margin-bottom:\s*0;\s*\}/);
+    assert.match(combined, /\.field-tools-collapsible:not\(\.is-open\)/);
   });
 });

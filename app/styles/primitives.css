@@ -408,6 +408,7 @@
 [data-theme='dark'] .btn-danger-soft:hover:not(:disabled) {
   filter: brightness(1.12);
 }
+.mb-0 { margin-bottom: 0; }
 .mb-12 { margin-bottom: 12px; }
 .kpi-stat-card { padding: 12px 14px; display: grid; gap: 4px; }
 .kpi-stat-value { font-size: 22px; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; }
@@ -854,7 +855,7 @@
   white-space: nowrap;
 }
 
-.topbar-actions { display: flex; align-items: center; gap: 6px; }
+.topbar-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 .topbar-link { text-decoration: none; white-space: nowrap; }
 
 @media (max-width: 640px) {
@@ -862,7 +863,6 @@
   .topbar-logo { width: 32px; height: 24px; }
   .topbar-title { font-size: 13px; }
   .topbar-actions { gap: 4px; }
-  .field-tools-collapsible:not(.is-open) { display: none; }
 }
 
 .topbar-role-pill {

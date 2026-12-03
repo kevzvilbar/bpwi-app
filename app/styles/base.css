@@ -447,7 +447,7 @@ textarea:focus-visible {
   border-left: 1px solid var(--border-light);
   box-shadow: var(--shadow-lg);
   animation: bpwi-drawer-in 0.18s cubic-bezier(0.16, 1, 0.3, 1);
-  padding: 16px;
+  padding: calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
   gap: 10px;
