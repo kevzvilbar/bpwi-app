@@ -276,6 +276,25 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
     [locationCatalog],
   );
 
+  const handleActivityTypeChange = useCallback(
+    (nextType: string) => {
+      setActivityType(nextType);
+      if (!p.editingActivity && nextType !== CHEMICAL_DOSING_ACTIVITY_TYPE) {
+        const nextCatalog = filterLocationsForActivity(locationCatalog, nextType, {
+          areaCodeFilter: detectedAccountArea?.code ?? null,
+          legacyAllowed: legacyAllowedSites,
+        });
+        const allowedKeys = new Set(nextCatalog.map((c) => normalizeLocationKey(c.name)));
+        setSiteOrWell((prev) => {
+          const trimmed = prev.trim();
+          if (!trimmed) return prev;
+          return allowedKeys.has(normalizeLocationKey(trimmed)) ? prev : '';
+        });
+      }
+    },
+    [p.editingActivity, locationCatalog, detectedAccountArea, legacyAllowedSites],
+  );
+
   useEffect(() => {
     if (!p.open || !isPaviaOnlyActivity) return;
     if (!isPaviaPlantSite(siteOrWell)) {
@@ -972,7 +991,7 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
   }
 
   return {
-    stationAreas, activityType, setActivityType, leadOpId, setLeadOpId, crewOpIds, showAllOps, setShowAllOps,
+    stationAreas, activityType, setActivityType: handleActivityTypeChange, leadOpId, setLeadOpId, crewOpIds, showAllOps, setShowAllOps,
     shiftTypeId, setShiftTypeId, areaCodeId, setAreaCodeId, setAreaTouched, siteOrWell, setSiteOrWell,
     isPaviaOnlyActivity, paviaPlantSiteName,
     locationCatalog: activityLocationCatalog,

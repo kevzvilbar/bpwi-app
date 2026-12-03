@@ -1,8 +1,11 @@
 'use client';
 
+import { useMemo } from 'react';
 import type React from 'react';
 import { syncRecurrenceForStartDate } from '@/lib/pm-recurrence';
-import type { PmLocationOption } from '@/lib/pm-locations';
+import { normalizeLocationKey, type PmLocationOption } from '@/lib/pm-locations';
+import { resolveActivityTypeFromPm } from '@/lib/activity-types';
+import { filterLocationsForActivity, getActivityLocationScopeLabel } from '@/lib/site-topology';
 import { findActiveGensetAtLocation, formatGensetTag, type GensetRow } from '@/lib/gensets';
 import type { PmActivityChip, PmDraft, PmOp, PmTask } from '@/lib/pm-planner-helpers';
 import PmRepeatBuilder from '@/components/PmRepeatBuilder';
@@ -44,6 +47,28 @@ export default function PmTaskEditorModal({
   onOpenManageGensets,
   modalError,
 }: PmTaskEditorModalProps) {
+  const chipActivityTypes = useMemo(
+    () => activityChips.map((c) => ({ code: c.type, label: c.label, short_label: c.short })),
+    [activityChips],
+  );
+  const resolveDraftActivity = (typeKey: string, customTitle: string) =>
+    typeKey === '__custom'
+      ? resolveActivityTypeFromPm({ activity_type: '', title: customTitle }, undefined, '')
+      : resolveActivityTypeFromPm(
+          { activity_type: typeKey, title: activityChips.find((c) => c.type === typeKey)?.label ?? '' },
+          chipActivityTypes,
+          '',
+        );
+  const resolvedActivityType = resolveDraftActivity(draft.typeKey, draft.custom);
+  const filteredLocationCatalog = useMemo(
+    () =>
+      filterLocationsForActivity(savedLocationCatalog, resolvedActivityType, {
+        legacyAllowed: draft.originalLocations,
+      }),
+    [savedLocationCatalog, resolvedActivityType, draft.originalLocations],
+  );
+  const locationScopeLabel = getActivityLocationScopeLabel(resolvedActivityType);
+
   return (
     <div
       className="no-print modal-overlay"
@@ -80,11 +105,24 @@ export default function PmTaskEditorModal({
             onChange={(e) => {
               const nextKey = e.target.value;
               const nextLabel = activityChips.find((c) => c.type === nextKey)?.label ?? '';
+              const nextResolvedType = resolveDraftActivity(
+                nextKey,
+                nextKey === '__custom' ? draft.custom : nextLabel,
+              );
+              const nextCatalog = filterLocationsForActivity(savedLocationCatalog, nextResolvedType, {
+                legacyAllowed: draft.originalLocations,
+              });
+              const allowedKeys = new Set(nextCatalog.map((c) => normalizeLocationKey(c.name)));
+              const prunedLocations = !draft.id
+                ? draft.locations.filter((loc) => allowedKeys.has(normalizeLocationKey(loc)))
+                : draft.locations;
               const isGensetNew =
                 !draft.id && (/genset|generator/i.test(nextKey) || /genset|generator/i.test(nextLabel));
               setDraft({
                 ...draft,
                 typeKey: nextKey,
+                locations: prunedLocations,
+                locationQuery: '',
                 ...(isGensetNew && draft.recurrence.mode === 'none'
                   ? {
                       recurrence: {
@@ -117,7 +155,8 @@ export default function PmTaskEditorModal({
         <PmLocationPicker
           selected={draft.locations}
           query={draft.locationQuery}
-          catalog={savedLocationCatalog}
+          catalog={filteredLocationCatalog}
+          scopeLabel={locationScopeLabel}
           splitLocations={draft.splitLocations}
           showSplitOption={!draft.id}
           canManage={canEdit}

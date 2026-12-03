@@ -11,11 +11,13 @@ import {
   type PmLocationOption,
   type PmLocationRow,
 } from '@/lib/pm-locations';
+import { formatSiteTypeBadge } from '@/lib/site-topology';
 
 export interface PmLocationComboboxProps {
   id?: string;
   value: string;
   catalog: PmLocationOption[];
+  scopeLabel?: string | null;
   canManage: boolean;
   orgId: string;
   legacyAllowed?: string[];
@@ -33,6 +35,7 @@ export default function PmLocationCombobox({
   id = 'activity-site-combobox',
   value,
   catalog,
+  scopeLabel,
   canManage,
   orgId,
   legacyAllowed = [],
@@ -164,9 +167,16 @@ export default function PmLocationCombobox({
 
   return (
     <div style={{ display: 'grid', gap: 4 }}>
-      <label className="field-label" htmlFor={id}>
-        Well / Pump / Site *
-      </label>
+      <div className="row-between-wrap" style={{ gap: 6 }}>
+        <label className="field-label" htmlFor={id}>
+          Well / Pump / Site *
+        </label>
+        {scopeLabel && (
+          <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--teal)' }}>
+            {scopeLabel}
+          </span>
+        )}
+      </div>
 
       <div style={{ position: 'relative' }}>
         <input
@@ -323,7 +333,7 @@ export default function PmLocationCombobox({
                   <span>{opt.name}</span>
                   <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-muted)', flexShrink: 0 }}>
                     {isCurrent ? '✓ ' : ''}
-                    {opt.stationCode ? `${opt.stationCode} sub-site` : 'Saved'}
+                    {formatSiteTypeBadge(opt)}
                   </span>
                 </button>
               );

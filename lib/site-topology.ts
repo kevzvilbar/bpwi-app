@@ -262,8 +262,16 @@ export function filterLocationsForActivity<T extends SiteCatalogEntry>(
       return false;
     }
 
+    if (!activityType) {
+      return true;
+    }
+
     if (meta.siteType === 'other') {
       return true;
+    }
+
+    if (activityType === 'flushing') {
+      return meta.siteType === 'zone' || meta.siteType === 'well';
     }
 
     if (activityType === 'chemical_dosing') {
@@ -334,4 +342,53 @@ export function getSubUnitQuickSitesForArea(
   const area = SERVICE_AREAS[areaCode];
   const savedByKey = new Map(catalog.map((c) => [norm(c.name), c.name]));
   return area.subUnits.map((canonical) => savedByKey.get(norm(canonical)) ?? canonical);
+}
+
+/** Human-readable scope label explaining why saved sites are filtered for an activity. */
+export function getActivityLocationScopeLabel(activityType: string): string | null {
+  if (!activityType) return null;
+  if (WELL_ONLY_ACTIVITIES.has(activityType)) return 'Wells only';
+  if (activityType === 'flushing') return 'Phases, Villages, Sites & Wells';
+  if (activityType === 'tank_cleaning') return 'Tanks & Sedimentation';
+  if (activityType === 'tank_opening') return 'Tanks & Tank Sites';
+  if (activityType === 'backwash') return 'Treatment Plants';
+  if (activityType === 'chemical_dosing') return 'Pavia Plant only';
+  if (activityType === 'bag_filter_replacement') return 'Pavia Plant & Wells';
+  if (CHLORINE_AND_TRANSFER_ACTIVITIES.has(activityType)) return 'Plants, Wells, Tanks & Yards';
+  if (FACILITY_POWER_ACTIVITIES.has(activityType)) return 'Plants, Wells, Tanks & Yards';
+  if (CUSTOMER_ZONE_ACTIVITIES.has(activityType)) return 'Phases, Villages & Sites';
+  if (activityType === 'meter_check_bulk') return 'Bulk Meters & Network';
+  return null;
+}
+
+/** Concise type pill shown beside each saved location in combobox / picker suggestions. */
+export function formatSiteTypeBadge(entry: SiteCatalogEntry & { stationCode?: string }): string {
+  const meta = resolveSiteMetadata(entry);
+  switch (meta.siteType) {
+    case 'plant':
+      return 'Plant';
+    case 'well':
+      if (meta.tankType === 'ewt') return 'Well · EWT';
+      if (meta.tankType === 'ground') return 'Well · Ground Tank';
+      return 'Well';
+    case 'tank':
+      if (meta.tankType === 'ewt') return 'EWT Tank';
+      if (meta.tankType === 'ground') return 'Ground Tank';
+      return 'Tank';
+    case 'sedimentation':
+      return 'Sedimentation';
+    case 'bulk_meter':
+      return 'Bulk Meter';
+    case 'zone': {
+      const n = norm(entry.name);
+      if (/\bvillage\b/.test(n)) return 'Village';
+      if (/\bsite\b/.test(n)) return 'Site';
+      if (/\bphase\b/.test(n)) return 'Phase';
+      return 'Zone';
+    }
+    case 'yard':
+      return meta.tankType === 'ground' ? 'Yard · Ground Tank' : 'Yard';
+    default:
+      return entry.stationCode ? `${entry.stationCode} sub-site` : 'Saved';
+  }
 }

@@ -7,11 +7,13 @@ import {
   resolveSavedLocation,
   type PmLocationOption,
 } from '@/lib/pm-locations';
+import { formatSiteTypeBadge } from '@/lib/site-topology';
 
 interface PmLocationPickerProps {
   selected: string[];
   query: string;
   catalog: PmLocationOption[];
+  scopeLabel?: string | null;
   splitLocations: boolean;
   showSplitOption: boolean;
   canManage: boolean;
@@ -26,6 +28,7 @@ export default function PmLocationPicker({
   selected,
   query,
   catalog,
+  scopeLabel,
   splitLocations,
   showSplitOption,
   canManage,
@@ -41,7 +44,7 @@ export default function PmLocationPicker({
   const inputRef = useRef<HTMLInputElement>(null);
 
   const suggestions = useMemo(
-    () => filterLocationSuggestions(catalog, query, selected, 12),
+    () => filterLocationSuggestions(catalog, query, selected, 60),
     [catalog, query, selected],
   );
 
@@ -121,8 +124,14 @@ export default function PmLocationPicker({
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
         <label htmlFor="pm-loc-combobox" style={{ fontSize: 13 }}>
           Locations / areas{' '}
-          <span style={{ fontSize: 11.5, color: 'var(--text-muted)', fontWeight: 400 }}>
-            (saved list only)
+          <span
+            style={{
+              fontSize: 11.5,
+              color: scopeLabel ? 'var(--teal)' : 'var(--text-muted)',
+              fontWeight: scopeLabel ? 600 : 400,
+            }}
+          >
+            ({scopeLabel ?? 'saved list only'})
           </span>
         </label>
         {canManage && (
@@ -278,7 +287,7 @@ export default function PmLocationPicker({
                 >
                   <span>{opt.name}</span>
                   <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-muted)' }}>
-                    {opt.stationCode ? `${opt.stationCode} sub-site` : 'Saved'}
+                    {formatSiteTypeBadge(opt)}
                   </span>
                 </button>
               );

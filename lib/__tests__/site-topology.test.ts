@@ -2,6 +2,8 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   filterLocationsForActivity,
+  formatSiteTypeBadge,
+  getActivityLocationScopeLabel,
   getSubUnitQuickSitesForArea,
   isWakeboardPlantSite,
   matchAccountServiceArea,
@@ -84,6 +86,46 @@ describe('BPWI service areas & site topology helpers', () => {
     // Customer metering: subdivision zones only, optionally narrowed by 3-char account area
     assert.deepEqual(names('meter_inst', { areaCodeFilter: 'PRR' }), ['PRR Village 2']);
     assert.deepEqual(names('meter_inst', { areaCodeFilter: 'LEG' }), ['LEG Site 3']);
+
+    // Flushing: Phases, Villages, Sites & active Wells (no tanks, Wakeboard Channel, plants, yards, or bulk meters)
+    const flushSites = names('flushing');
+    assert.ok(flushSites.includes('BAR Phase 1'));
+    assert.ok(flushSites.includes('PRR Village 2'));
+    assert.ok(flushSites.includes('LEG Site 3'));
+    assert.ok(flushSites.includes('BAR Well 1'));
+    assert.ok(flushSites.includes('PRR Well 1'));
+    assert.ok(flushSites.includes('Wakeboard Well 1'));
+    assert.ok(flushSites.includes('Wakeboard Well 2'));
+    assert.equal(flushSites.includes('LEG Tank 1'), false);
+    assert.equal(flushSites.includes('DHP Tank 1'), false);
+    assert.equal(flushSites.includes('Wakeboard Channel'), false);
+    assert.equal(flushSites.includes('Pavia Plant'), false);
+    assert.equal(flushSites.includes('Wakeboard Plant'), false);
+    assert.equal(flushSites.includes('DHP Court'), false);
+    assert.equal(flushSites.includes('DHP Bulk Meter'), false);
+    assert.equal(flushSites.includes('LEG Bulk Water Supply'), false);
+    assert.equal(flushSites.includes('LEG Well 2'), false);
+
+    // Well pull-out: active wells ONLY (no tanks, zones, Wakeboard Channel, or plants)
+    assert.equal(pullOut.includes('LEG Tank 1'), false);
+    assert.equal(pullOut.includes('BAR Phase 1'), false);
+    assert.equal(pullOut.includes('Wakeboard Channel'), false);
+    assert.equal(pullOut.includes('Pavia Plant'), false);
+  });
+
+  it('provides concise UI scope labels and site type badges', () => {
+    assert.equal(getActivityLocationScopeLabel('well_pull_out'), 'Wells only');
+    assert.equal(getActivityLocationScopeLabel('flushing'), 'Phases, Villages, Sites & Wells');
+    assert.equal(getActivityLocationScopeLabel('tank_cleaning'), 'Tanks & Sedimentation');
+    assert.equal(getActivityLocationScopeLabel(''), null);
+
+    assert.equal(formatSiteTypeBadge(SAMPLE_CATALOG[0]), 'Plant');
+    assert.equal(formatSiteTypeBadge(SAMPLE_CATALOG[5]), 'Well · EWT');
+    assert.equal(formatSiteTypeBadge(SAMPLE_CATALOG[7]), 'Well · Ground Tank');
+    assert.equal(formatSiteTypeBadge(SAMPLE_CATALOG[4]), 'Sedimentation');
+    assert.equal(formatSiteTypeBadge(SAMPLE_CATALOG[8]), 'Village');
+    assert.equal(formatSiteTypeBadge(SAMPLE_CATALOG[13]), 'EWT Tank');
+    assert.equal(formatSiteTypeBadge(SAMPLE_CATALOG[14]), 'Site');
   });
 
   it('infers metadata cleanly on legacy well names and computes quick sub-units per service area', () => {

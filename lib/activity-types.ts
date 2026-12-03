@@ -66,6 +66,7 @@ const CHLORINE_REFILL_PATTERN =
 export function resolveActivityTypeFromPm(
   pm: { activity_type?: string | null; title?: string | null },
   pmActivityTypes?: Array<{ code: string; label: string; short_label?: string }>,
+  fallback: string = 'pump_monitoring',
 ): string {
   const rawCode = (pm.activity_type ?? '').trim();
   const upperCode = rawCode.toUpperCase();
@@ -80,6 +81,9 @@ export function resolveActivityTypeFromPm(
   if (upperCode && PM_CODE_TO_ACTIVITY[upperCode]) return PM_CODE_TO_ACTIVITY[upperCode];
 
   if (/mmf|backwash/.test(combined)) return 'backwash';
+  if (/bag\s*filter/.test(combined)) return 'bag_filter_replacement';
+  if (/chemical\s*dos|\bpac\b|polymer/.test(combined)) return 'chemical_dosing';
+  if (/stock\s*transfer|chemical\s*transfer/.test(combined)) return 'stock_transfer';
   if (/flush/.test(combined)) return 'flushing';
   if (/tank.*clean|clean.*tank/.test(combined)) return 'tank_cleaning';
   if (/tank.*(open|clos|valve)/.test(combined)) return 'tank_opening';
@@ -110,7 +114,7 @@ export function resolveActivityTypeFromPm(
   if (/garbage/.test(combined)) return 'garbage_collection';
   if (/plant\s*water|ground/.test(combined)) return 'plant_watering';
 
-  return 'pump_monitoring';
+  return fallback;
 }
 
 export interface ParsedAccountNumber {

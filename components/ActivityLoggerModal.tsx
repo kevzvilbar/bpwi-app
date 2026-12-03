@@ -15,6 +15,7 @@ import ActivityCategoryFields from '@/components/ActivityCategoryFields';
 import ActivityMediaCapture from '@/components/ActivityMediaCapture';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import PmLocationCombobox from '@/components/PmLocationCombobox';
+import { getActivityLocationScopeLabel } from '@/lib/site-topology';
 import { AlertBanner, ChipButton, FormField, Modal } from '@/components/ui';
 import {
   MAX_ACTIVITY_PHOTOS,
@@ -195,6 +196,7 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
             <PmLocationCombobox
               value={f.siteOrWell}
               catalog={f.locationCatalog}
+              scopeLabel={getActivityLocationScopeLabel(f.activityType)}
               canManage={f.canManagePmLocations}
               orgId={p.orgId}
               legacyAllowed={f.legacyAllowedSites}
