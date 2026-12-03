@@ -89,7 +89,7 @@ export interface DbSiteBalanceRow {
   last_movement_date: string | null;
 }
 
-export type StockStatus = 'ok' | 'low' | 'out';
+export type StockStatus = 'ok' | 'low' | 'out' | 'discrepancy';
 
 export interface SiteItemBalance {
   item: ConsumableItemRow;
@@ -106,6 +106,7 @@ export interface SiteInventorySummary {
   hasMovements: boolean;
   lowCount: number;
   outCount: number;
+  discrepancyCount: number;
 }
 
 export interface ItemOrgSummary {
@@ -114,6 +115,7 @@ export interface ItemOrgSummary {
   siteBalances: Array<{ siteName: string; balance: number; status: StockStatus }>;
   lowSites: number;
   outSites: number;
+  discrepancySites: number;
 }
 
 export interface InventoryStats {
@@ -122,6 +124,7 @@ export interface InventoryStats {
   activeItems: number;
   lowCount: number;
   outCount: number;
+  discrepancyCount: number;
 }
 
 export const CONSUMABLE_CATEGORY_LABELS: Record<ConsumableCategory, string> = {
@@ -187,7 +190,8 @@ export function computeCountAdjustmentDelta(currentBalance: number, physicalCoun
 }
 
 export function classifyStockStatus(balance: number, threshold: number): StockStatus {
-  if (balance <= 0) return 'out';
+  if (balance < 0) return 'discrepancy';
+  if (balance === 0) return 'out';
   if (threshold > 0 && balance <= threshold) return 'low';
   return 'ok';
 }
@@ -210,6 +214,7 @@ function assembleInventorySummaries(params: {
   const sites: SiteInventorySummary[] = [];
   let lowCount = 0;
   let outCount = 0;
+  let discrepancyCount = 0;
   let sitesWithStock = 0;
 
   const sortedSites = Array.from(siteNameByKey.entries()).sort((a, b) => a[1].localeCompare(b[1]));
@@ -225,6 +230,7 @@ function assembleInventorySummaries(params: {
       const status = classifyStockStatus(balance, Number(item.low_stock_threshold ?? 0));
       if (status === 'low') lowCount += 1;
       if (status === 'out') outCount += 1;
+      if (status === 'discrepancy') discrepancyCount += 1;
       balances.push({
         item,
         balance,
@@ -242,6 +248,7 @@ function assembleInventorySummaries(params: {
       hasMovements,
       lowCount: balances.filter((b) => b.status === 'low').length,
       outCount: balances.filter((b) => b.status === 'out').length,
+      discrepancyCount: balances.filter((b) => b.status === 'discrepancy').length,
     });
   }
 
@@ -250,15 +257,17 @@ function assembleInventorySummaries(params: {
     let totalBalance = 0;
     let lowSites = 0;
     let outSites = 0;
+    let discrepancySites = 0;
     for (const s of sites) {
       const found = s.balances.find((b) => b.item.id === item.id);
       if (!found) continue;
       totalBalance = roundQty3(totalBalance + found.balance);
       if (found.status === 'low') lowSites += 1;
       if (found.status === 'out') outSites += 1;
+      if (found.status === 'discrepancy') discrepancySites += 1;
       siteBalances.push({ siteName: s.siteName, balance: found.balance, status: found.status });
     }
-    return { item, totalBalance, siteBalances, lowSites, outSites };
+    return { item, totalBalance, siteBalances, lowSites, outSites, discrepancySites };
   });
 
   return {
@@ -270,6 +279,7 @@ function assembleInventorySummaries(params: {
       activeItems: activeItems.length,
       lowCount,
       outCount,
+      discrepancyCount,
     },
   };
 }

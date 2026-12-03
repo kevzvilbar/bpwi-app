@@ -4,6 +4,7 @@ import {
   CHLORINE_CHEMICALS,
   DRUM_LEVEL_UNITS,
   expectedChlorineUnit,
+  INITIAL_CHLORINE_REFILL_STATE,
   isDrumLevelLowerAfterRefill,
   type ChlorineAmountUnit,
   type ChlorineRefillFormState,
@@ -19,10 +20,13 @@ interface ChlorineRefillFieldsProps {
 
 /** Form section for the Chlorine Refilling (Dosing Drum) activity. */
 export default function ChlorineRefillFields({ fields, setFields }: ChlorineRefillFieldsProps) {
-  const cl = fields.chlorine;
+  const cl = { ...INITIAL_CHLORINE_REFILL_STATE, ...(fields?.chlorine ?? {}) };
   const expectedUnit = expectedChlorineUnit(cl.chemicalType);
   const patch = (updates: Partial<ChlorineRefillFormState>) =>
-    setFields((prev) => ({ ...prev, chlorine: { ...prev.chlorine, ...updates } }));
+    setFields((prev) => ({
+      ...prev,
+      chlorine: { ...INITIAL_CHLORINE_REFILL_STATE, ...(prev.chlorine ?? {}), ...updates },
+    }));
 
   const numberInput = (
     label: string,

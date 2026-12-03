@@ -161,4 +161,34 @@ describe('ActivityFeedCard Edit/Delete visibility', () => {
 
     expect(screen.getByText(/⚠ Flagged by Kevin Vilbar/)).toBeInTheDocument();
   });
+
+  it('highlights resubmitted previously-flagged logs with REVISED · NEEDS RE-REVIEW and Revision History toggle', () => {
+    render(
+      <ActivityFeedCard
+        act={{
+          ...BASE_ACT,
+          status: 'submitted',
+          verified_at: '2026-11-27T02:00:00Z',
+          review_note: 'Chlorine reading too high — please double check',
+        }}
+        crewNames={[]}
+        canVerifyActivity={true}
+        canEdit={false}
+        canDelete={false}
+        isFlagging={false}
+        flagReason=""
+        onFlagReasonChange={vi.fn()}
+        onToggleFlag={vi.fn()}
+        onVerify={vi.fn()}
+        onConfirmFlag={vi.fn()}
+        onPrint={vi.fn()}
+        onEdit={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText('REVISED · NEEDS RE-REVIEW')).toBeInTheDocument();
+    expect(screen.getByText(/Prior Supervisor Note:/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Revision History' })).toBeInTheDocument();
+  });
 });

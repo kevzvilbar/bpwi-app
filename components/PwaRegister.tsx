@@ -8,7 +8,7 @@ const WARM_INTERVAL_MS = 10 * 60 * 1000;
 let lastWarmAt = 0;
 
 function warmOfflineLogger(force = false) {
-  if (!('serviceWorker' in navigator) || !navigator.onLine) return;
+  if (process.env.NODE_ENV !== 'production' || !('serviceWorker' in navigator) || !navigator.onLine) return;
   if (!force && Date.now() - lastWarmAt < WARM_INTERVAL_MS) return;
   lastWarmAt = Date.now();
   navigator.serviceWorker.ready
@@ -48,7 +48,7 @@ export default function PwaRegister() {
     const onOnline = () => {
       setOffline(false);
       syncStamp();
-      if (pathname !== '/login') warmOfflineLogger(true);
+      if (process.env.NODE_ENV === 'production' && pathname !== '/login') warmOfflineLogger(true);
     };
     window.addEventListener('offline', onOffline);
     window.addEventListener('online', onOnline);
@@ -56,7 +56,7 @@ export default function PwaRegister() {
     // Signing in again after /login must save a fresh copy straight away.
     if (pathname === '/login') lastWarmAt = 0;
 
-    if ('serviceWorker' in navigator) {
+    if (process.env.NODE_ENV === 'production' && 'serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js').catch(() => {});
       // Keep the offline field logger saved while online. Signed-out requests are redirected and ignored.
       if (pathname !== '/login') warmOfflineLogger();

@@ -222,7 +222,14 @@ export default function Setup(p: {
     else if (table === 'area_codes') ({ error } = await sb.from('area_codes').delete().eq('id', id));
     else error = { message: `Unsupported delete table: ${table}` };
     if (error) {
-      setMsg(error.message.includes('foreign key') ? 'Cannot delete: it is still used in the schedule.' : error.message);
+      const msgLower = error.message.toLowerCase();
+      setMsg(
+        msgLower.includes('foreign key') || msgLower.includes('restrict') || msgLower.includes('violates')
+          ? table === 'operators'
+            ? 'Cannot delete: this operator has schedule, standby, leave, or request history. Use Deactivate instead.'
+            : 'Cannot delete: it is still used in the schedule.'
+          : error.message,
+      );
       return;
     }
     if (table === 'operators') setOps((x) => x.filter((_, i) => i !== idx));
@@ -242,6 +249,14 @@ export default function Setup(p: {
       return;
     }
     setConfirmDel({ table, id, idx, label });
+  }
+
+  async function toggleOperatorActive(o: Op, idx: number) {
+    const nextRow = { ...o, is_active: !o.is_active };
+    setOps((list) => list.map((r, j) => (j === idx ? nextRow : r)));
+    if (o.id) {
+      await saveRow('operators', nextRow, idx, `o${idx}`, setOps);
+    }
   }
 
   const markDirty = (key: string) => setDirty((d) => new Set(d).add(key));
@@ -371,6 +386,7 @@ export default function Setup(p: {
             {ops.map((o, i) => (
               <div key={o.id ?? `mn${i}`} className="card" style={{ padding: 12, display: 'grid', gap: 8 }}>
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                  <Badge tone={o.is_active ? 'ok' : 'neutral'} size="sm">#{i + 1}</Badge>
                   <label style={{ fontSize: 12, width: 68 }}>
                     Order
                     <input className="input" type="number" value={o.sort_order} onChange={(e) => upd(setOps, i, { sort_order: +e.target.value })} />
@@ -406,24 +422,35 @@ export default function Setup(p: {
                   </label>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, paddingTop: 4 }}>
-                  <label style={{ fontSize: 13, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                    <input type="checkbox" checked={o.is_active} onChange={(e) => upd(setOps, i, { is_active: e.target.checked })} />
-                    Active
-                  </label>
+                  <Badge tone={o.is_active ? 'ok' : 'neutral'} size="sm">
+                    {o.is_active ? 'Active' : 'Inactive'}
+                  </Badge>
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                     <button className="btn btn-primary" disabled={!o.full_name.trim() || busy === `o${i}`} onClick={() => saveRow('operators', o, i, `o${i}`, setOps)}>
                       {saveLabel(`o${i}`)}
                     </button>
-                    <button className="btn" style={{ color: 'var(--danger)' }} onClick={() => requestDelete('operators', o.id, i, o.full_name || 'this operator', setOps)}>
-                      Delete
-                    </button>
+                    {o.id && (
+                      <button
+                        type="button"
+                        className="btn"
+                        disabled={busy === `o${i}`}
+                        onClick={() => void toggleOperatorActive(o, i)}
+                      >
+                        {o.is_active ? 'Deactivate' : 'Reactivate'}
+                      </button>
+                    )}
+                    {(!o.id || !o.is_active) && (
+                      <button className="btn" style={{ color: 'var(--danger)' }} onClick={() => requestDelete('operators', o.id, i, o.full_name || 'this operator', setOps)}>
+                        Delete
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
             ))}
             <button
               className="btn btn-add"
-              onClick={() => setOps((x) => [...x, { full_name: '', position: '', phone_number: '', default_station: '', sort_order: x.length, is_active: true }])}
+              onClick={() => setOps((x) => [...x, { full_name: '', position: '', phone_number: '', default_station: '', sort_order: x.length + 1, is_active: true }])}
             >
               + Add operator
             </button>
@@ -490,8 +517,11 @@ export default function Setup(p: {
             <tbody>
               {ops.map((o, i) => (
                 <tr key={o.id ?? `n${i}`}>
-                  <td style={{ ...cell, width: 64 }}>
-                    <input style={inp} type="number" value={o.sort_order} onChange={(e) => upd(setOps, i, { sort_order: +e.target.value })} />
+                  <td style={{ ...cell, width: 84, whiteSpace: 'nowrap' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                      <span style={{ fontSize: 11, color: 'var(--text-secondary)', minWidth: 20 }}>#{i + 1}</span>
+                      <input style={{ ...inp, minWidth: 48 }} type="number" value={o.sort_order} onChange={(e) => upd(setOps, i, { sort_order: +e.target.value })} />
+                    </div>
                   </td>
                   <td style={{ ...cell, minWidth: 160 }}>
                     <input style={inp} value={o.full_name} onChange={(e) => upd(setOps, i, { full_name: e.target.value })} />
@@ -514,7 +544,9 @@ export default function Setup(p: {
                     </select>
                   </td>
                   <td style={{ ...cell, textAlign: 'center' }}>
-                    <input type="checkbox" checked={o.is_active} onChange={(e) => upd(setOps, i, { is_active: e.target.checked })} />
+                    <Badge tone={o.is_active ? 'ok' : 'neutral'} size="sm">
+                      {o.is_active ? 'Active' : 'Inactive'}
+                    </Badge>
                   </td>
                   <td style={{ ...cell, whiteSpace: 'nowrap' }}>
                     <button
@@ -525,13 +557,28 @@ export default function Setup(p: {
                     >
                       {saveLabel(`o${i}`)}
                     </button>{' '}
-                    <button
-                      className="btn"
-                      style={{ padding: '4px 9px', color: 'var(--danger)' }}
-                      onClick={() => requestDelete('operators', o.id, i, o.full_name || 'this operator', setOps)}
-                    >
-                      Delete
-                    </button>
+                    {o.id && (
+                      <>
+                        <button
+                          type="button"
+                          className="btn"
+                          style={{ padding: '4px 9px' }}
+                          disabled={busy === `o${i}`}
+                          onClick={() => void toggleOperatorActive(o, i)}
+                        >
+                          {o.is_active ? 'Deactivate' : 'Reactivate'}
+                        </button>{' '}
+                      </>
+                    )}
+                    {(!o.id || !o.is_active) && (
+                      <button
+                        className="btn"
+                        style={{ padding: '4px 9px', color: 'var(--danger)' }}
+                        onClick={() => requestDelete('operators', o.id, i, o.full_name || 'this operator', setOps)}
+                      >
+                        Delete
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -544,13 +591,13 @@ export default function Setup(p: {
                     onClick={() =>
                       setOps((x) => [
                         ...x,
-                        { full_name: '', position: '', phone_number: '', default_station: '', sort_order: x.length, is_active: true },
+                        { full_name: '', position: '', phone_number: '', default_station: '', sort_order: x.length + 1, is_active: true },
                       ])
                     }
                   >
                     + Add operator
                   </button>
-                  <span style={{ marginLeft: 10, color: 'var(--text-secondary)' }}>Tip: untick “Active” instead of deleting to keep history.</span>
+                  <span style={{ marginLeft: 10, color: 'var(--text-secondary)' }}>Use Deactivate to preserve schedule &amp; leave history (delete is blocked if history exists).</span>
                 </td>
               </tr>
             </tfoot>
@@ -615,7 +662,9 @@ export default function Setup(p: {
               Delete {confirmDel.label}?
             </h2>
             <p style={{ margin: 0, fontSize: 13, color: 'var(--text-secondary)' }}>
-              Schedule entries using this item may be affected.
+              {confirmDel.table === 'operators'
+                ? 'Permanently deletes this operator only if they have no schedule, standby, leave, or request history. Keep them deactivated instead to preserve historical records.'
+                : 'Schedule entries using this item may be affected.'}
             </p>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
               <button className="btn" onClick={() => setConfirmDel(null)}>

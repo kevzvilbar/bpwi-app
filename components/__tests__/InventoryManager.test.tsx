@@ -473,4 +473,35 @@ describe('InventoryManager', () => {
       }),
     ]);
   });
+
+  it('flags negative stock as Discrepancy instead of Out and emphasizes Reconcile Count', () => {
+    render(
+      <InventoryManager
+        orgId="org-1"
+        userId="u-mgr"
+        today="2026-12-03"
+        canManage={true}
+        inventoryTableReady={true}
+        initialItems={ITEMS}
+        initialBalances={[
+          {
+            site_key: 'pavia plant',
+            site_name: 'Pavia Plant',
+            item_id: 'item-cl',
+            balance: -15,
+            movement_count: 1,
+            last_movement_date: '2026-12-03',
+          },
+        ]}
+        initialMovements={MOVEMENTS}
+        savedSiteNames={['Pavia Plant']}
+        userNameById={{ 'u-mgr': 'Kevin Vilbar' }}
+      />,
+    );
+
+    expect(screen.getByText('1 Discrepancy')).toBeInTheDocument();
+    expect(screen.getByText('Discrepancy')).toBeInTheDocument();
+    expect(screen.getByText(/Negative balance — missing delivery or unlogged transfer/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reconcile Count' })).toBeInTheDocument();
+  });
 });

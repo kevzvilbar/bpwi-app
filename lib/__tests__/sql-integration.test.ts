@@ -3678,6 +3678,211 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
     await setAuthUid(db, null);
     await db.exec(sql48);
 
+    // 27e. Migration 049: Operator RESTRICT, Transfer Validation + Pack Table, 14-day Backdate & Flagged Revisions
+    const sql49 = fs.readFileSync(
+      path.join(MIGRATIONS_DIR, '049_data_integrity_and_transfer_hardening.sql'),
+      'utf8',
+    );
+    await db.exec(sql49);
+
+    // Deleting an operator with schedule_assignments history MUST fail with ON DELETE RESTRICT (23503)
+    await assert.rejects(
+      () => runAs(adminId, () => db.query(`delete from operators where id = $1`, [opId]), true),
+      /foreign key|restrict|violates/i,
+    );
+    // An unused operator can still be deleted cleanly
+    await runAs(
+      adminId,
+      async () => {
+        const tmpOp = await db.query<{ id: string }>(
+          `insert into operators (organization_id, full_name) values ($1, 'Temp Unused Op') returning id`,
+          [orgId],
+        );
+        const delUnused = await db.query(`delete from operators where id = $1`, [tmpOp.rows[0].id]);
+        assert.equal(delUnused.affectedRows, 1);
+      },
+      true,
+    );
+
+    // Seed pm_locations & opening PAC stock at Pavia Plant for transfer validation tests
+    let openMovId = '';
+    await runAs(
+      adminId,
+      async () => {
+        await db.query(
+          `insert into pm_locations (organization_id, name, sort_order) values
+           ($1, 'Pavia Plant', 1),
+           ($1, 'Wakeboard Plant', 2)
+           on conflict do nothing`,
+          [orgId],
+        );
+        const pacRow = await db.query<{ id: string }>(
+          `select id from consumable_items where organization_id = $1 and code = 'PAC' limit 1`,
+          [orgId],
+        );
+        const insOpen = await db.query<{ id: string }>(
+          `insert into consumable_movements (organization_id, item_id, site_name, movement_type, quantity_delta, movement_date, created_by)
+           values ($1, $2, 'Pavia Plant', 'opening_stock', 50, ((now() at time zone 'Asia/Manila')::date)::text::date, $3)
+           returning id`,
+          [orgId, pacRow.rows[0].id, adminId],
+        );
+        openMovId = insOpen.rows[0].id;
+      },
+      true,
+    );
+
+    const manilaDateRes = await db.query<{ today: string; old_date: string }>(
+      `select
+         to_char((now() at time zone 'Asia/Manila')::date, 'YYYY-MM-DD') as today,
+         to_char(((now() at time zone 'Asia/Manila')::date - 20), 'YYYY-MM-DD') as old_date`,
+    );
+    const manilaTodaySql = manilaDateRes.rows[0].today;
+    const oldBackdateSql = manilaDateRes.rows[0].old_date;
+
+    // Unknown typo site ("Pavai Plnat") rejected
+    await assert.rejects(
+      () =>
+        runAs(subUserId, () =>
+          db.query(
+            `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
+             values ($1, $2, 'stock_transfer', $3, 'Pavia Plant', '{"destinationSite":"Pavai Plnat","items":[{"itemCode":"PAC","quantity":1,"packUnit":"sack_25kg","baseQty":25}]}'::jsonb, false)`,
+            [orgId, subUserId, manilaTodaySql],
+          ),
+        ),
+      /Unknown transfer destination site/i,
+    );
+
+    // Overdraft transfer (99,999 kg with only 50 kg available) rejected
+    await assert.rejects(
+      () =>
+        runAs(subUserId, () =>
+          db.query(
+            `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
+             values ($1, $2, 'stock_transfer', $3, 'Pavia Plant', '{"destinationSite":"Wakeboard Plant","items":[{"itemCode":"PAC","quantity":99999,"packUnit":"kg","baseQty":99999}]}'::jsonb, false)`,
+            [orgId, subUserId, manilaTodaySql],
+          ),
+        ),
+      /Insufficient stock/i,
+    );
+
+    // Client spoofed baseQty=5000 with quantity=1 & packUnit='sack_25kg' computes exact server 25 kg
+    const serverComputedMovs = await runAs(subUserId, async () => {
+      const ins = await db.query<{ id: string }>(
+        `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
+         values ($1, $2, 'stock_transfer', $3, '  pavia plant ', '{"destinationSite":"wakeboard   plant","items":[{"itemCode":"PAC","quantity":1,"packUnit":"sack_25kg","baseQty":5000}]}'::jsonb, false)
+         returning id`,
+        [orgId, subUserId, manilaTodaySql],
+      );
+      const actId = ins.rows[0].id;
+      const movs = await db.query<{ site_name: string; movement_type: string; quantity_delta: string }>(
+        `select site_name, movement_type, quantity_delta::text
+         from consumable_movements
+         where activity_id = $1
+         order by movement_type`,
+        [actId],
+      );
+      await db.query(`delete from daily_activities where id = $1`, [actId]);
+      return movs.rows.map((r) => [r.site_name, r.movement_type, Number(r.quantity_delta)]);
+    });
+    assert.deepEqual(serverComputedMovs, [
+      ['Wakeboard Plant', 'transfer_in', 25],
+      ['Pavia Plant', 'transfer_out', -25],
+    ]);
+
+    // 14-day backdate limit: operator cannot insert activity_date 20 days ago
+    await assert.rejects(
+      () =>
+        runAs(subUserId, () =>
+          db.query(
+            `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
+             values ($1, $2, 'chemical_dosing', $3, 'Pavia Plant', '{"pacAmount":1,"pacUnit":"sacks"}'::jsonb, false)`,
+            [orgId, subUserId, oldBackdateSql],
+          ),
+        ),
+      /within the last 14 days/i,
+    );
+
+    // Flagged log resubmission captures immutable revision snapshot in daily_activity_revisions
+    let revActId = '';
+    await runAs(
+      subUserId,
+      async () => {
+        const ins = await db.query<{ id: string }>(
+          `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, notes, details, status, is_sample)
+           values ($1, $2, 'chemical_dosing', $3, 'Pavia Plant', 'First entry', '{"pacAmount":1,"pacUnit":"sacks"}'::jsonb, 'submitted', false)
+           returning id`,
+          [orgId, subUserId, manilaTodaySql],
+        );
+        revActId = ins.rows[0].id;
+      },
+      true,
+    );
+
+    await runAs(
+      mgr1Id,
+      async () => {
+        await db.query(
+          `update daily_activities
+           set status = 'flagged', verified_by = $2, verified_at = now(), review_note = 'Recount PAC sacks'
+           where id = $1`,
+          [revActId, mgr1Id],
+        );
+      },
+      true,
+    );
+
+    await runAs(
+      subUserId,
+      async () => {
+        const upd = await db.query<{ revision_count: number; resubmitted_at: string | null }>(
+          `update daily_activities
+           set status = 'submitted', notes = 'Corrected entry', details = '{"pacAmount":2,"pacUnit":"sacks"}'::jsonb
+           where id = $1
+           returning revision_count, resubmitted_at::text`,
+          [revActId],
+        );
+        assert.equal(upd.rows[0].revision_count, 1);
+        assert.ok(upd.rows[0].resubmitted_at);
+
+        const revs = await db.query<{
+          revision_no: number;
+          previous_status: string;
+          previous_review_note: string | null;
+          previous_notes: string | null;
+          previous_details: { pacAmount?: number };
+        }>(
+          `select revision_no, previous_status, previous_review_note, previous_notes, previous_details
+           from daily_activity_revisions
+           where activity_id = $1`,
+          [revActId],
+        );
+        assert.equal(revs.rows.length, 1);
+        assert.equal(revs.rows[0].revision_no, 1);
+        assert.equal(revs.rows[0].previous_status, 'flagged');
+        assert.equal(revs.rows[0].previous_review_note, 'Recount PAC sacks');
+        assert.equal(revs.rows[0].previous_notes, 'First entry');
+        assert.equal(revs.rows[0].previous_details.pacAmount, 1);
+      },
+      true,
+    );
+
+    await runAs(
+      adminId,
+      async () => {
+        await db.query(`delete from daily_activities where id = $1`, [revActId]);
+        if (openMovId) await db.query(`delete from consumable_movements where id = $1`, [openMovId]);
+        await db.query(
+          `delete from pm_locations where organization_id = $1 and name in ('Pavia Plant', 'Wakeboard Plant')`,
+          [orgId],
+        );
+      },
+      true,
+    );
+
+    // Re-running 049 migration is idempotent
+    await setAuthUid(db, null);
+    await db.exec(sql49);
+
     // 28. End-state catalog audit: RLS, policies, and SECURITY DEFINER search_path
     const definerFns = await db.query<{ name: string; proconfig: string[] | null }>(
       `select p.proname::text as name, p.proconfig

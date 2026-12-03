@@ -28,13 +28,13 @@ function posWholeNum(raw: string): number | null {
 
 /** Form section for logging Bag Filter replacements (New vs Washed/Recycled) at Pavia Plant or Wells. */
 export default function BagFilterFields({ fields, setFields, siteOrWell }: BagFilterFieldsProps) {
-  const bf = fields.bagFilter ?? INITIAL_BAG_FILTER_STATE;
+  const bf = { ...INITIAL_BAG_FILTER_STATE, ...(fields?.bagFilter ?? {}) };
   const isPavia = isPaviaPlantSite(siteOrWell);
 
   const patch = (updates: Partial<BagFilterFormState>) =>
     setFields((prev) => ({
       ...prev,
-      bagFilter: { ...(prev.bagFilter ?? INITIAL_BAG_FILTER_STATE), ...updates },
+      bagFilter: { ...INITIAL_BAG_FILTER_STATE, ...(prev.bagFilter ?? {}), ...updates },
     }));
 
   const toggleHousing = (tag: string) => {

@@ -55,12 +55,14 @@ const STATUS_TONE: Record<StockStatus, BadgeTone> = {
   ok: 'ok',
   low: 'warn',
   out: 'danger',
+  discrepancy: 'danger',
 };
 
 const STATUS_LABEL: Record<StockStatus, string> = {
   ok: 'OK',
   low: 'Low',
   out: 'Out',
+  discrepancy: 'Discrepancy',
 };
 
 export default function InventoryManager(p: InventoryManagerProps) {
@@ -448,6 +450,7 @@ export default function InventoryManager(p: InventoryManagerProps) {
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                     <strong style={{ fontSize: 15 }}>{site.siteName}</strong>
                     <div style={{ display: 'flex', gap: 4 }}>
+                      {site.discrepancyCount > 0 && <Badge tone="danger" size="sm">{site.discrepancyCount} Discrepancy</Badge>}
                       {site.outCount > 0 && <Badge tone="danger" size="sm">{site.outCount} Out</Badge>}
                       {site.lowCount > 0 && <Badge tone="warn" size="sm">{site.lowCount} Low</Badge>}
                       {site.balances.length === 0 && <Badge tone="neutral" size="sm">No stock</Badge>}
@@ -477,8 +480,8 @@ export default function InventoryManager(p: InventoryManagerProps) {
                           style={{
                             padding: '8px 10px',
                             borderRadius: 8,
-                            border: '1px solid var(--border-light)',
-                            background: 'var(--surface-muted)',
+                            border: `1px solid ${b.status === 'discrepancy' ? 'var(--danger)' : 'var(--border-light)'}`,
+                            background: b.status === 'discrepancy' ? 'var(--danger-bg, rgba(220, 38, 38, 0.08))' : 'var(--surface-muted)',
                             display: 'grid',
                             gap: 6,
                           }}
@@ -493,12 +496,24 @@ export default function InventoryManager(p: InventoryManagerProps) {
                               </div>
                             </div>
                             <div style={{ textAlign: 'right' }}>
-                              <div className="tabular-nums" style={{ fontSize: 15, fontWeight: 800 }}>
+                              <div
+                                className="tabular-nums"
+                                style={{
+                                  fontSize: 15,
+                                  fontWeight: 800,
+                                  color: b.status === 'discrepancy' ? 'var(--danger)' : undefined,
+                                }}
+                              >
                                 {formatInventoryQtyWithPack(b.balance, b.item)}
                               </div>
                               <Badge tone={STATUS_TONE[b.status]} size="sm">{STATUS_LABEL[b.status]}</Badge>
                             </div>
                           </div>
+                          {b.status === 'discrepancy' && (
+                            <div style={{ fontSize: 11.5, color: 'var(--danger)', fontWeight: 600 }}>
+                              Negative balance — missing delivery or unlogged transfer. Reconcile physical count.
+                            </div>
+                          )}
                           {p.canManage && (
                             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                               <button
@@ -510,10 +525,10 @@ export default function InventoryManager(p: InventoryManagerProps) {
                               </button>
                               <button
                                 type="button"
-                                className="btn btn-sm"
+                                className={`btn btn-sm${b.status === 'discrepancy' ? ' btn-primary' : ''}`}
                                 onClick={() => setMoveModal({ open: true, action: 'adjustment', site: site.siteName, itemId: b.item.id })}
                               >
-                                Count
+                                {b.status === 'discrepancy' ? 'Reconcile Count' : 'Count'}
                               </button>
                               <button
                                 type="button"

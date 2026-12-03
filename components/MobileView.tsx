@@ -110,6 +110,7 @@ export default function MobileView(p: {
   const [taskFilter, setTaskFilter] = useState<'open' | 'done' | 'all'>('open');
   const [selectedOp, setSelectedOp] = useState<string>(p.operatorId ?? '');
   const [search, setSearch] = useState('');
+  const [showFieldTools, setShowFieldTools] = useState(false);
   const [remarksDraft, setRemarksDraft] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState('');
   const [msg, setMsg] = useState(p.error);
@@ -474,77 +475,89 @@ export default function MobileView(p: {
     <div className="tasks-shell stack-md">
       <h1 className="sr-only">Tasks, Field Logs and Schedule</h1>
 
-      {showFieldQuickBar && (
-        <div className="card card-pad-sm field-quick-bar" aria-label="Field shift summary and quick actions">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 12.5 }}>
-            <Badge tone={myIsOff && !myStandby ? 'neutral' : 'info'} size="sm">{myShiftLabel}</Badge>
-            <span className="tabular-nums" style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>
-              {myOpenCount} open task{myOpenCount === 1 ? '' : 's'} · {myLogsCount} log{myLogsCount === 1 ? '' : 's'} today
-            </span>
-          </div>
-          <div className="field-quick-links">
-            <Link href="/reports?tab=my" className="field-quick-pill">My Report</Link>
-            <Link href="/activities?tab=job-orders" className="field-quick-pill">Job Orders</Link>
-            <Link href="/activities?tab=handovers" className="field-quick-pill">Handover</Link>
-          </div>
-        </div>
-      )}
-
       {isStaleOfflineDate && (
         <AlertBanner tone="warn">
           Showing cached schedule from {p.date}. New logs will be dated {liveToday} (today); reconnect to refresh today&apos;s roster and PM tasks.
         </AlertBanner>
       )}
 
-      <div className="card card-pad-sm stack-sm mobile-toolbar-compact">
-        <SegmentedTabs
-          ariaLabel="Tasks and field views"
-          className="mobile-full-tabs"
-          size="sm"
-          value={tab}
-          onChange={setTab}
-          items={[
-            { id: 'tasks', label: `Tasks (${delayedTasks.length + upcomingTasks.length})` },
-            { id: 'activities', label: `Today's Logs (${scopedActivities.length})` },
-            { id: 'schedule', label: 'On Duty' },
-          ]}
-        />
-
-        <div className="row-wrap" style={{ gap: 6 }}>
-          <input
-            type="search"
-            className="input"
-            aria-label="Search tasks, logs, or operators"
-            placeholder="Search site, activity, employee…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            style={{ flex: '1 1 160px', minWidth: 0, maxWidth: 280 }}
-          />
-          {(tab === 'tasks' || (tab === 'activities' && p.canVerifyActivity)) && (
-            <select
-              className="input"
-              aria-label="Filter by employee"
-              title={tab === 'tasks' ? 'All employees (incl. substitute coverage)' : 'All employees'}
-              value={selectedOp}
-              onChange={(e) => setSelectedOp(e.target.value)}
-              style={{ flex: '1 1 150px', minWidth: 0, maxWidth: 260 }}
-            >
-              <option value="">All employees</option>
-              {p.operators.map((o) => (
-                <option key={o.id} value={o.id}>{o.full_name}{o.id === p.operatorId ? ' (Me)' : ''}</option>
-              ))}
-            </select>
-          )}
+      <div className="card card-pad-sm stack-xs mobile-toolbar-compact">
+        <div className="row-between-wrap" style={{ gap: 6 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', fontSize: 12 }}>
+            <Badge tone={myIsOff && !myStandby ? 'neutral' : 'info'} size="sm">{myShiftLabel}</Badge>
+            <span className="tabular-nums" style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>
+              {myOpenCount} open · {myLogsCount} logged
+            </span>
+          </div>
           {(p.canLogActivity || p.canLogSampleActivity) && p.orgId && (
             <button
               type="button"
-              className="btn btn-primary font-bold desktop-ml-auto"
+              className="btn btn-primary btn-sm font-bold"
               onClick={() => { setLinkedPmForLog(null); setLoggerOpen(true); }}
               style={{ whiteSpace: 'nowrap' }}
             >
               {p.canLogActivity ? '+ Log Activity' : '+ Log Sample'}
             </button>
           )}
+        </div>
+
+        <div className="row-between-wrap" style={{ gap: 6 }}>
+          <SegmentedTabs
+            ariaLabel="Tasks and field views"
+            className="mobile-full-tabs"
+            size="sm"
+            value={tab}
+            onChange={setTab}
+            items={[
+              { id: 'tasks', label: `Tasks (${delayedTasks.length + upcomingTasks.length})` },
+              { id: 'activities', label: `Logs (${scopedActivities.length})` },
+              { id: 'schedule', label: 'On Duty' },
+            ]}
+          />
+          <button
+            type="button"
+            className="btn btn-sm mobile-only-block"
+            aria-expanded={showFieldTools || Boolean(search)}
+            onClick={() => setShowFieldTools((v) => !v)}
+          >
+            {showFieldTools ? 'Hide Tools' : 'Search & Links'}
+          </button>
+        </div>
+
+        <div className={`field-tools-collapsible stack-xs${showFieldTools || search ? ' is-open' : ''}`}>
+          {showFieldQuickBar && (
+            <div className="field-quick-links">
+              <Link href="/reports?tab=my" className="field-quick-pill">My Report</Link>
+              <Link href="/activities?tab=job-orders" className="field-quick-pill">Job Orders</Link>
+              <Link href="/activities?tab=handovers" className="field-quick-pill">Handover</Link>
+            </div>
+          )}
+          <div className="row-wrap" style={{ gap: 6 }}>
+            <input
+              type="search"
+              className="input"
+              aria-label="Search tasks, logs, or operators"
+              placeholder="Search site, activity, employee…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              style={{ flex: '1 1 160px', minWidth: 0, maxWidth: 280 }}
+            />
+            {(tab === 'tasks' || (tab === 'activities' && p.canVerifyActivity)) && (
+              <select
+                className="input"
+                aria-label="Filter by employee"
+                title={tab === 'tasks' ? 'All employees (incl. substitute coverage)' : 'All employees'}
+                value={selectedOp}
+                onChange={(e) => setSelectedOp(e.target.value)}
+                style={{ flex: '1 1 150px', minWidth: 0, maxWidth: 260 }}
+              >
+                <option value="">All employees</option>
+                {p.operators.map((o) => (
+                  <option key={o.id} value={o.id}>{o.full_name}{o.id === p.operatorId ? ' (Me)' : ''}</option>
+                ))}
+              </select>
+            )}
+          </div>
         </div>
       </div>
 

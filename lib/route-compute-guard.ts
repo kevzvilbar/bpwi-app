@@ -123,8 +123,8 @@ export interface RoutingPolicy {
 /**
  * Resolves OSRM upstream routing policy:
  * - When `OSRM_BASE_URL` is configured, exclusively routes through that self-hosted server.
- * - Otherwise permits free public OSRM servers by default across all environments, unless
- *   `ALLOW_PUBLIC_OSRM_FALLBACK=false` is explicitly set to disable them.
+ * - Otherwise disables public demo OSRM servers by default (returning Haversine distances)
+ *   unless `ALLOW_PUBLIC_OSRM_FALLBACK=true` is explicitly set.
  */
 export function resolveRoutingPolicy(env: {
   osrmBaseUrl?: string;
@@ -135,9 +135,9 @@ export function resolveRoutingPolicy(env: {
   if (customBaseUrl) {
     return { customBaseUrl, allowPublicFallback: false };
   }
-  const explicitDisable = env.allowPublicFallback?.trim().toLowerCase() === 'false';
+  const explicitEnable = env.allowPublicFallback?.trim().toLowerCase() === 'true';
   return {
-    allowPublicFallback: !explicitDisable,
+    allowPublicFallback: explicitEnable,
   };
 }
 

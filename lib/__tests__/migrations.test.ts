@@ -291,11 +291,15 @@ describe('Supabase SQL migrations integrity', () => {
 
     const rootReadme = fs.readFileSync(path.resolve(process.cwd(), 'README.md'), 'utf8');
     const migrationsReadme = fs.readFileSync(path.join(MIGRATIONS_DIR, 'README.md'), 'utf8');
-    assert.match(rootReadme, /045_pac_polymer_consumables\.sql/);
+    assert.match(rootReadme, /049_data_integrity_and_transfer_hardening\.sql/);
     assert.match(migrationsReadme, /\b042\b/);
     assert.match(migrationsReadme, /\b043\b/);
     assert.match(migrationsReadme, /\b044\b/);
     assert.match(migrationsReadme, /\b045\b/);
+    assert.match(migrationsReadme, /\b046\b/);
+    assert.match(migrationsReadme, /\b047\b/);
+    assert.match(migrationsReadme, /\b048\b/);
+    assert.match(migrationsReadme, /\b049\b/);
   });
 
   it('closes flagged-reset delete bypass and requires chlorine chemicalType/unit match in 041_harden_reviewed_deletes_and_chlorine_units.sql', () => {

@@ -64,7 +64,7 @@ describe('consumables inventory helpers', () => {
     assert.equal(computeCountAdjustmentDelta(10, 15.125), 5.125);
 
     assert.equal(classifyStockStatus(0, 20), 'out');
-    assert.equal(classifyStockStatus(-2, 20), 'out');
+    assert.equal(classifyStockStatus(-2, 20), 'discrepancy');
     assert.equal(classifyStockStatus(20, 20), 'low');
     assert.equal(classifyStockStatus(10, 20), 'low');
     assert.equal(classifyStockStatus(21, 20), 'ok');

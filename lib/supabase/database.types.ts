@@ -829,6 +829,8 @@ export type Database = {
           verified_by: string | null;
           verified_at: string | null;
           review_note: string | null;
+          revision_count?: number;
+          resubmitted_at?: string | null;
           is_sample: boolean;
           sample_expires_at: string | null;
           received_at: string;
@@ -867,6 +869,8 @@ export type Database = {
           verified_by?: string | null;
           verified_at?: string | null;
           review_note?: string | null;
+          revision_count?: number;
+          resubmitted_at?: string | null;
           is_sample?: boolean;
           sample_expires_at?: string | null;
           received_at?: string;
@@ -905,6 +909,8 @@ export type Database = {
           verified_by?: string | null;
           verified_at?: string | null;
           review_note?: string | null;
+          revision_count?: number;
+          resubmitted_at?: string | null;
           is_sample?: boolean;
           sample_expires_at?: string | null;
           received_at?: string;
@@ -1371,6 +1377,75 @@ export type Database = {
           reference_no?: string | null;
           notes?: string | null;
           created_by?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      consumable_pack_sizes: {
+        Row: {
+          id: string;
+          item_code: string;
+          pack_unit: string;
+          label: string;
+          factor: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          item_code: string;
+          pack_unit: string;
+          label: string;
+          factor: number;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          item_code?: string;
+          pack_unit?: string;
+          label?: string;
+          factor?: number;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      daily_activity_revisions: {
+        Row: {
+          id: string;
+          organization_id: string;
+          activity_id: string;
+          revision_no: number;
+          edited_by: string | null;
+          previous_status: string;
+          previous_review_note: string | null;
+          previous_site_or_well: string | null;
+          previous_notes: string | null;
+          previous_details: Record<string, unknown>;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          organization_id: string;
+          activity_id: string;
+          revision_no: number;
+          edited_by?: string | null;
+          previous_status: string;
+          previous_review_note?: string | null;
+          previous_site_or_well?: string | null;
+          previous_notes?: string | null;
+          previous_details?: Record<string, unknown>;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          organization_id?: string;
+          activity_id?: string;
+          revision_no?: number;
+          edited_by?: string | null;
+          previous_status?: string;
+          previous_review_note?: string | null;
+          previous_site_or_well?: string | null;
+          previous_notes?: string | null;
+          previous_details?: Record<string, unknown>;
           created_at?: string;
         };
         Relationships: [];

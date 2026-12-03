@@ -62,16 +62,16 @@ describe('resolveRoutingPolicy', () => {
     );
   });
 
-  it('uses public OSRM servers by default when OSRM_BASE_URL is unset, unless explicitly disabled', () => {
-    assert.deepEqual(resolveRoutingPolicy({ nodeEnv: 'production' }), { allowPublicFallback: true });
-    assert.deepEqual(resolveRoutingPolicy({ nodeEnv: 'development' }), { allowPublicFallback: true });
-    assert.deepEqual(
-      resolveRoutingPolicy({ nodeEnv: 'production', allowPublicFallback: 'true' }),
-      { allowPublicFallback: true },
-    );
+  it('defaults public OSRM fallback to OFF (Haversine) unless ALLOW_PUBLIC_OSRM_FALLBACK=true', () => {
+    assert.deepEqual(resolveRoutingPolicy({ nodeEnv: 'production' }), { allowPublicFallback: false });
+    assert.deepEqual(resolveRoutingPolicy({ nodeEnv: 'development' }), { allowPublicFallback: false });
     assert.deepEqual(
       resolveRoutingPolicy({ nodeEnv: 'production', allowPublicFallback: 'false' }),
       { allowPublicFallback: false },
+    );
+    assert.deepEqual(
+      resolveRoutingPolicy({ nodeEnv: 'production', allowPublicFallback: 'true' }),
+      { allowPublicFallback: true },
     );
   });
 });

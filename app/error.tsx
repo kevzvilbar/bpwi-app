@@ -29,9 +29,12 @@ export default function GlobalError({
             <div style={{ marginTop: 4 }}>{error.message}</div>
           </details>
         )}
-        <div>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button className="btn btn-primary" onClick={reset}>
             Try again
+          </button>
+          <button className="btn" type="button" onClick={() => window.location.reload()}>
+            Reload app
           </button>
         </div>
       </div>

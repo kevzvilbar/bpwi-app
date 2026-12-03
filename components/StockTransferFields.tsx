@@ -40,7 +40,7 @@ export default function StockTransferFields({
   siteOrWell,
   savedSiteNames = [],
 }: StockTransferFieldsProps) {
-  const st = fields.stockTransfer ?? INITIAL_STOCK_TRANSFER_STATE;
+  const st = { ...INITIAL_STOCK_TRANSFER_STATE, ...(fields?.stockTransfer ?? {}) };
   const lines = st.items?.length ? st.items : INITIAL_STOCK_TRANSFER_STATE.items;
   const srcClean = (siteOrWell ?? '').trim();
   const srcToken = normalizeSiteToken(srcClean);
@@ -72,7 +72,7 @@ export default function StockTransferFields({
   const patch = (updates: Partial<StockTransferFormState>) =>
     setFields((prev) => ({
       ...prev,
-      stockTransfer: { ...(prev.stockTransfer ?? INITIAL_STOCK_TRANSFER_STATE), ...updates },
+      stockTransfer: { ...INITIAL_STOCK_TRANSFER_STATE, ...(prev.stockTransfer ?? {}), ...updates },
     }));
 
   const updateLine = (idx: number, updates: Partial<StockTransferLineState>) => {

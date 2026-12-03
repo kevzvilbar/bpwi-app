@@ -1,10 +1,12 @@
 'use client';
 
+import { useState } from 'react';
+import { supabaseBrowser } from '@/lib/supabase/client';
 import { fmtTimeManila } from '@/lib/date';
 import { extractGpsMetadata, formatGpsBadgeLabel } from '@/lib/gps-accuracy';
 import { resolveActivityPhotoUrl } from '@/lib/activity-media';
 import { ACTIVITY_BY_ID, type DailyActivityRow } from '@/lib/activity-types';
-import { getSpecialPrintDef, type ActivityPrintMode } from '@/lib/activities/registry';
+import { formatTelemetryFromRegistry, getSpecialPrintDef, type ActivityPrintMode } from '@/lib/activities/registry';
 import { formatTelemetrySummary } from '@/lib/activity-telemetry';
 import type { ActivityResolvedReview } from '@/lib/activity-report-parameters';
 import { Badge } from '@/components/ui';
@@ -39,6 +41,17 @@ export interface ActivityFeedCardProps {
   onDelete: () => void;
 }
 
+interface ActivityRevisionRow {
+  id: string;
+  revision_no: number;
+  previous_status: string;
+  previous_review_note: string | null;
+  previous_site_or_well: string | null;
+  previous_notes: string | null;
+  previous_details: Record<string, unknown>;
+  created_at: string;
+}
+
 /** Renders a single field activity card with telemetry, GPS badge, photos, and review actions. */
 export default function ActivityFeedCard({
   act,
@@ -60,11 +73,42 @@ export default function ActivityFeedCard({
   onEdit,
   onDelete,
 }: ActivityFeedCardProps) {
+  const [revOpen, setRevOpen] = useState(false);
+  const [revLoading, setRevLoading] = useState(false);
+  const [revisions, setRevisions] = useState<ActivityRevisionRow[] | null>(null);
+
   const def = ACTIVITY_BY_ID[act.activity_type];
   const telemetry = formatTelemetrySummary(act);
   const expDays = daysUntil(act.photos_expires_at);
   const statusTone = act.status === 'verified' ? 'ok' : act.status === 'flagged' ? 'danger' : 'info';
+  const isResubmitted = act.status === 'submitted' && Boolean(act.review_note);
   const specialPrint = getSpecialPrintDef(act.activity_type);
+
+  async function toggleRevisions() {
+    if (revOpen) {
+      setRevOpen(false);
+      return;
+    }
+    setRevOpen(true);
+    if (revisions !== null) return;
+    setRevLoading(true);
+    try {
+      const { data, error } = await supabaseBrowser()
+        .from('daily_activity_revisions')
+        .select('id, revision_no, previous_status, previous_review_note, previous_site_or_well, previous_notes, previous_details, created_at')
+        .eq('activity_id', act.id)
+        .order('revision_no', { ascending: false });
+      if (!error && Array.isArray(data)) {
+        setRevisions(data as unknown as ActivityRevisionRow[]);
+      } else {
+        setRevisions([]);
+      }
+    } catch {
+      setRevisions([]);
+    } finally {
+      setRevLoading(false);
+    }
+  }
 
   return (
     <div
@@ -80,6 +124,11 @@ export default function ActivityFeedCard({
           {act.photo_hold && !act.photos_purged_at && (
             <Badge size="sm" tone="warn">
               EVIDENCE HOLD
+            </Badge>
+          )}
+          {isResubmitted && (
+            <Badge size="sm" tone="warn">
+              REVISED · NEEDS RE-REVIEW
             </Badge>
           )}
           <Badge size="sm" tone={statusTone}>
@@ -134,8 +183,47 @@ export default function ActivityFeedCard({
       {act.review_note && (
         <div className="alert alert-danger card-pad-xs text-xs">
           <span>
-            <b>Supervisor Note:</b> {act.review_note}
+            <b>{isResubmitted ? 'Prior Supervisor Note:' : 'Supervisor Note:'}</b> {act.review_note}
           </span>
+        </div>
+      )}
+
+      {revOpen && (
+        <div
+          className="card-pad-xs stack-xs text-xs"
+          style={{ borderRadius: 6, background: 'var(--surface-muted)', border: '1px solid var(--border-light)' }}
+        >
+          <strong>Prior Revision History</strong>
+          {revLoading ? (
+            <span className="text-secondary-xs">Loading prior revisions…</span>
+          ) : !revisions || revisions.length === 0 ? (
+            <span className="text-secondary-xs">No prior revision snapshots stored yet.</span>
+          ) : (
+            revisions.map((rev) => {
+              const priorLines = formatTelemetryFromRegistry({
+                ...act,
+                site_or_well: rev.previous_site_or_well,
+                notes: rev.previous_notes,
+                details: rev.previous_details ?? {},
+              });
+              return (
+                <div key={rev.id} style={{ paddingTop: 4, borderTop: '1px solid var(--border-light)' }}>
+                  <div className="row-between-wrap">
+                    <span className="font-bold">
+                      Revision #{rev.revision_no} ({rev.previous_status.toUpperCase()})
+                    </span>
+                    <span className="text-secondary-xs">{fmtTimeManila(rev.created_at)}</span>
+                  </div>
+                  {rev.previous_site_or_well && <div>Site: {rev.previous_site_or_well}</div>}
+                  {priorLines.map((line, idx) => (
+                    <div key={idx}>{line}</div>
+                  ))}
+                  {rev.previous_notes && <div>Notes: {rev.previous_notes}</div>}
+                  {rev.previous_review_note && <div>Flag Note: {rev.previous_review_note}</div>}
+                </div>
+              );
+            })
+          )}
         </div>
       )}
 
@@ -229,6 +317,11 @@ export default function ActivityFeedCard({
         {canVerifyActivity && !act.is_sample && !act.photos_purged_at && Array.isArray(act.photo_urls) && act.photo_urls.length > 0 && onTogglePhotoHold && (
           <button type="button" className="btn btn-sm" onClick={onTogglePhotoHold}>
             {act.photo_hold ? 'Release Hold' : 'Hold Photos'}
+          </button>
+        )}
+        {(isResubmitted || act.status === 'flagged') && (
+          <button type="button" className="btn btn-sm" onClick={() => void toggleRevisions()}>
+            {revOpen ? 'Hide Revisions' : 'Revision History'}
           </button>
         )}
         <button type="button" className="btn btn-sm" onClick={() => onPrint('activity')}>
