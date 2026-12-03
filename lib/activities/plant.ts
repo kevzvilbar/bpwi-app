@@ -41,6 +41,12 @@ import {
   validateBagFilter,
 } from '../bag-filter.ts';
 import {
+  buildStockTransferPayload,
+  describeStockTransfer,
+  STOCK_TRANSFER_ACTIVITY_TYPE,
+  validateStockTransfer,
+} from '../stock-transfer.ts';
+import {
   buildGensetMonitoringPayload,
   evaluateGensetHealth,
   formatGensetRunModeShort,
@@ -857,6 +863,24 @@ export const PLANT_ACTIVITY_PLUGINS: readonly ActivityPlugin[] = [
     formatParameterRowsOverride: (raw) =>
       describeBagFilter(raw).map((r, i) => ({
         key: `bag_filter_${i}`,
+        label: r.label,
+        value: r.value,
+      })),
+  },
+  {
+    id: STOCK_TRANSFER_ACTIVITY_TYPE,
+    label: 'Chemical & Stock Transfer',
+    shortLabel: 'Stock Transfer',
+    category: 'plant',
+    color: '#0d9488',
+    formColumn: { column_id: null, others_specify: 'STOCK XFER' },
+    validate: ({ details, siteOrWell }) => validateStockTransfer(details.stockTransfer, siteOrWell),
+    buildDetails: (f) => buildStockTransferPayload(f.stockTransfer),
+    formatTelemetry: (act) =>
+      describeStockTransfer(act.details ?? {}, act.site_or_well).map((r) => `${r.label}: ${r.value}`),
+    formatParameterRowsOverride: (raw) =>
+      describeStockTransfer(raw).map((r, i) => ({
+        key: `stock_xfer_${i}`,
         label: r.label,
         value: r.value,
       })),

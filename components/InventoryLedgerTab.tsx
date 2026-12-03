@@ -66,7 +66,14 @@ export default function InventoryLedgerTab(p: InventoryLedgerTabProps) {
             {p.filteredLedger.map((m) => {
               const it = p.itemById.get(m.item_id);
               const isPositive = Number(m.quantity_delta) > 0;
-              const isAuto = m.movement_type === 'activity_usage' || m.movement_type === 'activity_delivery';
+              const isAuto =
+                Boolean(m.activity_id) ||
+                m.movement_type === 'activity_usage' ||
+                m.movement_type === 'activity_delivery';
+              const typeLabel =
+                m.activity_id && (m.movement_type === 'transfer_out' || m.movement_type === 'transfer_in')
+                  ? `${MOVEMENT_TYPE_LABELS[m.movement_type]} (Field)`
+                  : MOVEMENT_TYPE_LABELS[m.movement_type];
               const who = m.created_by ? (p.userNameById[m.created_by] ?? 'Staff') : '';
               const refWho = [m.reference_no, who].filter(Boolean).join(' · ');
               return (
@@ -101,7 +108,7 @@ export default function InventoryLedgerTab(p: InventoryLedgerTabProps) {
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                     <Badge tone={isAuto ? 'info' : isPositive ? 'ok' : 'warn'} size="sm">
-                      {MOVEMENT_TYPE_LABELS[m.movement_type]}
+                      {typeLabel}
                     </Badge>
                     <span className="tabular-nums" style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
                       {m.movement_date}
@@ -139,7 +146,14 @@ export default function InventoryLedgerTab(p: InventoryLedgerTabProps) {
                 {p.filteredLedger.map((m) => {
                   const it = p.itemById.get(m.item_id);
                   const isPositive = Number(m.quantity_delta) > 0;
-                  const isAuto = m.movement_type === 'activity_usage' || m.movement_type === 'activity_delivery';
+                  const isAuto =
+                    Boolean(m.activity_id) ||
+                    m.movement_type === 'activity_usage' ||
+                    m.movement_type === 'activity_delivery';
+                  const typeLabel =
+                    m.activity_id && (m.movement_type === 'transfer_out' || m.movement_type === 'transfer_in')
+                      ? `${MOVEMENT_TYPE_LABELS[m.movement_type]} (Field)`
+                      : MOVEMENT_TYPE_LABELS[m.movement_type];
                   const who = m.created_by ? (p.userNameById[m.created_by] ?? 'Staff') : '';
                   return (
                     <tr key={m.id}>
@@ -148,7 +162,7 @@ export default function InventoryLedgerTab(p: InventoryLedgerTabProps) {
                       <td>{it?.name ?? 'Unknown item'}</td>
                       <td>
                         <Badge tone={isAuto ? 'info' : isPositive ? 'ok' : 'warn'} size="sm">
-                          {MOVEMENT_TYPE_LABELS[m.movement_type]}
+                          {typeLabel}
                         </Badge>
                       </td>
                       <td

@@ -39,6 +39,7 @@ const STRUCTURED_MODAL_ACTIVITY_TYPES = new Set([
   'genset_fuel_distribution',
   'genset_fuel_refill',
   'chlorine_refill',
+  'stock_transfer',
 ]);
 
 /** Modal dialog for logging or editing field activities, linked PM completions, and Job Order fulfillments. */
@@ -288,6 +289,7 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
           leadOpName={f.leadOpName}
           performedBySummary={f.performedBySummary}
           siteOrWell={f.siteOrWell}
+          savedSiteNames={f.locationCatalog.map((l) => l.name)}
         />
 
         {f.activityType !== 'well_pull_out' && f.activityType !== 'tank_cleaning' && (

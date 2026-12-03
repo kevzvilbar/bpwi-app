@@ -11,9 +11,11 @@ import FuelActivityFields from '@/components/FuelActivityFields';
 import ChlorineRefillFields from '@/components/ChlorineRefillFields';
 import ChemicalDosingFields from '@/components/ChemicalDosingFields';
 import BagFilterFields from '@/components/BagFilterFields';
+import StockTransferFields from '@/components/StockTransferFields';
 import GensetMonitoringFields from '@/components/GensetMonitoringFields';
 import { CHEMICAL_DOSING_ACTIVITY_TYPE } from '@/lib/chemical-dosing';
 import { BAG_FILTER_ACTIVITY_TYPE } from '@/lib/bag-filter';
+import { STOCK_TRANSFER_ACTIVITY_TYPE } from '@/lib/stock-transfer';
 import BackwashFields from '@/components/activity-fields/BackwashFields';
 import {
   MeterFieldActivityFields,
@@ -43,6 +45,7 @@ interface ActivityCategoryFieldsProps {
   leadOpName?: string;
   performedBySummary?: string;
   siteOrWell?: string;
+  savedSiteNames?: string[];
 }
 
 type FieldRenderer = (props: ActivityCategoryFieldsProps) => ReactNode;
@@ -103,6 +106,14 @@ const ACTIVITY_FIELD_RENDERERS: Record<string, FieldRenderer> = {
   [CHEMICAL_DOSING_ACTIVITY_TYPE]: (p) => <ChemicalDosingFields fields={p.fields} setFields={p.setFields} />,
   [BAG_FILTER_ACTIVITY_TYPE]: (p) => (
     <BagFilterFields fields={p.fields} setFields={p.setFields} siteOrWell={p.siteOrWell} />
+  ),
+  [STOCK_TRANSFER_ACTIVITY_TYPE]: (p) => (
+    <StockTransferFields
+      fields={p.fields}
+      setFields={p.setFields}
+      siteOrWell={p.siteOrWell}
+      savedSiteNames={p.savedSiteNames}
+    />
   ),
   water_sampling: (p) => <WaterSamplingFields fields={p.fields} setFields={p.setFields} />,
   backwash: (p) => <BackwashFields fields={p.fields} setFields={p.setFields} />,

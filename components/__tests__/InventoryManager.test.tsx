@@ -24,6 +24,10 @@ const movementQueryChain = {
     movementQueryFilters.push({ op: 'not', args });
     return movementQueryChain;
   },
+  is: (...args: unknown[]) => {
+    movementQueryFilters.push({ op: 'is', args });
+    return movementQueryChain;
+  },
   or: (...args: unknown[]) => {
     movementQueryFilters.push({ op: 'or', args });
     return movementQueryChain;
@@ -368,8 +372,8 @@ describe('InventoryManager', () => {
       expect(screen.getAllByText('Historical fuel receipt').length).toBeGreaterThan(0);
     });
     expect(movementQueryFilters).toContainEqual({
-      op: 'in',
-      args: ['movement_type', ['activity_usage', 'activity_delivery']],
+      op: 'not',
+      args: ['activity_id', 'is', null],
     });
 
     await user.selectOptions(screen.getByLabelText('Filter ledger by item'), 'item-gas');
@@ -382,5 +386,91 @@ describe('InventoryManager', () => {
       op: 'eq',
       args: ['item_id', 'item-gas'],
     });
+  });
+
+  it('supports container/pack quick-entry when transferring chlorine between Pavia Plant and Wakeboard Plant in /inventory', async () => {
+    const user = userEvent.setup();
+    movementInsertSelectMock.mockResolvedValueOnce({
+      data: [
+        {
+          id: 'mv-xfer-out',
+          organization_id: 'org-1',
+          item_id: 'item-cl',
+          site_name: 'Pavia Plant',
+          movement_type: 'transfer_out',
+          quantity_delta: -90,
+          movement_date: '2026-12-03',
+          activity_id: null,
+          reference_no: 'XFER-01',
+          notes: 'Transferred to Wakeboard Plant [2 × 45 kg drums]',
+          created_by: 'u-mgr',
+          created_at: '2026-12-03T08:00:00Z',
+        },
+        {
+          id: 'mv-xfer-in',
+          organization_id: 'org-1',
+          item_id: 'item-cl',
+          site_name: 'Wakeboard Plant',
+          movement_type: 'transfer_in',
+          quantity_delta: 90,
+          movement_date: '2026-12-03',
+          activity_id: null,
+          reference_no: 'XFER-01',
+          notes: 'Transferred from Pavia Plant [2 × 45 kg drums]',
+          created_by: 'u-mgr',
+          created_at: '2026-12-03T08:00:00Z',
+        },
+      ],
+      error: null,
+    });
+
+    render(
+      <InventoryManager
+        orgId="org-1"
+        userId="u-mgr"
+        today="2026-12-03"
+        canManage={true}
+        inventoryTableReady={true}
+        initialItems={ITEMS}
+        initialMovements={MOVEMENTS}
+        savedSiteNames={['Pavia Plant', 'Wakeboard Plant']}
+        userNameById={{ 'u-mgr': 'Kevin Vilbar' }}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: '+ Record Stock' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.selectOptions(within(dialog).getByLabelText('Movement Action'), 'transfer');
+    await user.selectOptions(within(dialog).getByLabelText('Consumable Item'), 'item-cl');
+
+    const fromInput = within(dialog).getByLabelText('From Site / Well');
+    await user.clear(fromInput);
+    await user.type(fromInput, 'Pavia Plant');
+    await user.type(within(dialog).getByLabelText('To Site / Well'), 'Wakeboard Plant');
+
+    await user.selectOptions(within(dialog).getByLabelText('Pack / Unit'), 'drum_45kg');
+    await user.type(within(dialog).getByLabelText('Quantity'), '2');
+    expect(within(dialog).getByText(/= 90 kg/)).toBeInTheDocument();
+
+    await user.type(within(dialog).getByLabelText('DR / Receipt #'), 'XFER-01');
+    await user.click(within(dialog).getByRole('button', { name: 'Save Movement' }));
+
+    await waitFor(() => expect(movementInsertPayloads.length).toBe(1));
+    expect(movementInsertPayloads[0]).toEqual([
+      expect.objectContaining({
+        item_id: 'item-cl',
+        site_name: 'Pavia Plant',
+        movement_type: 'transfer_out',
+        quantity_delta: -90,
+        reference_no: 'XFER-01',
+      }),
+      expect.objectContaining({
+        item_id: 'item-cl',
+        site_name: 'Wakeboard Plant',
+        movement_type: 'transfer_in',
+        quantity_delta: 90,
+        reference_no: 'XFER-01',
+      }),
+    ]);
   });
 });

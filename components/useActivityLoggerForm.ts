@@ -792,6 +792,7 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
       startedHHMM,
       completedHHMM,
       details,
+      siteOrWell: siteCheck.value || siteOrWell,
     });
     if (detailProblem) {
       setErrMsg(detailProblem);

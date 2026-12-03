@@ -7,6 +7,7 @@ import { supabaseBrowser } from '@/lib/supabase/client';
 import { BAG_FILTER_ACTIVITY_TYPE } from '@/lib/bag-filter';
 import { CHEMICAL_DOSING_ACTIVITY_TYPE } from '@/lib/chemical-dosing';
 import { CHLORINE_REFILL_ACTIVITY_TYPE } from '@/lib/chlorine-refill';
+import { STOCK_TRANSFER_ACTIVITY_TYPE } from '@/lib/stock-transfer';
 import { currentManilaHHMM } from '@/lib/activity-logger-details';
 import { getErrorMessage } from '@/lib/error-utils';
 import { enqueueOfflineActivity } from '@/lib/offline-queue';
@@ -87,6 +88,7 @@ const PLANT_ACTIVITY_TYPES = [
 const QUICK_LOG_ACTIONS = [
   { activityType: CHEMICAL_DOSING_ACTIVITY_TYPE, label: '+ PAC / Polymer' },
   { activityType: CHLORINE_REFILL_ACTIVITY_TYPE, label: '+ Chlorine' },
+  { activityType: STOCK_TRANSFER_ACTIVITY_TYPE, label: '+ Transfer Stock' },
   { activityType: 'backwash', label: '+ MMF Backwash' },
   { activityType: BAG_FILTER_ACTIVITY_TYPE, label: '+ 5 µm Bag Filter' },
   { activityType: 'water_sampling', label: '+ Water Sample' },
@@ -916,6 +918,9 @@ export default function ActivitiesPaviaPlantTab({
                     ? prev.map((x) => (x.id === savedAct.id ? nextRow : x))
                     : [...prev, nextRow];
                 });
+              }
+              if (savedAct.activity_type === STOCK_TRANSFER_ACTIVITY_TYPE) {
+                void loadData();
               }
               setBannerMsg('✓ Logged Pavia Plant activity.');
             } else {

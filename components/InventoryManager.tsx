@@ -20,7 +20,6 @@ import InventoryLedgerTab from '@/components/InventoryLedgerTab';
 import InventoryCatalogTab from '@/components/InventoryCatalogTab';
 import {
   applyMovementsToBalances,
-  AUTO_MOVEMENT_TYPES,
   buildInventoryCsv,
   buildInventoryLedgerOrFilter,
   computeInventorySummaries,
@@ -163,9 +162,9 @@ export default function InventoryManager(p: InventoryManagerProps) {
           { count: 'exact' },
         );
       if (source === 'auto') {
-        query = query.in('movement_type', [...AUTO_MOVEMENT_TYPES]);
+        query = query.not('activity_id', 'is', null);
       } else if (source === 'manual') {
-        query = query.not('movement_type', 'in', `(${AUTO_MOVEMENT_TYPES.join(',')})`);
+        query = query.is('activity_id', null);
       }
       if (itemId !== 'all') {
         query = query.eq('item_id', itemId);
@@ -238,7 +237,10 @@ export default function InventoryManager(p: InventoryManagerProps) {
     const q = search.trim().toLowerCase();
     return movements.filter((m) => {
       const it = itemById.get(m.item_id);
-      const isAuto = m.movement_type === 'activity_usage' || m.movement_type === 'activity_delivery';
+      const isAuto =
+        Boolean(m.activity_id) ||
+        m.movement_type === 'activity_usage' ||
+        m.movement_type === 'activity_delivery';
       if (ledgerSource === 'auto' && !isAuto) return false;
       if (ledgerSource === 'manual' && isAuto) return false;
       if (ledgerItemId !== 'all' && m.item_id !== ledgerItemId) return false;

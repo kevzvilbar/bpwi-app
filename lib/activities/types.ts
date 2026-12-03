@@ -6,6 +6,7 @@ import type { FuelActivitiesFormState } from '../fuel-activities.ts';
 import type { ChlorineRefillFormState } from '../chlorine-refill.ts';
 import type { ChemicalDosingFormState } from '../chemical-dosing.ts';
 import type { BagFilterFormState } from '../bag-filter.ts';
+import type { StockTransferFormState } from '../stock-transfer.ts';
 import type { GensetMonitoringFormState } from '../genset-monitoring.ts';
 import type { BackwashFlowUnit, BackwashVolumeMode } from '../backwash-volume.ts';
 
@@ -201,6 +202,9 @@ export interface ActivityDetailFieldsState {
 
   // 14. Bag Filter Replacement / Washing (Pavia Plant & Wells)
   bagFilter: BagFilterFormState;
+
+  // 15. Chemical & Stock Transfer Between Sites
+  stockTransfer: StockTransferFormState;
 }
 
 export type ActivityPrintMode =
@@ -240,6 +244,7 @@ export interface ActivityValidationContext {
   startedHHMM: string;
   completedHHMM: string;
   details: ActivityDetailFieldsState;
+  siteOrWell?: string;
 }
 
 export interface ActivityPlugin extends ActivityTypeDef {

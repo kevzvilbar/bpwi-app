@@ -1321,6 +1321,7 @@ export type Database = {
           quantity_delta: number;
           movement_date: string;
           activity_id: string | null;
+          transfer_group_id?: string | null;
           reference_no: string | null;
           notes: string | null;
           created_by: string | null;
@@ -1343,6 +1344,7 @@ export type Database = {
           quantity_delta: number;
           movement_date?: string;
           activity_id?: string | null;
+          transfer_group_id?: string | null;
           reference_no?: string | null;
           notes?: string | null;
           created_by?: string | null;
@@ -1365,6 +1367,7 @@ export type Database = {
           quantity_delta?: number;
           movement_date?: string;
           activity_id?: string | null;
+          transfer_group_id?: string | null;
           reference_no?: string | null;
           notes?: string | null;
           created_by?: string | null;

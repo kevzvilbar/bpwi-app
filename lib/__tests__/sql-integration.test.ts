@@ -3598,6 +3598,86 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
     await setAuthUid(db, null);
     await db.exec(sql47);
 
+    // 27d. Migration 048: Chemical & Consumable Stock Transfers (field activity + transfer_group_id)
+    const sql48 = fs.readFileSync(path.join(MIGRATIONS_DIR, '048_consumable_stock_transfers.sql'), 'utf8');
+    await db.exec(sql48);
+
+    // Same source and destination site is rejected (errcode 22023)
+    await assert.rejects(
+      () =>
+        runAs(subUserId, () =>
+          db.query(
+            `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
+             values ($1, $2, 'stock_transfer', '2026-12-03', 'Pavia Plant', '{"destinationSite":"  pavia plant ","items":[{"itemCode":"CHLORINE_GRAN","quantity":1,"packUnit":"drum_45kg","baseQty":45,"baseUnit":"kg"}]}'::jsonb, false)`,
+            [orgId, subUserId],
+          ),
+        ),
+      /must be different/i,
+    );
+
+    // Sample stock_transfer creates 0 inventory movements
+    await runAs(mgr1Id, async () => {
+      const sRes = await db.query<{ id: string }>(
+        `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
+         values ($1, $2, 'stock_transfer', '2026-12-03', 'Pavia Plant', '{"destinationSite":"Wakeboard Plant","items":[{"itemCode":"CHLORINE_GRAN","quantity":2,"packUnit":"drum_45kg","baseQty":90,"baseUnit":"kg"}]}'::jsonb, true)
+         returning id`,
+        [orgId, mgr1Id],
+      );
+      const sMovs = await db.query(`select id from consumable_movements where activity_id = $1`, [sRes.rows[0].id]);
+      assert.equal(sMovs.rows.length, 0);
+      await db.query(`delete from daily_activities where id = $1`, [sRes.rows[0].id]);
+    }, true);
+
+    // Operator logs 2 x 45 kg drums of Chlorine Granules + 4 pcs 5um Bag Filter from Pavia Plant -> Wakeboard Plant
+    const xferMovs = await runAs(subUserId, async () => {
+      const ins = await db.query<{ id: string }>(
+        `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
+         values (
+           $1, $2, 'stock_transfer', '2026-12-03', 'Pavia Plant',
+           '{"destinationSite":"Wakeboard Plant","referenceNo":"XFER-048","vehicleOrPlate":"ABC-1234","items":[{"itemCode":"CHLORINE_GRAN","quantity":2,"packUnit":"drum_45kg","baseQty":90,"baseUnit":"kg"},{"itemCode":"BAG_FILTER_5UM","quantity":4,"packUnit":"pcs","baseQty":4,"baseUnit":"pcs"}]}'::jsonb,
+           false
+         )
+         returning id`,
+        [orgId, subUserId],
+      );
+      const actId = ins.rows[0].id;
+      const movs = await db.query<{
+        code: string;
+        site_name: string;
+        movement_type: string;
+        quantity_delta: string;
+        transfer_group_id: string | null;
+        reference_no: string | null;
+      }>(
+        `select ci.code, cm.site_name, cm.movement_type, cm.quantity_delta::text, cm.transfer_group_id::text, cm.reference_no
+         from consumable_movements cm
+         join consumable_items ci on ci.id = cm.item_id
+         where cm.activity_id = $1
+         order by ci.code, cm.movement_type`,
+        [actId],
+      );
+      assert.equal(movs.rows.length, 4);
+      const grpIds = new Set(movs.rows.map((r) => r.transfer_group_id));
+      assert.equal(grpIds.size, 1);
+      assert.ok(movs.rows[0].transfer_group_id);
+
+      // Delete activity cascades cleanly to remove all paired transfer movements
+      await db.query(`delete from daily_activities where id = $1`, [actId]);
+      const postDel = await db.query(`select id from consumable_movements where activity_id = $1`, [actId]);
+      assert.equal(postDel.rows.length, 0);
+      return movs.rows.map((r) => [r.code, r.site_name, r.movement_type, Number(r.quantity_delta), r.reference_no]);
+    });
+    assert.deepEqual(xferMovs, [
+      ['BAG_FILTER_5UM', 'Wakeboard Plant', 'transfer_in', 4, 'XFER-048'],
+      ['BAG_FILTER_5UM', 'Pavia Plant', 'transfer_out', -4, 'XFER-048'],
+      ['CHLORINE_GRAN', 'Wakeboard Plant', 'transfer_in', 90, 'XFER-048'],
+      ['CHLORINE_GRAN', 'Pavia Plant', 'transfer_out', -90, 'XFER-048'],
+    ]);
+
+    // Re-running 048 migration is idempotent
+    await setAuthUid(db, null);
+    await db.exec(sql48);
+
     // 28. End-state catalog audit: RLS, policies, and SECURITY DEFINER search_path
     const definerFns = await db.query<{ name: string; proconfig: string[] | null }>(
       `select p.proname::text as name, p.proconfig

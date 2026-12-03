@@ -53,6 +53,11 @@ import {
   type BagFilterFormState,
 } from './bag-filter.ts';
 import {
+  INITIAL_STOCK_TRANSFER_STATE,
+  hydrateStockTransferDetails,
+  type StockTransferFormState,
+} from './stock-transfer.ts';
+import {
   INITIAL_GENSET_MONITORING_STATE,
   hydrateGensetMonitoringDetails,
   type GensetMonitoringFormState,
@@ -77,6 +82,7 @@ export type {
   GensetMonitoringFormState,
   HaulingCycleItem,
   LeakVolumeLossFormState,
+  StockTransferFormState,
   TankCleaningFormDetails,
   UsedMaterialItem,
   WellPulloutFormDetails,
@@ -173,6 +179,7 @@ export const INITIAL_ACTIVITY_DETAIL_FIELDS: ActivityDetailFieldsState = {
   chlorine: INITIAL_CHLORINE_REFILL_STATE,
   chemicalDosing: INITIAL_CHEMICAL_DOSING_STATE,
   bagFilter: INITIAL_BAG_FILTER_STATE,
+  stockTransfer: INITIAL_STOCK_TRANSFER_STATE,
 };
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
@@ -189,6 +196,7 @@ export function mergeActivityDetailDefaults(
   const src = isRecord(raw) ? (raw as Partial<ActivityDetailFieldsState>) : {};
   const rawFuel = isRecord(src.fuel) ? src.fuel : undefined;
   const rawBf = isRecord(src.bagFilter) ? src.bagFilter : undefined;
+  const rawXfer = isRecord(src.stockTransfer) ? src.stockTransfer : undefined;
   return {
     ...INITIAL_ACTIVITY_DETAIL_FIELDS,
     ...src,
@@ -228,6 +236,14 @@ export function mergeActivityDetailDefaults(
       ...INITIAL_BAG_FILTER_STATE,
       ...(rawBf ?? {}),
       housings: Array.isArray(rawBf?.housings) ? (rawBf.housings as string[]) : [],
+    },
+    stockTransfer: {
+      ...INITIAL_STOCK_TRANSFER_STATE,
+      ...(rawXfer ?? {}),
+      items:
+        Array.isArray(rawXfer?.items) && rawXfer.items.length > 0
+          ? rawXfer.items
+          : INITIAL_STOCK_TRANSFER_STATE.items.map((row) => ({ ...row })),
     },
     blowOffs:
       Array.isArray(src.blowOffs) && src.blowOffs.length > 0
@@ -367,6 +383,7 @@ export function hydrateActivityDetailFields(
   next.chlorine = hydrateChlorineRefillDetails(d);
   next.chemicalDosing = hydrateChemicalDosingDetails(d);
   next.bagFilter = hydrateBagFilterDetails(d);
+  next.stockTransfer = hydrateStockTransferDetails(d);
 
   return next;
 }

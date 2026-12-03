@@ -47,9 +47,9 @@ function makeDummyActivity(activityType: string, details: Record<string, unknown
 }
 
 describe('activity plugin registry invariants', () => {
-  it('registers all 34 unique activity plugins in canonical ACTIVITY_TYPES order', () => {
-    assert.equal(ACTIVITY_PLUGINS.length, 34);
-    assert.equal(ACTIVITY_PLUGIN_BY_ID.size, 34);
+  it('registers all 35 unique activity plugins in canonical ACTIVITY_TYPES order', () => {
+    assert.equal(ACTIVITY_PLUGINS.length, 35);
+    assert.equal(ACTIVITY_PLUGIN_BY_ID.size, 35);
     assert.deepEqual(
       ACTIVITY_PLUGINS.map((p) => p.id),
       ACTIVITY_TYPES.map((t) => t.id),
@@ -115,6 +115,43 @@ describe('activity plugin registry invariants', () => {
         details: {
           ...INITIAL_ACTIVITY_DETAIL_FIELDS,
           chemicalDosing: { pacAmount: '2', pacUnit: 'sacks', polymerAmount: '', polymerUnit: 'kg' },
+        },
+      }),
+      null,
+    );
+    assert.ok(
+      validateActivityDetails({
+        activityType: 'stock_transfer',
+        startedHHMM: '08:00',
+        completedHHMM: '08:30',
+        siteOrWell: 'Pavia Plant',
+        details: {
+          ...INITIAL_ACTIVITY_DETAIL_FIELDS,
+          stockTransfer: {
+            destinationSite: 'Pavia Plant',
+            items: [{ itemCode: 'CHLORINE_GRAN', quantity: '2', packUnit: 'drum_45kg' }],
+            vehicleOrPlate: '',
+            driverOrCourier: '',
+            referenceNo: '',
+          },
+        },
+      }),
+    );
+    assert.equal(
+      validateActivityDetails({
+        activityType: 'stock_transfer',
+        startedHHMM: '08:00',
+        completedHHMM: '08:30',
+        siteOrWell: 'Pavia Plant',
+        details: {
+          ...INITIAL_ACTIVITY_DETAIL_FIELDS,
+          stockTransfer: {
+            destinationSite: 'Wakeboard Plant',
+            items: [{ itemCode: 'CHLORINE_GRAN', quantity: '2', packUnit: 'drum_45kg' }],
+            vehicleOrPlate: 'ABC-1234',
+            driverOrCourier: 'Juan',
+            referenceNo: 'XFER-1',
+          },
         },
       }),
       null,

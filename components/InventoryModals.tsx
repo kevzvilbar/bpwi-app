@@ -14,6 +14,7 @@ import {
   type ConsumableItemRow,
   type ConsumableMovementRow,
 } from '@/lib/inventory';
+import { convertTransferQtyToBase, getTransferPackOptions } from '@/lib/stock-transfer';
 
 export type MovementActionKind = 'delivery' | 'opening_stock' | 'adjustment' | 'manual_usage' | 'transfer';
 
@@ -48,6 +49,7 @@ export function StockMovementModal(p: StockMovementModalProps) {
   const [siteName, setSiteName] = useState(defaultSite);
   const [destSiteName, setDestSiteName] = useState('');
   const [itemId, setItemId] = useState(defaultItemId);
+  const [packUnit, setPackUnit] = useState('');
   const [quantityInput, setQuantityInput] = useState('');
   const [movementDate, setMovementDate] = useState(p.today);
   const [referenceNo, setReferenceNo] = useState('');
@@ -61,6 +63,7 @@ export function StockMovementModal(p: StockMovementModalProps) {
     setSiteName(defaultSite);
     setDestSiteName('');
     setItemId(defaultItemId);
+    setPackUnit('');
     setQuantityInput('');
     setMovementDate(p.today);
     setReferenceNo('');
@@ -71,10 +74,22 @@ export function StockMovementModal(p: StockMovementModalProps) {
   if (!p.open) return null;
 
   const selectedItem = activeItems.find((it) => it.id === itemId) ?? activeItems[0];
+  const packOptions = action !== 'adjustment' ? getTransferPackOptions(selectedItem?.code) : [];
+  const activePackId =
+    packOptions.length > 1 && packOptions.some((opt) => opt.id === packUnit)
+      ? packUnit
+      : (selectedItem?.unit ?? '');
   const siteKey = normalizeInventorySiteKey(siteName);
   const currentBal = selectedItem && siteKey ? (p.currentBalanceBySiteItem.get(`${siteKey}::${selectedItem.id}`) ?? 0) : 0;
+  const destKey = action === 'transfer' ? normalizeInventorySiteKey(destSiteName) : '';
+  const destBal = selectedItem && destKey ? (p.currentBalanceBySiteItem.get(`${destKey}::${selectedItem.id}`) ?? 0) : 0;
   const parsedQty = Number(quantityInput);
   const hasValidNum = quantityInput.trim() !== '' && Number.isFinite(parsedQty);
+  const effectiveQty =
+    hasValidNum && action !== 'adjustment' && packOptions.length > 1 && selectedItem?.code
+      ? convertTransferQtyToBase(parsedQty, selectedItem.code, activePackId)
+      : parsedQty;
+  const activePackPreset = packOptions.find((opt) => opt.id === activePackId);
   const adjDelta = action === 'adjustment' && hasValidNum ? computeCountAdjustmentDelta(currentBal, parsedQty) : null;
 
   async function submit(e: React.FormEvent) {
@@ -96,6 +111,7 @@ export function StockMovementModal(p: StockMovementModalProps) {
       movement_type: ConsumableMovementRow['movement_type'];
       quantity_delta: number;
       movement_date: string;
+      transfer_group_id?: string | null;
       reference_no: string | null;
       notes: string | null;
       created_by: string | null;
@@ -118,13 +134,21 @@ export function StockMovementModal(p: StockMovementModalProps) {
       });
     } else if (action === 'transfer') {
       const cleanDest = destSiteName.trim().replace(/\s+/g, ' ');
-      const qty = roundQty3(parsedQty);
+      const qty = roundQty3(effectiveQty);
       if (qty <= 0) { setErr('Transfer quantity must be greater than 0.'); return; }
       if (!cleanDest) { setErr('Enter a destination site for the transfer.'); return; }
       if (normalizeInventorySiteKey(cleanDest) === normalizeInventorySiteKey(cleanSite)) {
         setErr('Source and destination sites must be different.');
         return;
       }
+      const transferGroupId =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : null;
+      const packTag =
+        activePackPreset && activePackPreset.factor > 1
+          ? `${parsedQty} × ${activePackPreset.shortLabel}${Math.abs(parsedQty) === 1 ? '' : 's'}`
+          : '';
+      const outNoteBase = cleanNote ? `${cleanNote} (To: ${cleanDest})` : `Transferred to ${cleanDest}`;
+      const inNoteBase = cleanNote ? `${cleanNote} (From: ${cleanSite})` : `Transferred from ${cleanSite}`;
       payloads.push(
         {
           organization_id: p.orgId,
@@ -133,8 +157,9 @@ export function StockMovementModal(p: StockMovementModalProps) {
           movement_type: 'transfer_out',
           quantity_delta: -qty,
           movement_date: movementDate || p.today,
+          ...(transferGroupId ? { transfer_group_id: transferGroupId } : {}),
           reference_no: cleanRef,
-          notes: cleanNote ? `${cleanNote} (To: ${cleanDest})` : `Transferred to ${cleanDest}`,
+          notes: packTag ? `${outNoteBase} [${packTag}]` : outNoteBase,
           created_by: p.userId || null,
         },
         {
@@ -144,13 +169,14 @@ export function StockMovementModal(p: StockMovementModalProps) {
           movement_type: 'transfer_in',
           quantity_delta: qty,
           movement_date: movementDate || p.today,
+          ...(transferGroupId ? { transfer_group_id: transferGroupId } : {}),
           reference_no: cleanRef,
-          notes: cleanNote ? `${cleanNote} (From: ${cleanSite})` : `Transferred from ${cleanSite}`,
+          notes: packTag ? `${inNoteBase} [${packTag}]` : inNoteBase,
           created_by: p.userId || null,
         },
       );
     } else {
-      const qty = roundQty3(parsedQty);
+      const qty = roundQty3(effectiveQty);
       if (qty <= 0) { setErr('Quantity must be greater than 0.'); return; }
       payloads.push({
         organization_id: p.orgId,
@@ -167,10 +193,18 @@ export function StockMovementModal(p: StockMovementModalProps) {
 
     setBusy(true);
     try {
-      const { data, error } = await sb
+      const selectCols =
+        'id, organization_id, item_id, site_name, movement_type, quantity_delta, movement_date, activity_id, reference_no, notes, created_by, created_at';
+      let { data, error } = await sb
         .from('consumable_movements')
         .insert(payloads)
-        .select('id, organization_id, item_id, site_name, movement_type, quantity_delta, movement_date, activity_id, reference_no, notes, created_by, created_at');
+        .select(selectCols);
+      if (error && /transfer_group_id|42703/i.test(`${error.code ?? ''} ${error.message ?? ''}`)) {
+        const legacyPayloads = payloads.map(({ transfer_group_id: _omit, ...rest }) => rest);
+        const retryRes = await sb.from('consumable_movements').insert(legacyPayloads).select(selectCols);
+        data = retryRes.data;
+        error = retryRes.error;
+      }
       if (error) {
         setErr(error.message);
         return;
@@ -236,7 +270,12 @@ export function StockMovementModal(p: StockMovementModalProps) {
                 className="input"
                 aria-label="Consumable Item"
                 value={selectedItem?.id ?? ''}
-                onChange={(e) => setItemId(e.target.value)}
+                onChange={(e) => {
+                  const nextId = e.target.value;
+                  const nextItem = activeItems.find((it) => it.id === nextId);
+                  setItemId(nextId);
+                  setPackUnit(nextItem?.unit ?? '');
+                }}
                 required
               >
                 {activeItems.map((it) => (
@@ -255,23 +294,43 @@ export function StockMovementModal(p: StockMovementModalProps) {
           </datalist>
 
           {selectedItem && siteName.trim() && (
-            <div style={{ fontSize: 12, color: 'var(--text-secondary)', padding: '6px 10px', borderRadius: 6, background: 'var(--surface-muted)' }}>
-              Current balance at <b>{siteName.trim()}</b>: <b>{formatInventoryQty(currentBal, selectedItem.unit)}</b>
-              {adjDelta !== null && (
-                <span>
-                  {' '}→ Adjustment: <b style={{ color: adjDelta >= 0 ? 'var(--ok-fg)' : 'var(--danger)' }}>
-                    {adjDelta >= 0 ? '+' : ''}{formatInventoryQty(adjDelta, selectedItem.unit)}
-                  </b>
-                </span>
+            <div style={{ fontSize: 12, color: 'var(--text-secondary)', padding: '6px 10px', borderRadius: 6, background: 'var(--surface-muted)', display: 'grid', gap: 4 }}>
+              <div>
+                Current balance at <b>{siteName.trim()}</b>: <b>{formatInventoryQty(currentBal, selectedItem.unit)}</b>
+                {action === 'transfer' && hasValidNum && effectiveQty > 0 && (
+                  <span>
+                    {' '}→ After transfer: <b>{formatInventoryQty(roundQty3(currentBal - effectiveQty), selectedItem.unit)}</b>
+                  </span>
+                )}
+                {action === 'transfer' && destSiteName.trim() && (
+                  <span>
+                    {' '}· To <b>{destSiteName.trim()}</b>: <b>{formatInventoryQty(destBal, selectedItem.unit)}</b>
+                    {hasValidNum && effectiveQty > 0 ? ` → ${formatInventoryQty(roundQty3(destBal + effectiveQty), selectedItem.unit)}` : ''}
+                  </span>
+                )}
+                {adjDelta !== null && (
+                  <span>
+                    {' '}→ Adjustment: <b style={{ color: adjDelta >= 0 ? 'var(--ok-fg)' : 'var(--danger)' }}>
+                      {adjDelta >= 0 ? '+' : ''}{formatInventoryQty(adjDelta, selectedItem.unit)}
+                    </b>
+                  </span>
+                )}
+              </div>
+              {action === 'transfer' && hasValidNum && effectiveQty > currentBal && (
+                <div style={{ color: 'var(--warn-fg, #b45309)', fontWeight: 600 }}>
+                  Heads-up: transfer exceeds current recorded balance at {siteName.trim()} ({formatInventoryQty(currentBal, selectedItem.unit)}).
+                </div>
               )}
             </div>
           )}
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 8 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 8 }}>
             <label style={{ fontSize: 12, fontWeight: 600, minWidth: 0, display: 'grid', gap: 4 }}>
               {action === 'adjustment'
                 ? `Physical Count (${selectedItem?.unit ?? ''})`
-                : `Quantity (${selectedItem?.unit ?? ''})`}
+                : packOptions.length > 1
+                  ? 'Quantity'
+                  : `Quantity (${selectedItem?.unit ?? ''})`}
               <input
                 className="input"
                 aria-label={action === 'adjustment' ? 'Physical Count' : 'Quantity'}
@@ -284,6 +343,23 @@ export function StockMovementModal(p: StockMovementModalProps) {
                 required
               />
             </label>
+            {packOptions.length > 1 && selectedItem && (
+              <label style={{ fontSize: 12, fontWeight: 600, minWidth: 0, display: 'grid', gap: 4 }}>
+                Pack / Unit {hasValidNum && activePackPreset && activePackPreset.factor > 1 ? `(= ${formatInventoryQty(effectiveQty, selectedItem.unit)})` : ''}
+                <select
+                  className="input"
+                  aria-label="Pack / Unit"
+                  value={activePackId}
+                  onChange={(e) => setPackUnit(e.target.value)}
+                >
+                  {packOptions.map((opt) => (
+                    <option key={opt.id} value={opt.id}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <label style={{ fontSize: 12, fontWeight: 600, minWidth: 0, display: 'grid', gap: 4 }}>
               Date
               <input

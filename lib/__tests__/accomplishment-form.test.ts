@@ -43,6 +43,22 @@ describe('BPEMS-F-002 accomplishment form mapping', () => {
     assert.match(chemRemarks, /Poly Aluminum Chloride \(PAC\): 50 kg \(2 sacks\)/);
     assert.match(chemRemarks, /Polymer \(Cationic\): 25 kg \(1 sack\)/);
     assert.match(chemRemarks, /Morning dosing/);
+
+    assert.deepEqual(mapActivityToFormColumn('stock_transfer'), { column_id: null, others_specify: 'STOCK XFER' });
+    const xferRemarks = buildActivityRemarks({
+      activity_type: 'stock_transfer',
+      site_or_well: 'Pavia Plant',
+      details: {
+        destinationSite: 'Wakeboard Plant',
+        items: [{ itemCode: 'CHLORINE_GRAN', quantity: 2, packUnit: 'drum_45kg', baseQty: 90, baseUnit: 'kg' }],
+        referenceNo: 'XFER-11',
+      },
+      notes: 'Emergency stock transfer',
+    } as never);
+    assert.match(xferRemarks, /Route: Pavia Plant → Wakeboard Plant/);
+    assert.match(xferRemarks, /Chlorine Granules: 90 kg \(2 × 45 kg drums\)/);
+    assert.match(xferRemarks, /DR \/ Transfer Slip: XFER-11/);
+    assert.match(xferRemarks, /Emergency stock transfer/);
   });
 
   it('includes reconnection and disconnection readings in BPEMS-F-002 remarks', () => {

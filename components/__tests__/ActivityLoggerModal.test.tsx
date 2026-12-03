@@ -1208,4 +1208,64 @@ describe('ActivityLoggerModal', () => {
       }),
     });
   });
+
+  it('logs a multi-item stock_transfer from Pavia Plant to Wakeboard Plant with 45 kg drum conversion', async () => {
+    const user = userEvent.setup();
+    const onSaved = vi.fn();
+    activityInsertSingleMock.mockResolvedValue({
+      data: makeSavedRow({ activity_type: 'stock_transfer', site_or_well: 'Pavia Plant' }),
+      error: null,
+    });
+
+    render(
+      <ActivityLoggerModal
+        {...loggerProps}
+        pmLocations={[
+          ...SAVED_PM_LOCATIONS,
+          { id: 'loc-pavia', name: 'Pavia Plant', sort_order: 2 },
+          { id: 'loc-wake', name: 'Wakeboard Plant', sort_order: 3 },
+        ]}
+        onClose={vi.fn()}
+        onSaved={onSaved}
+      />,
+    );
+
+    await user.selectOptions(screen.getByLabelText(/Activity Type \*/i), 'stock_transfer');
+    const siteInput = screen.getByLabelText(/Well \/ Pump \/ Site \*/i);
+    await user.type(siteInput, 'Pavia');
+    const listbox = await screen.findByRole('listbox');
+    fireEvent.mouseDown(within(listbox).getByRole('option', { name: /Pavia Plant/i }));
+
+    await user.click(screen.getByRole('button', { name: /→ Wakeboard Plant/i }));
+    await user.selectOptions(screen.getByLabelText('Transfer Item 1'), 'CHLORINE_GRAN');
+    await user.selectOptions(screen.getByLabelText('Transfer Unit 1'), 'drum_45kg');
+    await user.type(screen.getByLabelText('Transfer Quantity 1'), '2');
+    expect(screen.getByText('Total: 90 kg')).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText('Vehicle / Plate #'), 'ABC-1234');
+    await user.type(screen.getByLabelText('DR / Transfer Slip #'), 'XFER-88');
+
+    await user.click(screen.getByRole('button', { name: 'Test attach GPS' }));
+    await user.click(screen.getByRole('button', { name: 'Submit Activity Log' }));
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+    expect(activityInsertPayloads[0]).toMatchObject({
+      activity_type: 'stock_transfer',
+      site_or_well: 'Pavia Plant',
+      details: expect.objectContaining({
+        destinationSite: 'Wakeboard Plant',
+        vehicleOrPlate: 'ABC-1234',
+        referenceNo: 'XFER-88',
+        items: [
+          expect.objectContaining({
+            itemCode: 'CHLORINE_GRAN',
+            quantity: 2,
+            packUnit: 'drum_45kg',
+            baseQty: 90,
+            baseUnit: 'kg',
+          }),
+        ],
+      }),
+    });
+  });
 });
