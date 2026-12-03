@@ -472,7 +472,7 @@ export default function MobileView(p: {
   }, [activities, p.userId, p.operatorId]);
 
   return (
-    <div className="tasks-shell stack-md">
+    <div className="tasks-shell stack-sm">
       <h1 className="sr-only">Tasks, Field Logs and Schedule</h1>
 
       {isStaleOfflineDate && (
@@ -482,10 +482,10 @@ export default function MobileView(p: {
       )}
 
       <div className="card card-pad-sm stack-xs mobile-toolbar-compact">
-        <div className="row-between-wrap" style={{ gap: 6 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', fontSize: 12 }}>
+        <div className="row-between-wrap">
+          <div className="row-wrap text-xs">
             <Badge tone={myIsOff && !myStandby ? 'neutral' : 'info'} size="sm">{myShiftLabel}</Badge>
-            <span className="tabular-nums" style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>
+            <span className="tabular-nums text-secondary-xs font-bold">
               {myOpenCount} open · {myLogsCount} logged
             </span>
           </div>
@@ -494,14 +494,13 @@ export default function MobileView(p: {
               type="button"
               className="btn btn-primary btn-sm font-bold"
               onClick={() => { setLinkedPmForLog(null); setLoggerOpen(true); }}
-              style={{ whiteSpace: 'nowrap' }}
             >
               {p.canLogActivity ? '+ Log Activity' : '+ Log Sample'}
             </button>
           )}
         </div>
 
-        <div className="row-between-wrap" style={{ gap: 6 }}>
+        <div className="row-between-wrap">
           <SegmentedTabs
             ariaLabel="Tasks and field views"
             className="mobile-full-tabs"
@@ -565,11 +564,11 @@ export default function MobileView(p: {
 
       {tab === 'tasks' && (
         <>
-          <div className="row-wrap text-xs font-bold tabular-nums" style={{ gap: 10 }}>
-            <span style={{ color: 'var(--danger-fg)' }}>● {delayedTasks.length} Delayed</span>
-            <span style={{ color: 'var(--info-fg)' }}>● {dueTodayCount} Today</span>
-            <span style={{ color: 'var(--text-secondary)' }}>{upcomingTasks.length} Upcoming</span>
-            <span style={{ color: 'var(--ok-fg)' }}>{completedTasks.length} Done</span>
+          <div className="row-wrap text-xs font-bold tabular-nums">
+            <Badge tone={delayedTasks.length > 0 ? 'danger' : 'neutral'} size="sm">{delayedTasks.length} Delayed</Badge>
+            <Badge tone={dueTodayCount > 0 ? 'info' : 'neutral'} size="sm">{dueTodayCount} Today</Badge>
+            <Badge tone="neutral" size="sm">{upcomingTasks.length} Upcoming</Badge>
+            <Badge tone="ok" size="sm">{completedTasks.length} Done</Badge>
           </div>
 
           {!p.canClosePm && (

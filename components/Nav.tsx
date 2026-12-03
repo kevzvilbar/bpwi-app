@@ -75,6 +75,89 @@ function Icon({ name }: { name: NavIconName }) {
           <line x1="6" y1="20" x2="6" y2="14" />
         </svg>
       );
+    case 'inventory':
+      return (
+        <svg {...common}>
+          <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+          <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
+          <line x1="12" y1="22.08" x2="12" y2="12" />
+        </svg>
+      );
+    case 'routes':
+      return (
+        <svg {...common}>
+          <circle cx="6" cy="19" r="3" />
+          <path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15" />
+          <circle cx="18" cy="5" r="3" />
+        </svg>
+      );
+    case 'orders':
+      return (
+        <svg {...common}>
+          <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+          <rect x="8" y="2" width="8" height="4" rx="1" />
+          <line x1="8" y1="12" x2="16" y2="12" />
+          <line x1="8" y1="16" x2="13" y2="16" />
+        </svg>
+      );
+    case 'handover':
+      return (
+        <svg {...common}>
+          <path d="M17 1l4 4-4 4" />
+          <path d="M3 11V9a4 4 0 0 1 4-4h14" />
+          <path d="M7 23l-4-4 4-4" />
+          <path d="M21 13v2a4 4 0 0 1-4 4H3" />
+        </svg>
+      );
+    case 'kpi':
+      return (
+        <svg {...common}>
+          <polyline points="23 6 13.5 15.5 8.5 10.5 1 18" />
+          <polyline points="17 6 23 6 23 12" />
+        </svg>
+      );
+    case 'water':
+      return (
+        <svg {...common}>
+          <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
+        </svg>
+      );
+    case 'requests':
+      return (
+        <svg {...common}>
+          <polyline points="22 12 16 12 14 15 10 15 8 12 2 12" />
+          <path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" />
+        </svg>
+      );
+    case 'generate':
+      return (
+        <svg {...common}>
+          <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+        </svg>
+      );
+    case 'org':
+      return (
+        <svg {...common}>
+          <rect x="9" y="2" width="6" height="5" rx="1" />
+          <rect x="2" y="17" width="6" height="5" rx="1" />
+          <rect x="16" y="17" width="6" height="5" rx="1" />
+          <path d="M12 7v5M5 17v-5h14v5" />
+        </svg>
+      );
+    case 'setup':
+      return (
+        <svg {...common}>
+          <circle cx="12" cy="12" r="3" />
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+        </svg>
+      );
+    case 'panel-left':
+      return (
+        <svg {...common}>
+          <rect x="3" y="3" width="18" height="18" rx="2" />
+          <line x1="9" y1="3" x2="9" y2="21" />
+        </svg>
+      );
     case 'menu':
       return (
         <svg {...common}>
@@ -133,6 +216,7 @@ export default function Nav(p: {
   const roleLabel = p.role === 'manager' ? 'dept head' : p.role;
   const workspaceLabel = workspaceMode === 'field' ? 'Field Workspace' : 'Operations Hub';
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [activeTab, setActiveTab] = useState<string | null>(null);
   const [dark, setDark] = useState(false);
   const [highContrast, setHighContrast] = useState(false);
@@ -168,6 +252,7 @@ export default function Nav(p: {
     const mediaStandalone = window.matchMedia?.('(display-mode: standalone)').matches ?? false;
     const iosStandalone = (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
     setIsStandalone(mediaStandalone || iosStandalone);
+    setSidebarCollapsed(localStorage.getItem('bpwi-sidebar-collapsed') === '1');
   }, []);
 
   useEffect(() => {
@@ -218,6 +303,12 @@ export default function Nav(p: {
     setHighContrast(next);
     localStorage.setItem('bpwi-hc', next ? '1' : '0');
     document.documentElement.dataset.contrast = next ? 'high' : 'normal';
+  }
+
+  function toggleSidebarCollapsed() {
+    const next = !sidebarCollapsed;
+    setSidebarCollapsed(next);
+    localStorage.setItem('bpwi-sidebar-collapsed', next ? '1' : '0');
   }
 
   const primaryLinks = getPrimaryNavItems(p.role);
@@ -288,8 +379,135 @@ export default function Nav(p: {
 
   return (
     <>
+      <aside
+        className={`app-sidebar no-print${sidebarCollapsed ? ' is-collapsed' : ''}`}
+        aria-label="Sidebar navigation"
+      >
+        <div className="sidebar-brand">
+          <Image
+            src="/bpwi-logo.svg"
+            alt="BP Waterworks, Inc."
+            width={36}
+            height={28}
+            unoptimized
+            className="topbar-logo"
+          />
+          {!sidebarCollapsed && (
+            <div className="sidebar-brand-text">
+              <div className="topbar-title-row">
+                <span className="topbar-title">{appTitle}</span>
+                {p.isAdmin && p.orgId && (
+                  <button
+                    type="button"
+                    className="topbar-edit-btn"
+                    onClick={() => {
+                      setTitleErr('');
+                      setEditingTitle(true);
+                    }}
+                    aria-label="Edit app title and company name"
+                    title="Edit title"
+                  >
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M12 20h9" />
+                      <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+                    </svg>
+                  </button>
+                )}
+              </div>
+              <div className="topbar-subtitle">{orgName}</div>
+            </div>
+          )}
+        </div>
+
+        <nav aria-label="Main navigation" className="sidebar-nav">
+          {drawerSections.map((section) => (
+            <div key={section.id} className="sidebar-section">
+              {!sidebarCollapsed && <div className="sidebar-section-label">{section.title}</div>}
+              <div className="sidebar-nav-list">
+                {section.items.map((item) => {
+                  const isActive = isDrawerItemActive(item, path, activeTab);
+                  return (
+                    <Link
+                      key={item.id}
+                      href={item.href}
+                      className="sidebar-link"
+                      aria-current={isActive ? 'page' : undefined}
+                      title={sidebarCollapsed ? item.label : undefined}
+                      onClick={() => {
+                        if (item.matchTab) setActiveTab(item.matchTab);
+                      }}
+                    >
+                      <Icon name={item.icon ?? 'schedule'} />
+                      {!sidebarCollapsed && <span className="sidebar-link-label">{item.label}</span>}
+                      {(item.badgeCount ?? 0) > 0 && (
+                        <span
+                          className={`sidebar-badge${item.badgeTone === 'alert' ? ' is-alert' : ''}`}
+                          title={`${item.badgeCount} pending`}
+                        >
+                          {sidebarCollapsed ? item.badgeCount : `${item.badgeCount} pending`}
+                        </span>
+                      )}
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </nav>
+
+        <div className="sidebar-footer">
+          <button
+            type="button"
+            className="btn btn-sm sidebar-footer-btn"
+            onClick={toggleDark}
+            title={dark ? 'Dark Mode: ON' : 'Dark Mode: OFF'}
+            aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
+          >
+            <Icon name={dark ? 'sun' : 'moon'} />
+            {!sidebarCollapsed && <span>{dark ? 'Dark: ON' : 'Light Mode'}</span>}
+          </button>
+          {!sidebarCollapsed && (
+            <button
+              type="button"
+              className="btn btn-sm sidebar-footer-btn"
+              onClick={toggleContrast}
+            >
+              <span>High Contrast: {highContrast ? 'ON' : 'OFF'}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            className="btn btn-sm sidebar-footer-btn"
+            style={{ color: 'var(--danger)' }}
+            disabled={signingOut}
+            title={sidebarCollapsed ? 'Sign out' : undefined}
+            aria-label="Sign out"
+            onClick={() => void handleSignOutClick()}
+          >
+            {!sidebarCollapsed ? (signingOut ? 'Signing out…' : 'Sign out') : '⏻'}
+          </button>
+        </div>
+      </aside>
+
       <header className="app-topbar no-print">
-        <div className="topbar-brand">
+        <div className="desktop-topbar-left">
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={toggleSidebarCollapsed}
+            aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            aria-expanded={!sidebarCollapsed}
+            title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          >
+            <Icon name="panel-left" />
+          </button>
+          <span className={`workspace-pill${workspaceMode === 'field' ? ' is-field' : ''}`}>
+            {workspaceLabel}
+          </span>
+          <span className="topbar-user-name truncate">{p.userName || 'BPWI User'}</span>
+        </div>
+
+        <div className="topbar-brand mobile-topbar-brand">
           <Image
             src="/bpwi-logo.svg"
             alt="BP Waterworks, Inc."
@@ -323,52 +541,7 @@ export default function Nav(p: {
           </div>
         </div>
 
-        <nav aria-label="Main navigation" className="desktop-nav">
-          {primaryLinks.map((l) => {
-            const on = isPrimaryNavActive(l, path);
-            const showReportsBadge = l.badgeKey === 'pendingReports' && (p.pendingReportsCount ?? 0) > 0;
-            return (
-              <Link
-                key={l.id}
-                href={l.href}
-                className="desktop-nav-link"
-                aria-current={on ? 'page' : undefined}
-              >
-                <Icon name={l.icon} />
-                <span>{l.label}</span>
-                {showReportsBadge && (
-                  <span
-                    className={`topbar-pill-badge${on ? ' is-inverted' : ''}`}
-                    title={`${p.pendingReportsCount} submitted accomplishment report(s) pending review`}
-                  >
-                    {p.pendingReportsCount}
-                  </span>
-                )}
-              </Link>
-            );
-          })}
-        </nav>
-
         <div className="topbar-actions">
-          {workspaceMode === 'ops' && (
-            <Link
-              href="/inventory"
-              className={`btn btn-sm desktop-only topbar-link${path.startsWith('/inventory') ? ' btn-primary' : ''}`}
-            >
-              Inventory
-            </Link>
-          )}
-          {(p.canApprove || p.role === 'manager') && (
-            <Link
-              href="/requests"
-              className={`btn btn-sm desktop-only topbar-link${path.startsWith('/requests') ? ' btn-primary' : ''}`}
-            >
-              <span>Requests</span>
-              {(p.pendingRequestsCount ?? 0) > 0 && (
-                <span className="topbar-pill-badge">{p.pendingRequestsCount}</span>
-              )}
-            </Link>
-          )}
           <span
             className={`desktop-only topbar-role-pill${
               workspaceMode === 'field' ? ' is-field' : p.canEdit ? ' is-editor' : ''
@@ -387,7 +560,7 @@ export default function Nav(p: {
           </button>
           <button
             ref={menuBtnRef}
-            className="btn"
+            className="btn mobile-menu-btn"
             onClick={() => setDrawerOpen(true)}
             aria-label="Open menu"
             aria-expanded={drawerOpen}

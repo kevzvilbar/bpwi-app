@@ -1,10 +1,9 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import dynamic from 'next/dynamic';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import type { Database } from '@/lib/supabase/database.types';
-import { getSetupSaveLabel, SETUP_CELL_STYLE, SETUP_INPUT_STYLE } from '@/lib/setup-constants';
 import type { GensetRow } from '@/lib/gensets';
 import { buildSavedLocationCatalog, type PmLocationRow } from '@/lib/pm-locations';
 import type { Grant, Person } from '@/components/DepartmentHeads';
@@ -17,7 +16,16 @@ import type {
   SetupShift,
   SetupUserProfile,
 } from '@/components/SetupUsersAndAudit';
-import { Badge, SegmentedTabs } from '@/components/ui';
+import {
+  Badge,
+  Button,
+  ChipButton,
+  FormField,
+  PageHeader,
+  SegmentedTabs,
+  SlideOver,
+  Toolbar,
+} from '@/components/ui';
 
 const DepartmentHeads = dynamic(() => import('@/components/DepartmentHeads'), { ssr: false });
 const HolidaysManager = dynamic(() => import('@/components/HolidaysManager'), { ssr: false });
@@ -32,9 +40,6 @@ type UserProfile = SetupUserProfile;
 type AuditLog = SetupAuditLog;
 
 type Tab = 'operators' | 'shifts' | 'areas' | 'gensets' | 'holidays' | 'users' | 'heads' | 'audit';
-
-const cell = SETUP_CELL_STYLE;
-const inp = SETUP_INPUT_STYLE;
 
 export default function Setup(p: {
   operators: Op[];
@@ -104,6 +109,10 @@ export default function Setup(p: {
   const [signupDomainsBusy, setSignupDomainsBusy] = useState<boolean>(false);
   const [signupDomainsSaved, setSignupDomainsSaved] = useState<boolean>(false);
   const [signupDomainsErr, setSignupDomainsErr] = useState<string>('');
+  const [opSearch, setOpSearch] = useState('');
+  const [opStatusFilter, setOpStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
+  const [editingOp, setEditingOp] = useState<{ index: number | null; draft: Op } | null>(null);
+  const [opFormErr, setOpFormErr] = useState('');
 
   async function saveSignupDomains() {
     setSignupDomainsErr('');
@@ -261,12 +270,74 @@ export default function Setup(p: {
 
   const markDirty = (key: string) => setDirty((d) => new Set(d).add(key));
 
-  const upd = <T,>(setter: React.Dispatch<React.SetStateAction<T[]>>, i: number, patch: Partial<T>) => {
-    setter((x) => x.map((r, j) => (j === i ? { ...r, ...patch } : r)));
-    markDirty(`o${i}`);
-  };
+  function openNewOperatorDrawer() {
+    setOpFormErr('');
+    setEditingOp({
+      index: null,
+      draft: {
+        full_name: '',
+        position: '',
+        phone_number: '',
+        default_station: '',
+        department_head_id: null,
+        sort_order: ops.length + 1,
+        is_active: true,
+      },
+    });
+  }
 
-  const saveLabel = (key: string) => getSetupSaveLabel(key, busy, savedKey, dirty);
+  function openEditOperatorDrawer(op: Op, index: number) {
+    setOpFormErr('');
+    setEditingOp({ index, draft: { ...op } });
+  }
+
+  async function saveOperatorDraft(e: FormEvent) {
+    e.preventDefault();
+    if (!editingOp) return;
+    const cleanName = editingOp.draft.full_name.trim();
+    if (!cleanName) {
+      setOpFormErr('Full name is required.');
+      return;
+    }
+    setOpFormErr('');
+    setBusy('op-drawer');
+    setMsg('');
+    const payload = {
+      ...editingOp.draft,
+      full_name: cleanName,
+      position: editingOp.draft.position?.trim() || null,
+      phone_number: editingOp.draft.phone_number?.trim() || null,
+      default_station: editingOp.draft.default_station?.trim() || null,
+    };
+    const { id, ...rest } = payload;
+    const sb = supabaseBrowser();
+    type Tables = Database['public']['Tables'];
+    const res = id
+      ? await sb.from('operators').update(rest as Tables['operators']['Update']).eq('id', id).select().single()
+      : await sb
+          .from('operators')
+          .insert({
+            ...(rest as unknown as Omit<Tables['operators']['Insert'], 'organization_id'>),
+            organization_id: p.orgId,
+          })
+          .select()
+          .single();
+
+    setBusy('');
+    if (res.error) {
+      setOpFormErr(res.error.message);
+      return;
+    }
+    if (res.data) {
+      const saved = res.data as Op;
+      setOps((prev) =>
+        editingOp.index === null
+          ? [...prev, saved]
+          : prev.map((row, idx) => (idx === editingOp.index ? saved : row)),
+      );
+    }
+    setEditingOp(null);
+  }
 
   if (!p.isAdmin) {
     return <p style={{ padding: 20, color: 'var(--text-secondary)' }}>Only admins can manage operators and setup.</p>;
@@ -279,12 +350,42 @@ export default function Setup(p: {
   const areaCodeMap = new Map(areas.filter((a) => a.id).map((a) => [a.id as string, a.code]));
 
   const headOptions = (p.people ?? []).filter((x) => x.is_active && (x.role === 'manager' || x.role === 'admin'));
+  const headLabelMap = new Map(
+    headOptions.map((h) => [h.id, `${h.full_name ?? h.id}${h.job_title ? ` (${h.job_title})` : ''}`]),
+  );
+
+  const activeOpsCount = ops.filter((o) => o.is_active).length;
+  const inactiveOpsCount = ops.length - activeOpsCount;
+  const opSearchLower = opSearch.trim().toLowerCase();
+  const filteredOperators = ops
+    .map((o, i) => ({ o, i }))
+    .filter(({ o }) => {
+      if (opStatusFilter === 'active' && !o.is_active) return false;
+      if (opStatusFilter === 'inactive' && o.is_active) return false;
+      if (!opSearchLower) return true;
+      const headLabel = (o.department_head_id ? headLabelMap.get(o.department_head_id) ?? '' : '').toLowerCase();
+      return (
+        o.full_name.toLowerCase().includes(opSearchLower) ||
+        (o.position ?? '').toLowerCase().includes(opSearchLower) ||
+        (o.phone_number ?? '').toLowerCase().includes(opSearchLower) ||
+        (o.default_station ?? '').toLowerCase().includes(opSearchLower) ||
+        headLabel.includes(opSearchLower)
+      );
+    });
 
   return (
     <div style={{ padding: 14, maxWidth: 1440, margin: '0 auto' }}>
-      <h1 className="page-title" style={{ marginBottom: 10 }}>
-        Operators, Users &amp; Setup
-      </h1>
+      <PageHeader
+        title="Operators, Users & Setup"
+        subtitle="Manage field operators, shifts, stations, gensets, holidays, and account access."
+        actions={
+          tab === 'operators' ? (
+            <Button variant="add" size="sm" onClick={openNewOperatorDrawer}>
+              + Add operator
+            </Button>
+          ) : undefined
+        }
+      />
       <div style={{ display: 'flex', gap: 8, marginBottom: 10, alignItems: 'center', flexWrap: 'wrap' }}>
         <div className="mobile-scroll-tabs" style={{ maxWidth: '100%' }}>
           <SegmentedTabs
@@ -380,80 +481,89 @@ export default function Setup(p: {
         </div>
       )}
       {/* Mobile Cards (<= 640px) */}
+      {tab === 'operators' && (
+        <Toolbar>
+          <input
+            type="search"
+            className="input"
+            aria-label="Filter operators"
+            placeholder="Filter by name, position, station, head…"
+            value={opSearch}
+            onChange={(e) => setOpSearch(e.target.value)}
+            style={{ flex: '1 1 200px', maxWidth: 300, minWidth: 0 }}
+          />
+          <div className="row-xs" role="group" aria-label="Filter operators by status">
+            <ChipButton active={opStatusFilter === 'all'} size="xs" onClick={() => setOpStatusFilter('all')}>
+              All ({ops.length})
+            </ChipButton>
+            <ChipButton active={opStatusFilter === 'active'} tone="ok" size="xs" onClick={() => setOpStatusFilter('active')}>
+              Active ({activeOpsCount})
+            </ChipButton>
+            <ChipButton active={opStatusFilter === 'inactive'} tone="warn" size="xs" onClick={() => setOpStatusFilter('inactive')}>
+              Inactive ({inactiveOpsCount})
+            </ChipButton>
+          </div>
+          <span className="text-secondary-xs" style={{ marginLeft: 'auto' }}>
+            Use Deactivate to preserve schedule &amp; leave history.
+          </span>
+        </Toolbar>
+      )}
       <div className="responsive-cards">
         {tab === 'operators' && (
           <>
-            {ops.map((o, i) => (
-              <div key={o.id ?? `mn${i}`} className="card" style={{ padding: 12, display: 'grid', gap: 8 }}>
-                <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                  <Badge tone={o.is_active ? 'ok' : 'neutral'} size="sm">#{i + 1}</Badge>
-                  <label style={{ fontSize: 12, width: 68 }}>
-                    Order
-                    <input className="input" type="number" value={o.sort_order} onChange={(e) => upd(setOps, i, { sort_order: +e.target.value })} />
-                  </label>
-                  <label style={{ fontSize: 12, flex: 1, minWidth: 0 }}>
-                    Full name
-                    <input className="input" value={o.full_name} onChange={(e) => upd(setOps, i, { full_name: e.target.value })} />
-                  </label>
-                </div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 }}>
-                  <label style={{ fontSize: 12, minWidth: 0 }}>
-                    Position
-                    <input className="input" value={o.position ?? ''} onChange={(e) => upd(setOps, i, { position: e.target.value })} />
-                  </label>
-                  <label style={{ fontSize: 12, minWidth: 0 }}>
-                    Default station
-                    <input className="input" value={o.default_station ?? ''} onChange={(e) => upd(setOps, i, { default_station: e.target.value })} />
-                  </label>
-                </div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 }}>
-                  <label style={{ fontSize: 12, minWidth: 0 }}>
-                    Phone
-                    <input className="input" value={o.phone_number ?? ''} onChange={(e) => upd(setOps, i, { phone_number: e.target.value })} />
-                  </label>
-                  <label style={{ fontSize: 12, minWidth: 0 }}>
-                    Assigned Head
-                    <select className="input" style={{ minWidth: 0 }} value={o.department_head_id ?? ''} onChange={(e) => upd(setOps, i, { department_head_id: e.target.value || null })}>
-                      <option value="">— Unassigned —</option>
-                      {headOptions.map((h) => (
-                        <option key={h.id} value={h.id}>{h.full_name ?? h.id}{h.job_title ? ` (${h.job_title})` : ''}</option>
-                      ))}
-                    </select>
-                  </label>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, paddingTop: 4 }}>
-                  <Badge tone={o.is_active ? 'ok' : 'neutral'} size="sm">
-                    {o.is_active ? 'Active' : 'Inactive'}
-                  </Badge>
-                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                    <button className="btn btn-primary" disabled={!o.full_name.trim() || busy === `o${i}`} onClick={() => saveRow('operators', o, i, `o${i}`, setOps)}>
-                      {saveLabel(`o${i}`)}
-                    </button>
-                    {o.id && (
-                      <button
-                        type="button"
-                        className="btn"
-                        disabled={busy === `o${i}`}
-                        onClick={() => void toggleOperatorActive(o, i)}
-                      >
-                        {o.is_active ? 'Deactivate' : 'Reactivate'}
-                      </button>
-                    )}
-                    {(!o.id || !o.is_active) && (
-                      <button className="btn" style={{ color: 'var(--danger)' }} onClick={() => requestDelete('operators', o.id, i, o.full_name || 'this operator', setOps)}>
-                        Delete
-                      </button>
-                    )}
+            {filteredOperators.length === 0 ? (
+              <div className="card card-pad-lg text-center text-secondary-sm">
+                No operators match your current search or filter.
+              </div>
+            ) : (
+              filteredOperators.map(({ o, i }) => (
+                <div key={o.id ?? `mn${i}`} className="card card-pad-sm stack-xs">
+                  <div className="row-between">
+                    <div className="row-xs" style={{ minWidth: 0 }}>
+                      <span className="text-muted-xs font-bold">#{i + 1}</span>
+                      <strong className="truncate">{o.full_name}</strong>
+                    </div>
+                    <Badge tone={o.is_active ? 'ok' : 'neutral'} size="sm">
+                      {o.is_active ? 'Active' : 'Inactive'}
+                    </Badge>
+                  </div>
+                  <div className="text-secondary-xs">
+                    {o.position || 'No position'} · {o.default_station || 'No station'} · {o.phone_number || 'No phone'}
+                  </div>
+                  {o.department_head_id && (
+                    <div className="text-secondary-xs">
+                      Head: {headLabelMap.get(o.department_head_id) ?? 'Assigned'}
+                    </div>
+                  )}
+                  <div className="row-between-wrap" style={{ paddingTop: 4 }}>
+                    <span className="text-muted-xs">Order #{o.sort_order}</span>
+                    <div className="row-xs">
+                      <Button size="sm" variant="primary" onClick={() => openEditOperatorDrawer(o, i)}>
+                        Edit
+                      </Button>
+                      {o.id && (
+                        <Button
+                          size="sm"
+                          disabled={busy === `o${i}`}
+                          onClick={() => void toggleOperatorActive(o, i)}
+                        >
+                          {o.is_active ? 'Deactivate' : 'Reactivate'}
+                        </Button>
+                      )}
+                      {(!o.id || !o.is_active) && (
+                        <Button
+                          size="sm"
+                          variant="danger-soft"
+                          onClick={() => requestDelete('operators', o.id, i, o.full_name || 'this operator', setOps)}
+                        >
+                          Delete
+                        </Button>
+                      )}
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
-            <button
-              className="btn btn-add"
-              onClick={() => setOps((x) => [...x, { full_name: '', position: '', phone_number: '', default_station: '', sort_order: x.length + 1, is_active: true }])}
-            >
-              + Add operator
-            </button>
+              ))
+            )}
           </>
         )}
 
@@ -507,100 +617,70 @@ export default function Setup(p: {
           <table className="data-table data-table-sticky">
             <thead>
               <tr>
-                {['#', 'Full name', 'Position', 'Phone', 'Default station', 'Assigned Head', 'Active', ''].map((h) => (
-                  <th key={h} style={{ ...cell, padding: '8px 6px', textAlign: 'left', background: 'var(--surface-muted)', color: 'var(--text)' }}>
-                    {h}
-                  </th>
-                ))}
+                <th>#</th>
+                <th>Order</th>
+                <th>Full name</th>
+                <th>Position</th>
+                <th>Phone</th>
+                <th>Default station</th>
+                <th>Assigned Head</th>
+                <th>Status</th>
+                <th className="text-right">Actions</th>
               </tr>
             </thead>
             <tbody>
-              {ops.map((o, i) => (
-                <tr key={o.id ?? `n${i}`}>
-                  <td style={{ ...cell, width: 84, whiteSpace: 'nowrap' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                      <span style={{ fontSize: 11, color: 'var(--text-secondary)', minWidth: 20 }}>#{i + 1}</span>
-                      <input style={{ ...inp, minWidth: 48 }} type="number" value={o.sort_order} onChange={(e) => upd(setOps, i, { sort_order: +e.target.value })} />
-                    </div>
-                  </td>
-                  <td style={{ ...cell, minWidth: 160 }}>
-                    <input style={inp} value={o.full_name} onChange={(e) => upd(setOps, i, { full_name: e.target.value })} />
-                  </td>
-                  <td style={{ ...cell, minWidth: 130 }}>
-                    <input style={inp} value={o.position ?? ''} onChange={(e) => upd(setOps, i, { position: e.target.value })} />
-                  </td>
-                  <td style={{ ...cell, minWidth: 120 }}>
-                    <input style={inp} value={o.phone_number ?? ''} onChange={(e) => upd(setOps, i, { phone_number: e.target.value })} />
-                  </td>
-                  <td style={{ ...cell, minWidth: 90 }}>
-                    <input style={inp} value={o.default_station ?? ''} onChange={(e) => upd(setOps, i, { default_station: e.target.value })} />
-                  </td>
-                  <td style={cell}>
-                    <select style={{ ...inp, maxWidth: 210 }} value={o.department_head_id ?? ''} onChange={(e) => upd(setOps, i, { department_head_id: e.target.value || null })}>
-                      <option value="">— Unassigned —</option>
-                      {headOptions.map((h) => (
-                        <option key={h.id} value={h.id}>{h.full_name ?? h.id}{h.job_title ? ` (${h.job_title})` : ''}</option>
-                      ))}
-                    </select>
-                  </td>
-                  <td style={{ ...cell, textAlign: 'center' }}>
-                    <Badge tone={o.is_active ? 'ok' : 'neutral'} size="sm">
-                      {o.is_active ? 'Active' : 'Inactive'}
-                    </Badge>
-                  </td>
-                  <td style={{ ...cell, whiteSpace: 'nowrap' }}>
-                    <button
-                      className={`btn ${dirty.has(`o${i}`) ? 'btn-primary' : ''}`}
-                      style={{ padding: '4px 9px' }}
-                      disabled={!o.full_name.trim() || busy === `o${i}`}
-                      onClick={() => saveRow('operators', o, i, `o${i}`, setOps)}
-                    >
-                      {saveLabel(`o${i}`)}
-                    </button>{' '}
-                    {o.id && (
-                      <>
-                        <button
-                          type="button"
-                          className="btn"
-                          style={{ padding: '4px 9px' }}
-                          disabled={busy === `o${i}`}
-                          onClick={() => void toggleOperatorActive(o, i)}
-                        >
-                          {o.is_active ? 'Deactivate' : 'Reactivate'}
-                        </button>{' '}
-                      </>
-                    )}
-                    {(!o.id || !o.is_active) && (
-                      <button
-                        className="btn"
-                        style={{ padding: '4px 9px', color: 'var(--danger)' }}
-                        onClick={() => requestDelete('operators', o.id, i, o.full_name || 'this operator', setOps)}
-                      >
-                        Delete
-                      </button>
-                    )}
+              {filteredOperators.length === 0 ? (
+                <tr>
+                  <td colSpan={9} className="text-center text-secondary-sm" style={{ padding: 20 }}>
+                    No operators match your current search or filter.
                   </td>
                 </tr>
-              ))}
+              ) : (
+                filteredOperators.map(({ o, i }) => (
+                  <tr key={o.id ?? `n${i}`}>
+                    <td className="text-secondary-xs font-bold tabular-nums">#{i + 1}</td>
+                    <td className="tabular-nums">{o.sort_order}</td>
+                    <td className="font-bold">{o.full_name}</td>
+                    <td className="text-secondary-sm">{o.position || '—'}</td>
+                    <td className="text-secondary-sm tabular-nums">{o.phone_number || '—'}</td>
+                    <td className="text-secondary-sm">{o.default_station || '—'}</td>
+                    <td className="text-secondary-sm">
+                      {o.department_head_id ? (headLabelMap.get(o.department_head_id) ?? 'Assigned') : '— Unassigned —'}
+                    </td>
+                    <td>
+                      <Badge tone={o.is_active ? 'ok' : 'neutral'} size="sm">
+                        {o.is_active ? 'Active' : 'Inactive'}
+                      </Badge>
+                    </td>
+                    <td className="text-right" style={{ whiteSpace: 'nowrap' }}>
+                      <div className="row-xs" style={{ justifyContent: 'flex-end' }}>
+                        <Button size="sm" onClick={() => openEditOperatorDrawer(o, i)}>
+                          Edit
+                        </Button>
+                        {o.id && (
+                          <Button
+                            size="sm"
+                            disabled={busy === `o${i}`}
+                            onClick={() => void toggleOperatorActive(o, i)}
+                          >
+                            {o.is_active ? 'Deactivate' : 'Reactivate'}
+                          </Button>
+                        )}
+                        {(!o.id || !o.is_active) && (
+                          <Button
+                            size="sm"
+                            variant="danger-soft"
+                            onClick={() => requestDelete('operators', o.id, i, o.full_name || 'this operator', setOps)}
+                          >
+                            Delete
+                          </Button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
-            <tfoot>
-              <tr>
-                <td colSpan={8} style={{ ...cell, padding: 8 }}>
-                  <button
-                    className="btn btn-add"
-                    onClick={() =>
-                      setOps((x) => [
-                        ...x,
-                        { full_name: '', position: '', phone_number: '', default_station: '', sort_order: x.length + 1, is_active: true },
-                      ])
-                    }
-                  >
-                    + Add operator
-                  </button>
-                  <span style={{ marginLeft: 10, color: 'var(--text-secondary)' }}>Use Deactivate to preserve schedule &amp; leave history (delete is blocked if history exists).</span>
-                </td>
-              </tr>
-            </tfoot>
           </table>
         )}
 
@@ -648,6 +728,138 @@ export default function Setup(p: {
         )}
       </div>
       </div>
+
+      <SlideOver
+        open={editingOp !== null}
+        onClose={() => !busy && setEditingOp(null)}
+        asForm
+        onSubmit={saveOperatorDraft}
+        busy={busy === 'op-drawer'}
+        titleId="operator-slideover-title"
+        title={editingOp?.index === null ? 'Add Operator' : 'Edit Operator'}
+        subtitle={
+          editingOp?.draft.id
+            ? 'Changes save directly to the operator directory.'
+            : 'Create a new operator profile for scheduling and field logs.'
+        }
+        footer={
+          <>
+            {editingOp?.draft.id && editingOp.index !== null && (
+              <Button
+                size="sm"
+                style={{ marginRight: 'auto' }}
+                disabled={busy === 'op-drawer' || busy === `o${editingOp.index}`}
+                onClick={() => {
+                  const targetIdx = editingOp.index!;
+                  const nextActive = !editingOp.draft.is_active;
+                  setEditingOp((cur) => (cur ? { ...cur, draft: { ...cur.draft, is_active: nextActive } } : cur));
+                  void toggleOperatorActive(editingOp.draft, targetIdx);
+                }}
+              >
+                {editingOp.draft.is_active ? 'Deactivate' : 'Reactivate'}
+              </Button>
+            )}
+            <Button onClick={() => setEditingOp(null)} disabled={busy === 'op-drawer'}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" disabled={busy === 'op-drawer'}>
+              {busy === 'op-drawer' ? 'Saving…' : 'Save Operator'}
+            </Button>
+          </>
+        }
+      >
+        {editingOp && (
+          <>
+            <FormField label="Full name *">
+              <input
+                className="input"
+                required
+                value={editingOp.draft.full_name}
+                onChange={(e) =>
+                  setEditingOp((cur) =>
+                    cur ? { ...cur, draft: { ...cur.draft, full_name: e.target.value } } : cur,
+                  )
+                }
+              />
+            </FormField>
+            <div className="form-grid-sm">
+              <FormField label="Order">
+                <input
+                  className="input"
+                  type="number"
+                  value={editingOp.draft.sort_order}
+                  onChange={(e) =>
+                    setEditingOp((cur) =>
+                      cur ? { ...cur, draft: { ...cur.draft, sort_order: +e.target.value || 1 } } : cur,
+                    )
+                  }
+                />
+              </FormField>
+              <FormField label="Position">
+                <input
+                  className="input"
+                  value={editingOp.draft.position ?? ''}
+                  onChange={(e) =>
+                    setEditingOp((cur) =>
+                      cur ? { ...cur, draft: { ...cur.draft, position: e.target.value } } : cur,
+                    )
+                  }
+                />
+              </FormField>
+            </div>
+            <div className="form-grid-sm">
+              <FormField label="Phone">
+                <input
+                  className="input"
+                  value={editingOp.draft.phone_number ?? ''}
+                  onChange={(e) =>
+                    setEditingOp((cur) =>
+                      cur ? { ...cur, draft: { ...cur.draft, phone_number: e.target.value } } : cur,
+                    )
+                  }
+                />
+              </FormField>
+              <FormField label="Default station">
+                <input
+                  className="input"
+                  value={editingOp.draft.default_station ?? ''}
+                  onChange={(e) =>
+                    setEditingOp((cur) =>
+                      cur ? { ...cur, draft: { ...cur.draft, default_station: e.target.value } } : cur,
+                    )
+                  }
+                />
+              </FormField>
+            </div>
+            <FormField label="Assigned Head">
+              <select
+                className="input"
+                value={editingOp.draft.department_head_id ?? ''}
+                onChange={(e) =>
+                  setEditingOp((cur) =>
+                    cur
+                      ? { ...cur, draft: { ...cur.draft, department_head_id: e.target.value || null } }
+                      : cur,
+                  )
+                }
+              >
+                <option value="">— Unassigned —</option>
+                {headOptions.map((h) => (
+                  <option key={h.id} value={h.id}>
+                    {h.full_name ?? h.id}
+                    {h.job_title ? ` (${h.job_title})` : ''}
+                  </option>
+                ))}
+              </select>
+            </FormField>
+            {opFormErr && (
+              <div role="alert" className="field-error">
+                {opFormErr}
+              </div>
+            )}
+          </>
+        )}
+      </SlideOver>
 
       {confirmDel && (
         <div

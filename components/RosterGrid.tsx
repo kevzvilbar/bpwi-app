@@ -26,6 +26,7 @@ import {
 interface RosterGridProps {
   monthLabel: string;
   today: string;
+  density?: 'compact' | 'comfortable';
   days: RosterDay[];
   operators: Op[];
   totalOperatorsCount: number;
@@ -151,7 +152,12 @@ export default function RosterGrid(p: RosterGridProps) {
           touchAction: 'pan-x pan-y pinch-zoom',
         }}
       >
-        <table ref={gridRef} className="schedule-table" role="grid" aria-label={`Monthly schedule for ${p.monthLabel}`}>
+        <table
+          ref={gridRef}
+          className={`schedule-table${p.density === 'compact' ? ' is-compact' : ''}`}
+          role="grid"
+          aria-label={`Monthly schedule for ${p.monthLabel}`}
+        >
           <thead>
             <tr style={{ height: 26 }}>
               <th rowSpan={2} className="sticky-corner-idx" style={{ background: 'var(--header-bg)', color: 'rgba(248, 250, 252, 0.85)', width: 36, minWidth: 36, textAlign: 'center', fontSize: 10 }}>

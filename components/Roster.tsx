@@ -55,10 +55,11 @@ export default function Roster(p: RosterProps) {
           r.setImportOpen(true);
         }}
         showHint={r.showHint}
-        onDismissHint={() => {
-          localStorage.setItem('bpwi-roster-hint-dismissed', '1');
-          r.setShowHint(false);
-        }}
+        onToggleHint={() => r.setShowHint((v) => !v)}
+        density={r.density}
+        onToggleDensity={r.toggleDensity}
+        desktopPaletteOpen={r.desktopPaletteOpen}
+        onToggleDesktopPalette={() => r.setDesktopPaletteOpen((v) => !v)}
         shifts={p.shifts}
         areas={p.areas}
         mode={r.mode}
@@ -107,6 +108,7 @@ export default function Roster(p: RosterProps) {
       <RosterGrid
         monthLabel={r.monthLabel}
         today={p.today}
+        density={r.density}
         days={r.days}
         operators={r.filteredOperators}
         totalOperatorsCount={p.operators.length}

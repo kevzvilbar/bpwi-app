@@ -18,16 +18,17 @@ describe('navigation workspace & role helpers', () => {
     }
   });
 
-  it('builds 4 primary nav tabs for operator and 5 for ops roles', () => {
+  it('builds 5 primary nav tabs for operator and 5 for ops roles', () => {
     const fieldNav = getPrimaryNavItems('operator');
-    assert.equal(fieldNav.length, 4);
+    assert.equal(fieldNav.length, 5);
     assert.deepEqual(
       fieldNav.map((i) => ({ label: i.label, href: i.href })),
       [
         { label: 'Today', href: '/field' },
         { label: 'Activity', href: '/activities' },
+        { label: 'PM Plan', href: '/pm' },
+        { label: 'Inventory', href: '/inventory' },
         { label: 'Reports', href: '/reports' },
-        { label: 'Schedule', href: '/?view=roster' },
       ],
     );
 

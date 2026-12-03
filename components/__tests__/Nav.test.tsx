@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import Nav from '@/components/Nav';
@@ -39,11 +39,12 @@ const baseProps = {
 describe('Nav role-based workspaces', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.clear();
     mockPathname = '/field';
     window.history.replaceState(null, '', '/field');
   });
 
-  it('renders Field Workspace (4 primary tabs + field drawer sections) for operators', async () => {
+  it('renders Field Workspace (5 bottom tabs including PM Plan & Inventory + sidebar/drawer field sections) for operators', async () => {
     const user = userEvent.setup();
     render(
       <Nav
@@ -56,23 +57,32 @@ describe('Nav role-based workspaces', () => {
       />,
     );
 
-    const desktopNav = screen.getByRole('navigation', { name: 'Main navigation' });
+    const sidebarNav = screen.getByRole('navigation', { name: 'Main navigation' });
     const bottomNav = screen.getByRole('navigation', { name: 'Bottom navigation' });
-    expect(desktopNav.querySelectorAll('a')).toHaveLength(4);
-    expect(bottomNav.querySelectorAll('a')).toHaveLength(4);
-    expect(bottomNav).toHaveAttribute('data-cols', '4');
+    expect(bottomNav.querySelectorAll('a')).toHaveLength(5);
+    expect(bottomNav).toHaveAttribute('data-cols', '5');
+    expect(within(bottomNav).getByRole('link', { name: 'PM Plan' })).toBeInTheDocument();
+    expect(within(bottomNav).getByRole('link', { name: 'Inventory' })).toBeInTheDocument();
 
-    expect(screen.queryByRole('link', { name: 'Inventory' })).not.toBeInTheDocument();
+    expect(within(sidebarNav).getByText('Field Work')).toBeInTheDocument();
+    expect(within(sidebarNav).getByText('Reference & Assets')).toBeInTheDocument();
+    expect(within(sidebarNav).queryByText('Administration')).not.toBeInTheDocument();
+    expect(within(sidebarNav).queryByText('Water Loss Tabulation')).not.toBeInTheDocument();
+
+    const collapseBtn = screen.getByRole('button', { name: 'Collapse sidebar' });
+    expect(collapseBtn).toHaveAttribute('aria-expanded', 'true');
+    await user.click(collapseBtn);
+    expect(screen.getByRole('button', { name: 'Expand sidebar' })).toHaveAttribute('aria-expanded', 'false');
 
     await user.click(screen.getByRole('button', { name: 'Open menu' }));
-    expect(screen.getByText('Field Workspace')).toBeInTheDocument();
-    expect(screen.getByText('Field Work')).toBeInTheDocument();
-    expect(screen.getByText('Reference & Assets')).toBeInTheDocument();
-    expect(screen.queryByText('Administration')).not.toBeInTheDocument();
-    expect(screen.queryByText('Water Loss Tabulation')).not.toBeInTheDocument();
+    const drawer = screen.getByRole('dialog', { name: 'App menu' });
+    expect(within(drawer).getByText('Field Work')).toBeInTheDocument();
+    expect(within(drawer).getByText('Reference & Assets')).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'App menu' })).not.toBeInTheDocument();
   });
 
-  it('renders Operations Hub (5 primary tabs + all 5 domain drawer groups) for admins', async () => {
+  it('renders Operations Hub (5 bottom tabs + all 5 domain sidebar groups) for admins', async () => {
     mockPathname = '/activities';
     window.history.replaceState(null, '', '/activities?tab=water-loss');
     const user = userEvent.setup();
@@ -92,31 +102,31 @@ describe('Nav role-based workspaces', () => {
       />,
     );
 
-    const desktopNav = screen.getByRole('navigation', { name: 'Main navigation' });
+    const sidebarNav = screen.getByRole('navigation', { name: 'Main navigation' });
     const bottomNav = screen.getByRole('navigation', { name: 'Bottom navigation' });
-    expect(desktopNav.querySelectorAll('a')).toHaveLength(5);
     expect(bottomNav.querySelectorAll('a')).toHaveLength(5);
     expect(bottomNav).toHaveAttribute('data-cols', '5');
-    expect(screen.getByRole('link', { name: 'Inventory' })).toBeInTheDocument();
+
+    expect(within(sidebarNav).getByText('Schedule & Field')).toBeInTheDocument();
+    expect(within(sidebarNav).getByText('Dispatch & Monitoring')).toBeInTheDocument();
+    expect(within(sidebarNav).getByText('Analytics & Reports')).toBeInTheDocument();
+    expect(within(sidebarNav).getByText('Assets & Inventory')).toBeInTheDocument();
+    expect(within(sidebarNav).getByText('Administration')).toBeInTheDocument();
+    expect(within(sidebarNav).getByRole('link', { name: 'Water Loss Tabulation' })).toHaveAttribute('aria-current', 'page');
+    expect(within(sidebarNav).getByText('2 pending')).toBeInTheDocument();
+    expect(within(sidebarNav).getByText('3 pending')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Open menu' }));
-    expect(screen.getByText('Operations Hub')).toBeInTheDocument();
-    expect(screen.getByText('Schedule & Field')).toBeInTheDocument();
-    expect(screen.getByText('Dispatch & Monitoring')).toBeInTheDocument();
-    expect(screen.getByText('Analytics & Reports')).toBeInTheDocument();
-    expect(screen.getByText('Assets & Inventory')).toBeInTheDocument();
-    expect(screen.getByText('Administration')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Water Loss Tabulation' })).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByText('2 pending')).toBeInTheDocument();
-    expect(screen.getByText('3 pending')).toBeInTheDocument();
+    const drawer = screen.getByRole('dialog', { name: 'App menu' });
+    expect(within(drawer).getByText('Operations Hub')).toBeInTheDocument();
+    expect(within(drawer).getByRole('link', { name: 'Water Loss Tabulation' })).toHaveAttribute('aria-current', 'page');
 
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('dialog', { name: 'App menu' })).not.toBeInTheDocument();
   });
 
-  it('shows manager management items without admin-only setup or schedule generation', async () => {
+  it('shows manager management items without admin-only setup or schedule generation', () => {
     mockPathname = '/reports';
-    const user = userEvent.setup();
 
     render(
       <Nav
@@ -129,15 +139,15 @@ describe('Nav role-based workspaces', () => {
       />,
     );
 
-    await user.click(screen.getByRole('button', { name: 'Open menu' }));
-    expect(screen.getByText('Management')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Generate Employee Report' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Employee KPIs & Fuel' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Water Loss Tabulation' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Change Requests' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Org Chart (Heads & Up)' })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /Operators, Users & Setup/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Generate Schedule' })).not.toBeInTheDocument();
+    const sidebarNav = screen.getByRole('navigation', { name: 'Main navigation' });
+    expect(within(sidebarNav).getByText('Management')).toBeInTheDocument();
+    expect(within(sidebarNav).getByRole('link', { name: 'Generate Employee Report' })).toBeInTheDocument();
+    expect(within(sidebarNav).getByRole('link', { name: 'Employee KPIs & Fuel' })).toBeInTheDocument();
+    expect(within(sidebarNav).getByRole('link', { name: 'Water Loss Tabulation' })).toBeInTheDocument();
+    expect(within(sidebarNav).getByRole('link', { name: 'Change Requests' })).toBeInTheDocument();
+    expect(within(sidebarNav).getByRole('link', { name: 'Org Chart (Heads & Up)' })).toBeInTheDocument();
+    expect(within(sidebarNav).queryByRole('link', { name: /Operators, Users & Setup/i })).not.toBeInTheDocument();
+    expect(within(sidebarNav).queryByRole('link', { name: 'Generate Schedule' })).not.toBeInTheDocument();
   });
 
   it('hides Nav completely on /login', () => {

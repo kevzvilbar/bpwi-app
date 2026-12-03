@@ -1,6 +1,14 @@
 export { AlertBanner, type AlertBannerProps, type AlertTone } from './AlertBanner';
 export { Badge, type BadgeProps, type BadgeTone } from './Badge';
+export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from './Button';
+export { Card, type CardProps } from './Card';
 export { ChipButton, type ChipButtonProps, type ChipTone } from './ChipButton';
+export { DataTable, type DataTableProps } from './DataTable';
+export {
+  DropdownMenu,
+  type DropdownMenuItem,
+  type DropdownMenuProps,
+} from './DropdownMenu';
 export { EmptyState, type EmptyStateProps } from './EmptyState';
 export { FieldSection, type FieldSectionProps, type FieldSectionTone } from './FieldSection';
 export { FormField, type FormFieldProps } from './FormField';
@@ -10,9 +18,12 @@ export {
   formatShortMonthLabel,
   type MonthPickerButtonProps,
 } from './MonthPickerButton';
+export { PageHeader, type PageHeaderProps } from './PageHeader';
 export {
   SegmentedTabs,
   type SegmentedTabItem,
   type SegmentedTabsProps,
 } from './SegmentedTabs';
+export { SlideOver, type SlideOverProps } from './SlideOver';
 export { StatCard, type StatCardProps } from './StatCard';
+export { Toolbar, type ToolbarProps } from './Toolbar';

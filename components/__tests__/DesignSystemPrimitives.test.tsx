@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { ChipButton, FieldSection, FormField, Modal } from '@/components/ui';
+import { Button, Card, ChipButton, DropdownMenu, FieldSection, FormField, Modal, PageHeader, SlideOver } from '@/components/ui';
 
 describe('Field-first Design System primitives', () => {
   it('associates FormField label with nested input and displays hint/error', () => {
@@ -104,5 +104,114 @@ describe('Field-first Design System primitives', () => {
     );
     fireEvent.click(screen.getByRole('dialog'));
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('renders Button, Card, and PageHeader with variants, badges, and actions', async () => {
+    const user = userEvent.setup();
+    const onAction = vi.fn();
+
+    render(
+      <>
+        <PageHeader
+          title="Operators Directory"
+          subtitle="Manage plant & field staff"
+          badges={<span>14 active</span>}
+          actions={<Button variant="primary" size="sm" onClick={onAction}>+ Add</Button>}
+        />
+        <Card header={<strong>Summary</strong>} footer={<span>Updated today</span>}>
+          <p>Card body</p>
+        </Card>
+      </>,
+    );
+
+    expect(screen.getByRole('heading', { name: 'Operators Directory' })).toBeInTheDocument();
+    expect(screen.getByText('14 active')).toBeInTheDocument();
+    expect(screen.getByText('Summary')).toBeInTheDocument();
+    expect(screen.getByText('Card body')).toBeInTheDocument();
+    expect(screen.getByText('Updated today')).toBeInTheDocument();
+
+    const addBtn = screen.getByRole('button', { name: '+ Add' });
+    expect(addBtn).toHaveAttribute('type', 'button');
+    expect(addBtn.className).toContain('btn-primary');
+    expect(addBtn.className).toContain('btn-sm');
+    await user.click(addBtn);
+    expect(onAction).toHaveBeenCalledTimes(1);
+  });
+
+  it('manages SlideOver open/close, Escape, busy guard, and form submission', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    const onSubmit = vi.fn((e: React.FormEvent) => e.preventDefault());
+
+    const { rerender, container } = render(
+      <SlideOver open={false} onClose={onClose} title="Hidden Drawer" titleId="so-hidden">
+        Hidden
+      </SlideOver>,
+    );
+    expect(container).toBeEmptyDOMElement();
+
+    rerender(
+      <SlideOver
+        open={true}
+        onClose={onClose}
+        asForm
+        onSubmit={onSubmit}
+        title="Edit Operator"
+        titleId="so-open"
+        footer={<button type="submit">Save Changes</button>}
+      >
+        <div>Drawer fields</div>
+      </SlideOver>,
+    );
+
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveAttribute('aria-labelledby', 'so-open');
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    onClose.mockClear();
+    rerender(
+      <SlideOver open={true} onClose={onClose} busy={true} title="Busy Drawer" titleId="so-busy">
+        <div>Busy</div>
+      </SlideOver>,
+    );
+    fireEvent.keyDown(window, { key: 'Escape' });
+    fireEvent.click(screen.getByRole('dialog'));
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('opens DropdownMenu, triggers item selection, and closes on Escape', async () => {
+    const user = userEvent.setup();
+    const onExport = vi.fn();
+    const onPrint = vi.fn();
+
+    render(
+      <DropdownMenu
+        label="Actions ▾"
+        items={[
+          { id: 'csv', label: 'Export CSV', onSelect: onExport },
+          { id: 'print', label: 'Print', onSelect: onPrint },
+          { id: 'hidden', label: 'Hidden', onSelect: vi.fn(), hidden: true },
+        ]}
+      />,
+    );
+
+    const trigger = screen.getByRole('button', { name: 'Actions ▾' });
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    await user.click(trigger);
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.queryByRole('menuitem', { name: 'Hidden' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('menuitem', { name: 'Export CSV' }));
+    expect(onExport).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+
+    await user.click(trigger);
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
 });

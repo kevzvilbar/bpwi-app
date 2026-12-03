@@ -19,6 +19,7 @@ export type NavIconName =
   | 'generate'
   | 'org'
   | 'setup'
+  | 'panel-left'
   | 'menu'
   | 'close'
   | 'sun'
@@ -39,6 +40,7 @@ export interface DrawerNavItem {
   matchPath: string;
   matchTab?: string;
   label: string;
+  icon?: NavIconName;
   badgeCount?: number;
   badgeTone?: 'pending' | 'alert';
 }
@@ -70,16 +72,17 @@ export function resolveWorkspaceMode(role: string | null | undefined): Workspace
 }
 
 export function getPrimaryNavItems(role: string | null | undefined): PrimaryNavItem[] {
-  const scheduleHref = getScheduleNavHref(role);
   if (resolveWorkspaceMode(role) === 'field') {
     return [
       { id: 'today', href: '/field', matchPath: '/field', label: 'Today', icon: 'tasks' },
       { id: 'activity', href: '/activities', matchPath: '/activities', label: 'Activity', icon: 'activity' },
+      { id: 'pm', href: '/pm', matchPath: '/pm', label: 'PM Plan', icon: 'pm' },
+      { id: 'inventory', href: '/inventory', matchPath: '/inventory', label: 'Inventory', icon: 'inventory' },
       { id: 'reports', href: '/reports', matchPath: '/reports', label: 'Reports', icon: 'reports' },
-      { id: 'schedule', href: scheduleHref, matchPath: '/', label: 'Schedule', icon: 'schedule' },
     ];
   }
 
+  const scheduleHref = getScheduleNavHref(role);
   return [
     { id: 'schedule', href: scheduleHref, matchPath: '/', label: 'Schedule', icon: 'schedule' },
     { id: 'monitor', href: '/activities', matchPath: '/activities', label: 'Monitor', icon: 'activity' },
@@ -101,22 +104,22 @@ export function getDrawerSections(ctx: NavRoleContext): DrawerSection[] {
         id: 'field-work',
         title: 'Field Work',
         items: [
-          { id: 'field-tasks', href: '/field', matchPath: '/field', label: "Today's Tasks & Shift" },
-          { id: 'field-logs', href: '/activities?tab=monitor', matchPath: '/activities', matchTab: 'monitor', label: 'My Activity Logs' },
-          { id: 'field-pavia', href: '/pavia-plant', matchPath: '/pavia-plant', label: 'Pavia Plant Ops' },
-          { id: 'field-jo', href: '/activities?tab=job-orders', matchPath: '/activities', matchTab: 'job-orders', label: 'Job Orders' },
-          { id: 'field-ho', href: '/activities?tab=handovers', matchPath: '/activities', matchTab: 'handovers', label: 'Shift Handover' },
-          { id: 'field-report', href: '/reports?tab=my', matchPath: '/reports', matchTab: 'my', label: 'My Accomplishment Report' },
+          { id: 'field-tasks', href: '/field', matchPath: '/field', label: "Today's Tasks & Shift", icon: 'tasks' },
+          { id: 'field-logs', href: '/activities?tab=monitor', matchPath: '/activities', matchTab: 'monitor', label: 'My Activity Logs', icon: 'activity' },
+          { id: 'field-pavia', href: '/pavia-plant', matchPath: '/pavia-plant', label: 'Pavia Plant Ops', icon: 'water' },
+          { id: 'field-jo', href: '/activities?tab=job-orders', matchPath: '/activities', matchTab: 'job-orders', label: 'Job Orders', icon: 'orders' },
+          { id: 'field-ho', href: '/activities?tab=handovers', matchPath: '/activities', matchTab: 'handovers', label: 'Shift Handover', icon: 'handover' },
+          { id: 'field-report', href: '/reports?tab=my', matchPath: '/reports', matchTab: 'my', label: 'My Accomplishment Report', icon: 'reports' },
         ],
       },
       {
         id: 'field-reference',
         title: 'Reference & Assets',
         items: [
-          { id: 'ref-schedule', href: '/?view=roster', matchPath: '/', label: 'Monthly Schedule' },
-          { id: 'ref-pm', href: '/pm', matchPath: '/pm', label: 'PM Plan Calendar' },
-          { id: 'ref-standby', href: '/call-sheet', matchPath: '/call-sheet', label: 'Standby Call Sheet' },
-          { id: 'ref-inventory', href: '/inventory', matchPath: '/inventory', label: 'Consumables Inventory' },
+          { id: 'ref-schedule', href: '/?view=roster', matchPath: '/', label: 'Monthly Schedule', icon: 'schedule' },
+          { id: 'ref-pm', href: '/pm', matchPath: '/pm', label: 'PM Plan Calendar', icon: 'pm' },
+          { id: 'ref-standby', href: '/call-sheet', matchPath: '/call-sheet', label: 'Standby Call Sheet', icon: 'standby' },
+          { id: 'ref-inventory', href: '/inventory', matchPath: '/inventory', label: 'Consumables Inventory', icon: 'inventory' },
         ],
       },
     ];
@@ -131,6 +134,7 @@ export function getDrawerSections(ctx: NavRoleContext): DrawerSection[] {
             href: '/requests',
             matchPath: '/requests',
             label: 'Change Requests',
+            icon: 'requests',
             badgeCount: ctx.pendingRequestsCount,
             badgeTone: 'pending',
           },
@@ -146,20 +150,20 @@ export function getDrawerSections(ctx: NavRoleContext): DrawerSection[] {
       id: 'schedule-field',
       title: 'Schedule & Field',
       items: [
-        { id: 'ops-schedule', href: '/', matchPath: '/', label: 'Monthly Schedule' },
-        { id: 'ops-pm', href: '/pm', matchPath: '/pm', label: 'PM Plan Calendar' },
-        { id: 'ops-standby', href: '/call-sheet', matchPath: '/call-sheet', label: 'Standby Call Sheet' },
-        { id: 'ops-field', href: '/field', matchPath: '/field', label: 'Field Tasks (Offline View)' },
+        { id: 'ops-schedule', href: '/', matchPath: '/', label: 'Monthly Schedule', icon: 'schedule' },
+        { id: 'ops-pm', href: '/pm', matchPath: '/pm', label: 'PM Plan Calendar', icon: 'pm' },
+        { id: 'ops-standby', href: '/call-sheet', matchPath: '/call-sheet', label: 'Standby Call Sheet', icon: 'standby' },
+        { id: 'ops-field', href: '/field', matchPath: '/field', label: 'Field Tasks (Offline View)', icon: 'tasks' },
       ],
     },
     {
       id: 'dispatch',
       title: 'Dispatch & Monitoring',
       items: [
-        { id: 'ops-feed', href: '/activities?tab=monitor', matchPath: '/activities', matchTab: 'monitor', label: 'Duty & Activity Feed' },
-        { id: 'ops-routes', href: '/activities?tab=routes', matchPath: '/activities', matchTab: 'routes', label: 'Routes & GPS Distance' },
-        { id: 'ops-jo', href: '/activities?tab=job-orders', matchPath: '/activities', matchTab: 'job-orders', label: 'Job Orders' },
-        { id: 'ops-ho', href: '/activities?tab=handovers', matchPath: '/activities', matchTab: 'handovers', label: 'Shift Handover & Huddle' },
+        { id: 'ops-feed', href: '/activities?tab=monitor', matchPath: '/activities', matchTab: 'monitor', label: 'Duty & Activity Feed', icon: 'activity' },
+        { id: 'ops-routes', href: '/activities?tab=routes', matchPath: '/activities', matchTab: 'routes', label: 'Routes & GPS Distance', icon: 'routes' },
+        { id: 'ops-jo', href: '/activities?tab=job-orders', matchPath: '/activities', matchTab: 'job-orders', label: 'Job Orders', icon: 'orders' },
+        { id: 'ops-ho', href: '/activities?tab=handovers', matchPath: '/activities', matchTab: 'handovers', label: 'Shift Handover & Huddle', icon: 'handover' },
       ],
     },
     {
@@ -172,17 +176,18 @@ export function getDrawerSections(ctx: NavRoleContext): DrawerSection[] {
           matchPath: '/reports',
           matchTab: 'inbox',
           label: 'Accomplishment Reports',
+          icon: 'reports',
           badgeCount: ctx.pendingReportsCount,
           badgeTone: 'pending',
         },
         ...(canReviewReports
-          ? [{ id: 'ops-gen-report', href: '/reports?tab=generate', matchPath: '/reports', matchTab: 'generate', label: 'Generate Employee Report' }]
+          ? [{ id: 'ops-gen-report', href: '/reports?tab=generate', matchPath: '/reports', matchTab: 'generate', label: 'Generate Employee Report', icon: 'generate' as const }]
           : []),
         ...(ctx.canVerifyActivity
           ? [
-              { id: 'ops-pavia', href: '/pavia-plant', matchPath: '/pavia-plant', label: 'Pavia Plant Ops' },
-              { id: 'ops-kpi', href: '/activities?tab=kpis', matchPath: '/activities', matchTab: 'kpis', label: 'Employee KPIs & Fuel' },
-              { id: 'ops-water', href: '/activities?tab=water-loss', matchPath: '/activities', matchTab: 'water-loss', label: 'Water Loss Tabulation' },
+              { id: 'ops-pavia', href: '/pavia-plant', matchPath: '/pavia-plant', label: 'Pavia Plant Ops', icon: 'water' as const },
+              { id: 'ops-kpi', href: '/activities?tab=kpis', matchPath: '/activities', matchTab: 'kpis', label: 'Employee KPIs & Fuel', icon: 'kpi' as const },
+              { id: 'ops-water', href: '/activities?tab=water-loss', matchPath: '/activities', matchTab: 'water-loss', label: 'Water Loss Tabulation', icon: 'water' as const },
             ]
           : []),
       ],
@@ -190,13 +195,13 @@ export function getDrawerSections(ctx: NavRoleContext): DrawerSection[] {
     {
       id: 'assets',
       title: 'Assets & Inventory',
-      items: [{ id: 'ops-inventory', href: '/inventory', matchPath: '/inventory', label: 'Consumables Inventory' }],
+      items: [{ id: 'ops-inventory', href: '/inventory', matchPath: '/inventory', label: 'Consumables Inventory', icon: 'inventory' }],
     },
   ];
 
   const adminItems: DrawerNavItem[] = [];
   if (ctx.canGenerate) {
-    adminItems.push({ id: 'adm-generate', href: '/generate', matchPath: '/generate', label: 'Generate Schedule' });
+    adminItems.push({ id: 'adm-generate', href: '/generate', matchPath: '/generate', label: 'Generate Schedule', icon: 'generate' });
   }
   if (canManageRequests) {
     adminItems.push({
@@ -204,12 +209,13 @@ export function getDrawerSections(ctx: NavRoleContext): DrawerSection[] {
       href: '/requests',
       matchPath: '/requests',
       label: 'Change Requests',
+      icon: 'requests',
       badgeCount: ctx.pendingRequestsCount,
       badgeTone: 'pending',
     });
   }
   if (canViewOrg) {
-    adminItems.push({ id: 'adm-org', href: '/org-chart', matchPath: '/org-chart', label: 'Org Chart (Heads & Up)' });
+    adminItems.push({ id: 'adm-org', href: '/org-chart', matchPath: '/org-chart', label: 'Org Chart (Heads & Up)', icon: 'org' });
   }
   if (ctx.isAdmin) {
     adminItems.push({
@@ -217,6 +223,7 @@ export function getDrawerSections(ctx: NavRoleContext): DrawerSection[] {
       href: '/operators',
       matchPath: '/operators',
       label: 'Operators, Users & Setup',
+      icon: 'setup',
       badgeCount: ctx.pendingUsersCount,
       badgeTone: 'alert',
     });

@@ -90,7 +90,7 @@ export default function EditAccessBanner(p: { active: Grant | null; next: Grant 
   return (
     <div
       role="status"
-      className="no-print"
+      className="no-print edit-access-banner"
       style={{
         background: open ? 'var(--ok-bg)' : 'var(--info-bg)',
         color: open ? 'var(--ok-fg)' : 'var(--info-fg)',

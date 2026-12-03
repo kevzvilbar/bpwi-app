@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { MonthPickerButton } from '@/components/ui';
+import { DropdownMenu, MonthPickerButton } from '@/components/ui';
 import type { ChangeRequestItem } from '@/lib/profile';
 import {
   DEFAULT_STATION_CODE,
@@ -40,7 +40,11 @@ interface RosterToolbarProps {
   onPrint: () => void;
   onOpenImport: () => void;
   showHint: boolean;
-  onDismissHint: () => void;
+  onToggleHint: () => void;
+  density: 'compact' | 'comfortable';
+  onToggleDensity: () => void;
+  desktopPaletteOpen: boolean;
+  onToggleDesktopPalette: () => void;
   shifts: Shift[];
   areas: Area[];
   mode: ToolMode;
@@ -183,17 +187,49 @@ export default function RosterToolbar(p: RosterToolbarProps) {
               {p.mobileToolsOpen ? 'Hide Brush & Legend' : `Brush: ${p.brushLabel}`}
             </button>
           )}
-          <button className="btn desktop-only" onClick={p.onExportCsv}>
-            Export CSV
-          </button>
-          <button className="btn desktop-only" onClick={p.onPrint}>
-            Print
-          </button>
-          {p.role === 'admin' && (
-            <button className="btn desktop-only" onClick={p.onOpenImport}>
-              Import JSON
+          {p.canOperate && (
+            <button
+              type="button"
+              className="btn btn-sm desktop-only"
+              onClick={p.onToggleDesktopPalette}
+              aria-expanded={p.desktopPaletteOpen}
+            >
+              {p.desktopPaletteOpen ? 'Palette ▴' : 'Palette ▾'}
             </button>
           )}
+          <button
+            type="button"
+            className="btn btn-sm desktop-only"
+            onClick={p.onToggleDensity}
+            title="Switch between compact and comfortable row height"
+          >
+            {p.density === 'compact' ? 'Compact' : 'Comfortable'}
+          </button>
+          {p.canOperate && (
+            <button
+              type="button"
+              className="btn btn-sm desktop-only"
+              aria-expanded={p.showHint}
+              onClick={p.onToggleHint}
+            >
+              ? Tips
+            </button>
+          )}
+          <DropdownMenu
+            className="desktop-only"
+            label="Actions ▾"
+            ariaLabel="Roster actions"
+            items={[
+              { id: 'export-csv', label: 'Export CSV', onSelect: p.onExportCsv },
+              { id: 'print', label: 'Print Schedule', onSelect: p.onPrint },
+              {
+                id: 'import-json',
+                label: 'Import JSON',
+                onSelect: p.onOpenImport,
+                hidden: p.role !== 'admin',
+              },
+            ]}
+          />
         </div>
       </div>
 
@@ -237,8 +273,8 @@ export default function RosterToolbar(p: RosterToolbarProps) {
           <span>
             <b>Quick tips:</b> Click or drag across cells to paint. Use arrow keys + Enter for keyboard editing, <code>Ctrl+Z</code> to undo, and right-click (or long-press on mobile) for standby &amp; bulk fill actions.
           </span>
-          <button className="btn" style={{ padding: '3px 10px', fontSize: 12 }} onClick={p.onDismissHint}>
-            Got it
+          <button type="button" className="btn btn-sm" onClick={p.onToggleHint}>
+            Hide tips
           </button>
         </div>
       )}
@@ -280,10 +316,10 @@ export default function RosterToolbar(p: RosterToolbarProps) {
         </div>
       )}
 
-      {/* Paint Palette Bar (Editors and Proposers; collapsible on mobile) */}
-      {p.canOperate && (
+      {/* Paint Palette Bar (Editors and Proposers; collapsible on desktop & mobile) */}
+      {p.canOperate && (p.mobileToolsOpen || p.desktopPaletteOpen) && (
         <div
-          className={`no-print card ${p.mobileToolsOpen ? '' : 'desktop-only'}`}
+          className={p.mobileToolsOpen ? 'no-print card' : 'no-print card desktop-only'}
           style={{
             display: 'flex',
             gap: 5,

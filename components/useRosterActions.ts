@@ -98,6 +98,8 @@ export function useRosterActions(p: RosterProps) {
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [msg, setMsg] = useState(p.initialError ?? '');
   const [showHint, setShowHint] = useState(false);
+  const [density, setDensity] = useState<'compact' | 'comfortable'>('compact');
+  const [desktopPaletteOpen, setDesktopPaletteOpen] = useState(true);
   const [mobileToolsOpen, setMobileToolsOpen] = useState(false);
   const [confirmFill, setConfirmFill] = useState<{ opId: string; opName: string; date: string; count: number } | null>(null);
   const [importOpen, setImportOpen] = useState(false);
@@ -144,8 +146,19 @@ export function useRosterActions(p: RosterProps) {
   }, [ctxMenu]);
 
   useEffect(() => {
-    if (hasActiveEdit && localStorage.getItem('bpwi-roster-hint-dismissed') !== '1') setShowHint(true);
-  }, [hasActiveEdit]);
+    const savedDensity = localStorage.getItem('bpwi-roster-density');
+    if (savedDensity === 'compact' || savedDensity === 'comfortable') {
+      setDensity(savedDensity);
+    }
+  }, []);
+
+  const toggleDensity = useCallback(() => {
+    setDensity((prev) => {
+      const next = prev === 'compact' ? 'comfortable' : 'compact';
+      localStorage.setItem('bpwi-roster-density', next);
+      return next;
+    });
+  }, []);
 
   useEffect(() => {
     if (savingCount > 0) {
@@ -618,7 +631,8 @@ export function useRosterActions(p: RosterProps) {
     updateCopySelection: clip.updateCopySelection,
     pasteCopiedBlockAt: clip.pasteCopiedBlockAt,
     shiftId, areaId, search, setSearch, isPending, saveState, msg,
-    showHint, setShowHint, mobileToolsOpen, setMobileToolsOpen,
+    showHint, setShowHint, density, toggleDensity, desktopPaletteOpen, setDesktopPaletteOpen,
+    mobileToolsOpen, setMobileToolsOpen,
     confirmFill, setConfirmFill, importOpen, setImportOpen, importing, importStatus, setImportStatus,
     ctxMenu, setCtxMenu, canUndo: undoStack.length > 0, canRedo: redoStack.length > 0,
     dragRef, monthLabel, days, cell, standbyMap, shiftBy, areaBy, pmByCell,
