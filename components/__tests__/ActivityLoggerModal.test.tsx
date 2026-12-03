@@ -7,6 +7,9 @@ import ActivityLoggerModal, {
   type LoggerOperator,
   type LoggerShift,
 } from '@/components/ActivityLoggerModal';
+import ChemicalDosingFields from '@/components/ChemicalDosingFields';
+import { INITIAL_ACTIVITY_DETAIL_FIELDS, type ActivityDetailFieldsState } from '@/lib/activity-logger-details';
+import * as offlineQueue from '@/lib/offline-queue';
 import type { DailyActivityRow, LinkedJobOrder, LinkedPmTask } from '@/lib/activity-types';
 
 type InsertResult = Promise<{ data: DailyActivityRow | null; error: { message: string } | null }>;
@@ -1095,5 +1098,68 @@ describe('ActivityLoggerModal', () => {
         polymerSacks: 0.4,
       }),
     });
+  });
+
+  it('restores a legacy draft missing chemicalDosing without crashing when switching to chemical_dosing', async () => {
+    const user = userEvent.setup();
+    const legacyDraft = {
+      draftKey: 'new',
+      ownerUserId: 'user-1',
+      savedAt: '2026-12-02T10:00:00.000Z',
+      newLogId: 'draft-log-1',
+      activityType: 'pump_monitoring',
+      leadOpId: 'op-1',
+      crewOpIds: [],
+      shiftTypeId: 'shift-day',
+      areaCodeId: 'area-pl',
+      siteOrWell: 'Well 1',
+      blockLot: '',
+      startedHHMM: '08:00',
+      completedHHMM: '08:30',
+      notes: 'Legacy draft note',
+      gpsLat: 14.5995,
+      gpsLng: 120.9842,
+      gpsAccuracyM: 5,
+      gpsSource: 'gps',
+      photos: [],
+      details: {
+        ...INITIAL_ACTIVITY_DETAIL_FIELDS,
+        chemicalDosing: undefined,
+      } as unknown as ActivityDetailFieldsState,
+      joTatJustification: '',
+      isSample: false,
+    } satisfies offlineQueue.ActivityFormDraft;
+
+    const loadSpy = vi.spyOn(offlineQueue, 'loadActivityDraft').mockResolvedValueOnce(legacyDraft);
+    try {
+      render(
+        <ActivityLoggerModal
+          {...loggerProps}
+          pmLocations={[...SAVED_PM_LOCATIONS, { id: 'loc-pavia', name: 'Pavia Plant', sort_order: 2 }]}
+          onClose={vi.fn()}
+          onSaved={vi.fn()}
+        />,
+      );
+
+      await waitFor(() => expect(loadSpy).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(screen.getByDisplayValue('Legacy draft note')).toBeInTheDocument());
+
+      await user.selectOptions(screen.getByLabelText(/Activity Type \*/i), 'chemical_dosing');
+      expect(screen.getByText('PAC & Polymer Dosing — Pavia Plant')).toBeInTheDocument();
+      await user.type(screen.getByLabelText('PAC amount'), '1');
+      expect(screen.getByText('Total deducted: 25 kg (1 sack)')).toBeInTheDocument();
+    } finally {
+      loadSpy.mockRestore();
+    }
+
+    // Direct component guard: undefined chemicalDosing prop never crashes ChemicalDosingFields.
+    const setFields = vi.fn();
+    render(
+      <ChemicalDosingFields
+        fields={{ ...INITIAL_ACTIVITY_DETAIL_FIELDS, chemicalDosing: undefined as unknown as ActivityDetailFieldsState['chemicalDosing'] }}
+        setFields={setFields}
+      />,
+    );
+    expect(screen.getAllByLabelText('PAC amount').length).toBeGreaterThan(0);
   });
 });

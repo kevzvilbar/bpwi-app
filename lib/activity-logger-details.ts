@@ -170,6 +170,63 @@ export const INITIAL_ACTIVITY_DETAIL_FIELDS: ActivityDetailFieldsState = {
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
 
+/**
+ * Merges a possibly older persisted draft (`ActivityFormDraft.details`) against
+ * `INITIAL_ACTIVITY_DETAIL_FIELDS` so newly added nested sub-objects (e.g.
+ * `chemicalDosing`, `chlorine`, `fuel`) are never `undefined` after app updates.
+ */
+export function mergeActivityDetailDefaults(
+  raw: Partial<ActivityDetailFieldsState> | null | undefined,
+): ActivityDetailFieldsState {
+  const src = isRecord(raw) ? (raw as Partial<ActivityDetailFieldsState>) : {};
+  const rawFuel = isRecord(src.fuel) ? src.fuel : undefined;
+  return {
+    ...INITIAL_ACTIVITY_DETAIL_FIELDS,
+    ...src,
+    genset: {
+      ...INITIAL_GENSET_MONITORING_STATE,
+      ...(isRecord(src.genset) ? src.genset : {}),
+    },
+    leakLoss: {
+      ...INITIAL_LEAK_LOSS_STATE,
+      ...(isRecord(src.leakLoss) ? src.leakLoss : {}),
+    },
+    wellPullout: {
+      ...INITIAL_WELL_PULLOUT_DETAILS,
+      ...(isRecord(src.wellPullout) ? src.wellPullout : {}),
+    },
+    tankCleaning: {
+      ...INITIAL_TANK_CLEANING_DETAILS,
+      ...(isRecord(src.tankCleaning) ? src.tankCleaning : {}),
+    },
+    fuel: {
+      ...INITIAL_FUEL_ACTIVITIES_STATE,
+      ...(rawFuel ?? {}),
+      fuelDistributions:
+        Array.isArray(rawFuel?.fuelDistributions) && rawFuel.fuelDistributions.length > 0
+          ? rawFuel.fuelDistributions
+          : INITIAL_FUEL_ACTIVITIES_STATE.fuelDistributions.map((row) => ({ ...row })),
+    },
+    chlorine: {
+      ...INITIAL_CHLORINE_REFILL_STATE,
+      ...(isRecord(src.chlorine) ? src.chlorine : {}),
+    },
+    chemicalDosing: {
+      ...INITIAL_CHEMICAL_DOSING_STATE,
+      ...(isRecord(src.chemicalDosing) ? src.chemicalDosing : {}),
+    },
+    blowOffs:
+      Array.isArray(src.blowOffs) && src.blowOffs.length > 0
+        ? src.blowOffs
+        : [{ name: 'Blow-off 1', initialRead: '', finalRead: '' }],
+    usedMaterials: Array.isArray(src.usedMaterials) ? src.usedMaterials : [],
+    haulingCycles:
+      Array.isArray(src.haulingCycles) && src.haulingCycles.length > 0
+        ? src.haulingCycles
+        : [{ sourceLocation: '', deliveryLocation: '', volumeM3: '', loadingTime: '', injectionTime: '' }],
+  };
+}
+
 const optStr = (v: unknown): string | undefined =>
   v != null && String(v) !== '' ? String(v) : undefined;
 

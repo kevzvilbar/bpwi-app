@@ -4,6 +4,7 @@ import type React from 'react';
 import {
   convertChemicalToKg,
   formatKgWithSacks,
+  INITIAL_CHEMICAL_DOSING_STATE,
   type ChemicalDosingFormState,
   type ChemicalDosingUnit,
 } from '@/lib/chemical-dosing';
@@ -25,9 +26,12 @@ function previewKgSummary(amountRaw: string, unit: ChemicalDosingUnit): string |
 
 /** Form section for logging Poly Aluminum Chloride (PAC) & Polymer (Cationic) dosing at Pavia Plant. */
 export default function ChemicalDosingFields({ fields, setFields }: ChemicalDosingFieldsProps) {
-  const cd = fields.chemicalDosing;
+  const cd = fields.chemicalDosing ?? INITIAL_CHEMICAL_DOSING_STATE;
   const patch = (updates: Partial<ChemicalDosingFormState>) =>
-    setFields((prev) => ({ ...prev, chemicalDosing: { ...prev.chemicalDosing, ...updates } }));
+    setFields((prev) => ({
+      ...prev,
+      chemicalDosing: { ...(prev.chemicalDosing ?? INITIAL_CHEMICAL_DOSING_STATE), ...updates },
+    }));
 
   const pacPreview = previewKgSummary(cd.pacAmount, cd.pacUnit);
   const polymerPreview = previewKgSummary(cd.polymerAmount, cd.polymerUnit);

@@ -26,6 +26,7 @@ import {
   currentManilaHHMM,
   hydrateActivityDetailFields,
   INITIAL_ACTIVITY_DETAIL_FIELDS,
+  mergeActivityDetailDefaults,
   type ActivityDetailFieldsState,
 } from '@/lib/activity-logger-details';
 import { validateActivityDetails } from '@/lib/activities/registry';
@@ -487,7 +488,7 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
         setGpsSource(draft.gpsSource);
         setPhotos(hydratedPhotos);
         lastSavedPhotoCountRef.current = hydratedPhotos.length;
-        setDetails(draft.details);
+        setDetails(mergeActivityDetailDefaults(draft.details));
         setJoTatJustification(draft.joTatJustification);
         setIsSample(draft.isSample);
         setDraftRestoredAt(draft.savedAt);

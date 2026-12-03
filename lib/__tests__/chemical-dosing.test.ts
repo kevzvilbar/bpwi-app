@@ -12,6 +12,10 @@ import {
   resolvePaviaPlantSiteName,
   validateChemicalDosing,
 } from '../chemical-dosing.ts';
+import {
+  INITIAL_ACTIVITY_DETAIL_FIELDS,
+  mergeActivityDetailDefaults,
+} from '../activity-logger-details.ts';
 
 describe('chemical-dosing helpers (PAC & Polymer)', () => {
   it('enforces Pavia Plant location matching and resolves saved catalog casing', () => {
@@ -106,5 +110,33 @@ describe('chemical-dosing helpers (PAC & Polymer)', () => {
     assert.deepEqual(describeChemicalDosing({ polymerAmount: 1, polymerUnit: 'bags' }), [
       { label: 'Polymer (Cationic)', value: '25 kg (1 sack)' },
     ]);
+  });
+
+  it('upgrades legacy drafts missing chemicalDosing and guards undefined state inputs', () => {
+    const legacyDraftDetails = {
+      pressurePsi: '42',
+    } as Record<string, unknown>;
+    const merged = mergeActivityDetailDefaults(
+      legacyDraftDetails as unknown as Partial<typeof INITIAL_ACTIVITY_DETAIL_FIELDS>,
+    );
+    assert.equal(merged.pressurePsi, '42');
+    assert.deepEqual(merged.chemicalDosing, INITIAL_CHEMICAL_DOSING_STATE);
+    assert.deepEqual(merged.chlorine, INITIAL_ACTIVITY_DETAIL_FIELDS.chlorine);
+    assert.deepEqual(merged.fuel, INITIAL_ACTIVITY_DETAIL_FIELDS.fuel);
+
+    const nullMerged = mergeActivityDetailDefaults(undefined);
+    assert.deepEqual(nullMerged.chemicalDosing, INITIAL_CHEMICAL_DOSING_STATE);
+
+    assert.match(validateChemicalDosing(undefined, 'Pavia Plant') ?? '', /positive quantity/);
+    assert.deepEqual(buildChemicalDosingPayload(undefined), {
+      pacAmount: null,
+      pacUnit: null,
+      pacKg: null,
+      pacSacks: null,
+      polymerAmount: null,
+      polymerUnit: null,
+      polymerKg: null,
+      polymerSacks: null,
+    });
   });
 });

@@ -111,37 +111,47 @@ export function hydrateChemicalDosingDetails(d: Record<string, unknown>): Chemic
   return next;
 }
 
-export function buildChemicalDosingPayload(f: ChemicalDosingFormState): Record<string, unknown> {
-  const pacAmount = posNumOrNull(f.pacAmount);
-  const pacKg = pacAmount !== null ? convertChemicalToKg(pacAmount, f.pacUnit) : null;
+function resolveChemicalDosingState(
+  f?: Partial<ChemicalDosingFormState> | null,
+): ChemicalDosingFormState {
+  return { ...INITIAL_CHEMICAL_DOSING_STATE, ...(f ?? {}) };
+}
+
+export function buildChemicalDosingPayload(
+  f?: Partial<ChemicalDosingFormState> | null,
+): Record<string, unknown> {
+  const state = resolveChemicalDosingState(f);
+  const pacAmount = posNumOrNull(state.pacAmount);
+  const pacKg = pacAmount !== null ? convertChemicalToKg(pacAmount, state.pacUnit) : null;
   const pacSacks = pacKg !== null ? convertChemicalKgToSacks(pacKg) : null;
 
-  const polymerAmount = posNumOrNull(f.polymerAmount);
-  const polymerKg = polymerAmount !== null ? convertChemicalToKg(polymerAmount, f.polymerUnit) : null;
+  const polymerAmount = posNumOrNull(state.polymerAmount);
+  const polymerKg = polymerAmount !== null ? convertChemicalToKg(polymerAmount, state.polymerUnit) : null;
   const polymerSacks = polymerKg !== null ? convertChemicalKgToSacks(polymerKg) : null;
 
   return {
     pacAmount,
-    pacUnit: pacAmount !== null ? f.pacUnit : null,
+    pacUnit: pacAmount !== null ? state.pacUnit : null,
     pacKg,
     pacSacks,
     polymerAmount,
-    polymerUnit: polymerAmount !== null ? f.polymerUnit : null,
+    polymerUnit: polymerAmount !== null ? state.polymerUnit : null,
     polymerKg,
     polymerSacks,
   };
 }
 
 export function validateChemicalDosing(
-  f: ChemicalDosingFormState,
+  f?: Partial<ChemicalDosingFormState> | null,
   siteOrWell?: string | null,
 ): string | null {
   if (siteOrWell !== undefined && !isPaviaPlantSite(siteOrWell)) {
     return 'PAC & Polymer Dosing is applicable only at Pavia Plant.';
   }
+  const state = resolveChemicalDosingState(f);
   const fields: Array<[label: string, raw: string]> = [
-    ['Poly Aluminum Chloride (PAC)', f.pacAmount],
-    ['Polymer (Cationic)', f.polymerAmount],
+    ['Poly Aluminum Chloride (PAC)', state.pacAmount],
+    ['Polymer (Cationic)', state.polymerAmount],
   ];
   for (const [label, raw] of fields) {
     if (!raw.trim()) continue;
@@ -150,8 +160,8 @@ export function validateChemicalDosing(
       return `${label} quantity must be a number of 0 or more.`;
     }
   }
-  const pacVal = posNumOrNull(f.pacAmount);
-  const polyVal = posNumOrNull(f.polymerAmount);
+  const pacVal = posNumOrNull(state.pacAmount);
+  const polyVal = posNumOrNull(state.polymerAmount);
   if (pacVal === null && polyVal === null) {
     return 'Enter a positive quantity (kg or sacks/bags) for PAC, Polymer (Cationic), or both.';
   }
