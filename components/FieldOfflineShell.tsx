@@ -1,12 +1,14 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { addIsoDays, fmtTimeManila, manilaNowMinutes, manilaToday } from '@/lib/date';
 import { computePermissions } from '@/lib/permissions';
 import { isMissingCompletedByColumnError } from '@/lib/pm-credit';
 import { isMissingPmLocationsTableError, type PmLocationRow } from '@/lib/pm-locations';
+import { isMissingPaviaPlantTableError } from '@/lib/pavia-plant-ops';
 import {
   buildOwnActivityOrFilter,
   DAILY_ACTIVITY_LIST_COLUMNS,
@@ -24,7 +26,7 @@ import {
   type FieldSnapshotTask,
 } from '@/lib/offline-queue';
 import MobileView from '@/components/MobileView';
-import { Badge, EmptyState } from '@/components/ui';
+import { AlertBanner, Badge, EmptyState } from '@/components/ui';
 
 /**
  * Offline-first app shell for `/field`.
@@ -103,7 +105,7 @@ export default function FieldOfflineShell() {
         const pmTo = addIsoDays(targetDate, 30);
         const ownActFilter = !perms.canVerifyActivity ? buildOwnActivityOrFilter(user.id, operatorId) : null;
 
-        const [areasPrimary, ops, profilesRes, shifts, allAsg, standby, tasksPrimary, actTypes, dailyActs, locationsRes] = await Promise.all([
+        const [areasPrimary, ops, profilesRes, shifts, allAsg, standby, tasksPrimary, actTypes, dailyActs, locationsRes, paviaTodayRes] = await Promise.all([
           sb.from('area_codes').select('id, code, name, category, sub_sites'),
           sb
             .from('operators')
@@ -140,6 +142,7 @@ export default function FieldOfflineShell() {
             return q;
           })(),
           sb.from('pm_locations').select('id, name, sort_order').order('sort_order').order('name'),
+          sb.from('pavia_plant_daily_readings').select('id').eq('reading_date', targetDate).limit(1),
         ]);
 
         let tasksData = (tasksPrimary.data ?? []) as FieldSnapshotTask[];
@@ -246,6 +249,10 @@ export default function FieldOfflineShell() {
             ? (cachedForUser?.pmLocations ?? [])
             : ((locationsRes.data ?? []) as PmLocationRow[]),
           canManagePmLocations: perms.canEditSchedule,
+          paviaTodayReadingLogged:
+            isMissingPaviaPlantTableError(paviaTodayRes.error) || Boolean(paviaTodayRes.error)
+              ? undefined
+              : (paviaTodayRes.data ?? []).length > 0,
         };
 
         await saveFieldReferenceSnapshot(nextSnapshot);
@@ -392,6 +399,20 @@ export default function FieldOfflineShell() {
             </button>
           )}
         </div>
+        {snapshot.paviaTodayReadingLogged === false && (snapshot.canLogActivity || snapshot.canVerifyActivity) && (
+          <div style={{ marginTop: 8 }}>
+            <AlertBanner tone="warn">
+              <div className="row-between-wrap" style={{ gap: 8 }}>
+                <span>
+                  <strong>Pavia Plant Daily Meter Reading Due ({liveToday}):</strong> Please record today&apos;s plant meter readings.
+                </span>
+                <Link href="/activities?tab=pavia-plant" className="btn btn-primary btn-sm">
+                  Log Pavia Meters
+                </Link>
+              </div>
+            </AlertBanner>
+          </div>
+        )}
       </div>
 
       <MobileView

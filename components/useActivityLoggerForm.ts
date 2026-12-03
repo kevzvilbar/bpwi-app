@@ -54,6 +54,7 @@ import {
   isPaviaPlantSite,
   resolvePaviaPlantSiteName,
 } from '@/lib/chemical-dosing';
+import { BAG_FILTER_ACTIVITY_TYPE, defaultMicronForSite } from '@/lib/bag-filter';
 import type { ActivityPhotoEntry } from '@/components/ActivityMediaCapture';
 
 export const MAX_ACTIVITY_PHOTOS = 4;
@@ -259,6 +260,24 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
       }
     }
   }, [p.open, isPaviaOnlyActivity, siteOrWell, paviaPlantSiteName, areaTouched, stationAreas, areaCodeId]);
+
+  useEffect(() => {
+    if (!p.open || activityType !== BAG_FILTER_ACTIVITY_TYPE || p.editingActivity) return;
+    const expectedMicron = defaultMicronForSite(siteOrWell);
+    setDetails((prev) => {
+      const cur = prev.bagFilter;
+      if (
+        cur.newCount !== '' ||
+        cur.washedCount !== '' ||
+        cur.discardedCount !== '' ||
+        (cur.housings?.length ?? 0) > 0 ||
+        cur.micronRating === expectedMicron
+      ) {
+        return prev;
+      }
+      return { ...prev, bagFilter: { ...cur, micronRating: expectedMicron } };
+    });
+  }, [p.open, activityType, siteOrWell, p.editingActivity]);
 
   const leadOpName = useMemo(
     () => p.operators.find((o) => o.id === leadOpId)?.full_name ?? '',

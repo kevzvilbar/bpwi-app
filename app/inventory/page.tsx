@@ -16,10 +16,15 @@ export default async function InventoryPage() {
   const { sb, user, orgId, isAdmin, isManager } = await getProfile();
   const today = manilaToday();
 
-  const [itemsRes, balancesRes, pagedMovementsRes, locationsRes, areasRes, usersRes] = await Promise.all([
+  const ITEM_COLS_WITH_COST =
+    'id, organization_id, code, name, category, unit, low_stock_threshold, unit_cost, is_active, sort_order, created_at, updated_at';
+  const ITEM_COLS_LEGACY =
+    'id, organization_id, code, name, category, unit, low_stock_threshold, is_active, sort_order, created_at, updated_at';
+
+  const [itemsPrimaryRes, balancesRes, pagedMovementsRes, locationsRes, areasRes, usersRes] = await Promise.all([
     sb
       .from('consumable_items')
-      .select('id, organization_id, code, name, category, unit, low_stock_threshold, is_active, sort_order, created_at, updated_at')
+      .select(ITEM_COLS_WITH_COST)
       .order('sort_order')
       .order('name'),
     sb.rpc('get_consumable_site_balances'),
@@ -36,6 +41,11 @@ export default async function InventoryPage() {
     sb.from('area_codes').select('id, code, name, category, sub_sites'),
     sb.from('user_profiles').select('id, full_name').eq('organization_id', orgId),
   ]);
+
+  const itemsRes =
+    itemsPrimaryRes.error && /unit_cost|42703/i.test(`${itemsPrimaryRes.error.code ?? ''} ${itemsPrimaryRes.error.message ?? ''}`)
+      ? await sb.from('consumable_items').select(ITEM_COLS_LEGACY).order('sort_order').order('name')
+      : itemsPrimaryRes;
 
   const missingItems = isMissingInventoryTableError(itemsRes.error);
   const missingMovements = isMissingInventoryTableError(pagedMovementsRes.error);

@@ -4,6 +4,7 @@ import { Badge, EmptyState } from '@/components/ui';
 import {
   CONSUMABLE_CATEGORY_LABELS,
   formatInventoryQtyWithPack,
+  formatPhpCurrency,
   type ConsumableItemRow,
 } from '@/lib/inventory';
 
@@ -40,6 +41,9 @@ export default function InventoryCatalogTab(p: InventoryCatalogTabProps) {
                     <div style={{ fontSize: 13.5, fontWeight: 700 }}>{it.name}</div>
                     <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
                       {CONSUMABLE_CATEGORY_LABELS[it.category]} · Unit: {it.unit} · Min {formatInventoryQtyWithPack(Number(it.low_stock_threshold), it)}
+                      {p.canManage && (
+                        <> · Cost: <strong>{formatPhpCurrency(Number(it.unit_cost ?? 0))}/{it.unit}</strong></>
+                      )}
                     </div>
                   </div>
                   <Badge tone={it.is_active ? 'ok' : 'neutral'} size="sm">
@@ -68,6 +72,7 @@ export default function InventoryCatalogTab(p: InventoryCatalogTabProps) {
                   <th>Category</th>
                   <th>Unit</th>
                   <th>Low Threshold / Site</th>
+                  {p.canManage && <th style={{ textAlign: 'right' }}>Unit Cost (₱)</th>}
                   <th>Status</th>
                   {p.canManage && <th style={{ textAlign: 'right' }}>Actions</th>}
                 </tr>
@@ -81,6 +86,11 @@ export default function InventoryCatalogTab(p: InventoryCatalogTabProps) {
                     <td className="tabular-nums">
                       {formatInventoryQtyWithPack(Number(it.low_stock_threshold), it)}
                     </td>
+                    {p.canManage && (
+                      <td className="tabular-nums" style={{ textAlign: 'right' }}>
+                        {formatPhpCurrency(Number(it.unit_cost ?? 0))}
+                      </td>
+                    )}
                     <td>
                       <Badge tone={it.is_active ? 'ok' : 'neutral'} size="sm">
                         {it.is_active ? 'Active' : 'Archived'}

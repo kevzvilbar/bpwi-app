@@ -2149,6 +2149,10 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
         { code: 'POLYMER_CATIONIC', unit: 'kg' },
         { code: 'GASOLINE', unit: 'L' },
         { code: 'DIESEL', unit: 'L' },
+        { code: 'BAG_FILTER_5UM', unit: 'pcs' },
+        { code: 'BAG_FILTER_50UM', unit: 'pcs' },
+        { code: 'BAG_FILTER_100UM', unit: 'pcs' },
+        { code: 'BAG_FILTER_150UM', unit: 'pcs' },
       ],
     );
     const itemByCode = new Map(starterItemsRes.rows.map((r) => [r.code, r.id]));
@@ -3328,6 +3332,176 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
 
     // Re-running 045 migration is idempotent
     await db.exec(sql45);
+
+    // 27b. Migration 046: Bag Filter SKUs, New-only stock deduction (washed = 0), Pavia daily meters & Head/Admin-only cost rates
+    const sql46 = fs.readFileSync(path.join(MIGRATIONS_DIR, '046_pavia_plant_ops_and_bag_filters.sql'), 'utf8');
+    await db.exec(sql46);
+
+    const bfSeedRes = await db.query<{ code: string; unit: string; unit_cost: string }>(
+      `select code, unit, unit_cost::text
+       from consumable_items
+       where organization_id = $1 and code like 'BAG_FILTER_%'
+       order by sort_order`,
+      [orgId],
+    );
+    assert.deepEqual(
+      bfSeedRes.rows.map((r) => [r.code, r.unit, Number(r.unit_cost)]),
+      [
+        ['BAG_FILTER_5UM', 'pcs', 0],
+        ['BAG_FILTER_50UM', 'pcs', 0],
+        ['BAG_FILTER_100UM', 'pcs', 0],
+        ['BAG_FILTER_150UM', 'pcs', 0],
+      ],
+    );
+
+    // Bag filter at Pavia Plant: 3 new + 4 washed deducts ONLY -3 pcs from BAG_FILTER_5UM
+    const bfMovsPavia = await runAs(subUserId, async () => {
+      const bfAct = await db.query<{ id: string }>(
+        `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
+         values ($1, $2, 'bag_filter_replacement', '2026-12-03', 'Pavia Plant', '{"micronRating":"5","newCount":3,"washedCount":4,"housings":["BF1","BF2"]}'::jsonb, false)
+         returning id`,
+        [orgId, subUserId],
+      );
+      const actId = bfAct.rows[0].id;
+      const movs = await db.query<{ code: string; site_name: string; quantity_delta: string }>(
+        `select ci.code, cm.site_name, cm.quantity_delta::text
+         from consumable_movements cm
+         join consumable_items ci on ci.id = cm.item_id
+         where cm.activity_id = $1`,
+        [actId],
+      );
+      await db.query(`delete from daily_activities where id = $1`, [actId]);
+      return movs.rows.map((r) => [r.code, r.site_name, Number(r.quantity_delta)]);
+    });
+    assert.deepEqual(bfMovsPavia, [['BAG_FILTER_5UM', 'Pavia Plant', -3]]);
+
+    // Washed-only replacement at Pavia Plant succeeds with 0 stock movements (no double charge!)
+    const bfWashedMovs = await runAs(subUserId, async () => {
+      const bfAct = await db.query<{ id: string }>(
+        `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
+         values ($1, $2, 'bag_filter_replacement', '2026-12-03', 'Pavia Plant', '{"micronRating":"5","newCount":0,"washedCount":5}'::jsonb, false)
+         returning id`,
+        [orgId, subUserId],
+      );
+      const actId = bfAct.rows[0].id;
+      const movs = await db.query(`select id from consumable_movements where activity_id = $1`, [actId]);
+      await db.query(`delete from daily_activities where id = $1`, [actId]);
+      return movs.rows;
+    });
+    assert.equal(bfWashedMovs.length, 0);
+
+    // Well replacement using 100 um deducts -2 pcs from BAG_FILTER_100UM
+    const bfWellMovs = await runAs(subUserId, async () => {
+      const bfAct = await db.query<{ id: string }>(
+        `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
+         values ($1, $2, 'bag_filter_replacement', '2026-12-03', 'Well 4 BAR', '{"micronRating":"100","newCount":2,"washedCount":0}'::jsonb, false)
+         returning id`,
+        [orgId, subUserId],
+      );
+      const actId = bfAct.rows[0].id;
+      const movs = await db.query<{ code: string; site_name: string; quantity_delta: string }>(
+        `select ci.code, cm.site_name, cm.quantity_delta::text
+         from consumable_movements cm
+         join consumable_items ci on ci.id = cm.item_id
+         where cm.activity_id = $1`,
+        [actId],
+      );
+      await db.query(`delete from daily_activities where id = $1`, [actId]);
+      return movs.rows.map((r) => [r.code, r.site_name, Number(r.quantity_delta)]);
+    });
+    assert.deepEqual(bfWellMovs, [['BAG_FILTER_100UM', 'Well 4 BAR', -2]]);
+
+    // pavia_plant_cost_rates: Heads (note mgr1Id was temporarily set to scheduler at step 15 -> restore to manager first or check with admin/manager!)
+    await setAuthUid(db, null);
+    await db.query(`update user_profiles set role = 'manager', can_approve = false where id = $1`, [mgr1Id]);
+
+    await runAs(
+      mgr1Id,
+      async () => {
+        const insRate = await db.query<{ id: string }>(
+          `insert into pavia_plant_cost_rates (organization_id, effective_date, power_rate_per_kwh, power_meter_multiplier, pac_cost_per_kg)
+           values ($1, '2026-12-01', 12.5, 20, 45) returning id`,
+          [orgId],
+        );
+        assert.ok(insRate.rows[0].id);
+      },
+      true,
+    );
+
+    // Operator cannot see or insert cost rates
+    await runAs(subUserId, async () => {
+      const opReadRates = await db.query(`select id from pavia_plant_cost_rates`);
+      assert.equal(opReadRates.rows.length, 0);
+    });
+    await assertBlockedSql(
+      subUserId,
+      `insert into pavia_plant_cost_rates (organization_id, effective_date, power_rate_per_kwh) values ($1, '2026-12-02', 9.5)`,
+      [orgId],
+      'operator insert pavia_plant_cost_rates',
+    );
+
+    // pavia_plant_daily_readings: operator inserts & updates unverified, cannot self-verify, locked after manager verifies
+    let paviaReadId = '';
+    await runAs(
+      subUserId,
+      async () => {
+        const insRead = await db.query<{ id: string }>(
+          `insert into pavia_plant_daily_readings (organization_id, reading_date, power_meter_kwh, intake_raw_m3, pre_mmf_m3, distribution_m3, free_water_m3, logged_by)
+           values ($1, '2026-12-02', 1000, 5000, 4800, 4300, 200, $2) returning id`,
+          [orgId, subUserId],
+        );
+        paviaReadId = insRead.rows[0].id;
+        const updOwn = await db.query(
+          `update pavia_plant_daily_readings set free_water_m3 = 210 where id = $1`,
+          [paviaReadId],
+        );
+        assert.equal(updOwn.affectedRows, 1);
+      },
+      true,
+    );
+
+    await assert.rejects(
+      () =>
+        runAs(subUserId, () =>
+          db.query(
+            `update pavia_plant_daily_readings set verified_by = $2, verified_at = now() where id = $1`,
+            [paviaReadId, subUserId],
+          ),
+        ),
+      /verify|row-level security policy/i,
+    );
+
+    await runAs(
+      mgr1Id,
+      async () => {
+        const ver = await db.query(
+          `update pavia_plant_daily_readings set verified_by = $2, verified_at = now() where id = $1`,
+          [paviaReadId, mgr1Id],
+        );
+        assert.equal(ver.affectedRows, 1);
+      },
+      true,
+    );
+
+    await assertBlockedSql(
+      subUserId,
+      `update pavia_plant_daily_readings set notes = 'after verify tamper' where id = $1`,
+      [paviaReadId],
+      'operator edit verified pavia_plant_daily_readings',
+    );
+
+    await runAs(
+      adminId,
+      async () => {
+        await db.query(`delete from pavia_plant_daily_readings where id = $1`, [paviaReadId]);
+        await db.query(`delete from pavia_plant_cost_rates where organization_id = $1`, [orgId]);
+      },
+      true,
+    );
+
+    // Re-running 046 migration is idempotent
+    await setAuthUid(db, null);
+    await db.exec(sql46);
 
     // 28. End-state catalog audit: RLS, policies, and SECURITY DEFINER search_path
     const definerFns = await db.query<{ name: string; proconfig: string[] | null }>(

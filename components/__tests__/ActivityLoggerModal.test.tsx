@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ActivityLoggerModal, {
@@ -1161,5 +1161,51 @@ describe('ActivityLoggerModal', () => {
       />,
     );
     expect(screen.getAllByLabelText('PAC amount').length).toBeGreaterThan(0);
+  });
+
+  it('defaults Bag Filter micron to 5 um at Pavia Plant, selects BF housings, and logs New vs Washed counts', async () => {
+    const user = userEvent.setup();
+    const onSaved = vi.fn();
+    activityInsertSingleMock.mockResolvedValue({
+      data: makeSavedRow({ activity_type: 'bag_filter_replacement', site_or_well: 'Pavia Plant' }),
+      error: null,
+    });
+
+    render(
+      <ActivityLoggerModal
+        {...loggerProps}
+        pmLocations={[...SAVED_PM_LOCATIONS, { id: 'loc-pavia', name: 'Pavia Plant', sort_order: 2 }]}
+        onClose={vi.fn()}
+        onSaved={onSaved}
+      />,
+    );
+
+    await user.selectOptions(screen.getByLabelText(/Activity Type \*/i), 'bag_filter_replacement');
+    const siteInput = screen.getByLabelText(/Well \/ Pump \/ Site \*/i);
+    await user.type(siteInput, 'Pavia');
+    const listbox = await screen.findByRole('listbox');
+    fireEvent.mouseDown(within(listbox).getByRole('option', { name: /Pavia Plant/i }));
+
+    expect((screen.getByLabelText('Bag filter micron rating') as HTMLSelectElement).value).toBe('5');
+
+    await user.type(screen.getByLabelText('New bag filters qty'), '2');
+    await user.type(screen.getByLabelText('Washed bag filters qty'), '3');
+    await user.click(screen.getByRole('button', { name: 'BF1' }));
+    await user.click(screen.getByRole('button', { name: 'BF2' }));
+    await user.click(screen.getByRole('button', { name: 'Test attach GPS' }));
+    await user.click(screen.getByRole('button', { name: 'Submit Activity Log' }));
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+    expect(activityInsertPayloads[0]).toMatchObject({
+      activity_type: 'bag_filter_replacement',
+      site_or_well: 'Pavia Plant',
+      details: expect.objectContaining({
+        micronRating: '5',
+        consumableCode: 'BAG_FILTER_5UM',
+        newCount: 2,
+        washedCount: 3,
+        housings: ['BF1', 'BF2'],
+      }),
+    });
   });
 });

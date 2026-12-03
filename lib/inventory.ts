@@ -26,6 +26,7 @@ export interface ConsumableItemRow {
   category: ConsumableCategory;
   unit: string;
   low_stock_threshold: number;
+  unit_cost?: number;
   is_active: boolean;
   sort_order: number;
   created_at?: string;
@@ -433,6 +434,12 @@ export function buildInventoryCsv(sites: SiteInventorySummary[]): string {
     }
   }
   return lines.join('\n');
+}
+
+export function formatPhpCurrency(amount: number | null | undefined): string {
+  if (amount === null || amount === undefined || !Number.isFinite(Number(amount))) return '—';
+  const num = Number(amount);
+  return `₱${num.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 export function isMissingInventoryTableError(

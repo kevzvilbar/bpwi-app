@@ -347,6 +347,7 @@ export function ConsumableItemModal(p: ConsumableItemModalProps) {
   const [category, setCategory] = useState<ConsumableCategory>(p.editing?.category ?? 'supplies');
   const [unit, setUnit] = useState(p.editing?.unit ?? 'pcs');
   const [threshold, setThreshold] = useState(p.editing ? String(p.editing.low_stock_threshold) : '5');
+  const [unitCost, setUnitCost] = useState(p.editing?.unit_cost != null ? String(p.editing.unit_cost) : '0');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
 
@@ -356,6 +357,7 @@ export function ConsumableItemModal(p: ConsumableItemModalProps) {
     setCategory(p.editing?.category ?? 'supplies');
     setUnit(p.editing?.unit ?? 'pcs');
     setThreshold(p.editing ? String(p.editing.low_stock_threshold) : '5');
+    setUnitCost(p.editing?.unit_cost != null ? String(p.editing.unit_cost) : '0');
     setErr('');
   }, [p.open, p.editing]);
 
@@ -367,13 +369,16 @@ export function ConsumableItemModal(p: ConsumableItemModalProps) {
     const cleanName = name.trim();
     const cleanUnit = unit.trim();
     const numThreshold = Number(threshold || '0');
+    const numUnitCost = Number(unitCost || '0');
     if (!cleanName) { setErr('Item name is required.'); return; }
     if (!cleanUnit) { setErr('Unit is required.'); return; }
     if (!Number.isFinite(numThreshold) || numThreshold < 0) { setErr('Low-stock threshold must be 0 or greater.'); return; }
+    if (!Number.isFinite(numUnitCost) || numUnitCost < 0) { setErr('Unit cost must be 0 or greater.'); return; }
 
     setBusy(true);
     try {
       const sb = supabaseBrowser();
+      const roundedCost = Math.round(numUnitCost * 10000) / 10000;
       if (p.editing) {
         const { data, error } = await sb
           .from('consumable_items')
@@ -382,10 +387,11 @@ export function ConsumableItemModal(p: ConsumableItemModalProps) {
             category,
             unit: cleanUnit,
             low_stock_threshold: roundQty3(numThreshold),
+            unit_cost: roundedCost,
             updated_at: new Date().toISOString(),
           })
           .eq('id', p.editing.id)
-          .select('id, organization_id, code, name, category, unit, low_stock_threshold, is_active, sort_order, created_at, updated_at')
+          .select('id, organization_id, code, name, category, unit, low_stock_threshold, unit_cost, is_active, sort_order, created_at, updated_at')
           .single();
         if (error) { setErr(error.message); return; }
         p.onSaved(data as ConsumableItemRow, true);
@@ -398,9 +404,10 @@ export function ConsumableItemModal(p: ConsumableItemModalProps) {
             category,
             unit: cleanUnit,
             low_stock_threshold: roundQty3(numThreshold),
+            unit_cost: roundedCost,
             sort_order: 200,
           })
-          .select('id, organization_id, code, name, category, unit, low_stock_threshold, is_active, sort_order, created_at, updated_at')
+          .select('id, organization_id, code, name, category, unit, low_stock_threshold, unit_cost, is_active, sort_order, created_at, updated_at')
           .single();
         if (error) { setErr(error.message); return; }
         p.onSaved(data as ConsumableItemRow, false);
@@ -461,18 +468,32 @@ export function ConsumableItemModal(p: ConsumableItemModalProps) {
               <option key={u} value={u} />
             ))}
           </datalist>
-          <label style={{ fontSize: 12, fontWeight: 600, display: 'grid', gap: 4 }}>
-            Low-Stock Alert Threshold (per site, 0 = none)
-            <input
-              className="input"
-              aria-label="Low-Stock Threshold"
-              type="number"
-              step="0.001"
-              min="0"
-              value={threshold}
-              onChange={(e) => setThreshold(e.target.value)}
-            />
-          </label>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 8 }}>
+            <label style={{ fontSize: 12, fontWeight: 600, display: 'grid', gap: 4 }}>
+              Low-Stock Alert Threshold (per site, 0 = none)
+              <input
+                className="input"
+                aria-label="Low-Stock Threshold"
+                type="number"
+                step="0.001"
+                min="0"
+                value={threshold}
+                onChange={(e) => setThreshold(e.target.value)}
+              />
+            </label>
+            <label style={{ fontSize: 12, fontWeight: 600, display: 'grid', gap: 4 }}>
+              Unit Cost (₱ per {unit.trim() || 'unit'})
+              <input
+                className="input"
+                aria-label="Unit Cost (PHP)"
+                type="number"
+                step="0.01"
+                min="0"
+                value={unitCost}
+                onChange={(e) => setUnitCost(e.target.value)}
+              />
+            </label>
+          </div>
           {err && <div role="alert" style={{ fontSize: 12.5, color: 'var(--danger)' }}>{err}</div>}
           <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 4 }}>
             <button type="button" className="btn" onClick={p.onClose} disabled={busy}>Cancel</button>

@@ -261,7 +261,7 @@ export default function InventoryManager(p: InventoryManagerProps) {
         .from('consumable_items')
         .update({ is_active: !item.is_active, updated_at: new Date().toISOString() })
         .eq('id', item.id)
-        .select('id, organization_id, code, name, category, unit, low_stock_threshold, is_active, sort_order, created_at, updated_at')
+        .select('id, organization_id, code, name, category, unit, low_stock_threshold, unit_cost, is_active, sort_order, created_at, updated_at')
         .single();
       if (error) { setBannerErr(error.message); return; }
       const updated = data as ConsumableItemRow;
@@ -322,7 +322,7 @@ export default function InventoryManager(p: InventoryManagerProps) {
         <div>
           <h1 style={{ margin: 0, fontSize: 22, fontWeight: 800 }}>Consumables Inventory</h1>
           <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 2 }}>
-            Stock per well &amp; pump site · Auto-synced from Chlorine, PAC/Polymer Dosing, and Fuel activity logs
+            Stock per well &amp; pump site · Auto-synced from Chlorine, PAC/Polymer, Bag Filter, and Fuel logs
           </div>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>

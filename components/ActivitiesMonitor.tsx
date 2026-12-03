@@ -27,6 +27,7 @@ import { enqueueOfflineActivity } from '@/lib/offline-queue';
 const ActivityLoggerModal = dynamic(() => import('@/components/ActivityLoggerModal'), { ssr: false });
 const PrintableActivityReport = dynamic(() => import('@/components/PrintableActivityReport'), { ssr: false });
 const ActivitiesKpiTab = dynamic(() => import('@/components/ActivitiesKpiTab'), { ssr: false });
+const ActivitiesPaviaPlantTab = dynamic(() => import('@/components/ActivitiesPaviaPlantTab'), { ssr: false });
 const ActivitiesWaterLossTab = dynamic(() => import('@/components/ActivitiesWaterLossTab'), { ssr: false });
 const ActivitiesRoutesTab = dynamic(() => import('@/components/ActivitiesRoutesTab'), { ssr: false });
 const JobOrdersTab = dynamic(() => import('@/components/JobOrdersTab'), { ssr: false });
@@ -81,11 +82,17 @@ export default function ActivitiesMonitor(p: {
   routeBases?: RouteBaseRow[];
   routeBasesTableReady?: boolean;
   canManagePmLocations?: boolean;
+  paviaTodayReadingLogged?: boolean;
   schemaWarning: string;
 }) {
   const router = useRouter();
   const [tab, setTab] = useState<ActivitiesTabId>(p.initialTab ?? 'monitor');
   const [activities, setActivities] = useState<DailyActivityRow[]>(p.activities);
+  const [paviaTodayDone, setPaviaTodayDone] = useState<boolean>(p.paviaTodayReadingLogged ?? true);
+
+  useEffect(() => {
+    setPaviaTodayDone(p.paviaTodayReadingLogged ?? true);
+  }, [p.paviaTodayReadingLogged]);
 
   useEffect(() => {
     if (p.initialTab) setTab(p.initialTab);
@@ -403,6 +410,18 @@ export default function ActivitiesMonitor(p: {
 
       {p.isAdmin && <SampleCleanupHealth />}
       {p.schemaWarning && <AlertBanner tone="warn"><b>Setup Notice:</b> {p.schemaWarning}</AlertBanner>}
+      {!paviaTodayDone && tab !== 'pavia-plant' && (p.canLogActivity || p.canVerifyActivity) && (
+        <AlertBanner tone="warn">
+          <div className="row-between-wrap" style={{ gap: 8 }}>
+            <span>
+              <strong>Pavia Plant Daily Meter Reading Due ({p.today}):</strong> Power, Intake Raw, Pre-MMF, Distribution &amp; Free Water meters have not been logged today yet.
+            </span>
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => handleTabChange('pavia-plant')}>
+              Open Pavia Plant Tab
+            </button>
+          </div>
+        </AlertBanner>
+      )}
       {bannerMsg && <AlertBanner tone={bannerMsg.startsWith('✓') ? 'ok' : 'danger'} onDismiss={() => setBannerMsg('')}>{bannerMsg}</AlertBanner>}
 
       <div className="mobile-scroll-tabs">
@@ -415,6 +434,7 @@ export default function ActivitiesMonitor(p: {
             { id: 'routes', label: `Routes (${dateActivities.filter((a) => isValidCoordinate(a.gps_lat, a.gps_lng)).length})` },
             { id: 'job-orders', label: `Job Orders (${filteredJobOrders.filter((j) => !j.is_sample && (j.status === 'pending' || j.status === 'in_progress')).length} open)` },
             { id: 'handovers', label: `Handovers (${handovers.filter((h) => !h.is_sample && h.handover_date === p.date).length})` },
+            { id: 'pavia-plant', label: 'Pavia Plant' },
             ...(p.canVerifyActivity
               ? [
                   { id: 'kpis' as const, label: 'KPIs & Fuel' },
@@ -623,6 +643,20 @@ export default function ActivitiesMonitor(p: {
           dateActivities={dateActivities} idleOnDutyCount={idleOnDutyCount} openHighJos={openHighJos} overduePms={overduePms}
           handovers={handovers} operators={p.operators} stationAreas={stationAreas} opBy={opBy} areaBy={areaBy}
           onHandoverCreated={(ho) => setHandovers((prev) => [ho, ...prev])} onBannerMsg={setBannerMsg}
+        />
+      )}
+
+      {tab === 'pavia-plant' && (
+        <ActivitiesPaviaPlantTab
+          anchorDate={p.date}
+          today={p.today}
+          orgId={p.orgId}
+          orgName={p.orgName}
+          userId={p.userId}
+          operatorId={p.operatorId}
+          canLogReadings={p.canLogActivity || p.isAdmin || p.role === 'manager'}
+          canManageCosts={p.isAdmin || p.role === 'manager'}
+          onTodayReadingSaved={() => setPaviaTodayDone(true)}
         />
       )}
 

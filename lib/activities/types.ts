@@ -5,6 +5,7 @@ import type { FlushingMeterStatus } from '../flushing-volume.ts';
 import type { FuelActivitiesFormState } from '../fuel-activities.ts';
 import type { ChlorineRefillFormState } from '../chlorine-refill.ts';
 import type { ChemicalDosingFormState } from '../chemical-dosing.ts';
+import type { BagFilterFormState } from '../bag-filter.ts';
 import type { GensetMonitoringFormState } from '../genset-monitoring.ts';
 import type { BackwashFlowUnit, BackwashVolumeMode } from '../backwash-volume.ts';
 
@@ -197,6 +198,9 @@ export interface ActivityDetailFieldsState {
 
   // 13. Chemical Dosing (PAC & Polymer) — Pavia Plant
   chemicalDosing: ChemicalDosingFormState;
+
+  // 14. Bag Filter Replacement / Washing (Pavia Plant & Wells)
+  bagFilter: BagFilterFormState;
 }
 
 export type ActivityPrintMode =

@@ -35,6 +35,12 @@ import {
   validateChemicalDosing,
 } from '../chemical-dosing.ts';
 import {
+  BAG_FILTER_ACTIVITY_TYPE,
+  buildBagFilterPayload,
+  describeBagFilter,
+  validateBagFilter,
+} from '../bag-filter.ts';
+import {
   buildGensetMonitoringPayload,
   evaluateGensetHealth,
   formatGensetRunModeShort,
@@ -834,6 +840,23 @@ export const PLANT_ACTIVITY_PLUGINS: readonly ActivityPlugin[] = [
     formatParameterRowsOverride: (raw) =>
       describeChemicalDosing(raw).map((r, i) => ({
         key: `chem_dose_${i}`,
+        label: r.label,
+        value: r.value,
+      })),
+  },
+  {
+    id: BAG_FILTER_ACTIVITY_TYPE,
+    label: 'Bag Filter Replacement / Washing',
+    shortLabel: 'Bag Filter',
+    category: 'plant',
+    color: '#0369a1',
+    formColumn: { column_id: null, others_specify: 'BAG FILTER' },
+    validate: ({ details }) => validateBagFilter(details.bagFilter),
+    buildDetails: (f) => buildBagFilterPayload(f.bagFilter),
+    formatTelemetry: (act) => describeBagFilter(act.details ?? {}).map((r) => `${r.label}: ${r.value}`),
+    formatParameterRowsOverride: (raw) =>
+      describeBagFilter(raw).map((r, i) => ({
+        key: `bag_filter_${i}`,
         label: r.label,
         value: r.value,
       })),

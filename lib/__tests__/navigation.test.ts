@@ -61,7 +61,7 @@ describe('navigation workspace & role helpers', () => {
     );
     assert.deepEqual(
       opSections[0].items.map((i) => i.href),
-      ['/field', '/activities?tab=monitor', '/activities?tab=job-orders', '/activities?tab=handovers', '/reports?tab=my'],
+      ['/field', '/activities?tab=monitor', '/activities?tab=pavia-plant', '/activities?tab=job-orders', '/activities?tab=handovers', '/reports?tab=my'],
     );
 
     const delegatedOpSections = getDrawerSections({
@@ -95,7 +95,7 @@ describe('navigation workspace & role helpers', () => {
     assert.equal(adminSections[4].title, 'Administration');
     assert.deepEqual(
       adminSections[2].items.map((i) => i.id),
-      ['ops-reports', 'ops-gen-report', 'ops-kpi', 'ops-water'],
+      ['ops-reports', 'ops-gen-report', 'ops-pavia', 'ops-kpi', 'ops-water'],
     );
     assert.deepEqual(
       adminSections[4].items.map((i) => i.id),
@@ -112,7 +112,7 @@ describe('navigation workspace & role helpers', () => {
     assert.equal(managerSections[4].title, 'Management');
     assert.deepEqual(
       managerSections[2].items.map((i) => i.id),
-      ['ops-reports', 'ops-gen-report', 'ops-kpi', 'ops-water'],
+      ['ops-reports', 'ops-gen-report', 'ops-pavia', 'ops-kpi', 'ops-water'],
     );
     assert.deepEqual(
       managerSections[4].items.map((i) => i.id),
@@ -128,7 +128,7 @@ describe('navigation workspace & role helpers', () => {
     });
     assert.deepEqual(
       schedulerSections[2].items.map((i) => i.id),
-      ['ops-reports', 'ops-kpi', 'ops-water'],
+      ['ops-reports', 'ops-pavia', 'ops-kpi', 'ops-water'],
     );
     assert.deepEqual(
       schedulerSections[4].items.map((i) => i.id),
@@ -182,6 +182,8 @@ describe('navigation workspace & role helpers', () => {
   it('resolves activities and reports tabs safely with role permissions', () => {
     assert.equal(resolveActivitiesTab('water-loss', true), 'water-loss');
     assert.equal(resolveActivitiesTab('water-loss', false), 'monitor');
+    assert.equal(resolveActivitiesTab('pavia-plant', true), 'pavia-plant');
+    assert.equal(resolveActivitiesTab('pavia-plant', false), 'pavia-plant');
     assert.equal(resolveActivitiesTab('kpis', false), 'monitor');
     assert.equal(resolveActivitiesTab('job-orders', false), 'job-orders');
     assert.equal(resolveActivitiesTab('bogus', true), 'monitor');

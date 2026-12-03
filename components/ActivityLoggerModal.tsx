@@ -287,6 +287,7 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
           activityDate={p.date}
           leadOpName={f.leadOpName}
           performedBySummary={f.performedBySummary}
+          siteOrWell={f.siteOrWell}
         />
 
         {f.activityType !== 'well_pull_out' && f.activityType !== 'tank_cleaning' && (

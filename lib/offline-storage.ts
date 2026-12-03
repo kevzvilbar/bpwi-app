@@ -98,6 +98,7 @@ export interface FieldReferenceSnapshot {
   recentActivities: DailyActivityRow[];
   pmLocations?: PmLocationRow[];
   canManagePmLocations?: boolean;
+  paviaTodayReadingLogged?: boolean;
 }
 
 export interface StoredPhotoBlobRecord {

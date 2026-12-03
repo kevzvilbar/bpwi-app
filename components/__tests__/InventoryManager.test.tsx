@@ -156,7 +156,7 @@ describe('InventoryManager', () => {
     });
   });
 
-  it('shows read-only per-site stock balances for operators without management buttons', () => {
+  it('shows read-only per-site stock balances for operators without management buttons', async () => {
     render(
       <InventoryManager
         orgId="org-1"
@@ -177,6 +177,11 @@ describe('InventoryManager', () => {
     expect(screen.getByText('Low')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '+ Record Stock' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '+ Add Consumable' })).not.toBeInTheDocument();
+
+    // Unit costs in Catalog are hidden for operators
+    await userEvent.setup().click(screen.getByRole('tab', { name: /Catalog \(2\)/i }));
+    expect(screen.queryByText(/Unit Cost/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/₱/)).not.toBeInTheDocument();
   });
 
   it('lets managers record a count correction delta and add a new consumable item', async () => {
@@ -228,6 +233,9 @@ describe('InventoryManager', () => {
     const unitInput = within(itemDialog).getByLabelText('Unit');
     await user.clear(unitInput);
     await user.type(unitInput, 'L');
+    const costInput = within(itemDialog).getByLabelText('Unit Cost (PHP)');
+    await user.clear(costInput);
+    await user.type(costInput, '320.5');
     await user.click(within(itemDialog).getByRole('button', { name: 'Add Consumable' }));
 
     await waitFor(() => {
@@ -239,9 +247,12 @@ describe('InventoryManager', () => {
         name: 'Engine Oil 15W-40',
         category: 'lubricant',
         unit: 'L',
+        unit_cost: 320.5,
       }),
     );
     expect(screen.getByRole('tab', { name: /Catalog \(3\)/i })).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: /Catalog \(3\)/i }));
+    expect(screen.getAllByText('₱320.50').length).toBeGreaterThan(0);
   });
 
   it('uses DB-aggregated balances when supplied and paginates the movement ledger', async () => {

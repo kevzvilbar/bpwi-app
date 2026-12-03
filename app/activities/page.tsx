@@ -11,6 +11,7 @@ import {
 import { isMissingCompletedByColumnError } from '@/lib/pm-credit';
 import { isMissingPmLocationsTableError, type PmLocationRow } from '@/lib/pm-locations';
 import { isMissingRouteBasesTableError, type RouteBaseRow } from '@/lib/route-bases';
+import { isMissingPaviaPlantTableError } from '@/lib/pavia-plant-ops';
 import { mergeJobOrders } from '@/lib/job-order-merge';
 import type { DailyActivityRow, JobOrderRow, ShiftHandoverRow } from '@/lib/activity-types';
 import type { ActivityProfileLookup } from '@/lib/activity-report-parameters';
@@ -61,7 +62,7 @@ export default async function ActivitiesPage({ searchParams }: { searchParams: P
   const overdueFrom = addDays(date, -180);
   const ownActFilter = !p.canVerifyActivity ? buildOwnActivityOrFilter(p.user?.id, p.operatorId) : null;
 
-  const [areasPrimary, opsRes, profilesRes, shiftsRes, asgRes, standbyRes, pmPrimary, actRes, openJoRes, recentClosedJoRes, hoRes, locationsRes, routeBasesRes] = await Promise.all([
+  const [areasPrimary, opsRes, profilesRes, shiftsRes, asgRes, standbyRes, pmPrimary, actRes, openJoRes, recentClosedJoRes, hoRes, locationsRes, routeBasesRes, paviaTodayRes] = await Promise.all([
     p.sb
       .from('area_codes')
       .select('id, code, name, category, background_color, text_color, sub_sites')
@@ -116,6 +117,7 @@ export default async function ActivitiesPage({ searchParams }: { searchParams: P
       .limit(30),
     p.sb.from('pm_locations').select('id, name, sort_order').order('sort_order').order('name'),
     p.sb.from('route_bases').select('id, name, lat, lng, is_default, operator_ids, sort_order').order('sort_order').order('name'),
+    p.sb.from('pavia_plant_daily_readings').select('id').eq('reading_date', today).limit(1),
   ]);
 
   const joError = openJoRes.error ?? recentClosedJoRes.error;
@@ -147,6 +149,9 @@ export default async function ActivitiesPage({ searchParams }: { searchParams: P
   const pmLocations: PmLocationRow[] = locationsRes.error ? [] : (locationsRes.data ?? []);
   const routeBasesTableReady = !isMissingRouteBasesTableError(routeBasesRes.error);
   const routeBases: RouteBaseRow[] = routeBasesRes.error ? [] : (routeBasesRes.data ?? []);
+  const paviaTableReady = !isMissingPaviaPlantTableError(paviaTodayRes.error);
+  const paviaTodayReadingLogged =
+    !paviaTableReady || Boolean(paviaTodayRes.error) || (paviaTodayRes.data ?? []).length > 0;
 
   const missing010 = actRes.error && /daily_activities/i.test(actRes.error.message);
   const missing011 =
@@ -205,6 +210,7 @@ export default async function ActivitiesPage({ searchParams }: { searchParams: P
       routeBases={routeBases}
       routeBasesTableReady={routeBasesTableReady}
       canManagePmLocations={p.canEdit}
+      paviaTodayReadingLogged={paviaTodayReadingLogged}
       schemaWarning={schemaWarning}
     />
   );

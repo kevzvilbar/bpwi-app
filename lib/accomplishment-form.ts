@@ -1,6 +1,7 @@
 import { mapActivityToFormColumnFromRegistry } from './activities/registry.ts';
 import { describeChlorineRefill } from './chlorine-refill.ts';
 import { CHEMICAL_DOSING_ACTIVITY_TYPE, describeChemicalDosing } from './chemical-dosing.ts';
+import { BAG_FILTER_ACTIVITY_TYPE, describeBagFilter } from './bag-filter.ts';
 import { isEstimatedBackwashMode } from './backwash-volume.ts';
 import type { DailyActivityRow } from './activities/types.ts';
 
@@ -158,6 +159,9 @@ export function buildActivityRemarks(a: DailyActivityRow): string {
   }
   if (a.activity_type === CHEMICAL_DOSING_ACTIVITY_TYPE) {
     readings.push(...describeChemicalDosing(d).map((row) => `${row.label}: ${row.value}`));
+  }
+  if (a.activity_type === BAG_FILTER_ACTIVITY_TYPE) {
+    readings.push(...describeBagFilter(d).map((row) => `${row.label}: ${row.value}`));
   }
   if (a.activity_type === 'backwash') {
     const dur = pick('backwashDurationMin');

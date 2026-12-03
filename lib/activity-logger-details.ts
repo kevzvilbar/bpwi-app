@@ -48,6 +48,11 @@ import {
   type ChemicalDosingFormState,
 } from './chemical-dosing.ts';
 import {
+  INITIAL_BAG_FILTER_STATE,
+  hydrateBagFilterDetails,
+  type BagFilterFormState,
+} from './bag-filter.ts';
+import {
   INITIAL_GENSET_MONITORING_STATE,
   hydrateGensetMonitoringDetails,
   type GensetMonitoringFormState,
@@ -63,6 +68,7 @@ export type {
   ActivityDetailFieldsState,
   BackwashFlowUnit,
   BackwashVolumeMode,
+  BagFilterFormState,
   BlowOffItem,
   ChemicalDosingFormState,
   ChlorineRefillFormState,
@@ -77,6 +83,7 @@ export type {
 };
 export type { FuelDistributionStop } from './fuel-activities.ts';
 export {
+  INITIAL_BAG_FILTER_STATE,
   INITIAL_CHEMICAL_DOSING_STATE,
   INITIAL_CHLORINE_REFILL_STATE,
   INITIAL_FUEL_ACTIVITIES_STATE,
@@ -165,6 +172,7 @@ export const INITIAL_ACTIVITY_DETAIL_FIELDS: ActivityDetailFieldsState = {
   fuel: INITIAL_FUEL_ACTIVITIES_STATE,
   chlorine: INITIAL_CHLORINE_REFILL_STATE,
   chemicalDosing: INITIAL_CHEMICAL_DOSING_STATE,
+  bagFilter: INITIAL_BAG_FILTER_STATE,
 };
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
@@ -180,6 +188,7 @@ export function mergeActivityDetailDefaults(
 ): ActivityDetailFieldsState {
   const src = isRecord(raw) ? (raw as Partial<ActivityDetailFieldsState>) : {};
   const rawFuel = isRecord(src.fuel) ? src.fuel : undefined;
+  const rawBf = isRecord(src.bagFilter) ? src.bagFilter : undefined;
   return {
     ...INITIAL_ACTIVITY_DETAIL_FIELDS,
     ...src,
@@ -214,6 +223,11 @@ export function mergeActivityDetailDefaults(
     chemicalDosing: {
       ...INITIAL_CHEMICAL_DOSING_STATE,
       ...(isRecord(src.chemicalDosing) ? src.chemicalDosing : {}),
+    },
+    bagFilter: {
+      ...INITIAL_BAG_FILTER_STATE,
+      ...(rawBf ?? {}),
+      housings: Array.isArray(rawBf?.housings) ? (rawBf.housings as string[]) : [],
     },
     blowOffs:
       Array.isArray(src.blowOffs) && src.blowOffs.length > 0
@@ -352,6 +366,7 @@ export function hydrateActivityDetailFields(
   next.fuel = hydrateFuelActivitiesDetails(d);
   next.chlorine = hydrateChlorineRefillDetails(d);
   next.chemicalDosing = hydrateChemicalDosingDetails(d);
+  next.bagFilter = hydrateBagFilterDetails(d);
 
   return next;
 }
