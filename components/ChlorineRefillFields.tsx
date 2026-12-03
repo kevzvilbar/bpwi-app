@@ -10,14 +10,12 @@ import {
   type DrumLevelUnit,
 } from '@/lib/chlorine-refill';
 import type { ActivityDetailFieldsState } from '@/lib/activity-logger-details';
+import { FieldSection, FormField } from '@/components/ui';
 
 interface ChlorineRefillFieldsProps {
   fields: ActivityDetailFieldsState;
   setFields: React.Dispatch<React.SetStateAction<ActivityDetailFieldsState>>;
 }
-
-const GRID = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 8, alignItems: 'end' } as const;
-const LABEL = { display: 'grid', gap: 3, fontSize: 12 } as const;
 
 /** Form section for the Chlorine Refilling (Dosing Drum) activity. */
 export default function ChlorineRefillFields({ fields, setFields }: ChlorineRefillFieldsProps) {
@@ -32,8 +30,7 @@ export default function ChlorineRefillFields({ fields, setFields }: ChlorineRefi
     onChange: (next: string) => void,
     placeholder?: string,
   ) => (
-    <label style={LABEL}>
-      {label}
+    <FormField label={label}>
       <input
         className="input"
         type="number"
@@ -43,16 +40,13 @@ export default function ChlorineRefillFields({ fields, setFields }: ChlorineRefi
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
       />
-    </label>
+    </FormField>
   );
 
   return (
-    <div className="card" style={{ padding: 10, display: 'grid', gap: 10, borderColor: 'var(--teal)' }}>
-      <strong style={{ fontSize: 12.5, color: 'var(--teal)' }}>Chlorine Dosing Drum Refill</strong>
-
-      <div style={GRID}>
-        <label style={LABEL}>
-          Chlorine type *
+    <FieldSection title="Chlorine Dosing Drum Refill" tone="teal">
+      <div className="form-grid-sm">
+        <FormField label="Chlorine type *">
           <select
             className="input"
             value={cl.chemicalType}
@@ -68,9 +62,8 @@ export default function ChlorineRefillFields({ fields, setFields }: ChlorineRefi
               </option>
             ))}
           </select>
-        </label>
-        <label style={LABEL}>
-          Drum level measured in
+        </FormField>
+        <FormField label="Drum level measured in">
           <select
             className="input"
             value={cl.drumLevelUnit}
@@ -82,10 +75,10 @@ export default function ChlorineRefillFields({ fields, setFields }: ChlorineRefi
               </option>
             ))}
           </select>
-        </label>
+        </FormField>
       </div>
 
-      <div style={GRID}>
+      <div className="form-grid-sm">
         {numberInput(`Drum level before (${cl.drumLevelUnit}) *`, cl.drumLevelBefore, (v) => patch({ drumLevelBefore: v }))}
         {numberInput(`Drum level after (${cl.drumLevelUnit})`, cl.drumLevelAfter, (v) => patch({ drumLevelAfter: v }))}
       </div>
@@ -95,10 +88,9 @@ export default function ChlorineRefillFields({ fields, setFields }: ChlorineRefi
         </div>
       )}
 
-      <div style={GRID}>
+      <div className="form-grid-sm">
         {numberInput('Chlorine added *', cl.amountAdded, (v) => patch({ amountAdded: v }))}
-        <label style={LABEL}>
-          Unit
+        <FormField label="Unit">
           <select
             className="input"
             value={cl.amountUnit}
@@ -107,15 +99,15 @@ export default function ChlorineRefillFields({ fields, setFields }: ChlorineRefi
             <option value="kg" disabled={expectedUnit === 'L'}>Kilograms (kg)</option>
             <option value="L" disabled={expectedUnit === 'kg'}>Liters (L)</option>
           </select>
-        </label>
+        </FormField>
         {numberInput('Water added (L)', cl.waterAddedLiters, (v) => patch({ waterAddedLiters: v }))}
       </div>
 
-      <div style={{ ...GRID, maxWidth: 260 }}>
+      <div className="form-grid-sm" style={{ maxWidth: 260 }}>
         {numberInput('Residual chlorine (mg/L), if tested', fields.chlorineResidual, (v) =>
           setFields((prev) => ({ ...prev, chlorineResidual: v })),
         )}
       </div>
-    </div>
+    </FieldSection>
   );
 }

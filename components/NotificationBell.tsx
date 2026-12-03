@@ -124,10 +124,10 @@ export default function NotificationBell({ hasUser }: { hasUser: boolean }) {
   }
 
   return (
-    <div ref={boxRef} style={{ position: 'relative' }}>
+    <div ref={boxRef} className="notif-wrap">
       <button
         type="button"
-        className="btn"
+        className="btn notif-btn"
         onClick={() => {
           const next = !open;
           setOpen(next);
@@ -137,62 +137,31 @@ export default function NotificationBell({ hasUser }: { hasUser: boolean }) {
         aria-expanded={open}
         aria-haspopup="true"
         title="Notifications"
-        style={{ position: 'relative', padding: '6px 9px' }}
       >
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
           <path d="M13.73 21a2 2 0 0 1-3.46 0" />
         </svg>
         {unreadCount > 0 && (
-          <span
-            style={{
-              position: 'absolute',
-              top: -4,
-              right: -4,
-              background: 'var(--danger)',
-              color: '#ffffff',
-              borderRadius: 999,
-              padding: '0 5px',
-              fontSize: 10,
-              fontWeight: 800,
-              lineHeight: 1.4,
-            }}
-          >
-            {unreadCount > 9 ? '9+' : unreadCount}
-          </span>
+          <span className="notif-count-badge">{unreadCount > 9 ? '9+' : unreadCount}</span>
         )}
       </button>
 
       {open && (
         <div className="card notif-dropdown">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--border-light)', paddingBottom: 6 }}>
-            <strong style={{ fontSize: 13 }}>Notifications</strong>
+          <div className="notif-header">
+            <strong className="text-sm">Notifications</strong>
             {unreadCount > 0 && (
-              <button
-                type="button"
-                className="btn btn-xs"
-                onClick={() => void markAllRead()}
-                style={{
-                  borderColor: 'transparent',
-                  background: 'transparent',
-                  boxShadow: 'none',
-                  color: 'var(--accent)',
-                  fontWeight: 700,
-                }}
-              >
+              <button type="button" className="btn btn-xs notif-mark-all" onClick={() => void markAllRead()}>
                 Mark all read
               </button>
             )}
           </div>
 
           {loading && items.length === 0 ? (
-            <div style={{ fontSize: 12, color: 'var(--text-secondary)', padding: 10, textAlign: 'center' }}>
-              Loading…
-            </div>
+            <div className="notif-empty">Loading…</div>
           ) : items.length === 0 ? (
-            <div style={{ fontSize: 12, color: 'var(--text-secondary)', padding: 12, textAlign: 'center' }}>
-              No notifications yet.
-            </div>
+            <div className="notif-empty">No notifications yet.</div>
           ) : (
             items.map((n) => (
               <button
@@ -201,18 +170,12 @@ export default function NotificationBell({ hasUser }: { hasUser: boolean }) {
                 className={`notif-row${n.is_read ? '' : ' is-unread'}`}
                 onClick={() => void markRead(n)}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6, alignItems: 'center' }}>
-                  <span style={{ fontSize: 12, fontWeight: n.is_read ? 600 : 800, color: 'var(--text)' }}>
-                    {n.title}
-                  </span>
-                  {!n.is_read && <span style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--accent)', flexShrink: 0 }} />}
+                <div className="notif-row-head">
+                  <span className={`notif-row-title${n.is_read ? '' : ' is-unread'}`}>{n.title}</span>
+                  {!n.is_read && <span className="notif-dot" />}
                 </div>
-                {n.body && (
-                  <span style={{ fontSize: 11.5, color: 'var(--text-secondary)', lineHeight: 1.3 }}>
-                    {n.body}
-                  </span>
-                )}
-                <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>
+                {n.body && <span className="notif-row-body">{n.body}</span>}
+                <span className="notif-row-time">
                   {new Date(n.created_at).toLocaleString('en-PH', {
                     timeZone: 'Asia/Manila',
                     month: 'short',

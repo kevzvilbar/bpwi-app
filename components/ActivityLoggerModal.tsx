@@ -15,6 +15,7 @@ import ActivityCategoryFields from '@/components/ActivityCategoryFields';
 import ActivityMediaCapture from '@/components/ActivityMediaCapture';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import PmLocationCombobox from '@/components/PmLocationCombobox';
+import { AlertBanner, ChipButton, FormField, Modal } from '@/components/ui';
 import {
   MAX_ACTIVITY_PHOTOS,
   useActivityLoggerForm,
@@ -53,7 +54,7 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
 
   const selArea = f.stationAreas.find((a) => a.id === f.areaCodeId);
   const subSites = selArea?.sub_sites ?? [];
-  const modalMaxWidth = STRUCTURED_MODAL_ACTIVITY_TYPES.has(f.activityType) ? 780 : 680;
+  const modalSize = STRUCTURED_MODAL_ACTIVITY_TYPES.has(f.activityType) ? 'lg' : 'md';
 
   function handleAttemptClose() {
     if (f.submitting) return;
@@ -66,78 +67,78 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
 
   return (
     <>
-      <div
-        className="modal-overlay no-print"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="activity-logger-title"
-        onClick={handleAttemptClose}
-      >
-      <form
-        className="modal-sheet"
-        onClick={(e) => e.stopPropagation()}
+      <Modal
+        open={p.open}
+        onClose={handleAttemptClose}
+        asForm
         onSubmit={f.handleSubmit}
-        style={{ maxWidth: modalMaxWidth, display: 'flex', flexDirection: 'column', overflow: 'hidden', padding: 0 }}
-      >
-        <div
-          className="row-between"
-          style={{
-            flexShrink: 0,
-            padding: '16px 18px 12px',
-            borderBottom: '1px solid var(--border-light)',
-            background: 'var(--surface)',
-          }}
-        >
-          <div>
-            <h2 id="activity-logger-title" style={{ margin: 0, fontSize: 17 }}>
-              {p.editingActivity
-                ? 'Edit Field Activity'
-                : p.linkedPmTask
-                  ? `Log & Complete PM: ${p.linkedPmTask.title}`
-                  : p.linkedJobOrder
-                    ? `Fulfill Job Order: ${p.linkedJobOrder.jo_number}`
-                    : 'Log Daily Field Activity'}
-            </h2>
-            <div className="text-secondary-xs">
-              Date: <b>{p.date}</b> (Manila) · Auto-linked to Roster Shift &amp; Area
+        size={modalSize}
+        busy={f.submitting}
+        titleId="activity-logger-title"
+        title={
+          p.editingActivity
+            ? 'Edit Field Activity'
+            : p.linkedPmTask
+              ? `Log & Complete PM: ${p.linkedPmTask.title}`
+              : p.linkedJobOrder
+                ? `Fulfill Job Order: ${p.linkedJobOrder.jo_number}`
+                : 'Log Daily Field Activity'
+        }
+        subtitle={
+          <>
+            Date: <b>{p.date}</b> (Manila) · Auto-linked to Roster Shift &amp; Area
+          </>
+        }
+        footer={
+          <div className="stack-sm w-full">
+            {f.errMsg && (
+              <p role="alert" className="text-danger-sm font-bold" style={{ margin: 0 }}>
+                {f.errMsg}
+              </p>
+            )}
+            <div className="row-end">
+              <button type="button" className="btn" onClick={handleAttemptClose} disabled={f.submitting}>
+                Cancel
+              </button>
+              <button type="submit" className="btn btn-primary" disabled={f.submitting || f.uploadingPhoto}>
+                {f.submitting
+                  ? 'Saving Activity…'
+                  : p.editingActivity
+                    ? 'Save Changes'
+                    : p.linkedPmTask
+                      ? 'Log Activity & Complete PM'
+                      : p.linkedJobOrder
+                        ? 'Log Activity & Close JO'
+                        : 'Submit Activity Log'}
+              </button>
             </div>
           </div>
-          <button type="button" className="btn" onClick={handleAttemptClose} disabled={f.submitting} aria-label="Close">
-            ✕
-          </button>
-        </div>
-
-        <div className="stack-md" style={{ flex: '1 1 auto', overflowY: 'auto', minHeight: 0, padding: '14px 18px' }}>
-
+        }
+      >
         {f.draftRestoredAt && (
-          <div
-            role="status"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 10,
-              flexWrap: 'wrap',
-              padding: '8px 12px',
-              borderRadius: 8,
-              border: '1px solid var(--info-border)',
-              background: 'var(--info-bg)',
-              color: 'var(--info-fg)',
-              fontSize: 12.5,
-              fontWeight: 600,
-            }}
+          <AlertBanner
+            tone="info"
+            action={
+              <button type="button" className="btn btn-sm" onClick={() => void f.startFreshDraft()}>
+                Start Fresh
+              </button>
+            }
           >
-            <span>Restored unsaved draft from {fmtTimeManila(f.draftRestoredAt)}.</span>
-            <button type="button" className="btn btn-sm" onClick={() => void f.startFreshDraft()}>
-              Start Fresh
-            </button>
-          </div>
+            Restored unsaved draft from {fmtTimeManila(f.draftRestoredAt)}.
+          </AlertBanner>
         )}
 
-        {/* Core Fields */}
         <div className="grid-auto-md">
-          <label className="field-label">
-            Activity Type *
+          <FormField
+            label="Activity Type *"
+            hint={
+              p.linkedPmTask ? (
+                <span style={{ color: 'var(--accent)', fontWeight: 600 }}>
+                  Auto-matched from PM: &ldquo;{p.linkedPmTask.title}&rdquo;
+                </span>
+              ) : undefined
+            }
+          >
             <select
               className="input"
               value={f.activityType}
@@ -154,15 +155,9 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
                 </optgroup>
               ))}
             </select>
-            {p.linkedPmTask && (
-              <span className="field-hint" style={{ fontWeight: 500, color: 'var(--accent)' }}>
-                Auto-matched from PM: &ldquo;{p.linkedPmTask.title}&rdquo;
-              </span>
-            )}
-          </label>
+          </FormField>
 
-          <label className="field-label">
-            Station / Area (from Setup)
+          <FormField label="Station / Area (from Setup)">
             <select
               className="input"
               value={f.areaCodeId}
@@ -179,7 +174,7 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
                 </option>
               ))}
             </select>
-          </label>
+          </FormField>
         </div>
 
         <div className="grid-auto-sm">
@@ -194,22 +189,19 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
             onChange={f.setSiteOrWell}
             onLocationAdded={f.handlePmLocationAdded}
           />
-          <label className="field-label">
-            Block &amp; Lot / Location Detail
+          <FormField label="Block &amp; Lot / Location Detail">
             <input
               className="input"
               placeholder="e.g. Block 004 Lot 012"
               value={f.blockLot}
               onChange={(e) => f.setBlockLot(e.target.value)}
             />
-          </label>
+          </FormField>
         </div>
 
-        {/* Lead & Crew Tagging */}
-        <div className="card card-pad-sm stack-sm" style={{ background: 'var(--surface-muted)' }}>
+        <div className="field-subpanel">
           <div className="grid-auto-sm">
-            <label className="field-label">
-              Lead Operator
+            <FormField label="Lead Operator">
               <select className="input" value={f.leadOpId} onChange={(e) => f.setLeadOpId(e.target.value)}>
                 <option value="">— Unspecified —</option>
                 {p.operators.map((o) => (
@@ -219,10 +211,9 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
                   </option>
                 ))}
               </select>
-            </label>
+            </FormField>
 
-            <label className="field-label">
-              Shift (Roster-Linked)
+            <FormField label="Shift (Roster-Linked)">
               <select className="input" value={f.shiftTypeId} onChange={(e) => f.setShiftTypeId(e.target.value)}>
                 <option value="">— None —</option>
                 {p.shifts.map((s) => (
@@ -232,46 +223,36 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
                   </option>
                 ))}
               </select>
-            </label>
+            </FormField>
           </div>
 
-          <div>
-            <div className="row-between" style={{ marginBottom: 4 }}>
+          <div className="stack-xs">
+            <div className="row-between">
               <span className="text-xs font-bold">
                 Tag Co-Operators / Crew ({f.crewOpIds.length} tagged — all receive credit)
               </span>
               {f.otherOps.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => f.setShowAllOps((v) => !v)}
-                  className="btn-xs font-bold"
-                  style={{ background: 'transparent', border: 'none', color: 'var(--accent)', cursor: 'pointer' }}
-                >
+                <button type="button" onClick={() => f.setShowAllOps((v) => !v)} className="btn-link">
                   {f.showAllOps ? 'Hide off-shift ops' : `+ Show all (${f.otherOps.length} more)`}
                 </button>
               )}
             </div>
-            <div className="row-wrap" style={{ gap: 6 }}>
+            <div className="row-wrap">
               {f.sameShiftOps.concat(f.showAllOps ? f.otherOps : []).map((op) => {
                 const selected = f.crewOpIds.includes(op.id);
                 const dashed = !f.sameShiftOps.includes(op);
                 return (
-                  <button
+                  <ChipButton
                     key={op.id}
-                    type="button"
-                    className="chip-btn badge"
-                    aria-pressed={selected}
+                    size="xs"
+                    active={selected}
+                    tone="accent"
                     onClick={() => f.toggleCrew(op.id)}
-                    style={{
-                      cursor: 'pointer',
-                      border: selected ? '1.5px solid var(--primary)' : `1px ${dashed ? 'dashed' : 'solid'} var(--border)`,
-                      background: selected ? 'var(--primary)' : 'var(--surface)',
-                      color: selected ? 'var(--primary-fg)' : dashed ? 'var(--text-secondary)' : 'var(--text)',
-                    }}
+                    style={!selected && dashed ? { borderStyle: 'dashed', color: 'var(--text-secondary)' } : undefined}
                   >
                     {selected ? '✓ ' : '+ '}
                     {op.full_name}
-                  </button>
+                  </ChipButton>
                 );
               })}
               {f.sameShiftOps.length === 0 && f.otherOps.length === 0 && (
@@ -281,7 +262,6 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
           </div>
         </div>
 
-        {/* Dynamic Specialized Fields based on activityType */}
         <ActivityCategoryFields
           activityType={f.activityType}
           fields={f.details}
@@ -295,12 +275,10 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
           performedBySummary={f.performedBySummary}
         />
 
-        {/* Times + Notes (Pull-Out and Tank Cleaning collect start/finish & notes inside their structured forms) */}
         {f.activityType !== 'well_pull_out' && f.activityType !== 'tank_cleaning' && (
           <>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))', gap: 10 }}>
-              <label className="field-label">
-                {f.activityType === 'backwash' ? 'Start Time *' : 'Start Time (optional)'}
+            <div className="form-grid-sm">
+              <FormField label={f.activityType === 'backwash' ? 'Start Time *' : 'Start Time (optional)'}>
                 <input
                   className="input"
                   type="time"
@@ -315,9 +293,8 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
                     }
                   }}
                 />
-              </label>
-              <label className="field-label">
-                {f.activityType === 'backwash' ? 'Completion Time *' : 'Completion Time'}
+              </FormField>
+              <FormField label={f.activityType === 'backwash' ? 'Completion Time *' : 'Completion Time'}>
                 <input
                   className="input"
                   type="time"
@@ -332,11 +309,10 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
                     }
                   }}
                 />
-              </label>
+              </FormField>
             </div>
 
-            <label className="field-label">
-              Field Notes / Observations
+            <FormField label="Field Notes / Observations">
               <textarea
                 className="input"
                 rows={2}
@@ -345,11 +321,10 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
                 placeholder="Work performed, pressure/reading summary, follow-ups needed…"
                 style={{ minHeight: 58 }}
               />
-            </label>
+            </FormField>
           </>
         )}
 
-        {/* GPS & 30-day Expiring Photo Capture */}
         <ActivityMediaCapture
           gpsLat={f.gpsLat}
           gpsLng={f.gpsLng}
@@ -397,44 +372,8 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
             </span>
           </label>
         )}
+      </Modal>
 
-        </div>
-
-        <div
-          style={{
-            flexShrink: 0,
-            padding: '12px 18px calc(12px + env(safe-area-inset-bottom))',
-            borderTop: '1px solid var(--border-light)',
-            background: 'var(--surface)',
-            display: 'grid',
-            gap: 8,
-          }}
-        >
-          {f.errMsg && (
-            <p role="alert" className="text-danger-sm font-bold" style={{ margin: 0 }}>
-              {f.errMsg}
-            </p>
-          )}
-
-          <div className="row-end">
-            <button type="button" className="btn" onClick={handleAttemptClose} disabled={f.submitting}>
-              Cancel
-            </button>
-            <button type="submit" className="btn btn-primary" disabled={f.submitting || f.uploadingPhoto}>
-              {f.submitting
-                ? 'Saving Activity…'
-                : p.editingActivity
-                  ? 'Save Changes'
-                  : p.linkedPmTask
-                    ? 'Log Activity & Complete PM'
-                    : p.linkedJobOrder
-                      ? 'Log Activity & Close JO'
-                      : 'Submit Activity Log'}
-            </button>
-          </div>
-        </div>
-      </form>
-      </div>
       <ConfirmDialog
         open={confirmDiscardOpen}
         title="Discard unsaved activity log?"

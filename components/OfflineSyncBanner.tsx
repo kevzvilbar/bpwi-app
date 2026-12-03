@@ -174,13 +174,13 @@ export default function OfflineSyncBanner({ userId }: { userId?: string }) {
 
   if (online && totalQueued === 0 && !statusNote) return null;
 
-  const tone = !online
-    ? { bg: 'var(--warn-bg)', fg: 'var(--warn-fg)', border: 'var(--warn-border)' }
+  const toneClass = !online
+    ? 'sync-tone-warn'
     : failedCount > 0 || statusNote?.kind === 'err'
-      ? { bg: 'var(--danger-bg)', fg: 'var(--danger-fg)', border: 'var(--danger-border)' }
+      ? 'sync-tone-danger'
       : totalQueued > 0
-        ? { bg: 'var(--info-bg)', fg: 'var(--info-fg)', border: 'var(--info-border)' }
-        : { bg: 'var(--ok-bg)', fg: 'var(--ok-fg)', border: 'var(--ok-border)' };
+        ? 'sync-tone-info'
+        : 'sync-tone-ok';
 
   async function retryActivity(item: PendingOfflineActivity) {
     setBusyItemId(item.queueId);
@@ -231,335 +231,157 @@ export default function OfflineSyncBanner({ userId }: { userId?: string }) {
     setBusyItemId(null);
   }
 
-  return (
-    <div
-      className="no-print"
-      role={failedCount > 0 || statusNote?.kind === 'err' ? 'alert' : 'status'}
-      style={{
-        background: tone.bg,
-        color: tone.fg,
-        borderBottom: `1px solid ${tone.border}`,
-        padding: '7px 14px',
-        fontSize: 12.5,
-      }}
-    >
-      <div style={{ maxWidth: 1440, margin: '0 auto' }}>
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 10,
-          flexWrap: 'wrap',
-        }}
-      >
-        <span>
-          {!online ? (
-            <>
-              <strong>Offline Mode:</strong> No internet signal. Field logs, reports, PM updates &amp; handovers will queue on this device
-              {totalQueued > 0 ? ` (${totalQueued} waiting)` : ''}.
-            </>
-          ) : failedCount > 0 ? (
-            <>
-              <strong>
-                {failedCount} queued item{failedCount === 1 ? '' : 's'} need attention
-              </strong>
-              {totalQueued > failedCount ? ` (${totalQueued} total queued)` : ''}.
-              {statusNote?.kind === 'err' ? ` ${statusNote.text}` : ' Inspect details to retry or discard.'}
-            </>
-          ) : totalQueued > 0 ? (
-            <>
-              <strong>{totalQueued} queued offline</strong>
-              {actCount > 0 ? ` · ${actCount} activit${actCount === 1 ? 'y' : 'ies'}` : ''}
-              {repCount > 0 ? ` · ${repCount} report${repCount === 1 ? '' : 's'}` : ''}
-              {mutCount > 0 ? ` · ${mutCount} field update${mutCount === 1 ? '' : 's'}` : ''} ready to sync.
-            </>
-          ) : (
-            <strong>{statusNote?.text}</strong>
+  function renderQueueRow(
+    key: string,
+    queueId: string,
+    title: string,
+    subtitle: string,
+    lastError: string | null | undefined,
+    attempts: number | undefined,
+    onRetry: () => void,
+    onDiscard: () => void,
+  ) {
+    const busy = syncing || busyItemId === queueId;
+    return (
+      <div key={key} className={`sync-queue-item${lastError ? ' has-error' : ''}`}>
+        <div className="sync-queue-meta">
+          <div className="text-sm font-bold">{title}</div>
+          <div className="text-secondary-xs">{subtitle}</div>
+          {lastError && (
+            <div className="field-error">
+              Sync error{attempts ? ` (attempt ${attempts})` : ''}: {lastError}
+            </div>
           )}
-        </span>
+        </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-          {totalQueued > 0 && (
-            <button
-              type="button"
-              className="btn"
-              aria-expanded={detailsOpen}
-              style={{ padding: '3px 10px', minHeight: 36, fontSize: 12 }}
-              onClick={() => setDetailsOpen((o) => !o)}
-            >
-              {detailsOpen ? 'Hide Queue' : `Inspect Queue (${totalQueued})`}
+        <div className="row-wrap">
+          {online && (
+            <button type="button" className="btn btn-sm" disabled={busy} onClick={onRetry}>
+              {busyItemId === queueId ? 'Retrying…' : 'Retry'}
             </button>
           )}
-          {online && totalQueued > 0 && (
+          {confirmDiscardId === queueId ? (
+            <>
+              <button type="button" className="btn btn-sm btn-danger-soft" disabled={busy} onClick={onDiscard}>
+                Confirm discard
+              </button>
+              <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setConfirmDiscardId(null)}>
+                Cancel
+              </button>
+            </>
+          ) : (
             <button
               type="button"
-              className="btn btn-primary"
-              disabled={syncing}
-              style={{ padding: '3px 10px', minHeight: 36, fontSize: 12 }}
-              onClick={() => void syncAll()}
+              className="btn btn-sm"
+              disabled={busy}
+              style={{ color: 'var(--danger)' }}
+              onClick={() => setConfirmDiscardId(queueId)}
             >
-              {syncing ? 'Syncing…' : `Sync Now (${totalQueued})`}
+              Discard
             </button>
           )}
         </div>
       </div>
+    );
+  }
 
-      {detailsOpen && totalQueued > 0 && (
-        <div
-          style={{
-            marginTop: 8,
-            paddingTop: 8,
-            borderTop: `1px solid ${tone.border}`,
-            display: 'grid',
-            gap: 6,
-          }}
-        >
-          {acts.map((item) => {
-            const meta = describeQueuedActivity(item.payload, item.editingId);
-            const busy = syncing || busyItemId === item.queueId;
-            return (
-              <div
-                key={item.queueId}
-                style={{
-                  background: 'var(--surface)',
-                  color: 'var(--text)',
-                  border: `1px solid ${item.lastError ? 'var(--danger-border)' : 'var(--border-light)'}`,
-                  borderRadius: 8,
-                  padding: '8px 10px',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  gap: 10,
-                  flexWrap: 'wrap',
-                }}
+  return (
+    <div
+      className={`no-print sync-banner ${toneClass}`}
+      role={failedCount > 0 || statusNote?.kind === 'err' ? 'alert' : 'status'}
+    >
+      <div className="sync-banner-inner">
+        <div className="sync-banner-bar">
+          <span>
+            {!online ? (
+              <>
+                <strong>Offline Mode:</strong> No internet signal. Field logs, reports, PM updates &amp; handovers will queue on this device
+                {totalQueued > 0 ? ` (${totalQueued} waiting)` : ''}.
+              </>
+            ) : failedCount > 0 ? (
+              <>
+                <strong>
+                  {failedCount} queued item{failedCount === 1 ? '' : 's'} need attention
+                </strong>
+                {totalQueued > failedCount ? ` (${totalQueued} total queued)` : ''}.
+                {statusNote?.kind === 'err' ? ` ${statusNote.text}` : ' Inspect details to retry or discard.'}
+              </>
+            ) : totalQueued > 0 ? (
+              <>
+                <strong>{totalQueued} queued offline</strong>
+                {actCount > 0 ? ` · ${actCount} activit${actCount === 1 ? 'y' : 'ies'}` : ''}
+                {repCount > 0 ? ` · ${repCount} report${repCount === 1 ? '' : 's'}` : ''}
+                {mutCount > 0 ? ` · ${mutCount} field update${mutCount === 1 ? '' : 's'}` : ''} ready to sync.
+              </>
+            ) : (
+              <strong>{statusNote?.text}</strong>
+            )}
+          </span>
+
+          <div className="row-wrap">
+            {totalQueued > 0 && (
+              <button
+                type="button"
+                className="btn btn-sm"
+                aria-expanded={detailsOpen}
+                onClick={() => setDetailsOpen((o) => !o)}
               >
-                <div style={{ display: 'grid', gap: 2, minWidth: 0, flex: '1 1 220px' }}>
-                  <div style={{ fontWeight: 700, fontSize: 12.5 }}>
-                    Activity · {meta.title}
-                  </div>
-                  <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{meta.subtitle}</div>
-                  {item.lastError && (
-                    <div style={{ fontSize: 12, color: 'var(--danger)', fontWeight: 600 }}>
-                      Sync error{item.attempts ? ` (attempt ${item.attempts})` : ''}: {item.lastError}
-                    </div>
-                  )}
-                </div>
-
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                  {online && (
-                    <button
-                      type="button"
-                      className="btn"
-                      disabled={busy}
-                      style={{ minHeight: 36, padding: '3px 9px', fontSize: 12 }}
-                      onClick={() => void retryActivity(item)}
-                    >
-                      {busyItemId === item.queueId ? 'Retrying…' : 'Retry'}
-                    </button>
-                  )}
-                  {confirmDiscardId === item.queueId ? (
-                    <>
-                      <button
-                        type="button"
-                        className="btn btn-danger-soft"
-                        disabled={busy}
-                        style={{
-                          minHeight: 36,
-                          padding: '3px 9px',
-                          fontSize: 12,
-                        }}
-                        onClick={() => void discardItem('activity', item.queueId)}
-                      >
-                        Confirm discard
-                      </button>
-                      <button
-                        type="button"
-                        className="btn"
-                        disabled={busy}
-                        style={{ minHeight: 36, padding: '3px 9px', fontSize: 12 }}
-                        onClick={() => setConfirmDiscardId(null)}
-                      >
-                        Cancel
-                      </button>
-                    </>
-                  ) : (
-                    <button
-                      type="button"
-                      className="btn"
-                      disabled={busy}
-                      style={{ minHeight: 36, padding: '3px 9px', fontSize: 12, color: 'var(--danger)' }}
-                      onClick={() => setConfirmDiscardId(item.queueId)}
-                    >
-                      Discard
-                    </button>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-
-          {reps.map((item) => {
-            const meta = describeQueuedReport(item.payload, item.editingId);
-            const busy = syncing || busyItemId === item.queueId;
-            return (
-              <div
-                key={item.queueId}
-                style={{
-                  background: 'var(--surface)',
-                  color: 'var(--text)',
-                  border: `1px solid ${item.lastError ? 'var(--danger-border)' : 'var(--border-light)'}`,
-                  borderRadius: 8,
-                  padding: '8px 10px',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  gap: 10,
-                  flexWrap: 'wrap',
-                }}
-              >
-                <div style={{ display: 'grid', gap: 2, minWidth: 0, flex: '1 1 220px' }}>
-                  <div style={{ fontWeight: 700, fontSize: 12.5 }}>{meta.title}</div>
-                  <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{meta.subtitle}</div>
-                  {item.lastError && (
-                    <div style={{ fontSize: 12, color: 'var(--danger)', fontWeight: 600 }}>
-                      Sync error{item.attempts ? ` (attempt ${item.attempts})` : ''}: {item.lastError}
-                    </div>
-                  )}
-                </div>
-
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                  {online && (
-                    <button
-                      type="button"
-                      className="btn"
-                      disabled={busy}
-                      style={{ minHeight: 36, padding: '3px 9px', fontSize: 12 }}
-                      onClick={() => void retryReport(item)}
-                    >
-                      {busyItemId === item.queueId ? 'Retrying…' : 'Retry'}
-                    </button>
-                  )}
-                  {confirmDiscardId === item.queueId ? (
-                    <>
-                      <button
-                        type="button"
-                        className="btn btn-danger-soft"
-                        disabled={busy}
-                        style={{
-                          minHeight: 36,
-                          padding: '3px 9px',
-                          fontSize: 12,
-                        }}
-                        onClick={() => void discardItem('report', item.queueId)}
-                      >
-                        Confirm discard
-                      </button>
-                      <button
-                        type="button"
-                        className="btn"
-                        disabled={busy}
-                        style={{ minHeight: 36, padding: '3px 9px', fontSize: 12 }}
-                        onClick={() => setConfirmDiscardId(null)}
-                      >
-                        Cancel
-                      </button>
-                    </>
-                  ) : (
-                    <button
-                      type="button"
-                      className="btn"
-                      disabled={busy}
-                      style={{ minHeight: 36, padding: '3px 9px', fontSize: 12, color: 'var(--danger)' }}
-                      onClick={() => setConfirmDiscardId(item.queueId)}
-                    >
-                      Discard
-                    </button>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-
-          {muts.map((item) => {
-            const meta = describeQueuedMutation(item.kind, item.payload);
-            const busy = syncing || busyItemId === item.queueId;
-            return (
-              <div
-                key={item.queueId}
-                style={{
-                  background: 'var(--surface)',
-                  color: 'var(--text)',
-                  border: `1px solid ${item.lastError ? 'var(--danger-border)' : 'var(--border-light)'}`,
-                  borderRadius: 8,
-                  padding: '8px 10px',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  gap: 10,
-                  flexWrap: 'wrap',
-                }}
-              >
-                <div style={{ display: 'grid', gap: 2, minWidth: 0, flex: '1 1 220px' }}>
-                  <div style={{ fontWeight: 700, fontSize: 12.5 }}>{meta.title}</div>
-                  <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{meta.subtitle}</div>
-                  {item.lastError && (
-                    <div style={{ fontSize: 12, color: 'var(--danger)', fontWeight: 600 }}>
-                      Sync error{item.attempts ? ` (attempt ${item.attempts})` : ''}: {item.lastError}
-                    </div>
-                  )}
-                </div>
-
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                  {online && (
-                    <button
-                      type="button"
-                      className="btn"
-                      disabled={busy}
-                      style={{ minHeight: 36, padding: '3px 9px', fontSize: 12 }}
-                      onClick={() => void retryMutation(item)}
-                    >
-                      {busyItemId === item.queueId ? 'Retrying…' : 'Retry'}
-                    </button>
-                  )}
-                  {confirmDiscardId === item.queueId ? (
-                    <>
-                      <button
-                        type="button"
-                        className="btn btn-danger-soft"
-                        disabled={busy}
-                        style={{ minHeight: 36, padding: '3px 9px', fontSize: 12 }}
-                        onClick={() => void discardItem('mutation', item.queueId)}
-                      >
-                        Confirm discard
-                      </button>
-                      <button
-                        type="button"
-                        className="btn"
-                        disabled={busy}
-                        style={{ minHeight: 36, padding: '3px 9px', fontSize: 12 }}
-                        onClick={() => setConfirmDiscardId(null)}
-                      >
-                        Cancel
-                      </button>
-                    </>
-                  ) : (
-                    <button
-                      type="button"
-                      className="btn"
-                      disabled={busy}
-                      style={{ minHeight: 36, padding: '3px 9px', fontSize: 12, color: 'var(--danger)' }}
-                      onClick={() => setConfirmDiscardId(item.queueId)}
-                    >
-                      Discard
-                    </button>
-                  )}
-                </div>
-              </div>
-            );
-          })}
+                {detailsOpen ? 'Hide Queue' : `Inspect Queue (${totalQueued})`}
+              </button>
+            )}
+            {online && totalQueued > 0 && (
+              <button type="button" className="btn btn-primary btn-sm" disabled={syncing} onClick={() => void syncAll()}>
+                {syncing ? 'Syncing…' : `Sync Now (${totalQueued})`}
+              </button>
+            )}
+          </div>
         </div>
-      )}
+
+        {detailsOpen && totalQueued > 0 && (
+          <div className="sync-queue-list">
+            {acts.map((item) => {
+              const meta = describeQueuedActivity(item.payload, item.editingId);
+              return renderQueueRow(
+                item.queueId,
+                item.queueId,
+                `Activity · ${meta.title}`,
+                meta.subtitle,
+                item.lastError,
+                item.attempts,
+                () => void retryActivity(item),
+                () => void discardItem('activity', item.queueId),
+              );
+            })}
+
+            {reps.map((item) => {
+              const meta = describeQueuedReport(item.payload, item.editingId);
+              return renderQueueRow(
+                item.queueId,
+                item.queueId,
+                meta.title,
+                meta.subtitle,
+                item.lastError,
+                item.attempts,
+                () => void retryReport(item),
+                () => void discardItem('report', item.queueId),
+              );
+            })}
+
+            {muts.map((item) => {
+              const meta = describeQueuedMutation(item.kind, item.payload);
+              return renderQueueRow(
+                item.queueId,
+                item.queueId,
+                meta.title,
+                meta.subtitle,
+                item.lastError,
+                item.attempts,
+                () => void retryMutation(item),
+                () => void discardItem('mutation', item.queueId),
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );

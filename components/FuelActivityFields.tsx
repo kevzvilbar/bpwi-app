@@ -8,6 +8,7 @@ import {
   type GensetRefillSource,
 } from '@/lib/fuel-activities';
 import type { ActivityDetailFieldsState } from '@/lib/activity-logger-details';
+import { Badge, FieldSection, FormField } from '@/components/ui';
 
 interface FuelActivityFieldsProps {
   activityType: string;
@@ -60,77 +61,55 @@ export default function FuelActivityFields({
   const isRefill = activityType === 'genset_fuel_refill';
 
   return (
-    <div
-      className="card"
-      style={{
-        padding: 10,
-        display: 'grid',
-        gap: 8,
-        borderColor: isVehicle ? 'var(--teal)' : 'var(--warn-border)',
-      }}
+    <FieldSection
+      title={TITLES[activityType] ?? 'Fuel Activity Details'}
+      tone={isVehicle ? 'teal' : 'warn'}
+      badge={
+        isDist && distSummary && distSummary.totalLiters > 0 ? (
+          <Badge size="sm" tone="warn">
+            Total: {distSummary.totalLiters} L ({distSummary.validStopCount} site{distSummary.validStopCount === 1 ? '' : 's'})
+          </Badge>
+        ) : undefined
+      }
+      action={
+        isDist ? (
+          <button
+            type="button"
+            className="btn btn-add btn-sm"
+            onClick={() =>
+              patchFuel({
+                fuelDistributions: [
+                  ...fuel.fuelDistributions,
+                  { destinationSite: '', liters: '', containerNote: '' },
+                ],
+              })
+            }
+          >
+            + Add Area / Genset
+          </button>
+        ) : undefined
+      }
     >
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-        <strong style={{ fontSize: 12.5, color: isVehicle ? 'var(--teal)' : 'var(--warn-fg)' }}>
-          {TITLES[activityType] ?? 'Fuel Activity Details'}
-        </strong>
-        {isDist && (
-          <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-            {distSummary && distSummary.totalLiters > 0 && (
-              <span
-                style={{
-                  background: 'var(--warn-bg)',
-                  color: 'var(--warn-fg)',
-                  padding: '2px 8px',
-                  borderRadius: 999,
-                  fontSize: 11.5,
-                  fontWeight: 700,
-                }}
-              >
-                Total: {distSummary.totalLiters} L ({distSummary.validStopCount} site{distSummary.validStopCount === 1 ? '' : 's'})
-              </span>
-            )}
-            <button
-              type="button"
-              className="btn btn-add btn-sm"
-              onClick={() =>
-                patchFuel({
-                  fuelDistributions: [
-                    ...fuel.fuelDistributions,
-                    { destinationSite: '', liters: '', containerNote: '' },
-                  ],
-                })
-              }
-            >
-              + Add Area / Genset
-            </button>
-          </div>
-        )}
-      </div>
-
-      {/* Vehicle Refueling */}
       {isVehicle && (
         <>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 8, alignItems: 'end' }}>
-            <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
-              Vehicle / Unit
+          <div className="form-grid-sm">
+            <FormField label="Vehicle / Unit">
               <input
                 className="input"
                 placeholder="e.g. Service Pickup / Elf"
                 value={fields.vehicleType}
                 onChange={(e) => patchTop({ vehicleType: e.target.value })}
               />
-            </label>
-            <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
-              Plate #
+            </FormField>
+            <FormField label="Plate #">
               <input
                 className="input"
                 placeholder="e.g. ABC-1234"
                 value={fields.plateNumber}
                 onChange={(e) => patchTop({ plateNumber: e.target.value })}
               />
-            </label>
-            <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
-              Fuel Type
+            </FormField>
+            <FormField label="Fuel Type">
               <select
                 className="input"
                 value={fuel.fuelType}
@@ -139,11 +118,10 @@ export default function FuelActivityFields({
                 <option value="Diesel">Diesel</option>
                 <option value="Gasoline">Gasoline</option>
               </select>
-            </label>
+            </FormField>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 8, alignItems: 'end' }}>
-            <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
-              Liters Added (L)
+          <div className="form-grid-xs">
+            <FormField label="Liters Added (L)">
               <input
                 className="input"
                 type="number"
@@ -153,9 +131,8 @@ export default function FuelActivityFields({
                 value={fuel.litersAmount}
                 onChange={(e) => patchFuel({ litersAmount: e.target.value })}
               />
-            </label>
-            <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
-              Odometer (km, opt.)
+            </FormField>
+            <FormField label="Odometer (km, opt.)">
               <input
                 className="input"
                 type="number"
@@ -165,29 +142,26 @@ export default function FuelActivityFields({
                 value={fuel.odometerKm}
                 onChange={(e) => patchFuel({ odometerKm: e.target.value })}
               />
-            </label>
-            <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
-              Fuel Station / Supplier
+            </FormField>
+            <FormField label="Fuel Station / Supplier">
               <input
                 className="input"
                 placeholder="e.g. Petron Pavia"
                 value={fuel.supplierStation}
                 onChange={(e) => patchFuel({ supplierStation: e.target.value })}
               />
-            </label>
+            </FormField>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 8, alignItems: 'end' }}>
-            <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
-              Receipt / PO / Slip # (opt.)
+          <div className="form-grid-sm">
+            <FormField label="Receipt / PO / Slip # (opt.)">
               <input
                 className="input"
                 placeholder="e.g. OR-10452"
                 value={fuel.receiptNumber}
                 onChange={(e) => patchFuel({ receiptNumber: e.target.value })}
               />
-            </label>
-            <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
-              Total Amount (Php, opt.)
+            </FormField>
+            <FormField label="Total Amount (Php, opt.)">
               <input
                 className="input"
                 type="number"
@@ -197,20 +171,18 @@ export default function FuelActivityFields({
                 value={fuel.totalCostPhp}
                 onChange={(e) => patchFuel({ totalCostPhp: e.target.value })}
               />
-            </label>
+            </FormField>
           </div>
-          <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
+          <div className="text-secondary-xs">
             Driver / Personnel: <strong>{leadOpName || 'Auto-filled from Lead Operator above'}</strong>
           </div>
         </>
       )}
 
-      {/* Genset Fuel Purchase */}
       {isPurchase && (
         <>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 8, alignItems: 'end' }}>
-            <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
-              Fuel Type
+          <div className="form-grid-xs">
+            <FormField label="Fuel Type">
               <select
                 className="input"
                 value={fuel.fuelType}
@@ -219,9 +191,8 @@ export default function FuelActivityFields({
                 <option value="Diesel">Diesel</option>
                 <option value="Gasoline">Gasoline</option>
               </select>
-            </label>
-            <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
-              Liters Purchased (L)
+            </FormField>
+            <FormField label="Liters Purchased (L)">
               <input
                 className="input"
                 type="number"
@@ -231,38 +202,34 @@ export default function FuelActivityFields({
                 value={fuel.litersAmount}
                 onChange={(e) => patchFuel({ litersAmount: e.target.value })}
               />
-            </label>
-            <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
-              Containers / Drums
+            </FormField>
+            <FormField label="Containers / Drums">
               <input
                 className="input"
                 placeholder="e.g. 1 drum / 4 jerrycans"
                 value={fuel.containerDescription}
                 onChange={(e) => patchFuel({ containerDescription: e.target.value })}
               />
-            </label>
+            </FormField>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 8, alignItems: 'end' }}>
-            <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
-              Gas Station / Supplier
+          <div className="form-grid-sm">
+            <FormField label="Gas Station / Supplier">
               <input
                 className="input"
                 placeholder="e.g. Shell Sta. Barbara"
                 value={fuel.supplierStation}
                 onChange={(e) => patchFuel({ supplierStation: e.target.value })}
               />
-            </label>
-            <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
-              Receipt / PO / Slip # (opt.)
+            </FormField>
+            <FormField label="Receipt / PO / Slip # (opt.)">
               <input
                 className="input"
                 placeholder="e.g. PO-2026-081"
                 value={fuel.receiptNumber}
                 onChange={(e) => patchFuel({ receiptNumber: e.target.value })}
               />
-            </label>
-            <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
-              Total Amount (Php, opt.)
+            </FormField>
+            <FormField label="Total Amount (Php, opt.)">
               <input
                 className="input"
                 type="number"
@@ -272,17 +239,15 @@ export default function FuelActivityFields({
                 value={fuel.totalCostPhp}
                 onChange={(e) => patchFuel({ totalCostPhp: e.target.value })}
               />
-            </label>
+            </FormField>
           </div>
         </>
       )}
 
-      {/* Genset Fuel Distribution to Areas */}
       {isDist && (
         <>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 8, alignItems: 'end' }}>
-            <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
-              Fuel Type
+          <div className="form-grid-xs">
+            <FormField label="Fuel Type">
               <select
                 className="input"
                 value={fuel.fuelType}
@@ -291,57 +256,40 @@ export default function FuelActivityFields({
                 <option value="Diesel">Diesel</option>
                 <option value="Gasoline">Gasoline</option>
               </select>
-            </label>
-            <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
-              Transport Vehicle (opt.)
+            </FormField>
+            <FormField label="Transport Vehicle (opt.)">
               <input
                 className="input"
                 placeholder="e.g. Utility Truck"
                 value={fields.vehicleType}
                 onChange={(e) => patchTop({ vehicleType: e.target.value })}
               />
-            </label>
-            <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
-              Plate # (opt.)
+            </FormField>
+            <FormField label="Plate # (opt.)">
               <input
                 className="input"
                 placeholder="e.g. XYZ-789"
                 value={fields.plateNumber}
                 onChange={(e) => patchTop({ plateNumber: e.target.value })}
               />
-            </label>
-            <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
-              Batch / Drum Note (opt.)
+            </FormField>
+            <FormField label="Batch / Drum Note (opt.)">
               <input
                 className="input"
                 placeholder="e.g. 5 jerrycans from Base HQ"
                 value={fuel.containerDescription}
                 onChange={(e) => patchFuel({ containerDescription: e.target.value })}
               />
-            </label>
+            </FormField>
           </div>
 
-          <div style={{ display: 'grid', gap: 6 }}>
-            <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text-secondary)' }}>
-              Area / Genset Drops
-            </span>
+          <div className="stack-xs">
+            <span className="text-secondary-xs font-bold">Area / Genset Drops</span>
             {fuel.fuelDistributions.map((stop, idx) => (
-              <div
-                key={idx}
-                style={{
-                  padding: 8,
-                  borderRadius: 8,
-                  border: '1px solid var(--border-light)',
-                  background: 'var(--surface-muted)',
-                  display: 'grid',
-                  gap: 6,
-                }}
-              >
+              <div key={idx} className="field-subpanel">
                 {fuel.fuelDistributions.length > 1 && (
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-                    <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-secondary)' }}>
-                      Drop #{idx + 1}
-                    </span>
+                  <div className="row-between">
+                    <span className="section-eyebrow">Drop #{idx + 1}</span>
                     <button
                       type="button"
                       className="btn btn-sm btn-danger-soft"
@@ -356,14 +304,7 @@ export default function FuelActivityFields({
                     </button>
                   </div>
                 )}
-                <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
-                    gap: 6,
-                    alignItems: 'center',
-                  }}
-                >
+                <div className="form-grid-sm">
                   <input
                     className="input"
                     placeholder="Area / Genset site (e.g. Well 2 Genset)"
@@ -392,11 +333,9 @@ export default function FuelActivityFields({
         </>
       )}
 
-      {/* Genset Fuel Refilling */}
       {isRefill && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 8, alignItems: 'end' }}>
-          <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
-            Fuel Source
+        <div className="form-grid-md">
+          <FormField label="Fuel Source">
             <select
               className="input"
               value={fuel.fuelSource}
@@ -406,9 +345,8 @@ export default function FuelActivityFields({
               <option value="Direct Purchase">Direct Purchase</option>
               <option value="Transferred">Transferred</option>
             </select>
-          </label>
-          <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
-            Fuel Type
+          </FormField>
+          <FormField label="Fuel Type">
             <select
               className="input"
               value={fuel.fuelType}
@@ -417,9 +355,8 @@ export default function FuelActivityFields({
               <option value="Diesel">Diesel</option>
               <option value="Gasoline">Gasoline</option>
             </select>
-          </label>
-          <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
-            Fuel Level Before (L / %)
+          </FormField>
+          <FormField label="Fuel Level Before (L / %)">
             <input
               className="input"
               type="number"
@@ -429,9 +366,8 @@ export default function FuelActivityFields({
               value={fuel.fuelBefore}
               onChange={(e) => patchFuel({ fuelBefore: e.target.value })}
             />
-          </label>
-          <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
-            Liters Refilled (L)
+          </FormField>
+          <FormField label="Liters Refilled (L)">
             <input
               className="input"
               type="number"
@@ -441,9 +377,8 @@ export default function FuelActivityFields({
               value={fuel.litersAmount}
               onChange={(e) => patchFuel({ litersAmount: e.target.value })}
             />
-          </label>
-          <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
-            Fuel Level After (L / %)
+          </FormField>
+          <FormField label="Fuel Level After (L / %)">
             <input
               className="input"
               type="number"
@@ -453,9 +388,8 @@ export default function FuelActivityFields({
               value={fuel.fuelAfter}
               onChange={(e) => patchFuel({ fuelAfter: e.target.value })}
             />
-          </label>
-          <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
-            Hour Meter Reading (opt.)
+          </FormField>
+          <FormField label="Hour Meter Reading (opt.)">
             <input
               className="input"
               type="number"
@@ -465,9 +399,9 @@ export default function FuelActivityFields({
               value={fuel.hourMeterReading}
               onChange={(e) => patchFuel({ hourMeterReading: e.target.value })}
             />
-          </label>
+          </FormField>
         </div>
       )}
-    </div>
+    </FieldSection>
   );
 }

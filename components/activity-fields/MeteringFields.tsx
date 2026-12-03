@@ -3,6 +3,7 @@
 import type { MutableRefObject } from 'react';
 import type { computeMeterTestResult } from '@/lib/activity-types';
 import type { ActivityDetailFieldsState } from '@/lib/activity-logger-details';
+import { FieldSection, FormField } from '@/components/ui';
 
 interface MeteringFieldSetProps {
   fields: ActivityDetailFieldsState;
@@ -38,82 +39,57 @@ export function MeterTestFields({
   }
 
   return (
-    <div className="card" style={{ padding: 10, display: 'grid', gap: 8, borderColor: 'var(--violet-border)' }}>
-      <strong style={{ fontSize: 12.5, color: 'var(--violet-fg)' }}>Volumetric Meter Calibration Test</strong>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 8, alignItems: 'end' }}>
-        <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
-          Account # (12-char auto-parse)
+    <FieldSection title="Volumetric Meter Calibration Test" tone="violet">
+      <div className="form-grid-sm">
+        <FormField label="Account # (12-char auto-parse)">
           <input className="input" value={fields.accountNumber} onChange={(e) => patch({ accountNumber: e.target.value })} placeholder="e.g. 001002003004" />
-        </label>
-        <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
-          Account Name
+        </FormField>
+        <FormField label="Account Name">
           <input className="input" value={fields.accountName} onChange={(e) => patch({ accountName: e.target.value })} />
-        </label>
-        <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
-          Meter Brand
+        </FormField>
+        <FormField label="Meter Brand">
           <input className="input" value={fields.meterBrand} onChange={(e) => patch({ meterBrand: e.target.value })} />
-        </label>
-        <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
-          Serial #
+        </FormField>
+        <FormField label="Serial #">
           <input className="input" value={fields.meterSerialNumber} onChange={(e) => patch({ meterSerialNumber: e.target.value })} />
-        </label>
-        <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
-          Size
+        </FormField>
+        <FormField label="Size">
           <input className="input" value={fields.meterSize} onChange={(e) => patch({ meterSize: e.target.value })} />
-        </label>
-        <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
-          Ref. Vol (m³)
+        </FormField>
+        <FormField label="Ref. Vol (m³)">
           <input className="input" type="number" step="0.001" value={fields.refVolumeM3} onChange={(e) => patch({ refVolumeM3: e.target.value })} />
-        </label>
+        </FormField>
       </div>
-      <div className="grid-2" style={{ gap: 8, alignItems: 'end' }}>
-        <label style={{ display: 'grid', gap: 2, fontSize: 11.5 }}>
-          Initial
+      <div className="grid-2" style={{ alignItems: 'end' }}>
+        <FormField label="Initial">
           <input className="input" type="number" step="0.0001" value={fields.initialReading} onChange={(e) => patch({ initialReading: e.target.value })} />
-        </label>
-        <label style={{ display: 'grid', gap: 2, fontSize: 11.5 }}>
-          Trial 1
+        </FormField>
+        <FormField label="Trial 1">
           <input className="input" type="number" step="0.0001" value={fields.reading1} onChange={(e) => patch({ reading1: e.target.value })} />
-        </label>
-        <label style={{ display: 'grid', gap: 2, fontSize: 11.5 }}>
-          Trial 2
+        </FormField>
+        <FormField label="Trial 2">
           <input className="input" type="number" step="0.0001" value={fields.reading2} onChange={(e) => patch({ reading2: e.target.value })} />
-        </label>
-        <label style={{ display: 'grid', gap: 2, fontSize: 11.5 }}>
-          Trial 3
+        </FormField>
+        <FormField label="Trial 3">
           <input className="input" type="number" step="0.0001" value={fields.reading3} onChange={(e) => patch({ reading3: e.target.value })} />
-        </label>
+        </FormField>
       </div>
       {meterCalc.avgErr !== null && (
-        <div
-          style={{
-            padding: '6px 10px',
-            borderRadius: 6,
-            background: meterCalc.verdict === 'Passed' ? 'var(--ok-bg)' : 'var(--danger-bg)',
-            color: meterCalc.verdict === 'Passed' ? 'var(--ok-fg)' : 'var(--danger-fg)',
-            fontSize: 12.5,
-            fontWeight: 700,
-            display: 'flex',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: 8,
-          }}
-        >
+        <div className={`verdict-banner ${meterCalc.verdict === 'Passed' ? 'is-ok' : 'is-danger'}`}>
           <span>Avg Error: {meterCalc.avgErr}% ({meterCalc.verdict})</span>
           <span>Recommendation: {meterCalc.recommendation}</span>
         </div>
       )}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 8 }}>
-        <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
-          Witnessed By
+      <div className="grid-auto-md">
+        <FormField label="Witnessed By">
           <input className="input" value={fields.witnessedBy} onChange={(e) => patch({ witnessedBy: e.target.value })} placeholder="Customer / rep name" />
-        </label>
-        <div style={{ display: 'grid', gap: 3, fontSize: 12 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span>Witness Signature</span>
+        </FormField>
+        <div className="stack-xs">
+          <div className="row-between">
+            <span className="field-label">Witness Signature</span>
             <button
               type="button"
-              style={{ background: 'transparent', border: 'none', color: 'var(--accent)', fontSize: 11.5, fontWeight: 600, cursor: 'pointer', minHeight: 34, padding: '4px 8px' }}
+              className="btn-link"
               onClick={() => {
                 const cv = sigCanvasRef.current;
                 if (cv) cv.getContext('2d')?.clearRect(0, 0, cv.width, cv.height);
@@ -127,14 +103,7 @@ export function MeterTestFields({
             ref={sigCanvasRef}
             width={260}
             height={76}
-            style={{
-              width: '100%',
-              height: 76,
-              background: '#ffffff',
-              border: '1px solid var(--border)',
-              borderRadius: 6,
-              touchAction: 'none',
-            }}
+            className="sig-canvas"
             onPointerDown={(e) => {
               const cv = sigCanvasRef.current;
               const ctx = cv?.getContext('2d');
@@ -165,7 +134,7 @@ export function MeterTestFields({
           />
         </div>
       </div>
-    </div>
+    </FieldSection>
   );
 }
 
@@ -176,47 +145,36 @@ export function MeterServiceFields({
 }: MeteringFieldSetProps & { activityType: string }) {
   const patch = (updates: Partial<ActivityDetailFieldsState>) =>
     setFields((prev) => ({ ...prev, ...updates }));
+  const isDisc = activityType === 'disconnection';
 
   return (
-    <div
-      className="card"
-      style={{
-        padding: 10,
-        display: 'grid',
-        gap: 8,
-        borderColor: activityType === 'disconnection' ? 'var(--danger-border, var(--danger))' : 'var(--ok-border)',
-      }}
+    <FieldSection
+      title={isDisc ? 'Meter Disconnection Details' : 'Meter Reconnection Details'}
+      tone={isDisc ? 'danger' : 'ok'}
     >
-      <strong
-        style={{
-          fontSize: 12.5,
-          color: activityType === 'disconnection' ? 'var(--danger)' : 'var(--ok-fg)',
-        }}
-      >
-        {activityType === 'disconnection' ? 'Meter Disconnection Details' : 'Meter Reconnection Details'}
-      </strong>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 8, alignItems: 'end' }}>
-        <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
-          Account # (12-char auto-parse)
+      <div className="form-grid-md">
+        <FormField label="Account # (12-char auto-parse)">
           <input
             className="input"
             value={fields.accountNumber}
             onChange={(e) => patch({ accountNumber: e.target.value })}
             placeholder="e.g. 001002003004"
           />
-        </label>
-        <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
-          Account Name
+        </FormField>
+        <FormField label="Account Name">
           <input
             className="input"
             value={fields.accountName}
             onChange={(e) => patch({ accountName: e.target.value })}
           />
-        </label>
-        <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
-          {activityType === 'disconnection'
-            ? 'Meter Reading Upon Disconnection (m³) *'
-            : 'Current Meter Reading Upon Reconnection (m³) *'}
+        </FormField>
+        <FormField
+          label={
+            isDisc
+              ? 'Meter Reading Upon Disconnection (m³) *'
+              : 'Current Meter Reading Upon Reconnection (m³) *'
+          }
+        >
           <input
             className="input"
             type="number"
@@ -227,9 +185,9 @@ export function MeterServiceFields({
             value={fields.currentMeterReading}
             onChange={(e) => patch({ currentMeterReading: e.target.value })}
           />
-        </label>
+        </FormField>
       </div>
-    </div>
+    </FieldSection>
   );
 }
 
@@ -238,50 +196,41 @@ export function MeterFieldActivityFields({ fields, setFields }: MeteringFieldSet
     setFields((prev) => ({ ...prev, ...updates }));
 
   return (
-    <div className="card" style={{ padding: 10, display: 'grid', gap: 8, borderColor: 'var(--ok-border)' }}>
-      <strong style={{ fontSize: 12.5, color: 'var(--ok-fg)' }}>Customer &amp; Meter Details</strong>
-      <div className="grid-2" style={{ gap: 8, alignItems: 'end' }}>
-        <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
-          Account # (12-char auto-parse)
+    <FieldSection title="Customer & Meter Details" tone="ok">
+      <div className="grid-2" style={{ alignItems: 'end' }}>
+        <FormField label="Account # (12-char auto-parse)">
           <input className="input" value={fields.accountNumber} onChange={(e) => patch({ accountNumber: e.target.value })} placeholder="e.g. 001002003004" />
-        </label>
-        <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
-          Account Name
+        </FormField>
+        <FormField label="Account Name">
           <input className="input" value={fields.accountName} onChange={(e) => patch({ accountName: e.target.value })} />
-        </label>
-        <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
-          Meter Running?
+        </FormField>
+        <FormField label="Meter Running?">
           <select className="input" value={fields.isMeterRunning} onChange={(e) => patch({ isMeterRunning: e.target.value as 'Yes' | 'No' })}>
             <option value="Yes">Yes</option>
             <option value="No">No</option>
           </select>
-        </label>
-        <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
-          Needs Declogging?
+        </FormField>
+        <FormField label="Needs Declogging?">
           <select className="input" value={fields.needsDeclogging} onChange={(e) => patch({ needsDeclogging: e.target.value as 'No' | 'Yes' })}>
             <option value="No">No</option>
             <option value="Yes">Yes</option>
           </select>
-        </label>
+        </FormField>
       </div>
-      <div className="grid-2" style={{ gap: 8, alignItems: 'end' }}>
-        <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
-          Old Brand / Serial
+      <div className="grid-2" style={{ alignItems: 'end' }}>
+        <FormField label="Old Brand / Serial">
           <input className="input" value={fields.oldMeterSerial} onChange={(e) => patch({ oldMeterSerial: e.target.value })} placeholder="Serial #" />
-        </label>
-        <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
-          Old Reading
+        </FormField>
+        <FormField label="Old Reading">
           <input className="input" type="number" step="0.01" value={fields.oldMeterReading} onChange={(e) => patch({ oldMeterReading: e.target.value })} />
-        </label>
-        <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
-          New Brand / Serial
+        </FormField>
+        <FormField label="New Brand / Serial">
           <input className="input" value={fields.newMeterSerial} onChange={(e) => patch({ newMeterSerial: e.target.value })} placeholder="Serial #" />
-        </label>
-        <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
-          New Initial Read
+        </FormField>
+        <FormField label="New Initial Read">
           <input className="input" type="number" step="0.01" value={fields.newMeterReading} onChange={(e) => patch({ newMeterReading: e.target.value })} />
-        </label>
+        </FormField>
       </div>
-    </div>
+    </FieldSection>
   );
 }

@@ -10,6 +10,7 @@ import {
 } from '@/lib/flushing-volume';
 import { DEFAULT_DISCHARGE_COEFF, calcLeakDurationMinutesFromTimes } from '@/lib/leak-volume-loss';
 import type { ActivityDetailFieldsState, BlowOffItem } from '@/lib/activity-logger-details';
+import { Badge, ChipButton, FieldSection, FormField } from '@/components/ui';
 
 interface FlushingFieldsProps {
   fields: ActivityDetailFieldsState;
@@ -81,90 +82,42 @@ export default function FlushingFields({ fields, setFields }: FlushingFieldsProp
     });
 
   return (
-    <div className="card" style={{ padding: 10, display: 'grid', gap: 10, borderColor: 'var(--info-border)' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-        <strong style={{ fontSize: 12.5, color: 'var(--accent)' }}>Line Flushing &amp; Blow-Off Readings</strong>
-        <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-          {summary.totalVolumeM3 !== null && (
-            <span
-              style={{
-                background: isOrificeMode ? 'var(--warn-bg)' : 'var(--ok-bg)',
-                color: isOrificeMode ? 'var(--warn-fg)' : 'var(--ok-fg)',
-                padding: '2px 8px',
-                borderRadius: 999,
-                fontSize: 11.5,
-                fontWeight: 700,
-              }}
+    <FieldSection
+      title="Line Flushing & Blow-Off Readings"
+      tone="info"
+      badge={
+        summary.totalVolumeM3 !== null ? (
+          <Badge size="sm" tone={isOrificeMode ? 'warn' : 'ok'}>
+            {isOrificeMode ? 'Est. Flushed' : 'Flushed'}: {summary.totalVolumeM3.toFixed(2)} m³
+          </Badge>
+        ) : undefined
+      }
+      action={
+        <button type="button" className="btn btn-add btn-sm" onClick={addBlowOffPoint}>
+          + Add Point
+        </button>
+      }
+    >
+      <div className="field-subpanel">
+        <span className="section-eyebrow">Mother Meter Availability</span>
+        <div className="row-wrap">
+          {FLUSHING_METER_STATUS_OPTIONS.map((opt) => (
+            <ChipButton
+              key={opt.id}
+              active={status === opt.id}
+              tone={opt.id === 'metered' ? 'ok' : 'warn'}
+              onClick={() => patch({ flushingMeterStatus: opt.id as FlushingMeterStatus })}
             >
-              {isOrificeMode ? 'Est. Flushed' : 'Flushed'}: {summary.totalVolumeM3.toFixed(2)} m³
-            </span>
-          )}
-          <button
-            type="button"
-            className="btn btn-add btn-sm"
-            onClick={addBlowOffPoint}
-          >
-            + Add Point
-          </button>
+              {opt.label}
+            </ChipButton>
+          ))}
         </div>
       </div>
 
-      {/* Mother Meter Status Selector */}
-      <div
-        style={{
-          padding: 8,
-          borderRadius: 8,
-          border: '1px solid var(--border-light)',
-          background: 'var(--surface-muted)',
-          display: 'grid',
-          gap: 6,
-        }}
-      >
-        <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase' }}>
-          Mother Meter Availability
-        </span>
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          {FLUSHING_METER_STATUS_OPTIONS.map((opt) => {
-            const active = status === opt.id;
-            return (
-              <button
-                key={opt.id}
-                type="button"
-                className="btn btn-sm"
-                onClick={() => patch({ flushingMeterStatus: opt.id as FlushingMeterStatus })}
-                style={{
-                  fontSize: 11.5,
-                  fontWeight: 700,
-                  background: active
-                    ? opt.id === 'metered'
-                      ? 'var(--ok-bg)'
-                      : 'var(--warn-bg)'
-                    : 'var(--surface)',
-                  color: active
-                    ? opt.id === 'metered'
-                      ? 'var(--ok-fg)'
-                      : 'var(--warn-fg)'
-                    : 'var(--text)',
-                  borderColor: active
-                    ? opt.id === 'metered'
-                      ? 'var(--ok-border)'
-                      : 'var(--warn-border)'
-                    : 'var(--border)',
-                }}
-              >
-                {opt.label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Metered Inputs */}
       {!isOrificeMode ? (
-        <div style={{ display: 'grid', gap: 6 }}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 8, alignItems: 'end' }}>
-            <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
-              Main Meter Initial (m³)
+        <div className="stack-xs">
+          <div className="form-grid-sm">
+            <FormField label="Main Meter Initial (m³)">
               <input
                 className="input"
                 type="number"
@@ -172,9 +125,8 @@ export default function FlushingFields({ fields, setFields }: FlushingFieldsProp
                 value={fields.flushingInitialRead}
                 onChange={(e) => patch({ flushingInitialRead: e.target.value })}
               />
-            </label>
-            <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
-              Main Meter Final (m³)
+            </FormField>
+            <FormField label="Main Meter Final (m³)">
               <input
                 className="input"
                 type="number"
@@ -182,31 +134,20 @@ export default function FlushingFields({ fields, setFields }: FlushingFieldsProp
                 value={fields.flushingFinalRead}
                 onChange={(e) => patch({ flushingFinalRead: e.target.value })}
               />
-            </label>
+            </FormField>
           </div>
           {motherInvalidOrder && (
-            <div style={{ fontSize: 11.5, color: 'var(--danger)' }}>
-              Final reading must be greater than or equal to Initial reading.
-            </div>
+            <div className="field-error">Final reading must be greater than or equal to Initial reading.</div>
           )}
         </div>
       ) : (
-        <div
-          style={{
-            padding: '6px 9px',
-            borderRadius: 6,
-            background: 'var(--warn-bg)',
-            color: 'var(--warn-fg)',
-            fontSize: 11.5,
-          }}
-        >
+        <div className="alert alert-warn text-xs">
           {status === 'unreadable'
             ? 'Mother meter marked unreadable/defective — computing theoretical orifice volume per blow-off point (Q = μA√(2ΔP/ρ), V = Q·t).'
             : 'Area has no existing mother meter — computing theoretical orifice volume per blow-off point (Q = μA√(2ΔP/ρ), V = Q·t).'}
         </div>
       )}
 
-      {/* Per Blow-Off Point Rows */}
       {fields.blowOffs.map((bo, idx) => {
         const pt = summary.blowOffPoints[idx];
         const muVal = bo.dischargeCoeff?.trim() || String(DEFAULT_DISCHARGE_COEFF);
@@ -214,22 +155,10 @@ export default function FlushingFields({ fields, setFields }: FlushingFieldsProp
 
         if (!isOrificeMode) {
           return (
-            <div
-              key={idx}
-              style={{
-                padding: 8,
-                borderRadius: 8,
-                border: '1px solid var(--border-light)',
-                background: 'var(--surface-muted)',
-                display: 'grid',
-                gap: 6,
-              }}
-            >
+            <div key={idx} className="field-subpanel">
               {fields.blowOffs.length > 1 && (
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-                  <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-secondary)' }}>
-                    Blow-Off #{idx + 1}
-                  </span>
+                <div className="row-between">
+                  <span className="section-eyebrow">Blow-Off #{idx + 1}</span>
                   <button
                     type="button"
                     className="btn btn-sm btn-danger-soft"
@@ -245,7 +174,7 @@ export default function FlushingFields({ fields, setFields }: FlushingFieldsProp
                   </button>
                 </div>
               )}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 6, alignItems: 'end' }}>
+              <div className="form-grid-xs">
                 <input
                   className="input"
                   placeholder="Point name"
@@ -274,36 +203,24 @@ export default function FlushingFields({ fields, setFields }: FlushingFieldsProp
         }
 
         return (
-          <div
-            key={idx}
-            style={{
-              padding: 9,
-              borderRadius: 8,
-              border: '1px solid var(--border-light)',
-              background: 'var(--surface-muted)',
-              display: 'grid',
-              gap: 7,
-            }}
-          >
-            <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+          <div key={idx} className="field-subpanel">
+            <div className="row-sm">
               <input
-                className="input"
+                className="input flex-1"
                 placeholder={`Blow-off ${idx + 1} location/name`}
                 value={bo.name}
                 onChange={(e) => patchBlowOff(idx, { name: e.target.value })}
-                style={{ flex: 1 }}
               />
               {pt?.orifice && (
-                <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--info-fg)', whiteSpace: 'nowrap' }}>
+                <Badge size="sm" tone="info">
                   {pt.orifice.totalVolumeM3.toFixed(2)} m³
-                </span>
+                </Badge>
               )}
               {fields.blowOffs.length > 1 && (
                 <button
                   type="button"
-                  className="btn btn-sm"
+                  className="btn btn-sm btn-danger-soft"
                   aria-label={`Remove blow-off point ${idx + 1}`}
-                  style={{ padding: '0 8px', color: 'var(--danger)' }}
                   onClick={() =>
                     setFields((prev) => ({
                       ...prev,
@@ -316,9 +233,8 @@ export default function FlushingFields({ fields, setFields }: FlushingFieldsProp
               )}
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 8, alignItems: 'end' }}>
-              <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
-                Blow-Off Diameter d (mm)
+            <div className="form-grid-xs">
+              <FormField label="Blow-Off Diameter d (mm)">
                 <input
                   className="input"
                   type="number"
@@ -328,9 +244,8 @@ export default function FlushingFields({ fields, setFields }: FlushingFieldsProp
                   value={bo.diameterMm ?? ''}
                   onChange={(e) => patchBlowOff(idx, { diameterMm: e.target.value })}
                 />
-              </label>
-              <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
-                Residual Pressure (PSI)
+              </FormField>
+              <FormField label="Residual Pressure (PSI)">
                 <input
                   className="input"
                   type="number"
@@ -340,9 +255,8 @@ export default function FlushingFields({ fields, setFields }: FlushingFieldsProp
                   value={bo.pressurePsi ?? ''}
                   onChange={(e) => patchBlowOff(idx, { pressurePsi: e.target.value })}
                 />
-              </label>
-              <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
-                Discharge Coeff. (μ)
+              </FormField>
+              <FormField label="Discharge Coeff. (μ)">
                 <select
                   className="input"
                   value={showCustomMu ? '__custom' : muVal}
@@ -362,34 +276,29 @@ export default function FlushingFields({ fields, setFields }: FlushingFieldsProp
                   ))}
                   <option value="__custom">Custom μ…</option>
                 </select>
-              </label>
+              </FormField>
             </div>
 
-            <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center' }}>
-              <span style={{ fontSize: 11, color: 'var(--text-secondary)' }}>Quick bore:</span>
+            <div className="row-wrap">
+              <span className="text-secondary-xs">Quick bore:</span>
               {FLUSHING_BORE_PRESETS_MM.map((preset) => (
-                <button
+                <ChipButton
                   key={preset.mm}
-                  type="button"
-                  className="btn btn-xs"
+                  size="xs"
+                  active={bo.diameterMm === preset.mm}
+                  tone="info"
                   onClick={() => patchBlowOff(idx, { diameterMm: preset.mm })}
-                  style={{
-                    fontSize: 11,
-                    fontWeight: bo.diameterMm === preset.mm ? 700 : 500,
-                    background: bo.diameterMm === preset.mm ? 'var(--info-bg)' : 'var(--surface)',
-                    color: bo.diameterMm === preset.mm ? 'var(--info-fg)' : 'var(--text-secondary)',
-                  }}
                 >
                   {preset.mm}mm ({preset.label})
-                </button>
+                </ChipButton>
               ))}
             </div>
 
             {showCustomMu && (
-              <label style={{ display: 'grid', gap: 3, fontSize: 12, maxWidth: 180 }}>
-                Custom μ (0.01 – 1.00)
+              <FormField label="Custom μ (0.01 – 1.00)" className="w-full">
                 <input
                   className="input"
+                  style={{ maxWidth: 180 }}
                   type="number"
                   min="0.01"
                   max="1"
@@ -397,30 +306,27 @@ export default function FlushingFields({ fields, setFields }: FlushingFieldsProp
                   value={bo.dischargeCoeff ?? ''}
                   onChange={(e) => patchBlowOff(idx, { dischargeCoeff: e.target.value })}
                 />
-              </label>
+              </FormField>
             )}
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 8, alignItems: 'end' }}>
-              <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
-                Start Time
+            <div className="form-grid-xs">
+              <FormField label="Start Time">
                 <input
                   className="input"
                   type="time"
                   value={bo.startTime ?? ''}
                   onChange={(e) => updatePointTimes(idx, e.target.value, bo.endTime ?? '')}
                 />
-              </label>
-              <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
-                End Time
+              </FormField>
+              <FormField label="End Time">
                 <input
                   className="input"
                   type="time"
                   value={bo.endTime ?? ''}
                   onChange={(e) => updatePointTimes(idx, bo.startTime ?? '', e.target.value)}
                 />
-              </label>
-              <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
-                Duration (min)
+              </FormField>
+              <FormField label="Duration (min)">
                 <input
                   className="input"
                   type="number"
@@ -430,11 +336,11 @@ export default function FlushingFields({ fields, setFields }: FlushingFieldsProp
                   value={bo.durationMinutes ?? ''}
                   onChange={(e) => patchBlowOff(idx, { durationMinutes: e.target.value })}
                 />
-              </label>
+              </FormField>
             </div>
 
             {pt?.orifice && (
-              <div style={{ fontSize: 11, color: 'var(--info-fg)' }}>
+              <div className="text-xs font-bold" style={{ color: 'var(--info-fg)' }}>
                 Q = {pt.orifice.flowM3PerSec.toFixed(4)} m³/s ({pt.orifice.flowLps.toFixed(2)} L/s) · A ={' '}
                 {pt.orifice.areaM2.toFixed(4)} m² · ΔP = {pt.orifice.deltaPa.toFixed(2)} Pa · t ={' '}
                 {pt.orifice.durationMinutes} min ({pt.orifice.durationHours.toFixed(2)} hrs)
@@ -444,30 +350,19 @@ export default function FlushingFields({ fields, setFields }: FlushingFieldsProp
         );
       })}
 
-      {/* Aggregate Theoretical Volume Summary */}
       {isOrificeMode && summary.totalVolumeM3 !== null && (
-        <div
-          style={{
-            padding: '8px 10px',
-            borderRadius: 6,
-            background: 'var(--info-bg)',
-            color: 'var(--info-fg)',
-            fontSize: 12,
-            display: 'grid',
-            gap: 2,
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+        <div className="alert alert-info stack-xs text-sm">
+          <div className="row-between-wrap">
             <strong>Total Theoretical Flushing Volume: {summary.totalVolumeM3.toFixed(2)} m³</strong>
             <span>{summary.computedPointCount} of {summary.blowOffPoints.length} point(s) computed</span>
           </div>
           {summary.hasHighPressureDropWarning && (
-            <div style={{ fontSize: 11, color: 'var(--warn-fg)' }}>
+            <div className="text-xs" style={{ color: 'var(--warn-fg)' }}>
               Note: Verify residual operating pressure right at the open blow-off — static system pressure on ≥40 mm outlets overestimates discharge when main pressure drops during flushing.
             </div>
           )}
         </div>
       )}
-    </div>
+    </FieldSection>
   );
 }

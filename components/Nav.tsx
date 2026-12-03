@@ -18,6 +18,7 @@ import {
   type NavIconName,
 } from '@/lib/navigation';
 import { OPEN_INSTALL_EVENT } from '@/lib/pwa-install';
+import { FormField, Modal } from '@/components/ui';
 
 function Icon({ name }: { name: NavIconName }) {
   const common = {
@@ -279,24 +280,27 @@ export default function Nav(p: {
     await executeSignOut();
   }
 
+  const hasPendingMenuAlerts =
+    ((p.canApprove || p.role === 'manager') && (p.pendingRequestsCount ?? 0) > 0) ||
+    (p.isAdmin && (p.pendingUsersCount ?? 0) > 0);
+  const menuAlertTotal =
+    (p.isAdmin && (p.pendingUsersCount ?? 0) > 0 ? (p.pendingUsersCount ?? 0) : 0) + (p.pendingRequestsCount ?? 0);
+
   return (
     <>
       <header className="app-topbar no-print">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: '1 1 auto', overflow: 'hidden' }}>
+        <div className="topbar-brand">
           <Image
             src="/bpwi-logo.svg"
             alt="BP Waterworks, Inc."
             width={42}
             height={32}
             unoptimized
-            style={{
-              objectFit: 'contain',
-              flexShrink: 0,
-            }}
+            className="topbar-logo"
           />
-          <div style={{ minWidth: 0, flex: '1 1 auto', overflow: 'hidden' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-              <span style={{ fontSize: 14, fontWeight: 800, letterSpacing: '-0.02em', lineHeight: 1.2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{appTitle}</span>
+          <div className="topbar-brand-text">
+            <div className="topbar-title-row">
+              <span className="topbar-title">{appTitle}</span>
               {p.isAdmin && p.orgId && (
                 <button
                   type="button"
@@ -307,7 +311,6 @@ export default function Nav(p: {
                   }}
                   aria-label="Edit app title and company name"
                   title="Edit title"
-                  style={{ padding: '3px 5px' }}
                 >
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d="M12 20h9" />
@@ -316,7 +319,7 @@ export default function Nav(p: {
                 </button>
               )}
             </div>
-            <div style={{ fontSize: 11, color: 'var(--text-secondary)', lineHeight: 1.2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{orgName}</div>
+            <div className="topbar-subtitle">{orgName}</div>
           </div>
         </div>
 
@@ -335,15 +338,7 @@ export default function Nav(p: {
                 <span>{l.label}</span>
                 {showReportsBadge && (
                   <span
-                    style={{
-                      background: on ? 'var(--surface)' : 'var(--status-pending)',
-                      color: on ? 'var(--text)' : 'var(--badge-fg)',
-                      borderRadius: 999,
-                      padding: '1px 6px',
-                      fontSize: 10,
-                      fontWeight: 800,
-                      lineHeight: 1.3,
-                    }}
+                    className={`topbar-pill-badge${on ? ' is-inverted' : ''}`}
                     title={`${p.pendingReportsCount} submitted accomplishment report(s) pending review`}
                   >
                     {p.pendingReportsCount}
@@ -354,12 +349,11 @@ export default function Nav(p: {
           })}
         </nav>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+        <div className="topbar-actions">
           {workspaceMode === 'ops' && (
             <Link
               href="/inventory"
-              className={`btn btn-sm desktop-only${path.startsWith('/inventory') ? ' btn-primary' : ''}`}
-              style={{ textDecoration: 'none', whiteSpace: 'nowrap' }}
+              className={`btn btn-sm desktop-only topbar-link${path.startsWith('/inventory') ? ' btn-primary' : ''}`}
             >
               Inventory
             </Link>
@@ -367,39 +361,18 @@ export default function Nav(p: {
           {(p.canApprove || p.role === 'manager') && (
             <Link
               href="/requests"
-              className={`btn btn-sm desktop-only${path.startsWith('/requests') ? ' btn-primary' : ''}`}
-              style={{ textDecoration: 'none', whiteSpace: 'nowrap' }}
+              className={`btn btn-sm desktop-only topbar-link${path.startsWith('/requests') ? ' btn-primary' : ''}`}
             >
               <span>Requests</span>
               {(p.pendingRequestsCount ?? 0) > 0 && (
-                <span
-                  style={{
-                    background: 'var(--status-pending)',
-                    color: 'var(--badge-fg)',
-                    borderRadius: 999,
-                    padding: '1px 5px',
-                    fontSize: 10,
-                    fontWeight: 800,
-                    lineHeight: 1.2,
-                  }}
-                >
-                  {p.pendingRequestsCount}
-                </span>
+                <span className="topbar-pill-badge">{p.pendingRequestsCount}</span>
               )}
             </Link>
           )}
           <span
-            className="desktop-only"
-            style={{
-              fontSize: 11,
-              fontWeight: 700,
-              padding: '2px 8px',
-              borderRadius: 999,
-              background: workspaceMode === 'field' ? 'var(--ok-bg)' : p.canEdit ? 'var(--info-bg)' : 'var(--surface-muted)',
-              color: workspaceMode === 'field' ? 'var(--ok-fg)' : p.canEdit ? 'var(--info-fg)' : 'var(--text-secondary)',
-              textTransform: 'uppercase',
-              whiteSpace: 'nowrap',
-            }}
+            className={`desktop-only topbar-role-pill${
+              workspaceMode === 'field' ? ' is-field' : p.canEdit ? ' is-editor' : ''
+            }`}
           >
             {workspaceMode === 'field' ? 'Field' : roleLabel}
           </span>
@@ -421,19 +394,13 @@ export default function Nav(p: {
           >
             <Icon name="menu" />
             <span>Menu</span>
-            {(((p.canApprove || p.role === 'manager') && (p.pendingRequestsCount ?? 0) > 0) || (p.isAdmin && (p.pendingUsersCount ?? 0) > 0)) && (
+            {hasPendingMenuAlerts && (
               <span
-                style={{
-                  background: (p.isAdmin && (p.pendingUsersCount ?? 0) > 0) ? 'var(--status-alert)' : 'var(--status-pending)',
-                  color: 'var(--badge-fg)',
-                  borderRadius: 999,
-                  padding: '1px 6px',
-                  fontSize: 10.5,
-                  fontWeight: 800,
-                  lineHeight: 1.3,
-                }}
+                className={`topbar-pill-badge${
+                  p.isAdmin && (p.pendingUsersCount ?? 0) > 0 ? ' is-alert' : ''
+                }`}
               >
-                {(p.isAdmin && (p.pendingUsersCount ?? 0) > 0 ? (p.pendingUsersCount ?? 0) : 0) + (p.pendingRequestsCount ?? 0)}
+                {menuAlertTotal}
               </span>
             )}
           </button>
@@ -446,27 +413,10 @@ export default function Nav(p: {
           const on = isPrimaryNavActive(l, path);
           const showReportsBadge = l.badgeKey === 'pendingReports' && (p.pendingReportsCount ?? 0) > 0;
           return (
-            <Link key={l.id} href={l.href} aria-current={on ? 'page' : undefined} style={{ position: 'relative' }}>
+            <Link key={l.id} href={l.href} className="bottom-nav-link" aria-current={on ? 'page' : undefined}>
               <Icon name={l.icon} />
               <span>{l.label}</span>
-              {showReportsBadge && (
-                <span
-                  style={{
-                    position: 'absolute',
-                    top: 4,
-                    right: '14%',
-                    background: 'var(--status-pending)',
-                    color: 'var(--badge-fg)',
-                    borderRadius: 999,
-                    padding: '0 5px',
-                    fontSize: 9.5,
-                    fontWeight: 800,
-                    lineHeight: 1.4,
-                  }}
-                >
-                  {p.pendingReportsCount}
-                </span>
-              )}
+              {showReportsBadge && <span className="bottom-nav-badge">{p.pendingReportsCount}</span>}
             </Link>
           );
         })}
@@ -490,12 +440,12 @@ export default function Nav(p: {
           >
             <div className="drawer-header">
               <div style={{ minWidth: 0 }}>
-                <div style={{ fontWeight: 700, fontSize: 15 }}>{p.userName || 'BPWI User'}</div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginTop: 3 }}>
+                <div className="font-bold" style={{ fontSize: 15 }}>{p.userName || 'BPWI User'}</div>
+                <div className="row-wrap" style={{ gap: 6, marginTop: 3 }}>
                   <span className={`workspace-pill${workspaceMode === 'field' ? ' is-field' : ''}`}>
                     {workspaceLabel}
                   </span>
-                  <span style={{ fontSize: 11.5, color: 'var(--text-secondary)', textTransform: 'uppercase', fontWeight: 700 }}>
+                  <span className="text-secondary-xs font-bold" style={{ textTransform: 'uppercase' }}>
                     {roleLabel}
                   </span>
                 </div>
@@ -546,20 +496,19 @@ export default function Nav(p: {
             <div className="drawer-section-label" style={{ marginTop: 6 }}>
               Appearance
             </div>
-            <div style={{ display: 'grid', gap: 8 }}>
-              <button className="btn" style={{ justifyContent: 'space-between' }} onClick={toggleDark}>
+            <div className="stack-sm">
+              <button className="btn row-between" onClick={toggleDark}>
                 <span>Dark Mode</span>
                 <b>{dark ? 'ON' : 'OFF'}</b>
               </button>
-              <button className="btn" style={{ justifyContent: 'space-between' }} onClick={toggleContrast}>
+              <button className="btn row-between" onClick={toggleContrast}>
                 <span>High Contrast</span>
                 <b>{highContrast ? 'ON' : 'OFF'}</b>
               </button>
               {!isStandalone && (
                 <button
                   type="button"
-                  className="btn"
-                  style={{ justifyContent: 'space-between' }}
+                  className="btn row-between"
                   onClick={() => {
                     setDrawerOpen(false);
                     window.dispatchEvent(new Event(OPEN_INSTALL_EVENT));
@@ -573,9 +522,9 @@ export default function Nav(p: {
 
             <div style={{ marginTop: 'auto', borderTop: '1px solid var(--border-light)', paddingTop: 12 }}>
               <button
-                className="btn"
+                className="btn w-full"
                 disabled={signingOut}
-                style={{ width: '100%', color: 'var(--danger)' }}
+                style={{ color: 'var(--danger)' }}
                 onClick={() => void handleSignOutClick()}
               >
                 {signingOut ? 'Signing out…' : 'Sign out'}
@@ -585,79 +534,66 @@ export default function Nav(p: {
         </div>
       )}
 
-      {editingTitle && (
-        <div className="modal-overlay no-print" role="dialog" aria-modal="true" aria-labelledby="brand-dialog-title" onClick={() => !savingTitle && setEditingTitle(false)}>
-          <form className="modal-sheet" onClick={(e) => e.stopPropagation()} onSubmit={saveBranding} style={{ maxWidth: 420, display: 'grid', gap: 12 }}>
-            <h2 id="brand-dialog-title" style={{ margin: 0, fontSize: 17 }}>
-              Edit App Title &amp; Organization
-            </h2>
-            <label style={{ display: 'grid', gap: 4, fontSize: 13, fontWeight: 600 }}>
-              App Title
-              <input className="input" value={appTitle} onChange={(e) => setAppTitle(e.target.value)} required disabled={savingTitle} />
-            </label>
-            <label style={{ display: 'grid', gap: 4, fontSize: 13, fontWeight: 600 }}>
-              Organization Name
-              <input className="input" value={orgName} onChange={(e) => setOrgName(e.target.value)} required disabled={savingTitle} />
-            </label>
-            {titleErr && (
-              <p role="alert" style={{ margin: 0, fontSize: 12.5, color: 'var(--danger)' }}>
-                {titleErr}
-              </p>
-            )}
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-              <button type="button" className="btn" onClick={() => setEditingTitle(false)} disabled={savingTitle}>
-                Cancel
-              </button>
-              <button type="submit" className="btn btn-primary" disabled={savingTitle}>
-                {savingTitle ? 'Saving…' : 'Save'}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+      <Modal
+        open={editingTitle}
+        onClose={() => !savingTitle && setEditingTitle(false)}
+        asForm
+        onSubmit={saveBranding}
+        size="sm"
+        busy={savingTitle}
+        titleId="brand-dialog-title"
+        title="Edit App Title & Organization"
+        footer={
+          <>
+            <button type="button" className="btn" onClick={() => setEditingTitle(false)} disabled={savingTitle}>
+              Cancel
+            </button>
+            <button type="submit" className="btn btn-primary" disabled={savingTitle}>
+              {savingTitle ? 'Saving…' : 'Save'}
+            </button>
+          </>
+        }
+      >
+        <FormField label="App Title">
+          <input className="input" value={appTitle} onChange={(e) => setAppTitle(e.target.value)} required disabled={savingTitle} />
+        </FormField>
+        <FormField label="Organization Name">
+          <input className="input" value={orgName} onChange={(e) => setOrgName(e.target.value)} required disabled={savingTitle} />
+        </FormField>
+        {titleErr && (
+          <p role="alert" className="field-error" style={{ margin: 0 }}>
+            {titleErr}
+          </p>
+        )}
+      </Modal>
 
-      {signOutConfirmSummary !== null && (
-        <div
-          className="modal-overlay no-print"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="signout-offline-title"
-          onClick={() => !signingOut && setSignOutConfirmSummary(null)}
-        >
-          <div className="modal-sheet" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 420, display: 'grid', gap: 12 }}>
-            <h2 id="signout-offline-title" style={{ margin: 0, fontSize: 17 }}>
-              Unsaved offline work on this device
-            </h2>
-            <p style={{ margin: 0, fontSize: 13.5, color: 'var(--text-secondary)', lineHeight: 1.45 }}>
-              {describeSignOutOfflineWarning(signOutConfirmSummary)}
-            </p>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                className="btn"
-                disabled={signingOut}
-                onClick={() => setSignOutConfirmSummary(null)}
-              >
-                Stay signed in
-              </button>
-              <button
-                type="button"
-                className="btn"
-                disabled={signingOut}
-                style={{
-                  background: 'var(--danger-bg)',
-                  color: 'var(--danger-fg)',
-                  borderColor: 'var(--danger-border)',
-                  fontWeight: 700,
-                }}
-                onClick={() => void executeSignOut()}
-              >
-                {signingOut ? 'Signing out…' : 'Discard offline work & Sign out'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <Modal
+        open={signOutConfirmSummary !== null}
+        onClose={() => !signingOut && setSignOutConfirmSummary(null)}
+        size="sm"
+        busy={signingOut}
+        titleId="signout-offline-title"
+        title="Unsaved offline work on this device"
+        footer={
+          <>
+            <button type="button" className="btn" disabled={signingOut} onClick={() => setSignOutConfirmSummary(null)}>
+              Stay signed in
+            </button>
+            <button
+              type="button"
+              className="btn btn-danger-soft"
+              disabled={signingOut}
+              onClick={() => void executeSignOut()}
+            >
+              {signingOut ? 'Signing out…' : 'Discard offline work & Sign out'}
+            </button>
+          </>
+        }
+      >
+        <p className="text-secondary-sm" style={{ margin: 0, lineHeight: 1.45 }}>
+          {signOutConfirmSummary !== null ? describeSignOutOfflineWarning(signOutConfirmSummary) : ''}
+        </p>
+      </Modal>
     </>
   );
 }

@@ -1,6 +1,7 @@
 'use client';
 
 import type { ActivityDetailFieldsState } from '@/lib/activity-logger-details';
+import { FieldSection, FormField } from '@/components/ui';
 
 interface PlantFieldSetProps {
   fields: ActivityDetailFieldsState;
@@ -12,27 +13,22 @@ export function PumpMonitoringFields({ fields, setFields }: PlantFieldSetProps) 
     setFields((prev) => ({ ...prev, ...updates }));
 
   return (
-    <div className="card" style={{ padding: 10, display: 'grid', gap: 8, borderColor: 'var(--info-border)' }}>
-      <strong style={{ fontSize: 12.5, color: 'var(--accent)' }}>Pump House Readings</strong>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 8, alignItems: 'end' }}>
-        <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
-          Pressure (PSI)
+    <FieldSection title="Pump House Readings" tone="info">
+      <div className="form-grid-xs">
+        <FormField label="Pressure (PSI)">
           <input className="input" type="number" step="0.1" value={fields.pressurePsi} onChange={(e) => patch({ pressurePsi: e.target.value })} />
-        </label>
-        <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
-          Flow (LPS)
+        </FormField>
+        <FormField label="Flow (LPS)">
           <input className="input" type="number" step="0.1" value={fields.flowLps} onChange={(e) => patch({ flowLps: e.target.value })} />
-        </label>
-        <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
-          Totalizer (m³)
+        </FormField>
+        <FormField label="Totalizer (m³)">
           <input className="input" type="number" step="0.01" value={fields.totalizerReading} onChange={(e) => patch({ totalizerReading: e.target.value })} />
-        </label>
-        <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
-          Chlorine Res. (mg/L)
+        </FormField>
+        <FormField label="Chlorine Res. (mg/L)">
           <input className="input" type="number" step="0.01" value={fields.chlorineResidual} onChange={(e) => patch({ chlorineResidual: e.target.value })} />
-        </label>
+        </FormField>
       </div>
-    </div>
+    </FieldSection>
   );
 }
 
@@ -41,23 +37,19 @@ export function WaterSamplingFields({ fields, setFields }: PlantFieldSetProps) {
     setFields((prev) => ({ ...prev, ...updates }));
 
   return (
-    <div className="card" style={{ padding: 10, display: 'grid', gap: 8, borderColor: 'var(--teal)' }}>
-      <strong style={{ fontSize: 12.5, color: 'var(--teal)' }}>Water Quality / Chlorination Readings</strong>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 8 }}>
-        <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
-          Free Cl₂ (mg/L)
+    <FieldSection title="Water Quality / Chlorination Readings" tone="teal">
+      <div className="form-grid-xs">
+        <FormField label="Free Cl₂ (mg/L)">
           <input className="input" type="number" step="0.01" value={fields.chlorineResidual} onChange={(e) => patch({ chlorineResidual: e.target.value })} />
-        </label>
-        <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
-          Turbidity (NTU)
+        </FormField>
+        <FormField label="Turbidity (NTU)">
           <input className="input" type="number" step="0.01" value={fields.turbidityNtu} onChange={(e) => patch({ turbidityNtu: e.target.value })} />
-        </label>
-        <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
-          pH Level
+        </FormField>
+        <FormField label="pH Level">
           <input className="input" type="number" step="0.1" value={fields.phLevel} onChange={(e) => patch({ phLevel: e.target.value })} />
-        </label>
+        </FormField>
       </div>
-    </div>
+    </FieldSection>
   );
 }
 
@@ -66,22 +58,19 @@ export function ThermalScanningFields({ fields, setFields }: PlantFieldSetProps)
     setFields((prev) => ({ ...prev, ...updates }));
 
   return (
-    <div className="card" style={{ padding: 10, display: 'grid', gap: 8, borderColor: 'var(--warn-border)' }}>
-      <strong style={{ fontSize: 12.5, color: 'var(--warn-fg)' }}>Thermal Scanning Readings</strong>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 8 }}>
-        <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
-          Max Temp (°C)
+    <FieldSection title="Thermal Scanning Readings" tone="warn">
+      <div className="form-grid-sm">
+        <FormField label="Max Temp (°C)">
           <input className="input" type="number" step="0.1" value={fields.maxTempC} onChange={(e) => patch({ maxTempC: e.target.value })} />
-        </label>
-        <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
-          Hotspot Detected?
+        </FormField>
+        <FormField label="Hotspot Detected?">
           <select className="input" value={fields.hotspotFound} onChange={(e) => patch({ hotspotFound: e.target.value as 'No' | 'Yes' })}>
             <option value="No">No (Normal)</option>
             <option value="Yes">Yes (Needs Attention)</option>
           </select>
-        </label>
+        </FormField>
       </div>
-    </div>
+    </FieldSection>
   );
 }
 
@@ -90,18 +79,15 @@ export function WaterLevelFields({ fields, setFields }: PlantFieldSetProps) {
     setFields((prev) => ({ ...prev, ...updates }));
 
   return (
-    <div className="card" style={{ padding: 10, display: 'grid', gap: 8, borderColor: 'var(--warn-border)' }}>
-      <strong style={{ fontSize: 12.5, color: 'var(--warn-fg)' }}>Well Water Level (SWL &amp; PWL)</strong>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8, alignItems: 'end' }}>
-        <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
-          Static Water Level — SWL (m)
+    <FieldSection title="Well Water Level (SWL & PWL)" tone="warn">
+      <div className="form-grid-sm">
+        <FormField label="Static Water Level — SWL (m)">
           <input className="input" type="number" step="0.01" value={fields.swlMeters} onChange={(e) => patch({ swlMeters: e.target.value })} />
-        </label>
-        <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
-          Pumping Water Level — PWL (m)
+        </FormField>
+        <FormField label="Pumping Water Level — PWL (m)">
           <input className="input" type="number" step="0.01" value={fields.pwlMeters} onChange={(e) => patch({ pwlMeters: e.target.value })} />
-        </label>
+        </FormField>
       </div>
-    </div>
+    </FieldSection>
   );
 }
