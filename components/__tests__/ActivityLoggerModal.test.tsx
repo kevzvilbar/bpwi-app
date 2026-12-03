@@ -1043,4 +1043,57 @@ describe('ActivityLoggerModal', () => {
     });
     expect((screen.getByLabelText(/Well \/ Pump \/ Site \*/i) as HTMLInputElement).value).toBe('');
   });
+
+  it('auto-locks Pavia Plant and validates/submits PAC & Polymer dosing quantities in sacks and kg', async () => {
+    const user = userEvent.setup();
+    const onSaved = vi.fn();
+    activityInsertSingleMock.mockResolvedValue({
+      data: makeSavedRow({ activity_type: 'chemical_dosing', site_or_well: 'Pavia Plant' }),
+      error: null,
+    });
+
+    render(
+      <ActivityLoggerModal
+        {...loggerProps}
+        pmLocations={[...SAVED_PM_LOCATIONS, { id: 'loc-pavia', name: 'Pavia Plant', sort_order: 2 }]}
+        onClose={vi.fn()}
+        onSaved={onSaved}
+      />,
+    );
+
+    await user.selectOptions(screen.getByLabelText(/Activity Type \*/i), 'chemical_dosing');
+
+    const siteInput = screen.getByLabelText(/Site \/ Well \/ Location \*/i) as HTMLInputElement;
+    expect(siteInput).toHaveAttribute('readonly');
+    expect(siteInput.value).toBe('Pavia Plant');
+
+    await user.click(screen.getByRole('button', { name: 'Test attach GPS' }));
+    await user.click(screen.getByRole('button', { name: 'Submit Activity Log' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/positive quantity/i);
+
+    await user.type(screen.getByLabelText('PAC amount'), '2');
+    expect(screen.getByText('Total deducted: 50 kg (2 sacks)')).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText('Polymer (Cationic) unit'), 'kg');
+    await user.type(screen.getByLabelText('Polymer (Cationic) amount'), '10');
+    expect(screen.getByText('Total deducted: 10 kg (0.4 sacks)')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Submit Activity Log' }));
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+    expect(activityInsertPayloads[0]).toMatchObject({
+      activity_type: 'chemical_dosing',
+      site_or_well: 'Pavia Plant',
+      details: expect.objectContaining({
+        pacAmount: 2,
+        pacUnit: 'sacks',
+        pacKg: 50,
+        pacSacks: 2,
+        polymerAmount: 10,
+        polymerUnit: 'kg',
+        polymerKg: 10,
+        polymerSacks: 0.4,
+      }),
+    });
+  });
 });

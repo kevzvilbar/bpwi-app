@@ -291,10 +291,11 @@ describe('Supabase SQL migrations integrity', () => {
 
     const rootReadme = fs.readFileSync(path.resolve(process.cwd(), 'README.md'), 'utf8');
     const migrationsReadme = fs.readFileSync(path.join(MIGRATIONS_DIR, 'README.md'), 'utf8');
-    assert.match(rootReadme, /044_route_bases\.sql/);
+    assert.match(rootReadme, /045_pac_polymer_consumables\.sql/);
     assert.match(migrationsReadme, /\b042\b/);
     assert.match(migrationsReadme, /\b043\b/);
     assert.match(migrationsReadme, /\b044\b/);
+    assert.match(migrationsReadme, /\b045\b/);
   });
 
   it('closes flagged-reset delete bypass and requires chlorine chemicalType/unit match in 041_harden_reviewed_deletes_and_chlorine_units.sql', () => {
@@ -354,6 +355,21 @@ describe('Supabase SQL migrations integrity', () => {
       'route_bases write',
     ]) {
       assert.ok(sql44.includes(required), `044_route_bases.sql missing required construct: ${required}`);
+    }
+  });
+
+  it('seeds PAC & Polymer (Cationic) and handles Pavia Plant chemical_dosing in 045_pac_polymer_consumables.sql', () => {
+    const sql45 = fs.readFileSync(path.join(MIGRATIONS_DIR, '045_pac_polymer_consumables.sql'), 'utf8');
+    for (const required of [
+      "'PAC'",
+      "'POLYMER_CATIONIC'",
+      'revoke all on function seed_default_consumables(uuid) from public, anon, authenticated',
+      "'chemical_dosing'",
+      'PAC & Polymer Dosing is applicable only at Pavia Plant',
+      "v_pac_unit in ('sack', 'sacks', 'bag', 'bags')",
+      "v_poly_unit in ('sack', 'sacks', 'bag', 'bags')",
+    ]) {
+      assert.ok(sql45.includes(required), `045_pac_polymer_consumables.sql missing required construct: ${required}`);
     }
   });
 });

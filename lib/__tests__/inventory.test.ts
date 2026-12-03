@@ -8,7 +8,9 @@ import {
   computeInventorySummaries,
   computeInventorySummariesFromBalances,
   formatInventoryQty,
+  formatInventoryQtyWithPack,
   isMissingInventoryTableError,
+  isSackPackagedKgItem,
   normalizeInventorySiteKey,
   type ConsumableItemRow,
   type ConsumableMovementRow,
@@ -236,5 +238,40 @@ describe('consumables inventory helpers', () => {
       mod.buildInventoryLedgerOrFilter('Pavia', []),
       'site_name.ilike.*Pavia*,reference_no.ilike.*Pavia*,notes.ilike.*Pavia*',
     );
+  });
+
+  it('identifies 25 kg sack-packaged PAC & Polymer items and formats kg alongside sack equivalents', () => {
+    const pacItem: ConsumableItemRow = {
+      id: 'item-pac',
+      organization_id: 'org-1',
+      code: 'PAC',
+      name: 'Poly Aluminum Chloride (PAC)',
+      category: 'chemical',
+      unit: 'kg',
+      low_stock_threshold: 50,
+      is_active: true,
+      sort_order: 25,
+    };
+    const polyItem: ConsumableItemRow = {
+      id: 'item-poly',
+      organization_id: 'org-1',
+      code: 'POLYMER_CATIONIC',
+      name: 'Polymer (Cationic)',
+      category: 'chemical',
+      unit: 'kg',
+      low_stock_threshold: 25,
+      is_active: true,
+      sort_order: 26,
+    };
+
+    assert.equal(isSackPackagedKgItem(pacItem), true);
+    assert.equal(isSackPackagedKgItem(polyItem), true);
+    assert.equal(isSackPackagedKgItem(ITEMS[0]), false);
+    assert.equal(isSackPackagedKgItem(ITEMS[1]), false);
+
+    assert.equal(formatInventoryQtyWithPack(50, pacItem), '50 kg (2 sacks)');
+    assert.equal(formatInventoryQtyWithPack(25, polyItem), '25 kg (1 sack)');
+    assert.equal(formatInventoryQtyWithPack(-37.5, pacItem), '-37.5 kg (-1.5 sacks)');
+    assert.equal(formatInventoryQtyWithPack(40, ITEMS[0]), '40 kg');
   });
 });

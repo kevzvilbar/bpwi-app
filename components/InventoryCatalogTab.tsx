@@ -3,7 +3,7 @@
 import { Badge, EmptyState } from '@/components/ui';
 import {
   CONSUMABLE_CATEGORY_LABELS,
-  formatInventoryQty,
+  formatInventoryQtyWithPack,
   type ConsumableItemRow,
 } from '@/lib/inventory';
 
@@ -39,7 +39,7 @@ export default function InventoryCatalogTab(p: InventoryCatalogTabProps) {
                   <div style={{ minWidth: 0 }}>
                     <div style={{ fontSize: 13.5, fontWeight: 700 }}>{it.name}</div>
                     <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
-                      {CONSUMABLE_CATEGORY_LABELS[it.category]} · Unit: {it.unit} · Min {formatInventoryQty(Number(it.low_stock_threshold), it.unit)}
+                      {CONSUMABLE_CATEGORY_LABELS[it.category]} · Unit: {it.unit} · Min {formatInventoryQtyWithPack(Number(it.low_stock_threshold), it)}
                     </div>
                   </div>
                   <Badge tone={it.is_active ? 'ok' : 'neutral'} size="sm">
@@ -79,7 +79,7 @@ export default function InventoryCatalogTab(p: InventoryCatalogTabProps) {
                     <td>{CONSUMABLE_CATEGORY_LABELS[it.category]}</td>
                     <td>{it.unit}</td>
                     <td className="tabular-nums">
-                      {formatInventoryQty(Number(it.low_stock_threshold), it.unit)}
+                      {formatInventoryQtyWithPack(Number(it.low_stock_threshold), it)}
                     </td>
                     <td>
                       <Badge tone={it.is_active ? 'ok' : 'neutral'} size="sm">

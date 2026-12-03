@@ -9,7 +9,9 @@ import LeakRepairFields from '@/components/LeakRepairFields';
 import FlushingFields from '@/components/FlushingFields';
 import FuelActivityFields from '@/components/FuelActivityFields';
 import ChlorineRefillFields from '@/components/ChlorineRefillFields';
+import ChemicalDosingFields from '@/components/ChemicalDosingFields';
 import GensetMonitoringFields from '@/components/GensetMonitoringFields';
+import { CHEMICAL_DOSING_ACTIVITY_TYPE } from '@/lib/chemical-dosing';
 import BackwashFields from '@/components/activity-fields/BackwashFields';
 import {
   MeterFieldActivityFields,
@@ -95,6 +97,7 @@ const ACTIVITY_FIELD_RENDERERS: Record<string, FieldRenderer> = {
   no_water_supply: renderPressureComplaint,
   tankering: (p) => <TankeringFields fields={p.fields} setFields={p.setFields} leadOpName={p.leadOpName} />,
   chlorine_refill: (p) => <ChlorineRefillFields fields={p.fields} setFields={p.setFields} />,
+  [CHEMICAL_DOSING_ACTIVITY_TYPE]: (p) => <ChemicalDosingFields fields={p.fields} setFields={p.setFields} />,
   water_sampling: (p) => <WaterSamplingFields fields={p.fields} setFields={p.setFields} />,
   backwash: (p) => <BackwashFields fields={p.fields} setFields={p.setFields} />,
   thermal_scanning: (p) => <ThermalScanningFields fields={p.fields} setFields={p.setFields} />,

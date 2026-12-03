@@ -32,6 +32,17 @@ describe('BPEMS-F-002 accomplishment form mapping', () => {
     assert.deepEqual(mapActivityToFormColumn('water_level_monitoring'), { column_id: null, others_specify: 'W.M' });
     assert.deepEqual(mapActivityToFormColumn('reconnection'), { column_id: 'rec', others_specify: '' });
     assert.deepEqual(mapActivityToFormColumn('disconnection'), { column_id: 'disc', others_specify: '' });
+    assert.deepEqual(mapActivityToFormColumn('chemical_dosing'), { column_id: null, others_specify: 'PAC/POLY' });
+
+    const chemRemarks = buildActivityRemarks({
+      activity_type: 'chemical_dosing',
+      site_or_well: 'Pavia Plant',
+      details: { pacAmount: 2, pacUnit: 'sacks', pacKg: 50, polymerAmount: 25, polymerUnit: 'kg', polymerKg: 25 },
+      notes: 'Morning dosing',
+    } as never);
+    assert.match(chemRemarks, /Poly Aluminum Chloride \(PAC\): 50 kg \(2 sacks\)/);
+    assert.match(chemRemarks, /Polymer \(Cationic\): 25 kg \(1 sack\)/);
+    assert.match(chemRemarks, /Morning dosing/);
   });
 
   it('includes reconnection and disconnection readings in BPEMS-F-002 remarks', () => {

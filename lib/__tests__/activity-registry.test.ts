@@ -47,9 +47,9 @@ function makeDummyActivity(activityType: string, details: Record<string, unknown
 }
 
 describe('activity plugin registry invariants', () => {
-  it('registers all 32 unique activity plugins in canonical ACTIVITY_TYPES order', () => {
-    assert.equal(ACTIVITY_PLUGINS.length, 32);
-    assert.equal(ACTIVITY_PLUGIN_BY_ID.size, 32);
+  it('registers all 33 unique activity plugins in canonical ACTIVITY_TYPES order', () => {
+    assert.equal(ACTIVITY_PLUGINS.length, 33);
+    assert.equal(ACTIVITY_PLUGIN_BY_ID.size, 33);
     assert.deepEqual(
       ACTIVITY_PLUGINS.map((p) => p.id),
       ACTIVITY_TYPES.map((t) => t.id),
@@ -90,6 +90,26 @@ describe('activity plugin registry invariants', () => {
         completedHHMM: '08:30',
         details: INITIAL_ACTIVITY_DETAIL_FIELDS,
       }),
+    );
+    assert.ok(
+      validateActivityDetails({
+        activityType: 'chemical_dosing',
+        startedHHMM: '08:00',
+        completedHHMM: '08:30',
+        details: INITIAL_ACTIVITY_DETAIL_FIELDS,
+      }),
+    );
+    assert.equal(
+      validateActivityDetails({
+        activityType: 'chemical_dosing',
+        startedHHMM: '08:00',
+        completedHHMM: '08:30',
+        details: {
+          ...INITIAL_ACTIVITY_DETAIL_FIELDS,
+          chemicalDosing: { pacAmount: '2', pacUnit: 'sacks', polymerAmount: '', polymerUnit: 'kg' },
+        },
+      }),
+      null,
     );
     assert.ok(
       validateActivityDetails({

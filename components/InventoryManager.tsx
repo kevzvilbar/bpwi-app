@@ -26,7 +26,7 @@ import {
   computeInventorySummaries,
   computeInventorySummariesFromBalances,
   CONSUMABLE_CATEGORY_LABELS,
-  formatInventoryQty,
+  formatInventoryQtyWithPack,
   INVENTORY_LEDGER_PAGE_SIZE,
   type ConsumableItemRow,
   type ConsumableMovementRow,
@@ -72,7 +72,7 @@ export default function InventoryManager(p: InventoryManagerProps) {
   const [loadingMore, setLoadingMore] = useState(false);
   const [tab, setTab] = useState<InventoryTab>('sites');
   const [search, setSearch] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState<'all' | 'chlorine' | 'fuel' | 'other'>('all');
+  const [categoryFilter, setCategoryFilter] = useState<'all' | 'chlorine' | 'chemical' | 'fuel' | 'other'>('all');
   const [lowOnly, setLowOnly] = useState(false);
   const [showEmptySites, setShowEmptySites] = useState(false);
   const [ledgerSource, setLedgerSource] = useState<'all' | 'auto' | 'manual'>('all');
@@ -130,8 +130,14 @@ export default function InventoryManager(p: InventoryManagerProps) {
       .map((s) => {
         const balances = s.balances.filter((b) => {
           if (categoryFilter === 'chlorine' && b.item.category !== 'chlorine') return false;
+          if (categoryFilter === 'chemical' && b.item.category !== 'chemical') return false;
           if (categoryFilter === 'fuel' && b.item.category !== 'fuel') return false;
-          if (categoryFilter === 'other' && (b.item.category === 'chlorine' || b.item.category === 'fuel')) return false;
+          if (
+            categoryFilter === 'other' &&
+            (b.item.category === 'chlorine' || b.item.category === 'chemical' || b.item.category === 'fuel')
+          ) {
+            return false;
+          }
           if (lowOnly && b.status === 'ok') return false;
           return true;
         });
@@ -316,7 +322,7 @@ export default function InventoryManager(p: InventoryManagerProps) {
         <div>
           <h1 style={{ margin: 0, fontSize: 22, fontWeight: 800 }}>Consumables Inventory</h1>
           <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 2 }}>
-            Stock per well &amp; pump site · Auto-synced from Chlorine Refill and Fuel activity logs
+            Stock per well &amp; pump site · Auto-synced from Chlorine, PAC/Polymer Dosing, and Fuel activity logs
           </div>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -402,6 +408,7 @@ export default function InventoryManager(p: InventoryManagerProps) {
               items={[
                 { id: 'all', label: 'All Items' },
                 { id: 'chlorine', label: 'Chlorine' },
+                { id: 'chemical', label: 'Chemicals' },
                 { id: 'fuel', label: 'Fuel' },
                 { id: 'other', label: 'Other' },
               ]}
@@ -479,13 +486,13 @@ export default function InventoryManager(p: InventoryManagerProps) {
                               <div style={{ fontSize: 12.5, fontWeight: 700 }}>{b.item.name}</div>
                               <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
                                 {CONSUMABLE_CATEGORY_LABELS[b.item.category]}
-                                {b.item.low_stock_threshold > 0 && ` · Min ${formatInventoryQty(b.item.low_stock_threshold, b.item.unit)}`}
+                                {b.item.low_stock_threshold > 0 && ` · Min ${formatInventoryQtyWithPack(b.item.low_stock_threshold, b.item)}`}
                                 {b.lastMovementDate && ` · Last ${b.lastMovementDate}`}
                               </div>
                             </div>
                             <div style={{ textAlign: 'right' }}>
                               <div className="tabular-nums" style={{ fontSize: 15, fontWeight: 800 }}>
-                                {formatInventoryQty(b.balance, b.item.unit)}
+                                {formatInventoryQtyWithPack(b.balance, b.item)}
                               </div>
                               <Badge tone={STATUS_TONE[b.status]} size="sm">{STATUS_LABEL[b.status]}</Badge>
                             </div>
@@ -534,12 +541,12 @@ export default function InventoryManager(p: InventoryManagerProps) {
                 <div>
                   <strong style={{ fontSize: 15 }}>{sum.item.name}</strong>
                   <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                    {CONSUMABLE_CATEGORY_LABELS[sum.item.category]} · Alert below {formatInventoryQty(sum.item.low_stock_threshold, sum.item.unit)} per site
+                    {CONSUMABLE_CATEGORY_LABELS[sum.item.category]} · Alert below {formatInventoryQtyWithPack(sum.item.low_stock_threshold, sum.item)} per site
                   </div>
                 </div>
                 <div style={{ textAlign: 'right' }}>
                   <div style={{ fontSize: 11, color: 'var(--text-secondary)', fontWeight: 600 }}>Total Across All Sites</div>
-                  <strong className="tabular-nums" style={{ fontSize: 18 }}>{formatInventoryQty(sum.totalBalance, sum.item.unit)}</strong>
+                  <strong className="tabular-nums" style={{ fontSize: 18 }}>{formatInventoryQtyWithPack(sum.totalBalance, sum.item)}</strong>
                 </div>
               </div>
               {sum.siteBalances.length === 0 ? (
@@ -548,7 +555,7 @@ export default function InventoryManager(p: InventoryManagerProps) {
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                   {sum.siteBalances.map((sb) => (
                     <Badge key={sb.siteName} tone={STATUS_TONE[sb.status]} size="sm">
-                      {sb.siteName}: {formatInventoryQty(sb.balance, sum.item.unit)}
+                      {sb.siteName}: {formatInventoryQtyWithPack(sb.balance, sum.item)}
                     </Badge>
                   ))}
                 </div>

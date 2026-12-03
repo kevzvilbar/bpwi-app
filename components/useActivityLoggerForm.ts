@@ -48,6 +48,11 @@ import {
   saveActivityDraft,
   saveOfflinePhotoBlob,
 } from '@/lib/offline-queue';
+import {
+  CHEMICAL_DOSING_ACTIVITY_TYPE,
+  isPaviaPlantSite,
+  resolvePaviaPlantSiteName,
+} from '@/lib/chemical-dosing';
 import type { ActivityPhotoEntry } from '@/components/ActivityMediaCapture';
 
 export const MAX_ACTIVITY_PHOTOS = 4;
@@ -234,6 +239,25 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
     [localPmLocations],
   );
   const canManagePmLocations = Boolean(p.canManagePmLocations ?? (p.role === 'admin' || p.role === 'scheduler'));
+
+  const isPaviaOnlyActivity = activityType === CHEMICAL_DOSING_ACTIVITY_TYPE;
+  const paviaPlantSiteName = useMemo(
+    () => resolvePaviaPlantSiteName(locationCatalog.map((l) => l.name)),
+    [locationCatalog],
+  );
+
+  useEffect(() => {
+    if (!p.open || !isPaviaOnlyActivity) return;
+    if (!isPaviaPlantSite(siteOrWell)) {
+      setSiteOrWell(paviaPlantSiteName);
+    }
+    if (!areaTouched) {
+      const plArea = stationAreas.find((a) => a.code.trim().toUpperCase() === 'PL');
+      if (plArea && areaCodeId !== plArea.id) {
+        setAreaCodeId(plArea.id);
+      }
+    }
+  }, [p.open, isPaviaOnlyActivity, siteOrWell, paviaPlantSiteName, areaTouched, stationAreas, areaCodeId]);
 
   const leadOpName = useMemo(
     () => p.operators.find((o) => o.id === leadOpId)?.full_name ?? '',
@@ -724,8 +748,12 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
       setErrMsg('Please select an activity type.');
       return;
     }
+    if (isPaviaOnlyActivity && !isPaviaPlantSite(siteOrWell)) {
+      setErrMsg('PAC & Polymer Dosing is applicable only at Pavia Plant.');
+      return;
+    }
     const siteCheck = validateSingleSavedLocation(siteOrWell, locationCatalog, {
-      legacyAllowed: legacyAllowedSites,
+      legacyAllowed: isPaviaOnlyActivity ? [...legacyAllowedSites, paviaPlantSiteName] : legacyAllowedSites,
       canManage: canManagePmLocations,
     });
     if (!siteCheck.ok) {
@@ -899,6 +927,7 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
   return {
     stationAreas, activityType, setActivityType, leadOpId, setLeadOpId, crewOpIds, showAllOps, setShowAllOps,
     shiftTypeId, setShiftTypeId, areaCodeId, setAreaCodeId, setAreaTouched, siteOrWell, setSiteOrWell,
+    isPaviaOnlyActivity, paviaPlantSiteName,
     locationCatalog, legacyAllowedSites, canManagePmLocations, maxPmLocationSortOrder, handlePmLocationAdded,
     blockLot, setBlockLot, startedHHMM, setStartedHHMM, completedHHMM, setCompletedHHMM, notes, setNotes,
     gpsLat, gpsLng, gpsAccuracyM, gpsSource, handleGpsChange, photos, savedBytesTotal, uploadingPhoto,

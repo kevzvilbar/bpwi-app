@@ -43,6 +43,11 @@ import {
   type ChlorineRefillFormState,
 } from './chlorine-refill.ts';
 import {
+  INITIAL_CHEMICAL_DOSING_STATE,
+  hydrateChemicalDosingDetails,
+  type ChemicalDosingFormState,
+} from './chemical-dosing.ts';
+import {
   INITIAL_GENSET_MONITORING_STATE,
   hydrateGensetMonitoringDetails,
   type GensetMonitoringFormState,
@@ -59,6 +64,7 @@ export type {
   BackwashFlowUnit,
   BackwashVolumeMode,
   BlowOffItem,
+  ChemicalDosingFormState,
   ChlorineRefillFormState,
   FlushingMeterStatus,
   FuelActivitiesFormState,
@@ -71,6 +77,7 @@ export type {
 };
 export type { FuelDistributionStop } from './fuel-activities.ts';
 export {
+  INITIAL_CHEMICAL_DOSING_STATE,
   INITIAL_CHLORINE_REFILL_STATE,
   INITIAL_FUEL_ACTIVITIES_STATE,
   INITIAL_GENSET_MONITORING_STATE,
@@ -157,6 +164,7 @@ export const INITIAL_ACTIVITY_DETAIL_FIELDS: ActivityDetailFieldsState = {
   tankCleaning: INITIAL_TANK_CLEANING_DETAILS,
   fuel: INITIAL_FUEL_ACTIVITIES_STATE,
   chlorine: INITIAL_CHLORINE_REFILL_STATE,
+  chemicalDosing: INITIAL_CHEMICAL_DOSING_STATE,
 };
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
@@ -286,6 +294,7 @@ export function hydrateActivityDetailFields(
   next.tankCleaning = hydrateTankCleaningDetails(d);
   next.fuel = hydrateFuelActivitiesDetails(d);
   next.chlorine = hydrateChlorineRefillDetails(d);
+  next.chemicalDosing = hydrateChemicalDosingDetails(d);
 
   return next;
 }

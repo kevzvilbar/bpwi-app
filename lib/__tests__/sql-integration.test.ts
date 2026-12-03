@@ -2145,13 +2145,16 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
       [
         { code: 'CHLORINE_GRAN', unit: 'kg' },
         { code: 'CHLORINE_LIQ', unit: 'L' },
+        { code: 'PAC', unit: 'kg' },
+        { code: 'POLYMER_CATIONIC', unit: 'kg' },
         { code: 'GASOLINE', unit: 'L' },
         { code: 'DIESEL', unit: 'L' },
       ],
     );
-    const clGranId = starterItemsRes.rows[0].id;
-    const gasId = starterItemsRes.rows[2].id;
-    const dieselId = starterItemsRes.rows[3].id;
+    const itemByCode = new Map(starterItemsRes.rows.map((r) => [r.code, r.id]));
+    const clGranId = itemByCode.get('CHLORINE_GRAN')!;
+    const gasId = itemByCode.get('GASOLINE')!;
+    const dieselId = itemByCode.get('DIESEL')!;
 
     // 22b. Manager can add custom consumable + record opening stock; Operator is read-only under RLS
     await runAs(mgr1Id, async () => {
@@ -3231,7 +3234,102 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
       true,
     );
 
-    // 27. End-state catalog audit: RLS, policies, and SECURITY DEFINER search_path
+    // 27. Migration 045: PAC & Polymer (Cationic) seeding + Pavia Plant chemical_dosing inventory sync
+    const sql45 = fs.readFileSync(path.join(MIGRATIONS_DIR, '045_pac_polymer_consumables.sql'), 'utf8');
+    await db.exec(sql45);
+
+    const chemSeedRes = await db.query<{ code: string; name: string; unit: string; low_stock_threshold: string }>(
+      `select code, name, unit, low_stock_threshold::text
+       from consumable_items
+       where organization_id = $1 and code in ('PAC', 'POLYMER_CATIONIC')
+       order by sort_order`,
+      [orgId],
+    );
+    assert.deepEqual(
+      chemSeedRes.rows.map((r) => [r.code, r.name, r.unit, Number(r.low_stock_threshold)]),
+      [
+        ['PAC', 'Poly Aluminum Chloride (PAC)', 'kg', 50],
+        ['POLYMER_CATIONIC', 'Polymer (Cationic)', 'kg', 25],
+      ],
+    );
+
+    // Reject chemical_dosing at any non-Pavia site
+    await assert.rejects(
+      () =>
+        runAs(subUserId, () =>
+          db.query(
+            `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
+             values ($1, $2, 'chemical_dosing', '2026-12-03', 'Wakeboard Plant', '{"pacAmount":2,"pacUnit":"sacks","pacKg":50}'::jsonb, false)`,
+            [orgId, subUserId],
+          ),
+        ),
+      /applicable only at Pavia Plant/i,
+    );
+
+    // Reject chemical_dosing when both PAC and Polymer are empty / non-positive
+    await assert.rejects(
+      () =>
+        runAs(subUserId, () =>
+          db.query(
+            `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
+             values ($1, $2, 'chemical_dosing', '2026-12-03', 'Pavia Plant', '{}'::jsonb, false)`,
+            [orgId, subUserId],
+          ),
+        ),
+      /requires at least one positive quantity/i,
+    );
+
+    // Sample chemical_dosing at Pavia Plant (logged by dept head mgr1Id) does NOT deduct real stock
+    const sampleChemRes = await runAs(mgr1Id, () =>
+      db.query<{ id: string }>(
+        `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
+         values ($1, $2, 'chemical_dosing', '2026-12-03', 'Pavia Plant', '{"pacAmount":2,"pacUnit":"sacks","pacKg":50}'::jsonb, true)
+         returning id`,
+        [orgId, mgr1Id],
+      ),
+    );
+    const sampleChemMovs = await runAs(mgr1Id, () =>
+      db.query(
+        `select id from consumable_movements where activity_id = $1`,
+        [sampleChemRes.rows[0].id],
+      ),
+    );
+    assert.equal(sampleChemMovs.rows.length, 0);
+
+    // Real chemical_dosing log at Pavia Plant deducts both PAC (2 sacks = 50 kg) and Polymer (10 kg)
+    const chemMovs = await runAs(subUserId, async () => {
+      const realChemRes = await db.query<{ id: string }>(
+        `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
+         values ($1, $2, 'chemical_dosing', '2026-12-03', 'Pavia Plant', '{"pacAmount":2,"pacUnit":"sacks","polymerAmount":10,"polymerUnit":"kg"}'::jsonb, false)
+         returning id`,
+        [orgId, subUserId],
+      );
+      const realChemId = realChemRes.rows[0].id;
+      const movs = await db.query<{ code: string; site_name: string; quantity_delta: string; movement_type: string }>(
+        `select ci.code, cm.site_name, cm.quantity_delta::text, cm.movement_type
+         from consumable_movements cm
+         join consumable_items ci on ci.id = cm.item_id
+         where cm.activity_id = $1
+         order by ci.code`,
+        [realChemId],
+      );
+      await db.query(`delete from daily_activities where id = $1`, [realChemId]);
+      const postDel = await db.query(`select id from consumable_movements where activity_id = $1`, [realChemId]);
+      assert.equal(postDel.rows.length, 0);
+      return movs;
+    });
+    assert.deepEqual(
+      chemMovs.rows.map((r) => [r.code, r.site_name, Number(r.quantity_delta), r.movement_type]),
+      [
+        ['PAC', 'Pavia Plant', -50, 'activity_usage'],
+        ['POLYMER_CATIONIC', 'Pavia Plant', -10, 'activity_usage'],
+      ],
+    );
+
+    // Re-running 045 migration is idempotent
+    await db.exec(sql45);
+
+    // 28. End-state catalog audit: RLS, policies, and SECURITY DEFINER search_path
     const definerFns = await db.query<{ name: string; proconfig: string[] | null }>(
       `select p.proname::text as name, p.proconfig
        from pg_proc p

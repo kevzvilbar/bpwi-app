@@ -152,10 +152,32 @@ export function roundQty3(n: number): number {
   return Math.round(n * 1000) / 1000;
 }
 
+export const SACK_PACKAGED_ITEM_CODES: ReadonlySet<string> = new Set(['PAC', 'POLYMER_CATIONIC']);
+export const SACK_WEIGHT_KG = 25;
+
+export function isSackPackagedKgItem(
+  item?: Pick<ConsumableItemRow, 'code' | 'name' | 'unit'> | null,
+): boolean {
+  if (!item || item.unit.trim().toLowerCase() !== 'kg') return false;
+  if (item.code && SACK_PACKAGED_ITEM_CODES.has(item.code)) return true;
+  return /poly\s*aluminum|\bpac\b|polymer/i.test(item.name);
+}
+
 export function formatInventoryQty(qty: number, unit: string): string {
   const rounded = Math.round(qty * 100) / 100;
   const formatted = Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2).replace(/\.?0+$/, '');
   return unit ? `${formatted} ${unit}` : formatted;
+}
+
+export function formatInventoryQtyWithPack(
+  qty: number,
+  item?: Pick<ConsumableItemRow, 'code' | 'name' | 'unit'> | null,
+): string {
+  const base = formatInventoryQty(qty, item?.unit ?? '');
+  if (!isSackPackagedKgItem(item)) return base;
+  const sacks = Math.round((qty / SACK_WEIGHT_KG) * 100) / 100;
+  const sacksFormatted = Number.isInteger(sacks) ? String(sacks) : sacks.toFixed(2).replace(/\.?0+$/, '');
+  return `${base} (${sacksFormatted} ${Math.abs(sacks) === 1 ? 'sack' : 'sacks'})`;
 }
 
 export function computeCountAdjustmentDelta(currentBalance: number, physicalCount: number): number {

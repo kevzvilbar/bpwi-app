@@ -4,6 +4,7 @@ import type { LeakVolumeLossFormState } from '../leak-volume-loss.ts';
 import type { FlushingMeterStatus } from '../flushing-volume.ts';
 import type { FuelActivitiesFormState } from '../fuel-activities.ts';
 import type { ChlorineRefillFormState } from '../chlorine-refill.ts';
+import type { ChemicalDosingFormState } from '../chemical-dosing.ts';
 import type { GensetMonitoringFormState } from '../genset-monitoring.ts';
 import type { BackwashFlowUnit, BackwashVolumeMode } from '../backwash-volume.ts';
 
@@ -193,6 +194,9 @@ export interface ActivityDetailFieldsState {
 
   // 12. Chlorine Refilling (Dosing Drum); residual reuses `chlorineResidual`
   chlorine: ChlorineRefillFormState;
+
+  // 13. Chemical Dosing (PAC & Polymer) — Pavia Plant
+  chemicalDosing: ChemicalDosingFormState;
 }
 
 export type ActivityPrintMode =

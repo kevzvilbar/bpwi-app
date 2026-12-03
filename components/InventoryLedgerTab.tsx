@@ -2,7 +2,7 @@
 
 import { Badge, EmptyState, SegmentedTabs } from '@/components/ui';
 import {
-  formatInventoryQty,
+  formatInventoryQtyWithPack,
   MOVEMENT_TYPE_LABELS,
   type ConsumableItemRow,
   type ConsumableMovementRow,
@@ -65,7 +65,6 @@ export default function InventoryLedgerTab(p: InventoryLedgerTabProps) {
           <div className="responsive-cards">
             {p.filteredLedger.map((m) => {
               const it = p.itemById.get(m.item_id);
-              const unit = it?.unit ?? '';
               const isPositive = Number(m.quantity_delta) > 0;
               const isAuto = m.movement_type === 'activity_usage' || m.movement_type === 'activity_delivery';
               const who = m.created_by ? (p.userNameById[m.created_by] ?? 'Staff') : '';
@@ -97,7 +96,7 @@ export default function InventoryLedgerTab(p: InventoryLedgerTabProps) {
                       }}
                     >
                       {isPositive ? '+' : ''}
-                      {formatInventoryQty(Number(m.quantity_delta), unit)}
+                      {formatInventoryQtyWithPack(Number(m.quantity_delta), it)}
                     </div>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -139,7 +138,6 @@ export default function InventoryLedgerTab(p: InventoryLedgerTabProps) {
               <tbody>
                 {p.filteredLedger.map((m) => {
                   const it = p.itemById.get(m.item_id);
-                  const unit = it?.unit ?? '';
                   const isPositive = Number(m.quantity_delta) > 0;
                   const isAuto = m.movement_type === 'activity_usage' || m.movement_type === 'activity_delivery';
                   const who = m.created_by ? (p.userNameById[m.created_by] ?? 'Staff') : '';
@@ -163,7 +161,7 @@ export default function InventoryLedgerTab(p: InventoryLedgerTabProps) {
                         }}
                       >
                         {isPositive ? '+' : ''}
-                        {formatInventoryQty(Number(m.quantity_delta), unit)}
+                        {formatInventoryQtyWithPack(Number(m.quantity_delta), it)}
                       </td>
                       <td style={{ color: 'var(--text-secondary)' }}>
                         {[m.reference_no, who].filter(Boolean).join(' · ') || '—'}

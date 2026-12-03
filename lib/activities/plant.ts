@@ -29,6 +29,12 @@ import {
   validateChlorineRefill,
 } from '../chlorine-refill.ts';
 import {
+  buildChemicalDosingPayload,
+  CHEMICAL_DOSING_ACTIVITY_TYPE,
+  describeChemicalDosing,
+  validateChemicalDosing,
+} from '../chemical-dosing.ts';
+import {
   buildGensetMonitoringPayload,
   evaluateGensetHealth,
   formatGensetRunModeShort,
@@ -811,6 +817,23 @@ export const PLANT_ACTIVITY_PLUGINS: readonly ActivityPlugin[] = [
     formatParameterRowsOverride: (raw) =>
       describeChlorineRefill(raw).map((r, i) => ({
         key: `chlorine_${i}`,
+        label: r.label,
+        value: r.value,
+      })),
+  },
+  {
+    id: CHEMICAL_DOSING_ACTIVITY_TYPE,
+    label: 'Chemical Dosing (PAC & Polymer)',
+    shortLabel: 'PAC/Polymer',
+    category: 'plant',
+    color: '#0284c7',
+    formColumn: { column_id: null, others_specify: 'PAC/POLY' },
+    validate: ({ details }) => validateChemicalDosing(details.chemicalDosing),
+    buildDetails: (f) => buildChemicalDosingPayload(f.chemicalDosing),
+    formatTelemetry: (act) => describeChemicalDosing(act.details ?? {}).map((r) => `${r.label}: ${r.value}`),
+    formatParameterRowsOverride: (raw) =>
+      describeChemicalDosing(raw).map((r, i) => ({
+        key: `chem_dose_${i}`,
         label: r.label,
         value: r.value,
       })),

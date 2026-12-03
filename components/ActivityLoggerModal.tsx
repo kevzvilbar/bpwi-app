@@ -178,17 +178,31 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
         </div>
 
         <div className="grid-auto-sm">
-          <PmLocationCombobox
-            value={f.siteOrWell}
-            catalog={f.locationCatalog}
-            canManage={f.canManagePmLocations}
-            orgId={p.orgId}
-            legacyAllowed={f.legacyAllowedSites}
-            maxSortOrder={f.maxPmLocationSortOrder}
-            quickSites={subSites}
-            onChange={f.setSiteOrWell}
-            onLocationAdded={f.handlePmLocationAdded}
-          />
+          {f.isPaviaOnlyActivity ? (
+            <FormField
+              label="Site / Well / Location *"
+              hint="Locked to Pavia Plant (PAC & Polymer Dosing is Pavia Plant only)"
+            >
+              <input
+                className="input input-readonly"
+                aria-label="Site / Well / Location"
+                value={f.paviaPlantSiteName}
+                readOnly
+              />
+            </FormField>
+          ) : (
+            <PmLocationCombobox
+              value={f.siteOrWell}
+              catalog={f.locationCatalog}
+              canManage={f.canManagePmLocations}
+              orgId={p.orgId}
+              legacyAllowed={f.legacyAllowedSites}
+              maxSortOrder={f.maxPmLocationSortOrder}
+              quickSites={subSites}
+              onChange={f.setSiteOrWell}
+              onLocationAdded={f.handlePmLocationAdded}
+            />
+          )}
           <FormField label="Block &amp; Lot / Location Detail">
             <input
               className="input"
