@@ -21,7 +21,13 @@ import {
   type PendingOfflineMutation,
   type PendingOfflineReport,
 } from '@/lib/offline-queue';
-import { describeQueuedActivity, describeQueuedMutation, describeQueuedReport } from '@/lib/offline-sync-core';
+import {
+  describeQueuedActivity,
+  describeQueuedMutation,
+  describeQueuedReport,
+  isSyncConflictError,
+} from '@/lib/offline-sync-core';
+import { Badge } from '@/components/ui';
 
 export default function OfflineSyncBanner({ userId }: { userId?: string }) {
   const [online, setOnline] = useState<boolean>(true);
@@ -31,6 +37,7 @@ export default function OfflineSyncBanner({ userId }: { userId?: string }) {
   const [syncing, setSyncing] = useState<boolean>(false);
   const [busyItemId, setBusyItemId] = useState<string | null>(null);
   const [confirmDiscardId, setConfirmDiscardId] = useState<string | null>(null);
+  const [confirmOverwriteId, setConfirmOverwriteId] = useState<string | null>(null);
   const [detailsOpen, setDetailsOpen] = useState<boolean>(false);
   const [statusNote, setStatusNote] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const didAutoSyncOnMountRef = useRef<boolean>(false);
@@ -50,6 +57,7 @@ export default function OfflineSyncBanner({ userId }: { userId?: string }) {
     if (total === 0) {
       setDetailsOpen(false);
       setConfirmDiscardId(null);
+      setConfirmOverwriteId(null);
     }
     return total;
   }, [userId]);
@@ -85,6 +93,15 @@ export default function OfflineSyncBanner({ userId }: { userId?: string }) {
         setStatusNote({
           kind: 'err',
           text: `Session expired — sign in again to sync ${totalFailed} queued item${totalFailed === 1 ? '' : 's'}. Your unsent work is safe on this device.`,
+        });
+        setDetailsOpen(true);
+      } else if (errKind === 'conflict') {
+        setStatusNote({
+          kind: 'err',
+          text:
+            totalSynced > 0
+              ? `Synced ${totalSynced} item(s), but ${totalFailed} conflict(s) occurred — record was updated elsewhere while offline. Inspect queue to keep your edit or discard.`
+              : `${totalFailed} sync conflict${totalFailed === 1 ? '' : 's'} — record was updated elsewhere while offline. Inspect queue to keep your edit or discard.`,
         });
         setDetailsOpen(true);
       } else if (errKind === 'network') {
@@ -171,6 +188,10 @@ export default function OfflineSyncBanner({ userId }: { userId?: string }) {
     acts.filter((a) => Boolean(a.lastError)).length +
     reps.filter((r) => Boolean(r.lastError)).length +
     muts.filter((m) => Boolean(m.lastError)).length;
+  const conflictCount =
+    acts.filter((a) => isSyncConflictError(a.lastError)).length +
+    reps.filter((r) => isSyncConflictError(r.lastError)).length +
+    muts.filter((m) => isSyncConflictError(m.lastError)).length;
 
   if (online && totalQueued === 0 && !statusNote) return null;
 
@@ -182,39 +203,51 @@ export default function OfflineSyncBanner({ userId }: { userId?: string }) {
         ? 'sync-tone-info'
         : 'sync-tone-ok';
 
-  async function retryActivity(item: PendingOfflineActivity) {
+  async function retryActivity(item: PendingOfflineActivity, forceOverwrite = false) {
     setBusyItemId(item.queueId);
-    const res = await retrySingleOfflineActivity(supabaseBrowser(), item);
+    const res = await retrySingleOfflineActivity(supabaseBrowser(), item, { forceOverwrite });
+    setConfirmOverwriteId(null);
     await refreshQueue();
     setBusyItemId(null);
     if (res.row) {
-      setStatusNote({ kind: 'ok', text: 'Synced queued activity.' });
+      setStatusNote({
+        kind: 'ok',
+        text: forceOverwrite ? 'Overwrote server record with your queued activity.' : 'Synced queued activity.',
+      });
       setTimeout(() => setStatusNote(null), 3500);
     } else if (res.error) {
       setStatusNote({ kind: 'err', text: `Retry failed: ${res.error}` });
     }
   }
 
-  async function retryReport(item: PendingOfflineReport) {
+  async function retryReport(item: PendingOfflineReport, forceOverwrite = false) {
     setBusyItemId(item.queueId);
-    const res = await retrySingleOfflineReport(supabaseBrowser(), item);
+    const res = await retrySingleOfflineReport(supabaseBrowser(), item, { forceOverwrite });
+    setConfirmOverwriteId(null);
     await refreshQueue();
     setBusyItemId(null);
     if (res.ok) {
-      setStatusNote({ kind: 'ok', text: 'Synced queued report.' });
+      setStatusNote({
+        kind: 'ok',
+        text: forceOverwrite ? 'Overwrote server report with your queued changes.' : 'Synced queued report.',
+      });
       setTimeout(() => setStatusNote(null), 3500);
     } else if (res.error) {
       setStatusNote({ kind: 'err', text: `Retry failed: ${res.error}` });
     }
   }
 
-  async function retryMutation(item: PendingOfflineMutation) {
+  async function retryMutation(item: PendingOfflineMutation, forceOverwrite = false) {
     setBusyItemId(item.queueId);
-    const res = await retrySingleOfflineMutation(supabaseBrowser(), item);
+    const res = await retrySingleOfflineMutation(supabaseBrowser(), item, { forceOverwrite });
+    setConfirmOverwriteId(null);
     await refreshQueue();
     setBusyItemId(null);
     if (res.ok) {
-      setStatusNote({ kind: 'ok', text: 'Synced queued update.' });
+      setStatusNote({
+        kind: 'ok',
+        text: forceOverwrite ? 'Overwrote server status with your queued update.' : 'Synced queued update.',
+      });
       setTimeout(() => setStatusNote(null), 3500);
     } else if (res.error) {
       setStatusNote({ kind: 'err', text: `Retry failed: ${res.error}` });
@@ -227,6 +260,7 @@ export default function OfflineSyncBanner({ userId }: { userId?: string }) {
     else if (kind === 'report') await removeOfflineReport(queueId);
     else await removeOfflineMutation(queueId);
     setConfirmDiscardId(null);
+    setConfirmOverwriteId(null);
     await refreshQueue();
     setBusyItemId(null);
   }
@@ -239,13 +273,21 @@ export default function OfflineSyncBanner({ userId }: { userId?: string }) {
     lastError: string | null | undefined,
     attempts: number | undefined,
     onRetry: () => void,
+    onForceOverwrite: () => void,
     onDiscard: () => void,
   ) {
     const busy = syncing || busyItemId === queueId;
+    const isConflict = isSyncConflictError(lastError);
     return (
-      <div key={key} className={`sync-queue-item${lastError ? ' has-error' : ''}`}>
+      <div
+        key={key}
+        className={`sync-queue-item${isConflict ? ' has-conflict' : lastError ? ' has-error' : ''}`}
+      >
         <div className="sync-queue-meta">
-          <div className="text-sm font-bold">{title}</div>
+          <div className="row-xs" style={{ flexWrap: 'wrap', gap: 6 }}>
+            <span className="text-sm font-bold">{title}</span>
+            {isConflict && <Badge tone="warn" size="sm">Conflict</Badge>}
+          </div>
           <div className="text-secondary-xs">{subtitle}</div>
           {lastError && (
             <div className="field-error">
@@ -255,10 +297,47 @@ export default function OfflineSyncBanner({ userId }: { userId?: string }) {
         </div>
 
         <div className="row-wrap">
-          {online && (
-            <button type="button" className="btn btn-sm" disabled={busy} onClick={onRetry}>
-              {busyItemId === queueId ? 'Retrying…' : 'Retry'}
-            </button>
+          {online && isConflict ? (
+            confirmOverwriteId === queueId ? (
+              <>
+                <button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={onForceOverwrite}>
+                  Confirm Overwrite
+                </button>
+                <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setConfirmOverwriteId(null)}>
+                  Cancel
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={busy}
+                  onClick={() => {
+                    setConfirmDiscardId(null);
+                    setConfirmOverwriteId(queueId);
+                  }}
+                >
+                  Overwrite Server
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={busy}
+                  onClick={() => {
+                    if (typeof window !== 'undefined') window.location.reload();
+                  }}
+                >
+                  Refresh Page
+                </button>
+              </>
+            )
+          ) : (
+            online && (
+              <button type="button" className="btn btn-sm" disabled={busy} onClick={onRetry}>
+                {busyItemId === queueId ? 'Retrying…' : 'Retry'}
+              </button>
+            )
           )}
           {confirmDiscardId === queueId ? (
             <>
@@ -275,7 +354,10 @@ export default function OfflineSyncBanner({ userId }: { userId?: string }) {
               className="btn btn-sm"
               disabled={busy}
               style={{ color: 'var(--danger)' }}
-              onClick={() => setConfirmDiscardId(queueId)}
+              onClick={() => {
+                setConfirmOverwriteId(null);
+                setConfirmDiscardId(queueId);
+              }}
             >
               Discard
             </button>
@@ -302,6 +384,7 @@ export default function OfflineSyncBanner({ userId }: { userId?: string }) {
               <>
                 <strong>
                   {failedCount} queued item{failedCount === 1 ? '' : 's'} need attention
+                  {conflictCount > 0 ? ` (${conflictCount} conflict${conflictCount === 1 ? '' : 's'})` : ''}
                 </strong>
                 {totalQueued > failedCount ? ` (${totalQueued} total queued)` : ''}.
                 {statusNote?.kind === 'err' ? ` ${statusNote.text}` : ' Inspect details to retry or discard.'}
@@ -349,6 +432,7 @@ export default function OfflineSyncBanner({ userId }: { userId?: string }) {
                 item.lastError,
                 item.attempts,
                 () => void retryActivity(item),
+                () => void retryActivity(item, true),
                 () => void discardItem('activity', item.queueId),
               );
             })}
@@ -363,6 +447,7 @@ export default function OfflineSyncBanner({ userId }: { userId?: string }) {
                 item.lastError,
                 item.attempts,
                 () => void retryReport(item),
+                () => void retryReport(item, true),
                 () => void discardItem('report', item.queueId),
               );
             })}
@@ -377,6 +462,7 @@ export default function OfflineSyncBanner({ userId }: { userId?: string }) {
                 item.lastError,
                 item.attempts,
                 () => void retryMutation(item),
+                () => void retryMutation(item, true),
                 () => void discardItem('mutation', item.queueId),
               );
             })}

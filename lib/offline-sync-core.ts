@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { classifySyncError } from './error-utils.ts';
 import { buildPmActualPerformerIds, isMissingCompletedByColumnError } from './pm-credit.ts';
 
 export const OFFLINE_BLOB_PREFIX = 'offline-blob://';
@@ -514,5 +515,80 @@ export async function syncQueuedJobOrderStatus(
     dbPatch,
     expectedUpdatedAt,
     'Job order update failed',
+  );
+}
+
+/** True when a sync error indicates an optimistic-concurrency version or status conflict. */
+export function isSyncConflictError(message: string | null | undefined): boolean {
+  return Boolean(message && classifySyncError(message) === 'conflict');
+}
+
+/** Finds an existing queued activity that represents the same create or edit so repeated offline saves coalesce cleanly. */
+export function findCoalescableActivityIndex<
+  T extends { editingId?: string | null; ownerUserId?: string | null; payload?: Row },
+>(
+  queue: T[],
+  candidate: { editingId?: string | null; ownerUserId?: string | null; payload?: Row },
+): number {
+  const cleanEditId = candidate.editingId?.trim() || '';
+  if (cleanEditId) {
+    return queue.findIndex(
+      (item) => (item.editingId?.trim() || '') === cleanEditId && isOwnedByUser(item, candidate.ownerUserId),
+    );
+  }
+  const candId = typeof candidate.payload?.id === 'string' ? candidate.payload.id.trim() : '';
+  if (!candId) return -1;
+  return queue.findIndex(
+    (item) =>
+      !(item.editingId?.trim() || '') &&
+      typeof item.payload?.id === 'string' &&
+      item.payload.id.trim() === candId &&
+      isOwnedByUser(item, candidate.ownerUserId),
+  );
+}
+
+function normalizedOwnerOpId(payload: Row | undefined): string {
+  return typeof payload?.operator_id === 'string' && payload.operator_id.trim() ? payload.operator_id.trim() : '';
+}
+
+/** Finds an existing queued accomplishment report for the same row ID or (operator + report_date) draft. */
+export function findCoalescableReportIndex<
+  T extends { editingId: string | null; ownerUserId?: string | null; payload?: Row },
+>(
+  queue: T[],
+  candidate: { editingId: string | null; ownerUserId?: string | null; payload?: Row },
+): number {
+  const cleanEditId = candidate.editingId?.trim() || '';
+  if (cleanEditId) {
+    return queue.findIndex(
+      (item) => (item.editingId?.trim() || '') === cleanEditId && isOwnedByUser(item, candidate.ownerUserId),
+    );
+  }
+  const candDate = typeof candidate.payload?.report_date === 'string' ? candidate.payload.report_date.trim() : '';
+  if (!candDate) return -1;
+  const candOpId = normalizedOwnerOpId(candidate.payload);
+  return queue.findIndex(
+    (item) =>
+      !(item.editingId?.trim() || '') &&
+      typeof item.payload?.report_date === 'string' &&
+      item.payload.report_date.trim() === candDate &&
+      normalizedOwnerOpId(item.payload) === candOpId &&
+      isOwnedByUser(item, candidate.ownerUserId),
+  );
+}
+
+/** Finds an existing queued status mutation targeting the same record (excluding append-only shift handovers). */
+export function findCoalescableMutationIndex<
+  T extends { kind: OfflineMutationKind; targetId: string; ownerUserId?: string | null },
+>(
+  queue: T[],
+  candidate: { kind: OfflineMutationKind; targetId: string; ownerUserId?: string | null },
+): number {
+  if (candidate.kind === 'shift_handover') return -1;
+  return queue.findIndex(
+    (item) =>
+      item.kind === candidate.kind &&
+      item.targetId === candidate.targetId &&
+      isOwnedByUser(item, candidate.ownerUserId),
   );
 }

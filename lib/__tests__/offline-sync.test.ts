@@ -6,7 +6,11 @@ import {
   describeQueuedReport,
   describeSignOutOfflineWarning,
   extractOfflineBlobId,
+  findCoalescableActivityIndex,
+  findCoalescableMutationIndex,
+  findCoalescableReportIndex,
   isOwnedByUser,
+  isSyncConflictError,
   OFFLINE_BLOB_PREFIX,
   rowAlreadyMatchesPatch,
   syncQueuedActivity,
@@ -660,5 +664,60 @@ describe('offline PM task, shift handover, and job order mutations', () => {
       describeSignOutOfflineWarning({ queued: 1, drafts: 3 }),
       /1 queued offline item not yet uploaded and 3 saved form drafts/,
     );
+  });
+
+  it('detects sync conflict errors via isSyncConflictError', () => {
+    assert.equal(isSyncConflictError('Conflict: this record was updated by someone else while you were offline.'), true);
+    assert.equal(isSyncConflictError('  conflict: version mismatch'), true);
+    assert.equal(isSyncConflictError('Failed to fetch'), false);
+    assert.equal(isSyncConflictError(null), false);
+  });
+
+  it('coalesces repeated offline edits for the same record without merging unrelated or handover items', () => {
+    const acts = [
+      { editingId: 'act-1', ownerUserId: 'u-1', payload: { notes: 'first' } },
+      { editingId: null, ownerUserId: 'u-1', payload: { id: 'client-act-2', notes: 'insert' } },
+    ];
+    assert.equal(findCoalescableActivityIndex(acts, { editingId: 'act-1', ownerUserId: 'u-1' }), 0);
+    assert.equal(findCoalescableActivityIndex(acts, { editingId: 'act-1', ownerUserId: 'u-2' }), -1);
+    assert.equal(
+      findCoalescableActivityIndex(acts, { editingId: null, ownerUserId: 'u-1', payload: { id: 'client-act-2' } }),
+      1,
+    );
+    assert.equal(
+      findCoalescableActivityIndex(acts, { editingId: null, ownerUserId: 'u-1', payload: { id: 'client-act-3' } }),
+      -1,
+    );
+
+    const reps = [
+      { editingId: 'rep-1', ownerUserId: 'u-1', payload: { report_date: '2026-12-01' } },
+      { editingId: null, ownerUserId: 'u-1', payload: { report_date: '2026-12-02', operator_id: 'op-1' } },
+    ];
+    assert.equal(findCoalescableReportIndex(reps, { editingId: 'rep-1', ownerUserId: 'u-1' }), 0);
+    assert.equal(
+      findCoalescableReportIndex(reps, {
+        editingId: null,
+        ownerUserId: 'u-1',
+        payload: { report_date: '2026-12-02', operator_id: 'op-1' },
+      }),
+      1,
+    );
+    assert.equal(
+      findCoalescableReportIndex(reps, {
+        editingId: null,
+        ownerUserId: 'u-1',
+        payload: { report_date: '2026-12-03', operator_id: 'op-1' },
+      }),
+      -1,
+    );
+
+    const muts = [
+      { kind: 'pm_task_status' as const, targetId: 'pm-1', ownerUserId: 'u-1' },
+      { kind: 'job_order_status' as const, targetId: 'jo-1', ownerUserId: 'u-1' },
+      { kind: 'shift_handover' as const, targetId: 'sh-1', ownerUserId: 'u-1' },
+    ];
+    assert.equal(findCoalescableMutationIndex(muts, { kind: 'pm_task_status', targetId: 'pm-1', ownerUserId: 'u-1' }), 0);
+    assert.equal(findCoalescableMutationIndex(muts, { kind: 'job_order_status', targetId: 'jo-1', ownerUserId: 'u-1' }), 1);
+    assert.equal(findCoalescableMutationIndex(muts, { kind: 'shift_handover', targetId: 'sh-1', ownerUserId: 'u-1' }), -1);
   });
 });

@@ -34,7 +34,7 @@ describe('sample-logs helpers', () => {
   });
 
   it('excludes sample rows in every KPI, badge, and report aggregate query', () => {
-    const kpiSrc = fs.readFileSync(path.resolve(process.cwd(), 'components/ActivitiesKpiTab.tsx'), 'utf8');
+    const kpiSrc = fs.readFileSync(path.resolve(process.cwd(), 'components/kpi/useActivitiesKpiData.ts'), 'utf8');
     const isSampleFilterCount = (kpiSrc.match(/\.eq\('is_sample',\s*false\)/g) ?? []).length;
     assert.equal(isSampleFilterCount, 3, 'ActivitiesKpiTab must filter is_sample=false on acts, gensetActs, and jobOrders queries');
 

@@ -2458,4 +2458,76 @@ textarea:focus-visible {
   flex-wrap: wrap;
 }
 .sync-queue-item.has-error { border-color: var(--danger-border); }
+.sync-queue-item.has-conflict { border-color: var(--warn-border); border-left: 3px solid var(--warn-fg); }
 .sync-queue-meta { display: grid; gap: 2px; min-width: 0; flex: 1 1 220px; }
+
+/* Unified Printable Document Shell & Multi-Page Print Isolation */
+.bpwi-printable-overlay { z-index: 90; }
+.bpwi-printable-sheet { width: 100%; background: #ffffff; color: #0f172a; }
+.bpwi-print-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #cbd5e1;
+}
+.bpwi-print-toolbar-title { font-size: 13.5px; color: #0f172a; }
+
+@media print {
+  body:has(.bpwi-printable-sheet),
+  body[data-print-mode='sheet'] {
+    overflow: visible !important;
+    height: auto !important;
+  }
+  body:has(.bpwi-printable-sheet) > :not(.app-main),
+  body[data-print-mode='sheet'] > :not(.app-main) {
+    display: none !important;
+  }
+  body:has(.bpwi-printable-sheet) *,
+  body[data-print-mode='sheet'] * {
+    visibility: hidden !important;
+  }
+  .bpwi-printable-overlay,
+  .bpwi-printable-sheet,
+  .bpwi-printable-sheet * {
+    visibility: visible !important;
+  }
+  .bpwi-printable-overlay {
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    right: 0 !important;
+    bottom: auto !important;
+    display: block !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: #ffffff !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    overflow: visible !important;
+    height: auto !important;
+    z-index: 9999 !important;
+  }
+  .bpwi-printable-sheet {
+    position: static !important;
+    width: 100% !important;
+    max-width: none !important;
+    max-height: none !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    box-shadow: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+    padding: 5mm !important;
+    margin: 0 !important;
+    animation: none !important;
+  }
+  .bpwi-printable-sheet.is-compact-print { padding: 2mm !important; }
+  .bpwi-printable-sheet table { page-break-inside: auto; }
+  .bpwi-printable-sheet thead { display: table-header-group; }
+  .bpwi-printable-sheet tr { break-inside: avoid; page-break-inside: avoid; }
+}

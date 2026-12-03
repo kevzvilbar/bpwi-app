@@ -25,6 +25,7 @@ import {
   THEME_STYLES,
 } from '@/components/OrgChartConnectors';
 import OrgChartMobileTree from '@/components/OrgChartMobileTree';
+import { buildPrintDocumentTitle, printDocument } from '@/lib/print-document';
 
 interface Props {
   orgId: string;
@@ -391,7 +392,18 @@ export default function OrgChart(p: Props) {
               )}
             </>
           )}
-          <button type="button" className="btn" onClick={() => window.print()}>Print / Save PDF</button>
+          <button
+            type="button"
+            className="btn"
+            onClick={() =>
+              printDocument({
+                title: buildPrintDocumentTitle(['BPWI_Org_Chart', meta.title]),
+                preset: 'a4-landscape',
+              })
+            }
+          >
+            Print / Save PDF
+          </button>
         </div>
       </div>
 

@@ -18,6 +18,7 @@ import EmployeeAccomplishmentGenerator from '@/components/EmployeeAccomplishment
 import { SampleBadge } from '@/components/SampleBadge';
 import { NAV_TAB_SYNC_EVENT, resolveReportsTab, type ReportsTabId } from '@/lib/navigation';
 import { AlertBanner, EmptyState, SegmentedTabs } from '@/components/ui';
+import { buildPrintDocumentTitle, printDocument } from '@/lib/print-document';
 
 export interface HeadOption {
   id: string;
@@ -517,7 +518,24 @@ export default function AccomplishmentReports(p: Props) {
             </a>
           )}
           {tab !== 'generate' && (
-            <button type="button" className="btn btn-primary" onClick={() => window.print()}>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() =>
+                printDocument({
+                  title: buildPrintDocumentTitle([
+                    'BPEMS-F-002',
+                    tab === 'inbox' && selectedInboxReport
+                      ? selectedInboxReport.prepared_by_name
+                      : preparedName || p.userName,
+                    tab === 'inbox' && selectedInboxReport
+                      ? selectedInboxReport.report_date
+                      : reportDate,
+                  ]),
+                  preset: 'a4-landscape',
+                })
+              }
+            >
               Print / Save PDF
             </button>
           )}

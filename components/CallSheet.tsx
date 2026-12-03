@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import EscalationContacts, { type EscalationContact } from '@/components/EscalationContacts';
 import { Badge } from '@/components/ui';
 import { DEFAULT_STATION_CODE } from '@/lib/roster-helpers';
+import { buildPrintDocumentTitle, printDocument } from '@/lib/print-document';
 
 type Op = { id: string; full_name: string; position: string | null; phone_number: string | null; default_station: string | null };
 type Shift = {
@@ -179,7 +180,16 @@ export default function CallSheet(p: {
             {p.error}
           </span>
         )}
-        <button className="btn" style={{ marginLeft: 'auto' }} onClick={() => window.print()}>
+        <button
+          className="btn"
+          style={{ marginLeft: 'auto' }}
+          onClick={() =>
+            printDocument({
+              title: buildPrintDocumentTitle(['BPWI_Call_Sheet', p.today]),
+              preset: 'a4-landscape',
+            })
+          }
+        >
           Print
         </button>
       </div>

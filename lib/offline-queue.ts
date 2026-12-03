@@ -4,6 +4,9 @@ import { uploadBlobPhoto, uploadDataUrlPhoto } from './image-compress';
 import { getErrorMessage } from './error-utils';
 import {
   extractOfflineBlobId,
+  findCoalescableActivityIndex,
+  findCoalescableMutationIndex,
+  findCoalescableReportIndex,
   isOwnedByUser,
   newClientId,
   syncQueuedActivity,
@@ -118,23 +121,45 @@ export async function enqueueOfflineActivity(
   const resolvedOwner =
     ownerUserId ?? (typeof payload.logged_by === 'string' && payload.logged_by ? payload.logged_by : null);
   const editingId = opts?.editingId?.trim() ? opts.editingId.trim() : null;
-  const nextPayload = editingId
+  const existingQueue = await getOfflineQueue(resolvedOwner);
+  const matchIdx = findCoalescableActivityIndex(existingQueue, { editingId, ownerUserId: resolvedOwner, payload });
+  const existing = matchIdx >= 0 ? existingQueue[matchIdx] : null;
+
+  const existingPayloadId =
+    !editingId && typeof existing?.payload?.id === 'string' && existing.payload.id.trim()
+      ? existing.payload.id
+      : null;
+  const nextPayload: Record<string, unknown> = editingId
     ? { ...payload }
-    : { ...payload, id: typeof payload.id === 'string' && payload.id ? payload.id : newClientId() };
+    : {
+        ...payload,
+        id: existingPayloadId ?? (typeof payload.id === 'string' && payload.id ? payload.id : newClientId()),
+      };
+
   const item: PendingOfflineActivity = {
-    queueId: `q-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    queueId: existing?.queueId ?? `q-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     queuedAt: new Date().toISOString(),
     ownerUserId: resolvedOwner,
     attempts: 0,
     lastError: null,
     lastAttemptAt: null,
     editingId,
-    expectedUpdatedAt: opts?.expectedUpdatedAt ?? null,
+    expectedUpdatedAt: existing ? (existing.expectedUpdatedAt ?? opts?.expectedUpdatedAt ?? null) : (opts?.expectedUpdatedAt ?? null),
     // Client-generated primary key makes a retried insert sync idempotent (see offline-sync-core.ts)
     payload: nextPayload,
   };
   requestPersistentStorage();
   await putRecord(STORE_NAME, item);
+
+  if (existing) {
+    const oldBlobIds = extractBlobIdsFromPhotoUrls(existing.payload?.photo_urls);
+    const nextBlobSet = new Set(extractBlobIdsFromPhotoUrls(nextPayload.photo_urls));
+    const removedBlobIds = oldBlobIds.filter((id) => !nextBlobSet.has(id));
+    if (removedBlobIds.length > 0) {
+      await deleteOfflinePhotoBlobs(removedBlobIds);
+    }
+  }
+
   notifyQueueChanged();
   return item;
 }
@@ -212,6 +237,7 @@ async function recordActivityError(item: PendingOfflineActivity, message: string
 export async function retrySingleOfflineActivity(
   sb: SupabaseClient,
   item: PendingOfflineActivity,
+  opts?: { forceOverwrite?: boolean },
 ): Promise<{ row: DailyActivityRow | null; error: string | null }> {
   try {
     const row = (await syncQueuedActivity(
@@ -220,7 +246,7 @@ export async function retrySingleOfflineActivity(
       item.payload,
       uploadQueuedPhoto,
       item.editingId ?? null,
-      item.expectedUpdatedAt ?? null,
+      opts?.forceOverwrite ? null : (item.expectedUpdatedAt ?? null),
     )) as unknown as DailyActivityRow;
     await removeOfflineItem(item.queueId);
     notifyActivitySynced([row]);
@@ -281,18 +307,29 @@ export async function enqueueOfflineReport(
 ): Promise<PendingOfflineReport> {
   const resolvedOwner =
     ownerUserId ?? (typeof payload.submitted_by === 'string' && payload.submitted_by ? payload.submitted_by : null);
-  const nextPayload = editingId
+  const existingQueue = await getOfflineReports(resolvedOwner);
+  const matchIdx = findCoalescableReportIndex(existingQueue, { editingId, ownerUserId: resolvedOwner, payload });
+  const existing = matchIdx >= 0 ? existingQueue[matchIdx] : null;
+  const existingPayloadId =
+    !editingId && typeof existing?.payload?.id === 'string' && existing.payload.id.trim()
+      ? existing.payload.id
+      : null;
+
+  const nextPayload: Record<string, unknown> = editingId
     ? { ...payload }
-    : { ...payload, id: typeof payload.id === 'string' && payload.id ? payload.id : newClientId() };
+    : {
+        ...payload,
+        id: existingPayloadId ?? (typeof payload.id === 'string' && payload.id ? payload.id : newClientId()),
+      };
   const item: PendingOfflineReport = {
-    queueId: `rep-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    queueId: existing?.queueId ?? `rep-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     queuedAt: new Date().toISOString(),
     ownerUserId: resolvedOwner,
     attempts: 0,
     lastError: null,
     lastAttemptAt: null,
     editingId,
-    expectedUpdatedAt: opts?.expectedUpdatedAt ?? null,
+    expectedUpdatedAt: existing ? (existing.expectedUpdatedAt ?? opts?.expectedUpdatedAt ?? null) : (opts?.expectedUpdatedAt ?? null),
     payload: nextPayload,
   };
   requestPersistentStorage();
@@ -352,9 +389,15 @@ async function recordReportError(item: PendingOfflineReport, message: string): P
 export async function retrySingleOfflineReport(
   sb: SupabaseClient,
   item: PendingOfflineReport,
+  opts?: { forceOverwrite?: boolean },
 ): Promise<{ ok: boolean; error: string | null }> {
   try {
-    await syncQueuedReport(sb, item.editingId, item.payload, item.expectedUpdatedAt ?? null);
+    await syncQueuedReport(
+      sb,
+      item.editingId,
+      item.payload,
+      opts?.forceOverwrite ? null : (item.expectedUpdatedAt ?? null),
+    );
     await removeOfflineReport(item.queueId);
     return { ok: true, error: null };
   } catch (err: unknown) {
@@ -405,17 +448,26 @@ export async function enqueueOfflineMutation(opts: {
   expectedUpdatedAt?: string | null;
   expectedStatus?: string | null;
 }): Promise<PendingOfflineMutation> {
+  const resolvedOwner = opts.ownerUserId?.trim() || null;
+  const existingQueue = await getOfflineMutations(resolvedOwner);
+  const matchIdx = findCoalescableMutationIndex(existingQueue, {
+    kind: opts.kind,
+    targetId: opts.targetId,
+    ownerUserId: resolvedOwner,
+  });
+  const existing = matchIdx >= 0 ? existingQueue[matchIdx] : null;
+
   const item: PendingOfflineMutation = {
-    queueId: `mut-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    queueId: existing?.queueId ?? `mut-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     kind: opts.kind,
     targetId: opts.targetId,
     queuedAt: new Date().toISOString(),
-    ownerUserId: opts.ownerUserId?.trim() || null,
+    ownerUserId: resolvedOwner,
     attempts: 0,
     lastError: null,
     lastAttemptAt: null,
-    expectedUpdatedAt: opts.expectedUpdatedAt ?? null,
-    expectedStatus: opts.expectedStatus ?? null,
+    expectedUpdatedAt: existing ? (existing.expectedUpdatedAt ?? opts.expectedUpdatedAt ?? null) : (opts.expectedUpdatedAt ?? null),
+    expectedStatus: existing ? (existing.expectedStatus ?? opts.expectedStatus ?? null) : (opts.expectedStatus ?? null),
     payload: { ...opts.payload },
   };
   requestPersistentStorage();
@@ -475,14 +527,25 @@ async function recordMutationError(item: PendingOfflineMutation, message: string
 export async function retrySingleOfflineMutation(
   sb: SupabaseClient,
   item: PendingOfflineMutation,
+  opts?: { forceOverwrite?: boolean },
 ): Promise<{ ok: boolean; error: string | null }> {
   try {
     if (item.kind === 'pm_task_status') {
-      await syncQueuedPmTaskStatus(sb, item.targetId, item.payload, item.expectedStatus ?? null);
+      await syncQueuedPmTaskStatus(
+        sb,
+        item.targetId,
+        item.payload,
+        opts?.forceOverwrite ? null : (item.expectedStatus ?? null),
+      );
     } else if (item.kind === 'shift_handover') {
       await syncQueuedShiftHandover(sb, item.payload);
     } else {
-      await syncQueuedJobOrderStatus(sb, item.targetId, item.payload, item.expectedUpdatedAt ?? null);
+      await syncQueuedJobOrderStatus(
+        sb,
+        item.targetId,
+        item.payload,
+        opts?.forceOverwrite ? null : (item.expectedUpdatedAt ?? null),
+      );
     }
     await removeOfflineMutation(item.queueId);
     return { ok: true, error: null };

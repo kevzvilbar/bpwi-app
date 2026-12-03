@@ -2,6 +2,7 @@
 
 import dynamic from 'next/dynamic';
 import { isMissingGensetsTableError } from '@/lib/gensets';
+import { buildPrintDocumentTitle, printDocument } from '@/lib/print-document';
 import PmDayInspector from '@/components/PmDayInspector';
 import { MonthPickerButton } from '@/components/ui';
 import PmPlannerModals, {
@@ -108,7 +109,15 @@ export default function PmPlanner(p: PmPlannerProps) {
                   </option>
                 ))}
               </select>
-              <button className="btn" onClick={() => window.print()}>
+              <button
+                className="btn"
+                onClick={() =>
+                  printDocument({
+                    title: buildPrintDocumentTitle(['BPWI_PM_Schedule', pm.monthLabel || p.month]),
+                    preset: 'a4-landscape',
+                  })
+                }
+              >
                 Print
               </button>
               <button className="btn" onClick={pm.exportIcs}>

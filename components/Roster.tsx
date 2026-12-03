@@ -11,6 +11,7 @@ import {
   RosterSubmitProposalModal,
 } from '@/components/RosterModals';
 import { useRosterActions, type RosterProps } from '@/components/useRosterActions';
+import { buildPrintDocumentTitle, printDocument } from '@/lib/print-document';
 
 export type { RosterProps };
 
@@ -43,7 +44,12 @@ export default function Roster(p: RosterProps) {
         onToggleMobileTools={() => r.setMobileToolsOpen((o) => !o)}
         brushLabel={r.brushLabel}
         onExportCsv={r.exportCsv}
-        onPrint={() => window.print()}
+        onPrint={() =>
+          printDocument({
+            title: buildPrintDocumentTitle(['BPWI_Shift_Schedule', p.month]),
+            preset: 'a4-landscape',
+          })
+        }
         onOpenImport={() => {
           r.setImportStatus('');
           r.setImportOpen(true);

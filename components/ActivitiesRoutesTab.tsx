@@ -1,16 +1,10 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
-import dynamic from 'next/dynamic';
+import { useEffect, useMemo, useState } from 'react';
 import type { DailyActivityRow } from '@/lib/activity-types';
-import { reportClientTelemetry } from '@/lib/client-telemetry';
 import { fmtTimeManila } from '@/lib/date';
-import { startHighAccuracyGpsCapture } from '@/lib/gps-accuracy';
 import { getMapStyleOptions, getPublicTileAdminNotice, resolveMapTileConfig } from '@/lib/map-tiles';
 import {
-  buildRouteCacheKey,
-  buildStraightLineRoute,
-  decodeEncodedPolyline,
   extractOperatorStops,
   formatDistanceKm,
   formatDuration,
@@ -18,9 +12,6 @@ import {
   parseLatLngPair,
   summarizeTeamFootprints,
   type BaseHqConfig,
-  type LatLng,
-  type RouteLegEstimate,
-  type RouteSource,
   type RouteStop,
   type RouteTravelMode,
 } from '@/lib/route-footprints';
@@ -29,19 +20,12 @@ import FreeRouteMap, { type FreeMapStyle } from '@/components/FreeRouteMap';
 import RouteBasesManager from '@/components/RouteBasesManager';
 import RouteStopsList from '@/components/RouteStopsList';
 import RoutesTeamOverview from '@/components/RoutesTeamOverview';
+import RouteLegacyHqEditor from '@/components/routes/RouteLegacyHqEditor';
+import { useRouteComputation } from '@/components/routes/useRouteComputation';
 import { AlertBanner, EmptyState, SegmentedTabs, StatCard } from '@/components/ui';
-
-const GpsPinPickerModal = dynamic(() => import('@/components/GpsPinPickerModal'), { ssr: false });
 
 type RouteOp = { id: string; full_name: string; position: string | null };
 type RouteArea = { id: string; code: string; name: string | null };
-type ComputedRouteResult = {
-  source: RouteSource;
-  totalDistanceMeters: number;
-  totalDurationSeconds: number;
-  legs: RouteLegEstimate[];
-  paths: LatLng[][];
-};
 
 const BASE_HQ_STORAGE_KEY = 'bpwi-base-hq-v1';
 const ROUNDTRIP_STORAGE_KEY = 'bpwi-route-roundtrip-enabled';
@@ -120,16 +104,6 @@ export default function ActivitiesRoutesTab(p: {
   const [baseHqLatStr, setBaseHqLatStr] = useState('');
   const [baseHqLngStr, setBaseHqLngStr] = useState('');
   const [hqEditorOpen, setHqEditorOpen] = useState(false);
-  const [hqStatusMsg, setHqStatusMsg] = useState('');
-  const [capturingHqGps, setCapturingHqGps] = useState(false);
-  const [hqPinModalOpen, setHqPinModalOpen] = useState(false);
-  const [hqHintCoords, setHqHintCoords] = useState<{ lat: number; lng: number; accuracy?: number } | null>(null);
-  const cancelHqGpsRef = useRef<(() => void) | null>(null);
-
-  useEffect(() => () => {
-    cancelHqGpsRef.current?.();
-    cancelHqGpsRef.current = null;
-  }, []);
 
   useEffect(() => {
     try {
@@ -244,109 +218,11 @@ export default function ActivitiesRoutesTab(p: {
     });
   }, [p.activities, p.date, effectiveOpId, includeCrew, baseHqConfig, areaNameById]);
 
-  const [computedRoute, setComputedRoute] = useState<ComputedRouteResult | null>(null);
-  const [routeStatus, setRouteStatus] = useState<{ loading: boolean; error: string | null }>({ loading: false, error: null });
-  const [storeWarning, setStoreWarning] = useState<string | null>(null);
-  const routeCacheRef = useRef<Record<string, ComputedRouteResult>>({});
-
   useEffect(() => {
     setSelectedStopId(null);
   }, [effectiveOpId, p.date, includeCrew, baseHqConfig]);
 
-  const stopCoordsKey = useMemo(() => buildRouteCacheKey(footprint.stops, travelMode), [footprint.stops, travelMode]);
-
-  useEffect(() => {
-    if (footprint.stops.length < 2) {
-      setComputedRoute(null);
-      setRouteStatus({ loading: false, error: null });
-      return;
-    }
-    const cached = routeCacheRef.current[stopCoordsKey];
-    if (cached) {
-      setComputedRoute(cached);
-      setRouteStatus({ loading: false, error: null });
-      return;
-    }
-
-    const controller = new AbortController();
-    setRouteStatus({ loading: true, error: null });
-
-    (async () => {
-      try {
-        const res = await fetch('/api/routes/compute', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          signal: controller.signal,
-          body: JSON.stringify({ stops: footprint.stops.map((s) => ({ lat: s.lat, lng: s.lng })), travelMode }),
-        });
-        const json = (await res.json()) as {
-          source?: RouteSource;
-          fallbackReason?: string;
-          storeWarning?: string;
-          totalDistanceMeters?: number;
-          totalDurationSeconds?: number;
-          legs?: RouteLegEstimate[];
-          encodedPolylines?: string[];
-          error?: string;
-        };
-        if (controller.signal.aborted) return;
-
-        setStoreWarning(typeof json.storeWarning === 'string' && json.storeWarning ? json.storeWarning : null);
-        if (res.status === 503) {
-          reportClientTelemetry({
-            event: 'route_compute_503',
-            category: json.storeWarning ? 'shared_store_degraded' : 'service_unavailable',
-            httpStatus: 503,
-            route: '/activities',
-            message: json.error || 'Route calculation unavailable (503)',
-          });
-        }
-        if (!res.ok) throw new Error(json.error || `Route calculation failed (HTTP ${res.status})`);
-        const paths = (json.encodedPolylines ?? []).map((enc) => decodeEncodedPolyline(enc)).filter((pts) => pts.length >= 2);
-        const source: RouteSource = json.source === 'osrm' ? 'osrm' : 'straight-line';
-        const result: ComputedRouteResult = {
-          source,
-          totalDistanceMeters: json.totalDistanceMeters ?? 0,
-          totalDurationSeconds: json.totalDurationSeconds ?? 0,
-          legs: json.legs ?? [],
-          paths,
-        };
-
-        if (source === 'osrm') {
-          routeCacheRef.current[stopCoordsKey] = result;
-          setComputedRoute(result);
-          setRouteStatus({ loading: false, error: null });
-        } else {
-          setComputedRoute(result);
-          setRouteStatus({
-            loading: false,
-            error: json.fallbackReason
-              ? `${json.fallbackReason} Showing straight-line distance baseline.`
-              : 'Road routing service unavailable. Showing straight-line distance baseline.',
-          });
-        }
-      } catch (err) {
-        if (controller.signal.aborted) return;
-        const fallback = buildStraightLineRoute(footprint.stops);
-        setComputedRoute({
-          source: 'straight-line',
-          totalDistanceMeters: fallback.totalDistanceMeters,
-          totalDurationSeconds: 0,
-          legs: fallback.legs,
-          paths: [],
-        });
-        setRouteStatus({
-          loading: false,
-          error:
-            err instanceof Error
-              ? `${err.message} Showing straight-line distance baseline.`
-              : 'Road routing unavailable. Showing straight-line distance baseline.',
-        });
-      }
-    })();
-
-    return () => controller.abort();
-  }, [footprint.stops, travelMode, stopCoordsKey]);
+  const { computedRoute, routeStatus, storeWarning } = useRouteComputation(footprint.stops, travelMode);
 
   const selectedOp = useMemo(
     () => p.operators.find((o) => o.id === effectiveOpId) ?? null,
@@ -372,56 +248,13 @@ export default function ActivitiesRoutesTab(p: {
     }
   };
 
-  const applyHqCoords = (latStr: string, lngStr: string, statusText: string) => {
+  const applyHqCoords = (latStr: string, lngStr: string) => {
     setBaseHqLatStr(latStr);
     setBaseHqLngStr(lngStr);
     setBaseHqEnabled(true);
     setRoundTripEnabled(true);
     setRoundTripPrefLoaded(true);
     saveHqToStorage(true, baseHqLabel, latStr, lngStr);
-    setHqStatusMsg(statusText);
-  };
-
-  const captureCurrentHqGps = () => {
-    if (capturingHqGps) {
-      cancelHqGpsRef.current?.();
-      cancelHqGpsRef.current = null;
-      setCapturingHqGps(false);
-      setHqStatusMsg('Cancelled GPS capture.');
-      return;
-    }
-    setCapturingHqGps(true);
-    setHqStatusMsg('Locking high-accuracy GPS (target ≤3m, max 10m)…');
-    cancelHqGpsRef.current = startHighAccuracyGpsCapture({
-      onProgress: (prog) => {
-        setHqHintCoords({ ...prog.lastCoords, accuracy: prog.bestAccuracy });
-        setHqStatusMsg(
-          prog.validCount > 0
-            ? `Refining Base HQ… ±${prog.currentAccuracy}m (${prog.validCount}/${prog.targetSamples} tight fixes)`
-            : `Locking Base HQ… ±${prog.currentAccuracy}m (waiting for ≤10m · ${prog.elapsedSec}s)`,
-        );
-      },
-      onLocked: (res) => {
-        cancelHqGpsRef.current = null;
-        setCapturingHqGps(false);
-        const latStr = res.lat.toFixed(6);
-        const lngStr = res.lng.toFixed(6);
-        setHqHintCoords({ lat: res.lat, lng: res.lng, accuracy: res.accuracy });
-        applyHqCoords(latStr, lngStr, `✓ Captured Base HQ (${latStr}, ${lngStr} · GPS ±${res.accuracy}m)`);
-      },
-      onError: (failure) => {
-        cancelHqGpsRef.current = null;
-        setCapturingHqGps(false);
-        if (failure.lastCoords) setHqHintCoords({ ...failure.lastCoords, accuracy: failure.bestAccuracy });
-        setHqStatusMsg(failure.message);
-      },
-    });
-  };
-
-  const copyHqFromFirstStop = () => {
-    const firstActStop = footprint.stops.find((s) => s.kind === 'activity');
-    if (!firstActStop) return;
-    applyHqCoords(firstActStop.lat.toFixed(6), firstActStop.lng.toFixed(6), `✓ Set Base HQ from Stop #${firstActStop.sequence}`);
   };
 
   const totalLogsForOp = footprint.mappedCount + footprint.unmappedCount;
@@ -429,12 +262,6 @@ export default function ActivitiesRoutesTab(p: {
   const isFallbackLine = !computedRoute || computedRoute.source === 'straight-line' || computedRoute.paths.length === 0;
   const tileConfig = resolveMapTileConfig(mapStyle);
   const publicTileNotice = p.isAdmin ? getPublicTileAdminNotice(mapStyle, tileConfig) : null;
-
-  const hqInputs = [
-    { label: 'HQ Label', value: baseHqLabel, onChange: setBaseHqLabel, placeholder: 'Main Plant / Base HQ', decimal: false },
-    { label: 'Latitude', value: baseHqLatStr, onChange: setBaseHqLatStr, placeholder: 'e.g. 10.775100', decimal: true },
-    { label: 'Longitude', value: baseHqLngStr, onChange: setBaseHqLngStr, placeholder: 'e.g. 122.543200', decimal: true },
-  ];
 
   const roadDistValue =
     footprint.stops.length < 2
@@ -608,95 +435,25 @@ export default function ActivitiesRoutesTab(p: {
           />
         )}
 
-        {hqEditorOpen && (!p.orgId || p.routeBasesTableReady === false) && (
-          <div className="card-pad-sm stack-sm" style={MUTED_BOX_STYLE}>
-            {p.routeBasesTableReady === false && (
-              <AlertBanner tone="warn">
-                Run migration <code>044_route_bases.sql</code> in Supabase to enable shared multi-base employee groups. Using browser-local Base HQ fallback for now.
-              </AlertBanner>
-            )}
-            <div className="text-sm font-bold">Plant / Base HQ Coordinates (saved in this browser)</div>
-            <div className="row-wrap" style={{ alignItems: 'end' }}>
-              {hqInputs.map((f) => (
-                <label key={f.label} className="field-label" style={{ flex: '1 1 140px', minWidth: 0 }}>
-                  <span>{f.label}</span>
-                  <input
-                    className="input"
-                    type="text"
-                    inputMode={f.decimal ? 'decimal' : undefined}
-                    value={f.value}
-                    onChange={(e) => f.onChange(e.target.value)}
-                    placeholder={f.placeholder}
-                  />
-                </label>
-              ))}
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
-                onClick={() => {
-                  if (!parseLatLngPair(baseHqLatStr, baseHqLngStr)) {
-                    setHqStatusMsg('Enter valid numeric latitude (-90 to 90) and longitude (-180 to 180).');
-                    return;
-                  }
-                  applyHqCoords(baseHqLatStr, baseHqLngStr, '✓ Base HQ saved and round-trip enabled.');
-                }}
-              >
-                Save &amp; Enable
-              </button>
-              <button type="button" className="btn btn-sm" onClick={captureCurrentHqGps}>
-                {capturingHqGps ? '🛰️ Locking ≤10m… (Cancel)' : 'Use Device GPS (≤10m)'}
-              </button>
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() => {
-                  cancelHqGpsRef.current?.();
-                  cancelHqGpsRef.current = null;
-                  setCapturingHqGps(false);
-                  setHqPinModalOpen(true);
-                }}
-              >
-                🗺️ Pin HQ on Map
-              </button>
-              {footprint.stops.some((s) => s.kind === 'activity') && (
-                <button type="button" className="btn btn-sm" onClick={copyHqFromFirstStop}>
-                  Use Stop #1 GPS
-                </button>
-              )}
-              {parsedHqCoords && (
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => {
-                    setBaseHqEnabled(false);
-                    setBaseHqLatStr('');
-                    setBaseHqLngStr('');
-                    saveHqToStorage(false, baseHqLabel, '', '');
-                    setHqStatusMsg('Cleared saved Base HQ.');
-                  }}
-                >
-                  Clear
-                </button>
-              )}
-            </div>
-            {hqStatusMsg && <div className="text-secondary-sm">{hqStatusMsg}</div>}
-          </div>
-        )}
-
-        {hqPinModalOpen && (
-          <GpsPinPickerModal
-            open={hqPinModalOpen}
+        {(!p.orgId || p.routeBasesTableReady === false) && (
+          <RouteLegacyHqEditor
+            open={hqEditorOpen}
             isAdmin={p.isAdmin}
-            initialLat={parsedHqCoords?.lat ?? null}
-            initialLng={parsedHqCoords?.lng ?? null}
-            hintCoords={hqHintCoords}
-            title="Pin Base HQ Location"
-            onClose={() => setHqPinModalOpen(false)}
-            onConfirm={({ lat, lng }) => {
-              const latStr = lat.toFixed(6);
-              const lngStr = lng.toFixed(6);
-              setHqPinModalOpen(false);
-              applyHqCoords(latStr, lngStr, `✓ Pinned Base HQ (${latStr}, ${lngStr})`);
+            routeBasesTableReady={p.routeBasesTableReady}
+            baseHqLabel={baseHqLabel}
+            setBaseHqLabel={setBaseHqLabel}
+            baseHqLatStr={baseHqLatStr}
+            setBaseHqLatStr={setBaseHqLatStr}
+            baseHqLngStr={baseHqLngStr}
+            setBaseHqLngStr={setBaseHqLngStr}
+            parsedHqCoords={parsedHqCoords}
+            stops={footprint.stops}
+            onApplyHqCoords={applyHqCoords}
+            onClearHq={() => {
+              setBaseHqEnabled(false);
+              setBaseHqLatStr('');
+              setBaseHqLngStr('');
+              saveHqToStorage(false, baseHqLabel, '', '');
             }}
           />
         )}

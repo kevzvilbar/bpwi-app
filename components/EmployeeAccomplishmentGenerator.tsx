@@ -18,6 +18,7 @@ import {
 import AccomplishmentEntryEditor from '@/components/AccomplishmentEntryEditor';
 import AccomplishmentFormSheet from '@/components/AccomplishmentFormSheet';
 import { AlertBanner, EmptyState } from '@/components/ui';
+import { buildPrintDocumentTitle, printDocument } from '@/lib/print-document';
 
 export interface EmployeeAccomplishmentGeneratorProps {
   orgId: string;
@@ -219,7 +220,16 @@ export default function EmployeeAccomplishmentGenerator({
               type="button"
               className="btn btn-primary btn-sm"
               disabled={!selectedOpId || loading}
-              onClick={() => window.print()}
+              onClick={() =>
+                printDocument({
+                  title: buildPrintDocumentTitle([
+                    'BPEMS-F-002',
+                    preparedName || selectedOp?.full_name || 'Employee',
+                    reportDate,
+                  ]),
+                  preset: 'a4-landscape',
+                })
+              }
             >
               Print / Save PDF
             </button>
