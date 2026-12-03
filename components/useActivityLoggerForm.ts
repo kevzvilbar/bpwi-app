@@ -33,12 +33,16 @@ import { validateActivityDetails } from '@/lib/activities/registry';
 import { compressImageFile, uploadActivityPhoto } from '@/lib/image-compress';
 import {
   buildSavedLocationCatalog,
-  matchAccountPhaseLocation,
   normalizeLocationKey,
   resolveSavedLocation,
   validateSingleSavedLocation,
   type PmLocationRow,
 } from '@/lib/pm-locations';
+import {
+  filterLocationsForActivity,
+  getSubUnitQuickSitesForArea,
+  matchAccountServiceArea,
+} from '@/lib/site-topology';
 import { extractOfflineBlobId, newClientId, OFFLINE_BLOB_PREFIX } from '@/lib/offline-sync-core';
 import {
   buildActivityDraftKey,
@@ -240,6 +244,25 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
   const locationCatalog = useMemo(
     () => buildSavedLocationCatalog(localPmLocations, p.areas),
     [localPmLocations, p.areas],
+  );
+  const detectedAccountArea = useMemo(
+    () => matchAccountServiceArea(details.accountNumber),
+    [details.accountNumber],
+  );
+  const activityLocationCatalog = useMemo(
+    () =>
+      filterLocationsForActivity(locationCatalog, activityType, {
+        areaCodeFilter: detectedAccountArea?.code ?? null,
+        legacyAllowed: legacyAllowedSites,
+      }),
+    [locationCatalog, activityType, detectedAccountArea, legacyAllowedSites],
+  );
+  const accountQuickSites = useMemo(
+    () =>
+      detectedAccountArea
+        ? getSubUnitQuickSitesForArea(detectedAccountArea.code, activityLocationCatalog)
+        : undefined,
+    [detectedAccountArea, activityLocationCatalog],
   );
   const maxPmLocationSortOrder = useMemo(
     () => (localPmLocations.length > 0 ? Math.max(...localPmLocations.map((l) => l.sort_order)) : -1),
@@ -542,10 +565,6 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
     lastParsedRef.current = clean;
 
     setBlockLot((prev) => (prev ? prev : parsed.blockLotFormatted));
-    const matchedLoc = matchAccountPhaseLocation(locationCatalog, parsed.projectCode, parsed.phaseCode);
-    if (matchedLoc) {
-      setSiteOrWell((prev) => (prev ? prev : matchedLoc.name));
-    }
     if (!areaTouched) {
       const matchedArea = stationAreas.find(
         (a) =>
@@ -554,7 +573,7 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
       );
       if (matchedArea) setAreaCodeId(matchedArea.id);
     }
-  }, [details.accountNumber, areaTouched, stationAreas, locationCatalog]);
+  }, [details.accountNumber, areaTouched, stationAreas]);
 
   const currentSnapshot = useMemo(
     () =>
@@ -956,7 +975,9 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
     stationAreas, activityType, setActivityType, leadOpId, setLeadOpId, crewOpIds, showAllOps, setShowAllOps,
     shiftTypeId, setShiftTypeId, areaCodeId, setAreaCodeId, setAreaTouched, siteOrWell, setSiteOrWell,
     isPaviaOnlyActivity, paviaPlantSiteName,
-    locationCatalog, legacyAllowedSites, canManagePmLocations, maxPmLocationSortOrder, handlePmLocationAdded,
+    locationCatalog: activityLocationCatalog,
+    accountQuickSites,
+    legacyAllowedSites, canManagePmLocations, maxPmLocationSortOrder, handlePmLocationAdded,
     blockLot, setBlockLot, startedHHMM, setStartedHHMM, completedHHMM, setCompletedHHMM, notes, setNotes,
     gpsLat, gpsLng, gpsAccuracyM, gpsSource, handleGpsChange, photos, savedBytesTotal, uploadingPhoto,
     handlePhotoUpload, handleRemovePhoto, details, setDetails, sigCanvasRef, sigDrawingRef, setHasSignature,

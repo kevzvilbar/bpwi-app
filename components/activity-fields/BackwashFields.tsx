@@ -12,14 +12,17 @@ import {
   type BackwashFlowUnit,
   type BackwashVolumeMode,
 } from '@/lib/backwash-volume';
+import { isWakeboardPlantSite, WAKEBOARD_FILTER_UNITS } from '@/lib/site-topology';
 import { Badge, ChipButton, FieldSection, FormField } from '@/components/ui';
 
 interface BackwashFieldsProps {
   fields: ActivityDetailFieldsState;
   setFields: React.Dispatch<React.SetStateAction<ActivityDetailFieldsState>>;
+  siteOrWell?: string;
 }
 
-export default function BackwashFields({ fields, setFields }: BackwashFieldsProps) {
+export default function BackwashFields({ fields, setFields, siteOrWell }: BackwashFieldsProps) {
+  const isWakeboard = isWakeboardPlantSite(siteOrWell);
   const patch = (updates: Partial<ActivityDetailFieldsState>) =>
     setFields((prev) => ({ ...prev, ...updates }));
 
@@ -56,6 +59,26 @@ export default function BackwashFields({ fields, setFields }: BackwashFieldsProp
         ) : undefined
       }
     >
+      {isWakeboard && (
+        <div className="field-subpanel">
+          <span className="section-eyebrow">Wakeboard Filter Unit</span>
+          <div className="row-wrap" role="group" aria-label="Wakeboard Filter Unit">
+            {WAKEBOARD_FILTER_UNITS.map((unit) => {
+              const active = fields.filterUnit === unit;
+              return (
+                <ChipButton
+                  key={unit}
+                  active={active}
+                  tone="violet"
+                  onClick={() => patch({ filterUnit: active ? '' : unit })}
+                >
+                  {active ? `✓ ${unit}` : unit}
+                </ChipButton>
+              );
+            })}
+          </div>
+        </div>
+      )}
       <div className="form-grid-sm">
         <FormField label="Duration (mins, auto from time)">
           <input

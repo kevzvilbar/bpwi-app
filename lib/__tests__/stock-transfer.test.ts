@@ -19,6 +19,7 @@ describe('stock-transfer domain helpers', () => {
     assert.equal(convertTransferQtyToBase(1, 'CHLORINE_LIQ', 'drum_200l'), 200);
     assert.equal(convertTransferQtyToBase(4, 'PAC', 'sack_25kg'), 100);
     assert.equal(convertTransferQtyToBase(6, 'BAG_FILTER_5UM', 'pcs'), 6);
+    assert.equal(convertTransferQtyToBase(2, 'CHLORINE_REAGENT', 'box_100'), 200);
   });
 
   it('validates destination site, rejects same source/destination, and requires positive items', () => {

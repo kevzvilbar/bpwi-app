@@ -199,7 +199,7 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
               orgId={p.orgId}
               legacyAllowed={f.legacyAllowedSites}
               maxSortOrder={f.maxPmLocationSortOrder}
-              quickSites={subSites}
+              quickSites={f.accountQuickSites ?? subSites}
               onChange={f.setSiteOrWell}
               onLocationAdded={f.handlePmLocationAdded}
             />

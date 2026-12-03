@@ -117,7 +117,7 @@ export function buildActivitySubmitPayload(input: BuildActivitySubmitPayloadInpu
       : {
           ...details,
           samplePoint: activityType === 'water_sampling' ? locText || details.samplePoint : details.samplePoint,
-          filterUnit: activityType === 'backwash' ? siteText || details.filterUnit : details.filterUnit,
+          filterUnit: activityType === 'backwash' ? details.filterUnit.trim() || siteText : details.filterUnit,
           backwashDurationMin:
             activityType === 'backwash'
               ? calcDurationMinutes(startedHHMM, completedHHMM)

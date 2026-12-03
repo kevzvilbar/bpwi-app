@@ -2,7 +2,7 @@ import { fetchAll, getProfile } from '@/lib/profile';
 import { manilaToday } from '@/lib/date';
 import { PM_TASK_COLUMNS, PM_TASK_COLUMNS_LEGACY } from '@/lib/query-columns';
 import { isMissingCompletedByColumnError } from '@/lib/pm-credit';
-import { isMissingPmLocationsTableError, type PmLocationRow } from '@/lib/pm-locations';
+import { fetchPmLocations, isMissingPmLocationsTableError, type PmLocationRow } from '@/lib/pm-locations';
 import { isMissingGensetsTableError, type GensetRow } from '@/lib/gensets';
 import PmPlanner from '@/components/PmPlanner';
 
@@ -57,7 +57,7 @@ export default async function PmPage({ searchParams }: { searchParams: Promise<{
       .select('holiday_date, name, holiday_type')
       .gte('holiday_date', first)
       .lte('holiday_date', last),
-    sb.from('pm_locations').select('id, name, sort_order').order('sort_order').order('name'),
+    fetchPmLocations(sb),
     sb.from('gensets').select('id, control_no, brand_model, kva_rating, fuel_type, status, current_location, notes').order('control_no'),
   ]);
 

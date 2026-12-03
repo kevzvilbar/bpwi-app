@@ -1,6 +1,6 @@
 # Supabase Migrations (`bpwi-app`)
 
-Migrations in this folder are strictly numbered (`001`–`049`) and verified by `npm test` (`lib/__tests__/migrations.test.ts`), which checks:
+Migrations in this folder are strictly numbered (`001`–`050`) and verified by `npm test` (`lib/__tests__/migrations.test.ts`), which checks:
 - Sequential numbering with no gaps or duplicates.
 - Every newly created table enables Row Level Security (`ENABLE ROW LEVEL SECURITY`).
 
@@ -13,7 +13,7 @@ supabase db push
 ```
 
 ### Option B — Supabase SQL Editor (Manual Fallback)
-Run each file in ascending numeric order (`001_init.sql` → `049_data_integrity_and_transfer_hardening.sql`). All migrations are written idempotently (`IF NOT EXISTS`, `CREATE OR REPLACE`, `DROP POLICY IF EXISTS`).
+Run each file in ascending numeric order (`001_init.sql` → `050_service_areas_and_site_topology.sql`). All migrations are written idempotently (`IF NOT EXISTS`, `CREATE OR REPLACE`, `DROP POLICY IF EXISTS`).
 
 ## Optional Local Seeds
 Org-chart structural templates do not commit employee names in migrations. To assign local directory names outside version control, copy `supabase/seeds/org_chart.example.sql` to `supabase/seeds/org_chart.local.sql` (gitignored) or assign holders in `/org-chart`.
@@ -59,3 +59,4 @@ Org-chart structural templates do not commit employee names in migrations. To as
 - `047`: Pavia Plant Overhaul — add org-readable `pavia_plant_config` (power multiplier, meter serials, target reading time, alert thresholds), add `pavia_plant_cost_rates.diesel_cost_per_l`, extend `pavia_plant_daily_readings` with meter proof photos, Product Tanks 1–4 levels, Booster/Spare alternation, and Clarifier 1–2 desludging runs, and extend `activity_media_is_referenced()` / Storage policies for meter proof photos.
 - `048`: Chemical & consumable stock transfers between sites — add `consumable_movements.transfer_group_id` and extend `sync_consumable_inventory_from_activity()` to handle `stock_transfer` field activities with paired `transfer_out` / `transfer_in` rows and optional pack/container conversions (45/50 kg drums, 20 L carboys, 25 kg sacks/pails).
 - `049`: Data integrity, transfer validation & revision history — change `schedule_assignments`/`standby_assignments`/`leave_records`/`change_request_items` `operator_id` FKs to `ON DELETE RESTRICT`; add `consumable_pack_sizes` table and split `sync_consumable_inventory_from_activity()` into modular helpers; validate canonical `pm_locations` sites, compute transfer quantities strictly server-side, and block negative overdrafts; add `daily_activity_revisions` + 14-day backdate limit on non-admin real activity inserts.
+- `050`: Service areas & site topology — add `area_code`/`site_type`/`tank_type`/`network_group`/`inventory_site_name`/`is_active` metadata columns on `pm_locations`, seed canonical BPWI plants/wells/tanks/subdivision zones (`BAR`, `PRR`, `PR2`, `DHP`, `LEG`, `Pavia Plant`, `Wakeboard Plant` + `Wakeboard Well 1–2` + `Wakeboard Channel`) via `seed_bpwi_site_topology()`, seed `CHLORINE_REAGENT` (DPD residual reagent + 100-sachet box pack), and route sub-asset chlorine refills to their parent plant inventory (`Wakeboard Plant`).

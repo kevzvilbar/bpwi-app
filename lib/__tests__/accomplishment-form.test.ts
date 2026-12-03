@@ -79,9 +79,11 @@ describe('BPEMS-F-002 accomplishment form mapping', () => {
     assert.match(disconnRemarks, /Reading Upon Disconnection: 89 m³/);
   });
 
-  it('parses PH, BLK, and LOT from free-text block_lot', () => {
+  it('parses PH, Village, Site, BLK, and LOT from free-text block_lot', () => {
     assert.deepEqual(parseLocationParts('Ph 2 Blk 14 Lot 8'), { ph: '2', blk: '14', lot: '8' });
     assert.deepEqual(parseLocationParts('Block 004 Lot 012'), { ph: '', blk: '004', lot: '012' });
+    assert.deepEqual(parseLocationParts('Village 3 Blk 2 Lot 5'), { ph: 'V3', blk: '2', lot: '5' });
+    assert.deepEqual(parseLocationParts('Site 4 Blk 1 Lot 9'), { ph: 'S4', blk: '1', lot: '9' });
   });
 
   it('formats ISO timestamps into Manila 12-hour time', () => {

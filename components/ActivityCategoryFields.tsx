@@ -116,7 +116,7 @@ const ACTIVITY_FIELD_RENDERERS: Record<string, FieldRenderer> = {
     />
   ),
   water_sampling: (p) => <WaterSamplingFields fields={p.fields} setFields={p.setFields} />,
-  backwash: (p) => <BackwashFields fields={p.fields} setFields={p.setFields} />,
+  backwash: (p) => <BackwashFields fields={p.fields} setFields={p.setFields} siteOrWell={p.siteOrWell} />,
   thermal_scanning: (p) => <ThermalScanningFields fields={p.fields} setFields={p.setFields} />,
   water_level_monitoring: (p) => <WaterLevelFields fields={p.fields} setFields={p.setFields} />,
   well_pull_out: (p) => (

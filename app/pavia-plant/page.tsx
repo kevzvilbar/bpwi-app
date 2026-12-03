@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getProfile } from '@/lib/profile';
 import { manilaToday } from '@/lib/date';
-import { isMissingPmLocationsTableError, type PmLocationRow } from '@/lib/pm-locations';
+import { fetchPmLocations, isMissingPmLocationsTableError, type PmLocationRow } from '@/lib/pm-locations';
 import ActivitiesPaviaPlantTab from '@/components/ActivitiesPaviaPlantTab';
 
 export const dynamic = 'force-dynamic';
@@ -37,7 +37,7 @@ export default async function PaviaPlantCockpitPage({
       .from('schedule_assignments')
       .select('operator_id, schedule_date, shift_type_id, area_code_id')
       .eq('schedule_date', today),
-    p.sb.from('pm_locations').select('id, organization_id, name, sort_order').order('sort_order').order('name'),
+    fetchPmLocations(p.sb, { includeOrganizationId: true }),
   ]);
 
   const pmLocationsReady = !locationsRes.error || !isMissingPmLocationsTableError(locationsRes.error);

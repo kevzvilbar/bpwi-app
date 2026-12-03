@@ -419,6 +419,12 @@ export type Database = {
           organization_id: string;
           name: string;
           sort_order: number;
+          area_code: string | null;
+          site_type: string;
+          tank_type: string;
+          network_group: string | null;
+          inventory_site_name: string | null;
+          is_active: boolean;
           created_at: string;
         };
         Insert: {
@@ -426,6 +432,12 @@ export type Database = {
           organization_id: string;
           name: string;
           sort_order?: number;
+          area_code?: string | null;
+          site_type?: string;
+          tank_type?: string;
+          network_group?: string | null;
+          inventory_site_name?: string | null;
+          is_active?: boolean;
           created_at?: string;
         };
         Update: {
@@ -433,6 +445,12 @@ export type Database = {
           organization_id?: string;
           name?: string;
           sort_order?: number;
+          area_code?: string | null;
+          site_type?: string;
+          tank_type?: string;
+          network_group?: string | null;
+          inventory_site_name?: string | null;
+          is_active?: boolean;
           created_at?: string;
         };
         Relationships: [];

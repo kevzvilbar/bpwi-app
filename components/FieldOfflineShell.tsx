@@ -7,7 +7,7 @@ import { supabaseBrowser } from '@/lib/supabase/client';
 import { addIsoDays, fmtTimeManila, manilaNowMinutes, manilaToday } from '@/lib/date';
 import { computePermissions } from '@/lib/permissions';
 import { isMissingCompletedByColumnError } from '@/lib/pm-credit';
-import { isMissingPmLocationsTableError, type PmLocationRow } from '@/lib/pm-locations';
+import { fetchPmLocations, isMissingPmLocationsTableError, type PmLocationRow } from '@/lib/pm-locations';
 import { isMissingPaviaPlantTableError } from '@/lib/pavia-plant-ops';
 import {
   buildOwnActivityOrFilter,
@@ -141,7 +141,7 @@ export default function FieldOfflineShell() {
             if (ownActFilter) q = q.or(ownActFilter);
             return q;
           })(),
-          sb.from('pm_locations').select('id, name, sort_order').order('sort_order').order('name'),
+          fetchPmLocations(sb),
           sb.from('pavia_plant_daily_readings').select('id').eq('reading_date', targetDate).limit(1),
         ]);
 

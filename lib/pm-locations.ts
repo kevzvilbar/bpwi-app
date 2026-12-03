@@ -9,6 +9,12 @@ export interface PmLocationRow {
   id: string;
   name: string;
   sort_order: number;
+  area_code?: string | null;
+  site_type?: string | null;
+  tank_type?: string | null;
+  network_group?: string | null;
+  inventory_site_name?: string | null;
+  is_active?: boolean | null;
 }
 
 export interface PmAreaWithSubSites {
@@ -23,6 +29,12 @@ export interface PmLocationOption {
   name: string;
   source: 'pm_locations' | 'station_sub_site' | 'both';
   stationCode?: string;
+  area_code?: string | null;
+  site_type?: string | null;
+  tank_type?: string | null;
+  network_group?: string | null;
+  inventory_site_name?: string | null;
+  is_active?: boolean | null;
 }
 
 export function normalizeLocationKey(raw: string): string {
@@ -40,7 +52,16 @@ export function buildSavedLocationCatalog(
     if (!cleaned) continue;
     const key = normalizeLocationKey(cleaned);
     if (!byKey.has(key)) {
-      byKey.set(key, { name: cleaned, source: 'pm_locations' });
+      byKey.set(key, {
+        name: cleaned,
+        source: 'pm_locations',
+        area_code: row.area_code ?? null,
+        site_type: row.site_type ?? null,
+        tank_type: row.tank_type ?? null,
+        network_group: row.network_group ?? null,
+        inventory_site_name: row.inventory_site_name ?? null,
+        is_active: row.is_active ?? true,
+      });
     }
   }
 
@@ -244,4 +265,59 @@ export function isMissingPmLocationsTableError(
   if (err.code === '42P01' || err.code === 'PGRST205') return true;
   const msg = err.message ?? '';
   return /pm_locations.*does not exist|could not find the table.*pm_locations/i.test(msg);
+}
+
+export const PM_LOCATION_COLUMNS =
+  'id, name, sort_order, area_code, site_type, tank_type, network_group, inventory_site_name, is_active';
+export const PM_LOCATION_COLUMNS_WITH_ORG =
+  'id, organization_id, name, sort_order, area_code, site_type, tank_type, network_group, inventory_site_name, is_active';
+export const PM_LOCATION_COLUMNS_LEGACY = 'id, name, sort_order';
+export const PM_LOCATION_COLUMNS_WITH_ORG_LEGACY = 'id, organization_id, name, sort_order';
+
+export function isMissingPmLocationMetadataError(
+  err: { code?: string; message?: string } | null | undefined,
+): boolean {
+  if (!err) return false;
+  if (err.code === '42703' || err.code === 'PGRST204') return true;
+  const msg = err.message ?? '';
+  return /(?:area_code|site_type|tank_type|network_group|inventory_site_name|is_active).*(?:does not exist|schema cache)/i.test(msg);
+}
+
+interface PmLocationSelectQuery {
+  select: (cols: string) => {
+    order: (col: string) => {
+      order: (col: string) => PromiseLike<{
+        data: PmLocationRow[] | null;
+        error: { code?: string; message?: string } | null;
+      }>;
+    };
+  };
+}
+
+/** Loads `pm_locations` with 050 topology metadata columns, falling back on pre-050 databases. */
+export async function fetchPmLocations(
+  client: { from: (table: 'pm_locations') => unknown },
+  opts?: { includeOrganizationId?: boolean },
+): Promise<{
+  data: PmLocationRow[] | null;
+  error: { code?: string; message?: string } | null;
+}> {
+  const fromLocations = () => client.from('pm_locations') as PmLocationSelectQuery;
+  const primaryCols = opts?.includeOrganizationId
+    ? PM_LOCATION_COLUMNS_WITH_ORG
+    : PM_LOCATION_COLUMNS;
+  const primary = await fromLocations()
+    .select(primaryCols)
+    .order('sort_order')
+    .order('name');
+  if (!primary.error || !isMissingPmLocationMetadataError(primary.error)) {
+    return primary;
+  }
+  const legacyCols = opts?.includeOrganizationId
+    ? PM_LOCATION_COLUMNS_WITH_ORG_LEGACY
+    : PM_LOCATION_COLUMNS_LEGACY;
+  return fromLocations()
+    .select(legacyCols)
+    .order('sort_order')
+    .order('name');
 }

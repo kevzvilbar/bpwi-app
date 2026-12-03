@@ -9,7 +9,7 @@ import {
   SHIFT_HANDOVER_COLUMNS,
 } from '@/lib/query-columns';
 import { isMissingCompletedByColumnError } from '@/lib/pm-credit';
-import { isMissingPmLocationsTableError, type PmLocationRow } from '@/lib/pm-locations';
+import { fetchPmLocations, isMissingPmLocationsTableError, type PmLocationRow } from '@/lib/pm-locations';
 import { isMissingRouteBasesTableError, type RouteBaseRow } from '@/lib/route-bases';
 import { isMissingPaviaPlantTableError } from '@/lib/pavia-plant-ops';
 import { mergeJobOrders } from '@/lib/job-order-merge';
@@ -115,7 +115,7 @@ export default async function ActivitiesPage({ searchParams }: { searchParams: P
       .lte('handover_date', date)
       .order('created_at', { ascending: false })
       .limit(30),
-    p.sb.from('pm_locations').select('id, name, sort_order').order('sort_order').order('name'),
+    fetchPmLocations(p.sb),
     p.sb.from('route_bases').select('id, name, lat, lng, is_default, operator_ids, sort_order').order('sort_order').order('name'),
     p.sb.from('pavia_plant_daily_readings').select('id').eq('reading_date', today).limit(1),
   ]);

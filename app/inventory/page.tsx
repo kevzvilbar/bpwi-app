@@ -1,5 +1,5 @@
 import { fetchAll, getProfile } from '@/lib/profile';
-import { buildSavedLocationCatalog, isMissingPmLocationsTableError, type PmLocationRow } from '@/lib/pm-locations';
+import { buildSavedLocationCatalog, fetchPmLocations, isMissingPmLocationsTableError, type PmLocationRow } from '@/lib/pm-locations';
 import {
   INVENTORY_LEDGER_PAGE_SIZE,
   isMissingInventoryTableError,
@@ -37,7 +37,7 @@ export default async function InventoryPage() {
       .order('movement_date', { ascending: false })
       .order('created_at', { ascending: false })
       .range(0, INVENTORY_LEDGER_PAGE_SIZE - 1),
-    sb.from('pm_locations').select('id, name, sort_order').order('sort_order').order('name'),
+    fetchPmLocations(sb),
     sb.from('area_codes').select('id, code, name, category, sub_sites'),
     sb.from('user_profiles').select('id, full_name').eq('organization_id', orgId),
   ]);

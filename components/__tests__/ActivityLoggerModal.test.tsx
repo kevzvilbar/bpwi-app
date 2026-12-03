@@ -1001,7 +1001,7 @@ describe('ActivityLoggerModal', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/Well \/ Pump \/ Site is required/i);
   });
 
-  it('auto-fills matched Saved PM Location from 12-digit customer account and leaves field empty if unmatched', async () => {
+  it('matches 3-char service area prefix from 12-digit customer account, offers sub-unit chips without guessing chars 4-6, and leaves field empty if unmatched', async () => {
     const user = userEvent.setup();
     const { rerender } = render(
       <ActivityLoggerModal
@@ -1014,10 +1014,16 @@ describe('ActivityLoggerModal', () => {
     );
 
     const accInput = screen.getByLabelText(/Account #/i);
-    await user.type(accInput, 'BAR002003004');
+    await user.type(accInput, 'BARSO2003004');
     await waitFor(() => {
-      expect((screen.getByLabelText(/Well \/ Pump \/ Site \*/i) as HTMLInputElement).value).toBe('BAR Phase 2');
+      expect((screen.getByLabelText(/Block & Lot/i) as HTMLInputElement).value).toBe('Block 003 Lot 004');
     });
+    expect((screen.getByLabelText(/Well \/ Pump \/ Site \*/i) as HTMLInputElement).value).toBe('');
+
+    const barPhase2Chip = screen.getByRole('button', { name: 'BAR Phase 2' });
+    expect(screen.getByRole('button', { name: 'BAR Phase 1' })).toBeInTheDocument();
+    await user.click(barPhase2Chip);
+    expect((screen.getByLabelText(/Well \/ Pump \/ Site \*/i) as HTMLInputElement).value).toBe('BAR Phase 2');
 
     rerender(
       <ActivityLoggerModal
@@ -1265,6 +1271,60 @@ describe('ActivityLoggerModal', () => {
             baseUnit: 'kg',
           }),
         ],
+      }),
+    });
+  });
+
+  it('shows Zeomedia Filter 1-4 chips for Wakeboard Plant backwash and saves selected filterUnit', async () => {
+    const user = userEvent.setup();
+    const onSaved = vi.fn();
+    activityInsertSingleMock.mockResolvedValue({
+      data: makeSavedRow({ activity_type: 'backwash', site_or_well: 'Wakeboard Plant' }),
+      error: null,
+    });
+
+    render(
+      <ActivityLoggerModal
+        {...loggerProps}
+        pmLocations={[
+          { id: 'loc-pavia', name: 'Pavia Plant', sort_order: 1 },
+          { id: 'loc-wb', name: 'Wakeboard Plant', sort_order: 2 },
+        ]}
+        onClose={vi.fn()}
+        onSaved={onSaved}
+      />,
+    );
+
+    await user.selectOptions(screen.getByLabelText(/Activity Type \*/i), 'backwash');
+    const siteInput = screen.getByLabelText(/Well \/ Pump \/ Site \*/i);
+    await user.type(siteInput, 'Wakeboard');
+    const listbox = await screen.findByRole('listbox');
+    fireEvent.mouseDown(within(listbox).getByRole('option', { name: /Wakeboard Plant/i }));
+
+    expect(screen.getByRole('button', { name: 'Zeomedia Filter 1' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Zeomedia Filter 2' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Zeomedia Filter 3' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Zeomedia Filter 4' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Zeomedia Filter 3' }));
+
+    await user.type(screen.getByLabelText(/Start Time \*/i), '08:00');
+    await user.type(screen.getByLabelText(/Pressure In — Before Backwash \(PSI\) \*/i), '35');
+    await user.type(screen.getByLabelText(/Pressure Out — Before Backwash \(PSI\) \*/i), '22');
+    await user.type(screen.getByLabelText(/Product Turbidity — Start \(NTU\) \*/i), '1.2');
+    await user.type(screen.getByLabelText(/Product Turbidity — End \(NTU\) \*/i), '0.4');
+    await user.type(screen.getByLabelText(/Meter Reading — Before Backwash \(m³\) \*/i), '1000');
+    await user.type(screen.getByLabelText(/Meter Reading — After Backwash \(m³\) \*/i), '1012');
+
+    await user.click(screen.getByRole('button', { name: 'Test attach GPS' }));
+    await user.click(screen.getByRole('button', { name: 'Submit Activity Log' }));
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+    expect(activityInsertPayloads[0]).toMatchObject({
+      activity_type: 'backwash',
+      site_or_well: 'Wakeboard Plant',
+      details: expect.objectContaining({
+        filterUnit: 'Zeomedia Filter 3',
       }),
     });
   });

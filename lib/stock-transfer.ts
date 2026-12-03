@@ -12,6 +12,7 @@ export const STOCK_TRANSFER_ACTIVITY_TYPE = 'stock_transfer';
 export type StockTransferItemCode =
   | 'CHLORINE_GRAN'
   | 'CHLORINE_LIQ'
+  | 'CHLORINE_REAGENT'
   | 'PAC'
   | 'POLYMER_CATIONIC'
   | 'BAG_FILTER_5UM'
@@ -56,6 +57,16 @@ export const STOCK_TRANSFER_ITEMS: readonly StockTransferItemSpec[] = [
       { id: 'L', label: 'Liters (L)', shortLabel: 'L', factor: 1 },
       { id: 'carboy_20l', label: 'Carboys (20 L)', shortLabel: '20 L carboy', factor: 20 },
       { id: 'drum_200l', label: 'Drums (200 L)', shortLabel: '200 L drum', factor: 200 },
+    ],
+  },
+  {
+    code: 'CHLORINE_REAGENT',
+    label: 'Chlorine DPD Reagent (Residual Checking)',
+    shortLabel: 'Cl₂ DPD Reagent',
+    baseUnit: 'pcs',
+    packOptions: [
+      { id: 'pcs', label: 'Sachets / Packs (pcs)', shortLabel: 'pc', factor: 1 },
+      { id: 'box_100', label: 'Boxes (100 sachets)', shortLabel: '100-pc box', factor: 100 },
     ],
   },
   {

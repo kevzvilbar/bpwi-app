@@ -1,5 +1,5 @@
 import { getProfile } from '@/lib/profile';
-import { isMissingPmLocationsTableError, type PmLocationRow } from '@/lib/pm-locations';
+import { fetchPmLocations, isMissingPmLocationsTableError, type PmLocationRow } from '@/lib/pm-locations';
 import { isMissingGensetsTableError, type GensetRow } from '@/lib/gensets';
 import Setup from '@/components/Setup';
 import type { Person } from '@/components/DepartmentHeads';
@@ -31,7 +31,7 @@ export default async function OperatorsPage() {
       ? sb.from('gensets').select('id, control_no, brand_model, kva_rating, fuel_type, status, current_location, notes').order('control_no')
       : Promise.resolve({ data: [], error: null }),
     isAdmin
-      ? sb.from('pm_locations').select('id, name, sort_order').order('sort_order').order('name')
+      ? fetchPmLocations(sb)
       : Promise.resolve({ data: [], error: null }),
   ]);
 

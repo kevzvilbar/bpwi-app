@@ -114,7 +114,8 @@ export function formatManilaTime12(isoOrTime: string | null | undefined): string
 }
 
 /**
- * Extracts PH / BLK / LOT from a free-text `block_lot` string like `"Ph 2 Blk 4 Lot 12"` or `"B4 L12"`.
+ * Extracts PH / Village / Site (`ph`), BLK (`blk`), and LOT (`lot`) from a free-text
+ * `block_lot` or subdivision string like `"Ph 2 Blk 4 Lot 12"`, `"Village 3 Blk 1 Lot 5"`, or `"Site 4 B2 L8"`.
  */
 export function parseLocationParts(blockLot: string | null | undefined): {
   ph: string;
@@ -124,10 +125,14 @@ export function parseLocationParts(blockLot: string | null | undefined): {
   const raw = (blockLot ?? '').trim();
   if (!raw) return { ph: '', blk: '', lot: '' };
   const phMatch = raw.match(/\b(?:ph(?:ase)?\.?\s*)([a-z0-9-]+)/i);
+  const vilMatch = raw.match(/\b(?:vil(?:lage)?\.?\s*)([a-z0-9-]+)/i);
+  const siteMatch = raw.match(/\b(?:site\.?\s*)([a-z0-9-]+)/i);
   const blkMatch = raw.match(/\b(?:block|blk|b(?=\s*\d))\.?\s*([a-z0-9-]+)/i);
   const lotMatch = raw.match(/\b(?:lot|l(?=\s*\d))\.?\s*([a-z0-9-]+)/i);
+  const ph = phMatch?.[1]?.toUpperCase()
+    ?? (vilMatch ? `V${vilMatch[1].toUpperCase()}` : siteMatch ? `S${siteMatch[1].toUpperCase()}` : '');
   return {
-    ph: phMatch?.[1]?.toUpperCase() ?? '',
+    ph,
     blk: blkMatch?.[1]?.toUpperCase() ?? '',
     lot: lotMatch?.[1]?.toUpperCase() ?? '',
   };
@@ -226,13 +231,14 @@ export function activityToAccomplishmentEntry(
 ): AccomplishmentEntry {
   const mapped = mapActivityToFormColumn(a.activity_type);
   const loc = parseLocationParts(a.block_lot);
+  const siteParts = !loc.ph && a.site_or_well ? parseLocationParts(a.site_or_well) : null;
   return {
     id: `act-${a.id}`,
     source_activity_id: a.id,
     column_id: mapped.column_id,
     others_specify: mapped.others_specify,
     location_project: a.site_or_well || areaLabel || '',
-    location_ph: loc.ph,
+    location_ph: loc.ph || siteParts?.ph || '',
     location_blk: loc.blk,
     location_lot: loc.lot,
     time_started: formatManilaTime12(a.started_at),

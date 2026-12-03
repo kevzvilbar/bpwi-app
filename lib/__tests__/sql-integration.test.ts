@@ -2145,6 +2145,7 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
       [
         { code: 'CHLORINE_GRAN', unit: 'kg' },
         { code: 'CHLORINE_LIQ', unit: 'L' },
+        { code: 'CHLORINE_REAGENT', unit: 'pcs' },
         { code: 'PAC', unit: 'kg' },
         { code: 'POLYMER_CATIONIC', unit: 'kg' },
         { code: 'GASOLINE', unit: 'L' },
@@ -3882,6 +3883,66 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
     // Re-running 049 migration is idempotent
     await setAuthUid(db, null);
     await db.exec(sql49);
+
+    // 27f. Migration 050: BPWI Service Areas & Site Topology + Wakeboard Sub-Assets + Chlorine DPD Reagent
+    const sql50 = fs.readFileSync(
+      path.join(MIGRATIONS_DIR, '050_service_areas_and_site_topology.sql'),
+      'utf8',
+    );
+    await db.exec(sql50);
+
+    await setAuthUid(db, null);
+    await db.query(`select seed_bpwi_site_topology($1), seed_default_consumables($1)`, [orgId]);
+
+    const topoCheck = await runAs(
+      adminId,
+      () =>
+        db.query<{ name: string; area_code: string | null; site_type: string; inventory_site_name: string | null; is_active: boolean }>(
+          `select name, area_code, site_type, inventory_site_name, is_active
+           from pm_locations
+           where organization_id = $1
+             and name in (
+               'Pavia Plant', 'Wakeboard Plant', 'Wakeboard Well 1', 'Wakeboard Well 2', 'Wakeboard Channel',
+               'BAR Well 1', 'PRR Well 1', 'PR2 Well 5', 'DHP Tank 1', 'DHP Court', 'DHP Bulk Meter',
+               'LEG Bulk Water Supply', 'LEG Tank 1', 'LEG Well 2'
+             )
+           order by name`,
+          [orgId],
+        ),
+      true,
+    );
+    assert.equal(topoCheck.rows.length, 14);
+    const legWell2 = topoCheck.rows.find((r) => r.name === 'LEG Well 2');
+    assert.equal(legWell2?.is_active, false);
+    const wbWell1 = topoCheck.rows.find((r) => r.name === 'Wakeboard Well 1');
+    assert.equal(wbWell1?.inventory_site_name, 'Wakeboard Plant');
+
+    const reagentPack = await db.query<{ factor: string }>(
+      `select factor::text from consumable_pack_sizes where item_code = 'CHLORINE_REAGENT' and pack_unit = 'box_100'`,
+    );
+    assert.equal(Number(reagentPack.rows[0]?.factor), 100);
+
+    // Chlorine refill logged against Wakeboard Well 1 deducts inventory from Wakeboard Plant
+    const wbConsolidated = await runAs(subUserId, async () => {
+      const ins = await db.query<{ id: string }>(
+        `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
+         values ($1, $2, 'chlorine_refill', $3, 'Wakeboard Well 1', '{"chemicalType":"Calcium Hypochlorite 70% (granules)","amountAdded":10,"amountUnit":"kg"}'::jsonb, false)
+         returning id`,
+        [orgId, subUserId, manilaTodaySql],
+      );
+      const mov = await db.query<{ site_name: string; quantity_delta: string }>(
+        `select site_name, quantity_delta::text from consumable_movements where activity_id = $1`,
+        [ins.rows[0].id],
+      );
+      await db.query(`delete from daily_activities where id = $1`, [ins.rows[0].id]);
+      return mov.rows[0];
+    });
+    assert.equal(wbConsolidated.site_name, 'Wakeboard Plant');
+    assert.equal(Number(wbConsolidated.quantity_delta), -10);
+
+    // Re-running 050 migration is idempotent
+    await setAuthUid(db, null);
+    await db.exec(sql50);
 
     // 28. End-state catalog audit: RLS, policies, and SECURITY DEFINER search_path
     const definerFns = await db.query<{ name: string; proconfig: string[] | null }>(
