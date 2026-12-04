@@ -378,6 +378,6 @@ describe('EmployeeAccomplishmentGenerator', () => {
     expect(screen.getAllByDisplayValue('PLANT METERS').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByDisplayValue('W.M').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText(/Pavia Plant Daily Meter Reading/i).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText(/Clarifier \/ Floc Desludging/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/Clarifier \/ Floc Desludging \(Daily total\)/i).length).toBeGreaterThanOrEqual(1);
   });
 });

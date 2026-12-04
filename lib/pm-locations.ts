@@ -288,7 +288,7 @@ interface PmLocationSelectQuery {
     order: (col: string) => {
       order: (col: string) => PromiseLike<{
         data: PmLocationRow[] | null;
-        error: { code?: string; message?: string } | null;
+        error: { code?: string; message: string } | null;
       }>;
     };
   };
@@ -300,7 +300,7 @@ export async function fetchPmLocations(
   opts?: { includeOrganizationId?: boolean },
 ): Promise<{
   data: PmLocationRow[] | null;
-  error: { code?: string; message?: string } | null;
+  error: { code?: string; message: string } | null;
 }> {
   const fromLocations = () => client.from('pm_locations') as PmLocationSelectQuery;
   const primaryCols = opts?.includeOrganizationId
@@ -320,4 +320,52 @@ export async function fetchPmLocations(
     .select(legacyCols)
     .order('sort_order')
     .order('name');
+}
+
+export interface PmLocationInsertPayload {
+  organization_id: string;
+  name: string;
+  sort_order: number;
+  area_code?: string | null;
+  site_type?: string | null;
+  tank_type?: string | null;
+  network_group?: string | null;
+  is_active?: boolean;
+}
+
+interface PmLocationInsertQuery {
+  insert: (payload: Record<string, unknown>) => {
+    select: (cols: string) => {
+      single: () => PromiseLike<{
+        data: PmLocationRow | null;
+        error: { code?: string; message: string } | null;
+      }>;
+    };
+  };
+}
+
+/** Inserts a `pm_locations` row with 050 topology metadata, falling back gracefully on pre-050 DBs. */
+export async function insertPmLocationWithFallback(
+  client: { from: (table: 'pm_locations') => unknown },
+  payload: PmLocationInsertPayload,
+): Promise<{
+  data: PmLocationRow | null;
+  error: { code?: string; message: string } | null;
+}> {
+  const fromLocations = () => client.from('pm_locations') as PmLocationInsertQuery;
+  const primary = await fromLocations()
+    .insert({ ...payload })
+    .select(PM_LOCATION_COLUMNS)
+    .single();
+  if (!primary.error || !isMissingPmLocationMetadataError(primary.error)) {
+    return primary;
+  }
+  return fromLocations()
+    .insert({
+      organization_id: payload.organization_id,
+      name: payload.name,
+      sort_order: payload.sort_order,
+    })
+    .select(PM_LOCATION_COLUMNS_LEGACY)
+    .single();
 }

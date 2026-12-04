@@ -3,11 +3,23 @@
 import { useEffect, useState } from 'react';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import {
+  insertPmLocationWithFallback,
+  isMissingPmLocationMetadataError,
   isMissingPmLocationsTableError,
   normalizeLocationKey,
   type PmAreaWithSubSites,
   type PmLocationRow,
 } from '@/lib/pm-locations';
+import {
+  SERVICE_AREA_CODE_OPTIONS,
+  SITE_TYPE_OPTIONS,
+  TANK_TYPE_OPTIONS,
+  formatSiteTypeBadge,
+  resolveSiteMetadata,
+  type ServiceAreaCode,
+  type SiteType,
+  type TankType,
+} from '@/lib/site-topology';
 
 interface PmLocationsManagerModalProps {
   open: boolean;
@@ -31,9 +43,23 @@ export default function PmLocationsManagerModal({
   onClose,
 }: PmLocationsManagerModalProps) {
   const [newName, setNewName] = useState('');
+  const [newMetaOverride, setNewMetaOverride] = useState<{
+    siteType?: SiteType;
+    areaCode?: ServiceAreaCode | '';
+    tankType?: TankType;
+  }>({});
   const [edits, setEdits] = useState<Record<string, string>>({});
+  const [mergeSourceId, setMergeSourceId] = useState<string | null>(null);
+  const [mergeTargetId, setMergeTargetId] = useState<string>('');
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [statusMsg, setStatusMsg] = useState('');
+
+  const inferredNewMeta = resolveSiteMetadata({ name: newName });
+  const addSiteType = newMetaOverride.siteType ?? inferredNewMeta.siteType;
+  const addAreaCode =
+    newMetaOverride.areaCode !== undefined ? newMetaOverride.areaCode : (inferredNewMeta.areaCode ?? '');
+  const addTankType = newMetaOverride.tankType ?? inferredNewMeta.tankType;
 
   useEffect(() => {
     if (!open) return;
@@ -62,13 +88,22 @@ export default function PmLocationsManagerModal({
 
     setBusy(true);
     setErrorMsg('');
+    setStatusMsg('');
     const nextSort =
       pmLocations.length > 0 ? Math.max(...pmLocations.map((l) => l.sort_order)) + 1 : 0;
-    const { data, error } = await supabaseBrowser()
-      .from('pm_locations')
-      .insert({ organization_id: orgId, name: cleaned, sort_order: nextSort })
-      .select('id, name, sort_order')
-      .single();
+    const networkGroup =
+      addAreaCode === 'LEG' ? 'leganes' : addAreaCode ? 'bar_pr2_prr_dhp' : inferredNewMeta.networkGroup;
+
+    const { data, error } = await insertPmLocationWithFallback(supabaseBrowser(), {
+      organization_id: orgId,
+      name: cleaned,
+      sort_order: nextSort,
+      area_code: addAreaCode || null,
+      site_type: addSiteType,
+      tank_type: addTankType,
+      network_group: networkGroup,
+      is_active: true,
+    });
     setBusy(false);
 
     if (error) {
@@ -83,6 +118,59 @@ export default function PmLocationsManagerModal({
       setPmLocations((prev) => [...prev, data as PmLocationRow]);
     }
     setNewName('');
+    setNewMetaOverride({});
+    setStatusMsg(`Added "${cleaned}".`);
+  };
+
+  const toggleActiveLocation = async (row: PmLocationRow) => {
+    if (!canEdit || !tableReady || busy) return;
+    const nextActive = row.is_active === false;
+    setBusy(true);
+    setErrorMsg('');
+    setStatusMsg('');
+    const { error } = await supabaseBrowser()
+      .from('pm_locations')
+      .update({ is_active: nextActive })
+      .eq('id', row.id);
+    setBusy(false);
+    if (error) {
+      setErrorMsg(
+        isMissingPmLocationMetadataError(error)
+          ? 'Apply migration 050_service_areas_and_site_topology.sql to toggle active/inactive sites.'
+          : error.message,
+      );
+      return;
+    }
+    setPmLocations((prev) => prev.map((l) => (l.id === row.id ? { ...l, is_active: nextActive } : l)));
+  };
+
+  const mergeLocationInto = async (sourceRow: PmLocationRow) => {
+    if (!canEdit || !tableReady || busy || !mergeTargetId || mergeTargetId === sourceRow.id) return;
+    setBusy(true);
+    setErrorMsg('');
+    setStatusMsg('');
+    const { data, error } = await supabaseBrowser().rpc('merge_pm_location', {
+      p_source_id: sourceRow.id,
+      p_target_id: mergeTargetId,
+    });
+    setBusy(false);
+    if (error) {
+      setErrorMsg(error.message);
+      return;
+    }
+    const summary = (data ?? {}) as {
+      target_name?: string;
+      activities_updated?: number;
+      pm_tasks_updated?: number;
+      movements_updated?: number;
+      job_orders_updated?: number;
+    };
+    setPmLocations((prev) => prev.filter((l) => l.id !== sourceRow.id));
+    setMergeSourceId(null);
+    setMergeTargetId('');
+    setStatusMsg(
+      `Merged "${sourceRow.name}" into "${summary.target_name ?? 'canonical site'}" (${summary.activities_updated ?? 0} logs, ${summary.pm_tasks_updated ?? 0} PM tasks, ${summary.movements_updated ?? 0} inventory rows updated).`,
+    );
   };
 
   const renameLocation = async (row: PmLocationRow) => {
@@ -190,34 +278,106 @@ export default function PmLocationsManagerModal({
           </div>
         )}
 
+        {statusMsg && (
+          <div
+            style={{
+              fontSize: 12,
+              padding: '7px 10px',
+              borderRadius: 6,
+              background: 'var(--ok-bg)',
+              color: 'var(--ok-fg)',
+              border: '1px solid var(--ok-border)',
+              fontWeight: 600,
+            }}
+          >
+            {statusMsg}
+          </div>
+        )}
+
         {canEdit && tableReady && (
           <form
             onSubmit={(e) => {
               e.preventDefault();
               void addLocation();
             }}
-            style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}
+            style={{ display: 'grid', gap: 6 }}
           >
-            <input
-              className="input"
-              style={{ flex: '1 1 160px', minWidth: 0 }}
-              placeholder="Add saved area / site name…"
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              disabled={busy}
-            />
-            <button
-              type="submit"
-              className="btn btn-add"
-              style={{ flexShrink: 0 }}
-              disabled={busy || !newName.trim()}
-            >
-              + Add
-            </button>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <input
+                className="input"
+                style={{ flex: '1 1 160px', minWidth: 0 }}
+                placeholder="Add saved area / site name…"
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                disabled={busy}
+              />
+              <button
+                type="submit"
+                className="btn btn-add"
+                style={{ flexShrink: 0 }}
+                disabled={busy || !newName.trim()}
+              >
+                + Add
+              </button>
+            </div>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              <select
+                aria-label="Site Type"
+                className="input"
+                style={{ flex: '1 1 130px', minWidth: 0, fontSize: 12 }}
+                value={addSiteType}
+                disabled={busy}
+                onChange={(e) =>
+                  setNewMetaOverride((prev) => ({ ...prev, siteType: e.target.value as SiteType }))
+                }
+              >
+                {SITE_TYPE_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    Type: {opt.label}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="Service Area"
+                className="input"
+                style={{ flex: '1 1 130px', minWidth: 0, fontSize: 12 }}
+                value={addAreaCode}
+                disabled={busy}
+                onChange={(e) =>
+                  setNewMetaOverride((prev) => ({
+                    ...prev,
+                    areaCode: e.target.value as ServiceAreaCode | '',
+                  }))
+                }
+              >
+                <option value="">Area: Unassigned</option>
+                {SERVICE_AREA_CODE_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="Tank Type"
+                className="input"
+                style={{ flex: '1 1 120px', minWidth: 0, fontSize: 12 }}
+                value={addTankType}
+                disabled={busy}
+                onChange={(e) =>
+                  setNewMetaOverride((prev) => ({ ...prev, tankType: e.target.value as TankType }))
+                }
+              >
+                {TANK_TYPE_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    Tank: {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
           </form>
         )}
 
-        <div style={{ maxHeight: 240, overflowY: 'auto', display: 'grid', gap: 6 }}>
+        <div style={{ maxHeight: 260, overflowY: 'auto', display: 'grid', gap: 8 }}>
           {pmLocations.length === 0 ? (
             <div style={{ fontSize: 12.5, color: 'var(--text-muted)', textAlign: 'center', padding: '12px 0' }}>
               No custom PM locations saved yet.
@@ -226,36 +386,123 @@ export default function PmLocationsManagerModal({
             pmLocations.map((row) => {
               const draftName = edits[row.id] ?? row.name;
               const isDirty = draftName.trim() !== row.name;
+              const isInactive = row.is_active === false;
+              const isMergingThis = mergeSourceId === row.id;
               return (
-                <div key={row.id} style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-                  <input
-                    className="input"
-                    style={{ flex: '1 1 160px', minWidth: 0 }}
-                    value={draftName}
-                    disabled={!canEdit || !tableReady || busy}
-                    onChange={(e) => setEdits((prev) => ({ ...prev, [row.id]: e.target.value }))}
-                  />
-                  {canEdit && tableReady && isDirty && (
-                    <button
-                      type="button"
-                      className="btn btn-primary"
-                      style={{ flexShrink: 0 }}
-                      disabled={busy}
-                      onClick={() => void renameLocation(row)}
+                <div key={row.id} style={{ display: 'grid', gap: 4 }}>
+                  <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                    <input
+                      className="input"
+                      style={{ flex: '1 1 160px', minWidth: 0, opacity: isInactive ? 0.65 : 1 }}
+                      value={draftName}
+                      disabled={!canEdit || !tableReady || busy}
+                      onChange={(e) => setEdits((prev) => ({ ...prev, [row.id]: e.target.value }))}
+                    />
+                    <span
+                      style={{
+                        fontSize: 11,
+                        fontWeight: 600,
+                        padding: '2px 7px',
+                        borderRadius: 999,
+                        background: isInactive ? 'var(--warn-bg)' : 'var(--surface-muted)',
+                        color: isInactive ? 'var(--warn-fg)' : 'var(--text-secondary)',
+                      }}
                     >
-                      Save
-                    </button>
-                  )}
-                  {canEdit && tableReady && (
-                    <button
-                      type="button"
-                      className="btn"
-                      style={{ color: 'var(--danger)', flexShrink: 0 }}
-                      disabled={busy}
-                      onClick={() => void deleteLocation(row)}
+                      {formatSiteTypeBadge(row)}
+                      {isInactive ? ' · Inactive' : ''}
+                    </span>
+                    {canEdit && tableReady && isDirty && (
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        style={{ flexShrink: 0 }}
+                        disabled={busy}
+                        onClick={() => void renameLocation(row)}
+                      >
+                        Save
+                      </button>
+                    )}
+                    {canEdit && tableReady && (
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        style={{ flexShrink: 0 }}
+                        disabled={busy}
+                        onClick={() => void toggleActiveLocation(row)}
+                      >
+                        {isInactive ? 'Activate' : 'Deactivate'}
+                      </button>
+                    )}
+                    {canEdit && tableReady && pmLocations.length > 1 && (
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        style={{ flexShrink: 0 }}
+                        disabled={busy}
+                        onClick={() => {
+                          if (isMergingThis) {
+                            setMergeSourceId(null);
+                            setMergeTargetId('');
+                          } else {
+                            setMergeSourceId(row.id);
+                            setMergeTargetId('');
+                          }
+                        }}
+                      >
+                        {isMergingThis ? 'Cancel' : 'Merge…'}
+                      </button>
+                    )}
+                    {canEdit && tableReady && (
+                      <button
+                        type="button"
+                        className="btn"
+                        style={{ color: 'var(--danger)', flexShrink: 0 }}
+                        disabled={busy}
+                        onClick={() => void deleteLocation(row)}
+                      >
+                        Delete
+                      </button>
+                    )}
+                  </div>
+                  {isMergingThis && (
+                    <div
+                      style={{
+                        display: 'flex',
+                        gap: 6,
+                        alignItems: 'center',
+                        flexWrap: 'wrap',
+                        padding: '6px 8px',
+                        borderRadius: 6,
+                        background: 'var(--surface-muted)',
+                      }}
                     >
-                      Delete
-                    </button>
+                      <span style={{ fontSize: 11.5, fontWeight: 600 }}>Merge into canonical site:</span>
+                      <select
+                        aria-label={`Merge target for ${row.name}`}
+                        className="input"
+                        style={{ flex: '1 1 160px', fontSize: 12 }}
+                        value={mergeTargetId}
+                        disabled={busy}
+                        onChange={(e) => setMergeTargetId(e.target.value)}
+                      >
+                        <option value="">— Pick canonical site —</option>
+                        {pmLocations
+                          .filter((other) => other.id !== row.id)
+                          .map((other) => (
+                            <option key={other.id} value={other.id}>
+                              {other.name} ({formatSiteTypeBadge(other)})
+                            </option>
+                          ))}
+                      </select>
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        disabled={busy || !mergeTargetId}
+                        onClick={() => void mergeLocationInto(row)}
+                      >
+                        Confirm Merge (Admin)
+                      </button>
+                    </div>
                   )}
                 </div>
               );

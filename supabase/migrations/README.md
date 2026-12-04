@@ -1,6 +1,6 @@
 # Supabase Migrations (`bpwi-app`)
 
-Migrations in this folder are strictly numbered (`001`–`050`) and verified by `npm test` (`lib/__tests__/migrations.test.ts`), which checks:
+Migrations in this folder are strictly numbered (`001`–`051`) and verified by `npm test` (`lib/__tests__/migrations.test.ts`), which checks:
 - Sequential numbering with no gaps or duplicates.
 - Every newly created table enables Row Level Security (`ENABLE ROW LEVEL SECURITY`).
 
@@ -13,7 +13,7 @@ supabase db push
 ```
 
 ### Option B — Supabase SQL Editor (Manual Fallback)
-Run each file in ascending numeric order (`001_init.sql` → `050_service_areas_and_site_topology.sql`). All migrations are written idempotently (`IF NOT EXISTS`, `CREATE OR REPLACE`, `DROP POLICY IF EXISTS`).
+Run each file in ascending numeric order (`001_init.sql` → `051_activity_site_validation_and_location_merge.sql`). All migrations are written idempotently (`IF NOT EXISTS`, `CREATE OR REPLACE`, `DROP POLICY IF EXISTS`).
 
 ## Optional Local Seeds
 Org-chart structural templates do not commit employee names in migrations. To assign local directory names outside version control, copy `supabase/seeds/org_chart.example.sql` to `supabase/seeds/org_chart.local.sql` (gitignored) or assign holders in `/org-chart`.
@@ -60,3 +60,4 @@ Org-chart structural templates do not commit employee names in migrations. To as
 - `048`: Chemical & consumable stock transfers between sites — add `consumable_movements.transfer_group_id` and extend `sync_consumable_inventory_from_activity()` to handle `stock_transfer` field activities with paired `transfer_out` / `transfer_in` rows and optional pack/container conversions (45/50 kg drums, 20 L carboys, 25 kg sacks/pails).
 - `049`: Data integrity, transfer validation & revision history — change `schedule_assignments`/`standby_assignments`/`leave_records`/`change_request_items` `operator_id` FKs to `ON DELETE RESTRICT`; add `consumable_pack_sizes` table and split `sync_consumable_inventory_from_activity()` into modular helpers; validate canonical `pm_locations` sites, compute transfer quantities strictly server-side, and block negative overdrafts; add `daily_activity_revisions` + 14-day backdate limit on non-admin real activity inserts.
 - `050`: Service areas & site topology — add `area_code`/`site_type`/`tank_type`/`network_group`/`inventory_site_name`/`is_active` metadata columns on `pm_locations`, seed canonical BPWI plants/wells/tanks/subdivision zones (`BAR`, `PRR`, `PR2`, `DHP`, `LEG`, `Pavia Plant`, `Wakeboard Plant` + `Wakeboard Well 1–2` + `Wakeboard Channel`) via `seed_bpwi_site_topology()`, seed `CHLORINE_REAGENT` (DPD residual reagent + 100-sachet box pack), and route sub-asset chlorine refills to their parent plant inventory (`Wakeboard Plant`).
+- `051`: Server-side activity–site validation & legacy location merge — add `validate_daily_activity_site()` trigger on `daily_activities` rejecting inactive sites and mismatched activity–site pairs (`well_pull_out`, `water_level_monitoring`, `flushing`, `chemical_dosing`, `backwash`, `bag_filter_replacement`, customer metering), plus admin-only `merge_pm_location()` RPC to consolidate duplicate legacy location names across logs, PM tasks, job orders, and inventory movements.

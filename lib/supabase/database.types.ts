@@ -1732,6 +1732,13 @@ export type Database = {
         };
         Returns: Json;
       };
+      merge_pm_location: {
+        Args: {
+          p_source_id: string;
+          p_target_id: string;
+        };
+        Returns: Json;
+      };
       update_org_chart_meta: {
         Args: {
           p_org_id: string;

@@ -104,19 +104,25 @@ export default function StockTransferFields({
       </div>
 
       <FormField label="Destination Site (To) *">
-        <input
+        <select
           className="input"
           aria-label="Destination Site (To)"
-          list="stock-transfer-dest-sites"
-          placeholder="e.g. Wakeboard Plant or Pavia Plant"
           value={st.destinationSite}
           onChange={(e) => patch({ destinationSite: e.target.value })}
-        />
-        <datalist id="stock-transfer-dest-sites">
+        >
+          <option value="">— Select destination site —</option>
+          {st.destinationSite.trim() &&
+            !destOptions.some(
+              (s) => normalizeSiteToken(s) === normalizeSiteToken(st.destinationSite),
+            ) && (
+              <option value={st.destinationSite}>{st.destinationSite} (legacy)</option>
+            )}
           {destOptions.map((site) => (
-            <option key={site} value={site} />
+            <option key={site} value={site}>
+              {site}
+            </option>
           ))}
-        </datalist>
+        </select>
       </FormField>
 
       {quickChips.length > 0 && (

@@ -258,8 +258,9 @@ describe('BPEMS-F-002 accomplishment form mapping', () => {
     assert.equal(both[0].others_specify, 'PLANT METERS');
     assert.equal(both[1].others_specify, 'W.M');
     assert.equal(both[1].location_project, 'Pavia Plant');
-    assert.equal(both[1].time_started, '8:00 AM');
-    assert.match(both[1].remarks, /Clarifier \/ Floc Desludging/);
+    assert.equal(both[1].time_started, '');
+    assert.equal(both[1].time_finished, '');
+    assert.match(both[1].remarks, /Clarifier \/ Floc Desludging \(Daily total\)/);
     assert.match(both[1].remarks, /Clarifier 1: 2 run\(s\)/);
     assert.match(both[1].remarks, /Clarifier 2: 1 run\(s\)/);
 

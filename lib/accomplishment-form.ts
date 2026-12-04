@@ -365,9 +365,9 @@ export function paviaReadingToAccomplishmentEntries(
       location_ph: '',
       location_blk: '',
       location_lot: '',
-      time_started: timeLabel,
-      time_finished: timeLabel,
-      remarks: `Clarifier / Floc Desludging — ${runParts.join(' · ')}`,
+      time_started: '',
+      time_finished: '',
+      remarks: `Clarifier / Floc Desludging (Daily total) — ${runParts.join(' · ')}`,
     });
   }
 

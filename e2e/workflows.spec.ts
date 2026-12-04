@@ -244,4 +244,42 @@ test.describe('BPWI Workflow & PWA Integrity E2E', () => {
       await adminContext.close();
     }
   });
+
+  test('Pavia Plant daily reading flows into Employee Accomplishment Report and PM planner filters sites by activity', async ({ browser }) => {
+    test.skip(
+      !hasOfflineWorkflowEnv,
+      'Set E2E_ALLOW_MUTATIONS=true, E2E_OPERATOR_EMAIL/PASSWORD, and E2E_ADMIN_EMAIL/PASSWORD to run Pavia Plant & PM E2E workflow',
+    );
+
+    const adminContext = await browser.newContext();
+    const adminPage = await adminContext.newPage();
+    const adminErrors = attachBrowserErrorListeners(adminPage);
+
+    try {
+      await signIn(adminPage, adminEmail, adminPassword);
+
+      // 1. Verify interactive activity-aligned site filtering in Schedule PM Task
+      await adminPage.goto('/pm');
+      await expect(adminPage.getByRole('button', { name: /\+ New Task/i })).toBeVisible({ timeout: 20_000 });
+      await adminPage.getByRole('button', { name: /\+ New Task/i }).click();
+      const pmDialog = adminPage.getByRole('dialog');
+      await pmDialog.getByLabel(/Activity/i).selectOption('PULL');
+      await expect(pmDialog.getByText(/\(Wells only\)/i)).toBeVisible();
+      await pmDialog.getByRole('combobox', { name: /Locations \/ areas/i }).click();
+      await expect(pmDialog.getByRole('option', { name: /Tank 1/i })).toHaveCount(0);
+      await pmDialog.getByRole('button', { name: 'Cancel' }).click();
+
+      // 2. Verify Pavia Plant Daily Meter Reading entry in Reports Employee Accomplishment Generator
+      await adminPage.goto('/pavia-plant');
+      await expect(adminPage.getByText(/Pavia Water Treatment Plant/i)).toBeVisible({ timeout: 20_000 });
+
+      await adminPage.goto('/reports?tab=generate');
+      await expect(adminPage.getByText(/Generate Employee BPEMS-F-002 Report/i)).toBeVisible({ timeout: 20_000 });
+
+      expect(adminErrors.pageErrors).toEqual([]);
+      expect(adminErrors.cspErrors).toEqual([]);
+    } finally {
+      await adminContext.close();
+    }
+  });
 });

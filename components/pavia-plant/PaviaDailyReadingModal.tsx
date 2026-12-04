@@ -31,6 +31,7 @@ interface PaviaDailyReadingModalProps {
   orgId: string;
   userId: string;
   operatorId: string | null;
+  operators?: ReadonlyArray<{ id: string; full_name: string }>;
   today: string;
   initialDate: string;
   existingReadings: readonly PaviaDailyReadingRow[];
@@ -81,6 +82,7 @@ export default function PaviaDailyReadingModal({
   orgId,
   userId,
   operatorId,
+  operators = [],
   today,
   initialDate,
   existingReadings,
@@ -90,6 +92,7 @@ export default function PaviaDailyReadingModal({
 }: PaviaDailyReadingModalProps) {
   const [readingDate, setReadingDate] = useState(initialDate || today);
   const [readingTime, setReadingTime] = useState('08:00');
+  const [loggedOpId, setLoggedOpId] = useState(operatorId ?? '');
   const [values, setValues] = useState<MeterStringState>(EMPTY_METER_STRINGS);
   const [resetFlags, setResetFlags] = useState<PaviaMeterResetFlags>({});
   const [openResetKey, setOpenResetKey] = useState<PaviaMeterKey | null>(null);
@@ -148,6 +151,7 @@ export default function PaviaDailyReadingModal({
     setOpenResetKey(null);
     if (existingForDate) {
       setReadingTime(existingForDate.reading_time ? existingForDate.reading_time.slice(0, 5) : currentManilaHHMM());
+      setLoggedOpId(existingForDate.logged_by_operator_id ?? operatorId ?? '');
       setValues({
         power_meter_kwh: String(existingForDate.power_meter_kwh),
         intake_raw_m3: String(existingForDate.intake_raw_m3),
@@ -199,6 +203,7 @@ export default function PaviaDailyReadingModal({
       setNotes(existingForDate.notes ?? '');
     } else {
       setReadingTime(currentManilaHHMM());
+      setLoggedOpId(operatorId ?? '');
       setValues(EMPTY_METER_STRINGS);
       setResetFlags({});
       setTank1('');
@@ -213,7 +218,7 @@ export default function PaviaDailyReadingModal({
       setPhotos([]);
       setNotes('');
     }
-  }, [open, readingDate, existingForDate]);
+  }, [open, readingDate, existingForDate, operatorId]);
 
   if (!open) return null;
 
@@ -350,7 +355,7 @@ export default function PaviaDailyReadingModal({
       active_pumps: activePumps as unknown as Json,
       clarifier_desludging: clarifierDesludge as unknown as Json,
       logged_by: existingForDate?.logged_by ?? (userId || null),
-      logged_by_operator_id: existingForDate?.logged_by_operator_id ?? operatorId,
+      logged_by_operator_id: loggedOpId || null,
       notes: notes.trim() || null,
     };
 
@@ -424,7 +429,7 @@ export default function PaviaDailyReadingModal({
           free_water_m3: parsedNums.free_water_m3!,
           meter_reset_flags: resetFlags as unknown as Json,
           logged_by: existingForDate?.logged_by ?? (userId || null),
-          logged_by_operator_id: existingForDate?.logged_by_operator_id ?? operatorId,
+          logged_by_operator_id: loggedOpId || null,
           notes: notes.trim() || null,
         };
         const retryRes = await sb
@@ -508,6 +513,23 @@ export default function PaviaDailyReadingModal({
               onChange={(e) => setReadingTime(e.target.value)}
             />
           </FormField>
+          {operators.length > 0 && (
+            <FormField label="Logged By Operator">
+              <select
+                className="input"
+                aria-label="Logged By Operator"
+                value={loggedOpId}
+                onChange={(e) => setLoggedOpId(e.target.value)}
+              >
+                <option value="">— Unspecified —</option>
+                {operators.map((op) => (
+                  <option key={op.id} value={op.id}>
+                    {op.full_name}
+                  </option>
+                ))}
+              </select>
+            </FormField>
+          )}
         </div>
 
         {priorReading ? (

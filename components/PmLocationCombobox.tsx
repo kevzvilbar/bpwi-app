@@ -5,18 +5,28 @@ import { supabaseBrowser } from '@/lib/supabase/client';
 import { getErrorMessage } from '@/lib/error-utils';
 import {
   filterLocationSuggestions,
+  insertPmLocationWithFallback,
   isMissingPmLocationsTableError,
   normalizeLocationKey,
   resolveSavedLocation,
   type PmLocationOption,
   type PmLocationRow,
 } from '@/lib/pm-locations';
-import { formatSiteTypeBadge } from '@/lib/site-topology';
+import {
+  SERVICE_AREA_CODE_OPTIONS,
+  SITE_TYPE_OPTIONS,
+  defaultSiteTypeForActivity,
+  formatSiteTypeBadge,
+  resolveSiteMetadata,
+  type ServiceAreaCode,
+  type SiteType,
+} from '@/lib/site-topology';
 
 export interface PmLocationComboboxProps {
   id?: string;
   value: string;
   catalog: PmLocationOption[];
+  activityType?: string;
   scopeLabel?: string | null;
   canManage: boolean;
   orgId: string;
@@ -35,6 +45,7 @@ export default function PmLocationCombobox({
   id = 'activity-site-combobox',
   value,
   catalog,
+  activityType,
   scopeLabel,
   canManage,
   orgId,
@@ -49,9 +60,27 @@ export default function PmLocationCombobox({
   const [highlightIdx, setHighlightIdx] = useState(0);
   const [adding, setAdding] = useState(false);
   const [addError, setAddError] = useState('');
+  const [inlineMetaOverride, setInlineMetaOverride] = useState<{
+    forKey: string;
+    siteType: SiteType;
+    areaCode: ServiceAreaCode | '';
+  } | null>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const trimmed = value.trim().replace(/\s+/g, ' ');
+  const trimmedKey = normalizeLocationKey(trimmed);
+  const suggestedMeta = useMemo(() => resolveSiteMetadata({ name: trimmed }), [trimmed]);
+  const effectiveSiteType: SiteType =
+    inlineMetaOverride && inlineMetaOverride.forKey === trimmedKey
+      ? inlineMetaOverride.siteType
+      : suggestedMeta.siteType !== 'other'
+        ? suggestedMeta.siteType
+        : defaultSiteTypeForActivity(activityType ?? '');
+  const effectiveAreaCode: ServiceAreaCode | '' =
+    inlineMetaOverride && inlineMetaOverride.forKey === trimmedKey
+      ? inlineMetaOverride.areaCode
+      : suggestedMeta.areaCode ?? '';
   const exactMatch = useMemo(() => resolveSavedLocation(catalog, value), [catalog, value]);
   const isLegacyAllowed = useMemo(() => {
     if (!trimmed) return false;
@@ -85,16 +114,30 @@ export default function PmLocationCombobox({
 
     setAdding(true);
     setAddError('');
+    const tankType =
+      effectiveSiteType === 'sedimentation'
+        ? 'sedimentation'
+        : suggestedMeta.tankType !== 'none'
+          ? suggestedMeta.tankType
+          : 'none';
+    const networkGroup =
+      effectiveAreaCode === 'LEG'
+        ? 'leganes'
+        : effectiveAreaCode
+          ? 'bar_pr2_prr_dhp'
+          : suggestedMeta.networkGroup;
+
     try {
-      const { data, error } = await supabaseBrowser()
-        .from('pm_locations')
-        .insert({
-          organization_id: orgId,
-          name: trimmed,
-          sort_order: (maxSortOrder ?? -1) + 1,
-        })
-        .select('id, name, sort_order')
-        .single();
+      const { data, error } = await insertPmLocationWithFallback(supabaseBrowser(), {
+        organization_id: orgId,
+        name: trimmed,
+        sort_order: (maxSortOrder ?? -1) + 1,
+        area_code: effectiveAreaCode || null,
+        site_type: effectiveSiteType,
+        tank_type: tankType,
+        network_group: networkGroup,
+        is_active: true,
+      });
 
       if (error) {
         if (isMissingPmLocationsTableError(error)) {
@@ -166,7 +209,15 @@ export default function PmLocationCombobox({
   const showClear = value.length > 0;
 
   return (
-    <div style={{ display: 'grid', gap: 4 }}>
+    <div
+      ref={containerRef}
+      style={{ display: 'grid', gap: 4 }}
+      onBlur={(e) => {
+        if (!containerRef.current?.contains(e.relatedTarget as Node | null)) {
+          setOpen(false);
+        }
+      }}
+    >
       <div className="row-between-wrap" style={{ gap: 6 }}>
         <label className="field-label" htmlFor={id}>
           Well / Pump / Site *
@@ -192,7 +243,9 @@ export default function PmLocationCombobox({
           placeholder={
             catalog.length > 0
               ? 'Type letter or select Saved PM Location…'
-              : 'No saved locations available'
+              : scopeLabel
+                ? `No matching sites (${scopeLabel})`
+                : 'No saved locations available'
           }
           value={value}
           onFocus={() => {
@@ -200,7 +253,6 @@ export default function PmLocationCombobox({
             setHighlightIdx(0);
             setOpen(true);
           }}
-          onBlur={() => setOpen(false)}
           onChange={(e) => {
             onChange(e.target.value);
             setAddError('');
@@ -348,39 +400,91 @@ export default function PmLocationCombobox({
             {suggestions.length === 0 && !trimmed && (
               <div style={{ padding: '8px 10px', fontSize: 12, color: 'var(--text-muted)' }}>
                 {canManage
-                  ? 'No Saved PM Locations yet. Type a location name above and click "+ Add" to save it.'
-                  : 'No Saved PM Locations available yet. Ask an Admin / Scheduler to add locations.'}
+                  ? `No matching saved sites${scopeLabel ? ` (${scopeLabel})` : ''}. Type a site name above to add it with its type and area.`
+                  : `No matching saved sites${scopeLabel ? ` (${scopeLabel})` : ''}. Ask an Admin / Scheduler to add matching locations.`}
               </div>
             )}
 
             {canOfferInlineAdd && (
-              <button
-                type="button"
-                disabled={adding}
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  void handleAddNewLocation();
-                }}
+              <div
                 style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'flex-start',
+                  display: 'grid',
                   gap: 6,
-                  width: '100%',
-                  textAlign: 'left',
-                  padding: '8px 10px',
-                  borderRadius: 6,
-                  border: '1px dashed var(--teal)',
-                  background: 'var(--surface-muted)',
-                  color: 'var(--teal)',
-                  fontSize: 12.5,
-                  fontWeight: 700,
-                  cursor: adding ? 'wait' : 'pointer',
                   marginTop: suggestions.length > 0 ? 4 : 0,
+                  padding: '6px 8px',
+                  borderRadius: 6,
+                  background: 'var(--surface-muted)',
+                  border: '1px dashed var(--teal)',
                 }}
               >
-                {adding ? 'Adding…' : `+ Add "${trimmed}" to Saved PM Locations`}
-              </button>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <select
+                    aria-label="New Site Type"
+                    className="input"
+                    style={{ fontSize: 12, padding: '4px 6px', flex: '1 1 130px', minWidth: 0 }}
+                    value={effectiveSiteType}
+                    onChange={(e) =>
+                      setInlineMetaOverride({
+                        forKey: trimmedKey,
+                        siteType: e.target.value as SiteType,
+                        areaCode: effectiveAreaCode,
+                      })
+                    }
+                  >
+                    {SITE_TYPE_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        Type: {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label="New Site Area"
+                    className="input"
+                    style={{ fontSize: 12, padding: '4px 6px', flex: '1 1 130px', minWidth: 0 }}
+                    value={effectiveAreaCode}
+                    onChange={(e) =>
+                      setInlineMetaOverride({
+                        forKey: trimmedKey,
+                        siteType: effectiveSiteType,
+                        areaCode: e.target.value as ServiceAreaCode | '',
+                      })
+                    }
+                  >
+                    <option value="">Area: Unassigned</option>
+                    {SERVICE_AREA_CODE_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <button
+                  type="button"
+                  disabled={adding}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    void handleAddNewLocation();
+                  }}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'flex-start',
+                    gap: 6,
+                    width: '100%',
+                    textAlign: 'left',
+                    padding: '6px 8px',
+                    borderRadius: 6,
+                    border: 'none',
+                    background: 'transparent',
+                    color: 'var(--teal)',
+                    fontSize: 12.5,
+                    fontWeight: 700,
+                    cursor: adding ? 'wait' : 'pointer',
+                  }}
+                >
+                  {adding ? 'Adding…' : `+ Add "${trimmed}" to Saved PM Locations`}
+                </button>
+              </div>
             )}
           </div>
         )}

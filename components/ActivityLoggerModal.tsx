@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import {
+  ACTIVITY_BY_ID,
   ACTIVITY_CATEGORIES,
   ACTIVITY_CATEGORY_LABELS,
   ACTIVITY_TYPES,
@@ -15,7 +16,7 @@ import ActivityCategoryFields from '@/components/ActivityCategoryFields';
 import ActivityMediaCapture from '@/components/ActivityMediaCapture';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import PmLocationCombobox from '@/components/PmLocationCombobox';
-import { getActivityLocationScopeLabel } from '@/lib/site-topology';
+import { STATION_QUICK_ACTIVITIES, getActivityLocationScopeLabel } from '@/lib/site-topology';
 import { AlertBanner, ChipButton, FormField, Modal } from '@/components/ui';
 import {
   MAX_ACTIVITY_PHOTOS,
@@ -157,6 +158,34 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
                 </optgroup>
               ))}
             </select>
+            {(() => {
+              const stCode =
+                f.stationAreas.find((a) => a.id === f.areaCodeId)?.code?.toUpperCase() ?? 'DEFAULT';
+              const quickIds = STATION_QUICK_ACTIVITIES[stCode] ?? STATION_QUICK_ACTIVITIES.DEFAULT;
+              return (
+                <div className="row-wrap" style={{ gap: 4, marginTop: 4, alignItems: 'center' }}>
+                  <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                    {stCode === 'DEFAULT' ? 'Quick:' : `${stCode}:`}
+                  </span>
+                  {quickIds.map((actId) => {
+                    const def = ACTIVITY_BY_ID[actId];
+                    if (!def) return null;
+                    const active = f.activityType === actId;
+                    return (
+                      <ChipButton
+                        key={actId}
+                        size="xs"
+                        tone="accent"
+                        active={active}
+                        onClick={() => f.setActivityType(actId)}
+                      >
+                        {def.shortLabel}
+                      </ChipButton>
+                    );
+                  })}
+                </div>
+              );
+            })()}
           </FormField>
 
           <FormField label="Station / Area (from Setup)">
@@ -196,6 +225,7 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
             <PmLocationCombobox
               value={f.siteOrWell}
               catalog={f.locationCatalog}
+              activityType={f.activityType}
               scopeLabel={getActivityLocationScopeLabel(f.activityType)}
               canManage={f.canManagePmLocations}
               orgId={p.orgId}

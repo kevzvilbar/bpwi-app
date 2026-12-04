@@ -233,7 +233,7 @@ export default function PmLocationPicker({
           onKeyDown={handleKeyDown}
         />
 
-        {open && suggestions.length > 0 && (
+        {open && (suggestions.length > 0 || !trimmedQuery) && (
           <div
             id="pm-loc-suggestions"
             role="listbox"
@@ -254,44 +254,50 @@ export default function PmLocationPicker({
               gap: 2,
             }}
           >
-            {suggestions.map((opt, idx) => {
-              const active = idx === highlightIdx;
-              return (
-                <button
-                  key={opt.name}
-                  type="button"
-                  role="option"
-                  aria-selected={active}
-                  onMouseEnter={() => setHighlightIdx(idx)}
-                  onMouseDown={(e) => {
-                    e.preventDefault();
-                    pickOption(opt.name);
-                    inputRef.current?.focus();
-                  }}
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    gap: 8,
-                    width: '100%',
-                    textAlign: 'left',
-                    padding: '6px 9px',
-                    borderRadius: 6,
-                    border: 'none',
-                    cursor: 'pointer',
-                    background: active ? 'var(--surface-hover)' : 'transparent',
-                    color: 'var(--text)',
-                    fontSize: 12.5,
-                    fontWeight: 600,
-                  }}
-                >
-                  <span>{opt.name}</span>
-                  <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-muted)' }}>
-                    {formatSiteTypeBadge(opt)}
-                  </span>
-                </button>
-              );
-            })}
+            {suggestions.length === 0 ? (
+              <div style={{ padding: '8px 10px', fontSize: 12, color: 'var(--text-muted)' }}>
+                No matching saved sites{scopeLabel ? ` (${scopeLabel})` : ''}. Add one via Manage list or switch Activity.
+              </div>
+            ) : (
+              suggestions.map((opt, idx) => {
+                const active = idx === highlightIdx;
+                return (
+                  <button
+                    key={opt.name}
+                    type="button"
+                    role="option"
+                    aria-selected={active}
+                    onMouseEnter={() => setHighlightIdx(idx)}
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      pickOption(opt.name);
+                      inputRef.current?.focus();
+                    }}
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: 8,
+                      width: '100%',
+                      textAlign: 'left',
+                      padding: '6px 9px',
+                      borderRadius: 6,
+                      border: 'none',
+                      cursor: 'pointer',
+                      background: active ? 'var(--surface-hover)' : 'transparent',
+                      color: 'var(--text)',
+                      fontSize: 12.5,
+                      fontWeight: 600,
+                    }}
+                  >
+                    <span>{opt.name}</span>
+                    <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-muted)' }}>
+                      {formatSiteTypeBadge(opt)}
+                    </span>
+                  </button>
+                );
+              })
+            )}
           </div>
         )}
       </div>

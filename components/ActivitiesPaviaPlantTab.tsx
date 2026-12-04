@@ -516,6 +516,7 @@ export default function ActivitiesPaviaPlantTab({
         orgId={orgId}
         userId={userId}
         operatorId={operatorId}
+        operators={operators}
         today={today}
         initialDate={readingModalDate}
         existingReadings={allExistingReadings}

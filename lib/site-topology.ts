@@ -328,8 +328,85 @@ export function filterLocationsForActivity<T extends SiteCatalogEntry>(
   };
 
   const filtered = activePool.filter(isAllowedByActivity);
-  return filtered.length > 0 ? filtered : activePool;
+  return filtered;
 }
+
+export const SITE_TYPE_OPTIONS: ReadonlyArray<{ value: SiteType; label: string }> = [
+  { value: 'well', label: 'Well' },
+  { value: 'zone', label: 'Phase / Village / Site' },
+  { value: 'tank', label: 'Water Tank (EWT / Ground)' },
+  { value: 'plant', label: 'Treatment Plant' },
+  { value: 'sedimentation', label: 'Sedimentation Channel' },
+  { value: 'bulk_meter', label: 'Bulk Meter' },
+  { value: 'yard', label: 'Storage Yard' },
+  { value: 'other', label: 'Other / General Site' },
+];
+
+export const SERVICE_AREA_CODE_OPTIONS: ReadonlyArray<{ value: ServiceAreaCode; label: string }> = [
+  { value: 'PLANT', label: 'PLANT (Pavia / Wakeboard)' },
+  { value: 'BAR', label: 'BAR (Sta. Barbara)' },
+  { value: 'PRR', label: 'PRR (Pavia Resort)' },
+  { value: 'PR2', label: 'PR2 (Pavia Resort 2)' },
+  { value: 'DHP', label: 'DHP (Deca Homes Pavia)' },
+  { value: 'LEG', label: 'LEG (Leganes)' },
+];
+
+export const TANK_TYPE_OPTIONS: ReadonlyArray<{ value: TankType; label: string }> = [
+  { value: 'none', label: 'None' },
+  { value: 'ewt', label: 'Elevated Water Tank (EWT)' },
+  { value: 'ground', label: 'Ground Tank' },
+  { value: 'sedimentation', label: 'Sedimentation Basin / Channel' },
+];
+
+export function defaultSiteTypeForActivity(activityType: string): SiteType {
+  if (!activityType) return 'other';
+  if (WELL_ONLY_ACTIVITIES.has(activityType) || activityType === 'bag_filter_replacement') return 'well';
+  if (activityType === 'flushing' || CUSTOMER_ZONE_ACTIVITIES.has(activityType)) return 'zone';
+  if (activityType === 'tank_cleaning' || activityType === 'tank_opening') return 'tank';
+  if (activityType === 'backwash' || activityType === 'chemical_dosing') return 'plant';
+  if (activityType === 'meter_check_bulk') return 'bulk_meter';
+  if (CHLORINE_AND_TRANSFER_ACTIVITIES.has(activityType) || FACILITY_POWER_ACTIVITIES.has(activityType)) return 'well';
+  return 'other';
+}
+
+export const STATION_QUICK_ACTIVITIES: Record<string, readonly string[]> = {
+  PL: [
+    'pump_monitoring',
+    'backwash',
+    'chemical_dosing',
+    'bag_filter_replacement',
+    'chlorine_refill',
+    'water_sampling',
+    'stock_transfer',
+  ],
+  FD: [
+    'flushing',
+    'leak_repair',
+    'meter_inst',
+    'meter_replacement',
+    'reconnection',
+    'disconnection',
+    'meter_test',
+  ],
+  WD: [
+    'pump_monitoring',
+    'backwash',
+    'chlorine_refill',
+    'water_sampling',
+    'water_level_monitoring',
+    'genset_monitoring',
+    'stock_transfer',
+  ],
+  DEFAULT: [
+    'pump_monitoring',
+    'flushing',
+    'leak_repair',
+    'water_sampling',
+    'backwash',
+    'chlorine_refill',
+    'meter_inst',
+  ],
+};
 
 /**
  * Returns 1-tap quick sub-unit names (`BAR Phase 1–4`, `PRR Village 1–4`, `LEG Site 1–5`,

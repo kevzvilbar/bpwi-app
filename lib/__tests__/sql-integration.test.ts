@@ -3944,6 +3944,155 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
     await setAuthUid(db, null);
     await db.exec(sql50);
 
+    // 27g. Migration 051: Server-side activity-site validation & admin merge_pm_location RPC
+    const sql51 = fs.readFileSync(
+      path.join(MIGRATIONS_DIR, '051_activity_site_validation_and_location_merge.sql'),
+      'utf8',
+    );
+    await db.exec(sql51);
+
+    // Mismatched well_pull_out & flushing against Tank, plus inactive LEG Well 2, plus non-admin merge_pm_location must be rejected
+    await assert.rejects(
+      () =>
+        runAs(subUserId, () =>
+          db.query(
+            `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, is_sample)
+             values ($1, $2, 'well_pull_out', $3, 'LEG Tank 1', false)`,
+            [orgId, subUserId, manilaTodaySql],
+          ),
+        ),
+      /requires a Well site/i,
+    );
+    await assert.rejects(
+      () =>
+        runAs(subUserId, () =>
+          db.query(
+            `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, is_sample)
+             values ($1, $2, 'flushing', $3, 'LEG Tank 1', false)`,
+            [orgId, subUserId, manilaTodaySql],
+          ),
+        ),
+      /Flushing requires a Phase, Village, Site, or Well/i,
+    );
+    await assert.rejects(
+      () =>
+        runAs(subUserId, () =>
+          db.query(
+            `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, is_sample)
+             values ($1, $2, 'pump_monitoring', $3, 'LEG Well 2', false)`,
+            [orgId, subUserId, manilaTodaySql],
+          ),
+        ),
+      /inactive/i,
+    );
+    await assert.rejects(
+      () =>
+        runAs(subUserId, () =>
+          db.query(
+            `select merge_pm_location($1::uuid, $2::uuid)`,
+            ['00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002'],
+          ),
+        ),
+      /Only admins can merge/i,
+    );
+
+    await runAs(subUserId, async () => {
+      // Valid combinations succeed
+      const validIds = await db.query<{ id: string }>(
+        `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, is_sample)
+         values
+           ($1, $2, 'well_pull_out', $3, 'Wakeboard Well 1', false),
+           ($1, $2, 'flushing', $3, 'BAR Phase 1', false)
+         returning id`,
+        [orgId, subUserId, manilaTodaySql],
+      );
+      assert.equal(validIds.rows.length, 2);
+      for (const r of validIds.rows) {
+        await db.query(`delete from daily_activities where id = $1`, [r.id]);
+      }
+    });
+
+    // Admin merges legacy 'Well 1 BAR' into canonical 'BAR Well 1' across all referencing tables
+    await setAuthUid(db, null);
+    const legPmSeed = await db.query<{ id: string }>(
+      `insert into pm_tasks (organization_id, activity_type, title, locations, scheduled_date, status)
+       values ($1, 'PULL', 'Legacy Pump Pull', array['Well 1 BAR', 'BAR Well 1'], $2, 'planned')
+       returning id`,
+      [orgId, manilaTodaySql],
+    );
+    const legPmId = legPmSeed.rows[0].id;
+
+    const mergeResult = await runAs(
+      adminId,
+      async () => {
+        const legacyLoc = await db.query<{ id: string }>(
+          `insert into pm_locations (organization_id, name, sort_order, site_type)
+           values ($1, 'Well 1 BAR', 99, 'well')
+           on conflict (organization_id, lower(trim(name))) do update set name = excluded.name
+           returning id`,
+          [orgId],
+        );
+        const canonLoc = await db.query<{ id: string }>(
+          `select id from pm_locations where organization_id = $1 and lower(trim(name)) = 'bar well 1' limit 1`,
+          [orgId],
+        );
+        const legAct = await db.query<{ id: string }>(
+          `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, is_sample)
+           values ($1, $2, 'well_pull_out', $3, 'Well 1 BAR', false)
+           returning id`,
+          [orgId, adminId, manilaTodaySql],
+        );
+        const pacItem = await db.query<{ id: string }>(
+          `select id from consumable_items where organization_id = $1 and code = 'CHLORINE_GRAN' limit 1`,
+          [orgId],
+        );
+        const legMov = await db.query<{ id: string }>(
+          `insert into consumable_movements (organization_id, item_id, site_name, movement_type, quantity_delta, movement_date, created_by)
+           values ($1, $2, 'Well 1 BAR', 'opening_stock', 25, $3, $4)
+           returning id`,
+          [orgId, pacItem.rows[0].id, manilaTodaySql, adminId],
+        );
+
+        const rpcRes = await db.query<{ merge_pm_location: { source_name: string; target_name: string; activities_updated: number; pm_tasks_updated: number; movements_updated: number } }>(
+          `select merge_pm_location($1::uuid, $2::uuid)`,
+          [legacyLoc.rows[0].id, canonLoc.rows[0].id],
+        );
+
+        const actAfter = await db.query<{ site_or_well: string }>(`select site_or_well from daily_activities where id = $1`, [legAct.rows[0].id]);
+        const movAfter = await db.query<{ site_name: string }>(`select site_name from consumable_movements where id = $1`, [legMov.rows[0].id]);
+        const srcStillExists = await db.query<{ id: string }>(`select id from pm_locations where id = $1`, [legacyLoc.rows[0].id]);
+
+        // Cleanup activity/movement test records
+        await db.query(`delete from daily_activities where id = $1`, [legAct.rows[0].id]);
+        await db.query(`delete from consumable_movements where id = $1`, [legMov.rows[0].id]);
+
+        return {
+          rpc: rpcRes.rows[0].merge_pm_location,
+          actSite: actAfter.rows[0]?.site_or_well,
+          movSite: movAfter.rows[0]?.site_name,
+          srcCount: srcStillExists.rows.length,
+        };
+      },
+      true,
+    );
+    await setAuthUid(db, null);
+    const pmAfter = await db.query<{ locations: string[] }>(`select locations from pm_tasks where id = $1`, [legPmId]);
+    await db.query(`delete from pm_tasks where id = $1`, [legPmId]);
+
+    assert.equal(mergeResult.rpc.source_name, 'Well 1 BAR');
+    assert.equal(mergeResult.rpc.target_name, 'BAR Well 1');
+    assert.equal(mergeResult.rpc.activities_updated, 1);
+    assert.equal(mergeResult.rpc.pm_tasks_updated, 1);
+    assert.equal(mergeResult.rpc.movements_updated, 1);
+    assert.equal(mergeResult.actSite, 'BAR Well 1');
+    assert.deepEqual(pmAfter.rows[0]?.locations, ['BAR Well 1']);
+    assert.equal(mergeResult.movSite, 'BAR Well 1');
+    assert.equal(mergeResult.srcCount, 0);
+
+    // Re-running 051 migration is idempotent
+    await setAuthUid(db, null);
+    await db.exec(sql51);
+
     // 28. End-state catalog audit: RLS, policies, and SECURITY DEFINER search_path
     const definerFns = await db.query<{ name: string; proconfig: string[] | null }>(
       `select p.proname::text as name, p.proconfig

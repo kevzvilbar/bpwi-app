@@ -608,9 +608,16 @@ describe('ActivityLoggerModal', () => {
       error: null,
     });
 
-    render(<ActivityLoggerModal {...loggerProps} onClose={vi.fn()} onSaved={onSaved} />);
-    await selectLocation(user, 'Well 1');
+    render(
+      <ActivityLoggerModal
+        {...loggerProps}
+        pmLocations={[{ id: 'loc-pavia', name: 'Pavia Plant', sort_order: 0 }]}
+        onClose={vi.fn()}
+        onSaved={onSaved}
+      />,
+    );
     await user.selectOptions(screen.getByLabelText(/Activity Type/i), 'backwash');
+    await selectLocation(user, 'Pavia Plant');
 
     const durationInput = screen.getByLabelText(/Duration \(mins, auto from time\)/i) as HTMLInputElement;
     expect(durationInput.readOnly).toBe(true);
@@ -672,9 +679,16 @@ describe('ActivityLoggerModal', () => {
         error: null,
       });
 
-    const { rerender } = render(<ActivityLoggerModal {...loggerProps} onClose={vi.fn()} onSaved={onSaved} />);
-    await selectLocation(user, 'Well 1');
+    const { rerender } = render(
+      <ActivityLoggerModal
+        {...loggerProps}
+        pmLocations={[{ id: 'loc-pavia', name: 'Pavia Plant', sort_order: 0 }]}
+        onClose={vi.fn()}
+        onSaved={onSaved}
+      />,
+    );
     await user.selectOptions(screen.getByLabelText(/Activity Type/i), 'backwash');
+    await selectLocation(user, 'Pavia Plant');
 
     fireEvent.change(screen.getByLabelText(/Start Time \*/i), { target: { value: '01:00' } });
     fireEvent.change(screen.getByLabelText(/Completion Time \*/i), { target: { value: '01:30' } });
@@ -712,10 +726,26 @@ describe('ActivityLoggerModal', () => {
     });
     expect(Number(activityInsertPayloads[0]?.details && (activityInsertPayloads[0].details as Record<string, unknown>).backwashVolumeM3)).toBeGreaterThan(25);
 
-    rerender(<ActivityLoggerModal {...loggerProps} open={false} onClose={vi.fn()} onSaved={onSaved} />);
-    rerender(<ActivityLoggerModal {...loggerProps} open onClose={vi.fn()} onSaved={onSaved} />);
-    await selectLocation(user, 'Well 1');
+    rerender(
+      <ActivityLoggerModal
+        {...loggerProps}
+        open={false}
+        pmLocations={[{ id: 'loc-pavia', name: 'Pavia Plant', sort_order: 0 }]}
+        onClose={vi.fn()}
+        onSaved={onSaved}
+      />,
+    );
+    rerender(
+      <ActivityLoggerModal
+        {...loggerProps}
+        open
+        pmLocations={[{ id: 'loc-pavia', name: 'Pavia Plant', sort_order: 0 }]}
+        onClose={vi.fn()}
+        onSaved={onSaved}
+      />,
+    );
     await user.selectOptions(screen.getByLabelText(/Activity Type/i), 'backwash');
+    await selectLocation(user, 'Pavia Plant');
 
     fireEvent.change(screen.getByLabelText(/Start Time \*/i), { target: { value: '02:00' } });
     fireEvent.change(screen.getByLabelText(/Completion Time \*/i), { target: { value: '02:30' } });
@@ -766,9 +796,16 @@ describe('ActivityLoggerModal', () => {
         error: null,
       });
 
-    const { rerender } = render(<ActivityLoggerModal {...loggerProps} onClose={vi.fn()} onSaved={onSaved} />);
-    await selectLocation(user, 'Well 1');
+    const { rerender } = render(
+      <ActivityLoggerModal
+        {...loggerProps}
+        pmLocations={[{ id: 'loc-bar2', name: 'BAR Phase 2', sort_order: 0 }]}
+        onClose={vi.fn()}
+        onSaved={onSaved}
+      />,
+    );
     await user.selectOptions(screen.getByLabelText(/Activity Type/i), 'reconnection');
+    await selectLocation(user, 'BAR Phase 2');
 
     expect(screen.queryByLabelText(/Old Brand \/ Serial/i)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/New Brand \/ Serial/i)).not.toBeInTheDocument();
@@ -793,10 +830,26 @@ describe('ActivityLoggerModal', () => {
     expect(activityInsertPayloads[0]?.details).not.toHaveProperty('oldMeterSerial');
     expect(activityInsertPayloads[0]?.details).not.toHaveProperty('newMeterSerial');
 
-    rerender(<ActivityLoggerModal {...loggerProps} open={false} onClose={vi.fn()} onSaved={onSaved} />);
-    rerender(<ActivityLoggerModal {...loggerProps} open onClose={vi.fn()} onSaved={onSaved} />);
-    await selectLocation(user, 'Well 1');
+    rerender(
+      <ActivityLoggerModal
+        {...loggerProps}
+        open={false}
+        pmLocations={[{ id: 'loc-bar2', name: 'BAR Phase 2', sort_order: 0 }]}
+        onClose={vi.fn()}
+        onSaved={onSaved}
+      />,
+    );
+    rerender(
+      <ActivityLoggerModal
+        {...loggerProps}
+        open
+        pmLocations={[{ id: 'loc-bar2', name: 'BAR Phase 2', sort_order: 0 }]}
+        onClose={vi.fn()}
+        onSaved={onSaved}
+      />,
+    );
     await user.selectOptions(screen.getByLabelText(/Activity Type/i), 'disconnection');
+    await selectLocation(user, 'BAR Phase 2');
 
     expect(screen.queryByLabelText(/Old Brand \/ Serial/i)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/New Brand \/ Serial/i)).not.toBeInTheDocument();
@@ -937,6 +990,11 @@ describe('ActivityLoggerModal', () => {
       organization_id: 'org-1',
       name: 'New Booster 9',
       sort_order: 3,
+      area_code: null,
+      site_type: 'well',
+      tank_type: 'none',
+      network_group: null,
+      is_active: true,
     });
     expect(onPmLocationAdded).toHaveBeenCalledWith({ id: 'loc-new', name: 'New Booster 9', sort_order: 3 });
     expect((input as HTMLInputElement).value).toBe('New Booster 9');
@@ -1242,7 +1300,10 @@ describe('ActivityLoggerModal', () => {
     const listbox = await screen.findByRole('listbox');
     fireEvent.mouseDown(within(listbox).getByRole('option', { name: /Pavia Plant/i }));
 
+    const destSelect = screen.getByLabelText('Destination Site (To)') as HTMLSelectElement;
+    expect(destSelect.tagName).toBe('SELECT');
     await user.click(screen.getByRole('button', { name: /→ Wakeboard Plant/i }));
+    expect(destSelect.value).toBe('Wakeboard Plant');
     await user.selectOptions(screen.getByLabelText('Transfer Item 1'), 'CHLORINE_GRAN');
     await user.selectOptions(screen.getByLabelText('Transfer Unit 1'), 'drum_45kg');
     await user.type(screen.getByLabelText('Transfer Quantity 1'), '2');

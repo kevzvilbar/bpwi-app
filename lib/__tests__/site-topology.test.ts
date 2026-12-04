@@ -1,6 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  STATION_QUICK_ACTIVITIES,
+  defaultSiteTypeForActivity,
   filterLocationsForActivity,
   formatSiteTypeBadge,
   getActivityLocationScopeLabel,
@@ -111,9 +113,23 @@ describe('BPWI service areas & site topology helpers', () => {
     assert.equal(pullOut.includes('BAR Phase 1'), false);
     assert.equal(pullOut.includes('Wakeboard Channel'), false);
     assert.equal(pullOut.includes('Pavia Plant'), false);
+
+    // Fail-closed: if no sites match an activity, return [] rather than exposing mismatched tanks
+    const tanksOnly: PmLocationOption[] = [
+      { name: 'LEG Tank 1', source: 'pm_locations', area_code: 'LEG', site_type: 'tank', tank_type: 'ewt', is_active: true },
+    ];
+    assert.deepEqual(filterLocationsForActivity(tanksOnly, 'well_pull_out'), []);
+    assert.deepEqual(filterLocationsForActivity(tanksOnly, 'flushing'), []);
   });
 
-  it('provides concise UI scope labels and site type badges', () => {
+  it('provides concise UI scope labels, site type badges, default site types, and station quick activities', () => {
+    assert.equal(defaultSiteTypeForActivity('well_pull_out'), 'well');
+    assert.equal(defaultSiteTypeForActivity('flushing'), 'zone');
+    assert.equal(defaultSiteTypeForActivity('tank_cleaning'), 'tank');
+    assert.equal(defaultSiteTypeForActivity('backwash'), 'plant');
+    assert.ok(STATION_QUICK_ACTIVITIES.PL.includes('chemical_dosing'));
+    assert.ok(STATION_QUICK_ACTIVITIES.FD.includes('flushing'));
+    assert.ok(STATION_QUICK_ACTIVITIES.WD.includes('backwash'));
     assert.equal(getActivityLocationScopeLabel('well_pull_out'), 'Wells only');
     assert.equal(getActivityLocationScopeLabel('flushing'), 'Phases, Villages, Sites & Wells');
     assert.equal(getActivityLocationScopeLabel('tank_cleaning'), 'Tanks & Sedimentation');
