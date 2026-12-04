@@ -177,15 +177,36 @@ body {
 
 @media screen {
   body {
-    background-image: radial-gradient(ellipse 80% 40% at 50% -8%, rgba(2, 132, 199, 0.06), transparent 70%);
+    background-image:
+      url('/bg/hydro-app-light.svg'),
+      radial-gradient(ellipse 80% 42% at 50% -8%, rgba(2, 132, 199, 0.07), transparent 70%);
+    background-repeat: no-repeat, no-repeat;
+    background-size: cover, 100% 100%;
+    background-position: center top, center top;
   }
 
   [data-theme='dark'] body {
-    background-image: radial-gradient(ellipse 75% 38% at 50% -10%, rgba(14, 165, 233, 0.08), transparent 70%);
+    background-image:
+      url('/bg/hydro-app-dark.svg'),
+      radial-gradient(ellipse 75% 40% at 50% -10%, rgba(14, 165, 233, 0.1), transparent 70%);
   }
 
   [data-contrast='high'] body {
     background-image: none;
+  }
+}
+
+@media screen and (min-width: 769px) {
+  body {
+    background-attachment: fixed;
+  }
+}
+
+@media print {
+  body,
+  .login-shell {
+    background-image: none !important;
+    background-color: #ffffff !important;
   }
 }
 
