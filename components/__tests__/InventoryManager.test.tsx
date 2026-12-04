@@ -7,6 +7,8 @@ import type { ConsumableItemRow, ConsumableMovementRow } from '@/lib/inventory';
 type QueryResult<T = unknown> = Promise<{ data: T; error: { message: string } | null }>;
 
 const movementInsertPayloads: Array<Array<Record<string, unknown>>> = [];
+const movementUpdateCalls: Array<{ id: string; activityNull: boolean; payload: Record<string, unknown> }> = [];
+const movementDeleteCalls: Array<{ col: string; val: string; activityNull: boolean }> = [];
 const itemInsertPayloads: Array<Record<string, unknown>> = [];
 
 const rangeMock = vi.fn<() => QueryResult<Record<string, unknown>[]> & { count?: number }>();
@@ -41,6 +43,34 @@ const movementInsertMock = vi.fn((payload: Array<Record<string, unknown>>) => {
   movementInsertPayloads.push(payload);
   return { select: movementInsertSelectMock };
 });
+const movementUpdateSelectMock = vi.fn<() => QueryResult<Record<string, unknown>[]>>();
+const movementUpdateMock = vi.fn((payload: Record<string, unknown>) => ({
+  eq: (col: string, val: string) => ({
+    is: (isCol: string, isVal: unknown) => {
+      if (col === 'id') {
+        movementUpdateCalls.push({
+          id: val,
+          activityNull: isCol === 'activity_id' && isVal === null,
+          payload,
+        });
+      }
+      return { select: movementUpdateSelectMock };
+    },
+  }),
+}));
+const movementDeleteSelectMock = vi.fn<() => QueryResult<Record<string, unknown>[]>>();
+const movementDeleteMock = vi.fn(() => ({
+  eq: (col: string, val: string) => ({
+    is: (isCol: string, isVal: unknown) => {
+      movementDeleteCalls.push({
+        col,
+        val,
+        activityNull: isCol === 'activity_id' && isVal === null,
+      });
+      return { select: movementDeleteSelectMock };
+    },
+  }),
+}));
 
 const itemSingleMock = vi.fn<() => QueryResult<Record<string, unknown>>>();
 const itemInsertMock = vi.fn((payload: Record<string, unknown>) => {
@@ -52,7 +82,12 @@ vi.mock('@/lib/supabase/client', () => ({
   supabaseBrowser: () => ({
     from: (table: string) => {
       if (table === 'consumable_movements') {
-        return { select: movementSelectMock, insert: movementInsertMock };
+        return {
+          select: movementSelectMock,
+          insert: movementInsertMock,
+          update: movementUpdateMock,
+          delete: movementDeleteMock,
+        };
       }
       if (table === 'consumable_items') {
         return {
@@ -125,8 +160,12 @@ describe('InventoryManager', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     movementInsertPayloads.length = 0;
+    movementUpdateCalls.length = 0;
+    movementDeleteCalls.length = 0;
     itemInsertPayloads.length = 0;
     movementQueryFilters.length = 0;
+    movementUpdateSelectMock.mockResolvedValue({ data: [], error: null });
+    movementDeleteSelectMock.mockResolvedValue({ data: [], error: null });
 
     movementInsertSelectMock.mockImplementation(async () => {
       const latest = movementInsertPayloads[movementInsertPayloads.length - 1] ?? [];
@@ -503,5 +542,147 @@ describe('InventoryManager', () => {
     expect(screen.getByText('Discrepancy')).toBeInTheDocument();
     expect(screen.getByText(/Negative balance — missing delivery or unlogged transfer/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reconcile Count' })).toBeInTheDocument();
+  });
+
+  it('allows managers/admins to edit or delete manual ledger entries (and paired transfers atomically) while keeping auto logs read-only and operators blocked', async () => {
+    const user = userEvent.setup();
+    const ledgerMovements: ConsumableMovementRow[] = [
+      ...MOVEMENTS,
+      {
+        id: 'mv-auto-1',
+        organization_id: 'org-1',
+        item_id: 'item-cl',
+        site_name: 'Well 4 BAR',
+        movement_type: 'activity_usage',
+        quantity_delta: -5,
+        movement_date: '2026-11-22',
+        activity_id: 'act-1',
+        reference_no: null,
+        notes: 'Chlorine Refill',
+        created_by: 'u-op',
+        created_at: '2026-11-22T06:00:00Z',
+      },
+      {
+        id: 'mv-px-out',
+        organization_id: 'org-1',
+        item_id: 'item-cl',
+        site_name: 'Pavia Plant',
+        movement_type: 'transfer_out',
+        quantity_delta: -45,
+        movement_date: '2026-11-23',
+        activity_id: null,
+        transfer_group_id: 'grp-px-1',
+        reference_no: 'XFER-9',
+        notes: 'Transferred to Wakeboard Plant [1 × 45 kg drum]',
+        created_by: 'u-mgr',
+        created_at: '2026-11-23T06:00:00Z',
+      },
+      {
+        id: 'mv-px-in',
+        organization_id: 'org-1',
+        item_id: 'item-cl',
+        site_name: 'Wakeboard Plant',
+        movement_type: 'transfer_in',
+        quantity_delta: 45,
+        movement_date: '2026-11-23',
+        activity_id: null,
+        transfer_group_id: 'grp-px-1',
+        reference_no: 'XFER-9',
+        notes: 'Transferred from Pavia Plant [1 × 45 kg drum]',
+        created_by: 'u-mgr',
+        created_at: '2026-11-23T06:00:00Z',
+      },
+    ];
+
+    // Operators see no edit/delete controls in ledger
+    const { unmount } = render(
+      <InventoryManager
+        orgId="org-1"
+        userId="u-op"
+        today="2026-12-03"
+        canManage={false}
+        inventoryTableReady={true}
+        initialItems={ITEMS}
+        initialMovements={ledgerMovements}
+        savedSiteNames={['Well 4 BAR', 'Pavia Plant', 'Wakeboard Plant']}
+        userNameById={{ 'u-mgr': 'Kevin Vilbar', 'u-op': 'Operator One' }}
+      />,
+    );
+    await user.click(screen.getByRole('tab', { name: /Movement Ledger/i }));
+    expect(screen.queryByRole('button', { name: /Edit/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Delete/i })).not.toBeInTheDocument();
+    unmount();
+
+    // Managers can edit single-site manual entry and delete paired transfers atomically
+    movementUpdateSelectMock.mockResolvedValueOnce({
+      data: [
+        {
+          ...MOVEMENTS[1],
+          quantity_delta: 25,
+          notes: 'Gasoline delivery [Correction: Typo on DR]',
+        },
+      ],
+      error: null,
+    });
+    movementDeleteSelectMock.mockResolvedValueOnce({
+      data: [ledgerMovements[3], ledgerMovements[4]] as unknown as Record<string, unknown>[],
+      error: null,
+    });
+
+    render(
+      <InventoryManager
+        orgId="org-1"
+        userId="u-mgr"
+        today="2026-12-03"
+        canManage={true}
+        inventoryTableReady={true}
+        initialItems={ITEMS}
+        initialMovements={ledgerMovements}
+        savedSiteNames={['Well 4 BAR', 'Pavia Plant', 'Wakeboard Plant']}
+        userNameById={{ 'u-mgr': 'Kevin Vilbar', 'u-op': 'Operator One' }}
+      />,
+    );
+
+    await user.click(screen.getByRole('tab', { name: /Movement Ledger/i }));
+    expect(screen.getAllByText('Auto · Edit in Log').length).toBeGreaterThan(0);
+
+    // Edit manual Gasoline delivery (15 L -> 25 L)
+    const editButtons = screen.getAllByRole('button', { name: 'Edit movement at Well 4 BAR' });
+    await user.click(editButtons[editButtons.length - 1]);
+    const editDialog = await screen.findByRole('dialog', { name: 'Edit manual stock movement' });
+    const qtyInput = within(editDialog).getByLabelText('Edit Quantity');
+    await user.clear(qtyInput);
+    await user.type(qtyInput, '25');
+    await user.type(within(editDialog).getByLabelText('Correction Reason'), 'Typo on DR');
+    await user.click(within(editDialog).getByRole('button', { name: 'Save Correction' }));
+
+    await waitFor(() => expect(movementUpdateCalls.length).toBe(1));
+    expect(movementUpdateCalls[0]).toEqual({
+      id: 'mv-2',
+      activityNull: true,
+      payload: expect.objectContaining({
+        quantity_delta: 25,
+        notes: 'Gasoline delivery [Correction: Typo on DR]',
+      }),
+    });
+    expect(screen.getAllByText('+25 L').length).toBeGreaterThan(0);
+
+    // Delete paired transfer atomically by transfer_group_id
+    const deleteXferBtns = screen.getAllByRole('button', { name: 'Delete transfer at Wakeboard Plant' });
+    await user.click(deleteXferBtns[0]);
+    const delDialog = await screen.findByRole('dialog', { name: 'Delete manual stock movement' });
+    expect(within(delDialog).getByText(/remove BOTH the Transfer Out and Transfer In legs/i)).toBeInTheDocument();
+    await user.click(within(delDialog).getByRole('button', { name: 'Delete Transfer Legs' }));
+
+    await waitFor(() => expect(movementDeleteCalls.length).toBe(1));
+    expect(movementDeleteCalls[0]).toEqual({
+      col: 'transfer_group_id',
+      val: 'grp-px-1',
+      activityNull: true,
+    });
+
+    // Verify site balances updated accordingly (Gasoline at Well 4 BAR is now 25 L; Wakeboard/Pavia back to 0)
+    await user.click(screen.getByRole('tab', { name: /Stock by Site/i }));
+    expect(screen.getByText('25 L')).toBeInTheDocument();
   });
 });

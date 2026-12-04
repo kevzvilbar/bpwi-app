@@ -15,12 +15,15 @@ import {
 } from '@/components/ui';
 import {
   ConsumableItemModal,
+  DeleteMovementModal,
+  EditMovementModal,
   StockMovementModal,
   type MovementActionKind,
 } from '@/components/InventoryModals';
 import InventoryLedgerTab from '@/components/InventoryLedgerTab';
 import InventoryCatalogTab from '@/components/InventoryCatalogTab';
 import {
+  applyMovementDeltaToBalances,
   applyMovementsToBalances,
   buildInventoryCsv,
   buildInventoryLedgerOrFilter,
@@ -29,6 +32,8 @@ import {
   CONSUMABLE_CATEGORY_LABELS,
   formatInventoryQtyWithPack,
   INVENTORY_LEDGER_PAGE_SIZE,
+  MOVEMENT_SELECT_COLUMNS,
+  MOVEMENT_SELECT_COLUMNS_LEGACY,
   type ConsumableItemRow,
   type ConsumableMovementRow,
   type DbSiteBalanceRow,
@@ -97,6 +102,22 @@ export default function InventoryManager(p: InventoryManagerProps) {
     open: false,
     editing: null,
   });
+  const [editingMovement, setEditingMovement] = useState<ConsumableMovementRow | null>(null);
+  const [deletingMovement, setDeletingMovement] = useState<ConsumableMovementRow | null>(null);
+
+  const refreshAuthoritativeBalances = useCallback(async () => {
+    if (!dbLedgerEnabled) return;
+    const sb = supabaseBrowser();
+    if (typeof sb.rpc !== 'function') return;
+    try {
+      const { data, error } = await sb.rpc('get_consumable_site_balances');
+      if (!error && Array.isArray(data)) {
+        setBalances(data as DbSiteBalanceRow[]);
+      }
+    } catch {
+      /* keep optimistic local delta balance update */
+    }
+  }, [dbLedgerEnabled]);
 
   const { sites, itemSummaries, stats } = useMemo(
     () =>
@@ -157,36 +178,41 @@ export default function InventoryManager(p: InventoryManagerProps) {
       });
   }, [sites, search, categoryFilter, lowOnly, showEmptySites]);
 
-  const buildMovementsQuery = useCallback(
-    (from: number, to: number, source: 'all' | 'auto' | 'manual', itemId: string, searchQuery: string) => {
-      let query = supabaseBrowser()
-        .from('consumable_movements')
-        .select(
-          'id, organization_id, item_id, site_name, movement_type, quantity_delta, movement_date, activity_id, reference_no, notes, created_by, created_at',
-          { count: 'exact' },
-        );
-      if (source === 'auto') {
-        query = query.not('activity_id', 'is', null);
-      } else if (source === 'manual') {
-        query = query.is('activity_id', null);
-      }
-      if (itemId !== 'all') {
-        query = query.eq('item_id', itemId);
-      }
-      const token = searchQuery.trim().toLowerCase();
-      if (token) {
-        const matchingItemIds = items
-          .filter((it) => it.name.toLowerCase().includes(token))
-          .map((it) => it.id);
-        const orFilter = buildInventoryLedgerOrFilter(searchQuery, matchingItemIds);
-        if (orFilter) {
-          query = query.or(orFilter);
+  const executeMovementsQuery = useCallback(
+    async (from: number, to: number, source: 'all' | 'auto' | 'manual', itemId: string, searchQuery: string) => {
+      const runWithCols = (cols: typeof MOVEMENT_SELECT_COLUMNS | typeof MOVEMENT_SELECT_COLUMNS_LEGACY) => {
+        let query = supabaseBrowser()
+          .from('consumable_movements')
+          .select(cols, { count: 'exact' });
+        if (source === 'auto') {
+          query = query.not('activity_id', 'is', null);
+        } else if (source === 'manual') {
+          query = query.is('activity_id', null);
         }
+        if (itemId !== 'all') {
+          query = query.eq('item_id', itemId);
+        }
+        const token = searchQuery.trim().toLowerCase();
+        if (token) {
+          const matchingItemIds = items
+            .filter((it) => it.name.toLowerCase().includes(token))
+            .map((it) => it.id);
+          const orFilter = buildInventoryLedgerOrFilter(searchQuery, matchingItemIds);
+          if (orFilter) {
+            query = query.or(orFilter);
+          }
+        }
+        return query
+          .order('movement_date', { ascending: false })
+          .order('created_at', { ascending: false })
+          .range(from, to);
+      };
+
+      const res = await runWithCols(MOVEMENT_SELECT_COLUMNS);
+      if (res.error && /transfer_group_id|42703/i.test(`${res.error.code ?? ''} ${res.error.message ?? ''}`)) {
+        return runWithCols(MOVEMENT_SELECT_COLUMNS_LEGACY);
       }
-      return query
-        .order('movement_date', { ascending: false })
-        .order('created_at', { ascending: false })
-        .range(from, to);
+      return res;
     },
     [items],
   );
@@ -205,7 +231,7 @@ export default function InventoryManager(p: InventoryManagerProps) {
       setLoadingLedger(true);
       setBannerErr('');
       try {
-        const { data, error, count } = await buildMovementsQuery(
+        const { data, error, count } = await executeMovementsQuery(
           0,
           pageSize - 1,
           ledgerSource,
@@ -218,7 +244,7 @@ export default function InventoryManager(p: InventoryManagerProps) {
           return;
         }
         lastFetchedFilterKeyRef.current = ledgerFilterKey;
-        const rows = (data ?? []) as ConsumableMovementRow[];
+        const rows = (data ?? []) as unknown as ConsumableMovementRow[];
         setMovements(rows);
         setTotalMovements(typeof count === 'number' ? count : rows.length);
       } catch (ex: unknown) {
@@ -232,7 +258,7 @@ export default function InventoryManager(p: InventoryManagerProps) {
     return () => {
       clearTimeout(timer);
     };
-  }, [dbLedgerEnabled, tab, ledgerFilterKey, ledgerSource, ledgerItemId, search, pageSize, buildMovementsQuery]);
+  }, [dbLedgerEnabled, tab, ledgerFilterKey, ledgerSource, ledgerItemId, search, pageSize, executeMovementsQuery]);
 
   const filteredLedger = useMemo(() => {
     if (dbLedgerEnabled && lastFetchedFilterKeyRef.current === ledgerFilterKey) {
@@ -285,7 +311,7 @@ export default function InventoryManager(p: InventoryManagerProps) {
     try {
       const from = movements.length;
       const to = from + pageSize - 1;
-      const { data, error, count } = await buildMovementsQuery(
+      const { data, error, count } = await executeMovementsQuery(
         from,
         to,
         dbLedgerEnabled ? ledgerSource : 'all',
@@ -297,7 +323,7 @@ export default function InventoryManager(p: InventoryManagerProps) {
         setBannerErr(error.message);
         return;
       }
-      const rows = (data ?? []) as ConsumableMovementRow[];
+      const rows = (data ?? []) as unknown as ConsumableMovementRow[];
       setMovements((prev) => {
         const seen = new Set(prev.map((m) => m.id));
         const fresh = rows.filter((r) => !seen.has(r.id));
@@ -594,8 +620,11 @@ export default function InventoryManager(p: InventoryManagerProps) {
           ledgerSource={ledgerSource}
           ledgerItemId={ledgerItemId}
           userNameById={p.userNameById}
+          canManage={p.canManage}
           onChangeLedgerSource={setLedgerSource}
           onChangeLedgerItemId={setLedgerItemId}
+          onEditMovement={(m) => setEditingMovement(m)}
+          onDeleteMovement={(m) => setDeletingMovement(m)}
           onLoadMore={() => void loadMoreMovements()}
         />
       )}
@@ -657,6 +686,43 @@ export default function InventoryManager(p: InventoryManagerProps) {
               ? prev.map((x) => (x.id === saved.id ? saved : x))
               : [...prev, saved].sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name)),
           );
+        }}
+      />
+
+      <EditMovementModal
+        open={Boolean(editingMovement)}
+        movement={editingMovement}
+        items={items}
+        siteNames={allSiteNames}
+        onClose={() => setEditingMovement(null)}
+        onSaved={(previous, updated) => {
+          setBalances((prev) => (prev !== null ? applyMovementDeltaToBalances(prev, [previous], [updated]) : null));
+          setMovements((prev) =>
+            prev
+              .map((x) => (x.id === updated.id ? updated : x))
+              .sort((a, b) => b.movement_date.localeCompare(a.movement_date) || b.created_at.localeCompare(a.created_at)),
+          );
+          if (dbLedgerEnabled && ledgerFilterKey !== lastFetchedFilterKeyRef.current) {
+            lastFetchedFilterKeyRef.current = '';
+          }
+          void refreshAuthoritativeBalances();
+        }}
+      />
+
+      <DeleteMovementModal
+        open={Boolean(deletingMovement)}
+        movement={deletingMovement}
+        item={deletingMovement ? itemById.get(deletingMovement.item_id) : undefined}
+        onClose={() => setDeletingMovement(null)}
+        onDeleted={(deletedRows) => {
+          const deletedIds = new Set(deletedRows.map((r) => r.id));
+          setBalances((prev) => (prev !== null ? applyMovementDeltaToBalances(prev, deletedRows, []) : null));
+          setMovements((prev) => prev.filter((x) => !deletedIds.has(x.id)));
+          setTotalMovements((prev) => Math.max(0, prev - deletedRows.length));
+          if (dbLedgerEnabled && ledgerFilterKey !== lastFetchedFilterKeyRef.current) {
+            lastFetchedFilterKeyRef.current = '';
+          }
+          void refreshAuthoritativeBalances();
         }}
       />
     </div>

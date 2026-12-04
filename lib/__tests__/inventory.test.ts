@@ -1,6 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  appendCorrectionNote,
+  applyMovementDeltaToBalances,
   applyMovementsToBalances,
   buildInventoryCsv,
   classifyStockStatus,
@@ -9,7 +11,10 @@ import {
   computeInventorySummariesFromBalances,
   formatInventoryQty,
   formatInventoryQtyWithPack,
+  isAutoSyncedMovement,
+  isEditableManualMovement,
   isMissingInventoryTableError,
+  isPairedManualTransfer,
   isSackPackagedKgItem,
   normalizeInventorySiteKey,
   type ConsumableItemRow,
@@ -273,5 +278,88 @@ describe('consumables inventory helpers', () => {
     assert.equal(formatInventoryQtyWithPack(25, polyItem), '25 kg (1 sack)');
     assert.equal(formatInventoryQtyWithPack(-37.5, pacItem), '-37.5 kg (-1.5 sacks)');
     assert.equal(formatInventoryQtyWithPack(40, ITEMS[0]), '40 kg');
+  });
+
+  it('classifies auto vs manual vs paired-transfer movements and reconciles balance deltas cleanly', () => {
+    const manualDelivery: ConsumableMovementRow = {
+      id: 'm-edit',
+      organization_id: 'org-1',
+      item_id: 'item-cl-gran',
+      site_name: 'Wakeboard Plant',
+      movement_type: 'delivery',
+      quantity_delta: 32,
+      movement_date: '2026-12-05',
+      activity_id: null,
+      reference_no: null,
+      notes: null,
+      created_by: 'u-1',
+      created_at: '2026-12-05T00:00:00Z',
+    };
+    const autoRow: ConsumableMovementRow = {
+      ...manualDelivery,
+      id: 'm-auto',
+      activity_id: 'act-1',
+      movement_type: 'activity_usage',
+      quantity_delta: -10,
+    };
+    const xferOut: ConsumableMovementRow = {
+      ...manualDelivery,
+      id: 'm-x-out',
+      site_name: 'Pavia Plant',
+      movement_type: 'transfer_out',
+      transfer_group_id: 'grp-1',
+      quantity_delta: -90,
+    };
+    const xferIn: ConsumableMovementRow = {
+      ...manualDelivery,
+      id: 'm-x-in',
+      site_name: 'Wakeboard Plant',
+      movement_type: 'transfer_in',
+      transfer_group_id: 'grp-1',
+      quantity_delta: 90,
+    };
+
+    assert.equal(isAutoSyncedMovement(autoRow), true);
+    assert.equal(isEditableManualMovement(autoRow), false);
+    assert.equal(isEditableManualMovement(manualDelivery), true);
+    assert.equal(isPairedManualTransfer(xferOut), true);
+    assert.equal(isEditableManualMovement(xferOut), false);
+
+    assert.equal(appendCorrectionNote(null, ''), null);
+    assert.equal(appendCorrectionNote(null, 'Wrong DR weight'), '[Correction: Wrong DR weight]');
+    assert.equal(appendCorrectionNote('Supplier DR-10', 'Typo'), 'Supplier DR-10 [Correction: Typo]');
+
+    const initialBalances: DbSiteBalanceRow[] = [
+      {
+        site_key: 'wakeboard plant',
+        site_name: 'Wakeboard Plant',
+        item_id: 'item-cl-gran',
+        balance: 122,
+        movement_count: 2,
+        last_movement_date: '2026-12-05',
+      },
+      {
+        site_key: 'pavia plant',
+        site_name: 'Pavia Plant',
+        item_id: 'item-cl-gran',
+        balance: 100,
+        movement_count: 2,
+        last_movement_date: '2026-12-05',
+      },
+    ];
+
+    // Edit 32 kg -> 45 kg at Wakeboard Plant (+13 net)
+    const afterEdit = applyMovementDeltaToBalances(
+      initialBalances,
+      [manualDelivery],
+      [{ ...manualDelivery, quantity_delta: 45 }],
+    );
+    assert.equal(afterEdit.find((b) => b.site_key === 'wakeboard plant')?.balance, 135);
+    assert.equal(afterEdit.find((b) => b.site_key === 'wakeboard plant')?.movement_count, 2);
+
+    // Delete paired transfer legs together
+    const afterDeleteTransfer = applyMovementDeltaToBalances(afterEdit, [xferOut, xferIn], []);
+    assert.equal(afterDeleteTransfer.find((b) => b.site_key === 'wakeboard plant')?.balance, 45);
+    assert.equal(afterDeleteTransfer.find((b) => b.site_key === 'pavia plant')?.balance, 190);
   });
 });

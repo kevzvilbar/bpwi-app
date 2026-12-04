@@ -3,6 +3,8 @@
 import { Badge, EmptyState, SegmentedTabs } from '@/components/ui';
 import {
   formatInventoryQtyWithPack,
+  isAutoSyncedMovement,
+  isEditableManualMovement,
   MOVEMENT_TYPE_LABELS,
   type ConsumableItemRow,
   type ConsumableMovementRow,
@@ -19,13 +21,67 @@ interface InventoryLedgerTabProps {
   ledgerSource: 'all' | 'auto' | 'manual';
   ledgerItemId: string;
   userNameById: Record<string, string>;
+  canManage: boolean;
   onChangeLedgerSource: (value: 'all' | 'auto' | 'manual') => void;
   onChangeLedgerItemId: (value: string) => void;
+  onEditMovement?: (movement: ConsumableMovementRow) => void;
+  onDeleteMovement?: (movement: ConsumableMovementRow) => void;
   onLoadMore: () => void;
 }
 
 /** Displays filterable inventory movement cards (mobile), table (desktop), and pagination controls. */
 export default function InventoryLedgerTab(p: InventoryLedgerTabProps) {
+  function renderRowActions(m: ConsumableMovementRow) {
+    if (!p.canManage) return null;
+    if (isAutoSyncedMovement(m)) {
+      return (
+        <span
+          className="text-muted-xs"
+          title="Auto-synced from field activity — edit or delete the source activity log instead"
+        >
+          Auto · Edit in Log
+        </span>
+      );
+    }
+    if (isEditableManualMovement(m)) {
+      return (
+        <div style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+          <button
+            type="button"
+            className="btn btn-xs"
+            aria-label={`Edit movement at ${m.site_name}`}
+            onClick={() => p.onEditMovement?.(m)}
+          >
+            Edit
+          </button>
+          <button
+            type="button"
+            className="btn btn-xs btn-danger-soft"
+            aria-label={`Delete movement at ${m.site_name}`}
+            onClick={() => p.onDeleteMovement?.(m)}
+          >
+            Delete
+          </button>
+        </div>
+      );
+    }
+    const isPaired = Boolean(m.transfer_group_id);
+    return (
+      <button
+        type="button"
+        className="btn btn-xs btn-danger-soft"
+        aria-label={`${isPaired ? 'Delete transfer' : 'Delete movement'} at ${m.site_name}`}
+        title={
+          isPaired
+            ? 'Delete both paired transfer legs together and re-enter if a correction is needed'
+            : 'Delete manual transfer entry'
+        }
+        onClick={() => p.onDeleteMovement?.(m)}
+      >
+        {isPaired ? 'Delete Transfer' : 'Delete'}
+      </button>
+    );
+  }
   return (
     <div className="card" style={{ padding: 12, display: 'grid', gap: 10 }}>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -124,6 +180,11 @@ export default function InventoryLedgerTab(p: InventoryLedgerTabProps) {
                       {m.notes}
                     </div>
                   )}
+                  {p.canManage && (
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: 2 }}>
+                      {renderRowActions(m)}
+                    </div>
+                  )}
                 </div>
               );
             })}
@@ -140,6 +201,7 @@ export default function InventoryLedgerTab(p: InventoryLedgerTabProps) {
                   <th style={{ textAlign: 'right' }}>Change</th>
                   <th>Ref / By</th>
                   <th>Notes</th>
+                  {p.canManage && <th style={{ textAlign: 'right' }}>Actions</th>}
                 </tr>
               </thead>
               <tbody>
@@ -181,6 +243,11 @@ export default function InventoryLedgerTab(p: InventoryLedgerTabProps) {
                         {[m.reference_no, who].filter(Boolean).join(' · ') || '—'}
                       </td>
                       <td style={{ color: 'var(--text-secondary)' }}>{m.notes ?? '—'}</td>
+                      {p.canManage && (
+                        <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                          {renderRowActions(m)}
+                        </td>
+                      )}
                     </tr>
                   );
                 })}

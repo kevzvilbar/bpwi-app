@@ -3,6 +3,8 @@ import { buildSavedLocationCatalog, fetchPmLocations, isMissingPmLocationsTableE
 import {
   INVENTORY_LEDGER_PAGE_SIZE,
   isMissingInventoryTableError,
+  MOVEMENT_SELECT_COLUMNS,
+  MOVEMENT_SELECT_COLUMNS_LEGACY,
   type ConsumableItemRow,
   type ConsumableMovementRow,
   type DbSiteBalanceRow,
@@ -21,7 +23,7 @@ export default async function InventoryPage() {
   const ITEM_COLS_LEGACY =
     'id, organization_id, code, name, category, unit, low_stock_threshold, is_active, sort_order, created_at, updated_at';
 
-  const [itemsPrimaryRes, balancesRes, pagedMovementsRes, locationsRes, areasRes, usersRes] = await Promise.all([
+  const [itemsPrimaryRes, balancesRes, pagedMovementsPrimaryRes, locationsRes, areasRes, usersRes] = await Promise.all([
     sb
       .from('consumable_items')
       .select(ITEM_COLS_WITH_COST)
@@ -30,10 +32,7 @@ export default async function InventoryPage() {
     sb.rpc('get_consumable_site_balances'),
     sb
       .from('consumable_movements')
-      .select(
-        'id, organization_id, item_id, site_name, movement_type, quantity_delta, movement_date, activity_id, reference_no, notes, created_by, created_at',
-        { count: 'exact' },
-      )
+      .select(MOVEMENT_SELECT_COLUMNS, { count: 'exact' })
       .order('movement_date', { ascending: false })
       .order('created_at', { ascending: false })
       .range(0, INVENTORY_LEDGER_PAGE_SIZE - 1),
@@ -41,6 +40,17 @@ export default async function InventoryPage() {
     sb.from('area_codes').select('id, code, name, category, sub_sites'),
     sb.from('user_profiles').select('id, full_name').eq('organization_id', orgId),
   ]);
+
+  const pagedMovementsRes =
+    pagedMovementsPrimaryRes.error &&
+    /transfer_group_id|42703/i.test(`${pagedMovementsPrimaryRes.error.code ?? ''} ${pagedMovementsPrimaryRes.error.message ?? ''}`)
+      ? await sb
+          .from('consumable_movements')
+          .select(MOVEMENT_SELECT_COLUMNS_LEGACY, { count: 'exact' })
+          .order('movement_date', { ascending: false })
+          .order('created_at', { ascending: false })
+          .range(0, INVENTORY_LEDGER_PAGE_SIZE - 1)
+      : pagedMovementsPrimaryRes;
 
   const itemsRes =
     itemsPrimaryRes.error && /unit_cost|42703/i.test(`${itemsPrimaryRes.error.code ?? ''} ${itemsPrimaryRes.error.message ?? ''}`)
@@ -59,21 +69,25 @@ export default async function InventoryPage() {
   if (!balancesRes.error && Array.isArray(balancesRes.data)) {
     initialBalances = balancesRes.data as DbSiteBalanceRow[];
   } else if (inventoryTableReady) {
-    // Graceful fallback when migration 040 (get_consumable_site_balances) has not been applied yet.
-    const allRes = await fetchAll((from, to) =>
-      sb
-        .from('consumable_movements')
-        .select('id, organization_id, item_id, site_name, movement_type, quantity_delta, movement_date, activity_id, reference_no, notes, created_by, created_at')
-        .order('movement_date', { ascending: false })
-        .order('created_at', { ascending: false })
-        .range(from, to),
-    );
-    if (allRes.error) {
-      fallbackMovementsErr = allRes.error;
-    } else {
-      movementRows = allRes.data as ConsumableMovementRow[];
-      totalMovements = movementRows.length;
-    }
+  const movementCols =
+    pagedMovementsPrimaryRes.error &&
+    /transfer_group_id|42703/i.test(`${pagedMovementsPrimaryRes.error.code ?? ''} ${pagedMovementsPrimaryRes.error.message ?? ''}`)
+      ? MOVEMENT_SELECT_COLUMNS_LEGACY
+      : MOVEMENT_SELECT_COLUMNS;
+  const allRes = await fetchAll((from, to) =>
+    sb
+      .from('consumable_movements')
+      .select(movementCols)
+      .order('movement_date', { ascending: false })
+      .order('created_at', { ascending: false })
+      .range(from, to),
+  );
+  if (allRes.error) {
+    fallbackMovementsErr = allRes.error;
+  } else {
+    movementRows = allRes.data as unknown as ConsumableMovementRow[];
+    totalMovements = movementRows.length;
+  }
   }
 
   const pmLocations: PmLocationRow[] =

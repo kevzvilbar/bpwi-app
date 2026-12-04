@@ -51,7 +51,42 @@ export interface ConsumableMovementRow {
 
 export const INVENTORY_LEDGER_PAGE_SIZE = 50;
 
+export const MOVEMENT_SELECT_COLUMNS =
+  'id, organization_id, item_id, site_name, movement_type, quantity_delta, movement_date, activity_id, transfer_group_id, reference_no, notes, created_by, created_at' as const;
+
+export const MOVEMENT_SELECT_COLUMNS_LEGACY =
+  'id, organization_id, item_id, site_name, movement_type, quantity_delta, movement_date, activity_id, reference_no, notes, created_by, created_at' as const;
+
 export const AUTO_MOVEMENT_TYPES = ['activity_usage', 'activity_delivery'] as const;
+
+export function isAutoSyncedMovement(
+  m: Pick<ConsumableMovementRow, 'activity_id' | 'movement_type'>,
+): boolean {
+  return Boolean(m.activity_id) || m.movement_type === 'activity_usage' || m.movement_type === 'activity_delivery';
+}
+
+export function isPairedManualTransfer(
+  m: Pick<ConsumableMovementRow, 'activity_id' | 'movement_type' | 'transfer_group_id'>,
+): boolean {
+  return !isAutoSyncedMovement(m) && (m.movement_type === 'transfer_out' || m.movement_type === 'transfer_in');
+}
+
+export function isEditableManualMovement(
+  m: Pick<ConsumableMovementRow, 'activity_id' | 'movement_type'>,
+): boolean {
+  return !isAutoSyncedMovement(m) && m.movement_type !== 'transfer_out' && m.movement_type !== 'transfer_in';
+}
+
+export function appendCorrectionNote(
+  notes: string | null | undefined,
+  reason: string | null | undefined,
+): string | null {
+  const cleanNotes = (notes ?? '').trim();
+  const cleanReason = (reason ?? '').trim();
+  if (!cleanReason) return cleanNotes || null;
+  if (!cleanNotes) return `[Correction: ${cleanReason}]`;
+  return `${cleanNotes} [Correction: ${cleanReason}]`;
+}
 
 export function sanitizePostgrestSearchToken(raw: string): string {
   return raw
@@ -373,6 +408,32 @@ export function applyMovementsToBalances(
     }
   }
   return next;
+}
+
+export function applyMovementDeltaToBalances(
+  balances: DbSiteBalanceRow[],
+  removed: ConsumableMovementRow[],
+  added: ConsumableMovementRow[],
+): DbSiteBalanceRow[] {
+  if (removed.length === 0 && added.length === 0) return balances;
+  let next = balances.map((b) => ({ ...b }));
+  const byKey = new Map<string, number>();
+  for (let i = 0; i < next.length; i += 1) {
+    const sKey = normalizeInventorySiteKey(next[i].site_key || next[i].site_name);
+    byKey.set(`${sKey}::${next[i].item_id}`, i);
+  }
+  for (const m of removed) {
+    const cleaned = m.site_name.trim().replace(/\s+/g, ' ');
+    const sKey = normalizeInventorySiteKey(cleaned);
+    if (!sKey) continue;
+    const idx = byKey.get(`${sKey}::${m.item_id}`);
+    if (idx === undefined) continue;
+    const existing = next[idx];
+    existing.balance = roundQty3(Number(existing.balance) - Number(m.quantity_delta));
+    existing.movement_count = Math.max(0, Number(existing.movement_count ?? 1) - 1);
+  }
+  next = next.filter((b) => !(Number(b.movement_count ?? 0) <= 0 && roundQty3(Number(b.balance)) === 0));
+  return applyMovementsToBalances(next, added);
 }
 
 export function computeInventorySummaries(params: {
