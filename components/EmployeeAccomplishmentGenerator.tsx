@@ -7,6 +7,7 @@ import {
   ACCOMPLISHMENT_REPORT_COLUMNS,
   DAILY_ACTIVITY_REPORT_COLUMNS,
   buildOwnActivityOrFilter,
+  fetchPaviaReadingsForReport,
 } from '@/lib/query-columns';
 import type { DailyActivityRow } from '@/lib/activity-types';
 import {
@@ -14,6 +15,7 @@ import {
   createBlankAccomplishmentEntry,
   type AccomplishmentEntry,
   type AccomplishmentReportRow,
+  type PaviaDailyReadingForReport,
 } from '@/lib/accomplishment-form';
 import AccomplishmentEntryEditor from '@/components/AccomplishmentEntryEditor';
 import AccomplishmentFormSheet from '@/components/AccomplishmentFormSheet';
@@ -154,7 +156,14 @@ export default function EmployeeAccomplishmentGenerator({
           .order('updated_at', { ascending: false })
           .limit(1);
 
-        const [actsRes, repsRes] = await Promise.all([actQuery, repQuery]);
+        const paviaPromise = fetchPaviaReadingsForReport<PaviaDailyReadingForReport>(sb, {
+          orgId,
+          readingDate: targetDate,
+          operatorId: opId,
+          matchBy: 'operator',
+        });
+
+        const [actsRes, repsRes, paviaRows] = await Promise.all([actQuery, repQuery, paviaPromise]);
         if (reqSeqRef.current !== reqId) return;
 
         if (actsRes.error) {
@@ -163,7 +172,7 @@ export default function EmployeeAccomplishmentGenerator({
         }
 
         const actRows = (actsRes.data ?? []) as DailyActivityRow[];
-        const mapped = buildEmployeeAccomplishmentEntries(actRows, opId, areaCodeById);
+        const mapped = buildEmployeeAccomplishmentEntries(actRows, opId, areaCodeById, paviaRows);
         setLiveEntries(mapped);
 
         const foundSaved =

@@ -53,6 +53,12 @@ export const PM_TASK_MONITOR_COLUMNS_LEGACY =
 export const ACCOMPLISHMENT_REPORT_COLUMNS =
   'id, organization_id, report_date, shift_type_id, operator_id, submitted_by, assigned_head_id, prepared_by_name, prepared_by_title, checked_by_name, checked_by_title, status, entries, summary_notes, head_remarks, submitted_at, checked_by, checked_at, is_sample, sample_expires_at, created_at, updated_at';
 
+export const PAVIA_READING_REPORT_COLUMNS =
+  'id, reading_date, reading_time, power_meter_kwh, intake_raw_m3, pre_mmf_m3, post_bf_product_m3, distribution_m3, free_water_m3, clarifier_desludging, logged_by, logged_by_operator_id, notes, created_at';
+
+export const PAVIA_READING_REPORT_COLUMNS_LEGACY =
+  'id, reading_date, reading_time, power_meter_kwh, intake_raw_m3, pre_mmf_m3, post_bf_product_m3, distribution_m3, free_water_m3, logged_by, logged_by_operator_id, notes, created_at';
+
 export const CHANGE_REQUEST_ITEM_COLUMNS =
   'id, request_id, organization_id, target_table, target_id, action, operator_id, schedule_date, shift_type_id, area_code_id, standby_type, pm_task_id, pm_title, pm_status, pm_assigned_operator_ids, leave_code, leave_start_date, leave_end_date, notes, original_state, status, rejection_reason, applied_at, created_at';
 
@@ -80,4 +86,86 @@ export function buildOwnActivityOrFilter(
   }
 
   return parts.length > 0 ? parts.join(',') : null;
+}
+
+/**
+ * Builds a validated PostgREST `.or(...)` filter matching `pavia_plant_daily_readings` rows
+ * logged by the current user or linked operator.
+ */
+export function buildOwnPaviaReadingOrFilter(
+  userId: string | null | undefined,
+  operatorId: string | null | undefined,
+): string | null {
+  const parts: string[] = [];
+  const uid = typeof userId === 'string' ? userId.trim() : '';
+  const oid = typeof operatorId === 'string' ? operatorId.trim() : '';
+
+  if (UUID_RE.test(oid)) {
+    parts.push(`logged_by_operator_id.eq.${oid}`);
+  }
+  if (UUID_RE.test(uid)) {
+    parts.push(`logged_by.eq.${uid}`);
+  }
+
+  return parts.length > 0 ? parts.join(',') : null;
+}
+
+interface PaviaReadingReportQueryChain {
+  eq: (col: string, val: string) => PaviaReadingReportQueryChain;
+  or: (filter: string) => PaviaReadingReportQueryChain;
+  then: PromiseLike<{
+    data: unknown[] | null;
+    error: { code?: string; message?: string } | null;
+  }>['then'];
+}
+
+/**
+ * Loads `pavia_plant_daily_readings` for BPEMS-F-002 accomplishment reports with graceful
+ * fallback when migration 047 columns (`clarifier_desludging`) or table are absent.
+ */
+export async function fetchPaviaReadingsForReport<T = Record<string, unknown>>(
+  client: { from: (table: 'pavia_plant_daily_readings') => unknown },
+  opts: {
+    orgId: string;
+    readingDate: string;
+    operatorId?: string | null;
+    userId?: string | null;
+    matchBy: 'operator' | 'own';
+  },
+): Promise<T[]> {
+  const filterOr =
+    opts.matchBy === 'own'
+      ? buildOwnPaviaReadingOrFilter(opts.userId, opts.operatorId)
+      : null;
+
+  if (opts.matchBy === 'operator' && !opts.operatorId) return [];
+  if (opts.matchBy === 'own' && !filterOr) return [];
+
+  const runSelect = async (cols: string) => {
+    const tbl = client.from('pavia_plant_daily_readings') as {
+      select: (c: string) => PaviaReadingReportQueryChain;
+    };
+    let q = tbl
+      .select(cols)
+      .eq('organization_id', opts.orgId)
+      .eq('reading_date', opts.readingDate);
+    if (opts.matchBy === 'operator' && opts.operatorId) {
+      q = q.eq('logged_by_operator_id', opts.operatorId);
+    } else if (filterOr) {
+      q = q.or(filterOr);
+    }
+    return q;
+  };
+
+  let res = await runSelect(PAVIA_READING_REPORT_COLUMNS);
+  if (
+    res.error &&
+    /42703|PGRST204|clarifier_desludging/i.test(`${res.error.code ?? ''} ${res.error.message ?? ''}`)
+  ) {
+    res = await runSelect(PAVIA_READING_REPORT_COLUMNS_LEGACY);
+  }
+  if (res.error || !Array.isArray(res.data)) {
+    return [];
+  }
+  return res.data as T[];
 }

@@ -97,8 +97,10 @@ export function formatManilaTime12(isoOrTime: string | null | undefined): string
   if (!isoOrTime) return '';
   const trimmed = isoOrTime.trim();
   if (/^\d{1,2}:\d{2}(\s*[AP]M)$/i.test(trimmed)) return trimmed.toUpperCase();
-  if (/^\d{1,2}:\d{2}$/.test(trimmed)) {
-    const [hh, mm] = trimmed.split(':').map(Number);
+  const hmMatch = trimmed.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+  if (hmMatch) {
+    const hh = Number(hmMatch[1]);
+    const mm = Number(hmMatch[2]);
     const period = hh >= 12 ? 'PM' : 'AM';
     const h12 = hh % 12 || 12;
     return `${h12}:${String(mm).padStart(2, '0')} ${period}`;
@@ -263,29 +265,171 @@ export function createBlankAccomplishmentEntry(idx = 0): AccomplishmentEntry {
   };
 }
 
+export interface PaviaDailyReadingForReport {
+  id: string;
+  reading_date: string;
+  reading_time: string | null;
+  power_meter_kwh: number;
+  intake_raw_m3: number;
+  pre_mmf_m3: number;
+  post_bf_product_m3: number | null;
+  distribution_m3: number;
+  free_water_m3: number;
+  clarifier_desludging?: {
+    clarifier1Runs?: number | null;
+    clarifier2Runs?: number | null;
+  } | null;
+  logged_by?: string | null;
+  logged_by_operator_id?: string | null;
+  notes?: string | null;
+  created_at?: string | null;
+}
+
+function fmtMeterVal(val: number | null | undefined, unit: string): string | null {
+  if (val === null || val === undefined || !Number.isFinite(Number(val))) return null;
+  return `${Number(val).toLocaleString('en-US', { maximumFractionDigits: 2 })} ${unit}`;
+}
+
+function paviaReadingSortIso(r: PaviaDailyReadingForReport): string {
+  const t = (r.reading_time ?? '').trim();
+  const hm = t.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+  if (hm && /^\d{4}-\d{2}-\d{2}$/.test(r.reading_date)) {
+    const hh = hm[1].padStart(2, '0');
+    const mm = hm[2].padStart(2, '0');
+    const ss = (hm[3] ?? '00').padStart(2, '0');
+    const d = new Date(`${r.reading_date}T${hh}:${mm}:${ss}+08:00`);
+    if (!Number.isNaN(d.getTime())) return d.toISOString();
+  }
+  return r.created_at ?? `${r.reading_date}T00:00:00Z`;
+}
+
 /**
- * Filters non-sample activities for a specific operator (as Lead Operator or tagged Crew),
- * sorts chronologically, and converts them to editable BPEMS-F-002 entries.
+ * Converts a `pavia_plant_daily_readings` record into editable BPEMS-F-002 entries:
+ * 1) Daily Meter Reading under `OTHERS (PLANT METERS)`
+ * 2) Separate Clarifier / Floc Desludging row under `OTHERS (W.M)` when desludge runs > 0
+ */
+export function paviaReadingToAccomplishmentEntries(
+  r: PaviaDailyReadingForReport,
+): AccomplishmentEntry[] {
+  const timeLabel = formatManilaTime12(r.reading_time ?? r.created_at);
+  const meterParts = [
+    fmtMeterVal(r.power_meter_kwh, 'kWh') ? `Power: ${fmtMeterVal(r.power_meter_kwh, 'kWh')}` : null,
+    fmtMeterVal(r.intake_raw_m3, 'm³') ? `Intake: ${fmtMeterVal(r.intake_raw_m3, 'm³')}` : null,
+    fmtMeterVal(r.pre_mmf_m3, 'm³') ? `Pre-MMF: ${fmtMeterVal(r.pre_mmf_m3, 'm³')}` : null,
+    r.post_bf_product_m3 != null && fmtMeterVal(r.post_bf_product_m3, 'm³')
+      ? `Post-BF: ${fmtMeterVal(r.post_bf_product_m3, 'm³')}`
+      : null,
+    fmtMeterVal(r.distribution_m3, 'm³') ? `Dist: ${fmtMeterVal(r.distribution_m3, 'm³')}` : null,
+    fmtMeterVal(r.free_water_m3, 'm³') ? `Free Water: ${fmtMeterVal(r.free_water_m3, 'm³')}` : null,
+  ].filter((x): x is string => Boolean(x));
+
+  const notesText = (r.notes ?? '').trim();
+  const meterRemarks = [
+    `Pavia Plant Daily Meter Reading${meterParts.length ? ` — ${meterParts.join(' · ')}` : ''}`,
+    notesText || null,
+  ]
+    .filter(Boolean)
+    .join(' — ');
+
+  const out: AccomplishmentEntry[] = [
+    {
+      id: `pavia-meter-${r.id}`,
+      source_activity_id: `pavia-meter-${r.id}`,
+      column_id: null,
+      others_specify: 'PLANT METERS',
+      location_project: 'Pavia Plant',
+      location_ph: '',
+      location_blk: '',
+      location_lot: '',
+      time_started: timeLabel,
+      time_finished: timeLabel,
+      remarks: meterRemarks,
+    },
+  ];
+
+  const c1 = Number(r.clarifier_desludging?.clarifier1Runs ?? 0);
+  const c2 = Number(r.clarifier_desludging?.clarifier2Runs ?? 0);
+  const hasC1 = Number.isFinite(c1) && c1 > 0;
+  const hasC2 = Number.isFinite(c2) && c2 > 0;
+  if (hasC1 || hasC2) {
+    const runParts = [
+      hasC1 ? `Clarifier 1: ${c1} run(s)` : null,
+      hasC2 ? `Clarifier 2: ${c2} run(s)` : null,
+    ].filter((x): x is string => Boolean(x));
+    out.push({
+      id: `pavia-desludge-${r.id}`,
+      source_activity_id: `pavia-desludge-${r.id}`,
+      column_id: null,
+      others_specify: 'W.M',
+      location_project: 'Pavia Plant',
+      location_ph: '',
+      location_blk: '',
+      location_lot: '',
+      time_started: timeLabel,
+      time_finished: timeLabel,
+      remarks: `Clarifier / Floc Desludging — ${runParts.join(' · ')}`,
+    });
+  }
+
+  return out;
+}
+
+/**
+ * Merges pre-filtered `daily_activities` and `pavia_plant_daily_readings` into chronologically
+ * sorted BPEMS-F-002 entries.
+ */
+export function buildReportEntriesFromSources(opts: {
+  activities: readonly DailyActivityRow[];
+  paviaReadings?: readonly PaviaDailyReadingForReport[];
+  areaCodeById: ReadonlyMap<string, string>;
+}): AccomplishmentEntry[] {
+  const items: Array<{ sortIso: string; tieKey: string; entry: AccomplishmentEntry }> = [];
+
+  for (const a of opts.activities) {
+    items.push({
+      sortIso: a.started_at ?? a.completed_at ?? a.created_at ?? '',
+      tieKey: `0-${a.id}`,
+      entry: activityToAccomplishmentEntry(a, a.area_code_id ? opts.areaCodeById.get(a.area_code_id) : undefined),
+    });
+  }
+
+  for (const r of opts.paviaReadings ?? []) {
+    const sortIso = paviaReadingSortIso(r);
+    const converted = paviaReadingToAccomplishmentEntries(r);
+    converted.forEach((entry, idx) => {
+      items.push({
+        sortIso,
+        tieKey: `1-${r.id}-${idx}`,
+        entry,
+      });
+    });
+  }
+
+  items.sort((a, b) => a.sortIso.localeCompare(b.sortIso) || a.tieKey.localeCompare(b.tieKey));
+  return items.map((x) => x.entry);
+}
+
+/**
+ * Filters non-sample activities (as Lead Operator or tagged Crew) and Pavia Plant daily
+ * readings (by `logged_by_operator_id`) for a specific operator, sorts chronologically,
+ * and converts them to editable BPEMS-F-002 entries.
  */
 export function buildEmployeeAccomplishmentEntries(
   activities: readonly DailyActivityRow[],
   operatorId: string,
   areaCodeById: ReadonlyMap<string, string>,
+  paviaReadings: readonly PaviaDailyReadingForReport[] = [],
 ): AccomplishmentEntry[] {
   if (!operatorId) return [];
-  return activities
-    .filter(
-      (a) =>
-        !a.is_sample &&
-        (a.lead_operator_id === operatorId || (a.crew_operator_ids ?? []).includes(operatorId)),
-    )
-    .slice()
-    .sort((a, b) => {
-      const ta = a.started_at ?? a.completed_at ?? a.created_at ?? '';
-      const tb = b.started_at ?? b.completed_at ?? b.created_at ?? '';
-      return ta.localeCompare(tb) || a.id.localeCompare(b.id);
-    })
-    .map((a) =>
-      activityToAccomplishmentEntry(a, a.area_code_id ? areaCodeById.get(a.area_code_id) : undefined),
-    );
+  const filteredActs = activities.filter(
+    (a) =>
+      !a.is_sample &&
+      (a.lead_operator_id === operatorId || (a.crew_operator_ids ?? []).includes(operatorId)),
+  );
+  const filteredPavia = paviaReadings.filter((r) => r.logged_by_operator_id === operatorId);
+  return buildReportEntriesFromSources({
+    activities: filteredActs,
+    paviaReadings: filteredPavia,
+    areaCodeById,
+  });
 }

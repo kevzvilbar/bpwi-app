@@ -2,15 +2,17 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import EmployeeAccomplishmentGenerator from '@/components/EmployeeAccomplishmentGenerator';
-import type { AccomplishmentReportRow } from '@/lib/accomplishment-form';
+import type { AccomplishmentReportRow, PaviaDailyReadingForReport } from '@/lib/accomplishment-form';
 import type { DailyActivityRow } from '@/lib/activity-types';
 
 type QueryResult<T = unknown> = Promise<{ data: T; error: { message: string } | null }>;
 
 const activityFilters: Array<{ op: string; args: unknown[] }> = [];
 const reportFilters: Array<{ op: string; args: unknown[] }> = [];
+const paviaFilters: Array<{ op: string; args: unknown[] }> = [];
 const activitiesMock = vi.fn<() => QueryResult<DailyActivityRow[]>>();
 const reportsMock = vi.fn<() => QueryResult<AccomplishmentReportRow[]>>();
+const paviaReadingsMock = vi.fn<() => QueryResult<PaviaDailyReadingForReport[]>>();
 
 function makeActivityChain() {
   const chain: {
@@ -36,6 +38,28 @@ function makeActivityChain() {
   return chain;
 }
 
+function makePaviaChain() {
+  const chain: {
+    eq: (...args: unknown[]) => typeof chain;
+    or: (...args: unknown[]) => typeof chain;
+    then: (
+      onFulfilled?: ((v: { data: PaviaDailyReadingForReport[]; error: { message: string } | null }) => unknown) | null,
+      onRejected?: ((e: unknown) => unknown) | null,
+    ) => Promise<unknown>;
+  } = {
+    eq: (...args: unknown[]) => {
+      paviaFilters.push({ op: 'eq', args });
+      return chain;
+    },
+    or: (...args: unknown[]) => {
+      paviaFilters.push({ op: 'or', args });
+      return chain;
+    },
+    then: (onFulfilled, onRejected) => paviaReadingsMock().then(onFulfilled, onRejected),
+  };
+  return chain;
+}
+
 const reportChain = {
   eq: (...args: unknown[]) => {
     reportFilters.push({ op: 'eq', args });
@@ -53,6 +77,9 @@ vi.mock('@/lib/supabase/client', () => ({
       }
       if (table === 'accomplishment_reports') {
         return { select: () => reportChain };
+      }
+      if (table === 'pavia_plant_daily_readings') {
+        return { select: () => makePaviaChain() };
       }
       throw new Error(`Unexpected table mock: ${table}`);
     },
@@ -121,6 +148,8 @@ describe('EmployeeAccomplishmentGenerator', () => {
     vi.clearAllMocks();
     activityFilters.length = 0;
     reportFilters.length = 0;
+    paviaFilters.length = 0;
+    paviaReadingsMock.mockResolvedValue({ data: [], error: null });
     window.print = vi.fn();
   });
 
@@ -304,5 +333,51 @@ describe('EmployeeAccomplishmentGenerator', () => {
     await user.click(screen.getByRole('button', { name: /Use Logged Activities/i }));
     await screen.findByText(/Generated 1 row from John Paul Valencia/i);
     expect(screen.getAllByDisplayValue('Live Logged Site').length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('auto-includes Pavia Plant daily meter readings (PLANT METERS) and clarifier/floc desludging (W.M)', async () => {
+    const user = userEvent.setup();
+    activitiesMock.mockResolvedValue({ data: [], error: null });
+    reportsMock.mockResolvedValue({ data: [], error: null });
+    paviaReadingsMock.mockResolvedValue({
+      data: [
+        {
+          id: 'pv-1',
+          reading_date: '2026-12-02',
+          reading_time: '08:00:00',
+          power_meter_kwh: 12500,
+          intake_raw_m3: 9000,
+          pre_mmf_m3: 8850,
+          post_bf_product_m3: 8700,
+          distribution_m3: 8650,
+          free_water_m3: 40,
+          clarifier_desludging: { clarifier1Runs: 2, clarifier2Runs: 1 },
+          logged_by_operator_id: OP_JP_ID,
+          notes: 'Morning check',
+        },
+      ],
+      error: null,
+    });
+
+    render(
+      <EmployeeAccomplishmentGenerator
+        orgId="org-1"
+        today="2026-12-02"
+        userName="Kevin Vilbar"
+        userJobTitle="Operations Head"
+        operators={OPERATORS}
+        heads={HEADS}
+        areas={AREAS}
+      />,
+    );
+
+    await user.selectOptions(screen.getByLabelText('Employee'), OP_JP_ID);
+
+    expect(await screen.findByText(/Generated 2 rows from John Paul Valencia/i)).toBeInTheDocument();
+    expect(paviaFilters).toContainEqual({ op: 'eq', args: ['logged_by_operator_id', OP_JP_ID] });
+    expect(screen.getAllByDisplayValue('PLANT METERS').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByDisplayValue('W.M').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/Pavia Plant Daily Meter Reading/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/Clarifier \/ Floc Desludging/i).length).toBeGreaterThanOrEqual(1);
   });
 });

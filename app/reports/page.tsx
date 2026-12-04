@@ -4,10 +4,11 @@ import {
   ACCOMPLISHMENT_REPORT_COLUMNS,
   buildOwnActivityOrFilter,
   DAILY_ACTIVITY_REPORT_COLUMNS,
+  fetchPaviaReadingsForReport,
 } from '@/lib/query-columns';
 import AccomplishmentReports from '@/components/AccomplishmentReports';
 import type { DailyActivityRow } from '@/lib/activity-types';
-import type { AccomplishmentReportRow } from '@/lib/accomplishment-form';
+import type { AccomplishmentReportRow, PaviaDailyReadingForReport } from '@/lib/accomplishment-form';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,7 +18,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const today = manilaToday();
   const ownActFilter = buildOwnActivityOrFilter(user?.id, operatorId);
 
-  const [opsPrimary, headsRes, shiftsRes, areasRes, actsRes, reportsRes] = await Promise.all([
+  const [opsPrimary, headsRes, shiftsRes, areasRes, actsRes, paviaReadings, reportsRes] = await Promise.all([
     sb
       .from('operators')
       .select('id, full_name, position, department_head_id')
@@ -41,6 +42,13 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           .or(ownActFilter)
           .order('started_at', { ascending: true })
       : Promise.resolve({ data: [], error: null }),
+    fetchPaviaReadingsForReport<PaviaDailyReadingForReport>(sb, {
+      orgId,
+      readingDate: today,
+      operatorId,
+      userId: user?.id,
+      matchBy: 'own',
+    }),
     (() => {
       let q = sb
         .from('accomplishment_reports')
@@ -90,6 +98,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       shifts={shiftsRes.data ?? []}
       areas={areasRes.data ?? []}
       initialActivities={(actsRes.data ?? []) as DailyActivityRow[]}
+      initialPaviaReadings={paviaReadings}
       initialReports={migrationMissing ? [] : ((reportsRes.data ?? []) as AccomplishmentReportRow[])}
       migrationMissing={migrationMissing}
       error={!migrationMissing ? loadErrors.join(' · ') : ''}

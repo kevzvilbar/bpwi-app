@@ -8,7 +8,9 @@ import {
   formatManilaTime12,
   buildActivityRemarks,
   activityToAccomplishmentEntry,
+  paviaReadingToAccomplishmentEntries,
   buildEmployeeAccomplishmentEntries,
+  type PaviaDailyReadingForReport,
 } from '../accomplishment-form.ts';
 import type { DailyActivityRow } from '../activity-types.ts';
 
@@ -88,6 +90,8 @@ describe('BPEMS-F-002 accomplishment form mapping', () => {
 
   it('formats ISO timestamps into Manila 12-hour time', () => {
     assert.equal(formatManilaTime12('2026-08-24T07:10:00Z'), '3:10 PM');
+    assert.equal(formatManilaTime12('08:00:00'), '8:00 AM');
+    assert.equal(formatManilaTime12('14:30:00'), '2:30 PM');
   });
 
   it('converts a DailyActivityRow into an AccomplishmentEntry with readings in remarks', () => {
@@ -216,5 +220,98 @@ describe('BPEMS-F-002 accomplishment form mapping', () => {
     assert.equal(entries[1].source_activity_id, 'crew-later');
     assert.equal(entries[1].column_id, 'flushing');
     assert.equal(entries[1].location_project, 'BAR Phase 2');
+  });
+
+  it('converts Pavia Plant daily readings to PLANT METERS and optional clarifier/floc desludging (W.M) rows sorted chronologically', () => {
+    const readingOnly: PaviaDailyReadingForReport = {
+      id: 'pv-1',
+      reading_date: '2026-12-02',
+      reading_time: '07:30:00',
+      power_meter_kwh: 12450.5,
+      intake_raw_m3: 8900,
+      pre_mmf_m3: 8700,
+      post_bf_product_m3: 8550,
+      distribution_m3: 8500,
+      free_water_m3: 45,
+      clarifier_desludging: null,
+      logged_by_operator_id: 'op-jp',
+      notes: 'Normal operation',
+    };
+    const single = paviaReadingToAccomplishmentEntries(readingOnly);
+    assert.equal(single.length, 1);
+    assert.equal(single[0].column_id, null);
+    assert.equal(single[0].others_specify, 'PLANT METERS');
+    assert.equal(single[0].location_project, 'Pavia Plant');
+    assert.equal(single[0].time_started, '7:30 AM');
+    assert.match(single[0].remarks, /Power: 12,450\.5 kWh/);
+    assert.match(single[0].remarks, /Post-BF: 8,550 m³/);
+    assert.match(single[0].remarks, /Normal operation/);
+
+    const withDesludge: PaviaDailyReadingForReport = {
+      ...readingOnly,
+      id: 'pv-2',
+      reading_time: '08:00:00',
+      clarifier_desludging: { clarifier1Runs: 2, clarifier2Runs: 1 },
+    };
+    const both = paviaReadingToAccomplishmentEntries(withDesludge);
+    assert.equal(both.length, 2);
+    assert.equal(both[0].others_specify, 'PLANT METERS');
+    assert.equal(both[1].others_specify, 'W.M');
+    assert.equal(both[1].location_project, 'Pavia Plant');
+    assert.equal(both[1].time_started, '8:00 AM');
+    assert.match(both[1].remarks, /Clarifier \/ Floc Desludging/);
+    assert.match(both[1].remarks, /Clarifier 1: 2 run\(s\)/);
+    assert.match(both[1].remarks, /Clarifier 2: 1 run\(s\)/);
+
+    const morningAct: DailyActivityRow = {
+      id: 'act-9am',
+      organization_id: 'o1',
+      activity_date: '2026-12-02',
+      logged_by: 'u1',
+      lead_operator_id: 'op-jp',
+      crew_operator_ids: [],
+      shift_type_id: null,
+      area_code_id: 'area-pl',
+      site_or_well: 'Pavia Plant',
+      block_lot: null,
+      activity_type: 'backwash',
+      pm_task_id: null,
+      job_order_id: null,
+      status: 'verified',
+      started_at: '2026-12-02T01:00:00Z', // 9:00 AM Asia/Manila
+      completed_at: '2026-12-02T01:30:00Z',
+      gps_lat: null,
+      gps_lng: null,
+      notes: null,
+      details: { backwashDurationMin: 30 },
+      photo_urls: [],
+      photo_storage_paths: [],
+      photos_expires_at: null,
+      photos_purged_at: null,
+      signature_data: null,
+      verified_by: null,
+      verified_at: null,
+      review_note: null,
+      is_sample: false,
+      created_at: '2026-12-02T01:30:00Z',
+      updated_at: '2026-12-02T01:30:00Z',
+    };
+
+    const otherOpReading: PaviaDailyReadingForReport = {
+      ...withDesludge,
+      id: 'pv-other',
+      logged_by_operator_id: 'op-other',
+    };
+
+    const combined = buildEmployeeAccomplishmentEntries(
+      [morningAct],
+      'op-jp',
+      new Map([['area-pl', 'PL']]),
+      [withDesludge, otherOpReading],
+    );
+    assert.equal(combined.length, 3);
+    assert.equal(combined[0].others_specify, 'PLANT METERS');
+    assert.equal(combined[1].others_specify, 'W.M');
+    assert.equal(combined[2].source_activity_id, 'act-9am');
   });
 });

@@ -5,12 +5,17 @@ import { supabaseBrowser } from '@/lib/supabase/client';
 import { enqueueOfflineReport } from '@/lib/offline-queue';
 import { newClientId } from '@/lib/offline-sync-core';
 import { getErrorMessage, isNetworkErrorMessage } from '@/lib/error-utils';
-import { buildOwnActivityOrFilter, DAILY_ACTIVITY_REPORT_COLUMNS } from '@/lib/query-columns';
+import {
+  buildOwnActivityOrFilter,
+  DAILY_ACTIVITY_REPORT_COLUMNS,
+  fetchPaviaReadingsForReport,
+} from '@/lib/query-columns';
 import type { DailyActivityRow } from '@/lib/activity-types';
 import {
-  activityToAccomplishmentEntry,
+  buildReportEntriesFromSources,
   type AccomplishmentEntry,
   type AccomplishmentReportRow,
+  type PaviaDailyReadingForReport,
 } from '@/lib/accomplishment-form';
 import AccomplishmentFormSheet from '@/components/AccomplishmentFormSheet';
 import AccomplishmentEntryEditor from '@/components/AccomplishmentEntryEditor';
@@ -57,6 +62,7 @@ interface Props {
   shifts: ShiftOption[];
   areas: Array<{ id: string; code: string; name: string | null }>;
   initialActivities: DailyActivityRow[];
+  initialPaviaReadings?: PaviaDailyReadingForReport[];
   initialReports: AccomplishmentReportRow[];
   migrationMissing?: boolean;
   error?: string;
@@ -80,7 +86,7 @@ function emptyEntry(idx: number): AccomplishmentEntry {
 
 export default function AccomplishmentReports(p: Props) {
   const sb = useMemo(() => supabaseBrowser(), []);
-  const areaById = useMemo(() => new Map(p.areas.map((a) => [a.id, a])), [p.areas]);
+  const areaCodeById = useMemo(() => new Map(p.areas.map((a) => [a.id, a.code])), [p.areas]);
   const opById = useMemo(() => new Map(p.operators.map((o) => [o.id, o])), [p.operators]);
   const headById = useMemo(() => new Map(p.heads.map((h) => [h.id, h])), [p.heads]);
 
@@ -130,18 +136,26 @@ export default function AccomplishmentReports(p: Props) {
 
   const initialAutoEntries = useMemo(() => {
     const dayActs = p.initialActivities.filter((a) => !a.is_sample && a.activity_date === reportDate);
-    if (!dayActs.length) return [emptyEntry(0)];
-    return dayActs.map((a) => activityToAccomplishmentEntry(a, a.area_code_id ? areaById.get(a.area_code_id)?.code : undefined));
-  }, [p.initialActivities, reportDate, areaById]);
+    const dayPavia = (p.initialPaviaReadings ?? []).filter((r) => r.reading_date === reportDate);
+    const mapped = buildReportEntriesFromSources({
+      activities: dayActs,
+      paviaReadings: dayPavia,
+      areaCodeById,
+    });
+    return mapped.length ? mapped : [emptyEntry(0)];
+  }, [p.initialActivities, p.initialPaviaReadings, reportDate, areaCodeById]);
 
   const [editingId, setEditingId] = useState<string | null>(existingForDate?.id ?? null);
   const [entries, setEntries] = useState<AccomplishmentEntry[]>(() => {
     const dayActs = p.initialActivities.filter((a) => !a.is_sample && a.activity_date === reportDate);
+    const dayPavia = (p.initialPaviaReadings ?? []).filter((r) => r.reading_date === reportDate);
     if (!existingForDate) return initialAutoEntries;
     if (existingForDate.status === 'draft' || existingForDate.status === 'returned') {
-      const mapped = dayActs.map((a) =>
-        activityToAccomplishmentEntry(a, a.area_code_id ? areaById.get(a.area_code_id)?.code : undefined),
-      );
+      const mapped = buildReportEntriesFromSources({
+        activities: dayActs,
+        paviaReadings: dayPavia,
+        areaCodeById,
+      });
       const base = existingForDate.entries.length ? existingForDate.entries : [];
       const seen = new Set(base.map((e) => e.source_activity_id).filter(Boolean));
       const merged = [...base, ...mapped.filter((m) => m.source_activity_id && !seen.has(m.source_activity_id))];
@@ -174,10 +188,16 @@ export default function AccomplishmentReports(p: Props) {
     p.error ? { kind: 'err', text: p.error } : null,
   );
 
-  function mergeActivitiesIntoEntries(existing: AccomplishmentEntry[], acts: DailyActivityRow[]): AccomplishmentEntry[] {
-    const mapped = acts.map((a) =>
-      activityToAccomplishmentEntry(a, a.area_code_id ? areaById.get(a.area_code_id)?.code : undefined),
-    );
+  function mergeActivitiesIntoEntries(
+    existing: AccomplishmentEntry[],
+    acts: DailyActivityRow[],
+    paviaReadings: PaviaDailyReadingForReport[] = [],
+  ): AccomplishmentEntry[] {
+    const mapped = buildReportEntriesFromSources({
+      activities: acts,
+      paviaReadings,
+      areaCodeById,
+    });
     if (!mapped.length) return existing.length ? existing : [emptyEntry(0)];
 
     // Keep non-empty manual rows or previously edited activity rows, and auto-append any newly logged activities
@@ -201,15 +221,26 @@ export default function AccomplishmentReports(p: Props) {
       .eq('activity_date', targetDate)
       .order('started_at', { ascending: true });
     if (ownFilter) q = q.or(ownFilter);
-    const { data, error } = await q;
-    if (error || !data) return;
-    const mine = (data as DailyActivityRow[]).filter(
-      (a) =>
-        a.logged_by === p.userId ||
-        (p.operatorId && (a.lead_operator_id === p.operatorId || a.crew_operator_ids?.includes(p.operatorId))),
-    );
-    if (mine.length) {
-      setEntries(mergeActivitiesIntoEntries(baseEntries, mine));
+    const [{ data, error }, paviaRows] = await Promise.all([
+      q,
+      fetchPaviaReadingsForReport<PaviaDailyReadingForReport>(sb, {
+        orgId: p.orgId,
+        readingDate: targetDate,
+        operatorId: p.operatorId,
+        userId: p.userId,
+        matchBy: 'own',
+      }),
+    ]);
+    const mine =
+      !error && data
+        ? (data as DailyActivityRow[]).filter(
+            (a) =>
+              a.logged_by === p.userId ||
+              (p.operatorId && (a.lead_operator_id === p.operatorId || a.crew_operator_ids?.includes(p.operatorId))),
+          )
+        : [];
+    if (mine.length || paviaRows.length) {
+      setEntries(mergeActivitiesIntoEntries(baseEntries, mine, paviaRows));
     }
   }
 
@@ -238,9 +269,13 @@ export default function AccomplishmentReports(p: Props) {
       setEditingId(null);
       setIsSample(sampleOnlyReport);
       const dayActs = p.initialActivities.filter((a) => !a.is_sample && a.activity_date === nextDate);
-      const base = dayActs.length
-        ? dayActs.map((a) => activityToAccomplishmentEntry(a, a.area_code_id ? areaById.get(a.area_code_id)?.code : undefined))
-        : [emptyEntry(0)];
+      const dayPavia = (p.initialPaviaReadings ?? []).filter((r) => r.reading_date === nextDate);
+      const mapped = buildReportEntriesFromSources({
+        activities: dayActs,
+        paviaReadings: dayPavia,
+        areaCodeById,
+      });
+      const base = mapped.length ? mapped : [emptyEntry(0)];
       setEntries(base);
       setAssignedHeadId(defaultHeadId);
       setShiftTypeId('');
@@ -263,9 +298,18 @@ export default function AccomplishmentReports(p: Props) {
       .eq('activity_date', reportDate)
       .order('started_at', { ascending: true });
     if (ownFilter) q = q.or(ownFilter);
-    const { data, error } = await q;
+    const [{ data, error }, paviaRows] = await Promise.all([
+      q,
+      fetchPaviaReadingsForReport<PaviaDailyReadingForReport>(sb, {
+        orgId: p.orgId,
+        readingDate: reportDate,
+        operatorId: p.operatorId,
+        userId: p.userId,
+        matchBy: 'own',
+      }),
+    ]);
     setBusy(false);
-    if (error) {
+    if (error && !paviaRows.length) {
       setMsg({ kind: 'err', text: error.message });
       return;
     }
@@ -274,13 +318,15 @@ export default function AccomplishmentReports(p: Props) {
         a.logged_by === p.userId ||
         (p.operatorId && (a.lead_operator_id === p.operatorId || a.crew_operator_ids?.includes(p.operatorId))),
     );
-    if (!mine.length) {
+    const mapped = buildReportEntriesFromSources({
+      activities: mine,
+      paviaReadings: paviaRows,
+      areaCodeById,
+    });
+    if (!mapped.length) {
       setMsg({ kind: 'err', text: `No logged activities found for ${reportDate}. You can add rows manually below.` });
       return;
     }
-    const mapped = mine.map((a) =>
-      activityToAccomplishmentEntry(a, a.area_code_id ? areaById.get(a.area_code_id)?.code : undefined),
-    );
     setEntries(mapped);
     setMsg({ kind: 'ok', text: `Loaded ${mapped.length} logged activit${mapped.length === 1 ? 'y' : 'ies'} for ${reportDate}.` });
   }
