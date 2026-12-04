@@ -5,7 +5,7 @@ import EmployeeAccomplishmentGenerator from '@/components/EmployeeAccomplishment
 import type { AccomplishmentReportRow, PaviaDailyReadingForReport } from '@/lib/accomplishment-form';
 import type { DailyActivityRow } from '@/lib/activity-types';
 
-type QueryResult<T = unknown> = Promise<{ data: T; error: { message: string } | null }>;
+type QueryResult<T = unknown> = Promise<{ data: T; error: { code?: string; message: string } | null }>;
 
 const activityFilters: Array<{ op: string; args: unknown[] }> = [];
 const reportFilters: Array<{ op: string; args: unknown[] }> = [];
@@ -43,7 +43,7 @@ function makePaviaChain() {
     eq: (...args: unknown[]) => typeof chain;
     or: (...args: unknown[]) => typeof chain;
     then: (
-      onFulfilled?: ((v: { data: PaviaDailyReadingForReport[]; error: { message: string } | null }) => unknown) | null,
+      onFulfilled?: ((v: { data: PaviaDailyReadingForReport[]; error: { code?: string; message: string } | null }) => unknown) | null,
       onRejected?: ((e: unknown) => unknown) | null,
     ) => Promise<unknown>;
   } = {
@@ -379,5 +379,67 @@ describe('EmployeeAccomplishmentGenerator', () => {
     expect(screen.getAllByDisplayValue('W.M').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText(/Pavia Plant Daily Meter Reading/i).length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText(/Clarifier \/ Floc Desludging \(Daily total\)/i).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('surfaces a warning banner when Pavia Plant readings fail at runtime while keeping activity rows', async () => {
+    const user = userEvent.setup();
+    activitiesMock.mockResolvedValue({
+      data: [makeActivity({ id: 'act-runtime', notes: 'Valve check' })],
+      error: null,
+    });
+    reportsMock.mockResolvedValue({ data: [], error: null });
+    paviaReadingsMock.mockResolvedValue({
+      data: [],
+      error: { message: 'connection timeout' },
+    });
+
+    render(
+      <EmployeeAccomplishmentGenerator
+        orgId="org-1"
+        today="2026-12-02"
+        userName="Kevin Vilbar"
+        userJobTitle="Operations Head"
+        operators={OPERATORS}
+        heads={HEADS}
+        areas={AREAS}
+      />,
+    );
+
+    await user.selectOptions(screen.getByLabelText('Employee'), OP_JP_ID);
+
+    expect(
+      await screen.findByText(/Pavia Plant readings could not be loaded \(connection timeout\)/i),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Generated 1 row from John Paul Valencia/i)).toBeInTheDocument();
+  });
+
+  it('degrades silently without a warning banner when pavia_plant_daily_readings table does not exist (42P01)', async () => {
+    const user = userEvent.setup();
+    activitiesMock.mockResolvedValue({
+      data: [makeActivity({ id: 'act-missing-tbl', notes: 'Routine patrol' })],
+      error: null,
+    });
+    reportsMock.mockResolvedValue({ data: [], error: null });
+    paviaReadingsMock.mockResolvedValue({
+      data: [],
+      error: { code: '42P01', message: 'relation "public.pavia_plant_daily_readings" does not exist' },
+    });
+
+    render(
+      <EmployeeAccomplishmentGenerator
+        orgId="org-1"
+        today="2026-12-02"
+        userName="Kevin Vilbar"
+        userJobTitle="Operations Head"
+        operators={OPERATORS}
+        heads={HEADS}
+        areas={AREAS}
+      />,
+    );
+
+    await user.selectOptions(screen.getByLabelText('Employee'), OP_JP_ID);
+
+    await screen.findByText(/Generated 1 row from John Paul Valencia/i);
+    expect(screen.queryByText(/Pavia Plant readings could not be loaded/i)).not.toBeInTheDocument();
   });
 });

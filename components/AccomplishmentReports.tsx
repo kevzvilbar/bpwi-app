@@ -221,7 +221,7 @@ export default function AccomplishmentReports(p: Props) {
       .eq('activity_date', targetDate)
       .order('started_at', { ascending: true });
     if (ownFilter) q = q.or(ownFilter);
-    const [{ data, error }, paviaRows] = await Promise.all([
+    const [{ data, error }, paviaRes] = await Promise.all([
       q,
       fetchPaviaReadingsForReport<PaviaDailyReadingForReport>(sb, {
         orgId: p.orgId,
@@ -231,6 +231,7 @@ export default function AccomplishmentReports(p: Props) {
         matchBy: 'own',
       }),
     ]);
+    const paviaRows = paviaRes.data;
     const mine =
       !error && data
         ? (data as DailyActivityRow[]).filter(
@@ -241,6 +242,13 @@ export default function AccomplishmentReports(p: Props) {
         : [];
     if (mine.length || paviaRows.length) {
       setEntries(mergeActivitiesIntoEntries(baseEntries, mine, paviaRows));
+    }
+    const syncWarnings = [
+      error ? `Activities: ${error.message}` : null,
+      paviaRes.error ? `Pavia Plant readings: ${paviaRes.error}` : null,
+    ].filter((x): x is string => Boolean(x));
+    if (syncWarnings.length) {
+      setMsg({ kind: 'err', text: `Partial sync warning (${syncWarnings.join(' · ')}). Some logged rows may be missing.` });
     }
   }
 
@@ -298,7 +306,7 @@ export default function AccomplishmentReports(p: Props) {
       .eq('activity_date', reportDate)
       .order('started_at', { ascending: true });
     if (ownFilter) q = q.or(ownFilter);
-    const [{ data, error }, paviaRows] = await Promise.all([
+    const [{ data, error }, paviaRes] = await Promise.all([
       q,
       fetchPaviaReadingsForReport<PaviaDailyReadingForReport>(sb, {
         orgId: p.orgId,
@@ -308,9 +316,14 @@ export default function AccomplishmentReports(p: Props) {
         matchBy: 'own',
       }),
     ]);
+    const paviaRows = paviaRes.data;
     setBusy(false);
+    const sourceErrors = [
+      error ? error.message : null,
+      paviaRes.error ? `Pavia Plant readings: ${paviaRes.error}` : null,
+    ].filter((x): x is string => Boolean(x));
     if (error && !paviaRows.length) {
-      setMsg({ kind: 'err', text: error.message });
+      setMsg({ kind: 'err', text: sourceErrors.join(' · ') });
       return;
     }
     const mine = ((data ?? []) as DailyActivityRow[]).filter(
@@ -324,10 +337,22 @@ export default function AccomplishmentReports(p: Props) {
       areaCodeById,
     });
     if (!mapped.length) {
-      setMsg({ kind: 'err', text: `No logged activities found for ${reportDate}. You can add rows manually below.` });
+      setMsg({
+        kind: 'err',
+        text: sourceErrors.length
+          ? `Could not load all activity sources (${sourceErrors.join(' · ')}). No rows found for ${reportDate}.`
+          : `No logged activities found for ${reportDate}. You can add rows manually below.`,
+      });
       return;
     }
     setEntries(mapped);
+    if (sourceErrors.length) {
+      setMsg({
+        kind: 'err',
+        text: `Loaded ${mapped.length} row${mapped.length === 1 ? '' : 's'}, but encountered an error (${sourceErrors.join(' · ')}). Some rows may be missing.`,
+      });
+      return;
+    }
     setMsg({ kind: 'ok', text: `Loaded ${mapped.length} logged activit${mapped.length === 1 ? 'y' : 'ies'} for ${reportDate}.` });
   }
 

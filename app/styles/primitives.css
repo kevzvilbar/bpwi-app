@@ -251,7 +251,6 @@
 
 .stat-card {
   position: relative;
-  overflow: hidden;
   padding: 16px 18px;
   display: grid;
   gap: 5px;
@@ -487,7 +486,6 @@
 .mb-12 { margin-bottom: 12px; }
 .kpi-stat-card {
   position: relative;
-  overflow: hidden;
   padding: 14px 16px;
   display: grid;
   gap: 4px;

@@ -79,6 +79,7 @@ export default function EmployeeAccomplishmentGenerator({
 
   const [loading, setLoading] = useState<boolean>(false);
   const [errMsg, setErrMsg] = useState<string>('');
+  const [paviaWarn, setPaviaWarn] = useState<string>('');
   const [infoMsg, setInfoMsg] = useState<string>('');
   const reqSeqRef = useRef<number>(0);
 
@@ -133,6 +134,7 @@ export default function EmployeeAccomplishmentGenerator({
       const reqId = ++reqSeqRef.current;
       setLoading(true);
       setErrMsg('');
+      setPaviaWarn('');
       setInfoMsg('');
 
       try {
@@ -163,16 +165,19 @@ export default function EmployeeAccomplishmentGenerator({
           matchBy: 'operator',
         });
 
-        const [actsRes, repsRes, paviaRows] = await Promise.all([actQuery, repQuery, paviaPromise]);
+        const [actsRes, repsRes, paviaRes] = await Promise.all([actQuery, repQuery, paviaPromise]);
         if (reqSeqRef.current !== reqId) return;
 
         if (actsRes.error) {
           setErrMsg(actsRes.error.message);
           return;
         }
+        if (paviaRes.error) {
+          setPaviaWarn(`Pavia Plant readings could not be loaded (${paviaRes.error}). Plant meter rows may be missing from this report.`);
+        }
 
         const actRows = (actsRes.data ?? []) as DailyActivityRow[];
-        const mapped = buildEmployeeAccomplishmentEntries(actRows, opId, areaCodeById, paviaRows);
+        const mapped = buildEmployeeAccomplishmentEntries(actRows, opId, areaCodeById, paviaRes.data);
         setLiveEntries(mapped);
 
         const foundSaved =
@@ -320,6 +325,7 @@ export default function EmployeeAccomplishmentGenerator({
         </div>
 
         {errMsg && <AlertBanner tone="danger">{errMsg}</AlertBanner>}
+        {paviaWarn && <AlertBanner tone="warn">{paviaWarn}</AlertBanner>}
         {!errMsg && infoMsg && selectedOpId && (
           <div style={{ fontSize: 12, color: 'var(--text-secondary)', fontWeight: 600 }}>
             {infoMsg}

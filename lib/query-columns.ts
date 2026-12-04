@@ -122,6 +122,7 @@ interface PaviaReadingReportQueryChain {
 /**
  * Loads `pavia_plant_daily_readings` for BPEMS-F-002 accomplishment reports with graceful
  * fallback when migration 047 columns (`clarifier_desludging`) or table are absent.
+ * Returns `{ data, error }` so callers can surface genuine runtime/RLS/network errors.
  */
 export async function fetchPaviaReadingsForReport<T = Record<string, unknown>>(
   client: { from: (table: 'pavia_plant_daily_readings') => unknown },
@@ -132,14 +133,14 @@ export async function fetchPaviaReadingsForReport<T = Record<string, unknown>>(
     userId?: string | null;
     matchBy: 'operator' | 'own';
   },
-): Promise<T[]> {
+): Promise<{ data: T[]; error: string | null }> {
   const filterOr =
     opts.matchBy === 'own'
       ? buildOwnPaviaReadingOrFilter(opts.userId, opts.operatorId)
       : null;
 
-  if (opts.matchBy === 'operator' && !opts.operatorId) return [];
-  if (opts.matchBy === 'own' && !filterOr) return [];
+  if (opts.matchBy === 'operator' && !opts.operatorId) return { data: [], error: null };
+  if (opts.matchBy === 'own' && !filterOr) return { data: [], error: null };
 
   const runSelect = async (cols: string) => {
     const tbl = client.from('pavia_plant_daily_readings') as {
@@ -157,15 +158,25 @@ export async function fetchPaviaReadingsForReport<T = Record<string, unknown>>(
     return q;
   };
 
-  let res = await runSelect(PAVIA_READING_REPORT_COLUMNS);
-  if (
-    res.error &&
-    /42703|PGRST204|clarifier_desludging/i.test(`${res.error.code ?? ''} ${res.error.message ?? ''}`)
-  ) {
-    res = await runSelect(PAVIA_READING_REPORT_COLUMNS_LEGACY);
+  try {
+    let res = await runSelect(PAVIA_READING_REPORT_COLUMNS);
+    if (
+      res.error &&
+      /42703|PGRST204|clarifier_desludging/i.test(`${res.error.code ?? ''} ${res.error.message ?? ''}`)
+    ) {
+      res = await runSelect(PAVIA_READING_REPORT_COLUMNS_LEGACY);
+    }
+    if (res.error) {
+      if (/42P01|PGRST205|does not exist|Could not find the table/i.test(`${res.error.code ?? ''} ${res.error.message ?? ''}`)) {
+        return { data: [], error: null };
+      }
+      return { data: [], error: res.error.message || 'Failed to load Pavia Plant daily readings.' };
+    }
+    return { data: Array.isArray(res.data) ? (res.data as T[]) : [], error: null };
+  } catch (err: unknown) {
+    return {
+      data: [],
+      error: err instanceof Error ? err.message : 'Failed to load Pavia Plant daily readings.',
+    };
   }
-  if (res.error || !Array.isArray(res.data)) {
-    return [];
-  }
-  return res.data as T[];
 }

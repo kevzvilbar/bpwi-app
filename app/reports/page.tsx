@@ -18,7 +18,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const today = manilaToday();
   const ownActFilter = buildOwnActivityOrFilter(user?.id, operatorId);
 
-  const [opsPrimary, headsRes, shiftsRes, areasRes, actsRes, paviaReadings, reportsRes] = await Promise.all([
+  const [opsPrimary, headsRes, shiftsRes, areasRes, actsRes, paviaRes, reportsRes] = await Promise.all([
     sb
       .from('operators')
       .select('id, full_name, position, department_head_id')
@@ -73,6 +73,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       [
         reportsRes.error?.message,
         actsRes.error?.message,
+        paviaRes.error ? `Pavia Plant readings: ${paviaRes.error}` : undefined,
         headsRes.error?.message,
         opsRes.error?.message,
         shiftsRes.error?.message,
@@ -98,7 +99,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       shifts={shiftsRes.data ?? []}
       areas={areasRes.data ?? []}
       initialActivities={(actsRes.data ?? []) as DailyActivityRow[]}
-      initialPaviaReadings={paviaReadings}
+      initialPaviaReadings={paviaRes.data}
       initialReports={migrationMissing ? [] : ((reportsRes.data ?? []) as AccomplishmentReportRow[])}
       migrationMissing={migrationMissing}
       error={!migrationMissing ? loadErrors.join(' · ') : ''}

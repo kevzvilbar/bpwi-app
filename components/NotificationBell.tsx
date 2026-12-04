@@ -24,6 +24,7 @@ export default function NotificationBell({ hasUser }: { hasUser: boolean }) {
   const [unreadCount, setUnreadCount] = useState(0);
   const [items, setItems] = useState<NotificationRow[]>([]);
   const [loading, setLoading] = useState(false);
+  const [actionError, setActionError] = useState('');
   const boxRef = useRef<HTMLDivElement | null>(null);
   const lastCountFetchRef = useRef<number>(0);
   const lastItemsFetchRef = useRef<number>(0);
@@ -47,6 +48,7 @@ export default function NotificationBell({ hasUser }: { hasUser: boolean }) {
     if (!force && itemsLoadedRef.current && now - lastItemsFetchRef.current < ITEMS_COOLDOWN_MS) {
       return;
     }
+    setActionError('');
     setLoading(true);
     const { data, error } = await supabaseBrowser()
       .from('notifications')
@@ -106,10 +108,23 @@ export default function NotificationBell({ hasUser }: { hasUser: boolean }) {
   if (!hasUser) return null;
 
   async function markRead(n: NotificationRow) {
+    setActionError('');
     if (!n.is_read) {
       setItems((prev) => prev.map((x) => (x.id === n.id ? { ...x, is_read: true } : x)));
       setUnreadCount((c) => Math.max(0, c - 1));
-      await supabaseBrowser().from('notifications').update({ is_read: true }).eq('id', n.id);
+      let writeFailed = false;
+      try {
+        const { error } = await supabaseBrowser().from('notifications').update({ is_read: true }).eq('id', n.id);
+        if (error) writeFailed = true;
+      } catch {
+        writeFailed = true;
+      }
+      if (writeFailed) {
+        setItems((prev) => prev.map((x) => (x.id === n.id ? { ...x, is_read: false } : x)));
+        setUnreadCount((c) => c + 1);
+        setActionError('Could not mark notification as read. Please try again.');
+        if (!n.href) return;
+      }
     }
     setOpen(false);
     if (n.href) router.push(n.href);
@@ -118,9 +133,22 @@ export default function NotificationBell({ hasUser }: { hasUser: boolean }) {
   async function markAllRead() {
     const unreadIds = items.filter((n) => !n.is_read).map((n) => n.id);
     if (!unreadIds.length) return;
-    setItems((prev) => prev.map((x) => ({ ...x, is_read: true })));
+    setActionError('');
+    const unreadSet = new Set(unreadIds);
+    setItems((prev) => prev.map((x) => (unreadSet.has(x.id) ? { ...x, is_read: true } : x)));
     setUnreadCount((c) => Math.max(0, c - unreadIds.length));
-    await supabaseBrowser().from('notifications').update({ is_read: true }).in('id', unreadIds);
+    let writeFailed = false;
+    try {
+      const { error } = await supabaseBrowser().from('notifications').update({ is_read: true }).in('id', unreadIds);
+      if (error) writeFailed = true;
+    } catch {
+      writeFailed = true;
+    }
+    if (writeFailed) {
+      setItems((prev) => prev.map((x) => (unreadSet.has(x.id) ? { ...x, is_read: false } : x)));
+      setUnreadCount((c) => c + unreadIds.length);
+      setActionError('Could not mark all notifications as read. Please try again.');
+    }
   }
 
   return (
@@ -157,6 +185,12 @@ export default function NotificationBell({ hasUser }: { hasUser: boolean }) {
               </button>
             )}
           </div>
+
+          {actionError && (
+            <div className="text-danger-sm" role="alert" style={{ padding: '4px 6px' }}>
+              {actionError}
+            </div>
+          )}
 
           {loading && items.length === 0 ? (
             <div className="notif-empty">Loading…</div>
