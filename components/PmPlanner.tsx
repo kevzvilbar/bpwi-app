@@ -144,7 +144,11 @@ export default function PmPlanner(p: PmPlannerProps) {
             )}
             {p.canEdit && (
               <button className="btn" onClick={pm.openEditActivities} title="Edit activity names & colors">
-                ✎<span className="pm-label-desktop"> Edit</span>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M12 20h9" />
+                  <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+                </svg>
+                <span className="pm-label-desktop"> Edit</span>
               </button>
             )}
           </div>
@@ -378,7 +382,7 @@ export default function PmPlanner(p: PmPlannerProps) {
                       title={`${fullTitle}\n${t.locations.join(', ')}${t.asset ? '\n' + t.asset : ''}\n${t.assigned_operator_ids
                         .map((id) => pm.opBy.get(id)?.full_name)
                         .filter(Boolean)
-                        .join(', ')}${conflict ? '\n⚠ Crew conflict (RD/off/leave)' : ''}`}
+                        .join(', ')}${conflict ? '\nCrew conflict (RD/off/leave)' : ''}`}
                       style={{
                         background: isDone ? 'var(--surface)' : color,
                         color: isDone ? 'var(--text)' : '#ffffff',
@@ -431,12 +435,10 @@ export default function PmPlanner(p: PmPlannerProps) {
                       </span>
                       {conflict && (
                         <span
-                          title="Crew conflict"
-                          className="font-bold"
-                          style={{ background: '#f59e0b', color: '#451a03', borderRadius: 3, padding: '0 4px', fontSize: 9.5 }}
-                        >
-                          ⚠
-                        </span>
+                          title="Crew conflict (RD/off/leave)"
+                          aria-label="Crew conflict"
+                          className="pm-conflict-dot"
+                        />
                       )}
                     </div>
                   );

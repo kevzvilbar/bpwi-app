@@ -1114,3 +1114,41 @@
     grid-row: 1 / 3;
   }
 }
+
+/* Field Mode Next-Task Spotlight & PM Helpers */
+.field-next-task-card {
+  border-left: 3px solid var(--accent);
+  padding: 14px;
+  display: grid;
+  gap: 8px;
+}
+
+.field-next-task-card.is-overdue {
+  border-left-color: var(--dot-danger);
+}
+
+.field-thumb-cta {
+  min-height: 46px;
+  width: 100%;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.undo-toast-surface {
+  background: var(--header-bg);
+  color: var(--header-fg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 14px;
+  box-shadow: var(--shadow-lg);
+  font-size: 13px;
+}
+
+.pm-conflict-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--dot-warn);
+  flex-shrink: 0;
+}

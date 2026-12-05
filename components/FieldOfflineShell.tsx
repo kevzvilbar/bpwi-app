@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { supabaseBrowser } from '@/lib/supabase/client';
-import { addIsoDays, fmtTimeManila, manilaNowMinutes, manilaToday } from '@/lib/date';
+import { addIsoDays, fmtTimeManila, formatShortDayDate, manilaNowMinutes, manilaToday } from '@/lib/date';
 import { computePermissions } from '@/lib/permissions';
 import { isMissingCompletedByColumnError } from '@/lib/pm-credit';
 import { fetchPmLocations, isMissingPmLocationsTableError, type PmLocationRow } from '@/lib/pm-locations';
@@ -369,20 +369,11 @@ export default function FieldOfflineShell() {
   return (
     <div className="stack-sm">
       <div className="tasks-shell" style={{ paddingBottom: 0 }}>
-        <div
-          className="card card-pad-sm"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 8,
-            flexWrap: 'wrap',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 12.5 }}>
-            <Badge tone={online ? 'ok' : 'warn'}>{online ? 'Field Mode' : 'Offline Snapshot'}</Badge>
+        <div className="card card-pad-sm row-between-wrap">
+          <div className="row-wrap" style={{ fontSize: 12.5 }}>
+            <Badge tone={online ? 'ok' : 'warn'}>{online ? 'Synced · Online' : 'Offline Snapshot'}</Badge>
             <span style={{ color: 'var(--text-secondary)' }}>
-              Last updated: <b>{snapshot.snapshotDate}</b> at <b>{savedLabel}</b>
+              Last updated: <b>{formatShortDayDate(snapshot.snapshotDate)}</b> at <b>{savedLabel}</b>
             </span>
             {syncError && (
               <span style={{ color: 'var(--danger)' }}>· {syncError}</span>
@@ -404,7 +395,7 @@ export default function FieldOfflineShell() {
             <AlertBanner tone="warn">
               <div className="row-between-wrap" style={{ gap: 8 }}>
                 <span>
-                  <strong>Pavia Plant Daily Meter Reading Due ({liveToday}):</strong> Please record today&apos;s plant meter readings.
+                  <strong>Pavia Plant Daily Meter Reading Due ({formatShortDayDate(liveToday)}):</strong> Please record today&apos;s plant meter readings.
                 </span>
                 <Link href="/activities?tab=pavia-plant" className="btn btn-primary btn-sm">
                   Log Pavia Meters

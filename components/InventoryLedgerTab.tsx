@@ -1,6 +1,7 @@
 'use client';
 
 import { Badge, EmptyState, SegmentedTabs } from '@/components/ui';
+import { formatShortDayDate } from '@/lib/date';
 import {
   formatInventoryQtyWithPack,
   isAutoSyncedMovement,
@@ -83,8 +84,8 @@ export default function InventoryLedgerTab(p: InventoryLedgerTabProps) {
     );
   }
   return (
-    <div className="card" style={{ padding: 12, display: 'grid', gap: 10 }}>
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+    <div className="card card-pad-sm stack-sm">
+      <div className="row-wrap">
         <SegmentedTabs
           ariaLabel="Filter ledger source"
           size="sm"
@@ -135,24 +136,21 @@ export default function InventoryLedgerTab(p: InventoryLedgerTabProps) {
               return (
                 <div
                   key={`card-${m.id}`}
+                  className="card-pad-sm stack-xs"
                   style={{
-                    padding: '10px 12px',
                     borderRadius: 8,
                     border: '1px solid var(--border-light)',
                     background: 'var(--surface-muted)',
-                    display: 'grid',
-                    gap: 6,
                   }}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                  <div className="row-between" style={{ alignItems: 'flex-start' }}>
                     <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: 13, fontWeight: 700 }}>{m.site_name}</div>
-                      <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{it?.name ?? 'Unknown item'}</div>
+                      <div className="font-bold" style={{ fontSize: 13 }}>{m.site_name}</div>
+                      <div className="text-secondary-xs">{it?.name ?? 'Unknown item'}</div>
                     </div>
                     <div
-                      className="tabular-nums"
+                      className="tabular-nums font-bold"
                       style={{
-                        fontWeight: 800,
                         fontSize: 14,
                         color: isPositive ? 'var(--ok-fg)' : 'var(--danger)',
                         whiteSpace: 'nowrap',
@@ -162,26 +160,26 @@ export default function InventoryLedgerTab(p: InventoryLedgerTabProps) {
                       {formatInventoryQtyWithPack(Number(m.quantity_delta), it)}
                     </div>
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <div className="row-between-wrap">
                     <Badge tone={isAuto ? 'info' : isPositive ? 'ok' : 'warn'} size="sm">
                       {typeLabel}
                     </Badge>
-                    <span className="tabular-nums" style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
-                      {m.movement_date}
+                    <span className="tabular-nums text-secondary-xs" title={m.movement_date}>
+                      {formatShortDayDate(m.movement_date)}
                     </span>
                   </div>
                   {refWho && (
-                    <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
+                    <div className="text-secondary-xs">
                       Ref / By: {refWho}
                     </div>
                   )}
                   {m.notes && (
-                    <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
+                    <div className="text-secondary-xs">
                       {m.notes}
                     </div>
                   )}
                   {p.canManage && (
-                    <div style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: 2 }}>
+                    <div className="row-end" style={{ paddingTop: 2 }}>
                       {renderRowActions(m)}
                     </div>
                   )}
@@ -219,7 +217,9 @@ export default function InventoryLedgerTab(p: InventoryLedgerTabProps) {
                   const who = m.created_by ? (p.userNameById[m.created_by] ?? 'Staff') : '';
                   return (
                     <tr key={m.id}>
-                      <td className="tabular-nums" style={{ whiteSpace: 'nowrap' }}>{m.movement_date}</td>
+                      <td className="tabular-nums" style={{ whiteSpace: 'nowrap' }} title={m.movement_date}>
+                        {formatShortDayDate(m.movement_date)}
+                      </td>
                       <td style={{ fontWeight: 600 }}>{m.site_name}</td>
                       <td>{it?.name ?? 'Unknown item'}</td>
                       <td>
@@ -256,8 +256,8 @@ export default function InventoryLedgerTab(p: InventoryLedgerTabProps) {
           </div>
 
           {p.movementsCount < p.totalMovements && (
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, paddingTop: 4 }}>
-              <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+            <div className="row-between-wrap" style={{ paddingTop: 4 }}>
+              <span className="text-secondary-xs">
                 Showing {p.movementsCount} of {p.totalMovements} movements
               </span>
               <button type="button" className="btn btn-sm" onClick={p.onLoadMore} disabled={p.loadingMore}>

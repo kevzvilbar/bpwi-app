@@ -11,7 +11,7 @@ import MobileActivitiesAndSchedule, { type MobileArea, type MobileOp, type Mobil
 import MobileTaskCard, { type MobileActType, type MobileTask } from '@/components/MobileTaskCard';
 import { ACTIVITY_BY_ID, type DailyActivityRow } from '@/lib/activity-types';
 import type { ActivityProfileLookup } from '@/lib/activity-report-parameters';
-import { manilaToday } from '@/lib/date';
+import { formatShortDayDate, manilaToday } from '@/lib/date';
 import { isNetworkErrorMessage } from '@/lib/error-utils';
 import { enqueueOfflineActivity, enqueueOfflineMutation, saveFieldReferenceSnapshot } from '@/lib/offline-queue';
 import { buildPmActualPerformerIds, isMissingCompletedByColumnError } from '@/lib/pm-credit';
@@ -454,10 +454,11 @@ export default function MobileView(p: {
   const myShiftLabel = myStandby
     ? `Standby: ${myStandby}`
     : !p.operatorId
-      ? `Today (${p.date})`
+      ? `Today (${formatShortDayDate(p.date)})`
       : myIsOff
         ? `${myArea?.code ?? (myShift?.is_off ? myShift.code : 'Off Duty / Unscheduled')}`
         : `Shift: ${myShift?.code ?? '—'}${myArea ? ` · ${myArea.code}` : ''}`;
+  const nextUpTask = delayedTasks[0] ?? upcomingTasks[0] ?? null;
   const myOpenCount = useMemo(() => {
     const open = tasks.filter((t) => t.status !== 'done');
     if (!p.operatorId) return open.length;
@@ -477,7 +478,7 @@ export default function MobileView(p: {
 
       {isStaleOfflineDate && (
         <AlertBanner tone="warn">
-          Showing cached schedule from {p.date}. New logs will be dated {liveToday} (today); reconnect to refresh today&apos;s roster and PM tasks.
+          Showing cached schedule from {formatShortDayDate(p.date)}. New logs will be dated {formatShortDayDate(liveToday)} (today); reconnect to refresh today&apos;s roster and PM tasks.
         </AlertBanner>
       )}
 
@@ -598,6 +599,49 @@ export default function MobileView(p: {
           </div>
 
           <div className="mobile-only-block stack-sm">
+            {nextUpTask && taskFilter !== 'done' && (
+              <div className={`card field-next-task-card${nextUpTask.scheduled_date < p.today ? ' is-overdue' : ''}`}>
+                <div className="row-between">
+                  <span className="section-eyebrow">Next task</span>
+                  <Badge size="sm" tone={nextUpTask.scheduled_date < p.today ? 'danger' : 'info'}>
+                    {nextUpTask.scheduled_date < p.today ? 'Overdue' : formatShortDayDate(nextUpTask.scheduled_date)}
+                  </Badge>
+                </div>
+                <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--text)' }}>{nextUpTask.title}</div>
+                {(nextUpTask.locations.length > 0 || nextUpTask.asset) && (
+                  <div className="text-secondary-xs">
+                    {[nextUpTask.locations.join(', '), nextUpTask.asset].filter(Boolean).join(' · ')}
+                  </div>
+                )}
+                {(p.canLogActivity || p.canLogSampleActivity) && p.orgId ? (
+                  <button
+                    type="button"
+                    className="btn btn-primary field-thumb-cta"
+                    onClick={() => {
+                      setLinkedPmForLog({
+                        id: nextUpTask.id,
+                        title: nextUpTask.title,
+                        activity_type: nextUpTask.activity_type,
+                        locations: nextUpTask.locations,
+                        asset: nextUpTask.asset,
+                        assigned_operator_ids: nextUpTask.assigned_operator_ids,
+                      });
+                      setLoggerOpen(true);
+                    }}
+                  >
+                    Log Activity for Next Task
+                  </button>
+                ) : p.canClosePm ? (
+                  <button
+                    type="button"
+                    className="btn btn-primary field-thumb-cta"
+                    onClick={() => setCompleteModal({ task: nextUpTask, mode: 'complete' })}
+                  >
+                    Complete Next Task
+                  </button>
+                ) : null}
+              </div>
+            )}
             <SegmentedTabs
               ariaLabel="Filter PM tasks"
               fullWidth
@@ -632,11 +676,7 @@ export default function MobileView(p: {
         <div
           role="status"
           aria-live="polite"
-          className="row-md undo-toast"
-          style={{
-            background: 'var(--header-bg)', color: 'var(--header-fg)', border: '1px solid var(--border)', borderRadius: 10, padding: '10px 14px',
-            boxShadow: '0 10px 28px rgba(0, 0, 0, 0.28)', fontSize: 13,
-          }}
+          className="row-md undo-toast undo-toast-surface"
         >
           <span><b>{undoToast.task.title}</b> marked done</span>
           <button
