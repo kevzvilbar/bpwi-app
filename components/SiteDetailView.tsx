@@ -1,0 +1,477 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { fmtTimeManila, formatShortDayDate } from '@/lib/date';
+import { ACTIVITY_BY_ID, type DailyActivityRow } from '@/lib/activity-types';
+import { formatTelemetrySummary } from '@/lib/activity-telemetry';
+import { resolveActivityPhotoUrl } from '@/lib/activity-media';
+import {
+  CONSUMABLE_CATEGORY_LABELS,
+  formatInventoryQtyWithPack,
+  MOVEMENT_TYPE_LABELS,
+  type ConsumableItemRow,
+  type ConsumableMovementRow,
+  type SiteInventorySummary,
+  type StockStatus,
+} from '@/lib/inventory';
+import { buildDailyChlorineUseSeries, buildDailyCountSeries } from '@/lib/sparklines';
+import { extractSitePhotos, siteHref } from '@/lib/site-detail';
+import { Badge, EmptyState, PageHeader, SegmentedTabs, Sparkline, type BadgeTone } from '@/components/ui';
+
+export interface SitePmTask {
+  id: string;
+  activity_type: string;
+  title: string;
+  locations: string[];
+  asset: string | null;
+  assigned_operator_ids: string[];
+  scheduled_date: string;
+  status: string;
+  completed_at: string | null;
+  remarks: string | null;
+}
+
+export interface SiteDetailViewProps {
+  siteName: string;
+  today: string;
+  allSites: string[];
+  activities: DailyActivityRow[];
+  operators: Array<{ id: string; full_name: string }>;
+  areas: Array<{ id: string; code: string; name: string | null }>;
+  siteInventory: SiteInventorySummary | null;
+  itemById: Record<string, ConsumableItemRow>;
+  movements: ConsumableMovementRow[];
+  pmTasks: SitePmTask[];
+}
+
+type SiteTab = 'overview' | 'activities' | 'stock' | 'maintenance' | 'photos';
+
+const STOCK_TONE: Record<StockStatus, BadgeTone> = {
+  ok: 'ok',
+  low: 'warn',
+  out: 'danger',
+  discrepancy: 'danger',
+};
+
+const STOCK_LABEL: Record<StockStatus, string> = {
+  ok: 'OK',
+  low: 'Low',
+  out: 'Out',
+  discrepancy: 'Discrepancy',
+};
+
+export default function SiteDetailView({
+  siteName,
+  today,
+  allSites,
+  activities,
+  operators,
+  areas,
+  siteInventory,
+  itemById,
+  movements,
+  pmTasks,
+}: SiteDetailViewProps) {
+  const router = useRouter();
+  const [tab, setTab] = useState<SiteTab>('overview');
+
+  const opById = useMemo(() => new Map(operators.map((o) => [o.id, o])), [operators]);
+  const areaById = useMemo(() => new Map(areas.map((a) => [a.id, a])), [areas]);
+  const photos = useMemo(() => extractSitePhotos(activities), [activities]);
+
+  const activityTrend = useMemo(
+    () => buildDailyCountSeries(activities.map((a) => a.activity_date)),
+    [activities],
+  );
+
+  const chlorineTrend = useMemo(() => {
+    const clMovements = movements.filter((m) => {
+      const it = itemById[m.item_id];
+      return it?.category === 'chlorine';
+    });
+    return buildDailyChlorineUseSeries(clMovements);
+  }, [movements, itemById]);
+
+  const openPms = useMemo(() => pmTasks.filter((t) => t.status !== 'done'), [pmTasks]);
+  const overduePms = useMemo(() => openPms.filter((t) => t.scheduled_date < today), [openPms, today]);
+
+  const stockBalances = siteInventory?.balances ?? [];
+  const stockIssues = (siteInventory?.lowCount ?? 0) + (siteInventory?.outCount ?? 0) + (siteInventory?.discrepancyCount ?? 0);
+
+  function renderActivitiesBlock(limit?: number) {
+    const slice = limit ? activities.slice(0, limit) : activities;
+    if (slice.length === 0) {
+      return <EmptyState minHeight={110} title="No field logs recorded for this site (last 90d)" />;
+    }
+    return (
+      <div className="stack-xs">
+        {slice.map((act) => {
+          const def = ACTIVITY_BY_ID[act.activity_type];
+          const area = act.area_code_id ? areaById.get(act.area_code_id) : undefined;
+          const leadName = act.lead_operator_id ? opById.get(act.lead_operator_id)?.full_name : undefined;
+          const telemetry = formatTelemetrySummary(act);
+          const statusTone: BadgeTone = act.status === 'verified' ? 'ok' : act.status === 'flagged' ? 'danger' : 'info';
+          return (
+            <div
+              key={act.id}
+              className="card-pad-sm stack-xs"
+              style={{ borderRadius: 8, border: '1px solid var(--border-light)', background: 'var(--surface)' }}
+            >
+              <div className="row-between-wrap" style={{ gap: 6 }}>
+                <div className="row-xs">
+                  <span
+                    aria-hidden="true"
+                    style={{ width: 7, height: 7, borderRadius: 999, background: def?.color ?? 'var(--primary)' }}
+                  />
+                  <strong style={{ fontSize: 13 }}>{def?.label ?? act.activity_type}</strong>
+                  {area && <Badge size="sm" tone="neutral">{area.code}</Badge>}
+                </div>
+                <div className="row-xs">
+                  <span className="text-secondary-xs tabular-nums">
+                    {formatShortDayDate(act.activity_date)} · {fmtTimeManila(act.completed_at ?? act.created_at)}
+                  </span>
+                  <Badge size="sm" tone={statusTone}>
+                    {act.status.charAt(0).toUpperCase() + act.status.slice(1)}
+                  </Badge>
+                </div>
+              </div>
+              <div className="text-secondary-xs">Lead: {leadName ?? 'Unspecified'}</div>
+              {telemetry.length > 0 && (
+                <div className="text-xs tabular-nums" style={{ color: 'var(--text-secondary)' }}>
+                  {telemetry.slice(0, 3).join(' · ')}
+                </div>
+              )}
+              {act.notes && <div className="text-xs">{act.notes}</div>}
+            </div>
+          );
+        })}
+      </div>
+    );
+  }
+
+  function renderStockBlock() {
+    if (stockBalances.length === 0) {
+      return <EmptyState minHeight={110} title="No consumables stock recorded at this site" />;
+    }
+    return (
+      <div className="scroll-x">
+        <table className="stock-site-table">
+          <thead>
+            <tr>
+              <th>Consumable</th>
+              <th>Stock vs. Min</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {stockBalances.map((b) => {
+              const threshold = Math.max(0, Number(b.item.low_stock_threshold) || 0);
+              const scaleMax = Math.max(threshold * 2, b.balance, 1);
+              const fillPct = b.balance <= 0 ? 0 : Math.min(100, Math.max(6, Math.round((b.balance / scaleMax) * 100)));
+              const meterTone = b.status === 'ok' ? 'is-ok' : b.status === 'low' ? 'is-warn' : 'is-danger';
+              return (
+                <tr key={b.item.id}>
+                  <td>
+                    <div style={{ fontWeight: 700 }}>{b.item.name}</div>
+                    <div className="text-secondary-xs">
+                      {CONSUMABLE_CATEGORY_LABELS[b.item.category]}
+                      {b.lastMovementDate ? ` · Last ${formatShortDayDate(b.lastMovementDate)}` : ''}
+                    </div>
+                  </td>
+                  <td>
+                    <div className="stock-meter-wrap">
+                      <div className="row-between" style={{ gap: 6 }}>
+                        <span className="tabular-nums font-bold">
+                          {formatInventoryQtyWithPack(b.balance, b.item)}
+                        </span>
+                        {threshold > 0 && (
+                          <span className="tabular-nums text-muted-xs">
+                            Min {formatInventoryQtyWithPack(threshold, b.item)}
+                          </span>
+                        )}
+                      </div>
+                      <div className="stock-meter-track">
+                        <div className={`stock-meter-fill ${meterTone}`} style={{ width: `${fillPct}%` }} />
+                      </div>
+                    </div>
+                  </td>
+                  <td style={{ whiteSpace: 'nowrap' }}>
+                    <Badge tone={STOCK_TONE[b.status]} size="sm">{STOCK_LABEL[b.status]}</Badge>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    );
+  }
+
+  function renderMaintenanceBlock(limit?: number) {
+    const slice = limit ? pmTasks.slice(0, limit) : pmTasks;
+    if (slice.length === 0) {
+      return <EmptyState minHeight={110} title="No PM tasks scheduled for this site" />;
+    }
+    return (
+      <div className="stack-xs">
+        {slice.map((t) => {
+          const isDone = t.status === 'done';
+          const isOverdue = !isDone && t.scheduled_date < today;
+          const crew = t.assigned_operator_ids.map((id) => opById.get(id)?.full_name).filter(Boolean);
+          return (
+            <div
+              key={t.id}
+              className="card-pad-sm row-between-wrap"
+              style={{ borderRadius: 8, border: '1px solid var(--border-light)', background: 'var(--surface)', gap: 8 }}
+            >
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontWeight: 600, fontSize: 13 }}>{t.title}</div>
+                <div className="text-secondary-xs">
+                  {formatShortDayDate(t.scheduled_date)}
+                  {t.asset ? ` · ${t.asset}` : ''}
+                  {crew.length > 0 ? ` · ${crew.join(', ')}` : ''}
+                </div>
+              </div>
+              <Badge size="sm" tone={isDone ? 'ok' : isOverdue ? 'danger' : 'info'}>
+                {isDone ? 'Done' : isOverdue ? 'Overdue' : 'Planned'}
+              </Badge>
+            </div>
+          );
+        })}
+      </div>
+    );
+  }
+
+  function renderPhotosBlock(limit?: number) {
+    const slice = limit ? photos.slice(0, limit) : photos;
+    if (slice.length === 0) {
+      return <EmptyState minHeight={110} title="No active field photos for this site" />;
+    }
+    return (
+      <div className="site-photo-grid">
+        {slice.map((ph) => {
+          const src = resolveActivityPhotoUrl(ph.url, ph.storagePath);
+          const def = ACTIVITY_BY_ID[ph.activityType];
+          return (
+            <a
+              key={ph.id}
+              href={src}
+              target="_blank"
+              rel="noreferrer"
+              className="card stack-xs"
+              style={{ padding: 6, textDecoration: 'none', color: 'inherit' }}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={src} alt={`${siteName} ${def?.shortLabel ?? ph.activityType}`} className="detail-photo-thumb" />
+              <div className="text-secondary-xs truncate">
+                {def?.shortLabel ?? ph.activityType} · {formatShortDayDate(ph.activityDate)}
+              </div>
+            </a>
+          );
+        })}
+      </div>
+    );
+  }
+
+  return (
+    <div className="card-pad w-full stack-md" style={{ maxWidth: 1280, margin: '0 auto' }}>
+      <PageHeader
+        title={siteName}
+        subtitle={
+          <span>
+            <Link href="/sites" style={{ color: 'var(--accent)', fontWeight: 600 }}>
+              Sites &amp; Wells
+            </Link>{' '}
+            / Unified site activity, consumables stock, maintenance &amp; photo log
+          </span>
+        }
+        actions={
+          <div className="row-wrap" style={{ gap: 6 }}>
+            {allSites.length > 1 && (
+              <select
+                className="input"
+                aria-label="Switch site"
+                value={siteName}
+                onChange={(e) => e.target.value && router.push(siteHref(e.target.value))}
+                style={{ width: 'auto', minWidth: 180 }}
+              >
+                {allSites.map((s) => (
+                  <option key={s} value={s}>{s}</option>
+                ))}
+              </select>
+            )}
+            <Link href="/activities" className="btn btn-sm">Activities</Link>
+            <Link href="/inventory" className="btn btn-sm">Inventory</Link>
+          </div>
+        }
+      />
+
+      <section aria-label="Site summary" className="today-summary-band">
+        <div className="today-summary-cell">
+          <span className="today-summary-label">Activities (90d)</span>
+          <span className="today-summary-value">{activities.length}</span>
+          <span className="today-summary-sub">
+            {activities[0] ? `Last ${formatShortDayDate(activities[0].activity_date)}` : 'No logs yet'}
+          </span>
+          <Sparkline points={activityTrend} label={`${siteName} activity trend`} tone="accent" width={96} height={22} />
+        </div>
+
+        <div className="today-summary-cell">
+          <span className="today-summary-label">Stock Items</span>
+          <span className="today-summary-value">{stockBalances.length}</span>
+          <span className={`today-summary-sub ${stockIssues > 0 ? 'tone-warn' : 'tone-ok'}`}>
+            {stockIssues > 0 ? `${stockIssues} alert${stockIssues === 1 ? '' : 's'}` : 'Stock healthy'}
+          </span>
+          <Sparkline points={chlorineTrend} label={`${siteName} chlorine use trend`} unit="kg" tone="warn" width={96} height={22} />
+        </div>
+
+        <div className="today-summary-cell">
+          <span className="today-summary-label">PM Tasks</span>
+          <span className="today-summary-value">{openPms.length} open</span>
+          <span className={`today-summary-sub ${overduePms.length > 0 ? 'tone-danger' : 'tone-ok'}`}>
+            {overduePms.length > 0 ? `${overduePms.length} overdue` : `${pmTasks.length - openPms.length} completed`}
+          </span>
+        </div>
+
+        <div className="today-summary-cell">
+          <span className="today-summary-label">Field Photos</span>
+          <span className="today-summary-value">{photos.length}</span>
+          <span className="today-summary-sub">Active evidence photos</span>
+        </div>
+      </section>
+
+      <div className="mobile-scroll-tabs">
+        <SegmentedTabs
+          ariaLabel="Site detail sections"
+          value={tab}
+          onChange={setTab}
+          items={[
+            { id: 'overview', label: 'Overview' },
+            { id: 'activities', label: `Activities (${activities.length})` },
+            { id: 'stock', label: `Stock (${stockBalances.length})` },
+            { id: 'maintenance', label: `PM (${pmTasks.length})` },
+            { id: 'photos', label: `Photos (${photos.length})` },
+          ]}
+        />
+      </div>
+
+      {tab === 'overview' && (
+        <div className="site-hub-grid">
+          <section className="card card-pad stack-sm">
+            <div className="row-between">
+              <strong style={{ fontSize: 14.5 }}>Recent Activity</strong>
+              {activities.length > 6 && (
+                <button type="button" className="btn btn-xs" onClick={() => setTab('activities')}>
+                  View all ({activities.length})
+                </button>
+              )}
+            </div>
+            {renderActivitiesBlock(6)}
+          </section>
+
+          <section className="card card-pad stack-sm">
+            <div className="row-between">
+              <strong style={{ fontSize: 14.5 }}>Consumables &amp; Stock</strong>
+              <Link href="/inventory" className="btn btn-xs">Open Inventory</Link>
+            </div>
+            {renderStockBlock()}
+          </section>
+
+          <section className="card card-pad stack-sm">
+            <div className="row-between">
+              <strong style={{ fontSize: 14.5 }}>PM Maintenance</strong>
+              <Link href="/pm" className="btn btn-xs">PM Plan</Link>
+            </div>
+            {renderMaintenanceBlock(6)}
+          </section>
+
+          <section className="card card-pad stack-sm">
+            <div className="row-between">
+              <strong style={{ fontSize: 14.5 }}>Field Photos</strong>
+              {photos.length > 8 && (
+                <button type="button" className="btn btn-xs" onClick={() => setTab('photos')}>
+                  View all ({photos.length})
+                </button>
+              )}
+            </div>
+            {renderPhotosBlock(8)}
+          </section>
+        </div>
+      )}
+
+      {tab === 'activities' && (
+        <section className="card card-pad stack-sm">
+          <strong style={{ fontSize: 15 }}>Field Activity History (Last 90 Days)</strong>
+          {renderActivitiesBlock()}
+        </section>
+      )}
+
+      {tab === 'stock' && (
+        <div className="stack-md">
+          <section className="card card-pad stack-sm">
+            <div className="row-between">
+              <strong style={{ fontSize: 15 }}>Current Site Stock</strong>
+              <Link href="/inventory" className="btn btn-sm">Manage Stock</Link>
+            </div>
+            {renderStockBlock()}
+          </section>
+
+          {movements.length > 0 && (
+            <section className="card card-pad stack-sm">
+              <strong style={{ fontSize: 15 }}>Recent Stock Movements</strong>
+              <div className="scroll-x">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>Consumable</th>
+                      <th>Type</th>
+                      <th style={{ textAlign: 'right' }}>Change</th>
+                      <th>Notes</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {movements.slice(0, 25).map((m) => {
+                      const it = itemById[m.item_id];
+                      const pos = Number(m.quantity_delta) > 0;
+                      return (
+                        <tr key={m.id}>
+                          <td className="tabular-nums">{formatShortDayDate(m.movement_date)}</td>
+                          <td style={{ fontWeight: 600 }}>{it?.name ?? 'Unknown item'}</td>
+                          <td>{MOVEMENT_TYPE_LABELS[m.movement_type]}</td>
+                          <td
+                            className="tabular-nums font-bold"
+                            style={{ textAlign: 'right', color: pos ? 'var(--ok-fg)' : 'var(--danger)' }}
+                          >
+                            {pos ? '+' : ''}{formatInventoryQtyWithPack(Number(m.quantity_delta), it)}
+                          </td>
+                          <td className="text-secondary-xs">{m.notes ?? m.reference_no ?? '—'}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+        </div>
+      )}
+
+      {tab === 'maintenance' && (
+        <section className="card card-pad stack-sm">
+          <strong style={{ fontSize: 15 }}>PM Maintenance Schedule</strong>
+          {renderMaintenanceBlock()}
+        </section>
+      )}
+
+      {tab === 'photos' && (
+        <section className="card card-pad stack-sm">
+          <strong style={{ fontSize: 15 }}>Field Evidence Photos</strong>
+          {renderPhotosBlock()}
+        </section>
+      )}
+    </div>
+  );
+}

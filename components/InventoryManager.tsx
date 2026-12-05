@@ -1,8 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { formatShortDayDate } from '@/lib/date';
+import { siteHref } from '@/lib/site-detail';
 import { getErrorMessage } from '@/lib/error-utils';
 import {
   AlertBanner,
@@ -476,7 +478,12 @@ export default function InventoryManager(p: InventoryManagerProps) {
               {filteredSites.map((site) => (
                 <section key={site.siteKey} className="card" style={{ padding: 14, display: 'grid', gap: 10, alignContent: 'start' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                    <strong style={{ fontSize: 15 }}>{site.siteName}</strong>
+                    <Link
+                      href={siteHref(site.siteName)}
+                      style={{ fontSize: 15, fontWeight: 700, color: 'var(--text)', textDecoration: 'none' }}
+                    >
+                      {site.siteName}
+                    </Link>
                     <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
                       {site.discrepancyCount > 0 && <Badge tone="danger" size="sm">{site.discrepancyCount} Discrepancy</Badge>}
                       {site.outCount > 0 && <Badge tone="danger" size="sm">{site.outCount} Out</Badge>}

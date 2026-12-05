@@ -98,7 +98,7 @@ describe('navigation workspace & role helpers', () => {
     assert.equal(adminSections[1].title, 'Administration');
     assert.deepEqual(
       adminSections[0].items.map((i) => i.id),
-      ['ops-schedule', 'ops-monitor', 'ops-pavia', 'ops-pm', 'ops-standby', 'ops-inventory', 'ops-reports'],
+      ['ops-schedule', 'ops-monitor', 'ops-sites', 'ops-pavia', 'ops-pm', 'ops-standby', 'ops-inventory', 'ops-reports'],
     );
     assert.deepEqual(
       adminSections[1].items.map((i) => i.id),
@@ -115,7 +115,7 @@ describe('navigation workspace & role helpers', () => {
     assert.equal(managerSections[1].title, 'Management');
     assert.deepEqual(
       managerSections[0].items.map((i) => i.id),
-      ['ops-schedule', 'ops-monitor', 'ops-pavia', 'ops-pm', 'ops-standby', 'ops-inventory', 'ops-reports'],
+      ['ops-schedule', 'ops-monitor', 'ops-sites', 'ops-pavia', 'ops-pm', 'ops-standby', 'ops-inventory', 'ops-reports'],
     );
     assert.deepEqual(
       managerSections[1].items.map((i) => i.id),
@@ -147,7 +147,7 @@ describe('navigation workspace & role helpers', () => {
     );
     assert.deepEqual(
       viewerSections[0].items.map((i) => i.id),
-      ['ops-schedule', 'ops-monitor', 'ops-pavia', 'ops-pm', 'ops-standby', 'ops-inventory', 'ops-reports'],
+      ['ops-schedule', 'ops-monitor', 'ops-sites', 'ops-pavia', 'ops-pm', 'ops-standby', 'ops-inventory', 'ops-reports'],
     );
   });
 

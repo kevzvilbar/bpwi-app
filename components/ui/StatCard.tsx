@@ -5,6 +5,7 @@ export interface StatCardProps {
   value: ReactNode;
   subtitle?: ReactNode;
   subtitleTone?: 'default' | 'warn' | 'ok' | 'danger';
+  sparkline?: ReactNode;
   className?: string;
 }
 
@@ -13,6 +14,7 @@ export function StatCard({
   value,
   subtitle,
   subtitleTone = 'default',
+  sparkline,
   className = '',
 }: StatCardProps) {
   const classes = ['card', 'stat-card', className].filter(Boolean).join(' ');
@@ -30,6 +32,7 @@ export function StatCard({
       {subtitle !== undefined && subtitle !== null && (
         <span className={subClasses}>{subtitle}</span>
       )}
+      {sparkline}
     </div>
   );
 }

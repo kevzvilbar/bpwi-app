@@ -5,6 +5,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { supabaseBrowser } from '@/lib/supabase/client';
+import CommandPalette from '@/components/CommandPalette';
 import NotificationBell from '@/components/NotificationBell';
 import { clearOfflineQueues, describeSignOutOfflineWarning, getOfflineWorkSummary, type OfflineWorkSummary } from '@/lib/offline-queue';
 import { getDocumentTitle } from '@/lib/nav-title';
@@ -53,6 +54,13 @@ function Icon({ name }: { name: NavIconName }) {
       return (
         <svg {...common}>
           <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
+        </svg>
+      );
+    case 'sites':
+      return (
+        <svg {...common}>
+          <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+          <circle cx="12" cy="10" r="3" />
         </svg>
       );
     case 'pm':
@@ -216,6 +224,7 @@ export default function Nav(p: {
   const roleLabel = p.role === 'manager' ? 'dept head' : p.role;
   const workspaceLabel = workspaceMode === 'field' ? 'Field Workspace' : 'Operations Hub';
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [activeTab, setActiveTab] = useState<string | null>(null);
   const [dark, setDark] = useState(false);
@@ -275,6 +284,18 @@ export default function Nav(p: {
       window.removeEventListener(NAV_TAB_SYNC_EVENT, syncTabFromLocation);
     };
   }, [path]);
+
+  useEffect(() => {
+    if (!p.hasUser || path.startsWith('/login')) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPaletteOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [p.hasUser, path]);
 
   useEffect(() => {
     if (!drawerOpen) return;
@@ -541,6 +562,22 @@ export default function Nav(p: {
         </div>
 
         <div className="topbar-actions">
+          {p.hasUser && (
+            <button
+              type="button"
+              className="topbar-search-btn"
+              onClick={() => setPaletteOpen(true)}
+              aria-label="Open command search (Ctrl+K)"
+              title="Search sites, operators & actions (Ctrl+K)"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="8" />
+                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+              </svg>
+              <span className="desktop-only">Search</span>
+              <span className="desktop-only cmdk-kbd">Ctrl K</span>
+            </button>
+          )}
           <span
             className={`desktop-only topbar-role-pill${
               workspaceMode === 'field' ? ' is-field' : p.canEdit ? ' is-editor' : ''
@@ -766,6 +803,18 @@ export default function Nav(p: {
           {signOutConfirmSummary !== null ? describeSignOutOfflineWarning(signOutConfirmSummary) : ''}
         </p>
       </Modal>
+
+      {p.hasUser && (
+        <CommandPalette
+          open={paletteOpen}
+          onClose={() => setPaletteOpen(false)}
+          role={p.role}
+          isAdmin={p.isAdmin}
+          canApprove={Boolean(p.canApprove)}
+          canGenerate={canGenerate}
+          canVerifyActivity={canVerifyActivity}
+        />
+      )}
     </>
   );
 }

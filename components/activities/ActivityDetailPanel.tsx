@@ -1,8 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { fmtTimeManila, formatShortDayDate } from '@/lib/date';
+import { siteHref } from '@/lib/site-detail';
 import { extractGpsMetadata, formatGpsBadgeLabel } from '@/lib/gps-accuracy';
 import { resolveActivityPhotoUrl } from '@/lib/activity-media';
 import { isValidCoordinate } from '@/lib/route-footprints';
@@ -55,13 +57,6 @@ function daysUntil(iso: string | null | undefined) {
   if (!iso) return null;
   const ms = new Date(iso).getTime() - Date.now();
   return Math.ceil(ms / (1000 * 60 * 60 * 24));
-}
-
-function buildOsmEmbedUrl(lat: number, lng: number): string {
-  const padLat = 0.0032;
-  const padLng = 0.0042;
-  const bbox = `${(lng - padLng).toFixed(6)},${(lat - padLat).toFixed(6)},${(lng + padLng).toFixed(6)},${(lat + padLat).toFixed(6)}`;
-  return `https://www.openstreetmap.org/export/embed.html?bbox=${encodeURIComponent(bbox)}&layer=mapnik&marker=${lat},${lng}`;
 }
 
 /** Structured record view rendered inside the Operations Monitor activity SlideOver. */
@@ -143,7 +138,15 @@ export function ActivityDetailPanel({
       <div className="detail-meta-grid">
         <div className="detail-meta-item">
           <span className="detail-meta-label">Site / Well</span>
-          <span className="detail-meta-value">{act.site_or_well || area?.name || area?.code || 'Unassigned'}</span>
+          <span className="detail-meta-value">
+            {act.site_or_well ? (
+              <Link href={siteHref(act.site_or_well)} style={{ color: 'var(--accent)', textDecoration: 'none' }}>
+                {act.site_or_well}
+              </Link>
+            ) : (
+              area?.name || area?.code || 'Unassigned'
+            )}
+          </span>
         </div>
         <div className="detail-meta-item">
           <span className="detail-meta-label">Station / Area</span>
@@ -299,12 +302,37 @@ export function ActivityDetailPanel({
                 </a>
               </div>
             </div>
-            <iframe
-              className="detail-map-frame"
-              loading="lazy"
+            <div
+              className="gps-locator-box"
+              role="img"
               title={`GPS map preview for ${act.site_or_well || area?.code || 'activity'}`}
-              src={buildOsmEmbedUrl(Number(act.gps_lat), Number(act.gps_lng))}
-            />
+              aria-label={`GPS coordinates ${act.gps_lat}, ${act.gps_lng}`}
+            >
+              <div className="row-sm" style={{ gap: 10 }}>
+                <svg width="36" height="36" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+                  <rect x="1" y="1" width="34" height="34" rx="8" stroke="var(--border-strong)" strokeWidth="1" fill="var(--surface)" />
+                  <circle cx="18" cy="18" r="9" stroke="var(--accent)" strokeWidth="1.2" strokeDasharray="2 2" />
+                  <path d="M18 9C14.7 9 12 11.7 12 15c0 4.5 6 11 6 11s6-6.5 6-11c0-3.3-2.7-6-6-6z" fill="color-mix(in srgb, var(--accent) 22%, transparent)" stroke="var(--accent)" strokeWidth="1.6" />
+                  <circle cx="18" cy="15" r="2.2" fill="var(--accent)" />
+                </svg>
+                <div>
+                  <div className="font-bold text-sm" style={{ color: 'var(--text)' }}>
+                    {act.site_or_well || area?.name || area?.code || 'Field Location'}
+                  </div>
+                  <div className="text-secondary-xs tabular-nums">
+                    Lat {act.gps_lat} · Lng {act.gps_lng}
+                  </div>
+                </div>
+              </div>
+              <a
+                href={`https://maps.google.com/?q=${act.gps_lat},${act.gps_lng}`}
+                target="_blank"
+                rel="noreferrer"
+                className="btn btn-xs"
+              >
+                Open Map ↗
+              </a>
+            </div>
           </div>
         );
       })()}

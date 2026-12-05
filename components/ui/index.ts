@@ -25,5 +25,6 @@ export {
   type SegmentedTabsProps,
 } from './SegmentedTabs';
 export { SlideOver, type SlideOverProps } from './SlideOver';
+export { Sparkline, type SparklineProps, type SparklineTone } from './Sparkline';
 export { StatCard, type StatCardProps } from './StatCard';
 export { Toolbar, type ToolbarProps } from './Toolbar';

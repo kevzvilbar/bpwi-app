@@ -2,6 +2,7 @@ const ROUTE_TITLES: Array<{ prefix: string; title: string }> = [
   { prefix: '/field', title: 'Tasks' },
   { prefix: '/mobile', title: 'Tasks' },
   { prefix: '/activities', title: 'Activities' },
+  { prefix: '/sites', title: 'Sites & Wells' },
   { prefix: '/pm', title: 'PM Plan' },
   { prefix: '/call-sheet', title: 'Standby' },
   { prefix: '/inventory', title: 'Inventory' },

@@ -20,7 +20,8 @@ import {
   type WaterLossStatusFilter,
   type WaterLossTypeFilter,
 } from '@/lib/water-loss-tabulation';
-import { AlertBanner, Badge, SegmentedTabs, type BadgeTone } from '@/components/ui';
+import { AlertBanner, Badge, SegmentedTabs, Sparkline, type BadgeTone } from '@/components/ui';
+import { buildDailyWaterLossSeries } from '@/lib/sparklines';
 
 const PrintableWaterLossReport = dynamic(() => import('@/components/PrintableWaterLossReport'), {
   ssr: false,
@@ -194,6 +195,13 @@ export default function ActivitiesWaterLossTab({
   );
 
   const { totals } = tabulation;
+  const dailyLossSeries = useMemo(
+    () =>
+      buildDailyWaterLossSeries(
+        tabulation.entries.map((e) => ({ activity_date: e.activityDate, volumeM3: e.volumeM3 ?? 0 })),
+      ),
+    [tabulation.entries],
+  );
   const totalVol = totals.totalVolumeM3;
   const backwashPct = totalVol > 0 ? Math.round((totals.backwashVolumeM3 / totalVol) * 1000) / 10 : 0;
   const flushingPct = totalVol > 0 ? Math.round((totals.flushingVolumeM3 / totalVol) * 1000) / 10 : 0;
@@ -386,6 +394,7 @@ export default function ActivitiesWaterLossTab({
                 {Math.round(totals.totalVolumeM3 * 1000).toLocaleString()} L across {totals.totalRuns} run
                 {totals.totalRuns === 1 ? '' : 's'}
               </span>
+              <Sparkline points={dailyLossSeries} label="Daily water loss trend" unit="m³" tone="danger" />
             </div>
 
             <div className="card card-pad stack-xs">

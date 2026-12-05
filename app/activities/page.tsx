@@ -15,6 +15,13 @@ import { isMissingPaviaPlantTableError } from '@/lib/pavia-plant-ops';
 import { mergeJobOrders } from '@/lib/job-order-merge';
 import type { DailyActivityRow, JobOrderRow, ShiftHandoverRow } from '@/lib/activity-types';
 import type { ActivityProfileLookup } from '@/lib/activity-report-parameters';
+import {
+  buildDailyCountSeries,
+  buildDailyMeterSeries,
+  buildDailyWaterLossSeries,
+  type SparklinePoint,
+} from '@/lib/sparklines';
+import { buildWaterLossTabulation, type WaterLossRawRow } from '@/lib/water-loss-tabulation';
 import { resolveActivitiesTab } from '@/lib/navigation';
 import ActivitiesMonitor from '@/components/ActivitiesMonitor';
 
@@ -50,19 +57,26 @@ async function fetchAllOpenJobOrders(
   return { data: all, error: null };
 }
 
-export default async function ActivitiesPage({ searchParams }: { searchParams: Promise<{ d?: string; tab?: string }> }) {
+export default async function ActivitiesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ d?: string; tab?: string; op?: string }>;
+}) {
   const sp = await searchParams;
   const p = await getProfile();
   const initialTab = resolveActivitiesTab(sp.tab, p.canVerifyActivity);
+  const initialOpId = typeof sp.op === 'string' && sp.op.trim() ? sp.op.trim() : '';
   const today = manilaToday();
   const date = /^\d{4}-\d{2}-\d{2}$/.test(sp.d ?? '') ? sp.d! : today;
   const hoFrom = addDays(date, -14);
   const joFrom = addDays(date, -30);
+  const trendFrom = addDays(date, -13);
+  const plantTrendFrom = addDays(date, -14);
   // Open PM tasks older than this are not surfaced as "overdue" here; it keeps the feed query bounded as history grows.
   const overdueFrom = addDays(date, -180);
   const ownActFilter = !p.canVerifyActivity ? buildOwnActivityOrFilter(p.user?.id, p.operatorId) : null;
 
-  const [areasPrimary, opsRes, profilesRes, shiftsRes, asgRes, standbyRes, pmPrimary, actRes, openJoRes, recentClosedJoRes, hoRes, locationsRes, routeBasesRes, paviaTodayRes] = await Promise.all([
+  const [areasPrimary, opsRes, profilesRes, shiftsRes, asgRes, standbyRes, pmPrimary, actRes, openJoRes, recentClosedJoRes, hoRes, locationsRes, routeBasesRes, paviaTodayRes, recentActsTrendRes, paviaTrendRes] = await Promise.all([
     p.sb
       .from('area_codes')
       .select('id, code, name, category, background_color, text_color, sub_sites')
@@ -118,6 +132,25 @@ export default async function ActivitiesPage({ searchParams }: { searchParams: P
     fetchPmLocations(p.sb),
     p.sb.from('route_bases').select('id, name, lat, lng, is_default, operator_ids, sort_order').order('sort_order').order('name'),
     p.sb.from('pavia_plant_daily_readings').select('id').eq('reading_date', today).limit(1),
+    (() => {
+      let q = p.sb
+        .from('daily_activities')
+        .select('id, activity_date, activity_type, status, area_code_id, site_or_well, lead_operator_id, crew_operator_ids, verified_by, started_at, completed_at, details, is_sample')
+        .eq('is_sample', false)
+        .gte('activity_date', trendFrom)
+        .lte('activity_date', date)
+        .order('activity_date', { ascending: true })
+        .limit(600);
+      if (ownActFilter) q = q.or(ownActFilter);
+      return q;
+    })(),
+    p.sb
+      .from('pavia_plant_daily_readings')
+      .select('reading_date, distribution_m3')
+      .gte('reading_date', plantTrendFrom)
+      .lte('reading_date', date)
+      .order('reading_date', { ascending: true })
+      .limit(20),
   ]);
 
   const joError = openJoRes.error ?? recentClosedJoRes.error;
@@ -153,6 +186,27 @@ export default async function ActivitiesPage({ searchParams }: { searchParams: P
   const paviaTodayReadingLogged =
     !paviaTableReady || Boolean(paviaTodayRes.error) || (paviaTodayRes.data ?? []).length > 0;
 
+  const recentTrendRows = recentActsTrendRes.error ? [] : (recentActsTrendRes.data ?? []);
+  const activitiesDaily = buildDailyCountSeries(recentTrendRows.map((r) => String(r.activity_date)));
+  const wlTabulation = buildWaterLossTabulation(recentTrendRows as unknown as WaterLossRawRow[]);
+  const waterLossDaily = buildDailyWaterLossSeries(
+    wlTabulation.entries.map((e) => ({ activity_date: e.activityDate, volumeM3: e.volumeM3 ?? 0 })),
+  );
+  let plantDistDaily: SparklinePoint[] = [];
+  if (paviaTableReady && !paviaTrendRes.error && Array.isArray(paviaTrendRes.data)) {
+    const rawReadings = paviaTrendRes.data.filter(
+      (r) => typeof r.distribution_m3 === 'number' && Number.isFinite(r.distribution_m3),
+    );
+    const deltas: Array<{ date: string; value: number }> = [];
+    for (let i = 1; i < rawReadings.length; i += 1) {
+      const diff = Number(rawReadings[i].distribution_m3) - Number(rawReadings[i - 1].distribution_m3);
+      if (Number.isFinite(diff) && diff >= 0) {
+        deltas.push({ date: String(rawReadings[i].reading_date), value: diff });
+      }
+    }
+    plantDistDaily = buildDailyMeterSeries(deltas);
+  }
+
   const missing010 = actRes.error && /daily_activities/i.test(actRes.error.message);
   const missing011 =
     (joError && /job_orders/i.test(joError.message)) ||
@@ -187,6 +241,7 @@ export default async function ActivitiesPage({ searchParams }: { searchParams: P
       date={date}
       today={today}
       initialTab={initialTab}
+      initialOpId={initialOpId}
       orgId={p.orgId}
       orgName={p.orgName}
       userId={p.user?.id ?? ''}
@@ -211,6 +266,7 @@ export default async function ActivitiesPage({ searchParams }: { searchParams: P
       routeBasesTableReady={routeBasesTableReady}
       canManagePmLocations={p.canEdit}
       paviaTodayReadingLogged={paviaTodayReadingLogged}
+      trends={{ activitiesDaily, plantDistDaily, waterLossDaily }}
       schemaWarning={schemaWarning}
     />
   );

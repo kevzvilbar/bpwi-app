@@ -18,7 +18,8 @@ import type { LinkedJobOrder } from '@/components/ActivityLoggerModal';
 import ActivityFeedCard, { type PrintPreviewMode } from '@/components/ActivityFeedCard';
 import { ActivityDetailFooter, ActivityDetailPanel } from '@/components/activities/ActivityDetailPanel';
 import DutyMatrixSection from '@/components/activities/DutyMatrixSection';
-import { AlertBanner, Badge, EmptyState, PageHeader, SegmentedTabs, SlideOver } from '@/components/ui';
+import { AlertBanner, Badge, EmptyState, PageHeader, SegmentedTabs, SlideOver, Sparkline } from '@/components/ui';
+import type { SparklinePoint } from '@/lib/sparklines';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import SampleCleanupHealth from '@/components/SampleCleanupHealth';
 import { enqueueOfflineActivity } from '@/lib/offline-queue';
@@ -58,6 +59,7 @@ export default function ActivitiesMonitor(p: {
   date: string;
   today: string;
   initialTab?: ActivitiesTabId;
+  initialOpId?: string;
   orgId: string;
   orgName: string;
   userId: string;
@@ -82,6 +84,11 @@ export default function ActivitiesMonitor(p: {
   routeBasesTableReady?: boolean;
   canManagePmLocations?: boolean;
   paviaTodayReadingLogged?: boolean;
+  trends?: {
+    activitiesDaily?: SparklinePoint[];
+    plantDistDaily?: SparklinePoint[];
+    waterLossDaily?: SparklinePoint[];
+  };
   schemaWarning: string;
 }) {
   const router = useRouter();
@@ -129,7 +136,7 @@ export default function ActivitiesMonitor(p: {
 
   const [filterAreaId, setFilterAreaId] = useState('');
   const [filterType, setFilterType] = useState('');
-  const [filterOpId, setFilterOpId] = useState('');
+  const [filterOpId, setFilterOpId] = useState(p.initialOpId ?? '');
   const [filterStatus, setFilterStatus] = useState<'all' | 'submitted' | 'verified' | 'flagged'>('all');
   const [activityView, setActivityView] = useState<'list' | 'cards'>('list');
   const [selectedActivityId, setSelectedActivityId] = useState<string | null>(null);
@@ -624,6 +631,9 @@ export default function ActivitiesMonitor(p: {
           <span className="today-summary-sub">
             {verifiedCount} verified · {flaggedCount} flagged
           </span>
+          {p.trends?.activitiesDaily && (
+            <Sparkline points={p.trends.activitiesDaily} label="14-day activity log trend" tone="accent" width={96} height={22} />
+          )}
         </div>
         <div className="today-summary-cell">
           <span className="today-summary-label">Open Job Orders</span>
@@ -631,6 +641,9 @@ export default function ActivitiesMonitor(p: {
           <span className={`today-summary-sub ${openHighJos > 0 ? 'tone-danger' : 'tone-ok'}`}>
             {openHighJos > 0 ? `${openHighJos} high priority` : 'No high priority'}
           </span>
+          {p.trends?.waterLossDaily && (
+            <Sparkline points={p.trends.waterLossDaily} label="14-day water loss trend" unit="m³" tone="danger" width={96} height={22} />
+          )}
         </div>
         <div className="today-summary-cell">
           <span className="today-summary-label">Plant Meter</span>
@@ -638,6 +651,9 @@ export default function ActivitiesMonitor(p: {
           <span className={`today-summary-sub ${paviaTodayDone ? 'tone-ok' : 'tone-warn'}`}>
             {formatShortDayDate(p.date)}
           </span>
+          {p.trends?.plantDistDaily && (
+            <Sparkline points={p.trends.plantDistDaily} label="14-day Pavia distribution trend" unit="m³" tone="ok" width={96} height={22} />
+          )}
         </div>
       </section>
 

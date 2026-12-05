@@ -230,7 +230,10 @@ describe('ActivitiesMonitor Stage 1 & Stage 2 upgrades', () => {
 
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).getByText('Site / Well')).toBeInTheDocument();
-    expect(within(dialog).getByText('Well 1 Pump')).toBeInTheDocument();
+    expect(within(dialog).getByRole('link', { name: 'Well 1 Pump' })).toHaveAttribute(
+      'href',
+      '/sites/Well%201%20Pump',
+    );
     expect(within(dialog).getByText('Location Map')).toBeInTheDocument();
     expect(within(dialog).getByTitle(/GPS map preview/i)).toBeInTheDocument();
     expect(within(dialog).getByText('History Timeline')).toBeInTheDocument();

@@ -1,0 +1,152 @@
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import SiteDetailView from '@/components/SiteDetailView';
+import type { DailyActivityRow } from '@/lib/activity-types';
+import type { ConsumableItemRow, ConsumableMovementRow, SiteInventorySummary } from '@/lib/inventory';
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }),
+}));
+
+const CL_ITEM: ConsumableItemRow = {
+  id: 'item-cl',
+  organization_id: 'org-1',
+  code: 'CHLORINE_GRAN',
+  name: 'Chlorine Granules 70%',
+  category: 'chlorine',
+  unit: 'kg',
+  low_stock_threshold: 25,
+  is_active: true,
+  sort_order: 10,
+};
+
+const SITE_INV: SiteInventorySummary = {
+  siteKey: 'well 4 bar',
+  siteName: 'Well 4 BAR',
+  balances: [
+    {
+      item: CL_ITEM,
+      balance: 20,
+      status: 'low',
+      lastMovementDate: '2026-12-05',
+      movementCount: 3,
+    },
+  ],
+  hasMovements: true,
+  lowCount: 1,
+  outCount: 0,
+  discrepancyCount: 0,
+};
+
+const MOVEMENTS: ConsumableMovementRow[] = [
+  {
+    id: 'mv-1',
+    organization_id: 'org-1',
+    item_id: 'item-cl',
+    site_name: 'Well 4 BAR',
+    movement_type: 'activity_usage',
+    quantity_delta: -4,
+    movement_date: '2026-12-04',
+    activity_id: 'act-1',
+    reference_no: null,
+    notes: 'Refill usage',
+    created_by: 'u-1',
+    created_at: '2026-12-04T08:00:00Z',
+  },
+  {
+    id: 'mv-2',
+    organization_id: 'org-1',
+    item_id: 'item-cl',
+    site_name: 'Well 4 BAR',
+    movement_type: 'activity_usage',
+    quantity_delta: -6,
+    movement_date: '2026-12-05',
+    activity_id: 'act-2',
+    reference_no: null,
+    notes: 'Refill usage',
+    created_by: 'u-1',
+    created_at: '2026-12-05T08:00:00Z',
+  },
+];
+
+const ACTIVITIES: DailyActivityRow[] = [
+  {
+    id: 'act-1',
+    organization_id: 'org-1',
+    activity_date: '2026-12-04',
+    logged_by: 'u-1',
+    lead_operator_id: 'op-1',
+    crew_operator_ids: [],
+    shift_type_id: null,
+    area_code_id: 'a-1',
+    site_or_well: 'Well 4 BAR',
+    block_lot: null,
+    activity_type: 'pump_monitoring',
+    pm_task_id: null,
+    status: 'verified',
+    started_at: null,
+    completed_at: '2026-12-04T08:00:00+08:00',
+    gps_lat: 10.77,
+    gps_lng: 122.54,
+    notes: 'Pump running normally',
+    details: {},
+    photo_urls: ['https://example.com/well4.jpg'],
+    photo_storage_paths: [],
+    photos_expires_at: null,
+    photos_purged_at: null,
+    verified_by: 'u-mgr',
+    verified_at: '2026-12-04T09:00:00+08:00',
+    review_note: null,
+    created_at: '2026-12-04T08:00:00+08:00',
+    updated_at: '2026-12-04T08:00:00+08:00',
+  },
+];
+
+describe('SiteDetailView', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('combines activity logs, stock-vs-minimum table, real-history chlorine sparkline, PM tasks, and photos', async () => {
+    const user = userEvent.setup();
+    render(
+      <SiteDetailView
+        siteName="Well 4 BAR"
+        today="2026-12-05"
+        allSites={['Well 4 BAR', 'Pavia Plant']}
+        activities={ACTIVITIES}
+        operators={[{ id: 'op-1', full_name: 'Juan Dela Cruz' }]}
+        areas={[{ id: 'a-1', code: 'FD', name: 'Field' }]}
+        siteInventory={SITE_INV}
+        itemById={{ 'item-cl': CL_ITEM }}
+        movements={MOVEMENTS}
+        pmTasks={[
+          {
+            id: 'pm-1',
+            activity_type: 'FLUSH',
+            title: 'Monthly Blow-off Flush',
+            locations: ['Well 4 BAR'],
+            asset: 'Well 4 Pump',
+            assigned_operator_ids: ['op-1'],
+            scheduled_date: '2026-12-08',
+            status: 'planned',
+            completed_at: null,
+            remarks: null,
+          },
+        ]}
+      />,
+    );
+
+    const summary = screen.getByRole('region', { name: 'Site summary' });
+    expect(within(summary).getByRole('img', { name: /Well 4 BAR chlorine use trend/i })).toBeInTheDocument();
+
+    expect(screen.getByText('Chlorine Granules 70%')).toBeInTheDocument();
+    expect(screen.getByText('20 kg')).toBeInTheDocument();
+    expect(screen.getByText('Monthly Blow-off Flush')).toBeInTheDocument();
+    expect(screen.getByAltText(/Well 4 BAR/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('tab', { name: /Stock \(1\)/i }));
+    expect(screen.getByText('Recent Stock Movements')).toBeInTheDocument();
+  });
+});

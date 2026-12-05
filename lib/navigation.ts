@@ -6,6 +6,7 @@ export type NavIconName =
   | 'schedule'
   | 'tasks'
   | 'activity'
+  | 'sites'
   | 'pm'
   | 'standby'
   | 'reports'
@@ -115,6 +116,7 @@ export function getDrawerSections(ctx: NavRoleContext): DrawerSection[] {
         items: [
           { id: 'ref-schedule', href: '/?view=roster', matchPath: '/', label: 'Monthly Schedule', icon: 'schedule' },
           { id: 'ref-pm', href: '/pm', matchPath: '/pm', label: 'PM Plan Calendar', icon: 'pm' },
+          { id: 'ref-sites', href: '/sites', matchPath: '/sites', label: 'Sites & Wells', icon: 'sites' },
           { id: 'ref-standby', href: '/call-sheet', matchPath: '/call-sheet', label: 'Standby Call Sheet', icon: 'standby' },
           { id: 'ref-inventory', href: '/inventory', matchPath: '/inventory', label: 'Consumables Inventory', icon: 'inventory' },
         ],
@@ -149,6 +151,7 @@ export function getDrawerSections(ctx: NavRoleContext): DrawerSection[] {
       items: [
         { id: 'ops-schedule', href: '/', matchPath: '/', label: 'Monthly Schedule', icon: 'schedule' },
         { id: 'ops-monitor', href: '/activities', matchPath: '/activities', label: 'Operations Monitor', icon: 'activity' },
+        { id: 'ops-sites', href: '/sites', matchPath: '/sites', label: 'Sites & Wells', icon: 'sites' },
         { id: 'ops-pavia', href: '/pavia-plant', matchPath: '/pavia-plant', label: 'Pavia Plant Ops', icon: 'water' },
         { id: 'ops-pm', href: '/pm', matchPath: '/pm', label: 'PM Plan Calendar', icon: 'pm' },
         { id: 'ops-standby', href: '/call-sheet', matchPath: '/call-sheet', label: 'Standby Call Sheet', icon: 'standby' },

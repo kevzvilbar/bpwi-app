@@ -1,7 +1,8 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { formatShortDayDate } from '@/lib/date';
+import { buildDailyMeterSeries } from '@/lib/sparklines';
 import {
   formatPhp,
   type PaviaAssetHealth,
@@ -11,7 +12,7 @@ import {
   type PaviaStockRunwayItem,
 } from '@/lib/pavia-plant-ops';
 import PaviaAssetHealthBoard from '@/components/pavia-plant/PaviaAssetHealthBoard';
-import { AlertBanner, Badge, ChipButton, StatCard } from '@/components/ui';
+import { AlertBanner, Badge, ChipButton, Sparkline, StatCard } from '@/components/ui';
 
 interface PaviaPlantDashboardProps {
   summary: PaviaPlantSummary;
@@ -81,6 +82,30 @@ export default function PaviaPlantDashboard({
   onLogMissingDate,
 }: PaviaPlantDashboardProps) {
   const { totals, compliance, days } = summary;
+  const { distSeries, intakeSeries, powerSeries, chemSeries, chemLabel, chemUnit } = useMemo(() => {
+    const dist = buildDailyMeterSeries(days.map((d) => ({ date: d.date, value: d.distributionM3 })));
+    const intake = buildDailyMeterSeries(days.map((d) => ({ date: d.date, value: d.intakeRawM3 })));
+    const power = buildDailyMeterSeries(days.map((d) => ({ date: d.date, value: d.powerKwh })));
+    const chlorinePts = buildDailyMeterSeries(
+      days.map((d) => ({ date: d.date, value: d.chlorineGranKg > 0 ? d.chlorineGranKg : null })),
+    );
+    const pacPts = buildDailyMeterSeries(
+      days.map((d) => ({ date: d.date, value: d.pacKg > 0 ? d.pacKg : null })),
+    );
+    const bwPts = buildDailyMeterSeries(
+      days.map((d) => ({ date: d.date, value: d.backwashM3 > 0 ? d.backwashM3 : null })),
+    );
+    const useChlorine = chlorinePts.length >= 2;
+    const usePac = !useChlorine && pacPts.length >= 2;
+    return {
+      distSeries: dist,
+      intakeSeries: intake,
+      powerSeries: power,
+      chemSeries: useChlorine ? chlorinePts : usePac ? pacPts : bwPts,
+      chemLabel: useChlorine ? 'Daily Cl2 trend' : usePac ? 'Daily PAC trend' : 'Daily backwash trend',
+      chemUnit: useChlorine || usePac ? 'kg' : 'm3',
+    };
+  }, [days]);
   const chartDays = days.filter(
     (d) =>
       d.hasBaseline ||
@@ -210,6 +235,7 @@ export default function PaviaPlantDashboard({
               <strong>{fmtNum(totals.totalDeliveredM3, 1)} m³</strong>
             </>
           }
+          sparkline={<Sparkline points={distSeries} label="Distribution meter trend" unit="m³" tone="accent" />}
         />
         <StatCard
           label="Intake Raw & Recovery"
@@ -220,6 +246,7 @@ export default function PaviaPlantDashboard({
               : 'Need consecutive readings for delta'
           }
           subtitleTone={totals.recoveryPct !== null && totals.recoveryPct < 75 ? 'warn' : 'ok'}
+          sparkline={<Sparkline points={intakeSeries} label="Intake raw water trend" unit="m³" tone="ok" />}
         />
         <StatCard
           label="Grid Power & Outage Genset"
@@ -234,6 +261,7 @@ export default function PaviaPlantDashboard({
                 : ''}
             </>
           }
+          sparkline={<Sparkline points={powerSeries} label="Grid power meter trend" unit="kWh" tone="accent" />}
         />
         <StatCard
           label="Water Quality (Avg / Max)"
@@ -261,6 +289,7 @@ export default function PaviaPlantDashboard({
               {fmtNum(totals.backwashM3, 1)} m³ ({totals.backwashRuns}×)
             </>
           }
+          sparkline={<Sparkline points={chemSeries} label={chemLabel} unit={chemUnit} tone="warn" />}
         />
         <StatCard
           label="5 µm Bag Filters (BF1–12)"
