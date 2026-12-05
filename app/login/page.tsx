@@ -160,7 +160,7 @@ function LoginForm() {
             <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--accent)', textTransform: 'uppercase', letterSpacing: '0.07em' }}>
               BP Waterworks, Inc.
             </div>
-            <h1 style={{ fontSize: 19.5, fontWeight: 800, letterSpacing: '-0.025em', margin: '2px 0 0', color: 'var(--text)' }}>Plant Operations Schedule</h1>
+            <h1 style={{ fontSize: 20, fontWeight: 700, letterSpacing: '-0.025em', margin: '2px 0 0', color: 'var(--text)' }}>Plant Operations Schedule</h1>
           </div>
         </div>
         <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: '0 0 14px' }}>
@@ -323,7 +323,7 @@ function LoginForm() {
             className="btn btn-primary"
             type="submit"
             disabled={loading || !isConfigured}
-            style={{ padding: '9px 14px', marginTop: 4 }}
+            style={{ minHeight: 40, padding: '9px 14px', marginTop: 4 }}
           >
             {loading
               ? mode === 'signin'
@@ -347,9 +347,19 @@ function LoginForm() {
             </p>
           )}
         </form>
-        <p style={{ marginTop: 14, fontSize: 12, color: 'var(--text-muted)', lineHeight: 1.45, marginBottom: 0 }}>
-          Internal BP Waterworks, Inc. operations platform. Account details, shift/activity logs, and the GPS location of field activity logs are processed for utility dispatch and audit under the Data Privacy Act (RA 10173). Field photos expire after 30 days (180 days for meter tests and leak repairs, up to 365 days when held).
-        </p>
+        <div style={{ marginTop: 14, fontSize: 12, color: 'var(--text-muted)', lineHeight: 1.45 }}>
+          <p style={{ margin: 0 }}>
+            Internal BP Waterworks, Inc. operations platform. Access and logs are governed by company data privacy policy.
+          </p>
+          <details style={{ marginTop: 6 }}>
+            <summary style={{ cursor: 'pointer', fontWeight: 600, color: 'var(--text-secondary)' }}>
+              Data privacy &amp; photo retention notice
+            </summary>
+            <p style={{ margin: '6px 0 0' }}>
+              Account details, shift/activity logs, and the GPS location of field activity logs are processed for utility dispatch and audit under the Data Privacy Act (RA 10173). Field photos expire after 30 days (180 days for meter tests and leak repairs, up to 365 days when held).
+            </p>
+          </details>
+        </div>
       </div>
     </div>
   );

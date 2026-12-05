@@ -6,18 +6,18 @@ import { useRouter } from 'next/navigation';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { subscribeVisibilityAwareChannel } from '@/lib/supabase/realtime';
 import { DAILY_ACTIVITY_LIST_COLUMNS } from '@/lib/query-columns';
-import { addIsoDays as addDays, formatShortDayDate } from '@/lib/date';
+import { addIsoDays as addDays, fmtTimeManila, formatShortDayDate } from '@/lib/date';
 import { isValidCoordinate } from '@/lib/route-footprints';
 import { resolvePmCreditedOperators } from '@/lib/pm-credit';
 import type { PmLocationRow } from '@/lib/pm-locations';
 import type { RouteBaseRow } from '@/lib/route-bases';
-import { ACTIVITY_TYPES, canDeleteActivity, canEditActivity, type DailyActivityRow, type JobOrderRow, type ShiftHandoverRow } from '@/lib/activity-types';
+import { ACTIVITY_BY_ID, ACTIVITY_TYPES, canDeleteActivity, canEditActivity, type DailyActivityRow, type JobOrderRow, type ShiftHandoverRow } from '@/lib/activity-types';
 import { NAV_TAB_SYNC_EVENT, type ActivitiesTabId } from '@/lib/navigation';
 import { resolveActivityReviewer, type ActivityProfileLookup } from '@/lib/activity-report-parameters';
 import type { LinkedJobOrder } from '@/components/ActivityLoggerModal';
 import ActivityFeedCard, { type PrintPreviewMode } from '@/components/ActivityFeedCard';
 import DutyMatrixSection from '@/components/activities/DutyMatrixSection';
-import { AlertBanner, EmptyState, PageHeader, SegmentedTabs, StatCard } from '@/components/ui';
+import { AlertBanner, Badge, EmptyState, PageHeader, SegmentedTabs, SlideOver, StatCard } from '@/components/ui';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import SampleCleanupHealth from '@/components/SampleCleanupHealth';
 import { enqueueOfflineActivity } from '@/lib/offline-queue';
@@ -130,6 +130,8 @@ export default function ActivitiesMonitor(p: {
   const [filterType, setFilterType] = useState('');
   const [filterOpId, setFilterOpId] = useState('');
   const [filterStatus, setFilterStatus] = useState<'all' | 'submitted' | 'verified' | 'flagged'>('all');
+  const [activityView, setActivityView] = useState<'list' | 'cards'>('list');
+  const [selectedActivityId, setSelectedActivityId] = useState<string | null>(null);
   const [matrixExpanded, setMatrixExpanded] = useState(false);
 
   const [loggerOpen, setLoggerOpen] = useState(false);
@@ -244,6 +246,11 @@ export default function ActivitiesMonitor(p: {
     });
   }, [dateActivities, filterAreaId, filterType, filterStatus, filterOpId]);
 
+  const selectedActivity = useMemo(
+    () => (selectedActivityId ? dateActivities.find((a) => a.id === selectedActivityId) ?? null : null),
+    [dateActivities, selectedActivityId],
+  );
+
   const filteredJobOrders = useMemo(() => {
     const scoped = p.canVerifyActivity
       ? jobOrders
@@ -337,6 +344,29 @@ export default function ActivitiesMonitor(p: {
     setLoggerLeadOpId(leadOpId);
     setLoggerOpen(true);
   };
+  const renderFeedCard = (act: DailyActivityRow) => (
+    <ActivityFeedCard
+      key={act.id}
+      act={act}
+      area={act.area_code_id ? areaBy.get(act.area_code_id) : undefined}
+      leadName={act.lead_operator_id ? opBy.get(act.lead_operator_id)?.full_name : undefined}
+      crewNames={(act.crew_operator_ids ?? []).map((id) => opBy.get(id)?.full_name).filter(Boolean) as string[]}
+      reviewer={resolveActivityReviewer(act, profileById)}
+      canVerifyActivity={p.canVerifyActivity}
+      canEdit={canEditActivity(act, p.userId, p.isAdmin)}
+      canDelete={canDeleteActivity(act, p.userId, p.isAdmin)}
+      isFlagging={flaggingId === act.id}
+      flagReason={flagReason}
+      onFlagReasonChange={setFlagReason}
+      onToggleFlag={() => { setFlaggingId(flaggingId === act.id ? null : act.id); setFlagReason(''); }}
+      onVerify={() => void updateActivityVerification(act, 'verified')}
+      onConfirmFlag={() => void updateActivityVerification(act, 'flagged', flagReason)}
+      onTogglePhotoHold={() => void togglePhotoHold(act)}
+      onPrint={(mode) => setPrintState({ mode, activity: act })}
+      onEdit={() => { setLinkedJoForLog(null); setEditingActivity(act); setLoggerOpen(true); }}
+      onDelete={() => setPendingDeleteAct(act)}
+    />
+  );
 
   return (
     <div className="stack-md" style={{ maxWidth: 1440, margin: '0 auto', padding: '12px 16px 40px' }}>
@@ -488,6 +518,24 @@ export default function ActivitiesMonitor(p: {
                 Reset
               </button>
             )}
+            <div className="row-xs" role="group" aria-label="Activity feed layout" style={{ marginLeft: 'auto' }}>
+              <button
+                type="button"
+                className={`btn btn-xs${activityView === 'list' ? ' btn-primary' : ''}`}
+                aria-pressed={activityView === 'list'}
+                onClick={() => setActivityView('list')}
+              >
+                List
+              </button>
+              <button
+                type="button"
+                className={`btn btn-xs${activityView === 'cards' ? ' btn-primary' : ''}`}
+                aria-pressed={activityView === 'cards'}
+                onClick={() => setActivityView('cards')}
+              >
+                Cards
+              </button>
+            </div>
           </div>
 
           {filteredActivities.length === 0 ? (
@@ -511,29 +559,67 @@ export default function ActivitiesMonitor(p: {
                 ) : undefined
               }
             />
+          ) : activityView === 'list' ? (
+            <div className="card activity-list">
+              {filteredActivities.map((act) => {
+                const def = ACTIVITY_BY_ID[act.activity_type];
+                const area = act.area_code_id ? areaBy.get(act.area_code_id) : undefined;
+                const leadName = act.lead_operator_id ? opBy.get(act.lead_operator_id)?.full_name : undefined;
+                const crewCount = (act.crew_operator_ids ?? []).filter((id) => opBy.has(id)).length;
+                const statusTone = act.status === 'verified' ? 'ok' : act.status === 'flagged' ? 'danger' : 'info';
+                const isResubmitted = act.status === 'submitted' && Boolean(act.review_note);
+                const isSelected = selectedActivityId === act.id;
+                const siteLabel = `${area ? area.code : 'Unassigned'}${act.site_or_well ? ` — ${act.site_or_well}` : ''}`;
+                return (
+                  <div
+                    key={act.id}
+                    className={`activity-list-row${isSelected ? ' is-selected' : ''}`}
+                    onClick={() => setSelectedActivityId(act.id)}
+                  >
+                    <span className="activity-list-time">{fmtTimeManila(act.completed_at ?? act.created_at)}</span>
+                    <span className="activity-list-type">
+                      <span
+                        className="activity-list-dot"
+                        aria-hidden="true"
+                        style={{ background: def?.color ?? 'var(--primary)' }}
+                      />
+                      <span className="truncate">{def?.label ?? act.activity_type}</span>
+                    </span>
+                    <span className="activity-list-site" title={siteLabel}>{siteLabel}</span>
+                    <span className="activity-list-lead">
+                      {leadName ?? 'Unspecified'}{crewCount > 0 ? ` +${crewCount}` : ''}
+                    </span>
+                    <span className="row-xs">
+                      {isResubmitted && <Badge size="sm" tone="warn">Revised</Badge>}
+                      <Badge size="sm" tone={statusTone}>
+                        {act.status.charAt(0).toUpperCase() + act.status.slice(1)}
+                      </Badge>
+                    </span>
+                    <span className="activity-list-actions" onClick={(e) => e.stopPropagation()}>
+                      {p.canVerifyActivity && !act.is_sample && act.status !== 'verified' && (
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-xs"
+                          onClick={() => void updateActivityVerification(act, 'verified')}
+                        >
+                          ✓ Verify
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="btn btn-xs"
+                        onClick={() => setSelectedActivityId(act.id)}
+                      >
+                        Details
+                      </button>
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
           ) : (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 340px), 1fr))', gap: 12 }}>
-              {filteredActivities.map((act) => (
-                <ActivityFeedCard
-                  key={act.id} act={act}
-                  area={act.area_code_id ? areaBy.get(act.area_code_id) : undefined}
-                  leadName={act.lead_operator_id ? opBy.get(act.lead_operator_id)?.full_name : undefined}
-                  crewNames={(act.crew_operator_ids ?? []).map((id) => opBy.get(id)?.full_name).filter(Boolean) as string[]}
-                  reviewer={resolveActivityReviewer(act, profileById)}
-                  canVerifyActivity={p.canVerifyActivity}
-                  canEdit={canEditActivity(act, p.userId, p.isAdmin)}
-                  canDelete={canDeleteActivity(act, p.userId, p.isAdmin)}
-                  isFlagging={flaggingId === act.id} flagReason={flagReason}
-                  onFlagReasonChange={setFlagReason}
-                  onToggleFlag={() => { setFlaggingId(flaggingId === act.id ? null : act.id); setFlagReason(''); }}
-                  onVerify={() => void updateActivityVerification(act, 'verified')}
-                  onConfirmFlag={() => void updateActivityVerification(act, 'flagged', flagReason)}
-                  onTogglePhotoHold={() => void togglePhotoHold(act)}
-                  onPrint={(mode) => setPrintState({ mode, activity: act })}
-                  onEdit={() => { setLinkedJoForLog(null); setEditingActivity(act); setLoggerOpen(true); }}
-                  onDelete={() => setPendingDeleteAct(act)}
-                />
-              ))}
+              {filteredActivities.map((act) => renderFeedCard(act))}
             </div>
           )}
         </div>
@@ -647,6 +733,21 @@ export default function ActivitiesMonitor(p: {
       {printState && (
         <PrintableActivityReport mode={printState.mode} orgName={p.orgName} activity={printState.activity} jobOrder={printState.jobOrder} operators={p.operators} profiles={p.profiles} areas={p.areas} shifts={p.shifts} onClose={() => setPrintState(null)} />
       )}
+
+      <SlideOver
+        open={Boolean(selectedActivity) && !loggerOpen && !pendingDeleteAct && !printState}
+        onClose={() => setSelectedActivityId(null)}
+        title={selectedActivity ? (ACTIVITY_BY_ID[selectedActivity.activity_type]?.label ?? selectedActivity.activity_type) : ''}
+        titleId="activity-detail-slideover-title"
+        subtitle={
+          selectedActivity
+            ? `${formatShortDayDate(selectedActivity.activity_date)} · ${fmtTimeManila(selectedActivity.completed_at ?? selectedActivity.created_at)}`
+            : undefined
+        }
+        size="md"
+      >
+        {selectedActivity && renderFeedCard(selectedActivity)}
+      </SlideOver>
 
       <ConfirmDialog
         open={pendingDeleteAct !== null} title="Delete activity log?"
