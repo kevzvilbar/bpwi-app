@@ -28,6 +28,7 @@ export interface AccomplishmentInboxPanelProps {
   onSelectReport: (report: AccomplishmentReportRow) => void;
   onReviewReport: (report: AccomplishmentReportRow, decision: 'checked' | 'returned') => void;
   onSwitchTab: (tab: ReportsTabId) => void;
+  onOpenBulkPrint?: () => void;
 }
 
 /** Head & Admin inbox view for reviewing, approving, or returning submitted BPEMS-F-002 reports. */
@@ -48,6 +49,7 @@ export default function AccomplishmentInboxPanel({
   onSelectReport,
   onReviewReport,
   onSwitchTab,
+  onOpenBulkPrint,
 }: AccomplishmentInboxPanelProps) {
   return (
     <div style={{ display: 'grid', gap: 12 }}>
@@ -80,6 +82,16 @@ export default function AccomplishmentInboxPanel({
               ]}
             />
           </div>
+          {onOpenBulkPrint && (
+            <button
+              type="button"
+              className="btn btn-sm"
+              style={{ marginLeft: 'auto' }}
+              onClick={onOpenBulkPrint}
+            >
+              Bulk Print Checked
+            </button>
+          )}
         </div>
 
         {!inboxReports.length ? (

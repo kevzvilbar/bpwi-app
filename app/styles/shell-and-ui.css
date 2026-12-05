@@ -52,7 +52,22 @@
   .bpwi-printable-sheet table { page-break-inside: auto; }
   .bpwi-printable-sheet thead { display: table-header-group; }
   .bpwi-printable-sheet tr { break-inside: avoid; page-break-inside: avoid; }
+  .bpems-bulk-pages { display: block !important; }
+  .bpems-bulk-page {
+    display: block !important;
+    margin: 0 !important;
+    break-after: page;
+    page-break-after: always;
+  }
+  .bpems-bulk-page:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
 }
+
+.bpems-bulk-pages { display: block; }
+.bpems-bulk-page { margin-bottom: 18px; }
+.bpems-bulk-page:last-child { margin-bottom: 0; }
 
 /* Unified Desktop Sidebar, Slim Topbar & Core UI Primitives */
 .btn-danger {

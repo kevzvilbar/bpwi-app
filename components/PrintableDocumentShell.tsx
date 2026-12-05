@@ -15,6 +15,8 @@ export interface PrintableDocumentShellProps {
   scrollHint?: string;
   sheetStyle?: CSSProperties;
   headerExtra?: ReactNode;
+  printLabel?: string;
+  printDisabled?: boolean;
   onClose: () => void;
   children: ReactNode;
 }
@@ -33,6 +35,8 @@ export default function PrintableDocumentShell({
   scrollHint = 'Swipe sideways to see the whole form. Print / Save PDF gives the full page.',
   sheetStyle,
   headerExtra,
+  printLabel = 'Print / Save PDF',
+  printDisabled = false,
   onClose,
   children,
 }: PrintableDocumentShellProps) {
@@ -68,9 +72,10 @@ export default function PrintableDocumentShell({
             <button
               type="button"
               className="btn btn-primary btn-sm"
+              disabled={printDisabled}
               onClick={() => printDocument({ title: documentTitle, preset: pagePreset, sheetMode: true })}
             >
-              Print / Save PDF
+              {printLabel}
             </button>
             <button type="button" className="btn btn-sm" onClick={onClose}>
               Close

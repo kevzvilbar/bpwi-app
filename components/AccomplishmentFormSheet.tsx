@@ -24,6 +24,7 @@ interface Props {
   checkedAt?: string | null;
   isSample?: boolean;
   minRows?: number;
+  hideScrollHint?: boolean;
 }
 
 function formatLongDate(isoDate: string): string {
@@ -50,13 +51,16 @@ export default function AccomplishmentFormSheet({
   checkedAt,
   isSample,
   minRows = 14,
+  hideScrollHint = false,
 }: Props) {
   const paddedCount = Math.max(0, minRows - entries.length);
   const emptyRows = Array.from({ length: paddedCount });
 
   return (
     <>
-      <p className="report-scroll-hint no-print">Swipe horizontally to inspect the full BPEMS-F-002 form.</p>
+      {!hideScrollHint && (
+        <p className="report-scroll-hint no-print">Swipe horizontally to inspect the full BPEMS-F-002 form.</p>
+      )}
       <div
         className="bpems-sheet-wrap"
         style={{ overflowX: 'auto', minWidth: 0, maxWidth: '100%', WebkitOverflowScrolling: 'touch' }}

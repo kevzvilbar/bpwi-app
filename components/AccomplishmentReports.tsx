@@ -21,6 +21,7 @@ import AccomplishmentFormSheet from '@/components/AccomplishmentFormSheet';
 import AccomplishmentEntryEditor from '@/components/AccomplishmentEntryEditor';
 import EmployeeAccomplishmentGenerator from '@/components/EmployeeAccomplishmentGenerator';
 import AccomplishmentInboxPanel from '@/components/reports/AccomplishmentInboxPanel';
+import BulkAccomplishmentPrintModal from '@/components/reports/BulkAccomplishmentPrintModal';
 import { SampleBadge } from '@/components/SampleBadge';
 import { NAV_TAB_SYNC_EVENT, resolveReportsTab, type ReportsTabId } from '@/lib/navigation';
 import { AlertBanner, SegmentedTabs } from '@/components/ui';
@@ -177,6 +178,7 @@ export default function AccomplishmentReports(p: Props) {
   const [selectedInboxId, setSelectedInboxId] = useState<string | null>(null);
   const [headRemarksInput, setHeadRemarksInput] = useState<string>('');
   const [showPreview, setShowPreview] = useState<boolean>(true);
+  const [bulkPrintOpen, setBulkPrintOpen] = useState<boolean>(false);
   useEffect(() => {
     if (window.innerWidth <= 640) setShowPreview(false);
   }, []);
@@ -590,26 +592,35 @@ export default function AccomplishmentReports(p: Props) {
             </a>
           )}
           {tab !== 'generate' && (
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() =>
-                printDocument({
-                  title: buildPrintDocumentTitle([
-                    'BPEMS-F-002',
-                    tab === 'inbox' && selectedInboxReport
-                      ? selectedInboxReport.prepared_by_name
-                      : preparedName || p.userName,
-                    tab === 'inbox' && selectedInboxReport
-                      ? selectedInboxReport.report_date
-                      : reportDate,
-                  ]),
-                  preset: 'a4-landscape',
-                })
-              }
-            >
-              Print / Save PDF
-            </button>
+            <>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => setBulkPrintOpen(true)}
+              >
+                Bulk Print Checked
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() =>
+                  printDocument({
+                    title: buildPrintDocumentTitle([
+                      'BPEMS-F-002',
+                      tab === 'inbox' && selectedInboxReport
+                        ? selectedInboxReport.prepared_by_name
+                        : preparedName || p.userName,
+                      tab === 'inbox' && selectedInboxReport
+                        ? selectedInboxReport.report_date
+                        : reportDate,
+                    ]),
+                    preset: 'a4-landscape',
+                  })
+                }
+              >
+                Print / Save PDF
+              </button>
+            </>
           )}
         </div>
       </div>
@@ -648,6 +659,7 @@ export default function AccomplishmentReports(p: Props) {
           }}
           onReviewReport={(r, decision) => void reviewReport(r, decision)}
           onSwitchTab={setTab}
+          onOpenBulkPrint={() => setBulkPrintOpen(true)}
         />
       )}
 
@@ -832,6 +844,20 @@ export default function AccomplishmentReports(p: Props) {
             />
           )}
         </div>
+      )}
+
+      {bulkPrintOpen && (
+        <BulkAccomplishmentPrintModal
+          open={bulkPrintOpen}
+          onClose={() => setBulkPrintOpen(false)}
+          orgId={p.orgId}
+          userId={p.userId}
+          today={p.today}
+          canVerify={p.canVerify}
+          initialScope={inboxScope}
+          operators={p.operators}
+          headById={headById}
+        />
       )}
     </div>
   );
