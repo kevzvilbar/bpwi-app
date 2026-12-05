@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { subscribeVisibilityAwareChannel } from '@/lib/supabase/realtime';
 import { DAILY_ACTIVITY_LIST_COLUMNS } from '@/lib/query-columns';
-import { addIsoDays as addDays } from '@/lib/date';
+import { addIsoDays as addDays, formatShortDayDate } from '@/lib/date';
 import { isValidCoordinate } from '@/lib/route-footprints';
 import { resolvePmCreditedOperators } from '@/lib/pm-credit';
 import type { PmLocationRow } from '@/lib/pm-locations';
@@ -17,7 +17,7 @@ import { resolveActivityReviewer, type ActivityProfileLookup } from '@/lib/activ
 import type { LinkedJobOrder } from '@/components/ActivityLoggerModal';
 import ActivityFeedCard, { type PrintPreviewMode } from '@/components/ActivityFeedCard';
 import DutyMatrixSection from '@/components/activities/DutyMatrixSection';
-import { AlertBanner, EmptyState, PageHeader, SegmentedTabs } from '@/components/ui';
+import { AlertBanner, EmptyState, PageHeader, SegmentedTabs, StatCard } from '@/components/ui';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import SampleCleanupHealth from '@/components/SampleCleanupHealth';
 import { enqueueOfflineActivity } from '@/lib/offline-queue';
@@ -317,6 +317,10 @@ export default function ActivitiesMonitor(p: {
     }
   }
 
+  const onDutyCount = dutyMatrix.filter((r) => r.isOnDuty).length;
+  const verifiedCount = dateActivities.filter((a) => a.status === 'verified').length;
+  const flaggedCount = dateActivities.filter((a) => a.status === 'flagged').length;
+  const openJoCount = filteredJobOrders.filter((j) => !j.is_sample && (j.status === 'pending' || j.status === 'in_progress')).length;
   const openHighJos = jobOrders.filter((j) => !j.is_sample && (j.status === 'pending' || j.status === 'in_progress') && j.priority === 'high').length;
   const overduePms = p.pmTasks.filter((t) => t.status !== 'done' && t.scheduled_date < p.date).length;
   const MATRIX_PREVIEW_COUNT = 4;
@@ -336,7 +340,7 @@ export default function ActivitiesMonitor(p: {
 
   return (
     <div className="stack-md" style={{ maxWidth: 1440, margin: '0 auto', padding: '12px 16px 40px' }}>
-      <div className="card card-pad-sm stack-xs mobile-toolbar-compact">
+      <div className="stack-xs mobile-toolbar-compact">
         <PageHeader
           className="mb-0"
           title={p.canVerifyActivity ? 'Operations Monitor & Analytics' : 'My Field Activities'}
@@ -371,7 +375,7 @@ export default function ActivitiesMonitor(p: {
         <AlertBanner tone="warn" onDismiss={() => setPaviaReminderDismissed(true)}>
           <div className="row-between-wrap" style={{ gap: 8 }}>
             <span>
-              <strong>Pavia Plant Meter Reading Due ({p.today}):</strong> Not logged today yet.
+              <strong>Pavia Plant Meter Reading Due ({formatShortDayDate(p.today)}):</strong> Not logged today yet.
             </span>
             <button type="button" className="btn btn-primary btn-sm" onClick={() => handleTabChange('pavia-plant')}>
               Open Pavia Plant
@@ -381,6 +385,34 @@ export default function ActivitiesMonitor(p: {
       )}
       {bannerMsg && <AlertBanner tone={bannerMsg.startsWith('✓') ? 'ok' : 'danger'} onDismiss={() => setBannerMsg('')}>{bannerMsg}</AlertBanner>}
 
+      <div className="grid-auto-sm">
+        {p.canVerifyActivity && (
+          <StatCard
+            label="Crew on Duty"
+            value={onDutyCount}
+            subtitle={idleOnDutyCount > 0 ? `${idleOnDutyCount} without logs yet` : 'All on-duty crew active'}
+            subtitleTone={idleOnDutyCount > 0 ? 'warn' : 'ok'}
+          />
+        )}
+        <StatCard
+          label="Logged Activities"
+          value={dateActivities.length}
+          subtitle={`${verifiedCount} verified · ${flaggedCount} flagged`}
+        />
+        <StatCard
+          label="Open Job Orders"
+          value={openJoCount}
+          subtitle={openHighJos > 0 ? `${openHighJos} high priority` : 'No high priority'}
+          subtitleTone={openHighJos > 0 ? 'danger' : 'ok'}
+        />
+        <StatCard
+          label="Plant Meter"
+          value={paviaTodayDone ? 'Logged' : 'Due'}
+          subtitle={formatShortDayDate(p.date)}
+          subtitleTone={paviaTodayDone ? 'ok' : 'warn'}
+        />
+      </div>
+
       <div className="mobile-scroll-tabs">
         <SegmentedTabs
           ariaLabel="Activity monitoring sections"
@@ -389,7 +421,7 @@ export default function ActivitiesMonitor(p: {
           items={[
             { id: 'monitor', label: `${p.canVerifyActivity ? 'Duty Feed' : 'My Logs'} (${dateActivities.length})` },
             { id: 'routes', label: `Routes (${dateActivities.filter((a) => isValidCoordinate(a.gps_lat, a.gps_lng)).length})` },
-            { id: 'job-orders', label: `Job Orders (${filteredJobOrders.filter((j) => !j.is_sample && (j.status === 'pending' || j.status === 'in_progress')).length} open)` },
+            { id: 'job-orders', label: `Job Orders (${openJoCount} open)` },
             { id: 'handovers', label: `Handovers (${handovers.filter((h) => !h.is_sample && h.handover_date === p.date).length})` },
             { id: 'pavia-plant', label: 'Pavia Plant' },
             ...(p.canVerifyActivity
@@ -461,7 +493,7 @@ export default function ActivitiesMonitor(p: {
           {filteredActivities.length === 0 ? (
             <EmptyState
               minHeight={140}
-              title={`No field activities for ${p.date}`}
+              title={`No field activities for ${formatShortDayDate(p.date)}`}
               description={
                 hasActiveFilters
                   ? 'No logged activities match the active station, type, operator, or status filters.'

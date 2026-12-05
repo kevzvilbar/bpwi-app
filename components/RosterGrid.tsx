@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useRef, useState, type MutableRefObject } from 'react';
+import { useMemo, useRef, useState, type CSSProperties, type MutableRefObject } from 'react';
 import {
   cellKey,
   DEFAULT_STATION_CODE,
@@ -148,9 +148,9 @@ export default function RosterGrid(p: RosterGridProps) {
           overflow: 'auto',
           maxHeight: '78vh',
           background: 'var(--surface)',
-          borderRadius: 10,
-          border: '1px solid var(--border)',
-          boxShadow: '0 1px 4px rgba(15, 23, 42, 0.05)',
+          borderRadius: 12,
+          border: '1px solid var(--border-light)',
+          boxShadow: 'var(--shadow-sm)',
           touchAction: 'pan-x pan-y pinch-zoom',
         }}
       >
@@ -204,7 +204,7 @@ export default function RosterGrid(p: RosterGridProps) {
                     title={hol ? `${hol.name} (${hol.holiday_type.replace(/_/g, ' ')})` : undefined}
                     style={{
                       background: isToday
-                        ? '#0369a1'
+                        ? 'var(--accent)'
                         : hol
                           ? hol.holiday_type === 'regular'
                             ? '#9f1239'
@@ -322,17 +322,15 @@ export default function RosterGrid(p: RosterGridProps) {
                       const isOffArea = isLeave || isRest || isHoliday;
                       const effShift = isOffArea ? (offShift ?? s) : s;
 
-                      const bg = isOffArea
-                        ? (offShift?.background_color ?? (s?.is_off ? s.background_color : 'var(--surface-muted)'))
-                        : (s?.background_color ?? (sb ? 'var(--violet-bg)' : d.isWeekend ? 'var(--surface-muted)' : 'var(--surface)'));
-                      const fg = isOffArea
-                        ? (a?.text_color ?? offShift?.text_color ?? 'var(--text)')
-                        : (a && (s?.is_off || !s) ? a.text_color : s?.text_color ?? (sb ? 'var(--violet-fg)' : 'var(--text-muted)'));
+                      const isWorkingCell = !isOffArea && Boolean(effShift && !effShift.is_off);
+                      const isOffCell = isOffArea || Boolean(effShift?.is_off);
+                      const shiftAccent = s?.background_color || 'var(--accent)';
                       const cellText =
                         !isOffArea && effShift && !effShift.is_off
                           ? `${effShift.code}·${a?.code ?? DEFAULT_STATION_CODE}`
                           : a?.code ?? effShift?.code ?? '';
                       const classes = [
+                        isWorkingCell ? 'roster-cell-work' : isOffCell ? 'roster-cell-off' : '',
                         isOffArea ? 'cell-leave' : '',
                         sb ? 'cell-oncall-active' : '',
                         pending ? 'cell-pending' : '',
@@ -351,10 +349,36 @@ export default function RosterGrid(p: RosterGridProps) {
                               ? '1.5px solid var(--accent)'
                               : undefined;
                       const copyShadow = isPastePreview
-                        ? 'inset 0 0 0 999px rgba(22, 163, 74, 0.22)'
+                        ? `${isWorkingCell ? 'inset 3px 0 0 0 var(--shift-accent), ' : ''}inset 0 0 0 999px rgba(22, 163, 74, 0.22)`
                         : isInCopySelect
-                          ? 'inset 0 0 0 999px rgba(14, 165, 233, 0.22)'
+                          ? `${isWorkingCell ? 'inset 3px 0 0 0 var(--shift-accent), ' : ''}inset 0 0 0 999px rgba(14, 165, 233, 0.22)`
                           : undefined;
+                      const cellStyle: CSSProperties & { '--shift-accent'?: string } = {
+                        position: 'relative',
+                        textAlign: 'center',
+                        cursor: p.canOperate
+                          ? p.mode === 'copy'
+                            ? p.copyStep === 'paste' && p.copiedBlock
+                              ? 'copy'
+                              : 'crosshair'
+                            : 'pointer'
+                          : 'default',
+                        height: 32,
+                        padding: '0 4px',
+                        whiteSpace: 'nowrap',
+                        ...(isWorkingCell
+                          ? { '--shift-accent': shiftAccent }
+                          : !isOffCell
+                            ? {
+                                background: d.isWeekend ? 'var(--surface-muted)' : 'var(--surface)',
+                                color: 'var(--text-muted)',
+                                fontWeight: 600,
+                              }
+                            : {}),
+                        ...(copyShadow ? { boxShadow: copyShadow } : {}),
+                        outline: copyOutline,
+                        outlineOffset: copyOutline ? -2 : undefined,
+                      };
 
                       return (
                         <td
@@ -426,35 +450,11 @@ export default function RosterGrid(p: RosterGridProps) {
                           ]
                             .filter(Boolean)
                             .join('\n')}
-                          style={{
-                            position: 'relative',
-                            textAlign: 'center',
-                            cursor: p.canOperate
-                              ? p.mode === 'copy'
-                                ? p.copyStep === 'paste' && p.copiedBlock
-                                  ? 'copy'
-                                  : 'crosshair'
-                                : 'pointer'
-                              : 'default',
-                            height: 32,
-                            padding: '0 4px',
-                            whiteSpace: 'nowrap',
-                            background: bg,
-                            color: fg,
-                            fontWeight: 800,
-                            boxShadow: copyShadow,
-                            outline: copyOutline,
-                            outlineOffset: copyOutline ? -2 : undefined,
-                          }}
+                          style={cellStyle}
                         >
                           {pending && <span className="pending-corner-mark" title="Pending proposed change" />}
                           {cellText}
-                          {sb && (
-                            <>
-                              <span className="oncall-corner-triangle" />
-                              <span className="oncall-icon-mark">{sb.standby_type === 'OC' ? 'OC' : sb.standby_type[0]}</span>
-                            </>
-                          )}
+                          {sb && <span className="oncall-dot" title={`Standby: ${sb.standby_type}`} />}
                           {pm && <span className={`pm-mark${pm.warn ? ' warn' : ''}`} />}
                         </td>
                       );
@@ -534,12 +534,16 @@ export default function RosterGrid(p: RosterGridProps) {
       {/* Legend Strip */}
       <div className="no-print" style={{ marginTop: 8, display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'center', fontSize: 12, color: 'var(--text-secondary)' }}>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-          <span style={{ width: 14, height: 14, borderRadius: 3, background: 'var(--violet-bg)', boxShadow: 'inset 0 0 0 2px var(--violet)', display: 'inline-block' }} />
-          Violet ring + corner = Standby (OC/DWP/ERP)
+          <span style={{ width: 14, height: 14, borderRadius: 3, background: 'var(--surface)', border: '1px solid var(--border)', boxShadow: 'inset 3px 0 0 0 var(--accent)', display: 'inline-block' }} />
+          Shift color bar = Working shift
         </span>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-          <span className="cell-leave" style={{ width: 14, height: 14, borderRadius: 3, backgroundColor: 'var(--warn-bg)', border: '1px solid var(--border)', display: 'inline-block' }} />
-          Diagonal stripe = Leave / Rest / Holiday
+          <span style={{ width: 8, height: 8, borderRadius: 999, background: 'var(--violet)', display: 'inline-block' }} />
+          Violet dot = Standby (OC/DWP/ERP)
+        </span>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+          <span className="cell-leave" style={{ width: 14, height: 14, borderRadius: 3, backgroundColor: 'var(--surface-muted)', border: '1px solid var(--border)', display: 'inline-block' }} />
+          Muted / stripe = Off / Rest / Leave / Holiday
         </span>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
           <span style={{ width: 8, height: 8, borderRadius: 2, background: 'var(--teal)', display: 'inline-block' }} />

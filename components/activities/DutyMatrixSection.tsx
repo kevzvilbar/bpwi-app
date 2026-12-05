@@ -1,6 +1,6 @@
 'use client';
 
-import { fmtTimeManila } from '@/lib/date';
+import { fmtTimeManila, formatShortDayDate } from '@/lib/date';
 import { DEFAULT_STATION_CODE } from '@/lib/roster-helpers';
 import { Badge } from '@/components/ui';
 
@@ -54,7 +54,7 @@ export default function DutyMatrixSection({
     <div className="card card-pad stack-sm">
       <div className="row-between-wrap">
         <div>
-          <strong style={{ fontSize: 14.5 }}>Daily Operator Activity Matrix ({date})</strong>
+          <strong style={{ fontSize: 14.5 }}>Daily Operator Activity Matrix · {formatShortDayDate(date)}</strong>
           <div className="text-secondary-xs">
             Reconciles today&apos;s scheduled roster crew against logged activities and closed PM tasks.
           </div>
@@ -66,14 +66,14 @@ export default function DutyMatrixSection({
           )}
           {idleOnDutyCount > 0 && (
             <Badge tone="warn">
-              ⚠️ {idleOnDutyCount} on-duty operator{idleOnDutyCount === 1 ? '' : 's'} with 0 logs yet
+              {idleOnDutyCount} on-duty operator{idleOnDutyCount === 1 ? '' : 's'} with 0 logs yet
             </Badge>
           )}
         </div>
       </div>
 
       {dutyMatrix.length === 0 ? (
-        <div className="text-secondary-sm">No operators scheduled on duty or standby for {date}.</div>
+        <div className="text-secondary-sm">No operators scheduled on duty or standby for {formatShortDayDate(date)}.</div>
       ) : (
         <>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 8 }}>
@@ -87,14 +87,8 @@ export default function DutyMatrixSection({
                   className="card stack-xs"
                   style={{
                     padding: '8px 10px',
-                    background: isFiltered ? 'var(--info-bg)' : 'var(--surface-muted)',
-                    borderColor: isFiltered
-                      ? 'var(--accent)'
-                      : hasOutput
-                        ? 'var(--ok-border)'
-                        : row.isOnDuty
-                          ? 'var(--warn-border)'
-                          : 'var(--border)',
+                    background: isFiltered ? 'var(--surface-hover)' : 'var(--surface)',
+                    borderColor: isFiltered ? 'var(--accent)' : 'var(--border-light)',
                   }}
                 >
                   <div className="row-between" style={{ alignItems: 'start' }}>
@@ -112,8 +106,8 @@ export default function DutyMatrixSection({
                     </div>
                     <Badge size="sm" tone={hasOutput ? 'ok' : 'warn'}>
                       {hasOutput
-                        ? `✓ ${row.logsCount} log${row.logsCount === 1 ? '' : 's'}${row.pmsClosedToday ? ` + ${row.pmsClosedToday} PM` : ''}`
-                        : '⚠️ 0 logs'}
+                        ? `${row.logsCount} log${row.logsCount === 1 ? '' : 's'}${row.pmsClosedToday ? ` + ${row.pmsClosedToday} PM` : ''}`
+                        : '0 logs'}
                     </Badge>
                   </div>
                   <div className="row-between text-secondary-xs">

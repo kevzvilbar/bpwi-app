@@ -113,17 +113,21 @@ export default function ActivityFeedCard({
   return (
     <div
       className="card card-pad stack-sm"
-      style={{ display: 'flex', flexDirection: 'column', borderLeft: `4px solid ${def?.color ?? 'var(--accent)'}` }}
+      style={{ display: 'flex', flexDirection: 'column' }}
     >
       <div className="row-between">
-        <span className="badge" style={{ background: def?.color ?? 'var(--primary)', color: '#ffffff' }}>
+        <span className="badge">
+          <span
+            aria-hidden="true"
+            style={{ width: 6, height: 6, borderRadius: 999, background: def?.color ?? 'var(--primary)', flexShrink: 0 }}
+          />
           {def?.label ?? act.activity_type}
         </span>
         <span className="row-wrap" style={{ gap: 5, justifyContent: 'flex-end' }}>
           {act.is_sample && <SampleBadge expiresAt={act.sample_expires_at} />}
           {act.photo_hold && !act.photos_purged_at && (
             <Badge size="sm" tone="warn">
-              EVIDENCE HOLD
+              Evidence hold
             </Badge>
           )}
           {isResubmitted && (
@@ -132,7 +136,7 @@ export default function ActivityFeedCard({
             </Badge>
           )}
           <Badge size="sm" tone={statusTone}>
-            {act.status.toUpperCase()}
+            {act.status.charAt(0).toUpperCase() + act.status.slice(1)}
           </Badge>
         </span>
       </div>
@@ -243,9 +247,13 @@ export default function ActivityFeedCard({
               target="_blank"
               rel="noreferrer"
               className="font-bold"
-              style={{ color: 'var(--accent)' }}
+              style={{ color: 'var(--accent)', display: 'inline-flex', alignItems: 'center', gap: 4 }}
             >
-              📍 GPS: {act.gps_lat}, {act.gps_lng}
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                <circle cx="12" cy="10" r="3" />
+              </svg>
+              GPS: {act.gps_lat}, {act.gps_lng}
             </a>
             {gpsLabel && <Badge size="sm" tone={gpsTone}>{gpsLabel}</Badge>}
           </div>
@@ -298,9 +306,8 @@ export default function ActivityFeedCard({
         {canVerifyActivity && !act.is_sample && act.status !== 'verified' && (
           <button
             type="button"
-            className="btn btn-sm font-bold"
+            className="btn btn-primary btn-sm"
             onClick={onVerify}
-            style={{ background: 'var(--ok-bg)', color: 'var(--ok-fg)', borderColor: 'var(--ok-border)' }}
           >
             ✓ Verify
           </button>
@@ -325,7 +332,12 @@ export default function ActivityFeedCard({
           </button>
         )}
         <button type="button" className="btn btn-sm" onClick={() => onPrint('activity')}>
-          🖨 Print Report
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <polyline points="6 9 6 2 18 2 18 9" />
+            <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+            <rect x="6" y="14" width="12" height="8" />
+          </svg>
+          Print Report
         </button>
         {specialPrint && (
           <button

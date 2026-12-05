@@ -40,6 +40,27 @@ export function formatDateOnly(ymd: string) {
   );
 }
 
+const SHORT_WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
+const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
+
+/** Format a plain YYYY-MM-DD date as "Sat, 5 Dec" (returns input unchanged if invalid). */
+export function formatShortDayDate(ymd: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd);
+  if (!m) return ymd;
+  const year = Number(m[1]);
+  const monthIdx = Number(m[2]) - 1;
+  const day = Number(m[3]);
+  const dt = new Date(Date.UTC(year, monthIdx, day));
+  if (
+    dt.getUTCFullYear() !== year ||
+    dt.getUTCMonth() !== monthIdx ||
+    dt.getUTCDate() !== day
+  ) {
+    return ymd;
+  }
+  return `${SHORT_WEEKDAYS[dt.getUTCDay()]}, ${day} ${SHORT_MONTHS[monthIdx]}`;
+}
+
 /** Value for <input type="datetime-local"> showing `date` in Manila time. */
 export function toManilaInput(date: Date) {
   return new Date(date.getTime() + MANILA_OFFSET_MS).toISOString().slice(0, 16);
