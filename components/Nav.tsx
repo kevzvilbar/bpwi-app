@@ -477,8 +477,7 @@ export default function Nav(p: {
           )}
           <button
             type="button"
-            className="btn btn-sm sidebar-footer-btn"
-            style={{ color: 'var(--danger)' }}
+            className="btn btn-sm sidebar-footer-btn is-signout"
             disabled={signingOut}
             title={sidebarCollapsed ? 'Sign out' : undefined}
             aria-label="Sign out"

@@ -1,28 +1,33 @@
 :root {
-  --bg: #eff3f8;
+  --bg: #f6f6f4;
   --surface: #ffffff;
-  --surface-card: rgba(255, 255, 255, 0.90);
-  --surface-glass: rgba(255, 255, 255, 0.80);
-  --surface-glass-strong: rgba(255, 255, 255, 0.90);
-  --surface-muted: #f4f7fb;
-  --surface-hover: #ebf1f8;
-  --border: rgba(15, 23, 42, 0.14);
-  --border-light: rgba(15, 23, 42, 0.075);
-  --border-strong: rgba(15, 23, 42, 0.24);
-  --border-specular: rgba(255, 255, 255, 0.88);
-  --text: #0a1220;
-  --text-secondary: #475569;
-  --text-muted: #526075;
-  --primary: #0369a1;
-  --primary-hover: #075985;
+  --surface-card: #ffffff;
+  --surface-glass: #ffffff;
+  --surface-glass-strong: #ffffff;
+  --surface-muted: #f1f1ee;
+  --surface-hover: #ecece8;
+  --border: #dededa;
+  --border-light: #e9e9e5;
+  --border-strong: #c9c9c3;
+  --border-specular: transparent;
+  --text: #0e1726;
+  --text-secondary: #5a6272;
+  --text-muted: #6b7280;
+  --primary: #0b2a45;
+  --primary-hover: #123a5c;
   --primary-fg: #ffffff;
-  --accent: #0284c7;
-  --focus-ring: rgba(2, 132, 199, 0.22);
-  --accent-glow: rgba(2, 132, 199, 0.16);
-  --teal-glow: rgba(15, 118, 110, 0.16);
-  --teal: #0f766e;
+  --accent: #0f6e8c;
+  --focus-ring: rgba(15, 110, 140, 0.22);
+  --accent-glow: rgba(15, 110, 140, 0.14);
+  --teal-glow: rgba(15, 110, 140, 0.14);
+  --teal: #0f6e8c;
   --violet: #7c3aed;
-  --danger: #b91c1c;
+  --danger: #dc2626;
+  --dot-ok: #16a34a;
+  --dot-warn: #d97706;
+  --dot-danger: #dc2626;
+  --dot-info: #0f6e8c;
+  --dot-violet: #7c3aed;
   --ok-bg: #dcfce7;
   --ok-fg: #166534;
   --ok-border: #bbf7d0;
@@ -42,11 +47,11 @@
   --status-pending-border: #b45309;
   --status-alert: #dc2626;
   --badge-fg: #ffffff;
-  --topbar-bg: rgba(255, 255, 255, 0.82);
-  --nav-rail-bg: rgba(12, 30, 56, 0.045);
+  --topbar-bg: #f6f6f4;
+  --nav-rail-bg: #f1f1ee;
   --scrollbar-thumb: #94a3b8;
   --scrollbar-thumb-hover: #64748b;
-  --header-bg: #0f172a;
+  --header-bg: #0b1828;
   --header-fg: #ffffff;
   --space-1: 4px;
   --space-2: 8px;
@@ -65,40 +70,45 @@
   --text-md: 15px;
   --text-lg: 18px;
   --text-xl: 22px;
-  --shadow-xs: inset 0 1px 0 var(--border-specular), 0 1px 2px rgba(12, 30, 56, 0.045);
-  --shadow-sm: inset 0 1px 0 var(--border-specular), 0 1px 2px rgba(12, 30, 56, 0.04), 0 4px 12px -2px rgba(12, 30, 56, 0.055);
-  --shadow-md: inset 0 1px 0 var(--border-specular), 0 4px 10px -2px rgba(12, 30, 56, 0.06), 0 16px 36px -10px rgba(12, 30, 56, 0.11);
-  --shadow-lg: inset 0 1px 0 var(--border-specular), 0 12px 28px -6px rgba(12, 30, 56, 0.12), 0 32px 68px -16px rgba(12, 30, 56, 0.24);
+  --shadow-xs: none;
+  --shadow-sm: 0 1px 2px rgba(14, 23, 38, 0.04);
+  --shadow-md: 0 4px 14px rgba(14, 23, 38, 0.08);
+  --shadow-lg: 0 14px 36px rgba(14, 23, 38, 0.16);
   --sidebar-w: 244px;
   --sidebar-w-collapsed: 68px;
   color-scheme: light;
 }
 
 [data-theme='dark'] {
-  --bg: #060a13;
-  --surface: #0d1526;
-  --surface-card: rgba(13, 21, 38, 0.86);
-  --surface-glass: rgba(11, 18, 33, 0.78);
-  --surface-glass-strong: rgba(9, 15, 28, 0.90);
-  --surface-muted: #131e33;
-  --surface-hover: #1a2842;
-  --border: rgba(148, 163, 184, 0.19);
-  --border-light: rgba(148, 163, 184, 0.11);
-  --border-strong: rgba(148, 163, 184, 0.32);
-  --border-specular: rgba(186, 230, 253, 0.10);
+  --bg: #0b111b;
+  --surface: #111927;
+  --surface-card: #111927;
+  --surface-glass: #111927;
+  --surface-glass-strong: #152031;
+  --surface-muted: #182233;
+  --surface-hover: #1e2b40;
+  --border: rgba(148, 163, 184, 0.18);
+  --border-light: rgba(148, 163, 184, 0.10);
+  --border-strong: rgba(148, 163, 184, 0.30);
+  --border-specular: transparent;
   --text: #f1f5f9;
-  --text-secondary: #9fb0c8;
-  --text-muted: #94a3b8;
-  --primary: #0284c7;
-  --primary-hover: #0369a1;
+  --text-secondary: #9aa8ba;
+  --text-muted: #7e8da1;
+  --primary: #0f6e8c;
+  --primary-hover: #1486aa;
   --primary-fg: #ffffff;
   --accent: #38bdf8;
-  --focus-ring: rgba(56, 189, 248, 0.28);
-  --accent-glow: rgba(56, 189, 248, 0.20);
-  --teal-glow: rgba(45, 212, 191, 0.18);
+  --focus-ring: rgba(56, 189, 248, 0.26);
+  --accent-glow: rgba(56, 189, 248, 0.16);
+  --teal-glow: rgba(45, 212, 191, 0.16);
   --teal: #2dd4bf;
   --violet: #a78bfa;
   --danger: #f87171;
+  --dot-ok: #4ade80;
+  --dot-warn: #fbbf24;
+  --dot-danger: #f87171;
+  --dot-info: #38bdf8;
+  --dot-violet: #a78bfa;
   --ok-bg: rgba(34, 197, 94, 0.16);
   --ok-fg: #86efac;
   --ok-border: rgba(34, 197, 94, 0.36);
@@ -117,16 +127,16 @@
   --status-pending: #f59e0b;
   --status-pending-border: #fbbf24;
   --status-alert: #ef4444;
-  --topbar-bg: rgba(7, 12, 23, 0.80);
+  --topbar-bg: #0b111b;
   --nav-rail-bg: rgba(255, 255, 255, 0.04);
   --scrollbar-thumb: #334155;
   --scrollbar-thumb-hover: #475569;
-  --header-bg: #020617;
+  --header-bg: #070e18;
   --header-fg: #f8fafc;
-  --shadow-xs: inset 0 1px 0 var(--border-specular), 0 1px 2px rgba(0, 0, 0, 0.32);
-  --shadow-sm: inset 0 1px 0 var(--border-specular), 0 2px 10px rgba(0, 0, 0, 0.30), 0 1px 2px rgba(0, 0, 0, 0.24);
-  --shadow-md: inset 0 1px 0 var(--border-specular), 0 14px 34px -6px rgba(0, 0, 0, 0.52);
-  --shadow-lg: inset 0 1px 0 var(--border-specular), 0 30px 70px -12px rgba(0, 0, 0, 0.72);
+  --shadow-xs: none;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --shadow-md: 0 6px 18px rgba(0, 0, 0, 0.42);
+  --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.62);
   color-scheme: dark;
 }
 
@@ -196,36 +206,10 @@ body {
   font-family: var(--font-sans), system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   line-height: 1.45;
   font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  font-variant-numeric: tabular-nums;
   background: var(--bg);
   color: var(--text);
   -webkit-font-smoothing: antialiased;
-}
-
-@media screen {
-  body {
-    background-image:
-      url('/bg/hydro-app-light.svg'),
-      radial-gradient(ellipse 80% 42% at 50% -8%, rgba(2, 132, 199, 0.07), transparent 70%);
-    background-repeat: no-repeat, no-repeat;
-    background-size: cover, 100% 100%;
-    background-position: center top, center top;
-  }
-
-  [data-theme='dark'] body {
-    background-image:
-      url('/bg/hydro-app-dark.svg'),
-      radial-gradient(ellipse 75% 40% at 50% -10%, rgba(14, 165, 233, 0.1), transparent 70%);
-  }
-
-  [data-contrast='high'] body {
-    background-image: none;
-  }
-}
-
-@media screen and (min-width: 769px) {
-  body {
-    background-attachment: fixed;
-  }
 }
 
 @media print {
@@ -264,8 +248,8 @@ textarea {
 .page-title {
   margin: 0;
   font-family: var(--font-display), var(--font-sans), system-ui, sans-serif;
-  font-size: 21px;
-  font-weight: 700;
+  font-size: 24px;
+  font-weight: 650;
   letter-spacing: -0.025em;
   line-height: 1.2;
   color: var(--text);
