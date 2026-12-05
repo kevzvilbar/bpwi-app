@@ -47,20 +47,29 @@ export default function DutyMatrixSection({
   onOpenNewLogger,
   onToggleExpanded,
 }: DutyMatrixSectionProps) {
+  const onDutyCount = dutyMatrix.filter((r) => r.isOnDuty).length;
+  const extraActiveCount = dutyMatrix.length - onDutyCount;
+
   return (
     <div className="card card-pad stack-sm">
       <div className="row-between-wrap">
         <div>
-          <strong style={{ fontSize: 14.5 }}>On-Duty Operator Activity Matrix ({date})</strong>
+          <strong style={{ fontSize: 14.5 }}>Daily Operator Activity Matrix ({date})</strong>
           <div className="text-secondary-xs">
             Reconciles today&apos;s scheduled roster crew against logged activities and closed PM tasks.
           </div>
         </div>
-        {idleOnDutyCount > 0 && (
-          <Badge tone="warn">
-            ⚠️ {idleOnDutyCount} on-duty operator{idleOnDutyCount === 1 ? '' : 's'} with 0 logs yet
-          </Badge>
-        )}
+        <div className="row-wrap" style={{ gap: 6 }}>
+          <Badge tone="ok">{onDutyCount} on duty</Badge>
+          {extraActiveCount > 0 && (
+            <Badge tone="info">+{extraActiveCount} standby / off-duty active</Badge>
+          )}
+          {idleOnDutyCount > 0 && (
+            <Badge tone="warn">
+              ⚠️ {idleOnDutyCount} on-duty operator{idleOnDutyCount === 1 ? '' : 's'} with 0 logs yet
+            </Badge>
+          )}
+        </div>
       </div>
 
       {dutyMatrix.length === 0 ? (
@@ -140,7 +149,9 @@ export default function DutyMatrixSection({
                 style={{ width: 'auto' }}
                 onClick={onToggleExpanded}
               >
-                {matrixExpanded ? 'Show fewer operators ▲' : `Show all ${dutyMatrix.length} on-duty operators ▾`}
+                {matrixExpanded
+                ? 'Show fewer operators ▲'
+                : `Show all ${onDutyCount} on-duty${extraActiveCount > 0 ? ` + ${extraActiveCount} standby/active` : ''} operators ▾`}
               </button>
             </div>
           )}

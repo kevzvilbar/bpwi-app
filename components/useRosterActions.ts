@@ -98,7 +98,9 @@ export function useRosterActions(p: RosterProps) {
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [msg, setMsg] = useState(p.initialError ?? '');
   const [showHint, setShowHint] = useState(false);
-  const [density, setDensity] = useState<'compact' | 'comfortable'>('compact');
+  const [density, setDensity] = useState<'compact' | 'comfortable'>('comfortable');
+  const [showTotals, setShowTotals] = useState(false);
+  const [dayRange, setDayRange] = useState<'all' | 'first' | 'second'>('all');
   const [desktopPaletteOpen, setDesktopPaletteOpen] = useState(true);
   const [mobileToolsOpen, setMobileToolsOpen] = useState(false);
   const [confirmFill, setConfirmFill] = useState<{ opId: string; opName: string; date: string; count: number } | null>(null);
@@ -150,12 +152,23 @@ export function useRosterActions(p: RosterProps) {
     if (savedDensity === 'compact' || savedDensity === 'comfortable') {
       setDensity(savedDensity);
     }
+    const savedTotals = localStorage.getItem('bpwi-roster-totals');
+    if (savedTotals === '1') setShowTotals(true);
+    else if (savedTotals === '0') setShowTotals(false);
   }, []);
 
   const toggleDensity = useCallback(() => {
     setDensity((prev) => {
       const next = prev === 'compact' ? 'comfortable' : 'compact';
       localStorage.setItem('bpwi-roster-density', next);
+      return next;
+    });
+  }, []);
+
+  const toggleTotals = useCallback(() => {
+    setShowTotals((prev) => {
+      const next = !prev;
+      localStorage.setItem('bpwi-roster-totals', next ? '1' : '0');
       return next;
     });
   }, []);
@@ -631,7 +644,7 @@ export function useRosterActions(p: RosterProps) {
     updateCopySelection: clip.updateCopySelection,
     pasteCopiedBlockAt: clip.pasteCopiedBlockAt,
     shiftId, areaId, search, setSearch, isPending, saveState, msg,
-    showHint, setShowHint, density, toggleDensity, desktopPaletteOpen, setDesktopPaletteOpen,
+    showHint, setShowHint, density, toggleDensity, showTotals, toggleTotals, dayRange, setDayRange, desktopPaletteOpen, setDesktopPaletteOpen,
     mobileToolsOpen, setMobileToolsOpen,
     confirmFill, setConfirmFill, importOpen, setImportOpen, importing, importStatus, setImportStatus,
     ctxMenu, setCtxMenu, canUndo: undoStack.length > 0, canRedo: redoStack.length > 0,

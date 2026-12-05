@@ -67,7 +67,7 @@ describe('Nav role-based workspaces', () => {
     expect(within(sidebarNav).getByText('Field Work')).toBeInTheDocument();
     expect(within(sidebarNav).getByText('Reference & Assets')).toBeInTheDocument();
     expect(within(sidebarNav).queryByText('Administration')).not.toBeInTheDocument();
-    expect(within(sidebarNav).queryByText('Water Loss Tabulation')).not.toBeInTheDocument();
+    expect(within(sidebarNav).queryByText('Operators, Users & Setup')).not.toBeInTheDocument();
 
     const collapseBtn = screen.getByRole('button', { name: 'Collapse sidebar' });
     expect(collapseBtn).toHaveAttribute('aria-expanded', 'true');
@@ -107,19 +107,16 @@ describe('Nav role-based workspaces', () => {
     expect(bottomNav.querySelectorAll('a')).toHaveLength(5);
     expect(bottomNav).toHaveAttribute('data-cols', '5');
 
-    expect(within(sidebarNav).getByText('Schedule & Field')).toBeInTheDocument();
-    expect(within(sidebarNav).getByText('Dispatch & Monitoring')).toBeInTheDocument();
-    expect(within(sidebarNav).getByText('Analytics & Reports')).toBeInTheDocument();
-    expect(within(sidebarNav).getByText('Assets & Inventory')).toBeInTheDocument();
+    expect(within(sidebarNav).getByText('Operations')).toBeInTheDocument();
     expect(within(sidebarNav).getByText('Administration')).toBeInTheDocument();
-    expect(within(sidebarNav).getByRole('link', { name: 'Water Loss Tabulation' })).toHaveAttribute('aria-current', 'page');
+    expect(within(sidebarNav).getByRole('link', { name: 'Operations Monitor' })).toHaveAttribute('aria-current', 'page');
     expect(within(sidebarNav).getByText('2 pending')).toBeInTheDocument();
     expect(within(sidebarNav).getByText('3 pending')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Open menu' }));
     const drawer = screen.getByRole('dialog', { name: 'App menu' });
     expect(within(drawer).getByText('Operations Hub')).toBeInTheDocument();
-    expect(within(drawer).getByRole('link', { name: 'Water Loss Tabulation' })).toHaveAttribute('aria-current', 'page');
+    expect(within(drawer).getByRole('link', { name: 'Operations Monitor' })).toHaveAttribute('aria-current', 'page');
 
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('dialog', { name: 'App menu' })).not.toBeInTheDocument();
@@ -141,11 +138,9 @@ describe('Nav role-based workspaces', () => {
 
     const sidebarNav = screen.getByRole('navigation', { name: 'Main navigation' });
     expect(within(sidebarNav).getByText('Management')).toBeInTheDocument();
-    expect(within(sidebarNav).getByRole('link', { name: 'Generate Employee Report' })).toBeInTheDocument();
-    expect(within(sidebarNav).getByRole('link', { name: 'Employee KPIs & Fuel' })).toBeInTheDocument();
-    expect(within(sidebarNav).getByRole('link', { name: 'Water Loss Tabulation' })).toBeInTheDocument();
+    expect(within(sidebarNav).getByRole('link', { name: 'Operations Monitor' })).toBeInTheDocument();
     expect(within(sidebarNav).getByRole('link', { name: 'Change Requests' })).toBeInTheDocument();
-    expect(within(sidebarNav).getByRole('link', { name: 'Org Chart (Heads & Up)' })).toBeInTheDocument();
+    expect(within(sidebarNav).getByRole('link', { name: 'Org Chart' })).toBeInTheDocument();
     expect(within(sidebarNav).queryByRole('link', { name: /Operators, Users & Setup/i })).not.toBeInTheDocument();
     expect(within(sidebarNav).queryByRole('link', { name: 'Generate Schedule' })).not.toBeInTheDocument();
   });

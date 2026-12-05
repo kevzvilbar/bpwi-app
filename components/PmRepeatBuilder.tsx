@@ -87,6 +87,7 @@ export default function PmRepeatBuilder({
         <label style={{ fontSize: 12.5, display: 'grid', gap: 4, alignContent: 'start' }}>
           <span style={{ fontWeight: 700, color: 'var(--text)' }}>Repeat</span>
           <select
+            aria-label="Repeat preset"
             className="input"
             value={recurrence.mode}
             onChange={(e) => {
@@ -315,6 +316,7 @@ export default function PmRepeatBuilder({
               <label style={{ display: 'grid', gap: 4, fontSize: 11.5, fontWeight: 700, color: 'var(--text-secondary)' }}>
                 Monthly pattern:
                 <select
+                  aria-label="Monthly repeat pattern"
                   className="input"
                   value={recurrence.customMonthMode}
                   onChange={(e) => patch({ customMonthMode: e.target.value as PmCustomMonthMode })}

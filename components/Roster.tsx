@@ -17,6 +17,11 @@ export type { RosterProps };
 
 export default function Roster(p: RosterProps) {
   const r = useRosterActions(p);
+  const sliceStart = r.dayRange === 'second' ? 15 : 0;
+  const sliceEnd = r.dayRange === 'first' ? 15 : undefined;
+  const visibleDays = r.dayRange === 'all' ? r.days : r.days.slice(sliceStart, sliceEnd);
+  const visibleDailyWorkingCounts =
+    r.dayRange === 'all' ? r.dailyWorkingCounts : r.dailyWorkingCounts.slice(sliceStart, sliceEnd);
 
   return (
     <div className="card-pad w-full">
@@ -58,6 +63,10 @@ export default function Roster(p: RosterProps) {
         onToggleHint={() => r.setShowHint((v) => !v)}
         density={r.density}
         onToggleDensity={r.toggleDensity}
+        showTotals={r.showTotals}
+        onToggleTotals={r.toggleTotals}
+        dayRange={r.dayRange}
+        onChangeDayRange={r.setDayRange}
         desktopPaletteOpen={r.desktopPaletteOpen}
         onToggleDesktopPalette={() => r.setDesktopPaletteOpen((v) => !v)}
         shifts={p.shifts}
@@ -109,7 +118,9 @@ export default function Roster(p: RosterProps) {
         monthLabel={r.monthLabel}
         today={p.today}
         density={r.density}
-        days={r.days}
+        showTotals={r.showTotals}
+        days={visibleDays}
+        allDays={r.days}
         operators={r.filteredOperators}
         totalOperatorsCount={p.operators.length}
         operatorId={p.operatorId}
@@ -126,7 +137,7 @@ export default function Roster(p: RosterProps) {
         areaBy={r.areaBy}
         pmByCell={r.pmByCell}
         holidayByDate={r.holidayByDate}
-        dailyWorkingCounts={r.dailyWorkingCounts}
+        dailyWorkingCounts={visibleDailyWorkingCounts}
         dragRef={r.dragRef}
         onApplyBrushLocal={r.applyBrushLocal}
         onActivateCell={(opId, date) => void r.activateCell(opId, date)}

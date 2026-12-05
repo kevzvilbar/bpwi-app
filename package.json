@@ -6,6 +6,7 @@
     "predev": "node scripts/sync-maplibre-worker.mjs",
     "dev": "next dev",
     "prebuild": "node scripts/sync-maplibre-worker.mjs",
+    "postinstall": "node scripts/sync-maplibre-worker.mjs",
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",

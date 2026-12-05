@@ -95,13 +95,13 @@ export default function PmPlanner(p: PmPlannerProps) {
               {pm.filtersOpen ? 'Hide Filters' : `Filters${activeFilterCount ? ` (${activeFilterCount})` : ''}`}
             </button>
             <div className={pm.filtersOpen ? 'row-wrap' : 'row-wrap desktop-only'} style={{ maxWidth: '100%', minWidth: 0 }}>
-              <select className="btn" style={{ minWidth: 0, maxWidth: '100%' }} value={pm.statusFilter} onChange={(e) => pm.setStatusFilter(e.target.value)}>
+              <select aria-label="Filter PM tasks by status" className="btn" style={{ minWidth: 0, maxWidth: '100%' }} value={pm.statusFilter} onChange={(e) => pm.setStatusFilter(e.target.value)}>
                 <option value="">All statuses</option>
                 <option value="planned">Planned</option>
                 <option value="done">Done</option>
                 <option value="postponed">Postponed</option>
               </select>
-              <select className="btn" style={{ minWidth: 0, maxWidth: '100%' }} value={pm.areaFilter} onChange={(e) => pm.setAreaFilter(e.target.value)}>
+              <select aria-label="Filter PM tasks by area or site" className="btn" style={{ minWidth: 0, maxWidth: '100%' }} value={pm.areaFilter} onChange={(e) => pm.setAreaFilter(e.target.value)}>
                 <option value="">All areas</option>
                 {pm.allLocations.map((l) => (
                   <option key={l} value={l}>

@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import ActivityFeedCard from '@/components/ActivityFeedCard';
 import { canDeleteActivity, canEditActivity, type DailyActivityRow } from '@/lib/activity-types';
@@ -36,7 +37,8 @@ const BASE_ACT: DailyActivityRow = {
 };
 
 describe('ActivityFeedCard Edit/Delete visibility', () => {
-  it('shows Edit but hides Delete on reviewed logs for non-admins, and hides Delete on resubmitted previously-flagged logs', () => {
+  it('shows Edit but hides Delete on reviewed logs for non-admins, and hides Delete on resubmitted previously-flagged logs', async () => {
+    const user = userEvent.setup();
     const flaggedAct: DailyActivityRow = {
       ...BASE_ACT,
       status: 'flagged',
@@ -64,7 +66,7 @@ describe('ActivityFeedCard Edit/Delete visibility', () => {
     );
 
     expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'More log actions' })).not.toBeInTheDocument();
 
     const resubmittedAct: DailyActivityRow = {
       ...flaggedAct,
@@ -91,8 +93,9 @@ describe('ActivityFeedCard Edit/Delete visibility', () => {
     );
 
     expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'More log actions' })).not.toBeInTheDocument();
 
+    const onDelete = vi.fn();
     rerender(
       <ActivityFeedCard
         act={BASE_ACT}
@@ -108,12 +111,15 @@ describe('ActivityFeedCard Edit/Delete visibility', () => {
         onConfirmFlag={vi.fn()}
         onPrint={vi.fn()}
         onEdit={vi.fn()}
-        onDelete={vi.fn()}
+        onDelete={onDelete}
       />,
     );
 
     expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'More log actions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Delete' }));
+    expect(onDelete).toHaveBeenCalledTimes(1);
   });
 
   it('displays verifier and flagger attribution when reviewer metadata is provided', () => {

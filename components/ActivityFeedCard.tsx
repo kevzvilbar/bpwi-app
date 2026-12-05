@@ -9,7 +9,7 @@ import { ACTIVITY_BY_ID, type DailyActivityRow } from '@/lib/activity-types';
 import { formatTelemetryFromRegistry, getSpecialPrintDef, type ActivityPrintMode } from '@/lib/activities/registry';
 import { formatTelemetrySummary } from '@/lib/activity-telemetry';
 import type { ActivityResolvedReview } from '@/lib/activity-report-parameters';
-import { Badge } from '@/components/ui';
+import { Badge, DropdownMenu } from '@/components/ui';
 import { SampleBadge } from '@/components/SampleBadge';
 
 export type PrintPreviewMode = ActivityPrintMode;
@@ -345,9 +345,14 @@ export default function ActivityFeedCard({
               </button>
             )}
             {canDelete && (
-              <button type="button" className="btn btn-sm btn-danger-soft" onClick={onDelete}>
-                Delete
-              </button>
+              <div style={{ marginLeft: 'auto' }}>
+                <DropdownMenu
+                  label="⋯"
+                  ariaLabel="More log actions"
+                  align="right"
+                  items={[{ id: 'delete', label: 'Delete', danger: true, onSelect: onDelete }]}
+                />
+              </div>
             )}
           </>
         )}

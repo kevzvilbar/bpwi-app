@@ -27,7 +27,9 @@ interface RosterGridProps {
   monthLabel: string;
   today: string;
   density?: 'compact' | 'comfortable';
+  showTotals?: boolean;
   days: RosterDay[];
+  allDays?: RosterDay[];
   operators: Op[];
   totalOperatorsCount: number;
   operatorId?: string | null;
@@ -154,13 +156,13 @@ export default function RosterGrid(p: RosterGridProps) {
       >
         <table
           ref={gridRef}
-          className={`schedule-table${p.density === 'compact' ? ' is-compact' : ''}`}
+          className={`schedule-table${p.density === 'compact' ? ' is-compact' : ''}${p.showTotals ? '' : ' hide-totals'}`}
           role="grid"
           aria-label={`Monthly schedule for ${p.monthLabel}`}
         >
           <thead>
-            <tr style={{ height: 26 }}>
-              <th rowSpan={2} className="sticky-corner-idx" style={{ background: 'var(--header-bg)', color: 'rgba(248, 250, 252, 0.85)', width: 36, minWidth: 36, textAlign: 'center', fontSize: 10 }}>
+            <tr style={{ height: 28 }}>
+              <th rowSpan={2} className="sticky-corner-idx" style={{ background: 'var(--header-bg)', color: 'rgba(248, 250, 252, 0.85)', width: 36, minWidth: 36, textAlign: 'center' }}>
                 #
               </th>
               <th rowSpan={2} className="sticky-corner-name" title={`Operator (${p.operators.length})`} style={{ background: 'var(--header-bg)', color: 'var(--header-fg)', minWidth: 165, maxWidth: 205, padding: '4px 8px', textAlign: 'left', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -169,24 +171,24 @@ export default function RosterGrid(p: RosterGridProps) {
               <th
                 colSpan={p.days.length}
                 className="sticky-header-month"
-                style={{ background: 'var(--header-bg)', color: 'var(--header-fg)', padding: '4px 8px', textAlign: 'left', fontSize: 11.5, letterSpacing: '0.03em', textTransform: 'uppercase' }}
+                style={{ background: 'var(--header-bg)', color: 'var(--header-fg)', padding: '4px 8px', textAlign: 'left', fontSize: 12, letterSpacing: '0.03em', textTransform: 'uppercase' }}
               >
                 {/* Sticks just right of the operator column so the month stays readable while scrolling the days */}
                 <span style={{ position: 'sticky', left: 212, display: 'inline-block' }}>{p.monthLabel}</span>
               </th>
-              <th rowSpan={2} className="sticky-corner-stat sticky-col-duty" style={{ background: 'var(--header-bg)', color: 'var(--header-fg)', width: 42, minWidth: 42, textAlign: 'center' }}>
+              <th rowSpan={2} className="sticky-corner-stat sticky-col-duty roster-total-col" style={{ background: 'var(--header-bg)', color: 'var(--header-fg)', width: 42, minWidth: 42, textAlign: 'center' }}>
                 Duty
               </th>
-              <th rowSpan={2} className="sticky-corner-stat sticky-col-oc" style={{ background: '#4c1d95', color: '#f5f3ff', width: 42, minWidth: 42, textAlign: 'center' }}>
+              <th rowSpan={2} className="sticky-corner-stat sticky-col-oc roster-total-col" style={{ background: '#4c1d95', color: '#f5f3ff', width: 42, minWidth: 42, textAlign: 'center' }}>
                 OC
               </th>
-              <th rowSpan={2} className="sticky-corner-stat sticky-col-hours" style={{ background: 'var(--header-bg)', color: 'var(--header-fg)', width: 42, minWidth: 42, textAlign: 'center' }}>
+              <th rowSpan={2} className="sticky-corner-stat sticky-col-hours roster-total-col" style={{ background: 'var(--header-bg)', color: 'var(--header-fg)', width: 42, minWidth: 42, textAlign: 'center' }}>
                 Hrs
               </th>
-              <th rowSpan={2} className="sticky-corner-stat sticky-col-off" style={{ background: 'var(--header-bg)', color: 'rgba(248, 250, 252, 0.85)', width: 42, minWidth: 42, textAlign: 'center' }}>
+              <th rowSpan={2} className="sticky-corner-stat sticky-col-off roster-total-col" style={{ background: 'var(--header-bg)', color: 'rgba(248, 250, 252, 0.85)', width: 42, minWidth: 42, textAlign: 'center' }}>
                 Off
               </th>
-              <th rowSpan={2} className="sticky-corner-stat sticky-col-leaves" style={{ background: 'var(--header-bg)', color: '#fde68a', width: 42, minWidth: 42, textAlign: 'center' }}>
+              <th rowSpan={2} className="sticky-corner-stat sticky-col-leaves roster-total-col" style={{ background: 'var(--header-bg)', color: '#fde68a', width: 42, minWidth: 42, textAlign: 'center' }}>
                 Lvs
               </th>
             </tr>
@@ -217,11 +219,11 @@ export default function RosterGrid(p: RosterGridProps) {
                       whiteSpace: 'nowrap',
                     }}
                   >
-                    <div style={{ lineHeight: 1.1 }}>
+                    <div style={{ lineHeight: 1.15 }}>
                       {d.dayNum}
                       {hol && <span style={{ marginLeft: 2, color: '#fde68a' }} aria-label="Holiday">★</span>}
                     </div>
-                    <div style={{ fontSize: 10, fontWeight: 400, opacity: 0.9 }}>{d.dowLabel}</div>
+                    <div style={{ fontSize: 12, fontWeight: 500, opacity: 0.9 }}>{d.dowLabel}</div>
                   </th>
                 );
               })}
@@ -231,7 +233,7 @@ export default function RosterGrid(p: RosterGridProps) {
           <tbody onPointerLeave={() => setPasteOrigin(null)}>
             {p.operators.length === 0 ? (
               <tr>
-                <td colSpan={p.days.length + 7} style={{ padding: 28, textAlign: 'center', color: 'var(--text-secondary)', background: 'var(--surface)' }}>
+                <td colSpan={p.days.length + (p.showTotals ? 7 : 2)} style={{ padding: 28, textAlign: 'center', color: 'var(--text-secondary)', background: 'var(--surface)' }}>
                   No operators found{p.totalOperatorsCount === 0 ? '. Import data or add operators under Operators & Setup.' : '.'}
                 </td>
               </tr>
@@ -242,10 +244,33 @@ export default function RosterGrid(p: RosterGridProps) {
                 let hrs = 0;
                 let off = 0;
                 let leaves = 0;
+                for (const md of p.allDays ?? p.days) {
+                  const mk = cellKey(o.id, md.date);
+                  const mr = p.cell.get(mk);
+                  const mp = p.pendingMap.get(mk);
+                  const mShiftId = mp ? (mp.action === 'delete' ? null : (mp.shift_type_id ?? mr?.shift_type_id)) : mr?.shift_type_id;
+                  const mAreaId = mp ? (mp.action === 'delete' ? null : (mp.area_code_id ?? mr?.area_code_id)) : mr?.area_code_id;
+                  const ms = mShiftId ? p.shiftBy.get(mShiftId) : undefined;
+                  const ma = mAreaId ? p.areaBy.get(mAreaId) : undefined;
+                  const mliveSb = p.standbyMap.get(mk);
+                  const msb = mp && mp.standby_type !== undefined
+                    ? (mp.standby_type ? { standby_type: mp.standby_type } : undefined)
+                    : mliveSb;
+                  const misLeave = isLeaveArea(ma);
+                  const misRest = isRestArea(ma);
+                  const misHoliday = isHolidayArea(ma);
+                  const misOffArea = misLeave || misRest || misHoliday;
+                  const meffShift = misOffArea ? (offShift ?? ms) : ms;
+                  if (msb) ocCount += 1;
+                  if (misLeave) leaves += 1;
+                  if (misRest || misHoliday || meffShift?.is_off) off += 1;
+                  else if (meffShift && !misLeave) duty += 1;
+                  if (meffShift && !misOffArea) hrs += Number(meffShift.duration_hours ?? 0);
+                }
 
                 return (
                   <tr key={o.id} className="operator-row">
-                    <td className="sticky-col-idx tabular-nums" style={{ background: 'var(--surface-muted)', color: 'var(--text-secondary)', textAlign: 'center', fontSize: 10.5, fontWeight: 600 }}>
+                    <td className="sticky-col-idx tabular-nums" style={{ background: 'var(--surface-muted)', color: 'var(--text-secondary)', textAlign: 'center', fontWeight: 600 }}>
                       {rIdx + 1}
                     </td>
                     <td
@@ -253,7 +278,7 @@ export default function RosterGrid(p: RosterGridProps) {
                       title={o.position ? `${o.full_name} — ${o.position}` : o.full_name}
                       style={{
                         background: o.id === p.operatorId ? 'rgba(3, 105, 161, 0.08)' : 'var(--surface)',
-                        padding: '3px 8px',
+                        padding: '4px 8px',
                         fontWeight: 600,
                         whiteSpace: 'nowrap',
                         maxWidth: 205,
@@ -264,11 +289,11 @@ export default function RosterGrid(p: RosterGridProps) {
                       <div style={{ color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                         {o.full_name}
                         {o.id === p.operatorId && (
-                          <span style={{ marginLeft: 5, fontSize: 10.5, fontWeight: 700, color: 'var(--accent)' }}>(Me)</span>
+                          <span style={{ marginLeft: 5, fontWeight: 700, color: 'var(--accent)' }}>(Me)</span>
                         )}
                       </div>
                       {o.position && (
-                        <div style={{ fontSize: 10.5, fontWeight: 400, color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        <div style={{ fontWeight: 400, color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                           {o.position}
                         </div>
                       )}
@@ -296,11 +321,6 @@ export default function RosterGrid(p: RosterGridProps) {
                       const isHoliday = isHolidayArea(a);
                       const isOffArea = isLeave || isRest || isHoliday;
                       const effShift = isOffArea ? (offShift ?? s) : s;
-                      if (sb) ocCount += 1;
-                      if (isLeave) leaves += 1;
-                      if (isRest || isHoliday || effShift?.is_off) off += 1;
-                      else if (effShift && !isLeave) duty += 1;
-                      if (effShift && !isOffArea) hrs += Number(effShift.duration_hours ?? 0);
 
                       const bg = isOffArea
                         ? (offShift?.background_color ?? (s?.is_off ? s.background_color : 'var(--surface-muted)'))
@@ -416,10 +436,9 @@ export default function RosterGrid(p: RosterGridProps) {
                                   : 'crosshair'
                                 : 'pointer'
                               : 'default',
-                            height: 28,
+                            height: 32,
                             padding: '0 4px',
                             whiteSpace: 'nowrap',
-                            fontSize: 10.5,
                             background: bg,
                             color: fg,
                             fontWeight: 800,
@@ -441,11 +460,11 @@ export default function RosterGrid(p: RosterGridProps) {
                       );
                     })}
 
-                    <td className="sticky-col-duty tabular-nums" style={{ background: 'var(--surface)', color: 'var(--text)', textAlign: 'center', fontWeight: 700 }}>
+                    <td className="sticky-col-duty roster-total-col tabular-nums" style={{ background: 'var(--surface)', color: 'var(--text)', textAlign: 'center', fontWeight: 700 }}>
                       {duty}
                     </td>
                     <td
-                      className="sticky-col-oc tabular-nums"
+                      className="sticky-col-oc roster-total-col tabular-nums"
                       style={{
                         background: 'var(--surface)',
                         boxShadow: ocCount ? 'inset 0 0 0 999px rgba(124, 58, 237, 0.14)' : undefined,
@@ -456,14 +475,14 @@ export default function RosterGrid(p: RosterGridProps) {
                     >
                       {ocCount}
                     </td>
-                    <td className="sticky-col-hours tabular-nums" style={{ background: 'var(--surface)', color: 'var(--text)', textAlign: 'center', fontWeight: 600 }}>
+                    <td className="sticky-col-hours roster-total-col tabular-nums" style={{ background: 'var(--surface)', color: 'var(--text)', textAlign: 'center', fontWeight: 600 }}>
                       {hrs}
                     </td>
-                    <td className="sticky-col-off tabular-nums" style={{ background: 'var(--surface)', textAlign: 'center', color: 'var(--text-secondary)' }}>
+                    <td className="sticky-col-off roster-total-col tabular-nums" style={{ background: 'var(--surface)', textAlign: 'center', color: 'var(--text-secondary)' }}>
                       {off}
                     </td>
                     <td
-                      className="sticky-col-leaves tabular-nums"
+                      className="sticky-col-leaves roster-total-col tabular-nums"
                       style={{
                         background: 'var(--surface)',
                         boxShadow: leaves ? 'inset 0 0 0 999px rgba(234, 179, 8, 0.16)' : undefined,
@@ -505,7 +524,7 @@ export default function RosterGrid(p: RosterGridProps) {
                     {cnt}
                   </td>
                 ))}
-                <td colSpan={5} style={{ position: 'sticky', bottom: 0, right: 0, zIndex: 30, background: 'var(--surface-muted)', borderTop: '2px solid var(--border)' }} />
+                <td colSpan={5} className="roster-total-col" style={{ position: 'sticky', bottom: 0, right: 0, zIndex: 30, background: 'var(--surface-muted)', borderTop: '2px solid var(--border)' }} />
               </tr>
             </tfoot>
           )}

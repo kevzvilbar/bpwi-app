@@ -6,7 +6,6 @@ import { useRouter } from 'next/navigation';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { subscribeVisibilityAwareChannel } from '@/lib/supabase/realtime';
 import { DAILY_ACTIVITY_LIST_COLUMNS } from '@/lib/query-columns';
-import { getErrorMessage } from '@/lib/error-utils';
 import { addIsoDays as addDays } from '@/lib/date';
 import { isValidCoordinate } from '@/lib/route-footprints';
 import { resolvePmCreditedOperators } from '@/lib/pm-credit';
@@ -15,11 +14,10 @@ import type { RouteBaseRow } from '@/lib/route-bases';
 import { ACTIVITY_TYPES, canDeleteActivity, canEditActivity, type DailyActivityRow, type JobOrderRow, type ShiftHandoverRow } from '@/lib/activity-types';
 import { NAV_TAB_SYNC_EVENT, type ActivitiesTabId } from '@/lib/navigation';
 import { resolveActivityReviewer, type ActivityProfileLookup } from '@/lib/activity-report-parameters';
-import { isPhotoPurgeEligible } from '@/lib/photo-retention';
 import type { LinkedJobOrder } from '@/components/ActivityLoggerModal';
 import ActivityFeedCard, { type PrintPreviewMode } from '@/components/ActivityFeedCard';
 import DutyMatrixSection from '@/components/activities/DutyMatrixSection';
-import { AlertBanner, Badge, EmptyState, PageHeader, SegmentedTabs } from '@/components/ui';
+import { AlertBanner, EmptyState, PageHeader, SegmentedTabs } from '@/components/ui';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import SampleCleanupHealth from '@/components/SampleCleanupHealth';
 import { enqueueOfflineActivity } from '@/lib/offline-queue';
@@ -144,7 +142,7 @@ export default function ActivitiesMonitor(p: {
   const [flagReason, setFlagReason] = useState('');
   const [pendingDeleteAct, setPendingDeleteAct] = useState<DailyActivityRow | null>(null);
   const [deletingAct, setDeletingAct] = useState(false);
-  const [purging, setPurging] = useState(false);
+  const [paviaReminderDismissed, setPaviaReminderDismissed] = useState(false);
   const [bannerMsg, setBannerMsg] = useState('');
 
   const canManageJo = Boolean(p.isAdmin || p.canLogSampleActivity);
@@ -246,19 +244,6 @@ export default function ActivitiesMonitor(p: {
     });
   }, [dateActivities, filterAreaId, filterType, filterStatus, filterOpId]);
 
-  const photoRetention = useMemo(() => {
-    const nowMs = Date.now();
-    let activeWithPhotos = 0;
-    let expiredCount = 0;
-    for (const a of activities) {
-      if (!a.photos_purged_at && Array.isArray(a.photo_urls) && a.photo_urls.length > 0) {
-        activeWithPhotos += 1;
-        if (isPhotoPurgeEligible(a, nowMs)) expiredCount += 1;
-      }
-    }
-    return { activeWithPhotos, expiredCount };
-  }, [activities]);
-
   const filteredJobOrders = useMemo(() => {
     const scoped = p.canVerifyActivity
       ? jobOrders
@@ -269,24 +254,6 @@ export default function ActivitiesMonitor(p: {
     if (joFilter === 'completed') return scoped.filter((j) => j.status === 'completed' || j.status === 'cancelled');
     return scoped;
   }, [jobOrders, joFilter, p.canVerifyActivity, p.operatorId]);
-
-  async function handlePurgeExpiredPhotos() {
-    setPurging(true);
-    setBannerMsg('');
-    try {
-      const res = await fetch('/api/activities/purge-photos', { method: 'POST' });
-      const json = await res.json();
-      if (!res.ok) setBannerMsg(`Purge error: ${json.error ?? res.statusText}`);
-      else {
-        setBannerMsg(`✓ Purged expired photos from ${json.purgedCount} record(s) (${json.filesRemoved} file(s) removed).`);
-        if (json.purgedCount > 0) router.refresh();
-      }
-    } catch (err: unknown) {
-      setBannerMsg(`Purge error: ${getErrorMessage(err, 'failed')}`);
-    } finally {
-      setPurging(false);
-    }
-  }
 
   async function updateActivityVerification(act: DailyActivityRow, nextStatus: 'verified' | 'flagged', note?: string) {
     if (!p.canVerifyActivity) return;
@@ -396,29 +363,18 @@ export default function ActivitiesMonitor(p: {
             </>
           }
         />
-
-        <div className="row-wrap">
-          <Badge tone="neutral" title="Default 30d retention; 180d for meter tests & leak repairs; flagged or held photos stay up to 365d.">
-            Photo Retention 30d/180d ({photoRetention.activeWithPhotos} active)
-          </Badge>
-          {p.canVerifyActivity && (
-            <button type="button" className="btn btn-sm" disabled={purging} onClick={handlePurgeExpiredPhotos}>
-              {purging ? 'Purging…' : `Purge Expired Photos${photoRetention.expiredCount > 0 ? ` (${photoRetention.expiredCount})` : ''}`}
-            </button>
-          )}
-        </div>
       </div>
 
       {p.isAdmin && <SampleCleanupHealth />}
       {p.schemaWarning && <AlertBanner tone="warn"><b>Setup Notice:</b> {p.schemaWarning}</AlertBanner>}
-      {!paviaTodayDone && tab !== 'pavia-plant' && (p.canLogActivity || p.canVerifyActivity) && (
-        <AlertBanner tone="warn">
+      {!paviaTodayDone && !paviaReminderDismissed && tab !== 'pavia-plant' && (p.canLogActivity || p.canVerifyActivity) && (
+        <AlertBanner tone="warn" onDismiss={() => setPaviaReminderDismissed(true)}>
           <div className="row-between-wrap" style={{ gap: 8 }}>
             <span>
-              <strong>Pavia Plant Daily Meter Reading Due ({p.today}):</strong> Power, Intake Raw, Pre-MMF, Distribution &amp; Free Water meters have not been logged today yet.
+              <strong>Pavia Plant Meter Reading Due ({p.today}):</strong> Not logged today yet.
             </span>
             <button type="button" className="btn btn-primary btn-sm" onClick={() => handleTabChange('pavia-plant')}>
-              Open Pavia Plant Tab
+              Open Pavia Plant
             </button>
           </div>
         </AlertBanner>

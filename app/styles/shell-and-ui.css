@@ -546,14 +546,14 @@
 
 /* Roster compact density helper */
 .schedule-table.is-compact {
-  font-size: 10.5px;
+  font-size: 11.5px;
 }
 .schedule-table.is-compact .operator-row td {
-  height: 24px !important;
-  padding-top: 1px !important;
-  padding-bottom: 1px !important;
-}
-.schedule-table.is-compact thead th {
+  height: 26px !important;
   padding-top: 2px !important;
   padding-bottom: 2px !important;
+}
+.schedule-table.is-compact thead th {
+  padding-top: 3px !important;
+  padding-bottom: 3px !important;
 }

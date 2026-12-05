@@ -457,4 +457,27 @@ describe('Roster', () => {
     await user.click(pickNewBtn);
     expect(screen.getByText('Select cells to copy')).toBeInTheDocument();
   });
+
+  it('defaults to comfortable density, hides summary totals until toggled, and slices days by half-month range', async () => {
+    const user = userEvent.setup();
+    renderRoster();
+
+    const grid = screen.getByRole('grid');
+    expect(grid.className).not.toContain('is-compact');
+    expect(grid.className).toContain('hide-totals');
+
+    const totalsBtn = screen.getByRole('button', { name: 'Show Totals' });
+    await user.click(totalsBtn);
+    expect(screen.getByRole('button', { name: 'Hide Totals' })).toHaveAttribute('aria-pressed', 'true');
+    expect(grid.className).not.toContain('hide-totals');
+
+    const rangeSelect = screen.getByLabelText('Visible roster days');
+    await user.selectOptions(rangeSelect, 'first');
+    expect(within(grid).queryByRole('gridcell', { name: /Alice Santos, 2026-04-16/i })).not.toBeInTheDocument();
+    expect(within(grid).getByRole('gridcell', { name: /Alice Santos, 2026-04-15/i })).toBeInTheDocument();
+
+    await user.selectOptions(rangeSelect, 'second');
+    expect(within(grid).queryByRole('gridcell', { name: /Alice Santos, 2026-04-15/i })).not.toBeInTheDocument();
+    expect(within(grid).getByRole('gridcell', { name: /Alice Santos, 2026-04-16/i })).toBeInTheDocument();
+  });
 });

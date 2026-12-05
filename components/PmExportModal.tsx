@@ -89,6 +89,7 @@ export default function PmExportModal({ currentMonth, typeFilter, statusFilter, 
           <label style={{ fontSize: 12, minWidth: 0, display: 'grid', gap: 4 }}>
             Timeframe
             <select
+              aria-label="Export timeframe"
               className="input"
               value={preset}
               onChange={(e) => setPreset(e.target.value as TimeframePreset)}
@@ -108,7 +109,7 @@ export default function PmExportModal({ currentMonth, typeFilter, statusFilter, 
           {preset !== 'month' && preset !== 'custom' && (
             <label style={{ fontSize: 12, minWidth: 0, display: 'grid', gap: 4 }}>
               Year
-              <select className="input" value={year} onChange={(e) => setYear(Number(e.target.value))}>
+              <select aria-label="Export year" className="input" value={year} onChange={(e) => setYear(Number(e.target.value))}>
                 {yearOptions.map((y) => (
                   <option key={y} value={y}>{y}</option>
                 ))}

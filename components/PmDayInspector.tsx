@@ -276,6 +276,7 @@ export default function PmDayInspector({
                 {canEdit && (
                   <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
                     <select
+                      aria-label={`Status for ${meta?.label ?? t.title}`}
                       className="btn"
                       style={{ padding: '3px 6px', fontSize: 11 }}
                       value={t.status}
@@ -293,6 +294,7 @@ export default function PmDayInspector({
                       <option value="postponed">Postponed</option>
                     </select>
                     <select
+                      aria-label={`Add crew to ${meta?.label ?? t.title}`}
                       className="btn"
                       style={{ padding: '3px 6px', fontSize: 11, flex: 1, minWidth: 0, maxWidth: '100%' }}
                       value=""

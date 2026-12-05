@@ -43,6 +43,10 @@ interface RosterToolbarProps {
   onToggleHint: () => void;
   density: 'compact' | 'comfortable';
   onToggleDensity: () => void;
+  showTotals: boolean;
+  onToggleTotals: () => void;
+  dayRange: 'all' | 'first' | 'second';
+  onChangeDayRange: (v: 'all' | 'first' | 'second') => void;
   desktopPaletteOpen: boolean;
   onToggleDesktopPalette: () => void;
   shifts: Shift[];
@@ -197,6 +201,25 @@ export default function RosterToolbar(p: RosterToolbarProps) {
               {p.desktopPaletteOpen ? 'Palette ▴' : 'Palette ▾'}
             </button>
           )}
+          <select
+            aria-label="Visible roster days"
+            className="btn btn-sm desktop-only"
+            value={p.dayRange}
+            onChange={(e) => p.onChangeDayRange(e.target.value as 'all' | 'first' | 'second')}
+          >
+            <option value="all">Full Month</option>
+            <option value="first">Days 1–15</option>
+            <option value="second">Days 16–End</option>
+          </select>
+          <button
+            type="button"
+            className="btn btn-sm desktop-only"
+            aria-pressed={p.showTotals}
+            onClick={p.onToggleTotals}
+            title="Show or hide monthly summary columns"
+          >
+            {p.showTotals ? 'Hide Totals' : 'Show Totals'}
+          </button>
           <button
             type="button"
             className="btn btn-sm desktop-only"

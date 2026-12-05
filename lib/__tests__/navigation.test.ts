@@ -64,7 +64,7 @@ describe('navigation workspace & role helpers', () => {
     );
     assert.deepEqual(
       opSections[0].items.map((i) => i.href),
-      ['/field', '/activities?tab=monitor', '/pavia-plant', '/activities?tab=job-orders', '/activities?tab=handovers', '/reports?tab=my'],
+      ['/field', '/activities', '/pavia-plant', '/reports'],
     );
 
     const delegatedOpSections = getDrawerSections({
@@ -93,15 +93,15 @@ describe('navigation workspace & role helpers', () => {
     });
     assert.deepEqual(
       adminSections.map((s) => s.id),
-      ['schedule-field', 'dispatch', 'analytics-reports', 'assets', 'admin'],
+      ['operations', 'admin'],
     );
-    assert.equal(adminSections[4].title, 'Administration');
+    assert.equal(adminSections[1].title, 'Administration');
     assert.deepEqual(
-      adminSections[2].items.map((i) => i.id),
-      ['ops-reports', 'ops-gen-report', 'ops-pavia', 'ops-kpi', 'ops-water'],
+      adminSections[0].items.map((i) => i.id),
+      ['ops-schedule', 'ops-monitor', 'ops-pavia', 'ops-pm', 'ops-standby', 'ops-inventory', 'ops-reports'],
     );
     assert.deepEqual(
-      adminSections[4].items.map((i) => i.id),
+      adminSections[1].items.map((i) => i.id),
       ['adm-generate', 'adm-requests', 'adm-org', 'adm-setup'],
     );
 
@@ -112,13 +112,13 @@ describe('navigation workspace & role helpers', () => {
       canApprove: false,
       canVerifyActivity: true,
     });
-    assert.equal(managerSections[4].title, 'Management');
+    assert.equal(managerSections[1].title, 'Management');
     assert.deepEqual(
-      managerSections[2].items.map((i) => i.id),
-      ['ops-reports', 'ops-gen-report', 'ops-pavia', 'ops-kpi', 'ops-water'],
+      managerSections[0].items.map((i) => i.id),
+      ['ops-schedule', 'ops-monitor', 'ops-pavia', 'ops-pm', 'ops-standby', 'ops-inventory', 'ops-reports'],
     );
     assert.deepEqual(
-      managerSections[4].items.map((i) => i.id),
+      managerSections[1].items.map((i) => i.id),
       ['adm-requests', 'adm-org'],
     );
 
@@ -130,11 +130,7 @@ describe('navigation workspace & role helpers', () => {
       canVerifyActivity: true,
     });
     assert.deepEqual(
-      schedulerSections[2].items.map((i) => i.id),
-      ['ops-reports', 'ops-pavia', 'ops-kpi', 'ops-water'],
-    );
-    assert.deepEqual(
-      schedulerSections[4].items.map((i) => i.id),
+      schedulerSections[1].items.map((i) => i.id),
       ['adm-generate', 'adm-org'],
     );
 
@@ -147,11 +143,11 @@ describe('navigation workspace & role helpers', () => {
     });
     assert.deepEqual(
       viewerSections.map((s) => s.id),
-      ['schedule-field', 'dispatch', 'analytics-reports', 'assets'],
+      ['operations'],
     );
     assert.deepEqual(
-      viewerSections[2].items.map((i) => i.id),
-      ['ops-reports'],
+      viewerSections[0].items.map((i) => i.id),
+      ['ops-schedule', 'ops-monitor', 'ops-pavia', 'ops-pm', 'ops-standby', 'ops-inventory', 'ops-reports'],
     );
   });
 

@@ -1,6 +1,7 @@
 'use client';
 
-import type { Dispatch, SetStateAction } from 'react';
+import { useState, type Dispatch, type SetStateAction } from 'react';
+import { getErrorMessage } from '@/lib/error-utils';
 import {
   getSetupSaveLabel,
   SETUP_CELL_STYLE,
@@ -241,6 +242,51 @@ interface SetupUsersAndAuditProps {
   dirty: Set<string>;
 }
 
+function PhotoStorageMaintenanceCard() {
+  const [purging, setPurging] = useState(false);
+  const [purgeMsg, setPurgeMsg] = useState('');
+
+  async function handlePurge() {
+    setPurging(true);
+    setPurgeMsg('');
+    try {
+      const res = await fetch('/api/activities/purge-photos', { method: 'POST' });
+      const json = await res.json();
+      if (!res.ok) setPurgeMsg(`Purge error: ${json.error ?? res.statusText}`);
+      else setPurgeMsg(`✓ Purged expired photos from ${json.purgedCount} record(s) (${json.filesRemoved} file(s) removed).`);
+    } catch (err: unknown) {
+      setPurgeMsg(`Purge error: ${getErrorMessage(err, 'failed')}`);
+    } finally {
+      setPurging(false);
+    }
+  }
+
+  return (
+    <div
+      className="card"
+      style={{
+        padding: '10px 12px',
+        marginBottom: 10,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        flexWrap: 'wrap',
+        gap: 8,
+      }}
+    >
+      <div style={{ display: 'grid', gap: 2 }}>
+        <strong style={{ fontSize: 13 }}>Photo Storage Maintenance (30d / 180d Retention)</strong>
+        <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+          {purgeMsg || 'Manually purge expired activity evidence photos and drain sample cleanup queues.'}
+        </span>
+      </div>
+      <button type="button" className="btn btn-sm" disabled={purging} onClick={() => void handlePurge()}>
+        {purging ? 'Purging…' : 'Purge Expired Photos'}
+      </button>
+    </div>
+  );
+}
+
 export default function SetupUsersAndAudit({
   mode,
   tab,
@@ -397,6 +443,7 @@ export default function SetupUsersAndAudit({
 
     return (
       <>
+        <PhotoStorageMaintenanceCard />
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 6 }}>
           <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
             {auditLoading ? 'Loading recent changes…' : `Showing latest ${auditLogs.length} audit entries`}
@@ -618,6 +665,7 @@ export default function SetupUsersAndAudit({
 
   return (
     <div>
+      <PhotoStorageMaintenanceCard />
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: '8px 10px', borderBottom: '1px solid var(--border-light)' }}>
         <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
           {auditLoading ? 'Loading recent changes…' : `Showing latest ${auditLogs.length} audit entries`}
