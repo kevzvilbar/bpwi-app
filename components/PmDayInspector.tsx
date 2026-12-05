@@ -1,6 +1,7 @@
 'use client';
 
 import type { PmActivityChip, PmOp, PmTask } from '@/components/PmPlannerModals';
+import { Badge } from '@/components/ui';
 import { classifyPmCompletionRoles } from '@/lib/pm-credit';
 
 interface PmDayInspectorProps {
@@ -71,34 +72,31 @@ export default function PmDayInspector({
           <div
             style={{
               marginTop: 6,
-              display: 'inline-block',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 5,
               padding: '2px 8px',
               borderRadius: 6,
               fontSize: 11.5,
-              fontWeight: 700,
-              background: 'var(--danger-bg)',
+              fontWeight: 600,
+              background: 'color-mix(in srgb, var(--danger-bg) 55%, var(--surface))',
               color: 'var(--danger-fg)',
             }}
           >
-            ★ Holiday: {holiday.name} ({holiday.holiday_type.replace(/_/g, ' ')})
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+            </svg>
+            <span>Holiday: {holiday.name} ({holiday.holiday_type.replace(/_/g, ' ')})</span>
           </div>
         )}
       </div>
 
       {/* Crew & Standby Summary */}
-      <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', fontSize: 11, fontWeight: 700 }}>
-        <span style={{ background: 'var(--ok-bg)', color: 'var(--ok-fg)', padding: '2px 7px', borderRadius: 999 }}>
-          {onDuty} on duty
-        </span>
-        <span style={{ background: 'var(--warn-bg)', color: 'var(--warn-fg)', padding: '2px 7px', borderRadius: 999 }}>
-          {onRest} rest
-        </span>
-        <span style={{ background: 'var(--danger-bg)', color: 'var(--danger-fg)', padding: '2px 7px', borderRadius: 999 }}>
-          {onLeave} leave
-        </span>
-        <span style={{ background: 'var(--violet-bg)', color: 'var(--violet-fg)', padding: '2px 7px', borderRadius: 999 }}>
-          ⚡ {dayStandby.length} standby
-        </span>
+      <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', fontSize: 11 }}>
+        <Badge tone="ok" size="sm">{onDuty} on duty</Badge>
+        <Badge tone="warn" size="sm">{onRest} rest</Badge>
+        <Badge tone="danger" size="sm">{onLeave} leave</Badge>
+        <Badge tone="violet" size="sm">{dayStandby.length} standby</Badge>
       </div>
 
       {dayStandby.length > 0 && (
@@ -207,7 +205,14 @@ export default function PmDayInspector({
                           fontWeight: 600,
                         }}
                       >
-                        {conflictReason ? `⚠ ${op.full_name} (${conflictReason})` : op.full_name}
+                        {conflictReason ? (
+                          <>
+                            <span className="pm-conflict-dot" aria-hidden="true" />
+                            <span>{op.full_name} ({conflictReason})</span>
+                          </>
+                        ) : (
+                          op.full_name
+                        )}
                         {canEdit && (
                           <button
                             type="button"
@@ -309,7 +314,7 @@ export default function PmDayInspector({
                         const cReason = getOperatorConflict(t.scheduled_date, o.id);
                         return (
                           <option key={o.id} value={o.id}>
-                            {cReason ? `⚠ ${o.full_name} (${cReason})` : o.full_name}
+                            {cReason ? `${o.full_name} (Conflict: ${cReason})` : o.full_name}
                           </option>
                         );
                       })}

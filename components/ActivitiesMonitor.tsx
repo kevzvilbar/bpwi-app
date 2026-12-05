@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { supabaseBrowser } from '@/lib/supabase/client';
@@ -16,8 +16,9 @@ import { NAV_TAB_SYNC_EVENT, type ActivitiesTabId } from '@/lib/navigation';
 import { resolveActivityReviewer, type ActivityProfileLookup } from '@/lib/activity-report-parameters';
 import type { LinkedJobOrder } from '@/components/ActivityLoggerModal';
 import ActivityFeedCard, { type PrintPreviewMode } from '@/components/ActivityFeedCard';
+import { ActivityDetailFooter, ActivityDetailPanel } from '@/components/activities/ActivityDetailPanel';
 import DutyMatrixSection from '@/components/activities/DutyMatrixSection';
-import { AlertBanner, Badge, EmptyState, PageHeader, SegmentedTabs, SlideOver, StatCard } from '@/components/ui';
+import { AlertBanner, Badge, EmptyState, PageHeader, SegmentedTabs, SlideOver } from '@/components/ui';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import SampleCleanupHealth from '@/components/SampleCleanupHealth';
 import { enqueueOfflineActivity } from '@/lib/offline-queue';
@@ -145,7 +146,37 @@ export default function ActivitiesMonitor(p: {
   const [pendingDeleteAct, setPendingDeleteAct] = useState<DailyActivityRow | null>(null);
   const [deletingAct, setDeletingAct] = useState(false);
   const [paviaReminderDismissed, setPaviaReminderDismissed] = useState(false);
-  const [bannerMsg, setBannerMsg] = useState('');
+  const [banner, setBanner] = useState<{ tone: 'ok' | 'danger'; text: string } | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [focusedRowIdx, setFocusedRowIdx] = useState<number>(-1);
+  const [bulkVerifying, setBulkVerifying] = useState(false);
+  const [verifyUndoToast, setVerifyUndoToast] = useState<{
+    label: string;
+    prior: Array<{
+      id: string;
+      status: DailyActivityRow['status'];
+      verified_by: string | null;
+      verified_at: string | null;
+      review_note: string | null;
+    }>;
+  } | null>(null);
+  const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const showSuccess = useCallback((text: string) => setBanner({ tone: 'ok', text }), []);
+  const showError = useCallback((text: string) => setBanner({ tone: 'danger', text }), []);
+  const handleExternalBannerMsg = useCallback((msg: string) => {
+    if (!msg) {
+      setBanner(null);
+      return;
+    }
+    const clean = msg.replace(/^✓\s*/, '');
+    const isErr = /could not|failed|error|unable/i.test(clean) && !msg.startsWith('✓');
+    setBanner({ tone: isErr ? 'danger' : 'ok', text: clean });
+  }, []);
+
+  useEffect(() => () => {
+    if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+  }, []);
 
   const canManageJo = Boolean(p.isAdmin || p.canLogSampleActivity);
   const [joFilter, setJoFilter] = useState<'open' | 'completed' | 'all'>('open');
@@ -181,11 +212,11 @@ export default function ActivitiesMonitor(p: {
         }
         return next;
       });
-      setBannerMsg(`✓ Synced ${forDate.length} offline activity log${forDate.length === 1 ? '' : 's'}.`);
+      showSuccess(`Synced ${forDate.length} offline activity log${forDate.length === 1 ? '' : 's'}.`);
     };
     window.addEventListener('bpwi-offline-activity-synced', onSynced);
     return () => window.removeEventListener('bpwi-offline-activity-synced', onSynced);
-  }, [p.date]);
+  }, [p.date, showSuccess]);
 
   const opBy = useMemo(() => new Map(p.operators.map((o) => [o.id, o])), [p.operators]);
   const profileById = useMemo(() => new Map((p.profiles ?? []).map((u) => [u.id, u])), [p.profiles]);
@@ -262,22 +293,180 @@ export default function ActivitiesMonitor(p: {
     return scoped;
   }, [jobOrders, joFilter, p.canVerifyActivity, p.operatorId]);
 
-  async function updateActivityVerification(act: DailyActivityRow, nextStatus: 'verified' | 'flagged', note?: string) {
-    if (!p.canVerifyActivity) return;
-    const { data, error } = await supabaseBrowser()
-      .from('daily_activities')
-      .update({ status: nextStatus, verified_by: p.userId, verified_at: new Date().toISOString(), review_note: note?.trim() || null })
-      .eq('id', act.id)
-      .select(DAILY_ACTIVITY_LIST_COLUMNS)
-      .single();
-    if (error) {
-      setBannerMsg(`Could not update verification: ${error.message}`);
-      return;
+  const pushVerifyUndoToast = useCallback(
+    (
+      rows: DailyActivityRow[],
+      label: string,
+    ) => {
+      if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+      setVerifyUndoToast({
+        label,
+        prior: rows.map((r) => ({
+          id: r.id,
+          status: r.status,
+          verified_by: r.verified_by ?? null,
+          verified_at: r.verified_at ?? null,
+          review_note: r.review_note ?? null,
+        })),
+      });
+      undoTimerRef.current = setTimeout(() => setVerifyUndoToast(null), 7000);
+    },
+    [],
+  );
+
+  const updateActivityVerification = useCallback(
+    async (act: DailyActivityRow, nextStatus: 'verified' | 'flagged', note?: string) => {
+      if (!p.canVerifyActivity) return;
+      const { data, error } = await supabaseBrowser()
+        .from('daily_activities')
+        .update({ status: nextStatus, verified_by: p.userId, verified_at: new Date().toISOString(), review_note: note?.trim() || null })
+        .eq('id', act.id)
+        .select(DAILY_ACTIVITY_LIST_COLUMNS)
+        .single();
+      if (error) {
+        showError(`Could not update verification: ${error.message}`);
+        return;
+      }
+      setActivities((prev) => prev.map((x) => (x.id === act.id ? (data as unknown as DailyActivityRow) : x)));
+      setSelectedIds((prev) => prev.filter((id) => id !== act.id));
+      setFlaggingId(null);
+      setFlagReason('');
+      if (nextStatus === 'verified') {
+        const typeLabel = ACTIVITY_BY_ID[act.activity_type]?.shortLabel ?? act.activity_type;
+        pushVerifyUndoToast([act], `${typeLabel} marked verified`);
+      }
+    },
+    [p.canVerifyActivity, p.userId, pushVerifyUndoToast, showError],
+  );
+
+  const verifiableFiltered = useMemo(
+    () => filteredActivities.filter((a) => p.canVerifyActivity && !a.is_sample && a.status !== 'verified'),
+    [filteredActivities, p.canVerifyActivity],
+  );
+  const selectedIdSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+  const selectedVerifiableRows = useMemo(
+    () => verifiableFiltered.filter((a) => selectedIdSet.has(a.id)),
+    [verifiableFiltered, selectedIdSet],
+  );
+
+  const bulkVerifySelected = useCallback(async () => {
+    if (!p.canVerifyActivity || selectedVerifiableRows.length === 0 || bulkVerifying) return;
+    setBulkVerifying(true);
+    try {
+      const ids = selectedVerifiableRows.map((r) => r.id);
+      const { data, error } = await supabaseBrowser()
+        .from('daily_activities')
+        .update({ status: 'verified', verified_by: p.userId, verified_at: new Date().toISOString(), review_note: null })
+        .in('id', ids)
+        .select(DAILY_ACTIVITY_LIST_COLUMNS);
+      if (error) {
+        showError(`Could not verify selected logs: ${error.message}`);
+        return;
+      }
+      const updatedMap = new Map(((data ?? []) as unknown as DailyActivityRow[]).map((r) => [r.id, r]));
+      setActivities((prev) => prev.map((x) => updatedMap.get(x.id) ?? x));
+      setSelectedIds([]);
+      pushVerifyUndoToast(
+        selectedVerifiableRows,
+        `${selectedVerifiableRows.length} log${selectedVerifiableRows.length === 1 ? '' : 's'} marked verified`,
+      );
+    } finally {
+      setBulkVerifying(false);
     }
-    setActivities((prev) => prev.map((x) => (x.id === act.id ? (data as unknown as DailyActivityRow) : x)));
-    setFlaggingId(null);
-    setFlagReason('');
-  }
+  }, [p.canVerifyActivity, p.userId, selectedVerifiableRows, bulkVerifying, pushVerifyUndoToast, showError]);
+
+  const undoLastVerify = useCallback(async () => {
+    if (!verifyUndoToast || !p.canVerifyActivity) return;
+    const { prior } = verifyUndoToast;
+    setVerifyUndoToast(null);
+    if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+
+    const restored: DailyActivityRow[] = [];
+    for (const snap of prior) {
+      const { data, error } = await supabaseBrowser()
+        .from('daily_activities')
+        .update({
+          status: snap.status,
+          verified_by: snap.verified_by,
+          verified_at: snap.verified_at,
+          review_note: snap.review_note,
+        })
+        .eq('id', snap.id)
+        .select(DAILY_ACTIVITY_LIST_COLUMNS)
+        .single();
+      if (error) {
+        showError(`Could not undo verification: ${error.message}`);
+        return;
+      }
+      if (data) restored.push(data as unknown as DailyActivityRow);
+    }
+    const restoredMap = new Map(restored.map((r) => [r.id, r]));
+    setActivities((prev) => prev.map((x) => restoredMap.get(x.id) ?? x));
+  }, [verifyUndoToast, p.canVerifyActivity, showError]);
+
+  useEffect(() => {
+    if (tab !== 'monitor' || activityView !== 'list') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (loggerOpen || pendingDeleteAct !== null || printState !== null) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (e.key === 'Escape') {
+        if (selectedActivityId) {
+          setSelectedActivityId(null);
+          return;
+        }
+        if (selectedIds.length > 0) {
+          setSelectedIds([]);
+        }
+        return;
+      }
+      if (filteredActivities.length === 0) return;
+      if (e.key === 'j' || e.key === 'ArrowDown') {
+        e.preventDefault();
+        setFocusedRowIdx((idx) => Math.min(filteredActivities.length - 1, Math.max(0, idx + 1)));
+      } else if (e.key === 'k' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        setFocusedRowIdx((idx) => Math.max(0, idx <= 0 ? 0 : idx - 1));
+      } else if ((e.key === 'Enter' || e.key === 'o') && focusedRowIdx >= 0 && focusedRowIdx < filteredActivities.length) {
+        e.preventDefault();
+        setSelectedActivityId(filteredActivities[focusedRowIdx].id);
+      } else if (e.key === 'x' && p.canVerifyActivity && focusedRowIdx >= 0 && focusedRowIdx < filteredActivities.length) {
+        const row = filteredActivities[focusedRowIdx];
+        if (!row.is_sample && row.status !== 'verified') {
+          e.preventDefault();
+          setSelectedIds((prev) => (prev.includes(row.id) ? prev.filter((id) => id !== row.id) : [...prev, row.id]));
+        }
+      } else if (e.key === 'v' && p.canVerifyActivity && focusedRowIdx >= 0 && focusedRowIdx < filteredActivities.length) {
+        const row = filteredActivities[focusedRowIdx];
+        if (!row.is_sample && row.status !== 'verified') {
+          e.preventDefault();
+          void updateActivityVerification(row, 'verified');
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    tab,
+    activityView,
+    loggerOpen,
+    pendingDeleteAct,
+    printState,
+    selectedActivityId,
+    selectedIds.length,
+    filteredActivities,
+    focusedRowIdx,
+    p.canVerifyActivity,
+    updateActivityVerification,
+  ]);
 
   async function togglePhotoHold(act: DailyActivityRow) {
     if (!p.canVerifyActivity || act.is_sample) return;
@@ -293,11 +482,11 @@ export default function ActivitiesMonitor(p: {
       .select(DAILY_ACTIVITY_LIST_COLUMNS)
       .single();
     if (error) {
-      setBannerMsg(`Could not update photo hold: ${error.message}`);
+      showError(`Could not update photo hold: ${error.message}`);
       return;
     }
     setActivities((prev) => prev.map((x) => (x.id === act.id ? (data as unknown as DailyActivityRow) : x)));
-    setBannerMsg(nextHold ? '✓ Evidence hold placed on photos (protected up to 365 days).' : '✓ Evidence photo hold released.');
+    showSuccess(nextHold ? 'Evidence hold placed on photos (protected up to 365 days).' : 'Evidence photo hold released.');
   }
 
   async function handleDeleteActivity(act: DailyActivityRow) {
@@ -309,15 +498,16 @@ export default function ActivitiesMonitor(p: {
         .eq('id', act.id)
         .select('id');
       if (error) {
-        setBannerMsg(`Could not delete activity: ${error.message}`);
+        showError(`Could not delete activity: ${error.message}`);
         return;
       }
       if (!data || data.length === 0) {
-        setBannerMsg('Could not delete activity: reviewed logs cannot be deleted.');
+        showError('Could not delete activity: reviewed logs cannot be deleted.');
         return;
       }
       setActivities((prev) => prev.filter((x) => x.id !== act.id));
-      setBannerMsg('✓ Activity deleted.');
+      if (selectedActivityId === act.id) setSelectedActivityId(null);
+      showSuccess('Activity deleted.');
     } finally {
       setDeletingAct(false);
       setPendingDeleteAct(null);
@@ -413,35 +603,43 @@ export default function ActivitiesMonitor(p: {
           </div>
         </AlertBanner>
       )}
-      {bannerMsg && <AlertBanner tone={bannerMsg.startsWith('✓') ? 'ok' : 'danger'} onDismiss={() => setBannerMsg('')}>{bannerMsg}</AlertBanner>}
+      {banner && <AlertBanner tone={banner.tone} onDismiss={() => setBanner(null)}>{banner.text}</AlertBanner>}
 
-      <div className="grid-auto-sm">
+      <section
+        aria-label="Today operations summary"
+        className={`today-summary-band${!p.canVerifyActivity ? ' cols-3' : ''}`}
+      >
         {p.canVerifyActivity && (
-          <StatCard
-            label="Crew on Duty"
-            value={onDutyCount}
-            subtitle={idleOnDutyCount > 0 ? `${idleOnDutyCount} without logs yet` : 'All on-duty crew active'}
-            subtitleTone={idleOnDutyCount > 0 ? 'warn' : 'ok'}
-          />
+          <div className="today-summary-cell">
+            <span className="today-summary-label">Crew on Duty</span>
+            <span className="today-summary-value">{onDutyCount}</span>
+            <span className={`today-summary-sub ${idleOnDutyCount > 0 ? 'tone-warn' : 'tone-ok'}`}>
+              {idleOnDutyCount > 0 ? `${idleOnDutyCount} without logs yet` : 'All on-duty crew active'}
+            </span>
+          </div>
         )}
-        <StatCard
-          label="Logged Activities"
-          value={dateActivities.length}
-          subtitle={`${verifiedCount} verified · ${flaggedCount} flagged`}
-        />
-        <StatCard
-          label="Open Job Orders"
-          value={openJoCount}
-          subtitle={openHighJos > 0 ? `${openHighJos} high priority` : 'No high priority'}
-          subtitleTone={openHighJos > 0 ? 'danger' : 'ok'}
-        />
-        <StatCard
-          label="Plant Meter"
-          value={paviaTodayDone ? 'Logged' : 'Due'}
-          subtitle={formatShortDayDate(p.date)}
-          subtitleTone={paviaTodayDone ? 'ok' : 'warn'}
-        />
-      </div>
+        <div className="today-summary-cell">
+          <span className="today-summary-label">Logged Activities</span>
+          <span className="today-summary-value">{dateActivities.length}</span>
+          <span className="today-summary-sub">
+            {verifiedCount} verified · {flaggedCount} flagged
+          </span>
+        </div>
+        <div className="today-summary-cell">
+          <span className="today-summary-label">Open Job Orders</span>
+          <span className="today-summary-value">{openJoCount}</span>
+          <span className={`today-summary-sub ${openHighJos > 0 ? 'tone-danger' : 'tone-ok'}`}>
+            {openHighJos > 0 ? `${openHighJos} high priority` : 'No high priority'}
+          </span>
+        </div>
+        <div className="today-summary-cell">
+          <span className="today-summary-label">Plant Meter</span>
+          <span className="today-summary-value">{paviaTodayDone ? 'Logged' : 'Due'}</span>
+          <span className={`today-summary-sub ${paviaTodayDone ? 'tone-ok' : 'tone-warn'}`}>
+            {formatShortDayDate(p.date)}
+          </span>
+        </div>
+      </section>
 
       <div className="mobile-scroll-tabs">
         <SegmentedTabs
@@ -560,62 +758,138 @@ export default function ActivitiesMonitor(p: {
               }
             />
           ) : activityView === 'list' ? (
-            <div className="card activity-list">
-              {filteredActivities.map((act) => {
-                const def = ACTIVITY_BY_ID[act.activity_type];
-                const area = act.area_code_id ? areaBy.get(act.area_code_id) : undefined;
-                const leadName = act.lead_operator_id ? opBy.get(act.lead_operator_id)?.full_name : undefined;
-                const crewCount = (act.crew_operator_ids ?? []).filter((id) => opBy.has(id)).length;
-                const statusTone = act.status === 'verified' ? 'ok' : act.status === 'flagged' ? 'danger' : 'info';
-                const isResubmitted = act.status === 'submitted' && Boolean(act.review_note);
-                const isSelected = selectedActivityId === act.id;
-                const siteLabel = `${area ? area.code : 'Unassigned'}${act.site_or_well ? ` — ${act.site_or_well}` : ''}`;
-                return (
-                  <div
-                    key={act.id}
-                    className={`activity-list-row${isSelected ? ' is-selected' : ''}`}
-                    onClick={() => setSelectedActivityId(act.id)}
-                  >
-                    <span className="activity-list-time">{fmtTimeManila(act.completed_at ?? act.created_at)}</span>
-                    <span className="activity-list-type">
-                      <span
-                        className="activity-list-dot"
-                        aria-hidden="true"
-                        style={{ background: def?.color ?? 'var(--primary)' }}
-                      />
-                      <span className="truncate">{def?.label ?? act.activity_type}</span>
-                    </span>
-                    <span className="activity-list-site" title={siteLabel}>{siteLabel}</span>
-                    <span className="activity-list-lead">
-                      {leadName ?? 'Unspecified'}{crewCount > 0 ? ` +${crewCount}` : ''}
-                    </span>
-                    <span className="row-xs">
-                      {isResubmitted && <Badge size="sm" tone="warn">Revised</Badge>}
-                      <Badge size="sm" tone={statusTone}>
-                        {act.status.charAt(0).toUpperCase() + act.status.slice(1)}
-                      </Badge>
-                    </span>
-                    <span className="activity-list-actions" onClick={(e) => e.stopPropagation()}>
-                      {p.canVerifyActivity && !act.is_sample && act.status !== 'verified' && (
+            <div className="stack-xs">
+              {selectedVerifiableRows.length > 0 && (
+                <div className="activity-bulk-bar" role="region" aria-label="Bulk verification actions">
+                  <span className="text-sm font-bold tabular-nums">
+                    {selectedVerifiableRows.length} selected for verification
+                  </span>
+                  <div className="row-xs">
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      disabled={bulkVerifying}
+                      onClick={() => setSelectedIds([])}
+                    >
+                      Clear
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      disabled={bulkVerifying}
+                      onClick={() => void bulkVerifySelected()}
+                    >
+                      {bulkVerifying ? 'Verifying…' : `Verify Selected (${selectedVerifiableRows.length})`}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <div className="card activity-list">
+                <div className={`activity-list-header${p.canVerifyActivity ? ' has-select' : ''}`}>
+                  {p.canVerifyActivity && (
+                    <input
+                      type="checkbox"
+                      aria-label="Select all verifiable logs"
+                      checked={verifiableFiltered.length > 0 && selectedVerifiableRows.length === verifiableFiltered.length}
+                      disabled={verifiableFiltered.length === 0}
+                      onChange={(e) =>
+                        setSelectedIds(e.target.checked ? verifiableFiltered.map((a) => a.id) : [])
+                      }
+                    />
+                  )}
+                  <span>Time</span>
+                  <span>Activity</span>
+                  <span>Site</span>
+                  <span>Lead</span>
+                  <span>Status</span>
+                  <span style={{ textAlign: 'right' }}>Actions</span>
+                </div>
+                {filteredActivities.map((act, rowIdx) => {
+                  const def = ACTIVITY_BY_ID[act.activity_type];
+                  const area = act.area_code_id ? areaBy.get(act.area_code_id) : undefined;
+                  const leadName = act.lead_operator_id ? opBy.get(act.lead_operator_id)?.full_name : undefined;
+                  const crewCount = (act.crew_operator_ids ?? []).filter((id) => opBy.has(id)).length;
+                  const statusTone = act.status === 'verified' ? 'ok' : act.status === 'flagged' ? 'danger' : 'info';
+                  const isResubmitted = act.status === 'submitted' && Boolean(act.review_note);
+                  const isSelected = selectedActivityId === act.id;
+                  const isFocused = focusedRowIdx === rowIdx;
+                  const canBulkCheck = p.canVerifyActivity && !act.is_sample && act.status !== 'verified';
+                  const isChecked = canBulkCheck && selectedIdSet.has(act.id);
+                  const siteLabel = `${area ? area.code : 'Unassigned'}${act.site_or_well ? ` — ${act.site_or_well}` : ''}`;
+                  return (
+                    <div
+                      key={act.id}
+                      className={`activity-list-row${p.canVerifyActivity ? ' has-select' : ''}${isSelected ? ' is-selected' : ''}${isFocused ? ' is-focused' : ''}`}
+                      onClick={() => {
+                        setFocusedRowIdx(rowIdx);
+                        setSelectedActivityId(act.id);
+                      }}
+                    >
+                      {p.canVerifyActivity && (
+                        <span className="activity-list-select" onClick={(e) => e.stopPropagation()}>
+                          <input
+                            type="checkbox"
+                            aria-label={`Select ${def?.label ?? act.activity_type} at ${siteLabel}`}
+                            checked={isChecked}
+                            disabled={!canBulkCheck}
+                            onChange={(e) => {
+                              setSelectedIds((prev) =>
+                                e.target.checked
+                                  ? prev.includes(act.id)
+                                    ? prev
+                                    : [...prev, act.id]
+                                  : prev.filter((id) => id !== act.id),
+                              );
+                            }}
+                          />
+                        </span>
+                      )}
+                      <span className="activity-list-time">{fmtTimeManila(act.completed_at ?? act.created_at)}</span>
+                      <span className="activity-list-type">
+                        <span
+                          className="activity-list-dot"
+                          aria-hidden="true"
+                          style={{ background: def?.color ?? 'var(--primary)' }}
+                        />
+                        <span className="truncate">{def?.label ?? act.activity_type}</span>
+                      </span>
+                      <span className="activity-list-site" title={siteLabel}>{siteLabel}</span>
+                      <span className="activity-list-lead">
+                        {leadName ?? 'Unspecified'}{crewCount > 0 ? ` +${crewCount}` : ''}
+                      </span>
+                      <span className="row-xs">
+                        {isResubmitted && <Badge size="sm" tone="warn">Revised</Badge>}
+                        <Badge size="sm" tone={statusTone}>
+                          {act.status.charAt(0).toUpperCase() + act.status.slice(1)}
+                        </Badge>
+                      </span>
+                      <span className="activity-list-actions" onClick={(e) => e.stopPropagation()}>
+                        {canBulkCheck && (
+                          <button
+                            type="button"
+                            className="btn btn-xs btn-outline-verify"
+                            onClick={() => void updateActivityVerification(act, 'verified')}
+                          >
+                            Verify
+                          </button>
+                        )}
                         <button
                           type="button"
-                          className="btn btn-primary btn-xs"
-                          onClick={() => void updateActivityVerification(act, 'verified')}
+                          className="btn btn-xs"
+                          onClick={() => setSelectedActivityId(act.id)}
                         >
-                          ✓ Verify
+                          Details
                         </button>
-                      )}
-                      <button
-                        type="button"
-                        className="btn btn-xs"
-                        onClick={() => setSelectedActivityId(act.id)}
-                      >
-                        Details
-                      </button>
-                    </span>
-                  </div>
-                );
-              })}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="desktop-only text-muted-xs" style={{ paddingLeft: 4 }}>
+                Shortcuts: <b>j</b>/<b>k</b> move · <b>Enter</b> open details · <b>x</b> select · <b>v</b> verify · <b>Esc</b> close
+              </div>
             </div>
           ) : (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 340px), 1fr))', gap: 12 }}>
@@ -649,7 +923,7 @@ export default function ActivitiesMonitor(p: {
           onJobOrderCreated={(jo) => setJobOrders((prev) => [jo, ...prev])}
           onJobOrderUpdated={(jo) => setJobOrders((prev) => prev.map((x) => (x.id === jo.id ? jo : x)))}
           onFulfillJobOrder={(jo) => { setLinkedJoForLog(jo); setLoggerLeadOpId(jo.assigned_operator_ids?.[0] ?? p.operatorId); setLoggerOpen(true); }}
-          onPrintJobOrder={(jo) => setPrintState({ mode: 'activity', jobOrder: jo })} onBannerMsg={setBannerMsg}
+          onPrintJobOrder={(jo) => setPrintState({ mode: 'activity', jobOrder: jo })} onBannerMsg={handleExternalBannerMsg}
         />
       )}
 
@@ -658,7 +932,7 @@ export default function ActivitiesMonitor(p: {
           orgId={p.orgId} userId={p.userId} operatorId={p.operatorId} date={p.date} canLogHandover={canLogHandover} canLogRealHandover={p.canLogActivity} canLogSample={p.canLogSampleActivity}
           dateActivities={dateActivities} idleOnDutyCount={idleOnDutyCount} openHighJos={openHighJos} overduePms={overduePms}
           handovers={handovers} operators={p.operators} stationAreas={stationAreas} opBy={opBy} areaBy={areaBy}
-          onHandoverCreated={(ho) => setHandovers((prev) => [ho, ...prev])} onBannerMsg={setBannerMsg}
+          onHandoverCreated={(ho) => setHandovers((prev) => [ho, ...prev])} onBannerMsg={handleExternalBannerMsg}
         />
       )}
 
@@ -714,9 +988,9 @@ export default function ActivitiesMonitor(p: {
           onSaved={(act, opts) => {
             if (!opts?.offline) {
               setActivities((prev) => (prev.some((x) => x.id === act.id) ? prev.map((x) => (x.id === act.id ? act : x)) : [act, ...prev]));
-              setBannerMsg(opts?.linkedWarning ?? (editingActivity ? '✓ Activity updated.' : '✓ Activity logged.'));
+              handleExternalBannerMsg(opts?.linkedWarning ?? (editingActivity ? 'Activity updated.' : 'Activity logged.'));
             } else if (opts?.linkedWarning) {
-              setBannerMsg(opts.linkedWarning);
+              handleExternalBannerMsg(opts.linkedWarning);
             }
             if (linkedJoForLog && !act.is_sample && !opts?.offline) {
               setJobOrders((prev) => prev.map((j) => (j.id === linkedJoForLog.id ? { ...j, status: 'completed', completed_at: new Date().toISOString(), ...(opts?.tatJustification ? { tat_justification: opts.tatJustification } : {}) } : j)));
@@ -745,9 +1019,73 @@ export default function ActivitiesMonitor(p: {
             : undefined
         }
         size="md"
+        footer={
+          selectedActivity ? (
+            <ActivityDetailFooter
+              act={selectedActivity}
+              canVerifyActivity={p.canVerifyActivity}
+              canEdit={canEditActivity(selectedActivity, p.userId, p.isAdmin)}
+              canDelete={canDeleteActivity(selectedActivity, p.userId, p.isAdmin)}
+              isFlagging={flaggingId === selectedActivity.id}
+              onVerify={() => void updateActivityVerification(selectedActivity, 'verified')}
+              onToggleFlag={() => {
+                setFlaggingId(flaggingId === selectedActivity.id ? null : selectedActivity.id);
+                setFlagReason('');
+              }}
+              onTogglePhotoHold={() => void togglePhotoHold(selectedActivity)}
+              onPrint={(mode) => setPrintState({ mode, activity: selectedActivity })}
+              onEdit={() => {
+                setLinkedJoForLog(null);
+                setEditingActivity(selectedActivity);
+                setLoggerOpen(true);
+              }}
+              onDelete={() => setPendingDeleteAct(selectedActivity)}
+            />
+          ) : undefined
+        }
       >
-        {selectedActivity && renderFeedCard(selectedActivity)}
+        {selectedActivity && (
+          <ActivityDetailPanel
+            act={selectedActivity}
+            area={selectedActivity.area_code_id ? areaBy.get(selectedActivity.area_code_id) : undefined}
+            leadName={selectedActivity.lead_operator_id ? opBy.get(selectedActivity.lead_operator_id)?.full_name : undefined}
+            crewNames={(selectedActivity.crew_operator_ids ?? []).map((id) => opBy.get(id)?.full_name).filter(Boolean) as string[]}
+            reviewer={resolveActivityReviewer(selectedActivity, profileById)}
+            isFlagging={flaggingId === selectedActivity.id}
+            flagReason={flagReason}
+            onFlagReasonChange={setFlagReason}
+            onCancelFlag={() => {
+              setFlaggingId(null);
+              setFlagReason('');
+            }}
+            onConfirmFlag={() => void updateActivityVerification(selectedActivity, 'flagged', flagReason)}
+          />
+        )}
       </SlideOver>
+
+      {verifyUndoToast && (
+        <div role="status" aria-live="polite" className="row-md undo-toast undo-toast-surface">
+          <span>{verifyUndoToast.label}</span>
+          <button type="button" className="btn btn-sm font-bold" onClick={() => void undoLastVerify()}>
+            Undo
+          </button>
+          <button
+            type="button"
+            aria-label="Dismiss undo notification"
+            onClick={() => setVerifyUndoToast(null)}
+            style={{
+              background: 'transparent',
+              border: 'none',
+              color: 'inherit',
+              cursor: 'pointer',
+              fontSize: 14,
+              padding: '2px 4px',
+            }}
+          >
+            ✕
+          </button>
+        </div>
+      )}
 
       <ConfirmDialog
         open={pendingDeleteAct !== null} title="Delete activity log?"

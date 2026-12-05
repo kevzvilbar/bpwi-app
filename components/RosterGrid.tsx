@@ -9,6 +9,7 @@ import {
   isHolidayArea,
   isLeaveArea,
   isRestArea,
+  resolveShiftAccentColors,
   type Area,
   type CopiedScheduleBlock,
   type GridRect,
@@ -219,9 +220,13 @@ export default function RosterGrid(p: RosterGridProps) {
                       whiteSpace: 'nowrap',
                     }}
                   >
-                    <div style={{ lineHeight: 1.15 }}>
-                      {d.dayNum}
-                      {hol && <span style={{ marginLeft: 2, color: '#fde68a' }} aria-label="Holiday">★</span>}
+                    <div style={{ lineHeight: 1.15, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 2 }}>
+                      <span>{d.dayNum}</span>
+                      {hol && (
+                        <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" aria-label="Holiday" style={{ color: '#fde68a', flexShrink: 0 }}>
+                          <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                        </svg>
+                      )}
                     </div>
                     <div style={{ fontSize: 12, fontWeight: 500, opacity: 0.9 }}>{d.dowLabel}</div>
                   </th>
@@ -324,7 +329,7 @@ export default function RosterGrid(p: RosterGridProps) {
 
                       const isWorkingCell = !isOffArea && Boolean(effShift && !effShift.is_off);
                       const isOffCell = isOffArea || Boolean(effShift?.is_off);
-                      const shiftAccent = s?.background_color || 'var(--accent)';
+                      const shiftAccents = resolveShiftAccentColors(s);
                       const cellText =
                         !isOffArea && effShift && !effShift.is_off
                           ? `${effShift.code}·${a?.code ?? DEFAULT_STATION_CODE}`
@@ -349,11 +354,14 @@ export default function RosterGrid(p: RosterGridProps) {
                               ? '1.5px solid var(--accent)'
                               : undefined;
                       const copyShadow = isPastePreview
-                        ? `${isWorkingCell ? 'inset 3px 0 0 0 var(--shift-accent), ' : ''}inset 0 0 0 999px rgba(22, 163, 74, 0.22)`
+                        ? `${isWorkingCell ? 'inset 3.5px 0 0 0 var(--shift-accent-light, var(--accent)), ' : ''}inset 0 0 0 999px rgba(22, 163, 74, 0.22)`
                         : isInCopySelect
-                          ? `${isWorkingCell ? 'inset 3px 0 0 0 var(--shift-accent), ' : ''}inset 0 0 0 999px rgba(14, 165, 233, 0.22)`
+                          ? `${isWorkingCell ? 'inset 3.5px 0 0 0 var(--shift-accent-light, var(--accent)), ' : ''}inset 0 0 0 999px rgba(14, 165, 233, 0.22)`
                           : undefined;
-                      const cellStyle: CSSProperties & { '--shift-accent'?: string } = {
+                      const cellStyle: CSSProperties & {
+                        '--shift-accent-light'?: string;
+                        '--shift-accent-dark'?: string;
+                      } = {
                         position: 'relative',
                         textAlign: 'center',
                         cursor: p.canOperate
@@ -367,7 +375,10 @@ export default function RosterGrid(p: RosterGridProps) {
                         padding: '0 4px',
                         whiteSpace: 'nowrap',
                         ...(isWorkingCell
-                          ? { '--shift-accent': shiftAccent }
+                          ? {
+                              '--shift-accent-light': shiftAccents.light,
+                              '--shift-accent-dark': shiftAccents.dark,
+                            }
                           : !isOffCell
                             ? {
                                 background: d.isWeekend ? 'var(--surface-muted)' : 'var(--surface)',

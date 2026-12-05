@@ -35,9 +35,7 @@ export interface DutyMatrixSectionProps {
 export default function DutyMatrixSection({
   date,
   dutyMatrix,
-  visibleDutyRows,
   idleOnDutyCount,
-  matrixPreviewCount,
   matrixExpanded,
   filterOpId,
   isAdmin,
@@ -51,105 +49,124 @@ export default function DutyMatrixSection({
   const extraActiveCount = dutyMatrix.length - onDutyCount;
 
   return (
-    <div className="card card-pad stack-sm">
-      <div className="row-between-wrap">
-        <div>
-          <strong style={{ fontSize: 14.5 }}>Daily Operator Activity Matrix · {formatShortDayDate(date)}</strong>
-          <div className="text-secondary-xs">
-            Reconciles today&apos;s scheduled roster crew against logged activities and closed PM tasks.
-          </div>
-        </div>
-        <div className="row-wrap" style={{ gap: 6 }}>
-          <Badge tone="ok">{onDutyCount} on duty</Badge>
+    <div className="card stack-sm" style={{ padding: matrixExpanded ? 14 : '8px 12px' }}>
+      <div className="duty-strip" style={{ padding: 0 }}>
+        <div className="duty-strip-summary">
+          <strong className="section-eyebrow" style={{ marginRight: 2 }}>
+            Crew ({formatShortDayDate(date)})
+          </strong>
+          <Badge size="sm" tone="ok">{onDutyCount} on duty</Badge>
           {extraActiveCount > 0 && (
-            <Badge tone="info">+{extraActiveCount} standby / off-duty active</Badge>
+            <Badge size="sm" tone="info">+{extraActiveCount} standby</Badge>
           )}
           {idleOnDutyCount > 0 && (
-            <Badge tone="warn">
-              {idleOnDutyCount} on-duty operator{idleOnDutyCount === 1 ? '' : 's'} with 0 logs yet
-            </Badge>
+            <Badge size="sm" tone="warn">{idleOnDutyCount} idle</Badge>
           )}
         </div>
+
+        <div className="duty-strip-chips" role="group" aria-label="Filter logs by crew member">
+          {dutyMatrix.length === 0 ? (
+            <span className="text-secondary-xs">No crew scheduled</span>
+          ) : (
+            dutyMatrix.map((row) => {
+              const hasOutput = row.logsCount > 0 || row.pmsClosedToday > 0;
+              const isFiltered = filterOpId === row.op.id;
+              const totalCount = row.logsCount + row.pmsClosedToday;
+              return (
+                <button
+                  key={row.op.id}
+                  type="button"
+                  aria-pressed={isFiltered}
+                  className={`duty-chip${isFiltered ? ' is-active' : ''}`}
+                  onClick={() => onToggleFilterOp(isFiltered ? '' : row.op.id)}
+                  title={`${row.op.full_name} · ${row.shift ? row.shift.code : 'Unscheduled'} (${row.logsCount} logs${row.pmsClosedToday ? `, ${row.pmsClosedToday} PM` : ''})`}
+                >
+                  <span
+                    className="duty-chip-dot"
+                    aria-hidden="true"
+                    style={{ background: hasOutput ? 'var(--dot-ok)' : 'var(--dot-warn)' }}
+                  />
+                  <span>{row.op.full_name}</span>
+                  <span className="tabular-nums text-secondary-xs">{totalCount}</span>
+                </button>
+              );
+            })
+          )}
+        </div>
+
+        {dutyMatrix.length > 0 && (
+          <button
+            type="button"
+            className="btn btn-xs"
+            style={{ flexShrink: 0 }}
+            aria-expanded={matrixExpanded}
+            onClick={onToggleExpanded}
+          >
+            {matrixExpanded ? 'Collapse' : 'Matrix'}
+          </button>
+        )}
       </div>
 
-      {dutyMatrix.length === 0 ? (
-        <div className="text-secondary-sm">No operators scheduled on duty or standby for {formatShortDayDate(date)}.</div>
-      ) : (
-        <>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 8 }}>
-            {visibleDutyRows.map((row) => {
-              const hasOutput = row.logsCount > 0 || row.pmsClosedToday > 0;
-              const canLogForThisOp = isAdmin || (canLogActivity && currentOperatorId === row.op.id);
-              const isFiltered = filterOpId === row.op.id;
-              return (
-                <div
-                  key={row.op.id}
-                  className="card stack-xs"
-                  style={{
-                    padding: '8px 10px',
-                    background: isFiltered ? 'var(--surface-hover)' : 'var(--surface)',
-                    borderColor: isFiltered ? 'var(--accent)' : 'var(--border-light)',
-                  }}
-                >
-                  <div className="row-between" style={{ alignItems: 'start' }}>
-                    <div style={{ minWidth: 0 }}>
-                      <div className="font-bold" style={{ fontSize: 13 }}>{row.op.full_name}</div>
-                      <div className="text-secondary-xs">
-                        {row.shift ? row.shift.code : 'Unscheduled'} ·{' '}
-                        {row.area ? row.area.code : row.isOnDuty ? DEFAULT_STATION_CODE : '—'}
-                        {row.standbyType && (
-                          <span className="font-bold" style={{ marginLeft: 5, color: 'var(--violet)' }}>
-                            · {row.standbyType}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                    <Badge size="sm" tone={hasOutput ? 'ok' : 'warn'}>
-                      {hasOutput
-                        ? `${row.logsCount} log${row.logsCount === 1 ? '' : 's'}${row.pmsClosedToday ? ` + ${row.pmsClosedToday} PM` : ''}`
-                        : '0 logs'}
-                    </Badge>
-                  </div>
-                  <div className="row-between text-secondary-xs">
-                    <span>Last: {row.lastTimestamp ? fmtTimeManila(row.lastTimestamp) : '—'}</span>
-                    <div className="row-xs">
-                      <button
-                        type="button"
-                        className="btn btn-xs"
-                        onClick={() => onToggleFilterOp(isFiltered ? '' : row.op.id)}
-                      >
-                        {isFiltered ? 'Clear Filter' : 'Filter Feed'}
-                      </button>
-                      {canLogForThisOp && (
-                        <button
-                          type="button"
-                          className="btn btn-primary btn-xs"
-                          onClick={() => onOpenNewLogger(row.op.id)}
-                        >
-                          + Log
-                        </button>
+      {matrixExpanded && dutyMatrix.length > 0 && (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 8, paddingTop: 4, borderTop: '1px solid var(--border-light)' }}>
+          {dutyMatrix.map((row) => {
+            const hasOutput = row.logsCount > 0 || row.pmsClosedToday > 0;
+            const canLogForThisOp = isAdmin || (canLogActivity && currentOperatorId === row.op.id);
+            const isFiltered = filterOpId === row.op.id;
+            return (
+              <div
+                key={row.op.id}
+                className="card stack-xs"
+                style={{
+                  padding: '8px 10px',
+                  background: isFiltered ? 'var(--surface-hover)' : 'var(--surface)',
+                  borderColor: isFiltered ? 'var(--accent)' : 'var(--border-light)',
+                }}
+              >
+                <div className="row-between" style={{ alignItems: 'start' }}>
+                  <div style={{ minWidth: 0 }}>
+                    <div className="font-bold" style={{ fontSize: 13 }}>{row.op.full_name}</div>
+                    <div className="text-secondary-xs">
+                      {row.shift ? row.shift.code : 'Unscheduled'} ·{' '}
+                      {row.area ? row.area.code : row.isOnDuty ? DEFAULT_STATION_CODE : '—'}
+                      {row.standbyType && (
+                        <span className="font-bold" style={{ marginLeft: 5, color: 'var(--violet)' }}>
+                          · {row.standbyType}
+                        </span>
                       )}
                     </div>
                   </div>
+                  <Badge size="sm" tone={hasOutput ? 'ok' : 'warn'}>
+                    {hasOutput
+                      ? `${row.logsCount} log${row.logsCount === 1 ? '' : 's'}${row.pmsClosedToday ? ` + ${row.pmsClosedToday} PM` : ''}`
+                      : '0 logs'}
+                  </Badge>
                 </div>
-              );
-            })}
-          </div>
-          {dutyMatrix.length > matrixPreviewCount && (
-            <div style={{ display: 'flex', justifyContent: 'center' }}>
-              <button
-                type="button"
-                className="btn btn-sm"
-                style={{ width: 'auto' }}
-                onClick={onToggleExpanded}
-              >
-                {matrixExpanded
-                ? 'Show fewer operators ▲'
-                : `Show all ${onDutyCount} on-duty${extraActiveCount > 0 ? ` + ${extraActiveCount} standby/active` : ''} operators ▾`}
-              </button>
-            </div>
-          )}
-        </>
+                <div className="row-between text-secondary-xs">
+                  <span>Last: {row.lastTimestamp ? fmtTimeManila(row.lastTimestamp) : '—'}</span>
+                  <div className="row-xs">
+                    <button
+                      type="button"
+                      className="btn btn-xs"
+                      onClick={() => onToggleFilterOp(isFiltered ? '' : row.op.id)}
+                    >
+                      {isFiltered ? 'Clear Filter' : 'Filter Feed'}
+                    </button>
+                    {canLogForThisOp && (
+                      <button
+                        type="button"
+                        className="btn btn-xs"
+                        onClick={() => onOpenNewLogger(row.op.id)}
+                      >
+                        + Log
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
       )}
     </div>
   );

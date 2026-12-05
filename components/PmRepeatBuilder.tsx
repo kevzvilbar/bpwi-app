@@ -437,7 +437,7 @@ export default function PmRepeatBuilder({
               const holiday = holidayByDate.get(dStr);
               const flagged = isSun || Boolean(holiday);
               const titleParts = [dStr];
-              if (holiday) titleParts.push(`★ ${holiday.name}`);
+              if (holiday) titleParts.push(`Holiday: ${holiday.name}`);
               return (
                 <span
                   key={dStr}
@@ -454,7 +454,7 @@ export default function PmRepeatBuilder({
                 >
                   {formatPmShortChipDate(dStr, startYear)}
                   {isSun ? ' (Sun)' : ''}
-                  {holiday ? ' ★' : ''}
+                  {holiday ? ' · Holiday' : ''}
                 </span>
               );
             })}

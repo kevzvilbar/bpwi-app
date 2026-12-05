@@ -589,7 +589,7 @@ export default function ChangeRequests(p: Props) {
                               {isConflict ? (
                                 <div style={{ display: 'grid', gap: 4, justifyItems: 'start' }}>
                                   <span style={{ color: 'var(--warn-fg)', fontWeight: 700 }}>
-                                    ⚠️ {conflictLabel(item.conflict_reason)}
+                                    Conflict: {conflictLabel(item.conflict_reason)}
                                   </span>
                                   {item.conflict_reason && <span style={{ fontSize: 11.5 }}>Now: {renderLive(item)}</span>}
                                   {canAct && (
@@ -599,10 +599,10 @@ export default function ChangeRequests(p: Props) {
                                   )}
                                 </div>
                               ) : item.status === 'approved' ? (
-                                <span style={{ color: 'var(--ok-fg)', fontWeight: 700 }}>✓ Approved</span>
+                                <span style={{ color: 'var(--ok-fg)', fontWeight: 700 }}>Approved</span>
                               ) : item.status === 'rejected' ? (
                                 <div>
-                                  <span style={{ color: 'var(--danger)', fontWeight: 700 }}>✗ Rejected</span>
+                                  <span style={{ color: 'var(--danger)', fontWeight: 700 }}>Rejected</span>
                                   {item.rejection_reason && <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>{item.rejection_reason}</div>}
                                 </div>
                               ) : (

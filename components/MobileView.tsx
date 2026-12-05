@@ -93,6 +93,14 @@ export default function MobileView(p: {
   canManagePmLocations?: boolean;
   onPmLocationAdded?: (row: PmLocationRow) => void;
   disableSnapshotSave?: boolean;
+  syncStatus?: {
+    online: boolean;
+    snapshotDate: string;
+    savedLabel: string;
+    refreshing: boolean;
+    syncError?: string;
+    onRefresh: () => void;
+  };
   error: string;
 }) {
   const router = useRouter();
@@ -459,6 +467,10 @@ export default function MobileView(p: {
         ? `${myArea?.code ?? (myShift?.is_off ? myShift.code : 'Off Duty / Unscheduled')}`
         : `Shift: ${myShift?.code ?? '—'}${myArea ? ` · ${myArea.code}` : ''}`;
   const nextUpTask = delayedTasks[0] ?? upcomingTasks[0] ?? null;
+  const remainingMobileTasks =
+    nextUpTask && taskFilter !== 'done'
+      ? mobileFilteredTasks.filter((t) => t.id !== nextUpTask.id)
+      : mobileFilteredTasks;
   const myOpenCount = useMemo(() => {
     const open = tasks.filter((t) => t.status !== 'done');
     if (!p.operatorId) return open.length;
@@ -483,6 +495,31 @@ export default function MobileView(p: {
       )}
 
       <div className="card card-pad-sm stack-xs mobile-toolbar-compact">
+        {p.syncStatus && (
+          <div className="row-between-wrap" style={{ gap: 6, paddingBottom: 6, borderBottom: '1px solid var(--border-light)' }}>
+            <div className="row-wrap" style={{ fontSize: 12, gap: 6 }}>
+              <Badge tone={p.syncStatus.online ? 'ok' : 'warn'} size="sm">
+                {p.syncStatus.online ? 'Synced · Online' : 'Offline Snapshot'}
+              </Badge>
+              <span style={{ color: 'var(--text-secondary)' }}>
+                Last updated: <b>{formatShortDayDate(p.syncStatus.snapshotDate)}</b> · <b>{p.syncStatus.savedLabel}</b>
+              </span>
+              {p.syncStatus.syncError && (
+                <span style={{ color: 'var(--danger)' }}>· {p.syncStatus.syncError}</span>
+              )}
+            </div>
+            {p.syncStatus.online && (
+              <button
+                type="button"
+                className="btn btn-xs"
+                disabled={p.syncStatus.refreshing}
+                onClick={p.syncStatus.onRefresh}
+              >
+                {p.syncStatus.refreshing ? 'Refreshing…' : 'Refresh'}
+              </button>
+            )}
+          </div>
+        )}
         <div className="row-between-wrap">
           <div className="row-wrap text-xs">
             <Badge tone={myIsOff && !myStandby ? 'neutral' : 'info'} size="sm">{myShiftLabel}</Badge>
@@ -654,9 +691,15 @@ export default function MobileView(p: {
                 { id: 'all', label: 'All' },
               ]}
             />
-            {mobileFilteredTasks.length === 0
-              ? <div className="card card-pad-lg text-center text-secondary-sm">No PM tasks match the selected filter.</div>
-              : mobileFilteredTasks.map(renderTaskCard)}
+            {remainingMobileTasks.length === 0 ? (
+              <div className="card card-pad-lg text-center text-secondary-sm">
+                {nextUpTask && taskFilter !== 'done'
+                  ? 'No other open PM tasks in this list.'
+                  : 'No PM tasks match the selected filter.'}
+              </div>
+            ) : (
+              remainingMobileTasks.map(renderTaskCard)
+            )}
           </div>
         </>
       )}

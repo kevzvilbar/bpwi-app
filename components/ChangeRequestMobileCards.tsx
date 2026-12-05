@@ -111,11 +111,11 @@ export default function ChangeRequestMobileCards({
                 <Badge size="sm" tone="neutral">{categoryLabel(item.target_table)}</Badge>
               </div>
               {isConflict ? (
-                <Badge size="sm" tone="warn">⚠️ Conflict</Badge>
+                <Badge size="sm" tone="warn">Conflict</Badge>
               ) : item.status === 'approved' ? (
-                <Badge size="sm" tone="ok">✓ Approved</Badge>
+                <Badge size="sm" tone="ok">Approved</Badge>
               ) : item.status === 'rejected' ? (
-                <Badge size="sm" tone="danger">✗ Rejected</Badge>
+                <Badge size="sm" tone="danger">Rejected</Badge>
               ) : (
                 <Badge size="sm" tone="neutral">Pending</Badge>
               )}

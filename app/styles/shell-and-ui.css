@@ -141,7 +141,7 @@
     border-right: 1px solid rgba(255, 255, 255, 0.08);
     --text: #f4f6f8;
     --text-secondary: #b9c5d4;
-    --text-muted: #7e8da1;
+    --text-muted: #93a4b8;
     --surface: rgba(255, 255, 255, 0.04);
     --surface-hover: rgba(255, 255, 255, 0.08);
     --border: rgba(255, 255, 255, 0.14);
@@ -250,7 +250,6 @@ html:not([data-contrast='high']) .app-sidebar .sidebar-brand .topbar-subtitle {
   letter-spacing: 0.09em;
   text-transform: uppercase;
   color: var(--text-muted);
-  opacity: 0.84;
 }
 
 .sidebar-nav-list {

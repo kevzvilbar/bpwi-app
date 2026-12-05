@@ -201,7 +201,12 @@ export default function PmCompleteModal({
                       {nameOf(id)}
                       {isMe ? ' (Me)' : ''}
                     </span>
-                    {isLockedSelf && <span style={{ fontSize: 10, fontWeight: 600 }}>🔒</span>}
+                    {isLockedSelf && (
+                      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-label="Locked">
+                        <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                        <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                      </svg>
+                    )}
                     {!checked && <span style={{ fontSize: 10.5, fontWeight: 600 }}>Not participating</span>}
                   </button>
                 );
@@ -235,7 +240,13 @@ export default function PmCompleteModal({
                   >
                     <span>✓</span>
                     <span>{nameOf(currentOperatorId)} (Me)</span>
-                    <span style={{ fontSize: 10, fontWeight: 800, textTransform: 'uppercase' }}>Sub 🔒</span>
+                    <span style={{ fontSize: 10, fontWeight: 800, textTransform: 'uppercase', display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                      Sub
+                      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-label="Locked">
+                        <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                        <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                      </svg>
+                    </span>
                   </span>
                 </div>
               </>
@@ -305,8 +316,14 @@ export default function PmCompleteModal({
                         {isMe ? ' (Me)' : ''}
                       </span>
                       {checked && (
-                        <span style={{ fontSize: 10, fontWeight: 800, textTransform: 'uppercase' }}>
-                          {isLockedSelf ? 'Sub 🔒' : 'Sub'}
+                        <span style={{ fontSize: 10, fontWeight: 800, textTransform: 'uppercase', display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                          Sub
+                          {isLockedSelf && (
+                            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-label="Locked">
+                              <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                            </svg>
+                          )}
                         </span>
                       )}
                     </button>

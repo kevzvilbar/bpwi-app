@@ -763,7 +763,7 @@ export const PLANT_ACTIVITY_PLUGINS: readonly ActivityPlugin[] = [
     category: 'plant',
     color: '#0d9488',
     formColumn: { column_id: 'tank_cleaning', others_specify: '' },
-    specialPrint: { mode: 'tank_cleaning', label: '🖨 Tank Cleaning Report', color: 'var(--ok-fg)' },
+    specialPrint: { mode: 'tank_cleaning', label: 'Tank Cleaning Report', color: 'var(--ok-fg)' },
     buildDetails: (f) => buildTankCleaningPayload(f.tankCleaning),
     formatTelemetry: (act) => {
       const tc = hydrateTankCleaningDetails(act.details ?? {});
@@ -892,7 +892,7 @@ export const PLANT_ACTIVITY_PLUGINS: readonly ActivityPlugin[] = [
     category: 'plant',
     color: '#db2777',
     formColumn: { column_id: 'pm_pull_out', others_specify: '' },
-    specialPrint: { mode: 'well_pull_out', label: '🖨 Pull-Out Form', color: 'var(--accent)' },
+    specialPrint: { mode: 'well_pull_out', label: 'Pull-Out Form', color: 'var(--accent)' },
     buildDetails: (f) => buildWellPulloutPayload(f.wellPullout),
     formatTelemetry: (act) => {
       const wp = hydrateWellPulloutDetails(act.details ?? {});

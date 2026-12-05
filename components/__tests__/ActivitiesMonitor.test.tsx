@@ -1,0 +1,273 @@
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import ActivitiesMonitor from '@/components/ActivitiesMonitor';
+import type { DailyActivityRow } from '@/lib/activity-types';
+
+const updatePayloads: Array<{ payload: Record<string, unknown>; ids: string[] }> = [];
+const mockRows = new Map<string, DailyActivityRow>();
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }),
+}));
+
+vi.mock('@/lib/supabase/realtime', () => ({
+  subscribeVisibilityAwareChannel: () => () => {},
+}));
+
+vi.mock('@/lib/supabase/client', () => ({
+  supabaseBrowser: () => ({
+    from: (table: string) => {
+      if (table === 'daily_activities') {
+        return {
+          update: (payload: Record<string, unknown>) => ({
+            eq: (_col: string, val: string) => ({
+              select: () => ({
+                single: async () => {
+                  updatePayloads.push({ payload, ids: [val] });
+                  const existing = mockRows.get(val);
+                  const updated = existing ? ({ ...existing, ...payload } as DailyActivityRow) : null;
+                  if (updated) mockRows.set(val, updated);
+                  return { data: updated, error: null };
+                },
+              }),
+            }),
+            in: (_col: string, vals: string[]) => ({
+              select: async () => {
+                updatePayloads.push({ payload, ids: vals });
+                const rows = vals
+                  .map((id) => {
+                    const existing = mockRows.get(id);
+                    if (!existing) return null;
+                    const updated = { ...existing, ...payload } as DailyActivityRow;
+                    mockRows.set(id, updated);
+                    return updated;
+                  })
+                  .filter(Boolean) as DailyActivityRow[];
+                return { data: rows, error: null };
+              },
+            }),
+          }),
+        };
+      }
+      if (table === 'daily_activity_revisions') {
+        return {
+          select: () => ({
+            eq: () => ({
+              order: async () => ({ data: [], error: null }),
+            }),
+          }),
+        };
+      }
+      throw new Error(`Unexpected table mock: ${table}`);
+    },
+  }),
+}));
+
+const OPERATORS = [
+  { id: 'op-1', full_name: 'Juan Dela Cruz', position: 'Operator', phone_number: null, default_station: 'PL' },
+  { id: 'op-2', full_name: 'Maria Clara', position: 'Operator', phone_number: null, default_station: 'W4' },
+];
+
+const SHIFTS = [
+  {
+    id: 'shift-1',
+    code: 'D1',
+    description: 'Day Shift',
+    duration_hours: 8,
+    start_time: '06:00',
+    end_time: '14:00',
+    background_color: '#dbeafe',
+    text_color: '#1e3a8a',
+    is_off: false,
+  },
+];
+
+const AREAS = [
+  { id: 'area-1', code: 'PL', name: 'Pavia Plant', category: 'station', background_color: '#dcfce7', text_color: '#166534' },
+  { id: 'area-2', code: 'W4', name: 'Well 4 BAR', category: 'station', background_color: '#dbeafe', text_color: '#1e40af' },
+];
+
+const ASSIGNMENTS = [
+  { operator_id: 'op-1', schedule_date: '2026-12-05', shift_type_id: 'shift-1', area_code_id: 'area-1' },
+  { operator_id: 'op-2', schedule_date: '2026-12-05', shift_type_id: 'shift-1', area_code_id: 'area-2' },
+];
+
+const BASE_ACTIVITIES: DailyActivityRow[] = [
+  {
+    id: 'act-1',
+    organization_id: 'org-1',
+    activity_date: '2026-12-05',
+    logged_by: 'u-op-1',
+    lead_operator_id: 'op-1',
+    crew_operator_ids: [],
+    shift_type_id: 'shift-1',
+    area_code_id: 'area-1',
+    site_or_well: 'Well 1 Pump',
+    block_lot: null,
+    activity_type: 'pump_monitoring',
+    pm_task_id: null,
+    status: 'submitted',
+    started_at: null,
+    completed_at: '2026-12-05T08:30:00+08:00',
+    gps_lat: 10.775,
+    gps_lng: 122.541,
+    notes: 'Nominal discharge pressure.',
+    details: { gpsSource: 'device', gpsAccuracyM: 3 },
+    photo_urls: ['https://example.com/photo-1.jpg'],
+    photo_storage_paths: [],
+    photos_expires_at: null,
+    photos_purged_at: null,
+    photo_hold: false,
+    photo_hold_by: null,
+    photo_hold_at: null,
+    verified_by: null,
+    verified_at: null,
+    review_note: null,
+    created_at: '2026-12-05T08:30:00+08:00',
+    updated_at: '2026-12-05T08:30:00+08:00',
+  },
+  {
+    id: 'act-2',
+    organization_id: 'org-1',
+    activity_date: '2026-12-05',
+    logged_by: 'u-op-2',
+    lead_operator_id: 'op-2',
+    crew_operator_ids: [],
+    shift_type_id: 'shift-1',
+    area_code_id: 'area-2',
+    site_or_well: 'Main Booster',
+    block_lot: null,
+    activity_type: 'water_sampling',
+    pm_task_id: null,
+    status: 'submitted',
+    started_at: null,
+    completed_at: '2026-12-05T09:15:00+08:00',
+    gps_lat: null,
+    gps_lng: null,
+    notes: 'Chlorine residual within spec.',
+    details: { chlorineResidual: 0.6 },
+    photo_urls: [],
+    photo_storage_paths: [],
+    photos_expires_at: null,
+    photos_purged_at: null,
+    photo_hold: false,
+    photo_hold_by: null,
+    photo_hold_at: null,
+    verified_by: null,
+    verified_at: null,
+    review_note: null,
+    created_at: '2026-12-05T09:15:00+08:00',
+    updated_at: '2026-12-05T09:15:00+08:00',
+  },
+];
+
+function renderMonitor() {
+  return render(
+    <ActivitiesMonitor
+      date="2026-12-05"
+      today="2026-12-05"
+      orgId="org-1"
+      orgName="BPWI"
+      userId="u-mgr"
+      role="manager"
+      operatorId={null}
+      canLogActivity={false}
+      canLogSampleActivity={false}
+      canVerifyActivity={true}
+      isAdmin={false}
+      operators={OPERATORS}
+      profiles={[{ id: 'u-mgr', full_name: 'Kevin Vilbar', job_title: 'Department Head', role: 'manager' }]}
+      shifts={SHIFTS}
+      areas={AREAS}
+      assignments={ASSIGNMENTS}
+      standby={[]}
+      pmTasks={[]}
+      activities={BASE_ACTIVITIES}
+      jobOrders={[]}
+      handovers={[]}
+      paviaTodayReadingLogged={true}
+      schemaWarning=""
+    />,
+  );
+}
+
+describe('ActivitiesMonitor Stage 1 & Stage 2 upgrades', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    updatePayloads.length = 0;
+    mockRows.clear();
+    for (const row of BASE_ACTIVITIES) mockRows.set(row.id, { ...row });
+  });
+
+  it('renders joined Today summary band, 1-line crew strip, aligned list headers, and dedicated SlideOver detail panel', async () => {
+    const user = userEvent.setup();
+    renderMonitor();
+
+    // Joined Today summary band
+    const summary = screen.getByRole('region', { name: 'Today operations summary' });
+    expect(within(summary).getByText('Crew on Duty')).toBeInTheDocument();
+    expect(within(summary).getByText('Logged Activities')).toBeInTheDocument();
+    expect(within(summary).getByText('Open Job Orders')).toBeInTheDocument();
+    expect(within(summary).getByText('Plant Meter')).toBeInTheDocument();
+
+    // 1-line Duty strip expands on click
+    const expandBtn = screen.getByRole('button', { name: 'Matrix' });
+    expect(expandBtn).toHaveAttribute('aria-expanded', 'false');
+    await user.click(expandBtn);
+    expect(screen.getByRole('button', { name: 'Collapse' })).toHaveAttribute('aria-expanded', 'true');
+
+    // Aligned headers & outline Verify button
+    expect(screen.getByText('Activity')).toBeInTheDocument();
+    expect(screen.getByText('Site')).toBeInTheDocument();
+    const verifyButtons = screen.getAllByRole('button', { name: 'Verify' });
+    expect(verifyButtons.length).toBe(2);
+    expect(verifyButtons[0].className).toContain('btn-outline-verify');
+
+    // Open dedicated SlideOver record
+    const detailsButtons = screen.getAllByRole('button', { name: 'Details' });
+    await user.click(detailsButtons[0]);
+
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText('Site / Well')).toBeInTheDocument();
+    expect(within(dialog).getByText('Well 1 Pump')).toBeInTheDocument();
+    expect(within(dialog).getByText('Location Map')).toBeInTheDocument();
+    expect(within(dialog).getByTitle(/GPS map preview/i)).toBeInTheDocument();
+    expect(within(dialog).getByText('History Timeline')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Print Report' })).toBeInTheDocument();
+  });
+
+  it('supports bulk verify checkboxes, Undo toast reversal, and keyboard shortcuts', async () => {
+    const user = userEvent.setup();
+    renderMonitor();
+
+    // Select all verifiable logs and click Bulk Verify
+    await user.click(screen.getByRole('checkbox', { name: 'Select all verifiable logs' }));
+    expect(screen.getByText('2 selected for verification')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Verify Selected (2)' }));
+
+    await waitFor(() => {
+      expect(updatePayloads.length).toBe(1);
+    });
+    expect(updatePayloads[0].ids).toEqual(['act-1', 'act-2']);
+    expect(updatePayloads[0].payload.status).toBe('verified');
+
+    // Undo toast appears and reverses verification
+    const statusToast = await screen.findByRole('status');
+    expect(within(statusToast).getByText('2 logs marked verified')).toBeInTheDocument();
+    await user.click(within(statusToast).getByRole('button', { name: 'Undo' }));
+
+    await waitFor(() => {
+      expect(updatePayloads.length).toBe(3);
+    });
+    expect(updatePayloads[1].payload.status).toBe('submitted');
+    expect(updatePayloads[2].payload.status).toBe('submitted');
+
+    // Keyboard shortcuts: j -> Enter opens SlideOver, Escape closes
+    await user.keyboard('j{Enter}');
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+});

@@ -43,19 +43,20 @@
 
 .roster-cell-work {
   background: var(--surface);
-  background: color-mix(in srgb, var(--shift-accent, var(--accent)) 7%, var(--surface));
+  background: color-mix(in srgb, var(--shift-accent-light, var(--shift-accent, var(--accent))) 7%, var(--surface));
   color: var(--text);
   font-weight: 650;
-  box-shadow: inset 3px 0 0 0 var(--shift-accent, var(--accent));
+  box-shadow: inset 3.5px 0 0 0 var(--shift-accent-light, var(--shift-accent, var(--accent)));
 }
 
 [data-theme='dark'] .roster-cell-work {
-  background: color-mix(in srgb, var(--shift-accent, var(--accent)) 14%, var(--surface));
+  background: color-mix(in srgb, var(--shift-accent-dark, var(--shift-accent, var(--accent))) 16%, var(--surface));
+  box-shadow: inset 3.5px 0 0 0 var(--shift-accent-dark, var(--shift-accent, var(--accent)));
 }
 
 [data-contrast='high'] .roster-cell-work {
   background: var(--surface);
-  box-shadow: inset 4px 0 0 0 var(--shift-accent, var(--primary));
+  box-shadow: inset 4px 0 0 0 var(--shift-accent-light, var(--shift-accent, var(--primary)));
 }
 
 .roster-cell-off {

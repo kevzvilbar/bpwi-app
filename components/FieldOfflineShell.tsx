@@ -26,7 +26,7 @@ import {
   type FieldSnapshotTask,
 } from '@/lib/offline-queue';
 import MobileView from '@/components/MobileView';
-import { AlertBanner, Badge, EmptyState } from '@/components/ui';
+import { AlertBanner, EmptyState } from '@/components/ui';
 
 /**
  * Offline-first app shell for `/field`.
@@ -368,43 +368,20 @@ export default function FieldOfflineShell() {
 
   return (
     <div className="stack-sm">
-      <div className="tasks-shell" style={{ paddingBottom: 0 }}>
-        <div className="card card-pad-sm row-between-wrap">
-          <div className="row-wrap" style={{ fontSize: 12.5 }}>
-            <Badge tone={online ? 'ok' : 'warn'}>{online ? 'Synced · Online' : 'Offline Snapshot'}</Badge>
-            <span style={{ color: 'var(--text-secondary)' }}>
-              Last updated: <b>{formatShortDayDate(snapshot.snapshotDate)}</b> at <b>{savedLabel}</b>
-            </span>
-            {syncError && (
-              <span style={{ color: 'var(--danger)' }}>· {syncError}</span>
-            )}
-          </div>
-          {online && (
-            <button
-              type="button"
-              className="btn btn-sm"
-              disabled={refreshing}
-              onClick={() => void refreshOnlineData(liveToday)}
-            >
-              {refreshing ? 'Refreshing…' : 'Refresh Data'}
-            </button>
-          )}
+      {snapshot.paviaTodayReadingLogged === false && (snapshot.canLogActivity || snapshot.canVerifyActivity) && (
+        <div className="tasks-shell" style={{ paddingBottom: 0 }}>
+          <AlertBanner tone="warn">
+            <div className="row-between-wrap" style={{ gap: 8 }}>
+              <span>
+                <strong>Pavia Plant Daily Meter Reading Due ({formatShortDayDate(liveToday)}):</strong> Please record today&apos;s plant meter readings.
+              </span>
+              <Link href="/activities?tab=pavia-plant" className="btn btn-primary btn-sm">
+                Log Pavia Meters
+              </Link>
+            </div>
+          </AlertBanner>
         </div>
-        {snapshot.paviaTodayReadingLogged === false && (snapshot.canLogActivity || snapshot.canVerifyActivity) && (
-          <div style={{ marginTop: 8 }}>
-            <AlertBanner tone="warn">
-              <div className="row-between-wrap" style={{ gap: 8 }}>
-                <span>
-                  <strong>Pavia Plant Daily Meter Reading Due ({formatShortDayDate(liveToday)}):</strong> Please record today&apos;s plant meter readings.
-                </span>
-                <Link href="/activities?tab=pavia-plant" className="btn btn-primary btn-sm">
-                  Log Pavia Meters
-                </Link>
-              </div>
-            </AlertBanner>
-          </div>
-        )}
-      </div>
+      )}
 
       <MobileView
         key={`${liveToday}-${snapshot.savedAt}`}
@@ -443,6 +420,14 @@ export default function FieldOfflineShell() {
             void saveFieldReferenceSnapshot(updated);
             return updated;
           });
+        }}
+        syncStatus={{
+          online,
+          snapshotDate: snapshot.snapshotDate,
+          savedLabel,
+          refreshing,
+          syncError: syncError || undefined,
+          onRefresh: () => void refreshOnlineData(liveToday),
         }}
         disableSnapshotSave={true}
         error={syncError && online ? syncError : ''}

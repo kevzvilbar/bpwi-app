@@ -115,7 +115,7 @@ export const NETWORK_ACTIVITY_PLUGINS: readonly ActivityPlugin[] = [
     category: 'network',
     color: '#dc2626',
     formColumn: { column_id: 'leak_repair', others_specify: '' },
-    specialPrint: { mode: 'leak_volume_loss', label: '💧 Volume Loss Sheet', color: 'var(--danger)' },
+    specialPrint: { mode: 'leak_volume_loss', label: 'Volume Loss Sheet', color: 'var(--danger)' },
     buildDetails: (f) => buildPipeWorkDetails('leak_repair', f),
     formatTelemetry: formatPipeWorkTelemetry,
     parameterSpecs: LEAK_REPAIR_SPECS,
@@ -171,7 +171,7 @@ export const NETWORK_ACTIVITY_PLUGINS: readonly ActivityPlugin[] = [
     category: 'network',
     color: '#0284c7',
     formColumn: { column_id: 'flushing', others_specify: '' },
-    specialPrint: { mode: 'flushing_volume', label: '💧 Flushing Volume Sheet', color: 'var(--accent)' },
+    specialPrint: { mode: 'flushing_volume', label: 'Flushing Volume Sheet', color: 'var(--accent)' },
     skipDefaultAccountTelemetry: true,
     buildDetails: (f) => {
       const useOrifice = f.flushingMeterStatus !== 'metered' || hasBlowOffOrificeInputs(f.blowOffs);

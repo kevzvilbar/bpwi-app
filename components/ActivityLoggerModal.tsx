@@ -395,7 +395,7 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
 
         {p.linkedJobOrder?.deadline && f.openAtMs > new Date(p.linkedJobOrder.deadline).getTime() && (
           <label className="alert alert-warn field-label">
-            <span>⚠️ Job Order {p.linkedJobOrder.jo_number} is past its SLA deadline — TAT Justification (optional)</span>
+            <span>Job Order {p.linkedJobOrder.jo_number} is past its SLA deadline — TAT Justification (optional)</span>
             <input
               className="input"
               value={f.joTatJustification}

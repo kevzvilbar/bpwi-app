@@ -288,7 +288,7 @@ export default function PmTaskEditorModal({
         </div>
         {holidayByDate.get(draft.date) && (
           <div style={{ fontSize: 12, padding: '6px 10px', borderRadius: 6, background: 'var(--warn-bg)', color: 'var(--warn-fg)', border: '1px solid var(--warn-border)', fontWeight: 600 }}>
-            ★ Note: {holidayByDate.get(draft.date)!.name} ({holidayByDate.get(draft.date)!.holiday_type.replace(/_/g, ' ')}) falls on this date.
+            Holiday Note: {holidayByDate.get(draft.date)!.name} ({holidayByDate.get(draft.date)!.holiday_type.replace(/_/g, ' ')}) falls on this date.
           </div>
         )}
         <fieldset style={{ border: '1px solid var(--border-light)', borderRadius: 8, maxHeight: 120, overflow: 'auto', fontSize: 12 }}>
@@ -320,7 +320,7 @@ export default function PmTaskEditorModal({
                     })
                   }
                 />
-                {cReason ? `⚠ ${o.full_name} (${cReason})` : o.full_name}
+                {cReason ? `${o.full_name} (Conflict: ${cReason})` : o.full_name}
               </label>
             );
           })}

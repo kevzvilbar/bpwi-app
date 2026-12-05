@@ -207,19 +207,19 @@ export default function PrintableActivityReport(p: {
           onClick={() => setSheetView('form')}
         >
           {isTankCleaningEligible
-            ? '📄 Official Tank Cleaning Report'
+            ? 'Official Tank Cleaning Report'
             : isLeakRepairEligible
-              ? '💧 Computation of Volume Loss'
+              ? 'Computation of Volume Loss'
               : isFlushingEligible
-                ? '💧 Computation of Flushing Volume'
-                : '📄 Official Deepwell Pull-Out Form'}
+                ? 'Computation of Flushing Volume'
+                : 'Official Deepwell Pull-Out Form'}
         </button>
         <button
           type="button"
           className={sheetView === 'standard' ? 'btn btn-primary btn-sm' : 'btn btn-sm'}
           onClick={() => setSheetView('standard')}
         >
-          📋 Standard Activity Sheet
+          Standard Activity Sheet
         </button>
       </div>
     ) : undefined;

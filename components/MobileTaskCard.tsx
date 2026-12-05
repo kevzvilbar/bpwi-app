@@ -1,6 +1,7 @@
 'use client';
 
 import { classifyPmCompletionRoles } from '@/lib/pm-credit';
+import { formatShortDayDate } from '@/lib/date';
 import { Badge } from '@/components/ui';
 
 export type MobileTask = {
@@ -93,12 +94,12 @@ export default function MobileTaskCard({
         </span>
         <Badge tone={isDone ? 'ok' : isOverdue ? 'danger' : isToday ? 'info' : 'neutral'} size="sm">
           {isDone
-            ? `Done${t.completed_at ? ` · ${t.completed_at}` : ''}`
+            ? `Done${t.completed_at ? ` · ${formatShortDayDate(t.completed_at)}` : ''}`
             : isOverdue
-              ? `Delayed · ${t.scheduled_date}`
+              ? `Delayed · ${formatShortDayDate(t.scheduled_date)}`
               : isToday
                 ? 'Today'
-                : t.scheduled_date}
+                : formatShortDayDate(t.scheduled_date)}
         </Badge>
       </div>
 
@@ -154,7 +155,11 @@ export default function MobileTaskCard({
                 disabled={busy}
                 onClick={() => onOpenLogger(t)}
               >
-                📋 Log &amp; Complete
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+                  <rect x="8" y="2" width="8" height="4" rx="1" ry="1" />
+                </svg>
+                Log &amp; Complete
               </button>
             )}
             {isDone && (
@@ -173,7 +178,7 @@ export default function MobileTaskCard({
               disabled={busy}
               onClick={() => (isDone ? onReopenTask(t) : onOpenCompleteModal(t, 'complete'))}
             >
-              {busy ? 'Updating…' : isDone ? 'Reopen Task' : '✓ Quick Done'}
+              {busy ? 'Updating…' : isDone ? 'Reopen Task' : 'Quick Done'}
             </button>
           </div>
         </>

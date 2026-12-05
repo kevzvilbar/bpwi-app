@@ -2,10 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabaseBrowser } from '@/lib/supabase/client';
+import { formatShortDayDate } from '@/lib/date';
 import { getErrorMessage } from '@/lib/error-utils';
 import {
   AlertBanner,
   Badge,
+  DropdownMenu,
   EmptyState,
   PageHeader,
   SegmentedTabs,
@@ -470,12 +472,12 @@ export default function InventoryManager(p: InventoryManagerProps) {
               }
             />
           ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))', gap: 12 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 520px), 1fr))', gap: 12 }}>
               {filteredSites.map((site) => (
                 <section key={site.siteKey} className="card" style={{ padding: 14, display: 'grid', gap: 10, alignContent: 'start' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                     <strong style={{ fontSize: 15 }}>{site.siteName}</strong>
-                    <div style={{ display: 'flex', gap: 4 }}>
+                    <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
                       {site.discrepancyCount > 0 && <Badge tone="danger" size="sm">{site.discrepancyCount} Discrepancy</Badge>}
                       {site.outCount > 0 && <Badge tone="danger" size="sm">{site.outCount} Out</Badge>}
                       {site.lowCount > 0 && <Badge tone="warn" size="sm">{site.lowCount} Low</Badge>}
@@ -499,74 +501,138 @@ export default function InventoryManager(p: InventoryManagerProps) {
                       )}
                     </div>
                   ) : (
-                    <div style={{ display: 'grid', gap: 8 }}>
-                      {site.balances.map((b) => (
-                        <div
-                          key={b.item.id}
-                          style={{
-                            padding: '8px 10px',
-                            borderRadius: 8,
-                            border: `1px solid ${b.status === 'discrepancy' ? 'var(--danger)' : 'var(--border-light)'}`,
-                            background: b.status === 'discrepancy' ? 'var(--danger-bg, rgba(220, 38, 38, 0.08))' : 'var(--surface-muted)',
-                            display: 'grid',
-                            gap: 6,
-                          }}
-                        >
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                            <div>
-                              <div style={{ fontSize: 12.5, fontWeight: 700 }}>{b.item.name}</div>
-                              <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
-                                {CONSUMABLE_CATEGORY_LABELS[b.item.category]}
-                                {b.item.low_stock_threshold > 0 && ` · Min ${formatInventoryQtyWithPack(b.item.low_stock_threshold, b.item)}`}
-                                {b.lastMovementDate && ` · Last ${b.lastMovementDate}`}
-                              </div>
-                            </div>
-                            <div style={{ textAlign: 'right' }}>
-                              <div
-                                className="tabular-nums"
-                                style={{
-                                  fontSize: 15,
-                                  fontWeight: 800,
-                                  color: b.status === 'discrepancy' ? 'var(--danger)' : undefined,
-                                }}
-                              >
-                                {formatInventoryQtyWithPack(b.balance, b.item)}
-                              </div>
-                              <Badge tone={STATUS_TONE[b.status]} size="sm">{STATUS_LABEL[b.status]}</Badge>
-                            </div>
-                          </div>
-                          {b.status === 'discrepancy' && (
-                            <div style={{ fontSize: 11.5, color: 'var(--danger)', fontWeight: 600 }}>
-                              Negative balance — missing delivery or unlogged transfer. Reconcile physical count.
-                            </div>
-                          )}
-                          {p.canManage && (
-                            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                              <button
-                                type="button"
-                                className="btn btn-sm"
-                                onClick={() => setMoveModal({ open: true, action: 'delivery', site: site.siteName, itemId: b.item.id })}
-                              >
-                                + Deliver
-                              </button>
-                              <button
-                                type="button"
-                                className={`btn btn-sm${b.status === 'discrepancy' ? ' btn-primary' : ''}`}
-                                onClick={() => setMoveModal({ open: true, action: 'adjustment', site: site.siteName, itemId: b.item.id })}
-                              >
-                                {b.status === 'discrepancy' ? 'Reconcile Count' : 'Count'}
-                              </button>
-                              <button
-                                type="button"
-                                className="btn btn-sm"
-                                onClick={() => setMoveModal({ open: true, action: 'manual_usage', site: site.siteName, itemId: b.item.id })}
-                              >
-                                − Use
-                              </button>
-                            </div>
-                          )}
-                        </div>
-                      ))}
+                    <div className="scroll-x">
+                      <table className="stock-site-table">
+                        <thead>
+                          <tr>
+                            <th>Consumable</th>
+                            <th>Stock vs. Min</th>
+                            <th>Status</th>
+                            {p.canManage && <th style={{ textAlign: 'right' }}>Actions</th>}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {site.balances.map((b) => {
+                            const threshold = Math.max(0, Number(b.item.low_stock_threshold) || 0);
+                            const scaleMax = Math.max(threshold * 2, b.balance, 1);
+                            const fillPct = b.balance <= 0 ? 0 : Math.min(100, Math.max(6, Math.round((b.balance / scaleMax) * 100)));
+                            const meterTone =
+                              b.status === 'ok' ? 'is-ok' : b.status === 'low' ? 'is-warn' : 'is-danger';
+
+                            return (
+                              <tr key={b.item.id}>
+                                <td>
+                                  <div style={{ fontWeight: 700, color: 'var(--text)' }}>{b.item.name}</div>
+                                  <div className="text-secondary-xs">
+                                    {CONSUMABLE_CATEGORY_LABELS[b.item.category]}
+                                    {b.lastMovementDate && (
+                                      <span title={b.lastMovementDate}> · Last {formatShortDayDate(b.lastMovementDate)}</span>
+                                    )}
+                                  </div>
+                                  {b.status === 'discrepancy' && (
+                                    <div style={{ fontSize: 11, color: 'var(--danger)', fontWeight: 600, marginTop: 2 }}>
+                                      Negative balance — missing delivery or unlogged transfer. Reconcile physical count.
+                                    </div>
+                                  )}
+                                </td>
+                                <td>
+                                  <div className="stock-meter-wrap">
+                                    <div className="row-between" style={{ gap: 6 }}>
+                                      <span
+                                        className="tabular-nums font-bold"
+                                        style={{ color: b.status === 'discrepancy' ? 'var(--danger)' : 'var(--text)' }}
+                                      >
+                                        {formatInventoryQtyWithPack(b.balance, b.item)}
+                                      </span>
+                                      {threshold > 0 && (
+                                        <span className="tabular-nums text-muted-xs">
+                                          Min {formatInventoryQtyWithPack(threshold, b.item)}
+                                        </span>
+                                      )}
+                                    </div>
+                                    <div
+                                      className="stock-meter-track"
+                                      role="progressbar"
+                                      aria-label={`${b.item.name} stock vs minimum`}
+                                      aria-valuemin={0}
+                                      aria-valuemax={scaleMax}
+                                      aria-valuenow={Math.max(0, b.balance)}
+                                    >
+                                      <div className={`stock-meter-fill ${meterTone}`} style={{ width: `${fillPct}%` }} />
+                                    </div>
+                                  </div>
+                                </td>
+                                <td style={{ whiteSpace: 'nowrap' }}>
+                                  <Badge tone={STATUS_TONE[b.status]} size="sm">{STATUS_LABEL[b.status]}</Badge>
+                                </td>
+                                {p.canManage && (
+                                  <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                                      {b.status === 'discrepancy' && (
+                                        <button
+                                          type="button"
+                                          className="btn btn-xs btn-primary"
+                                          onClick={() =>
+                                            setMoveModal({
+                                              open: true,
+                                              action: 'adjustment',
+                                              site: site.siteName,
+                                              itemId: b.item.id,
+                                            })
+                                          }
+                                        >
+                                          Reconcile Count
+                                        </button>
+                                      )}
+                                      <DropdownMenu
+                                        size="xs"
+                                        label="⋯"
+                                        ariaLabel={`Actions for ${b.item.name} at ${site.siteName}`}
+                                        align="right"
+                                        items={[
+                                          {
+                                            id: 'delivery',
+                                            label: 'Deliver',
+                                            onSelect: () =>
+                                              setMoveModal({
+                                                open: true,
+                                                action: 'delivery',
+                                                site: site.siteName,
+                                                itemId: b.item.id,
+                                              }),
+                                          },
+                                          {
+                                            id: 'adjustment',
+                                            label: b.status === 'discrepancy' ? 'Reconcile Count' : 'Count',
+                                            onSelect: () =>
+                                              setMoveModal({
+                                                open: true,
+                                                action: 'adjustment',
+                                                site: site.siteName,
+                                                itemId: b.item.id,
+                                              }),
+                                          },
+                                          {
+                                            id: 'manual_usage',
+                                            label: 'Use',
+                                            onSelect: () =>
+                                              setMoveModal({
+                                                open: true,
+                                                action: 'manual_usage',
+                                                site: site.siteName,
+                                                itemId: b.item.id,
+                                              }),
+                                          },
+                                        ]}
+                                      />
+                                    </div>
+                                  </td>
+                                )}
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
                     </div>
                   )}
                 </section>

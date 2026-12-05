@@ -1,5 +1,6 @@
 'use client';
 
+import type { CSSProperties } from 'react';
 import dynamic from 'next/dynamic';
 import { isMissingGensetsTableError } from '@/lib/gensets';
 import { buildPrintDocumentTitle, printDocument } from '@/lib/print-document';
@@ -179,8 +180,8 @@ export default function PmPlanner(p: PmPlannerProps) {
                 className="pm-chip-pill"
                 style={{
                   border: `1.5px solid ${active ? c.color : 'var(--border)'}`,
-                  background: active ? c.color : 'var(--surface)',
-                  color: active ? '#ffffff' : 'var(--text)',
+                  background: active ? `color-mix(in srgb, ${c.color} 16%, var(--surface))` : 'var(--surface)',
+                  color: 'var(--text)',
                   opacity: pm.typeFilter && !active ? 0.55 : c.count === 0 && !active ? 0.72 : 1,
                 }}
               >
@@ -190,12 +191,12 @@ export default function PmPlanner(p: PmPlannerProps) {
                     width: 7,
                     height: 7,
                     borderRadius: '50%',
-                    background: active ? '#ffffff' : c.color,
+                    background: c.color,
                     flexShrink: 0,
                   }}
                 />
                 <span>{c.short}</span>
-                <span style={{ fontSize: 10.5, opacity: active ? 0.9 : 0.65 }}>{c.count}</span>
+                <span style={{ fontSize: 10.5, opacity: active ? 0.88 : 0.65 }}>{c.count}</span>
               </button>
             );
           })}
@@ -267,21 +268,8 @@ export default function PmPlanner(p: PmPlannerProps) {
               <div
                 key={d}
                 className={pm.view === 'week' ? 'pm-day-cell pm-day-cell-week' : 'pm-day-cell'}
-                role="button"
-                tabIndex={0}
-                aria-label={`${d}${hol ? `, Holiday: ${hol.name}` : ''}, ${list.length} PM ${list.length === 1 ? 'task' : 'tasks'}${isToday ? ', Today' : ''}`}
-                aria-pressed={isSelected}
                 onClick={() => pm.setSelectedDate(d)}
                 onDoubleClick={() => p.canEdit && pm.setDraft(pm.blank(d))}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    pm.setSelectedDate(d);
-                  } else if (e.key.toLowerCase() === 'n' && p.canEdit) {
-                    e.preventDefault();
-                    pm.setDraft(pm.blank(d));
-                  }
-                }}
                 onDragOver={(e) => {
                   if (p.canEdit) e.preventDefault();
                 }}
@@ -294,7 +282,7 @@ export default function PmPlanner(p: PmPlannerProps) {
                   background: isToday
                     ? 'var(--surface-muted)'
                     : hol
-                      ? 'rgba(225, 29, 72, 0.06)'
+                      ? 'rgba(220, 38, 38, 0.035)'
                       : inMonth
                         ? 'var(--surface)'
                         : 'var(--bg)',
@@ -306,34 +294,41 @@ export default function PmPlanner(p: PmPlannerProps) {
                 }}
               >
                 <div className="text-center" style={{ marginBottom: 4 }}>
-                  <span
+                  <button
+                    type="button"
+                    className="pm-day-date-btn"
+                    aria-label={`${d}${hol ? `, Holiday: ${hol.name}` : ''}, ${list.length} PM ${list.length === 1 ? 'task' : 'tasks'}${isToday ? ', Today' : ''}`}
+                    aria-pressed={isSelected}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      pm.setSelectedDate(d);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key.toLowerCase() === 'n' && p.canEdit) {
+                        e.preventDefault();
+                        pm.setDraft(pm.blank(d));
+                      }
+                    }}
                     style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      minWidth: 22,
-                      height: 22,
-                      padding: dayNum === 1 ? '0 5px' : '0 4px',
-                      borderRadius: 999,
                       fontSize: dayNum === 1 ? 10 : 11,
-                      fontWeight: 700,
-                      whiteSpace: 'nowrap',
                       background: isToday ? 'var(--primary)' : hol ? 'var(--danger-bg)' : 'transparent',
                       color: isToday ? 'var(--primary-fg)' : hol ? 'var(--danger-fg)' : inMonth ? 'var(--text)' : 'var(--text-muted)',
                     }}
                     title={hol ? hol.name : undefined}
                   >
                     {dayNum === 1 ? `${MONTHS_FULL[+d.slice(5, 7) - 1].slice(0, 3)} 1` : dayNum}
-                  </span>
+                  </button>
                 </div>
 
                 {hol && (
                   <div
-                    className="pm-desktop-pill badge-danger truncate text-center"
+                    className="pm-desktop-pill pm-holiday-banner truncate"
                     title={`${hol.name} (${hol.holiday_type.replace(/_/g, ' ')})`}
-                    style={{ fontSize: 10, fontWeight: 700, borderRadius: 4, padding: '1px 5px', marginBottom: 3 }}
                   >
-                    ★ {hol.name}
+                    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0 }}>
+                      <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                    </svg>
+                    <span className="truncate">{hol.name}</span>
                   </div>
                 )}
 
@@ -371,75 +366,59 @@ export default function PmPlanner(p: PmPlannerProps) {
                   return (
                     <div
                       key={t.id}
-                      className="pm-desktop-pill row-xs"
+                      className={`pm-desktop-pill pm-task-chip${isDone ? ' is-done' : ''}`}
                       draggable={p.canEdit}
                       onDragStart={(e) => e.dataTransfer.setData('text/plain', t.id)}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        pm.setSelectedDate(d);
-                        if (p.canEdit) pm.setDraft(pm.edit(t));
-                      }}
+                      onClick={(e) => e.stopPropagation()}
                       title={`${fullTitle}\n${t.locations.join(', ')}${t.asset ? '\n' + t.asset : ''}\n${t.assigned_operator_ids
                         .map((id) => pm.opBy.get(id)?.full_name)
                         .filter(Boolean)
                         .join(', ')}${conflict ? '\nCrew conflict (RD/off/leave)' : ''}`}
-                      style={{
-                        background: isDone ? 'var(--surface)' : color,
-                        color: isDone ? 'var(--text)' : '#ffffff',
-                        borderTop: `1.5px solid ${color}`,
-                        borderRight: `1.5px solid ${color}`,
-                        borderBottom: `1.5px solid ${color}`,
-                        borderLeft: `${isDone ? 3 : 1.5}px solid ${color}`,
-                        borderRadius: 999,
-                        padding: '2px 6px',
-                        margin: '2px 0',
-                        fontSize: 10.5,
-                        fontWeight: 700,
-                        lineHeight: 1.25,
-                        cursor: 'pointer',
-                        overflow: 'hidden',
-                      }}
+                      style={{ '--pm-chip-color': color } as CSSProperties & { '--pm-chip-color': string }}
                     >
                       <button
                         type="button"
+                        className={`pm-task-check-btn${isDone ? ' is-done' : ''}`}
+                        aria-label={isDone ? `Mark ${chipText} as planned` : `Mark ${chipText} as done`}
+                        title={isDone ? 'Mark as planned' : 'Mark as done'}
+                        disabled={!p.canEdit}
                         onClick={(e) => {
                           e.stopPropagation();
                           if (!p.canEdit) return;
                           if (isDone) void pm.updateTask(t, { status: 'planned' });
                           else pm.setCompleteModal({ task: t, mode: 'complete' });
                         }}
-                        title={isDone ? 'Mark as planned' : 'Mark as done'}
-                        style={{
-                          width: 13,
-                          height: 13,
-                          minWidth: 13,
-                          borderRadius: '50%',
-                          border: `1.5px solid ${isDone ? color : '#ffffff'}`,
-                          background: isDone ? color : 'transparent',
-                          color: '#ffffff',
-                          fontSize: 8.5,
-                          lineHeight: 1,
-                          padding: 0,
-                          display: 'grid',
-                          placeItems: 'center',
-                          cursor: p.canEdit ? 'pointer' : 'default',
+                        style={{ cursor: p.canEdit ? 'pointer' : 'default' }}
+                      >
+                        {isDone && (
+                          <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <polyline points="20 6 9 17 4 12" />
+                          </svg>
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        className="pm-task-open-btn"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          pm.setSelectedDate(d);
+                          if (p.canEdit) pm.setDraft(pm.edit(t));
                         }}
                       >
-                        {isDone ? '✓' : ''}
-                      </button>
-                      <span
-                        className="flex-1 truncate"
-                        style={isDone ? { textDecoration: 'line-through', opacity: 0.85 } : undefined}
-                      >
-                        {chipText}
-                      </span>
-                      {conflict && (
                         <span
-                          title="Crew conflict (RD/off/leave)"
-                          aria-label="Crew conflict"
-                          className="pm-conflict-dot"
-                        />
-                      )}
+                          className="flex-1 truncate"
+                          style={isDone ? { textDecoration: 'line-through', opacity: 0.72 } : undefined}
+                        >
+                          {chipText}
+                        </span>
+                        {conflict && (
+                          <span
+                            title="Crew conflict (RD/off/leave)"
+                            aria-label="Crew conflict"
+                            className="pm-conflict-dot"
+                          />
+                        )}
+                      </button>
                     </div>
                   );
                 })}

@@ -13,6 +13,7 @@ import {
   normalizeLegacyStationCode,
   normalizeShiftForArea,
   resolveAreaSelection,
+  resolveShiftAccentColors,
   resolveShiftSelection,
   type Area,
   type Op,
@@ -313,5 +314,29 @@ describe('roster-helpers off-shift partnering', () => {
     });
     assert.equal(clipped.entries.length, 1);
     assert.equal(clipped.entries[0].date, '2026-11-04');
+  });
+
+  it('resolveShiftAccentColors produces crisp light and dark accents for pastel and dark shifts', () => {
+    // Pale pastel fill with dark text prefers dark text_color in light mode and vivid dark-mode hue
+    const pastel = resolveShiftAccentColors({ background_color: '#dbeafe', text_color: '#1e3a8a' });
+    assert.equal(pastel.light, '#1e3a8a');
+    assert.match(pastel.dark, /^#[0-9a-f]{6}$/i);
+    assert.notEqual(pastel.dark.toLowerCase(), '#dbeafe');
+
+    // Mid-tone saturated background is kept directly in light mode
+    const mid = resolveShiftAccentColors({ background_color: '#0f6e8c', text_color: '#ffffff' });
+    assert.equal(mid.light, '#0f6e8c');
+
+    // Near-black fill with bright accent/text lifts gracefully and avoids disappearing in dark mode
+    const veryDark = resolveShiftAccentColors({ background_color: '#0f172a', text_color: '#f8fafc' });
+    assert.match(veryDark.light, /^#[0-9a-f]{6}$/i);
+    assert.match(veryDark.dark, /^#[0-9a-f]{6}$/i);
+
+    // Null / invalid hex gracefully falls back
+    assert.deepEqual(resolveShiftAccentColors(null), { light: '#0f6e8c', dark: '#38bdf8' });
+    assert.deepEqual(resolveShiftAccentColors({ background_color: 'not-a-color', text_color: '' }), {
+      light: '#0f6e8c',
+      dark: '#38bdf8',
+    });
   });
 });

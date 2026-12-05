@@ -15,6 +15,7 @@ export interface DropdownMenuProps {
   label: ReactNode;
   ariaLabel?: string;
   align?: 'left' | 'right';
+  size?: 'sm' | 'xs';
   items: ReadonlyArray<DropdownMenuItem>;
   className?: string;
 }
@@ -24,6 +25,7 @@ export function DropdownMenu({
   label,
   ariaLabel,
   align = 'right',
+  size,
   items,
   className = '',
 }: DropdownMenuProps) {
@@ -61,7 +63,7 @@ export function DropdownMenu({
       <button
         ref={triggerRef}
         type="button"
-        className="btn"
+        className={`btn${size ? ` btn-${size}` : ''}`}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={ariaLabel}

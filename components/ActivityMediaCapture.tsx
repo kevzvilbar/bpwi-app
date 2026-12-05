@@ -121,11 +121,15 @@ export default function ActivityMediaCapture({
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
           <button type="button" className="btn" onClick={handleStartGps} style={{ fontSize: 12 }}>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+              <circle cx="12" cy="10" r="3" />
+            </svg>
             {capturing
-              ? '🛰️ Locking ≤10m… (Cancel)'
+              ? 'Locking ≤10m… (Cancel)'
               : gpsLat !== null && gpsLng !== null
-                ? `📍 ${gpsLat}, ${gpsLng}`
-                : '📍 Attach GPS (≤10m) *'}
+                ? `${gpsLat}, ${gpsLng}`
+                : 'Attach GPS (≤10m) *'}
           </button>
           <button
             type="button"
@@ -136,7 +140,12 @@ export default function ActivityMediaCapture({
             }}
             style={{ fontSize: 12 }}
           >
-            🗺️ Pin on Map
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6" />
+              <line x1="8" y1="2" x2="8" y2="18" />
+              <line x1="16" y1="6" x2="16" y2="22" />
+            </svg>
+            Pin on Map
           </button>
           {gpsLat !== null && (
             <button
@@ -167,11 +176,15 @@ export default function ActivityMediaCapture({
             opacity: limitReached ? 0.6 : 1,
           }}
         >
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+            <circle cx="12" cy="13" r="4" />
+          </svg>
           {uploadingPhoto
             ? 'Compressing & Uploading…'
             : limitReached
-              ? `📷 Max ${maxPhotos} Photos (${photos.length}/${maxPhotos})`
-              : `📷 Add Field Photos (${photos.length}/${maxPhotos})`}
+              ? `Max ${maxPhotos} Photos (${photos.length}/${maxPhotos})`
+              : `Add Field Photos (${photos.length}/${maxPhotos})`}
           <input
             type="file"
             accept="image/*"

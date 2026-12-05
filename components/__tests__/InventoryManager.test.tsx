@@ -243,9 +243,10 @@ describe('InventoryManager', () => {
       />,
     );
 
-    // Click inline Count button for Well 4 BAR Chlorine (currently 40 kg -> count 32.5 kg => -7.5 kg)
-    const countButtons = screen.getAllByRole('button', { name: 'Count' });
-    await user.click(countButtons[0]);
+    // Open row menu for Well 4 BAR Chlorine (currently 40 kg -> count 32.5 kg => -7.5 kg) and click Count
+    const menuTriggers = screen.getAllByRole('button', { name: /Actions for /i });
+    await user.click(menuTriggers[0]);
+    await user.click(screen.getByRole('menuitem', { name: 'Count' }));
 
     const dialog = screen.getByRole('dialog', { name: 'Record stock movement' });
     expect(within(dialog).getByText('40 kg')).toBeInTheDocument();

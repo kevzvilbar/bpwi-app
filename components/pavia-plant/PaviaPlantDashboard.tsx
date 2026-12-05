@@ -1,6 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import { formatShortDayDate } from '@/lib/date';
 import {
   formatPhp,
   type PaviaAssetHealth,
@@ -149,7 +150,7 @@ export default function PaviaPlantDashboard({
           <div className="row-wrap" style={{ alignItems: 'center', gap: 8 }}>
             <strong style={{ fontSize: 13.5 }}>Daily Meter Reading Compliance</strong>
             <Badge tone={compliance.todayLogged ? 'ok' : 'warn'}>
-              {compliance.todayLogged ? '✓ Today Logged' : `Reading Due (${today})`}
+              {compliance.todayLogged ? 'Today Logged' : `Reading Due (${formatShortDayDate(today)})`}
             </Badge>
             <Badge tone="info">
               {compliance.loggedDays}/{compliance.expectedDays} days logged

@@ -384,7 +384,7 @@ export default function CallSheet(p: {
 
       {/* Mobile Coverage Summary (<= 640px) */}
       <div className="call-sheet-mobile-summary no-print">
-        <Badge tone="violet" size="sm">⚡ {coverageCounts.standby} Standby</Badge>
+        <Badge tone="violet" size="sm">{coverageCounts.standby} Standby</Badge>
         <Badge tone="ok" size="sm">{coverageCounts.onDutyNow} On Duty Now</Badge>
         <Badge tone="info" size="sm">{coverageCounts.onDutyToday} On Duty Today</Badge>
         <Badge tone="neutral" size="sm">{coverageCounts.offOrLeave} Off / Leave</Badge>

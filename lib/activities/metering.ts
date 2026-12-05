@@ -156,7 +156,7 @@ export const METERING_ACTIVITY_PLUGINS: readonly ActivityPlugin[] = [
     category: 'metering',
     color: '#9333ea',
     formColumn: { column_id: 'meter_test', others_specify: '' },
-    specialPrint: { mode: 'meter_test', label: '🖨 Meter Certificate', color: 'var(--violet)' },
+    specialPrint: { mode: 'meter_test', label: 'Meter Certificate', color: 'var(--violet)' },
     skipDefaultAccountTelemetry: true,
     buildDetails: (f, meterCalc) => ({
       accountNumber: f.accountNumber.trim() || null,

@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { DropdownMenu, MonthPickerButton } from '@/components/ui';
+import { Badge, DropdownMenu, MonthPickerButton } from '@/components/ui';
+import { formatShortDayDate } from '@/lib/date';
 import type { ChangeRequestItem } from '@/lib/profile';
 import {
   DEFAULT_STATION_CODE,
@@ -125,19 +126,11 @@ export default function RosterToolbar(p: RosterToolbarProps) {
         )}
 
         <div className="desktop-only" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', fontSize: 11.5 }}>
-          <strong style={{ color: 'var(--text)' }}>Today ({p.today}):</strong>
-          <span style={{ background: 'var(--ok-bg)', color: 'var(--ok-fg)', padding: '2px 8px', borderRadius: 999, fontWeight: 700 }}>
-            {p.todayCoverage.duty} On Duty
-          </span>
-          <span style={{ background: 'var(--violet-bg)', color: 'var(--violet-fg)', padding: '2px 8px', borderRadius: 999, fontWeight: 700 }}>
-            {p.todayCoverage.sb} Standby
-          </span>
-          <span style={{ background: 'var(--surface-muted)', color: 'var(--text-secondary)', padding: '2px 8px', borderRadius: 999, fontWeight: 600 }}>
-            {p.todayCoverage.off} Off
-          </span>
-          <span style={{ background: 'var(--danger-bg)', color: 'var(--danger-fg)', padding: '2px 8px', borderRadius: 999, fontWeight: 700 }}>
-            {p.todayCoverage.leave} Leave
-          </span>
+          <strong style={{ color: 'var(--text)' }} title={p.today}>Today ({formatShortDayDate(p.today)}):</strong>
+          <Badge tone="ok" size="sm">{p.todayCoverage.duty} On Duty</Badge>
+          <Badge tone="violet" size="sm">{p.todayCoverage.sb} Standby</Badge>
+          <Badge tone="neutral" size="sm">{p.todayCoverage.off} Off</Badge>
+          <Badge tone="danger" size="sm">{p.todayCoverage.leave} Leave</Badge>
         </div>
 
         <span
