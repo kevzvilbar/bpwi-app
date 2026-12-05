@@ -53,6 +53,154 @@ export const REPORT_META_BOX_STYLE: CSSProperties = {
   fontSize: 11,
 };
 
+/** Calm Control Room print tokens (theme-independent for PDF & physical paper). */
+export const PRINT_NAVY = '#0b2a45';
+export const PRINT_TEAL = '#0f6e8c';
+export const PRINT_INK = '#0e1726';
+export const PRINT_MUTED = '#5a6272';
+export const PRINT_SURFACE_TINT = '#f6f6f4';
+export const PRINT_SURFACE_BAND = '#f1f1ee';
+export const PRINT_HAIRLINE = '1px solid #d6d6d0';
+export const PRINT_RULE_NAVY = '1.5px solid #0b2a45';
+
+export const PRINT_TABLE_STYLE: CSSProperties = {
+  width: '100%',
+  borderCollapse: 'collapse',
+  fontSize: 11,
+  fontVariantNumeric: 'tabular-nums',
+};
+
+export const PRINT_TH_STYLE: CSSProperties = {
+  borderBottom: PRINT_RULE_NAVY,
+  padding: '6px 8px',
+  background: PRINT_SURFACE_BAND,
+  color: PRINT_NAVY,
+  fontWeight: 700,
+  fontSize: 10,
+  textTransform: 'uppercase',
+  letterSpacing: '0.04em',
+  textAlign: 'left',
+};
+
+export const PRINT_TD_STYLE: CSSProperties = {
+  borderBottom: PRINT_HAIRLINE,
+  padding: '6px 8px',
+  color: PRINT_INK,
+  verticalAlign: 'top',
+};
+
+export const PRINT_META_GRID_STYLE: CSSProperties = {
+  border: PRINT_HAIRLINE,
+  borderRadius: 6,
+  padding: '10px 12px',
+  background: PRINT_SURFACE_TINT,
+  display: 'grid',
+  gridTemplateColumns: '1fr 1fr',
+  gap: '5px 16px',
+  fontSize: 11,
+  color: PRINT_INK,
+};
+
+export const PRINT_CALLOUT_STYLE: CSSProperties = {
+  border: PRINT_HAIRLINE,
+  borderLeft: `3px solid ${PRINT_TEAL}`,
+  borderRadius: 6,
+  padding: '10px 12px',
+  background: PRINT_SURFACE_TINT,
+};
+
+export type PrintStatusTone = 'ok' | 'warn' | 'danger' | 'info' | 'neutral';
+
+const PRINT_DOT_COLOR: Record<PrintStatusTone, string> = {
+  ok: '#16a34a',
+  warn: '#d97706',
+  danger: '#dc2626',
+  info: '#0f6e8c',
+  neutral: '#6b7280',
+};
+
+/** Calm hairline section divider with uppercase navy eyebrow and optional right slot. */
+export function PrintSectionHeader({
+  title,
+  subtitle,
+  right,
+}: {
+  title: string;
+  subtitle?: string;
+  right?: ReactNode;
+}) {
+  return (
+    <div
+      style={{
+        display: 'flex',
+        justifyContent: 'space-between',
+        alignItems: 'baseline',
+        gap: 8,
+        borderBottom: PRINT_HAIRLINE,
+        paddingBottom: 4,
+        marginBottom: 8,
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
+        <span
+          style={{
+            fontSize: 10.5,
+            fontWeight: 700,
+            letterSpacing: '0.06em',
+            textTransform: 'uppercase',
+            color: PRINT_NAVY,
+          }}
+        >
+          {title}
+        </span>
+        {subtitle && (
+          <span style={{ fontSize: 10, color: PRINT_MUTED }}>{subtitle}</span>
+        )}
+      </div>
+      {right}
+    </div>
+  );
+}
+
+/** Subtle dot + hairline bordered status pill for print sheets. */
+export function PrintStatusTag({
+  label,
+  tone = 'neutral',
+}: {
+  label: string;
+  tone?: PrintStatusTone;
+}) {
+  return (
+    <span
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 5,
+        background: PRINT_SURFACE_TINT,
+        border: PRINT_HAIRLINE,
+        borderRadius: 999,
+        padding: '2px 8px',
+        fontSize: 10,
+        fontWeight: 600,
+        color: PRINT_INK,
+        whiteSpace: 'nowrap',
+      }}
+    >
+      <span
+        aria-hidden="true"
+        style={{
+          width: 6,
+          height: 6,
+          borderRadius: 999,
+          background: PRINT_DOT_COLOR[tone],
+          flexShrink: 0,
+        }}
+      />
+      {label}
+    </span>
+  );
+}
+
 export function formatReportPrintedTs(ts: string | null | undefined): string {
   if (!ts) return 'N/A';
   const d = new Date(ts);
@@ -76,7 +224,7 @@ export interface ReportLetterheadProps {
   dateLabel?: string;
   printedTs?: string;
   rightSlot?: ReactNode;
-  variant?: 'standard' | 'accent' | 'compact';
+  variant?: 'standard' | 'accent' | 'compact' | 'calm';
 }
 
 /** Shared BPWI letterhead with logo, organization name/subtitle, and document reference block. */
@@ -93,6 +241,80 @@ export function ReportLetterhead({
 }: ReportLetterheadProps) {
   const isAccent = variant === 'accent';
   const isCompact = variant === 'compact';
+  const isCalm = variant === 'calm';
+
+  if (isCalm) {
+    return (
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'flex-end',
+          borderBottom: PRINT_RULE_NAVY,
+          paddingBottom: 10,
+          gap: 14,
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/bpwi-logo.png"
+            alt="BP Waterworks, Inc."
+            style={{ width: 48, height: 36, objectFit: 'contain' }}
+          />
+          <div>
+            <div
+              style={{
+                fontSize: 9.5,
+                fontWeight: 700,
+                textTransform: 'uppercase',
+                letterSpacing: '0.07em',
+                color: PRINT_TEAL,
+              }}
+            >
+              {eyebrow || orgName || 'BP Waterworks, Inc.'}
+            </div>
+            {title && (
+              <h1
+                style={{
+                  margin: '2px 0 0',
+                  fontSize: 17,
+                  fontWeight: 700,
+                  color: PRINT_NAVY,
+                  letterSpacing: '-0.015em',
+                  lineHeight: 1.2,
+                }}
+              >
+                {title}
+              </h1>
+            )}
+            {subtitle && (
+              <div style={{ fontSize: 9.5, color: PRINT_MUTED, marginTop: 2 }}>{subtitle}</div>
+            )}
+          </div>
+        </div>
+
+        <div
+          style={{
+            textAlign: 'right',
+            fontVariantNumeric: 'tabular-nums',
+            display: 'grid',
+            gap: 2,
+            justifyItems: 'end',
+          }}
+        >
+          <div style={{ fontWeight: 700, fontSize: 12.5, color: PRINT_NAVY }}>{refCode}</div>
+          {dateLabel && (
+            <div style={{ color: PRINT_MUTED, fontSize: 10.5, fontWeight: 600 }}>{dateLabel}</div>
+          )}
+          {printedTs && (
+            <div style={{ color: PRINT_MUTED, fontSize: 9.5 }}>Printed: {printedTs}</div>
+          )}
+          {rightSlot}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -201,7 +423,7 @@ export interface ReportSignatureEntry {
 
 export interface ReportSignatureGridProps {
   entries: ReportSignatureEntry[];
-  variant?: 'underline' | 'boxed';
+  variant?: 'underline' | 'boxed' | 'calm';
   lineHeight?: number;
   gap?: number;
   marginTop?: number;
@@ -265,6 +487,72 @@ export function ReportSignatureGrid({
           </tr>
         </tbody>
       </table>
+    );
+  }
+
+  if (variant === 'calm') {
+    return (
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: `repeat(${entries.length}, 1fr)`,
+          gap,
+          marginTop,
+          textAlign: 'center',
+          fontSize,
+        }}
+      >
+        {entries.map((entry, idx) => (
+          <div key={idx}>
+            {entry.topLabel && (
+              <div
+                style={{
+                  textAlign: 'left',
+                  fontSize: 9.5,
+                  fontWeight: 700,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.05em',
+                  color: PRINT_MUTED,
+                }}
+              >
+                {entry.topLabel}
+              </div>
+            )}
+            <div
+              style={{
+                height: lineHeight,
+                borderBottom: `1px solid ${PRINT_NAVY}`,
+                marginBottom: 4,
+                display: 'grid',
+                placeItems: entry.signatureUrl ? 'center' : 'end center',
+                fontWeight: 600,
+                color: PRINT_INK,
+              }}
+            >
+              {entry.signatureUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={entry.signatureUrl}
+                  alt={entry.signatureAlt || 'Signature'}
+                  style={{ maxHeight: Math.max(24, lineHeight - 6), maxWidth: '100%', objectFit: 'contain' }}
+                />
+              ) : entry.printedName ? (
+                entry.printedName
+              ) : entry.emptySignatureText ? (
+                <span style={{ fontSize: 10.5, color: PRINT_MUTED, fontWeight: 400 }}>
+                  {entry.emptySignatureText}
+                </span>
+              ) : null}
+            </div>
+            {entry.roleTitle && <div style={{ fontWeight: 700, color: PRINT_NAVY }}>{entry.roleTitle}</div>}
+            {entry.subtitle && (
+              <div style={{ fontSize: Math.max(9.5, fontSize - 1.5), color: PRINT_MUTED, marginTop: 1 }}>
+                {entry.subtitle}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
     );
   }
 

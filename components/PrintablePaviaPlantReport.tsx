@@ -1,14 +1,15 @@
 'use client';
 
 import { formatPhp, type PaviaPlantSummary } from '@/lib/pavia-plant-ops';
+import { formatPrintDate, formatShortDayDate } from '@/lib/date';
 import { buildPrintDocumentTitle } from '@/lib/print-document';
 import PrintableDocumentShell from '@/components/PrintableDocumentShell';
 import {
-  REPORT_META_BOX_STYLE,
-  REPORT_SECTION_BAR_STYLE,
-  REPORT_TABLE_STYLE,
-  REPORT_TD_STYLE,
-  REPORT_TH_STYLE,
+  PRINT_META_GRID_STYLE,
+  PRINT_TABLE_STYLE,
+  PRINT_TD_STYLE,
+  PRINT_TH_STYLE,
+  PrintSectionHeader,
   ReportLetterhead,
   ReportSignatureGrid,
   formatReportPrintedTs,
@@ -62,19 +63,21 @@ export default function PrintablePaviaPlantReport({
       onClose={onClose}
     >
       <ReportLetterhead
+        variant="calm"
         orgName={orgName}
         eyebrow={orgName || 'BP Waterworks, Inc.'}
-        title="PAVIA WATER TREATMENT PLANT — DAILY OPERATIONS REPORT"
+        title="Pavia Water Treatment Plant — Daily Operations Report"
         subtitle={
           canManageCosts
             ? 'Meters, Water Balance, Chemical Dosing, Backwash, 5 µm Bag Filters & Daily Production Cost'
             : 'Meters, Water Balance, Chemical Dosing, Backwash & 5 µm Bag Filters'
         }
-        refCode={`PAVIA · ${fromDate} to ${toDate}`}
+        refCode="Pavia WTP Ops"
+        dateLabel={`${formatPrintDate(fromDate)} – ${formatPrintDate(toDate)}`}
         printedTs={printedTs}
       />
 
-      <div style={REPORT_META_BOX_STYLE}>
+      <div style={{ ...PRINT_META_GRID_STYLE, fontVariantNumeric: 'tabular-nums' }}>
         <div>
           <strong>Intake Raw:</strong> {fmt(totals.intakeRawM3, 1)} m³
         </div>
@@ -120,28 +123,28 @@ export default function PrintablePaviaPlantReport({
       </div>
 
       <div>
-        <div style={REPORT_SECTION_BAR_STYLE}>DAILY BREAKDOWN</div>
-        <table style={REPORT_TABLE_STYLE}>
+        <PrintSectionHeader title="Daily Breakdown" />
+        <table style={PRINT_TABLE_STYLE}>
           <thead>
             <tr>
-              <th style={REPORT_TH_STYLE}>Date</th>
-              <th style={{ ...REPORT_TH_STYLE, textAlign: 'right' }}>Power (kWh)</th>
-              <th style={{ ...REPORT_TH_STYLE, textAlign: 'right' }}>Intake (m³)</th>
-              <th style={{ ...REPORT_TH_STYLE, textAlign: 'right' }}>Pre-MMF (m³)</th>
-              <th style={{ ...REPORT_TH_STYLE, textAlign: 'right' }}>Dist (m³)</th>
-              <th style={{ ...REPORT_TH_STYLE, textAlign: 'right' }}>Free (m³)</th>
-              <th style={{ ...REPORT_TH_STYLE, textAlign: 'right' }}>BW (m³)</th>
-              <th style={{ ...REPORT_TH_STYLE, textAlign: 'right' }}>PAC (kg)</th>
-              <th style={{ ...REPORT_TH_STYLE, textAlign: 'right' }}>Poly (kg)</th>
-              <th style={{ ...REPORT_TH_STYLE, textAlign: 'right' }}>Cl₂ (kg/L)</th>
-              <th style={{ ...REPORT_TH_STYLE, textAlign: 'right' }}>Bags N/W</th>
+              <th style={PRINT_TH_STYLE}>Date</th>
+              <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>Power (kWh)</th>
+              <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>Intake (m³)</th>
+              <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>Pre-MMF (m³)</th>
+              <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>Dist (m³)</th>
+              <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>Free (m³)</th>
+              <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>BW (m³)</th>
+              <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>PAC (kg)</th>
+              <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>Poly (kg)</th>
+              <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>Cl₂ (kg/L)</th>
+              <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>Bags N/W</th>
               {canManageCosts && (
                 <>
-                  <th style={{ ...REPORT_TH_STYLE, textAlign: 'right' }}>Chem ₱</th>
-                  <th style={{ ...REPORT_TH_STYLE, textAlign: 'right' }}>Power ₱</th>
-                  <th style={{ ...REPORT_TH_STYLE, textAlign: 'right' }}>Prod ₱</th>
-                  <th style={{ ...REPORT_TH_STYLE, textAlign: 'right' }}>New Bags ₱</th>
-                  <th style={{ ...REPORT_TH_STYLE, textAlign: 'right' }}>₱/m³ (Dist)</th>
+                  <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>Chem ₱</th>
+                  <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>Power ₱</th>
+                  <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>Prod ₱</th>
+                  <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>New Bags ₱</th>
+                  <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>₱/m³ (Dist)</th>
                 </>
               )}
             </tr>
@@ -149,32 +152,34 @@ export default function PrintablePaviaPlantReport({
           <tbody>
             {activeDays.map((d) => (
               <tr key={d.date}>
-                <td style={REPORT_TD_STYLE}>{d.date}</td>
-                <td style={{ ...REPORT_TD_STYLE, textAlign: 'right' }}>{fmt(d.powerKwh, 1)}</td>
-                <td style={{ ...REPORT_TD_STYLE, textAlign: 'right' }}>{fmt(d.intakeRawM3, 1)}</td>
-                <td style={{ ...REPORT_TD_STYLE, textAlign: 'right' }}>{fmt(d.preMmfM3, 1)}</td>
-                <td style={{ ...REPORT_TD_STYLE, textAlign: 'right' }}>{fmt(d.distributionM3, 1)}</td>
-                <td style={{ ...REPORT_TD_STYLE, textAlign: 'right' }}>{fmt(d.freeWaterM3, 1)}</td>
-                <td style={{ ...REPORT_TD_STYLE, textAlign: 'right' }}>{fmt(d.backwashM3, 1)}</td>
-                <td style={{ ...REPORT_TD_STYLE, textAlign: 'right' }}>{fmt(d.pacKg, 1)}</td>
-                <td style={{ ...REPORT_TD_STYLE, textAlign: 'right' }}>{fmt(d.polymerKg, 1)}</td>
-                <td style={{ ...REPORT_TD_STYLE, textAlign: 'right' }}>
+                <td style={{ ...PRINT_TD_STYLE, whiteSpace: 'nowrap' }} title={d.date}>
+                  {formatShortDayDate(d.date)}
+                </td>
+                <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>{fmt(d.powerKwh, 1)}</td>
+                <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>{fmt(d.intakeRawM3, 1)}</td>
+                <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>{fmt(d.preMmfM3, 1)}</td>
+                <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>{fmt(d.distributionM3, 1)}</td>
+                <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>{fmt(d.freeWaterM3, 1)}</td>
+                <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>{fmt(d.backwashM3, 1)}</td>
+                <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>{fmt(d.pacKg, 1)}</td>
+                <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>{fmt(d.polymerKg, 1)}</td>
+                <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>
                   {d.chlorineGranKg > 0 || d.chlorineLiqL > 0
                     ? `${fmt(d.chlorineGranKg, 1)}/${fmt(d.chlorineLiqL, 1)}`
                     : '0'}
                 </td>
-                <td style={{ ...REPORT_TD_STYLE, textAlign: 'right' }}>
+                <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>
                   {d.newBagFilters}/{d.washedBagFilters}
                 </td>
                 {canManageCosts && (
                   <>
-                    <td style={{ ...REPORT_TD_STYLE, textAlign: 'right' }}>{formatPhp(d.totalChemCostPhp)}</td>
-                    <td style={{ ...REPORT_TD_STYLE, textAlign: 'right' }}>{formatPhp(d.powerCostPhp)}</td>
-                    <td style={{ ...REPORT_TD_STYLE, textAlign: 'right', fontWeight: 700 }}>
+                    <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>{formatPhp(d.totalChemCostPhp)}</td>
+                    <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>{formatPhp(d.powerCostPhp)}</td>
+                    <td style={{ ...PRINT_TD_STYLE, textAlign: 'right', fontWeight: 700 }}>
                       {formatPhp(d.productionCostPhp)}
                     </td>
-                    <td style={{ ...REPORT_TD_STYLE, textAlign: 'right' }}>{formatPhp(d.newBagFilterCostPhp)}</td>
-                    <td style={{ ...REPORT_TD_STYLE, textAlign: 'right' }}>{formatPhp(d.costPerDistM3)}</td>
+                    <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>{formatPhp(d.newBagFilterCostPhp)}</td>
+                    <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>{formatPhp(d.costPerDistM3)}</td>
                   </>
                 )}
               </tr>
@@ -184,6 +189,7 @@ export default function PrintablePaviaPlantReport({
       </div>
 
       <ReportSignatureGrid
+        variant="calm"
         entries={[
           { topLabel: 'Prepared by:', roleTitle: 'Plant Operator / Lead' },
           { topLabel: 'Checked by:', roleTitle: 'Department Head' },

@@ -1,6 +1,7 @@
 'use client';
 
 import type { ACTIVITY_BY_ID, DailyActivityRow, JobOrderRow } from '@/lib/activity-types';
+import { formatPrintDate } from '@/lib/date';
 import type { ActivityParameterRow, resolveActivityVerifier } from '@/lib/activity-report-parameters';
 import type { formatTaggedGpsPosition } from '@/lib/gps-accuracy';
 import type { computeLeakVolumeLoss, hydrateLeakLossDetails } from '@/lib/leak-volume-loss';
@@ -13,10 +14,21 @@ import {
 } from '@/lib/genset-monitoring';
 import { computeJobOrderSlaStatus, formatSlaDurationLabel } from '@/lib/job-order-sla';
 import {
-  REPORT_TABLE_STYLE,
+  PRINT_CALLOUT_STYLE,
+  PRINT_HAIRLINE,
+  PRINT_INK,
+  PRINT_META_GRID_STYLE,
+  PRINT_MUTED,
+  PRINT_NAVY,
+  PRINT_TABLE_STYLE,
+  PRINT_TD_STYLE,
+  PRINT_TH_STYLE,
+  PrintSectionHeader,
+  PrintStatusTag,
   ReportLetterhead,
   ReportSignatureGrid,
   formatReportPrintedTs,
+  type PrintStatusTone,
 } from '@/components/ReportSheetPrimitives';
 
 type LookupOp = { id: string; full_name: string; position: string | null };
@@ -84,27 +96,44 @@ export default function StandardActivitySheet({
     return typeof v === 'string' && v ? v : fallback;
   };
 
+  const rawStatus = act?.status ?? jo?.status ?? 'submitted';
+  const statusLabel = rawStatus.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+  const statusTone: PrintStatusTone =
+    rawStatus === 'verified' || rawStatus === 'completed'
+      ? 'ok'
+      : rawStatus === 'flagged' || rawStatus === 'cancelled'
+        ? 'danger'
+        : rawStatus === 'in_progress' || rawStatus === 'pending'
+          ? 'warn'
+          : 'info';
+  const rawDate = act?.activity_date ?? (jo?.created_at ? jo.created_at.slice(0, 10) : '');
+
   return (
     <>
       <ReportLetterhead
+        variant="calm"
         orgName={orgName}
         eyebrow={orgName || 'BP Waterworks, Inc.'}
         title="Field Activity & Job Order Report"
         refCode={refCode}
-        dateLabel={`Date: ${act?.activity_date ?? (jo?.created_at ? jo.created_at.slice(0, 10) : 'N/A')}`}
+        dateLabel={`Date: ${rawDate ? formatPrintDate(rawDate) : 'N/A'}`}
         printedTs={fmtTs(new Date().toISOString())}
       />
 
-      <div style={{ display: 'grid', gap: 16, fontSize: 12.5 }}>
-        <div style={{ border: '1px solid #334155', padding: 12, background: '#f8fafc', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+      <div style={{ display: 'grid', gap: 16, fontSize: 12, color: PRINT_INK, marginTop: 14 }}>
+        <div style={PRINT_META_GRID_STYLE}>
           <div><b>Activity / Job:</b> {actDef?.label ?? jo?.title ?? act?.activity_type}</div>
-          <div><b>Status:</b> {(act?.status ?? jo?.status ?? 'submitted').toUpperCase()}</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <b>Status:</b> <PrintStatusTag label={statusLabel} tone={statusTone} />
+          </div>
           <div><b>Area / Station:</b> {areaObj ? `${areaObj.code}${areaObj.name ? ` · ${areaObj.name}` : ''}` : 'N/A'}</div>
           <div><b>Site / Well / Location:</b> {[act?.site_or_well ?? jo?.site_or_well, act?.block_lot ?? jo?.block_lot].filter(Boolean).join(' · ') || 'N/A'}</div>
           <div><b>Lead Operator:</b> {leadOp?.full_name ?? 'Unspecified'}</div>
           <div><b>Crew Tagged:</b> {crewOps.length > 0 ? crewOps.join(', ') : 'None'}</div>
           <div><b>Shift:</b> {shiftObj ? `${shiftObj.code}${shiftObj.description ? ` (${shiftObj.description})` : ''}` : 'N/A'}</div>
-          <div><b>Turnaround Time:</b> {calcTatHours(jo?.created_at ?? act?.started_at, jo?.completed_at ?? act?.completed_at) ?? 'N/A'}</div>
+          <div style={{ fontVariantNumeric: 'tabular-nums' }}>
+            <b>Turnaround Time:</b> {calcTatHours(jo?.created_at ?? act?.started_at, jo?.completed_at ?? act?.completed_at) ?? 'N/A'}
+          </div>
           <div><b>Started / Created:</b> {fmtTs(jo?.created_at ?? act?.started_at ?? act?.created_at)}</div>
           <div><b>Completed:</b> {fmtTs(jo?.completed_at ?? act?.completed_at)}</div>
           {verifier && (
@@ -118,10 +147,10 @@ export default function StandardActivitySheet({
           )}
           {act && (
             <>
-              <div>
+              <div style={{ fontVariantNumeric: 'tabular-nums' }}>
                 <b>GPS Position:</b>{' '}
                 {gpsInfo ? (
-                  <a href={gpsInfo.mapUrl} target="_blank" rel="noreferrer" style={{ color: '#0f172a', textDecoration: 'underline' }}>
+                  <a href={gpsInfo.mapUrl} target="_blank" rel="noreferrer" style={{ color: PRINT_NAVY, textDecoration: 'underline' }}>
                     {gpsInfo.coords}
                   </a>
                 ) : (
@@ -140,10 +169,8 @@ export default function StandardActivitySheet({
         </div>
 
         {(jo?.description || jo?.tat_justification || act?.notes) && (
-          <div style={{ border: '1px solid #334155', padding: 12 }}>
-            <div style={{ fontWeight: 700, textTransform: 'uppercase', fontSize: 11, marginBottom: 4, color: '#334155' }}>
-              Work Description &amp; Field Observations
-            </div>
+          <div style={{ border: PRINT_HAIRLINE, borderRadius: 6, padding: 12 }}>
+            <PrintSectionHeader title="Work Description & Field Observations" />
             {jo?.description && <div style={{ marginBottom: 6 }}>{jo.description}</div>}
             {jo?.tat_justification && (
               <div style={{ marginBottom: 6 }}>
@@ -155,11 +182,9 @@ export default function StandardActivitySheet({
         )}
 
         {act && isLeakRepairEligible && (leakLossCalc || leakLossState?.faultAttribution === 'third_party') && (
-          <div style={{ border: '1px solid #334155', padding: 12, background: '#f8fafc', display: 'grid', gap: 4 }}>
-            <div style={{ fontWeight: 700, textTransform: 'uppercase', fontSize: 11, color: '#334155' }}>
-              Theoretical Water Wastage &amp; Fault Attribution
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+          <div style={PRINT_CALLOUT_STYLE}>
+            <PrintSectionHeader title="Theoretical Water Wastage & Fault Attribution" />
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, fontSize: 11.5, fontVariantNumeric: 'tabular-nums' }}>
               <div>
                 <b>Fault Attribution:</b>{' '}
                 {leakLossState?.faultAttribution === 'third_party'
@@ -183,11 +208,9 @@ export default function StandardActivitySheet({
         )}
 
         {act && isFlushingEligible && flushingSummary && (flushingSummary.meterStatus !== 'metered' || flushingSummary.totalVolumeM3 !== null) && (
-          <div style={{ border: '1px solid #334155', padding: 12, background: '#f8fafc', display: 'grid', gap: 4 }}>
-            <div style={{ fontWeight: 700, textTransform: 'uppercase', fontSize: 11, color: '#334155' }}>
-              Flushing Volume Summary
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+          <div style={PRINT_CALLOUT_STYLE}>
+            <PrintSectionHeader title="Flushing Volume Summary" />
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, fontSize: 11.5, fontVariantNumeric: 'tabular-nums' }}>
               <div><b>Mother Meter Status:</b> {formatFlushingMeterStatusLabel(flushingSummary.meterStatus)}</div>
               <div>
                 <b>{flushingSummary.meterStatus === 'metered' ? 'Total Flushed Volume:' : 'Est. Theoretical Volume:'}</b>{' '}
@@ -198,36 +221,23 @@ export default function StandardActivitySheet({
         )}
 
         {act && gensetChecklist && gensetHealth && (
-          <div style={{ border: '1px solid #334155', padding: 12, background: '#f8fafc', display: 'grid', gap: 6 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <span style={{ fontWeight: 700, textTransform: 'uppercase', fontSize: 11, color: '#334155' }}>
-                Genset Weekly PMS Inspection Checklist
-              </span>
-              <span
-                style={{
-                  fontSize: 10.5,
-                  fontWeight: 700,
-                  padding: '2px 8px',
-                  borderRadius: 4,
-                  background:
+          <div style={{ border: PRINT_HAIRLINE, borderRadius: 6, padding: 12, display: 'grid', gap: 6 }}>
+            <PrintSectionHeader
+              title="Genset Weekly PMS Inspection Checklist"
+              right={
+                <PrintStatusTag
+                  label={gensetHealth.verdictLabel}
+                  tone={
                     gensetHealth.verdict === 'READY'
-                      ? '#dcfce7'
+                      ? 'ok'
                       : gensetHealth.verdict === 'NEEDS_ATTENTION'
-                        ? '#fef3c7'
-                        : '#fee2e2',
-                  color:
-                    gensetHealth.verdict === 'READY'
-                      ? '#166534'
-                      : gensetHealth.verdict === 'NEEDS_ATTENTION'
-                        ? '#92400e'
-                        : '#991b1b',
-                  border: '1px solid #cbd5e1',
-                }}
-              >
-                {gensetHealth.verdictLabel}
-              </span>
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+                        ? 'warn'
+                        : 'danger'
+                  }
+                />
+              }
+            />
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, fontSize: 11.5, fontVariantNumeric: 'tabular-nums' }}>
               <div><b>Unit Fuel Type:</b> {gensetChecklist.unitFuelType}</div>
               <div><b>Run / Exercise Mode:</b> {formatGensetRunModeLabel(gensetChecklist.runMode)}</div>
               {detStr('gensetCause') && (
@@ -267,12 +277,12 @@ export default function StandardActivitySheet({
               </div>
             </div>
             {gensetGuidance && (
-              <div style={{ fontSize: 11, color: '#475569' }}>
+              <div style={{ fontSize: 11, color: PRINT_MUTED }}>
                 <b>Exercise Standard Check:</b> {gensetGuidance.message}
               </div>
             )}
             {gensetHealth.findings.length > 0 && (
-              <div style={{ fontSize: 11, color: gensetHealth.verdict === 'CRITICAL' ? '#991b1b' : '#92400e' }}>
+              <div style={{ fontSize: 11, color: gensetHealth.verdict === 'CRITICAL' ? '#dc2626' : '#b45309' }}>
                 <b>Flagged Findings:</b> {gensetHealth.findings.join(' · ')}
               </div>
             )}
@@ -286,23 +296,19 @@ export default function StandardActivitySheet({
 
         {act && telemetryEntries.length > 0 && (
           <div>
-            <div style={{ fontWeight: 700, textTransform: 'uppercase', fontSize: 11, marginBottom: 6, color: '#334155' }}>
-              Recorded Field Telemetry &amp; Parameters
-            </div>
-            <table style={{ ...REPORT_TABLE_STYLE, fontSize: 12 }}>
+            <PrintSectionHeader title="Recorded Field Telemetry & Parameters" />
+            <table style={{ ...PRINT_TABLE_STYLE, fontSize: 11.5 }}>
               <thead>
-                <tr style={{ background: '#f1f5f9' }}>
-                  <th style={{ border: '1px solid #334155', padding: '6px 8px', textAlign: 'left', width: '35%' }}>Parameter</th>
-                  <th style={{ border: '1px solid #334155', padding: '6px 8px', textAlign: 'left' }}>Recorded Value</th>
+                <tr>
+                  <th style={{ ...PRINT_TH_STYLE, width: '35%' }}>Parameter</th>
+                  <th style={PRINT_TH_STYLE}>Recorded Value</th>
                 </tr>
               </thead>
               <tbody>
                 {telemetryEntries.map(({ key, label, value }) => (
                   <tr key={key}>
-                    <td style={{ border: '1px solid #334155', padding: '5px 8px', fontWeight: 600 }}>
-                      {label}
-                    </td>
-                    <td style={{ border: '1px solid #334155', padding: '5px 8px' }}>{value}</td>
+                    <td style={{ ...PRINT_TD_STYLE, fontWeight: 600 }}>{label}</td>
+                    <td style={PRINT_TD_STYLE}>{value}</td>
                   </tr>
                 ))}
               </tbody>
@@ -311,6 +317,7 @@ export default function StandardActivitySheet({
         )}
 
         <ReportSignatureGrid
+          variant="calm"
           entries={[
             {
               printedName: leadOp?.full_name ?? '',
@@ -327,8 +334,8 @@ export default function StandardActivitySheet({
           ]}
           lineHeight={38}
           gap={36}
-          marginTop={32}
-          fontSize={12}
+          marginTop={28}
+          fontSize={11.5}
         />
       </div>
     </>

@@ -1,6 +1,7 @@
 'use client';
 
 import type { DailyActivityRow } from '@/lib/activity-types';
+import { formatPrintDate } from '@/lib/date';
 import { resolveActivityPhotoUrl } from '@/lib/activity-media';
 import {
   DEFAULT_TANK_CLEANING_CONCLUSION,
@@ -9,19 +10,27 @@ import {
   evaluateTankWaterQuality,
   formatTankReportNumber,
   hydrateTankCleaningDetails,
-  type TankSanitaryClearance,
-  type WaterQualityVerdict,
 } from '@/lib/tank-cleaning-types';
+import { normalizePulloutTimeHHMM } from '@/lib/well-pullout-types';
 import {
-  formatPulloutDateDisplay,
-  normalizePulloutTimeHHMM,
-} from '@/lib/well-pullout-types';
-import {
-  REPORT_ACCENT,
-  REPORT_BORDER_LIGHT,
+  PRINT_CALLOUT_STYLE,
+  PRINT_HAIRLINE,
+  PRINT_INK,
+  PRINT_MUTED,
+  PRINT_NAVY,
+  PRINT_RULE_NAVY,
+  PRINT_SURFACE_BAND,
+  PRINT_SURFACE_TINT,
+  PRINT_TABLE_STYLE,
+  PRINT_TD_STYLE,
+  PRINT_TEAL,
+  PRINT_TH_STYLE,
+  PrintSectionHeader,
+  PrintStatusTag,
   ReportLetterhead,
   ReportSignatureGrid,
   formatReportPrintedTs,
+  type PrintStatusTone,
 } from '@/components/ReportSheetPrimitives';
 
 type LookupOp = { id: string; full_name: string; position: string | null };
@@ -37,34 +46,31 @@ interface TankCleaningReportSheetProps {
   verifiedAt?: string | null;
 }
 
-const B = REPORT_BORDER_LIGHT;
-const ACCENT = REPORT_ACCENT;
-
-const SEC_TITLE: React.CSSProperties = {
-  color: ACCENT,
-  fontWeight: 800,
-  fontSize: 11,
-  letterSpacing: '0.03em',
-  marginBottom: 4,
-  textTransform: 'uppercase',
-};
+const B = PRINT_HAIRLINE;
 
 const TH_CELL: React.CSSProperties = {
-  background: '#f1f5f9',
-  color: '#0f172a',
-  fontWeight: 800,
+  ...PRINT_TH_STYLE,
   fontSize: 9.5,
-  padding: '4px 6px',
+  padding: '5px 7px',
   border: B,
-  textAlign: 'left',
+  borderBottom: PRINT_RULE_NAVY,
 };
 
 const TD_CELL: React.CSSProperties = {
+  ...PRINT_TD_STYLE,
   fontSize: 9.5,
-  padding: '4px 6px',
+  padding: '5px 7px',
   border: B,
-  color: '#0f172a',
-  verticalAlign: 'top',
+};
+
+const META_TH: React.CSSProperties = {
+  background: PRINT_SURFACE_BAND,
+  color: PRINT_NAVY,
+  fontWeight: 700,
+  fontSize: 9.5,
+  padding: '5px 7px',
+  border: B,
+  textAlign: 'left',
 };
 
 function formatTime12h(raw: string): string {
@@ -93,22 +99,6 @@ function photoTimeFromPath(path: string | null | undefined): string {
   return hh && mm ? `${hh === '24' ? '00' : hh}:${mm}` : '';
 }
 
-function clearanceBadgeStyle(status: TankSanitaryClearance): React.CSSProperties {
-  if (status === 'CLEARED') {
-    return { background: '#dcfce7', color: '#166534', border: '1px solid #86efac' };
-  }
-  if (status === 'HOLD') {
-    return { background: '#fee2e2', color: '#991b1b', border: '1px solid #fca5a5' };
-  }
-  return { background: '#f1f5f9', color: '#475569', border: '1px solid #cbd5e1' };
-}
-
-function statusPill(v: WaterQualityVerdict): { text: string; bg: string; color: string } {
-  if (v === 'PASS') return { text: 'PASS', bg: '#dcfce7', color: '#166534' };
-  if (v === 'FAIL') return { text: 'FAIL', bg: '#fee2e2', color: '#991b1b' };
-  return { text: '—', bg: '#f8fafc', color: '#64748b' };
-}
-
 function ScopeCheck({ checked, title, desc }: { checked: boolean; title: string; desc: string }) {
   return (
     <div style={{ display: 'flex', alignItems: 'flex-start', gap: 6, fontSize: 9.5, lineHeight: 1.35 }}>
@@ -118,8 +108,9 @@ function ScopeCheck({ checked, title, desc }: { checked: boolean; title: string;
           width: 12,
           height: 12,
           marginTop: 1,
-          border: `1.5px solid ${checked ? ACCENT : '#64748b'}`,
-          background: checked ? ACCENT : '#ffffff',
+          borderRadius: 2,
+          border: `1.5px solid ${checked ? PRINT_TEAL : '#6b7280'}`,
+          background: checked ? PRINT_TEAL : '#ffffff',
           color: '#ffffff',
           fontSize: 8.5,
           fontWeight: 900,
@@ -159,8 +150,8 @@ export default function TankCleaningReportSheet({
     ? `${tc.tankCapacity.trim()} ${tc.tankCapacityUnit}`
     : 'N/A';
   const tankDesc = [tc.tankId.trim() || activity.site_or_well || '', tc.tankType].filter(Boolean).join(' · ') || 'N/A';
-  const startDateFmt = formatPulloutDateDisplay(tc.dateStarted || activity.activity_date);
-  const endDateFmt = formatPulloutDateDisplay(tc.dateFinished || tc.dateStarted || activity.activity_date);
+  const startDateFmt = formatPrintDate(tc.dateStarted || activity.activity_date);
+  const endDateFmt = formatPrintDate(tc.dateFinished || tc.dateStarted || activity.activity_date);
   const dateDisplay =
     startDateFmt && endDateFmt && startDateFmt !== endDateFmt
       ? `${startDateFmt} – ${endDateFmt}`
@@ -209,11 +200,7 @@ export default function TankCleaningReportSheet({
     endIdx >= 0 && urls[endIdx] ? resolveActivityPhotoUrl(urls[endIdx], paths[endIdx] ?? null) : '';
   const isPurged = Boolean(activity.photos_purged_at);
   const purgedLabel = activity.photos_purged_at
-    ? new Date(activity.photos_purged_at).toLocaleDateString('en-US', {
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-      })
+    ? formatPrintDate(activity.photos_purged_at.slice(0, 10))
     : '';
 
   const waterRows = [
@@ -261,10 +248,12 @@ export default function TankCleaningReportSheet({
 
   const clearanceText =
     evalRes.overall === 'CLEARED'
-      ? 'CLEARED FOR SERVICE'
+      ? 'Cleared for service'
       : evalRes.overall === 'HOLD'
-        ? 'HOLD — REVIEW REQUIRED'
-        : 'PENDING VERIFICATION';
+        ? 'Hold — review required'
+        : 'Pending verification';
+  const clearanceTone: PrintStatusTone =
+    evalRes.overall === 'CLEARED' ? 'ok' : evalRes.overall === 'HOLD' ? 'danger' : 'neutral';
 
   const renderPhotoCard = (
     title: string,
@@ -272,14 +261,14 @@ export default function TankCleaningReportSheet({
     timeRaw: string,
     remarks: string,
   ) => (
-    <div style={{ border: B, display: 'flex', flexDirection: 'column' }}>
-      <div style={{ ...TH_CELL, textAlign: 'center', borderTop: 'none', borderLeft: 'none', borderRight: 'none' }}>
+    <div style={{ border: B, borderRadius: 6, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+      <div style={{ ...META_TH, textAlign: 'center', borderTop: 'none', borderLeft: 'none', borderRight: 'none' }}>
         {title}
       </div>
       <div
         style={{
           height: 156,
-          background: '#f8fafc',
+          background: PRINT_SURFACE_TINT,
           display: 'grid',
           placeItems: 'center',
           padding: 6,
@@ -295,84 +284,72 @@ export default function TankCleaningReportSheet({
             style={{ maxWidth: '100%', maxHeight: 144, objectFit: 'contain', borderRadius: 2 }}
           />
         ) : isPurged ? (
-          <div style={{ color: '#64748b', fontSize: 9, padding: '0 12px', lineHeight: 1.4 }}>
-            <div style={{ fontWeight: 800, color: '#334155', marginBottom: 2 }}>
+          <div style={{ color: PRINT_MUTED, fontSize: 9, padding: '0 12px', lineHeight: 1.4 }}>
+            <div style={{ fontWeight: 700, color: PRINT_NAVY, marginBottom: 2 }}>
               PHOTO PURGED (30-DAY RETENTION POLICY)
             </div>
             <div>Automatically deleted on {purgedLabel} to conserve storage.</div>
           </div>
         ) : (
-          <span style={{ color: '#94a3b8', fontSize: 9 }}>No photo attached</span>
+          <span style={{ color: PRINT_MUTED, fontSize: 9 }}>No photo attached</span>
         )}
       </div>
-      <div style={{ padding: '4px 6px', fontSize: 8.8, lineHeight: 1.35, color: '#334155' }}>
-        <div><strong>Time Taken:</strong> {timeRaw ? formatTime12h(timeRaw) : 'N/A'}</div>
-        <div><strong>GPS Coordinates:</strong> {gpsDisplay}</div>
-        <div><strong>Remarks:</strong> {remarks.trim() || '—'}</div>
+      <div style={{ padding: '5px 7px', fontSize: 8.8, lineHeight: 1.35, color: PRINT_MUTED }}>
+        <div><strong style={{ color: PRINT_INK }}>Time Taken:</strong> {timeRaw ? formatTime12h(timeRaw) : 'N/A'}</div>
+        <div><strong style={{ color: PRINT_INK }}>GPS Coordinates:</strong> <span style={{ fontVariantNumeric: 'tabular-nums' }}>{gpsDisplay}</span></div>
+        <div><strong style={{ color: PRINT_INK }}>Remarks:</strong> {remarks.trim() || '—'}</div>
       </div>
     </div>
   );
 
   return (
-    <div style={{ display: 'grid', gap: 10, color: '#0f172a', fontFamily: 'Arial, sans-serif' }}>
+    <div style={{ display: 'grid', gap: 12, color: PRINT_INK, fontVariantNumeric: 'tabular-nums' }}>
       <ReportLetterhead
-        variant="accent"
+        variant="calm"
         orgName={orgName}
         eyebrow={`${orgName || 'BP Waterworks, Inc.'} · Operational Maintenance & Water Quality Assurance`}
         title="Tank Cleaning & Sanitation Accomplishment Report"
         refCode={reportNo}
-        rightSlot={
-          <span
-            style={{
-              ...clearanceBadgeStyle(evalRes.overall),
-              padding: '2px 7px',
-              borderRadius: 4,
-              fontSize: 8.5,
-              fontWeight: 800,
-              letterSpacing: '0.03em',
-            }}
-          >
-            {clearanceText}
-          </span>
-        }
+        dateLabel={`Date: ${formatPrintDate(activity.activity_date)}`}
+        rightSlot={<PrintStatusTag label={clearanceText} tone={clearanceTone} />}
       />
 
       {/* Metadata Summary Table */}
-      <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+      <table style={{ ...PRINT_TABLE_STYLE }}>
         <tbody>
           <tr>
-            <th style={{ ...TH_CELL, width: '18%' }}>Facility / Site Name</th>
+            <th style={{ ...META_TH, width: '18%' }}>Facility / Site Name</th>
             <td style={{ ...TD_CELL, width: '32%', fontWeight: 700 }}>{facilityName}</td>
-            <th style={{ ...TH_CELL, width: '18%' }}>Report No.</th>
+            <th style={{ ...META_TH, width: '18%' }}>Report No.</th>
             <td style={{ ...TD_CELL, width: '32%', fontWeight: 700 }}>{reportNo}</td>
           </tr>
           <tr>
-            <th style={TH_CELL}>GPS Coordinates</th>
+            <th style={META_TH}>GPS Coordinates</th>
             <td style={TD_CELL}>{gpsDisplay}</td>
-            <th style={TH_CELL}>Tank Capacity</th>
+            <th style={META_TH}>Tank Capacity</th>
             <td style={TD_CELL}>{capacityDisplay}</td>
           </tr>
           <tr>
-            <th style={TH_CELL}>Tank ID &amp; Type</th>
+            <th style={META_TH}>Tank ID &amp; Type</th>
             <td style={TD_CELL}>{tankDesc}</td>
-            <th style={TH_CELL}>Date Conducted</th>
+            <th style={META_TH}>Date Conducted</th>
             <td style={TD_CELL}>{dateDisplay}</td>
           </tr>
           <tr>
-            <th style={TH_CELL}>Time Window</th>
+            <th style={META_TH}>Time Window</th>
             <td style={TD_CELL}>{timeWindow}</td>
-            <th style={TH_CELL}>Total Downtime</th>
+            <th style={META_TH}>Total Downtime</th>
             <td style={TD_CELL}>{downtimeDisplay}</td>
           </tr>
           <tr>
-            <th style={TH_CELL}>Prepared By</th>
+            <th style={META_TH}>Prepared By</th>
             <td colSpan={3} style={TD_CELL}>
               <strong>{preparedByName}</strong> ({preparedByRole})
             </td>
           </tr>
           {verifiedByName && (
             <tr>
-              <th style={TH_CELL}>Verified By</th>
+              <th style={META_TH}>Verified By</th>
               <td colSpan={3} style={TD_CELL}>
                 <strong>{verifiedByName}</strong>
                 {verifiedByTitle ? ` (${verifiedByTitle})` : ''}
@@ -385,15 +362,15 @@ export default function TankCleaningReportSheet({
 
       {/* 1. Objective */}
       <div>
-        <div style={SEC_TITLE}>1. Objective</div>
-        <div style={{ fontSize: 9.5, lineHeight: 1.4, color: '#1e293b' }}>
+        <PrintSectionHeader title="1. Objective" />
+        <div style={{ fontSize: 9.5, lineHeight: 1.45, color: PRINT_INK }}>
           {tc.objective || DEFAULT_TANK_CLEANING_OBJECTIVE}
         </div>
       </div>
 
       {/* 2. Scope of Work & Execution Summary */}
       <div>
-        <div style={SEC_TITLE}>2. Scope of Work &amp; Execution Summary</div>
+        <PrintSectionHeader title="2. Scope of Work & Execution Summary" />
         <div style={{ display: 'grid', gap: 4 }}>
           <ScopeCheck
             checked={tc.scopeSystemIsolation}
@@ -434,8 +411,8 @@ export default function TankCleaningReportSheet({
 
       {/* 3. Water Quality & Disinfection Log */}
       <div>
-        <div style={SEC_TITLE}>3. Water Quality &amp; Disinfection Log (PNSDW Standard)</div>
-        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+        <PrintSectionHeader title="3. Water Quality & Disinfection Log (PNSDW Standard)" />
+        <table style={PRINT_TABLE_STYLE}>
           <thead>
             <tr>
               <th style={TH_CELL}>Parameter</th>
@@ -443,37 +420,40 @@ export default function TankCleaningReportSheet({
               <th style={{ ...TH_CELL, textAlign: 'center' }}>Disinfection</th>
               <th style={{ ...TH_CELL, textAlign: 'center' }}>Post-Cleaning</th>
               <th style={{ ...TH_CELL, textAlign: 'center' }}>Target Standard</th>
-              <th style={{ ...TH_CELL, textAlign: 'center', width: 58 }}>Status</th>
+              <th style={{ ...TH_CELL, textAlign: 'center', width: 72 }}>Status</th>
             </tr>
           </thead>
           <tbody>
-            {waterRows.map((r) => {
-              const pill = statusPill(r.verdict);
-              return (
-                <tr key={r.param}>
-                  <td style={{ ...TD_CELL, fontWeight: 700 }}>{r.param}</td>
-                  <td style={{ ...TD_CELL, textAlign: 'center' }}>{r.pre || '—'}</td>
-                  <td style={{ ...TD_CELL, textAlign: 'center' }}>{r.dis || '—'}</td>
-                  <td style={{ ...TD_CELL, textAlign: 'center', fontWeight: 700 }}>{r.post || '—'}</td>
-                  <td style={{ ...TD_CELL, textAlign: 'center' }}>{r.std}</td>
-                  <td style={{ ...TD_CELL, textAlign: 'center', fontWeight: 800, background: pill.bg, color: pill.color }}>
-                    {pill.text}
-                  </td>
-                </tr>
-              );
-            })}
+            {waterRows.map((r) => (
+              <tr key={r.param}>
+                <td style={{ ...TD_CELL, fontWeight: 700 }}>{r.param}</td>
+                <td style={{ ...TD_CELL, textAlign: 'center' }}>{r.pre || '—'}</td>
+                <td style={{ ...TD_CELL, textAlign: 'center' }}>{r.dis || '—'}</td>
+                <td style={{ ...TD_CELL, textAlign: 'center', fontWeight: 700 }}>{r.post || '—'}</td>
+                <td style={{ ...TD_CELL, textAlign: 'center' }}>{r.std}</td>
+                <td style={{ ...TD_CELL, textAlign: 'center' }}>
+                  {r.verdict === 'PASS' ? (
+                    <PrintStatusTag label="Pass" tone="ok" />
+                  ) : r.verdict === 'FAIL' ? (
+                    <PrintStatusTag label="Fail" tone="danger" />
+                  ) : (
+                    '—'
+                  )}
+                </td>
+              </tr>
+            ))}
           </tbody>
         </table>
-        <div style={{ fontSize: 9, marginTop: 4, color: '#1e293b' }}>
-          <strong>Disinfectant Used:</strong> {tc.disinfectantUsed || 'N/A'} |{' '}
-          <strong>Total Quantity Used:</strong> {tc.disinfectantQuantity || 'N/A'}
+        <div style={{ fontSize: 9, marginTop: 4, color: PRINT_MUTED }}>
+          <strong style={{ color: PRINT_INK }}>Disinfectant Used:</strong> {tc.disinfectantUsed || 'N/A'} ·{' '}
+          <strong style={{ color: PRINT_INK }}>Total Quantity Used:</strong> {tc.disinfectantQuantity || 'N/A'}
         </div>
       </div>
 
       {/* 4. Physical Inspection & Observations */}
       <div style={{ breakInside: 'avoid' }}>
-        <div style={SEC_TITLE}>4. Physical Inspection &amp; Observations</div>
-        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+        <PrintSectionHeader title="4. Physical Inspection & Observations" />
+        <table style={PRINT_TABLE_STYLE}>
           <thead>
             <tr>
               <th style={{ ...TH_CELL, width: '32%' }}>Facility Component</th>
@@ -491,22 +471,13 @@ export default function TankCleaningReportSheet({
             ))}
           </tbody>
         </table>
-        <div
-          style={{
-            marginTop: 6,
-            borderLeft: `3px solid ${ACCENT}`,
-            background: '#f8fafc',
-            padding: '5px 8px',
-            fontSize: 9.2,
-            lineHeight: 1.4,
-          }}
-        >
+        <div style={{ ...PRINT_CALLOUT_STYLE, marginTop: 8, padding: '6px 10px', fontSize: 9.2, lineHeight: 1.4 }}>
           <strong>Conclusion &amp; Recommendations:</strong>{' '}
           {tc.conclusionRecommendations.trim() || activity.notes || DEFAULT_TANK_CLEANING_CONCLUSION}
           {tc.nextScheduledCleaningDate.trim() && (
             <div style={{ marginTop: 2 }}>
               <strong>Next Scheduled Cleaning Date:</strong>{' '}
-              {formatPulloutDateDisplay(tc.nextScheduledCleaningDate)}
+              {formatPrintDate(tc.nextScheduledCleaningDate)}
             </div>
           )}
         </div>
@@ -514,8 +485,8 @@ export default function TankCleaningReportSheet({
 
       {/* 5. Manpower Involved */}
       <div style={{ breakInside: 'avoid' }}>
-        <div style={SEC_TITLE}>5. Manpower Involved</div>
-        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+        <PrintSectionHeader title="5. Manpower Involved" />
+        <table style={PRINT_TABLE_STYLE}>
           <thead>
             <tr>
               <th style={{ ...TH_CELL, width: 40, textAlign: 'center' }}>No.</th>
@@ -537,7 +508,7 @@ export default function TankCleaningReportSheet({
 
       {/* 6. Photo Documentation (Start & End) */}
       <div style={{ breakInside: 'avoid' }}>
-        <div style={SEC_TITLE}>6. Photo Documentation (Start &amp; End)</div>
+        <PrintSectionHeader title="6. Photo Documentation (Start & End)" />
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
           {renderPhotoCard(
             'Start of Activity (Pre-Cleaning / Initial Condition)',
@@ -552,16 +523,20 @@ export default function TankCleaningReportSheet({
             tc.endPhotoRemarks,
           )}
         </div>
-        <div style={{ fontSize: 8.2, color: '#64748b', marginTop: 3 }}>
+        <div style={{ fontSize: 8.2, color: PRINT_MUTED, marginTop: 3 }}>
           Retention Policy: Attached field photos are automatically deleted 30 days after upload to conserve storage.
         </div>
       </div>
 
       {/* 7. Sign-Off & Verification */}
       <div style={{ breakInside: 'avoid' }}>
-        <div style={SEC_TITLE}>7. Sign-Off &amp; Verification</div>
+        <PrintSectionHeader title="7. Sign-Off & Verification" />
         <ReportSignatureGrid
-          variant="boxed"
+          variant="calm"
+          lineHeight={30}
+          gap={20}
+          marginTop={8}
+          fontSize={10}
           entries={[
             {
               topLabel: 'Prepared By',

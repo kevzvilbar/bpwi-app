@@ -1,6 +1,7 @@
 'use client';
 
 import type { DailyActivityRow } from '@/lib/activity-types';
+import { formatPrintDate } from '@/lib/date';
 import { formatTaggedGpsPosition } from '@/lib/gps-accuracy';
 import {
   WATER_DENSITY_KG_M3,
@@ -9,11 +10,18 @@ import {
 } from '@/lib/flushing-volume';
 import {
   BPWI_COMPANY_ADDRESS,
-  REPORT_BORDER,
-  REPORT_BORDER_HEAVY,
-  REPORT_META_BOX_STYLE,
-  REPORT_SECTION_BAR_STYLE,
-  REPORT_TABLE_STYLE,
+  PRINT_CALLOUT_STYLE,
+  PRINT_HAIRLINE,
+  PRINT_INK,
+  PRINT_META_GRID_STYLE,
+  PRINT_MUTED,
+  PRINT_NAVY,
+  PRINT_RULE_NAVY,
+  PRINT_SURFACE_TINT,
+  PRINT_TABLE_STYLE,
+  PRINT_TD_STYLE,
+  PRINT_TH_STYLE,
+  PrintSectionHeader,
   ReportLetterhead,
   ReportSignatureGrid,
   formatReportPrintedTs,
@@ -29,8 +37,6 @@ interface FlushingVolumeReportSheetProps {
   verifiedByTitle?: string | null;
   verifiedAt?: string | null;
 }
-
-const B = REPORT_BORDER;
 
 /**
  * Printable BPWI "COMPUTATION OF FLUSHING VOLUME" sheet matching BPWI's orifice volume format
@@ -63,18 +69,19 @@ export default function FlushingVolumeReportSheet({
           : 'Not computed';
 
   return (
-    <div style={{ color: '#0f172a', fontSize: 11.5, lineHeight: 1.35, display: 'grid', gap: 12 }}>
+    <div style={{ color: PRINT_INK, fontSize: 11.5, lineHeight: 1.35, display: 'grid', gap: 14, fontVariantNumeric: 'tabular-nums' }}>
       <ReportLetterhead
+        variant="calm"
         orgName={orgName}
         subtitle={BPWI_COMPANY_ADDRESS}
-        title="COMPUTATION OF FLUSHING VOLUME"
+        title="Computation of Flushing Volume"
         refCode={refCode}
-        dateLabel={`Date: ${activity.activity_date}`}
+        dateLabel={`Date: ${formatPrintDate(activity.activity_date)}`}
         printedTs={formatReportPrintedTs(new Date().toISOString())}
       />
 
       {/* Site & Meter Metadata */}
-      <div style={REPORT_META_BOX_STYLE}>
+      <div style={PRINT_META_GRID_STYLE}>
         <div><b>Business Area / Station:</b> {areaLabel || '—'}</div>
         <div><b>Location / Line:</b> {locationLine}</div>
         <div><b>Mother Meter Status:</b> {formatFlushingMeterStatusLabel(summary.meterStatus)}</div>
@@ -91,33 +98,31 @@ export default function FlushingVolumeReportSheet({
       </div>
 
       {/* Section I: Formula & Total Volume Callout */}
-      <div style={{ border: REPORT_BORDER_HEAVY }}>
-        <div style={REPORT_SECTION_BAR_STYLE}>
-          I. Computation Summary
-        </div>
+      <div>
+        <PrintSectionHeader title="I. Computation Summary" />
         <div
           style={{
+            ...PRINT_CALLOUT_STYLE,
             display: 'grid',
             gridTemplateColumns: '1.25fr 0.75fr',
             gap: 12,
-            padding: '10px 12px',
             alignItems: 'center',
           }}
         >
           {isOrifice ? (
             <div style={{ fontSize: 11 }}>
-              <div style={{ fontWeight: 800, marginBottom: 4 }}>FORMULA USED (Torricelli Orifice Equation):</div>
+              <div style={{ fontWeight: 700, color: PRINT_NAVY, marginBottom: 4 }}>Formula Used (Torricelli Orifice Equation):</div>
               <div style={{ fontFamily: 'ui-monospace, monospace', fontSize: 11.5, paddingLeft: 10, display: 'grid', gap: 2 }}>
                 <div>Q = μ × A × √(2ΔP / ρ), &nbsp; ρ = {WATER_DENSITY_KG_M3.toLocaleString()} kg/m³</div>
                 <div>V = Σ (Q × t), &nbsp; A = π(d/2)²</div>
               </div>
-              <div style={{ fontSize: 9.8, color: '#475569', marginTop: 4 }}>
+              <div style={{ fontSize: 9.8, color: PRINT_MUTED, marginTop: 4 }}>
                 Theoretical orifice discharge estimate computed across {summary.blowOffPoints.length} blow-off point(s).
               </div>
             </div>
           ) : (
             <div style={{ fontSize: 11 }}>
-              <div style={{ fontWeight: 800, marginBottom: 4 }}>FORMULA USED (Meter Differential):</div>
+              <div style={{ fontWeight: 700, color: PRINT_NAVY, marginBottom: 4 }}>Formula Used (Meter Differential):</div>
               <div style={{ fontFamily: 'ui-monospace, monospace', fontSize: 11.5, paddingLeft: 10, display: 'grid', gap: 2 }}>
                 <div>V = Final Reading − Initial Reading</div>
                 <div>
@@ -129,47 +134,49 @@ export default function FlushingVolumeReportSheet({
           )}
 
           <div style={{ display: 'grid', gap: 4 }}>
-            <div style={{ fontWeight: 800, fontSize: 11 }}>Total Flushing Volume:</div>
+            <div style={{ fontWeight: 700, fontSize: 10.5, color: PRINT_MUTED, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+              Total Flushing Volume
+            </div>
             <div
               style={{
-                border: '1.5px solid #0f172a',
-                background: '#fef08a',
+                border: PRINT_RULE_NAVY,
+                borderRadius: 6,
+                background: '#ffffff',
+                color: PRINT_NAVY,
                 padding: '6px 10px',
                 textAlign: 'center',
-                fontWeight: 800,
-                fontSize: 15,
+                fontWeight: 700,
+                fontSize: 16,
               }}
             >
               {summary.totalVolumeM3 !== null ? `${summary.totalVolumeM3.toFixed(2)} m³` : 'Not computed'}
             </div>
-            <div style={{ textAlign: 'center', fontSize: 10, color: '#475569' }}>cubic meters</div>
+            <div style={{ textAlign: 'center', fontSize: 10, color: PRINT_MUTED }}>cubic meters</div>
           </div>
         </div>
       </div>
 
       {/* Section II: Per Blow-Off Point Breakdown */}
-      <div style={{ border: REPORT_BORDER_HEAVY }}>
-        <div style={REPORT_SECTION_BAR_STYLE}>
-          II. Blow-Off Points &amp; Field Observed Data
-        </div>
+      <div>
+        <PrintSectionHeader title="II. Blow-Off Points & Field Observed Data" />
         {isOrifice ? (
-          <table style={{ ...REPORT_TABLE_STYLE, fontSize: 10.5 }}>
+          <table style={{ ...PRINT_TABLE_STYLE, fontSize: 10.5 }}>
             <thead>
-              <tr style={{ background: '#f1f5f9' }}>
-                <th style={{ borderBottom: B, borderRight: B, padding: '4px 6px', textAlign: 'left' }}>Blow-Off Point</th>
-                <th style={{ borderBottom: B, borderRight: B, padding: '4px 6px', textAlign: 'right' }}>d (mm)</th>
-                <th style={{ borderBottom: B, borderRight: B, padding: '4px 6px', textAlign: 'right' }}>h (PSI / ΔP Pa)</th>
-                <th style={{ borderBottom: B, borderRight: B, padding: '4px 6px', textAlign: 'right' }}>μ</th>
-                <th style={{ borderBottom: B, borderRight: B, padding: '4px 6px', textAlign: 'right' }}>A (m²)</th>
-                <th style={{ borderBottom: B, borderRight: B, padding: '4px 6px', textAlign: 'right' }}>Q (m³/s)</th>
-                <th style={{ borderBottom: B, borderRight: B, padding: '4px 6px', textAlign: 'right' }}>Duration</th>
-                <th style={{ borderBottom: B, padding: '4px 6px', textAlign: 'right' }}>Volume (m³)</th>
+              <tr>
+                <th style={PRINT_TH_STYLE}>Blow-Off Point</th>
+                <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>d (mm)</th>
+                <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>h (PSI / ΔP Pa)</th>
+                <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>μ</th>
+                <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>A (m²)</th>
+                <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>Q (m³/s)</th>
+                <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>Duration</th>
+                <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>Volume (m³)</th>
               </tr>
             </thead>
             <tbody>
               {summary.blowOffPoints.length === 0 ? (
                 <tr>
-                  <td colSpan={8} style={{ padding: 8, textAlign: 'center', color: '#64748b' }}>
+                  <td colSpan={8} style={{ ...PRINT_TD_STYLE, textAlign: 'center', color: PRINT_MUTED }}>
                     No blow-off points recorded.
                   </td>
                 </tr>
@@ -179,68 +186,68 @@ export default function FlushingVolumeReportSheet({
                   const tw = pt.startTime && pt.endTime ? ` (${pt.startTime}–${pt.endTime})` : '';
                   return (
                     <tr key={i}>
-                      <td style={{ borderBottom: B, borderRight: B, padding: '4px 6px', fontWeight: 600 }}>{pt.name}</td>
-                      <td style={{ borderBottom: B, borderRight: B, padding: '4px 6px', textAlign: 'right', fontFamily: 'ui-monospace, monospace' }}>
+                      <td style={{ ...PRINT_TD_STYLE, fontWeight: 600 }}>{pt.name}</td>
+                      <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>
                         {o?.diameterMm ?? '—'}
                       </td>
-                      <td style={{ borderBottom: B, borderRight: B, padding: '4px 6px', textAlign: 'right', fontFamily: 'ui-monospace, monospace' }}>
+                      <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>
                         {o ? `${o.pressurePsi} / ${o.deltaPa.toFixed(0)}` : '—'}
                       </td>
-                      <td style={{ borderBottom: B, borderRight: B, padding: '4px 6px', textAlign: 'right', fontFamily: 'ui-monospace, monospace' }}>
+                      <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>
                         {o ? o.dischargeCoeff.toFixed(2) : '—'}
                       </td>
-                      <td style={{ borderBottom: B, borderRight: B, padding: '4px 6px', textAlign: 'right', fontFamily: 'ui-monospace, monospace' }}>
+                      <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>
                         {o ? o.areaM2.toFixed(4) : '—'}
                       </td>
-                      <td style={{ borderBottom: B, borderRight: B, padding: '4px 6px', textAlign: 'right', fontFamily: 'ui-monospace, monospace' }}>
+                      <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>
                         {o ? o.flowM3PerSec.toFixed(4) : '—'}
                       </td>
-                      <td style={{ borderBottom: B, borderRight: B, padding: '4px 6px', textAlign: 'right' }}>
+                      <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>
                         {o ? `${o.durationMinutes}m${tw}` : '—'}
                       </td>
-                      <td style={{ borderBottom: B, padding: '4px 6px', textAlign: 'right', fontWeight: 700, fontFamily: 'ui-monospace, monospace' }}>
+                      <td style={{ ...PRINT_TD_STYLE, textAlign: 'right', fontWeight: 700 }}>
                         {pt.volumeM3 !== null ? pt.volumeM3.toFixed(2) : '—'}
                       </td>
                     </tr>
                   );
                 })
               )}
-              <tr style={{ background: '#f8fafc', fontWeight: 800 }}>
-                <td colSpan={7} style={{ borderTop: B, borderRight: B, padding: '5px 8px', textAlign: 'right' }}>
+              <tr style={{ background: PRINT_SURFACE_TINT, fontWeight: 700 }}>
+                <td colSpan={7} style={{ ...PRINT_TD_STYLE, borderBottom: PRINT_RULE_NAVY, textAlign: 'right', color: PRINT_NAVY }}>
                   TOTAL FLUSHING VOLUME:
                 </td>
-                <td style={{ borderTop: B, padding: '5px 6px', textAlign: 'right', fontFamily: 'ui-monospace, monospace' }}>
+                <td style={{ ...PRINT_TD_STYLE, borderBottom: PRINT_RULE_NAVY, textAlign: 'right', color: PRINT_NAVY }}>
                   {summary.totalVolumeM3 !== null ? `${summary.totalVolumeM3.toFixed(2)} m³` : '—'}
                 </td>
               </tr>
             </tbody>
           </table>
         ) : (
-          <table style={REPORT_TABLE_STYLE}>
+          <table style={PRINT_TABLE_STYLE}>
             <thead>
-              <tr style={{ background: '#f1f5f9' }}>
-                <th style={{ borderBottom: B, borderRight: B, padding: '4px 8px', textAlign: 'left' }}>Blow-Off Point</th>
-                <th style={{ borderBottom: B, borderRight: B, padding: '4px 8px', textAlign: 'right' }}>Initial (m³)</th>
-                <th style={{ borderBottom: B, borderRight: B, padding: '4px 8px', textAlign: 'right' }}>Final (m³)</th>
-                <th style={{ borderBottom: B, padding: '4px 8px', textAlign: 'right' }}>Volume (m³)</th>
+              <tr>
+                <th style={PRINT_TH_STYLE}>Blow-Off Point</th>
+                <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>Initial (m³)</th>
+                <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>Final (m³)</th>
+                <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>Volume (m³)</th>
               </tr>
             </thead>
             <tbody>
               {summary.blowOffPoints.map((pt, i) => (
                 <tr key={i}>
-                  <td style={{ borderBottom: B, borderRight: B, padding: '4px 8px', fontWeight: 600 }}>{pt.name}</td>
-                  <td style={{ borderBottom: B, borderRight: B, padding: '4px 8px', textAlign: 'right' }}>{pt.initialRead ?? '—'}</td>
-                  <td style={{ borderBottom: B, borderRight: B, padding: '4px 8px', textAlign: 'right' }}>{pt.finalRead ?? '—'}</td>
-                  <td style={{ borderBottom: B, padding: '4px 8px', textAlign: 'right', fontWeight: 700 }}>
+                  <td style={{ ...PRINT_TD_STYLE, fontWeight: 600 }}>{pt.name}</td>
+                  <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>{pt.initialRead ?? '—'}</td>
+                  <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>{pt.finalRead ?? '—'}</td>
+                  <td style={{ ...PRINT_TD_STYLE, textAlign: 'right', fontWeight: 700 }}>
                     {pt.volumeM3 !== null ? pt.volumeM3.toFixed(2) : '—'}
                   </td>
                 </tr>
               ))}
-              <tr style={{ background: '#f8fafc', fontWeight: 800 }}>
-                <td colSpan={3} style={{ borderTop: B, borderRight: B, padding: '5px 8px', textAlign: 'right' }}>
+              <tr style={{ background: PRINT_SURFACE_TINT, fontWeight: 700 }}>
+                <td colSpan={3} style={{ ...PRINT_TD_STYLE, borderBottom: PRINT_RULE_NAVY, textAlign: 'right', color: PRINT_NAVY }}>
                   TOTAL FLUSHING VOLUME ({summary.basis === 'mother_meter' ? 'Mother Meter' : 'Blow-Off Sum'}):
                 </td>
-                <td style={{ borderTop: B, padding: '5px 8px', textAlign: 'right' }}>
+                <td style={{ ...PRINT_TD_STYLE, borderBottom: PRINT_RULE_NAVY, textAlign: 'right', color: PRINT_NAVY }}>
                   {summary.totalVolumeM3 !== null ? `${summary.totalVolumeM3.toFixed(2)} m³` : '—'}
                 </td>
               </tr>
@@ -250,13 +257,14 @@ export default function FlushingVolumeReportSheet({
       </div>
 
       {activity.notes && (
-        <div style={{ border: B, padding: '8px 10px', fontSize: 11 }}>
+        <div style={{ border: PRINT_HAIRLINE, borderRadius: 6, padding: '8px 10px', fontSize: 11 }}>
           <b>Field Observations / Notes:</b> <i>&ldquo;{activity.notes}&rdquo;</i>
         </div>
       )}
 
       {/* Signatures */}
       <ReportSignatureGrid
+        variant="calm"
         entries={[
           {
             printedName: leadOpName,

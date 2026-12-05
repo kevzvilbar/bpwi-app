@@ -61,6 +61,24 @@ export function formatShortDayDate(ymd: string): string {
   return `${SHORT_WEEKDAYS[dt.getUTCDay()]}, ${day} ${SHORT_MONTHS[monthIdx]}`;
 }
 
+/** Format a plain YYYY-MM-DD date with year as "Sat, 5 Dec 2026" (returns input unchanged if invalid). */
+export function formatPrintDate(ymd: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd);
+  if (!m) return ymd;
+  const year = Number(m[1]);
+  const monthIdx = Number(m[2]) - 1;
+  const day = Number(m[3]);
+  const dt = new Date(Date.UTC(year, monthIdx, day));
+  if (
+    dt.getUTCFullYear() !== year ||
+    dt.getUTCMonth() !== monthIdx ||
+    dt.getUTCDate() !== day
+  ) {
+    return ymd;
+  }
+  return `${SHORT_WEEKDAYS[dt.getUTCDay()]}, ${day} ${SHORT_MONTHS[monthIdx]} ${year}`;
+}
+
 /** Value for <input type="datetime-local"> showing `date` in Manila time. */
 export function toManilaInput(date: Date) {
   return new Date(date.getTime() + MANILA_OFFSET_MS).toISOString().slice(0, 16);
