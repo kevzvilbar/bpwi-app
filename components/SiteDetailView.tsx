@@ -19,8 +19,10 @@ import {
   type StockStatus,
 } from '@/lib/inventory';
 import { buildDailyChlorineUseSeries, buildDailyCountSeries } from '@/lib/sparklines';
+import { isPaviaPlantSite } from '@/lib/chemical-dosing';
 import { extractSitePhotos, matchesSiteName, siteHref } from '@/lib/site-detail';
 import { formatSiteTypeBadge, SERVICE_AREAS, type RealServiceAreaCode } from '@/lib/site-topology';
+import PaviaProcessFlowDiagram from '@/components/pavia-plant/PaviaProcessFlowDiagram';
 import { Badge, EmptyState, PageHeader, SegmentedTabs, Sparkline, type BadgeTone } from '@/components/ui';
 
 export interface SiteChildSummary {
@@ -356,6 +358,7 @@ export default function SiteDetailView({
 
   const areaDef = siteMeta?.serviceAreaCode ? SERVICE_AREAS[siteMeta.serviceAreaCode] : null;
   const childSites = siteMeta?.childSites ?? [];
+  const isPaviaPlant = isPaviaPlantSite(siteName);
 
   return (
     <div className="card-pad w-full stack-md" style={{ maxWidth: 1280, margin: '0 auto' }}>
@@ -409,6 +412,11 @@ export default function SiteDetailView({
                   <option key={s} value={s}>{s}</option>
                 ))}
               </select>
+            )}
+            {isPaviaPlant && (
+              <Link href="/activities?tab=pavia-plant" className="btn btn-sm btn-primary">
+                Plant Ops Dashboard
+              </Link>
             )}
             <Link href="/activities" className="btn btn-sm">Activities</Link>
             <Link href="/inventory" className="btn btn-sm">Inventory</Link>
@@ -467,6 +475,12 @@ export default function SiteDetailView({
 
       {tab === 'overview' && (
         <div className="site-hub-grid">
+          {isPaviaPlant && (
+            <div style={{ gridColumn: '1 / -1' }}>
+              <PaviaProcessFlowDiagram showOpsDashboardLink />
+            </div>
+          )}
+
           {childSites.length > 0 && (
             <section className="card card-pad stack-sm" style={{ gridColumn: '1 / -1' }}>
               <div className="row-between">

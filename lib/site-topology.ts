@@ -157,6 +157,10 @@ export function isWakeboardSubAsset(siteOrWell: string | null | undefined): bool
   return n === 'wakeboard well 1' || n === 'wakeboard well 2' || n === 'wakeboard channel';
 }
 
+export function isPaviaPlantSubAsset(siteOrWell: string | null | undefined): boolean {
+  return /^pavia plant (?:floc tank|clarifier|settling tank|product tank)\b/.test(norm(siteOrWell));
+}
+
 function isPlantName(n: string): boolean {
   return n.includes('pavia plant') || n.startsWith('wakeboard');
 }
@@ -199,6 +203,15 @@ export function resolveSiteMetadata(entry: SiteCatalogEntry): SiteMetadata {
 
   if (n === 'pavia plant' || n === 'wakeboard plant') {
     inferredType = 'plant';
+  } else if (isPaviaPlantSubAsset(n)) {
+    if (/\bproduct\s*tank\b/.test(n)) {
+      inferredType = 'tank';
+      inferredTankType = 'water_tank';
+    } else {
+      inferredType = 'sedimentation';
+      inferredTankType = 'sedimentation';
+    }
+    inferredInventorySite = 'Pavia Plant';
   } else if (n === 'wakeboard channel') {
     inferredType = 'sedimentation';
     inferredTankType = 'sedimentation';
@@ -381,7 +394,12 @@ export function filterLocationsForActivity<T extends SiteCatalogEntry>(
       );
     }
     if (CHLORINE_AND_TRANSFER_ACTIVITIES.has(activityType)) {
-      if (isWakeboardSubAsset(entry.name) || meta.inventorySiteName === 'Wakeboard Plant') {
+      if (
+        isWakeboardSubAsset(entry.name) ||
+        isPaviaPlantSubAsset(entry.name) ||
+        meta.inventorySiteName === 'Wakeboard Plant' ||
+        meta.inventorySiteName === 'Pavia Plant'
+      ) {
         return false;
       }
       return (
@@ -393,6 +411,9 @@ export function filterLocationsForActivity<T extends SiteCatalogEntry>(
       );
     }
     if (FACILITY_POWER_ACTIVITIES.has(activityType)) {
+      if (isPaviaPlantSubAsset(entry.name) || meta.inventorySiteName === 'Pavia Plant') {
+        return false;
+      }
       return (
         meta.siteType === 'plant' ||
         meta.siteType === 'well' ||
@@ -402,6 +423,9 @@ export function filterLocationsForActivity<T extends SiteCatalogEntry>(
       );
     }
     if (activityType === 'meter_check_bulk') {
+      if (isPaviaPlantSubAsset(entry.name) || meta.inventorySiteName === 'Pavia Plant') {
+        return false;
+      }
       return (
         meta.siteType === 'bulk_meter' ||
         meta.siteType === 'plant' ||
@@ -541,13 +565,21 @@ export function formatSiteTypeBadge(entry: SiteCatalogEntry & { stationCode?: st
       return 'Well';
     case 'pumphouse':
       return meta.tankType === 'ground' ? 'Pumphouse · Ground Tank' : 'Pumphouse';
-    case 'tank':
+    case 'tank': {
+      const n = norm(entry.name);
+      if (/\bproduct\s*tank\b/.test(n)) return 'Product Tank';
       if (meta.tankType === 'ewt') return 'EWT Tank';
       if (meta.tankType === 'ground') return 'Ground Tank';
       if (meta.tankType === 'water_tank') return 'Water Tank';
       return 'Tank';
-    case 'sedimentation':
+    }
+    case 'sedimentation': {
+      const n = norm(entry.name);
+      if (/\bfloc\b/.test(n)) return 'Floc Tank';
+      if (/\bclarifier\b/.test(n)) return 'Clarifier';
+      if (/\bsettling\b/.test(n)) return 'Settling Tank';
       return 'Sedimentation';
+    }
     case 'bulk_meter':
       return 'Bulk Meter';
     case 'zone': {

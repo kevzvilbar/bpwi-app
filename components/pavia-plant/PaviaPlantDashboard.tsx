@@ -351,7 +351,7 @@ export default function PaviaPlantDashboard({
           <div>
             <strong style={{ fontSize: 14 }}>Pavia Plant Process Water Balance (PFD Flow)</strong>
             <div className="text-secondary-xs">
-              Intake Ultrasonic → Clarifier/Settling → Pre-MMF Ultrasonic → MMF/Backwash &amp; BF1–12 → Distribution + Free Water
+              Intake Ultrasonic &amp; Dosing → Floc Tanks 1–3 → Clarifiers 1–2 → Settling 1–2 → Pre-MMF Ultrasonic → MMF/Backwash &amp; BF1–12 → Product Tanks 1–4 → Distribution + Free Water
             </div>
           </div>
           {totals.postBfDaysCount > 0 && (
@@ -415,7 +415,23 @@ export default function PaviaPlantDashboard({
 
       {/* Stock Runway & Live PFD Equipment Train Health */}
       {assetHealth && (
-        <PaviaAssetHealthBoard stockRunway={stockRunway} assetHealth={assetHealth} />
+        <PaviaAssetHealthBoard
+          stockRunway={stockRunway}
+          assetHealth={assetHealth}
+          waterTotals={{
+            intakeRawM3: totals.intakeRawM3,
+            preMmfM3: totals.preMmfM3,
+            postBfProductM3: totals.postBfProductM3,
+            postBfDaysCount: totals.postBfDaysCount,
+            distributionM3: totals.distributionM3,
+            freeWaterM3: totals.freeWaterM3,
+            pacKg: totals.pacKg,
+            polymerKg: totals.polymerKg,
+            chlorineGranKg: totals.chlorineGranKg,
+            chlorineLiqL: totals.chlorineLiqL,
+            backwashM3: totals.backwashM3,
+          }}
+        />
       )}
 
       {/* SVG Charts */}

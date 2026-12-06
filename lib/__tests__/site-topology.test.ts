@@ -7,6 +7,7 @@ import {
   formatSiteTypeBadge,
   getActivityLocationScopeLabel,
   getSubUnitQuickSitesForArea,
+  isPaviaPlantSubAsset,
   isWakeboardPlantSite,
   matchAccountServiceArea,
   resolveSiteMetadata,
@@ -16,6 +17,10 @@ import type { PmLocationOption } from '../pm-locations.ts';
 
 const SAMPLE_CATALOG: PmLocationOption[] = [
   { name: 'Pavia Plant', source: 'pm_locations', area_code: 'PLANT', site_type: 'plant', tank_type: 'none', is_active: true },
+  { name: 'Pavia Plant Floc Tank 1', source: 'pm_locations', site_type: 'sedimentation', tank_type: 'sedimentation', is_active: true },
+  { name: 'Pavia Plant Clarifier 1', source: 'pm_locations', site_type: 'sedimentation', tank_type: 'sedimentation', is_active: true },
+  { name: 'Pavia Plant Settling Tank 1', source: 'pm_locations', site_type: 'sedimentation', tank_type: 'sedimentation', is_active: true },
+  { name: 'Pavia Plant Product Tank 1', source: 'pm_locations', site_type: 'tank', tank_type: 'water_tank', is_active: true },
   { name: 'Wakeboard Plant', source: 'pm_locations', area_code: 'PLANT', site_type: 'plant', tank_type: 'none', is_active: true },
   { name: 'Wakeboard Well 1', source: 'pm_locations', area_code: 'PLANT', site_type: 'well', tank_type: 'none', inventory_site_name: 'Wakeboard Plant', is_active: true },
   { name: 'Wakeboard Well 2', source: 'pm_locations', area_code: 'PLANT', site_type: 'well', tank_type: 'none', inventory_site_name: 'Wakeboard Plant', is_active: true },
@@ -73,17 +78,31 @@ describe('BPWI service areas & site topology helpers', () => {
     assert.equal(pullOut.includes('LEG Well 2'), false);
     assert.ok(names('well_pull_out', { includeInactive: true }).includes('LEG Well 2'));
 
-    // Chlorine refill: Wakeboard consolidated under Wakeboard Plant (excludes Wakeboard Well 1/2)
+    // Chlorine refill: Wakeboard & Pavia Plant sub-assets consolidated under their parent Plant
     const clSites = names('chlorine_refill');
     assert.ok(clSites.includes('Wakeboard Plant'));
     assert.equal(clSites.includes('Wakeboard Well 1'), false);
+    assert.ok(clSites.includes('Pavia Plant'));
+    assert.equal(clSites.includes('Pavia Plant Product Tank 1'), false);
+    assert.equal(clSites.includes('Pavia Plant Clarifier 1'), false);
 
-    // Tank cleaning: includes EWT/Ground wells, tanks, Wakeboard Channel, and DHP Court (ground tank inside yard)
+    // Stock transfers, chemical dosing, backwash, bag filters & pump monitoring exclude Pavia child sub-assets
+    assert.equal(names('chemical_dosing').includes('Pavia Plant Floc Tank 1'), false);
+    assert.equal(names('backwash').includes('Pavia Plant Clarifier 1'), false);
+    assert.equal(names('bag_filter_replacement').includes('Pavia Plant Product Tank 1'), false);
+    assert.equal(names('pump_monitoring').includes('Pavia Plant Product Tank 1'), false);
+
+    // Tank cleaning & opening include all Pavia Plant process tanks/basins, Wakeboard Channel, and DHP Court
     const tankClean = names('tank_cleaning');
+    assert.ok(tankClean.includes('Pavia Plant Floc Tank 1'));
+    assert.ok(tankClean.includes('Pavia Plant Clarifier 1'));
+    assert.ok(tankClean.includes('Pavia Plant Settling Tank 1'));
+    assert.ok(tankClean.includes('Pavia Plant Product Tank 1'));
     assert.ok(tankClean.includes('Wakeboard Channel'));
     assert.ok(tankClean.includes('DHP Court'));
     assert.ok(tankClean.includes('DHP Tank 1'));
     assert.ok(tankClean.includes('LEG Tank 1'));
+    assert.ok(names('tank_opening').includes('Pavia Plant Product Tank 1'));
 
     // Customer metering: subdivision zones only, optionally narrowed by 3-char account area
     assert.deepEqual(names('meter_inst', { areaCodeFilter: 'PRR' }), ['PRR Village 2']);
@@ -136,14 +155,38 @@ describe('BPWI service areas & site topology helpers', () => {
     assert.equal(getActivityLocationScopeLabel(''), null);
 
     assert.equal(formatSiteTypeBadge(SAMPLE_CATALOG[0]), 'Plant');
-    assert.equal(formatSiteTypeBadge(SAMPLE_CATALOG[5]), 'Well · EWT');
-    assert.equal(formatSiteTypeBadge(SAMPLE_CATALOG[7]), 'Well · Ground Tank');
-    assert.equal(formatSiteTypeBadge(SAMPLE_CATALOG[4]), 'Sedimentation');
-    assert.equal(formatSiteTypeBadge(SAMPLE_CATALOG[8]), 'Village');
-    assert.equal(formatSiteTypeBadge(SAMPLE_CATALOG[13]), 'EWT Tank');
-    assert.equal(formatSiteTypeBadge(SAMPLE_CATALOG[14]), 'Site');
+    assert.equal(formatSiteTypeBadge(SAMPLE_CATALOG[1]), 'Floc Tank');
+    assert.equal(formatSiteTypeBadge(SAMPLE_CATALOG[2]), 'Clarifier');
+    assert.equal(formatSiteTypeBadge(SAMPLE_CATALOG[3]), 'Settling Tank');
+    assert.equal(formatSiteTypeBadge(SAMPLE_CATALOG[4]), 'Product Tank');
+    const barW1Entry = SAMPLE_CATALOG.find((x) => x.name === 'BAR Well 1')!;
+    const prrW1Entry = SAMPLE_CATALOG.find((x) => x.name === 'PRR Well 1')!;
+    const wbChanEntry = SAMPLE_CATALOG.find((x) => x.name === 'Wakeboard Channel')!;
+    const prrV2Entry = SAMPLE_CATALOG.find((x) => x.name === 'PRR Village 2')!;
+    const legT1Entry = SAMPLE_CATALOG.find((x) => x.name === 'LEG Tank 1')!;
+    const legS3Entry = SAMPLE_CATALOG.find((x) => x.name === 'LEG Site 3')!;
+    assert.equal(formatSiteTypeBadge(barW1Entry), 'Well · EWT');
+    assert.equal(formatSiteTypeBadge(prrW1Entry), 'Well · Ground Tank');
+    assert.equal(formatSiteTypeBadge(wbChanEntry), 'Sedimentation');
+    assert.equal(formatSiteTypeBadge(prrV2Entry), 'Village');
+    assert.equal(formatSiteTypeBadge(legT1Entry), 'EWT Tank');
+    assert.equal(formatSiteTypeBadge(legS3Entry), 'Site');
     assert.equal(formatSiteTypeBadge({ name: 'BAR Well 1 Pumphouse', site_type: 'pumphouse' }), 'Pumphouse');
     assert.equal(formatSiteTypeBadge({ name: 'PRR Well 1 Water Tank', site_type: 'tank', tank_type: 'water_tank' }), 'Water Tank');
+    assert.equal(isPaviaPlantSubAsset('  pavia plant  clarifier 1 '), true);
+    assert.equal(isPaviaPlantSubAsset('Pavia Plant'), false);
+
+    const flocInferred = resolveSiteMetadata({ name: 'Pavia Plant Floc Tank 2' });
+    assert.equal(flocInferred.areaCode, null);
+    assert.equal(flocInferred.siteType, 'sedimentation');
+    assert.equal(flocInferred.tankType, 'sedimentation');
+    assert.equal(flocInferred.inventorySiteName, 'Pavia Plant');
+
+    const prodInferred = resolveSiteMetadata({ name: 'Pavia Plant Product Tank 4' });
+    assert.equal(prodInferred.areaCode, null);
+    assert.equal(prodInferred.siteType, 'tank');
+    assert.equal(prodInferred.tankType, 'water_tank');
+    assert.equal(prodInferred.inventorySiteName, 'Pavia Plant');
   });
 
   it('normalizes legacy PLANT area_code to null and marks inactive PRR/DHP/LEG sites by default', () => {

@@ -7,11 +7,13 @@ import type {
   PumpDutyMode,
 } from '@/lib/pavia-plant-ops';
 import { PAVIA_BAG_FILTER_HOUSING_GROUPS } from '@/lib/bag-filter';
+import PaviaProcessFlowDiagram, { type PaviaPfdWaterTotals } from '@/components/pavia-plant/PaviaProcessFlowDiagram';
 import { Badge, type BadgeTone } from '@/components/ui';
 
 interface PaviaAssetHealthBoardProps {
   stockRunway: readonly PaviaStockRunwayItem[];
   assetHealth: PaviaAssetHealth;
+  waterTotals?: PaviaPfdWaterTotals | null;
 }
 
 const RUNWAY_TONE: Record<PaviaStockRunwayItem['status'], BadgeTone> = {
@@ -43,6 +45,7 @@ function fmtMode(m: PumpDutyMode): string {
 export default function PaviaAssetHealthBoard({
   stockRunway,
   assetHealth,
+  waterTotals = null,
 }: PaviaAssetHealthBoardProps) {
   const bfById = new Map(assetHealth.bfHousings.map((h) => [h.housing, h]));
 
@@ -92,10 +95,15 @@ export default function PaviaAssetHealthBoard({
         </div>
       </div>
 
+      {/* Visual 8-Stage Process Flow Diagram */}
+      <PaviaProcessFlowDiagram assetHealth={assetHealth} waterTotals={waterTotals} />
+
       {/* Equipment Train Health Board */}
       <div className="card card-pad stack-sm">
         <div>
-          <strong style={{ fontSize: 14 }}>PFD Equipment Train Health (MMF 1–4, BF1–BF12, Tanks &amp; Boosters)</strong>
+          <strong style={{ fontSize: 14 }}>
+            PFD Equipment Train Health (Floc 1–3, Clarifiers 1–2, Settling 1–2, MMF 1–4, BF1–BF12, Product Tanks &amp; Boosters)
+          </strong>
           <div className="text-secondary-xs">
             Live status wired from Backwash logs, Bag Filter swaps, and daily Plant Snapshots.
           </div>

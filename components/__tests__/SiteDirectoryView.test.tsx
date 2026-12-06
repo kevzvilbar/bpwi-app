@@ -54,4 +54,41 @@ describe('SiteDirectoryView', () => {
     expect(screen.getByText('BAR Well 1')).toBeInTheDocument();
     expect(screen.queryByText('Pavia Plant')).not.toBeInTheDocument();
   });
+
+  it('compacts Pavia Plant 11 process units into clean range pills while still matching individual units on search', async () => {
+    const user = userEvent.setup();
+    const entries = summarizeSiteDirectory({
+      today: '2026-12-06',
+      catalogSites: [
+        { id: 'p1', name: 'Pavia Plant', site_type: 'plant', network_group: 'bar_pr2_prr_dhp', sort_order: 1 },
+        { id: 'f1', name: 'Pavia Plant Floc Tank 1', parent_id: 'p1', site_type: 'sedimentation', tank_type: 'sedimentation', sort_order: 101 },
+        { id: 'f2', name: 'Pavia Plant Floc Tank 2', parent_id: 'p1', site_type: 'sedimentation', tank_type: 'sedimentation', sort_order: 102 },
+        { id: 'f3', name: 'Pavia Plant Floc Tank 3', parent_id: 'p1', site_type: 'sedimentation', tank_type: 'sedimentation', sort_order: 103 },
+        { id: 'c1', name: 'Pavia Plant Clarifier 1', parent_id: 'p1', site_type: 'sedimentation', tank_type: 'sedimentation', sort_order: 104 },
+        { id: 'c2', name: 'Pavia Plant Clarifier 2', parent_id: 'p1', site_type: 'sedimentation', tank_type: 'sedimentation', sort_order: 105 },
+        { id: 's1', name: 'Pavia Plant Settling Tank 1', parent_id: 'p1', site_type: 'sedimentation', tank_type: 'sedimentation', sort_order: 106 },
+        { id: 's2', name: 'Pavia Plant Settling Tank 2', parent_id: 'p1', site_type: 'sedimentation', tank_type: 'sedimentation', sort_order: 107 },
+        { id: 'pt1', name: 'Pavia Plant Product Tank 1', parent_id: 'p1', site_type: 'tank', tank_type: 'water_tank', sort_order: 108 },
+        { id: 'pt2', name: 'Pavia Plant Product Tank 2', parent_id: 'p1', site_type: 'tank', tank_type: 'water_tank', sort_order: 109 },
+        { id: 'pt3', name: 'Pavia Plant Product Tank 3', parent_id: 'p1', site_type: 'tank', tank_type: 'water_tank', sort_order: 110 },
+        { id: 'pt4', name: 'Pavia Plant Product Tank 4', parent_id: 'p1', site_type: 'tank', tank_type: 'water_tank', sort_order: 111 },
+        { id: 'bar1', name: 'BAR Well 1', area_code: 'BAR', site_type: 'well', tank_type: 'ewt', network_group: 'bar_pr2_prr_dhp', sort_order: 10 },
+      ],
+      activities: [],
+      siteInventories: [],
+      pmTasks: [],
+    });
+
+    render(<SiteDirectoryView entries={entries} today="2026-12-06" />);
+
+    const paviaCard = screen.getByRole('link', { name: /Pavia Plant/i });
+    expect(within(paviaCard).getByText('Floc Tanks 1–3')).toBeInTheDocument();
+    expect(within(paviaCard).getByText('Clarifiers 1–2')).toBeInTheDocument();
+    expect(within(paviaCard).getByText('Settling Tanks 1–2')).toBeInTheDocument();
+    expect(within(paviaCard).getByText('Product Tanks 1–4')).toBeInTheDocument();
+
+    await user.type(screen.getByPlaceholderText(/Search plant/i), 'Clarifier 2');
+    expect(screen.getByRole('link', { name: /Pavia Plant/i })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /BAR Well 1/i })).not.toBeInTheDocument();
+  });
 });

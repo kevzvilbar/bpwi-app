@@ -103,7 +103,10 @@ export default async function SiteDetailPage({
   const currentLoc = pmLocations.find((l) => matchesSiteName(l.name, siteName)) ?? null;
   const parentLoc = currentLoc?.parent_id ? locById.get(currentLoc.parent_id) ?? null : null;
   const childLocs = currentLoc
-    ? pmLocations.filter((l) => l.parent_id === currentLoc.id)
+    ? pmLocations
+        .filter((l) => l.parent_id === currentLoc.id)
+        .slice()
+        .sort((a, b) => (a.sort_order ?? 9999) - (b.sort_order ?? 9999) || a.name.localeCompare(b.name))
     : [];
   const childNames = new Set(childLocs.map((c) => c.name));
 

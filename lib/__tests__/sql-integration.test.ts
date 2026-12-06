@@ -4326,6 +4326,104 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
     await setAuthUid(db, null);
     await db.exec(sql53);
 
+    // 27b. 054 Pavia Plant PFD process units hierarchy, tank_cleaning support & parent stock rollup
+    const sql54 = fs.readFileSync(path.join(MIGRATIONS_DIR, '054_pavia_plant_process_units.sql'), 'utf8');
+    await setAuthUid(db, null);
+    await db.exec(sql54);
+
+    const locs54 = await db.query<{
+      id: string;
+      name: string;
+      parent_id: string | null;
+      area_code: string | null;
+      site_type: string;
+      tank_type: string;
+      is_active: boolean;
+    }>(
+      `select id, name, parent_id, area_code, site_type, tank_type, is_active from pm_locations where organization_id = $1`,
+      [orgId],
+    );
+    const byName54 = new Map(locs54.rows.map((r) => [r.name, r]));
+    const paviaPlantId = byName54.get('Pavia Plant')?.id;
+    assert.ok(paviaPlantId);
+    assert.equal(byName54.get('Pavia Plant')?.area_code, null);
+
+    const expectedPaviaChildren: Array<[string, string, string]> = [
+      ['Pavia Plant Floc Tank 1', 'sedimentation', 'sedimentation'],
+      ['Pavia Plant Floc Tank 2', 'sedimentation', 'sedimentation'],
+      ['Pavia Plant Floc Tank 3', 'sedimentation', 'sedimentation'],
+      ['Pavia Plant Clarifier 1', 'sedimentation', 'sedimentation'],
+      ['Pavia Plant Clarifier 2', 'sedimentation', 'sedimentation'],
+      ['Pavia Plant Settling Tank 1', 'sedimentation', 'sedimentation'],
+      ['Pavia Plant Settling Tank 2', 'sedimentation', 'sedimentation'],
+      ['Pavia Plant Product Tank 1', 'tank', 'water_tank'],
+      ['Pavia Plant Product Tank 2', 'tank', 'water_tank'],
+      ['Pavia Plant Product Tank 3', 'tank', 'water_tank'],
+      ['Pavia Plant Product Tank 4', 'tank', 'water_tank'],
+    ];
+    for (const [childName, expectedSiteType, expectedTankType] of expectedPaviaChildren) {
+      const row = byName54.get(childName);
+      assert.ok(row, `Expected Pavia Plant child unit "${childName}"`);
+      assert.equal(row.parent_id, paviaPlantId);
+      assert.equal(row.area_code, null);
+      assert.equal(row.site_type, expectedSiteType);
+      assert.equal(row.tank_type, expectedTankType);
+      assert.equal(row.is_active, true);
+    }
+
+    // tank_cleaning succeeds on Clarifier 1 & Product Tank 1; chemical_dosing is rejected on child floc tank
+    let paviaClarifierActId = '';
+    await runAs(
+      subUserId,
+      async () => {
+        const res = await db.query<{ id: string }>(
+          `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
+           values ($1, $2, 'tank_cleaning', $3, 'Pavia Plant Clarifier 1', '{}'::jsonb, false)
+           returning id`,
+          [orgId, subUserId, manilaTodaySql],
+        );
+        paviaClarifierActId = res.rows[0].id;
+        await assert.rejects(
+          () =>
+            db.query(
+              `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
+               values ($1, $2, 'chemical_dosing', $3, 'Pavia Plant Floc Tank 1', '{"pacAmount":1,"pacUnit":"sacks"}'::jsonb, false)`,
+              [orgId, subUserId, manilaTodaySql],
+            ),
+          /only be logged at Pavia Plant/i,
+        );
+      },
+      true,
+    );
+
+    // chlorine_refill logged against Pavia Plant Product Tank 1 rolls stock up to Pavia Plant
+    let paviaTankClActId = '';
+    await runAs(
+      subUserId,
+      async () => {
+        const res = await db.query<{ id: string }>(
+          `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
+           values ($1, $2, 'chlorine_refill', $3, 'Pavia Plant Product Tank 1', '{"chemicalType":"Calcium Hypochlorite 70%","amountAdded":4,"amountUnit":"kg"}'::jsonb, false)
+           returning id`,
+          [orgId, subUserId, manilaTodaySql],
+        );
+        paviaTankClActId = res.rows[0].id;
+      },
+      true,
+    );
+    await setAuthUid(db, null);
+    const paviaRolledUpMov = await db.query<{ site_name: string; quantity_delta: string }>(
+      `select site_name, quantity_delta::text from consumable_movements where activity_id = $1`,
+      [paviaTankClActId],
+    );
+    assert.equal(paviaRolledUpMov.rows[0]?.site_name, 'Pavia Plant');
+    assert.equal(Number(paviaRolledUpMov.rows[0]?.quantity_delta), -4);
+    await db.query(`delete from daily_activities where id in ($1, $2)`, [paviaClarifierActId, paviaTankClActId]);
+
+    // Re-running 054 migration is idempotent
+    await setAuthUid(db, null);
+    await db.exec(sql54);
+
     // 28. End-state catalog audit: RLS, policies, and SECURITY DEFINER search_path
     const definerFns = await db.query<{ name: string; proconfig: string[] | null }>(
       `select p.proname::text as name, p.proconfig

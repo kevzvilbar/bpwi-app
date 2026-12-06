@@ -24,6 +24,62 @@ function compactChildChipLabel(child: SiteDirectoryEntry, parentName: string): s
   return stripped || child.siteName;
 }
 
+function pluralizeUnitPrefix(prefix: string): string {
+  if (/s$/i.test(prefix)) return prefix;
+  return `${prefix}s`;
+}
+
+function summarizeDirectoryChildChips(
+  children: readonly SiteDirectoryEntry[],
+  parentName: string,
+): Array<{ key: string; label: string; title: string; isActive: boolean }> {
+  const raw = children.map((ch) => ({
+    key: ch.siteKey,
+    label: compactChildChipLabel(ch, parentName),
+    title: `${ch.siteName}${!ch.isActive ? ' (Inactive)' : ''}`,
+    isActive: ch.isActive,
+  }));
+  if (raw.length <= 5) return raw;
+
+  const out: Array<{ key: string; label: string; title: string; isActive: boolean }> = [];
+  let i = 0;
+  while (i < raw.length) {
+    const cur = raw[i];
+    const match = cur.label.match(/^(.+?)\s+(\d+)$/);
+    if (cur.isActive && match) {
+      const prefix = match[1];
+      const startNum = Number(match[2]);
+      let endNum = startNum;
+      let j = i + 1;
+      const titles = [cur.title];
+      while (j < raw.length) {
+        const next = raw[j];
+        const nextMatch = next.isActive ? next.label.match(/^(.+?)\s+(\d+)$/) : null;
+        if (nextMatch && nextMatch[1].toLowerCase() === prefix.toLowerCase() && Number(nextMatch[2]) === endNum + 1) {
+          endNum += 1;
+          titles.push(next.title);
+          j += 1;
+        } else {
+          break;
+        }
+      }
+      if (j - i >= 2) {
+        out.push({
+          key: `${cur.key}-${endNum}`,
+          label: `${pluralizeUnitPrefix(prefix)} ${startNum}–${endNum}`,
+          title: titles.join(', '),
+          isActive: true,
+        });
+        i = j;
+        continue;
+      }
+    }
+    out.push(cur);
+    i += 1;
+  }
+  return out;
+}
+
 function hasAlertOnEntry(e: SiteDirectoryEntry): boolean {
   return e.lowStockCount + e.outStockCount + e.discrepancyCount > 0;
 }
@@ -69,13 +125,13 @@ function SiteFacilityCard({ entry }: { entry: SiteDirectoryEntry }) {
 
       {entry.children && entry.children.length > 0 && (
         <div className="site-child-chips" aria-label={`Assets under ${entry.siteName}`}>
-          {entry.children.map((ch) => (
+          {summarizeDirectoryChildChips(entry.children, entry.siteName).map((ch) => (
             <span
-              key={ch.siteKey}
+              key={ch.key}
               className={`site-child-pill${!ch.isActive ? ' is-inactive' : ''}`}
-              title={`${ch.siteName}${!ch.isActive ? ' (Inactive)' : ''}`}
+              title={ch.title}
             >
-              {compactChildChipLabel(ch, entry.siteName)}
+              {ch.label}
               {!ch.isActive ? ' · inactive' : ''}
             </span>
           ))}

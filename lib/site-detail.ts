@@ -323,8 +323,8 @@ export function summarizeSiteDirectory(params: {
     if (entry.children.length > 0) {
       entry.children.sort(
         (a, b) =>
-          (CHILD_TYPE_ORDER[a.siteType] ?? 99) - (CHILD_TYPE_ORDER[b.siteType] ?? 99) ||
           a.sortOrder - b.sortOrder ||
+          (CHILD_TYPE_ORDER[a.siteType] ?? 99) - (CHILD_TYPE_ORDER[b.siteType] ?? 99) ||
           a.siteName.localeCompare(b.siteName),
       );
     }

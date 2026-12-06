@@ -2084,3 +2084,160 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Pavia Plant Process Flow Diagram (Sheet No. 1) */
+.pfd-board {
+  background: var(--surface);
+}
+
+.pfd-train-scroll {
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.pfd-train {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  min-width: max-content;
+}
+
+.pfd-stage-slot {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.pfd-connector {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent);
+  flex-shrink: 0;
+  padding: 0 2px;
+}
+
+.pfd-stage-card {
+  width: 172px;
+  min-height: 100%;
+  padding: 9px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.pfd-stage-card.is-wide {
+  width: 256px;
+}
+
+.pfd-stage-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.pfd-stage-step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 800;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.pfd-stage-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.25;
+}
+
+.pfd-stage-sub {
+  font-size: 10.5px;
+  color: var(--text-secondary);
+  line-height: 1.25;
+}
+
+.pfd-unit-list {
+  display: grid;
+  gap: 4px;
+}
+
+.pfd-mmf-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.pfd-mmf-node,
+.pfd-unit {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--border-light);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 11px;
+}
+
+.pfd-unit.is-link {
+  text-decoration: none;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.pfd-unit.is-link:hover {
+  border-color: var(--accent);
+  background: var(--surface-hover);
+}
+
+.pfd-unit-name {
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.pfd-unit-meta {
+  font-size: 10px;
+  color: var(--text-secondary);
+}
+
+.pfd-stage-metric {
+  margin-top: auto;
+  padding-top: 5px;
+  border-top: 1px dashed var(--border);
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.pfd-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border-light);
+}
+
+.pfd-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.pfd-legend-item strong {
+  color: var(--text);
+  font-weight: 700;
+}
+

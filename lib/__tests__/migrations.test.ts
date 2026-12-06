@@ -291,7 +291,7 @@ describe('Supabase SQL migrations integrity', () => {
 
     const rootReadme = fs.readFileSync(path.resolve(process.cwd(), 'README.md'), 'utf8');
     const migrationsReadme = fs.readFileSync(path.join(MIGRATIONS_DIR, 'README.md'), 'utf8');
-    assert.match(rootReadme, /053_site_hierarchy_and_topology_alignment\.sql/);
+    assert.match(rootReadme, /054_pavia_plant_process_units\.sql/);
     assert.match(migrationsReadme, /\b042\b/);
     assert.match(migrationsReadme, /\b043\b/);
     assert.match(migrationsReadme, /\b044\b/);
@@ -304,6 +304,18 @@ describe('Supabase SQL migrations integrity', () => {
     assert.match(migrationsReadme, /\b051\b/);
     assert.match(migrationsReadme, /\b052\b/);
     assert.match(migrationsReadme, /\b053\b/);
+    assert.match(migrationsReadme, /\b054\b/);
+
+    const sql54 = fs.readFileSync(path.join(MIGRATIONS_DIR, '054_pavia_plant_process_units.sql'), 'utf8');
+    for (const required of [
+      'seed_bpwi_site_topology',
+      'Pavia Plant Floc Tank 1',
+      'Pavia Plant Clarifier 1',
+      'Pavia Plant Settling Tank 1',
+      'Pavia Plant Product Tank 1',
+    ]) {
+      assert.ok(sql54.includes(required), `054_pavia_plant_process_units.sql missing required construct: ${required}`);
+    }
   });
 
   it('closes flagged-reset delete bypass and requires chlorine chemicalType/unit match in 041_harden_reviewed_deletes_and_chlorine_units.sql', () => {

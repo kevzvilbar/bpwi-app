@@ -186,4 +186,49 @@ describe('SiteDetailView', () => {
     expect(screen.getByRole('link', { name: /PRR Well 1 Ground Tank/i })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /PRR Well 1 Water Tank/i })).toBeInTheDocument();
   });
+
+  it('renders the 8-stage Pavia Plant Process Flow Diagram and Ops Dashboard link on Pavia Plant', () => {
+    render(
+      <SiteDetailView
+        siteName="Pavia Plant"
+        today="2026-12-06"
+        allSites={['Pavia Plant', 'Pavia Plant Floc Tank 1', 'Pavia Plant Clarifier 1', 'Pavia Plant Product Tank 1']}
+        activities={[]}
+        operators={[]}
+        areas={[]}
+        siteInventory={null}
+        itemById={{}}
+        movements={[]}
+        pmTasks={[]}
+        siteMeta={{
+          siteType: 'plant',
+          tankType: 'none',
+          serviceAreaCode: null,
+          networkGroup: 'bar_pr2_prr_dhp',
+          isActive: true,
+          notes: 'Balabag, Pavia, Iloilo · 3 Floc · 2 Clarifiers · 2 Settling · 4 MMF + BF1–12 · 4 Product Tanks',
+          childSites: [
+            { name: 'Pavia Plant Floc Tank 1', siteType: 'sedimentation', tankType: 'sedimentation', isActive: true },
+            { name: 'Pavia Plant Clarifier 1', siteType: 'sedimentation', tankType: 'sedimentation', isActive: true },
+            { name: 'Pavia Plant Settling Tank 1', siteType: 'sedimentation', tankType: 'sedimentation', isActive: true },
+            { name: 'Pavia Plant Product Tank 1', siteType: 'tank', tankType: 'water_tank', isActive: true },
+          ],
+        }}
+      />,
+    );
+
+    expect(screen.getByRole('link', { name: 'Plant Ops Dashboard' })).toHaveAttribute('href', '/activities?tab=pavia-plant');
+    const pfd = screen.getByRole('region', { name: 'Pavia Plant Process Flow Diagram' });
+    expect(within(pfd).getByText('Floc Tank 1')).toBeInTheDocument();
+    expect(within(pfd).getByText('Floc Tank 3')).toBeInTheDocument();
+    expect(within(pfd).getByText('Clarifier 1')).toBeInTheDocument();
+    expect(within(pfd).getByText('Settling Tank 2')).toBeInTheDocument();
+    expect(within(pfd).getByText('MMF 3 · BF1–BF3')).toBeInTheDocument();
+    expect(within(pfd).getByText('MMF 4 · BF4–BF6')).toBeInTheDocument();
+    expect(within(pfd).getByText('MMF 1 · BF7–BF9')).toBeInTheDocument();
+    expect(within(pfd).getByText('MMF 2 · BF10–BF12')).toBeInTheDocument();
+    expect(within(pfd).getByText('Product Tank 4')).toBeInTheDocument();
+    expect(within(pfd).getByText('Cl2 Dosing Pump')).toBeInTheDocument();
+    expect(screen.queryByText(/₱/)).not.toBeInTheDocument();
+  });
 });
