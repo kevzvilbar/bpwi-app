@@ -1,0 +1,130 @@
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import PaviaPlantDailyLogSection, {
+  type PaviaPlantDailyLogSectionProps,
+} from '@/components/pavia-plant/PaviaPlantDailyLogSection';
+
+function day(over: Record<string, unknown> = {}) {
+  return {
+    date: '2026-12-05',
+    reading: { id: 'r1', verified_by: null, meter_photo_urls: ['a', 'b'] },
+    powerKwh: 384,
+    intakeRawM3: 0,
+    preMmfM3: 1132,
+    belcyCommercialM3: null,
+    distributionM3: null,
+    freeWaterM3: 0,
+    customMeterDeltas: {},
+    backwashM3: 59,
+    pacKg: 15,
+    polymerKg: 0,
+    chlorineGranKg: 9,
+    chlorineLiqL: 0,
+    newBagFilters: 0,
+    washedBagFilters: 0,
+    gensetDieselL: 0,
+    totalChemCostPhp: 2306.55,
+    powerCostPhp: 5794.56,
+    gensetDieselCostPhp: 0,
+    productionCostPhp: 8101.11,
+    newBagFilterCostPhp: 0,
+    costPerDistM3: null,
+    costPerDeliveredM3: null,
+    ...over,
+  };
+}
+
+function setup(over: Partial<PaviaPlantDailyLogSectionProps> = {}) {
+  const props: PaviaPlantDailyLogSectionProps = {
+    visibleRows: [
+      day(),
+      day({ date: '2026-12-04', reading: { id: 'r2', verified_by: 'u1', meter_photo_urls: [] } }),
+      day({ date: '2026-12-03', reading: null }),
+    ] as unknown as PaviaPlantDailyLogSectionProps['visibleRows'],
+    plantConfig: null,
+    loading: false,
+    canLogReadings: true,
+    canManageCosts: true,
+    verifyingId: null,
+    onOpenReadingModal: vi.fn(),
+    onVerifyReading: vi.fn(),
+    ...over,
+  };
+  render(<PaviaPlantDailyLogSection {...props} />);
+  return props;
+}
+
+describe('PaviaPlantDailyLogSection desktop table', () => {
+  it('shows friendly dates with the ISO date kept for machines and tooltips', () => {
+    setup();
+    const table = screen.getByRole('table');
+    const time = within(table).getByText('Sat, 5 Dec');
+    expect(time.tagName).toBe('TIME');
+    expect(time).toHaveAttribute('datetime', '2026-12-05');
+    expect(within(table).queryByText('2026-12-05')).toBeNull();
+  });
+
+  it('starts on the Water group and switches the visible column group', async () => {
+    const user = userEvent.setup();
+    setup();
+    const table = screen.getByRole('table');
+    expect(table).toHaveAttribute('data-show', 'water');
+    expect(screen.getByRole('tab', { name: 'Water' })).toHaveAttribute('aria-selected', 'true');
+    await user.click(screen.getByRole('tab', { name: 'Costs' }));
+    expect(table).toHaveAttribute('data-show', 'cost');
+    await user.click(screen.getByRole('tab', { name: 'All' }));
+    expect(table).toHaveAttribute('data-show', 'all');
+  });
+
+  it('hides the Costs group when the user cannot manage costs', () => {
+    setup({ canManageCosts: false });
+    expect(screen.queryByRole('tab', { name: 'Costs' })).toBeNull();
+    expect(screen.queryByRole('columnheader', { name: /Production/ })).toBeNull();
+  });
+
+  it('splits combined cells into separate columns with a unit line', () => {
+    setup();
+    for (const name of ['PAC', 'Polymer', 'Cl₂ granular', 'Cl₂ liquid', 'Bags new', 'Bags washed']) {
+      expect(screen.getByRole('columnheader', { name: new RegExp(name) })).toBeInTheDocument();
+    }
+    expect(screen.queryByRole('columnheader', { name: /PAC \/ Poly/i })).toBeNull();
+  });
+
+  it('marks missing readings as "No reading" and keeps real zeros as 0', () => {
+    setup();
+    const row = within(screen.getByRole('table')).getByText('Sat, 5 Dec').closest('tr')!;
+    expect(within(row).getAllByText('No reading').length).toBeGreaterThan(0);
+    expect(within(row).getAllByText('0').length).toBeGreaterThan(0);
+  });
+
+  it('keeps one-line actions: Verify only for unverified logs, Edit as an icon button', async () => {
+    const user = userEvent.setup();
+    const props = setup();
+    const rows = within(screen.getByRole('table')).getAllByRole('row');
+    const latest = rows.find((r) => within(r).queryByText('Sat, 5 Dec'))!;
+    const verified = rows.find((r) => within(r).queryByText('Fri, 4 Dec'))!;
+    expect(within(latest).getByRole('button', { name: 'Verify' })).toBeInTheDocument();
+    expect(within(verified).queryByRole('button', { name: 'Verify' })).toBeNull();
+    await user.click(within(latest).getByRole('button', { name: 'Edit readings for Sat, 5 Dec' }));
+    expect(props.onOpenReadingModal).toHaveBeenCalledWith('2026-12-05');
+    await user.click(within(latest).getByRole('button', { name: 'Verify' }));
+    expect(props.onVerifyReading).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers Log for a day without a reading', async () => {
+    const user = userEvent.setup();
+    const props = setup();
+    const missingRow = within(screen.getByRole('table')).getAllByRole('row').find((r) => within(r).queryByText('Thu, 3 Dec'))!;
+    await user.click(within(missingRow).getByRole('button', { name: 'Log' }));
+    expect(props.onOpenReadingModal).toHaveBeenCalledWith('2026-12-03');
+  });
+
+  it('shows a No reading badge instead of Log when the user cannot log readings', () => {
+    setup({ canLogReadings: false });
+    const missingRow = within(screen.getByRole('table')).getAllByRole('row').find((r) => within(r).queryByText('Thu, 3 Dec'))!;
+    expect(within(missingRow).queryByRole('button', { name: 'Log' })).toBeNull();
+    const statusCell = missingRow.querySelector('td.pavia-log-status-col') as HTMLElement;
+    expect(within(statusCell).getByText('No reading')).toBeInTheDocument();
+  });
+});

@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { formatShortDayDate } from '@/lib/date';
 import {
   formatPhp,
@@ -9,10 +10,41 @@ import {
   type PaviaPlantConfigRow,
   type PaviaPlantSummary,
 } from '@/lib/pavia-plant-ops';
-import { Badge, EmptyState } from '@/components/ui';
+import { Badge, EmptyState, SegmentedTabs } from '@/components/ui';
 import { formatNumber as fmtNum } from '@/lib/number-format';
 
 type PaviaSummaryDayRow = PaviaPlantSummary['days'][number];
+
+type ColumnGroup = 'water' | 'power' | 'chem' | 'cost' | 'all';
+type ValueKind = 'qty' | 'count' | 'php';
+
+interface LogColumn {
+  key: string;
+  group: Exclude<ColumnGroup, 'all'>;
+  name: string;
+  unit: string;
+  kind: ValueKind;
+  strong?: boolean;
+  value: (d: PaviaSummaryDayRow) => number | null | undefined;
+}
+
+/**
+ * One table cell value. Missing readings (null) render a dim em dash with a tint so gaps are visible;
+ * a real zero renders as a dim "0" so the non-zero numbers stand out.
+ */
+function LogValue({ value, kind }: { value: number | null | undefined; kind: ValueKind }) {
+  if (value === null || value === undefined || !Number.isFinite(value)) {
+    return (
+      <span className="pavia-cell-missing" title="No reading">
+        <span aria-hidden="true">—</span>
+        <span className="sr-only">No reading</span>
+      </span>
+    );
+  }
+  if (kind === 'php') return <>{formatPhp(value)}</>;
+  if (value === 0) return <span className="pavia-cell-zero">0</span>;
+  return <>{fmtNum(value, kind === 'count' ? 0 : 1)}</>;
+}
 
 export interface PaviaPlantDailyLogSectionProps {
   visibleRows: PaviaSummaryDayRow[];
@@ -46,6 +78,51 @@ export default function PaviaPlantDailyLogSection({
   const showBelcyColumn = visibleRows.some(
     (d) => d.belcyCommercialM3 !== null || d.reading?.belcy_commercial_m3 != null,
   );
+  const [group, setGroup] = useState<ColumnGroup>('water');
+  const columns: LogColumn[] = [
+    { key: 'intake', group: 'water', name: lblIntake, unit: 'm³', kind: 'qty', value: (d) => d.intakeRawM3 },
+    { key: 'premmf', group: 'water', name: lblPreMmf, unit: 'm³', kind: 'qty', value: (d) => d.preMmfM3 },
+    ...(showBelcyColumn
+      ? [{ key: 'belcy', group: 'water' as const, name: lblBelcy, unit: 'm³', kind: 'qty' as const, value: (d: PaviaSummaryDayRow) => d.belcyCommercialM3 }]
+      : []),
+    { key: 'dist', group: 'water', name: lblDist, unit: 'm³', kind: 'qty', strong: true, value: (d) => d.distributionM3 },
+    { key: 'free', group: 'water', name: lblFree, unit: 'm³', kind: 'qty', value: (d) => d.freeWaterM3 },
+    ...activeCustomMeters.map((cm) => ({
+      key: `cm-${cm.key}`,
+      group: 'water' as const,
+      name: cm.name,
+      unit: cm.unit,
+      kind: 'qty' as const,
+      value: (d: PaviaSummaryDayRow) => d.customMeterDeltas[cm.key],
+    })),
+    { key: 'bw', group: 'water', name: 'Backwash', unit: 'm³', kind: 'qty', value: (d) => d.backwashM3 },
+    { key: 'power', group: 'power', name: lblPower, unit: 'kWh', kind: 'qty', strong: true, value: (d) => d.powerKwh },
+    { key: 'diesel', group: 'power', name: 'Genset diesel', unit: 'L', kind: 'qty', value: (d) => d.gensetDieselL },
+    { key: 'pac', group: 'chem', name: 'PAC', unit: 'kg', kind: 'qty', value: (d) => d.pacKg },
+    { key: 'poly', group: 'chem', name: 'Polymer', unit: 'kg', kind: 'qty', value: (d) => d.polymerKg },
+    { key: 'cl-gran', group: 'chem', name: 'Cl₂ granular', unit: 'kg', kind: 'qty', value: (d) => d.chlorineGranKg },
+    { key: 'cl-liq', group: 'chem', name: 'Cl₂ liquid', unit: 'L', kind: 'qty', value: (d) => d.chlorineLiqL },
+    { key: 'bags-new', group: 'chem', name: 'Bags new', unit: 'pcs', kind: 'count', value: (d) => d.newBagFilters },
+    { key: 'bags-washed', group: 'chem', name: 'Bags washed', unit: 'pcs', kind: 'count', value: (d) => d.washedBagFilters },
+    ...(canManageCosts
+      ? ([
+          { key: 'c-chem', group: 'cost', name: 'Chemicals', unit: '₱', kind: 'php', value: (d) => d.totalChemCostPhp },
+          { key: 'c-power', group: 'cost', name: 'Power', unit: '₱', kind: 'php', value: (d) => d.powerCostPhp },
+          { key: 'c-diesel', group: 'cost', name: 'Diesel', unit: '₱', kind: 'php', value: (d) => d.gensetDieselCostPhp },
+          { key: 'c-prod', group: 'cost', name: 'Production', unit: '₱', kind: 'php', strong: true, value: (d) => d.productionCostPhp },
+          { key: 'c-bags', group: 'cost', name: 'New bags', unit: '₱', kind: 'php', value: (d) => d.newBagFilterCostPhp },
+          { key: 'c-m3-dist', group: 'cost', name: 'Per m³ dist.', unit: '₱/m³', kind: 'php', value: (d) => d.costPerDistM3 },
+          { key: 'c-m3-total', group: 'cost', name: 'Per m³ total', unit: '₱/m³', kind: 'php', value: (d) => d.costPerDeliveredM3 },
+        ] satisfies LogColumn[])
+      : []),
+  ];
+  const groupItems: { id: ColumnGroup; label: string }[] = [
+    { id: 'water', label: 'Water' },
+    { id: 'power', label: 'Power & fuel' },
+    { id: 'chem', label: 'Chemicals' },
+    ...(canManageCosts ? [{ id: 'cost' as const, label: 'Costs' }] : []),
+    { id: 'all', label: 'All' },
+  ];
   return (
     <div className="card card-pad stack-sm">
       <div className="row-between-wrap">
@@ -155,109 +232,70 @@ export default function PaviaPlantDailyLogSection({
           </div>
 
           {/* Desktop Table */}
-          <div className="responsive-table-wrap scroll-x">
-            <table className="data-table data-table-sticky">
-              <thead>
-                <tr>
-                  <th>Date</th>
-                  <th style={{ textAlign: 'right' }}>{lblPower} (kWh)</th>
-                  <th style={{ textAlign: 'right' }}>Diesel (L)</th>
-                  <th style={{ textAlign: 'right' }}>{lblIntake} (m³)</th>
-                  <th style={{ textAlign: 'right' }}>{lblPreMmf} (m³)</th>
-                  {showBelcyColumn && <th style={{ textAlign: 'right' }}>{lblBelcy} (m³)</th>}
-                  <th style={{ textAlign: 'right' }}>{lblDist} (m³)</th>
-                  <th style={{ textAlign: 'right' }}>{lblFree} (m³)</th>
-                  {activeCustomMeters.map((cm) => (
-                    <th key={cm.key} style={{ textAlign: 'right' }}>
-                      {cm.name} ({cm.unit})
-                    </th>
-                  ))}
-                  <th style={{ textAlign: 'right' }}>BW (m³)</th>
-                  <th style={{ textAlign: 'right' }}>PAC / Poly (kg)</th>
-                  <th style={{ textAlign: 'right' }}>Cl₂ (kg/L)</th>
-                  <th style={{ textAlign: 'right' }}>Bags (N/W)</th>
-                  {canManageCosts && (
-                    <>
-                      <th style={{ textAlign: 'right' }}>Chem ₱</th>
-                      <th style={{ textAlign: 'right' }}>Power ₱</th>
-                      <th style={{ textAlign: 'right' }}>Diesel ₱</th>
-                      <th style={{ textAlign: 'right' }}>Prod ₱</th>
-                      <th style={{ textAlign: 'right' }}>New Bags ₱</th>
-                      <th style={{ textAlign: 'right' }}>₱/m³ (Dist / Total)</th>
-                    </>
-                  )}
-                  <th style={{ textAlign: 'right' }}>Status / Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {visibleRows.map((d) => {
-                  const canEditRow =
-                    Boolean(d.reading) &&
-                    (canManageCosts || (canLogReadings && !d.reading?.verified_by));
-                  const photoCount = d.reading?.meter_photo_urls?.length ?? 0;
-                  return (
-                    <tr key={d.date}>
-                      <td className="tabular-nums" style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>
-                        {d.date}
-                        {!d.reading && <div className="text-secondary-xs">Baseline/No reading</div>}
-                      </td>
-                      <td className="tabular-nums" style={{ textAlign: 'right' }}>{fmtNum(d.powerKwh, 1)}</td>
-                      <td className="tabular-nums" style={{ textAlign: 'right' }}>{fmtNum(d.gensetDieselL, 1)}</td>
-                      <td className="tabular-nums" style={{ textAlign: 'right' }}>{fmtNum(d.intakeRawM3, 1)}</td>
-                      <td className="tabular-nums" style={{ textAlign: 'right' }}>{fmtNum(d.preMmfM3, 1)}</td>
-                      {showBelcyColumn && (
-                        <td className="tabular-nums" style={{ textAlign: 'right' }}>{fmtNum(d.belcyCommercialM3, 1)}</td>
-                      )}
-                      <td className="tabular-nums" style={{ textAlign: 'right' }}>{fmtNum(d.distributionM3, 1)}</td>
-                      <td className="tabular-nums" style={{ textAlign: 'right' }}>{fmtNum(d.freeWaterM3, 1)}</td>
-                      {activeCustomMeters.map((cm) => (
-                        <td key={cm.key} className="tabular-nums" style={{ textAlign: 'right' }}>
-                          {fmtNum(d.customMeterDeltas[cm.key], 1)}
-                        </td>
-                      ))}
-                      <td className="tabular-nums" style={{ textAlign: 'right' }}>{fmtNum(d.backwashM3, 1)}</td>
-                      <td className="tabular-nums" style={{ textAlign: 'right' }}>
-                        {fmtNum(d.pacKg, 1)} / {fmtNum(d.polymerKg, 1)}
-                      </td>
-                      <td className="tabular-nums" style={{ textAlign: 'right' }}>
-                        {d.chlorineGranKg > 0 || d.chlorineLiqL > 0
-                          ? `${fmtNum(d.chlorineGranKg, 1)}/${fmtNum(d.chlorineLiqL, 1)}`
-                          : '0'}
-                      </td>
-                      <td className="tabular-nums" style={{ textAlign: 'right' }}>
-                        {d.newBagFilters} / {d.washedBagFilters}
-                      </td>
-                      {canManageCosts && (
-                        <>
-                          <td className="tabular-nums" style={{ textAlign: 'right' }}>{formatPhp(d.totalChemCostPhp)}</td>
-                          <td className="tabular-nums" style={{ textAlign: 'right' }}>{formatPhp(d.powerCostPhp)}</td>
-                          <td className="tabular-nums" style={{ textAlign: 'right' }}>{formatPhp(d.gensetDieselCostPhp)}</td>
-                          <td className="tabular-nums" style={{ textAlign: 'right', fontWeight: 700 }}>
-                            {formatPhp(d.productionCostPhp)}
+          <div className="responsive-table-wrap pavia-log-wrap">
+            <div className="row-between-wrap pavia-log-toolbar">
+              <SegmentedTabs
+                ariaLabel="Meter log column group"
+                size="sm"
+                items={groupItems}
+                value={group}
+                onChange={setGroup}
+              />
+              <span className="text-secondary-xs">Date and status stay pinned while you scroll.</span>
+            </div>
+            <div className="scroll-x pavia-log-scroll">
+              <table className="data-table data-table-sticky pavia-log-table" data-show={group}>
+                <thead>
+                  <tr>
+                    <th className="pavia-log-date-col">Date</th>
+                    {columns.map((c) => (
+                      <th key={c.key} className="num" data-col-group={c.group}>
+                        <span className="th-name">{c.name}</span>
+                        <span className="th-unit">{c.unit}</span>
+                      </th>
+                    ))}
+                    <th className="pavia-log-status-col">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleRows.map((d) => {
+                    const canEditRow =
+                      Boolean(d.reading) &&
+                      (canManageCosts || (canLogReadings && !d.reading?.verified_by));
+                    const photoCount = d.reading?.meter_photo_urls?.length ?? 0;
+                    const dayLabel = formatShortDayDate(d.date);
+                    return (
+                      <tr key={d.date}>
+                        <th scope="row" className="pavia-log-date-col" title={d.date}>
+                          <time dateTime={d.date}>{dayLabel}</time>
+                          {!d.reading && <div className="text-secondary-xs">Baseline / no reading</div>}
+                        </th>
+                        {columns.map((c) => (
+                          <td
+                            key={c.key}
+                            className={`num tabular-nums${c.strong ? ' is-strong' : ''}`}
+                            data-col-group={c.group}
+                          >
+                            <LogValue value={c.value(d)} kind={c.kind} />
                           </td>
-                          <td className="tabular-nums" style={{ textAlign: 'right' }}>{formatPhp(d.newBagFilterCostPhp)}</td>
-                          <td className="tabular-nums" style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                            {formatPhp(d.costPerDistM3)} / {formatPhp(d.costPerDeliveredM3)}
-                          </td>
-                        </>
-                      )}
-                      <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                        <div className="row-wrap" style={{ justifyContent: 'flex-end', gap: 6 }}>
-                          {photoCount > 0 && (
-                            <Badge tone="info" size="sm">
-                              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
-                                <circle cx="12" cy="13" r="4" />
-                              </svg>
-                              {photoCount}
-                            </Badge>
-                          )}
-                          {d.reading ? (
-                            <Badge tone={d.reading.verified_by ? 'ok' : 'info'} size="sm">
-                              {d.reading.verified_by ? 'Verified' : 'Logged'}
-                            </Badge>
-                          ) : (
-                            canLogReadings && (
+                        ))}
+                        <td className="pavia-log-status-col">
+                          <div className="pavia-log-actions">
+                            {photoCount > 0 && (
+                              <Badge tone="info" size="sm">
+                                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                  <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                                  <circle cx="12" cy="13" r="4" />
+                                </svg>
+                                <span className="sr-only">Photos: </span>
+                                {photoCount}
+                              </Badge>
+                            )}
+                            {d.reading ? (
+                              <Badge tone={d.reading.verified_by ? 'ok' : 'info'} size="sm">
+                                {d.reading.verified_by ? 'Verified' : 'Logged'}
+                              </Badge>
+                            ) : canLogReadings ? (
                               <button
                                 type="button"
                                 className="btn btn-sm btn-primary"
@@ -265,30 +303,41 @@ export default function PaviaPlantDailyLogSection({
                               >
                                 Log
                               </button>
-                            )
-                          )}
-                          {canEditRow && (
-                            <button type="button" className="btn btn-sm" onClick={() => onOpenReadingModal(d.date)}>
-                              Edit
-                            </button>
-                          )}
-                          {canManageCosts && d.reading && !d.reading.verified_by && (
-                            <button
-                              type="button"
-                              className="btn btn-sm btn-primary"
-                              disabled={verifyingId === d.reading.id}
-                              onClick={() => onVerifyReading(d.reading!)}
-                            >
-                              {verifyingId === d.reading.id ? '…' : 'Verify'}
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                            ) : (
+                              <Badge tone="warn" size="sm">No reading</Badge>
+                            )}
+                            {canManageCosts && d.reading && !d.reading.verified_by && (
+                              <button
+                                type="button"
+                                className="btn btn-sm"
+                                disabled={verifyingId === d.reading.id}
+                                onClick={() => onVerifyReading(d.reading!)}
+                              >
+                                {verifyingId === d.reading.id ? '…' : 'Verify'}
+                              </button>
+                            )}
+                            {canEditRow && (
+                              <button
+                                type="button"
+                                className="btn btn-sm btn-ghost pavia-log-edit"
+                                aria-label={`Edit readings for ${dayLabel}`}
+                                title="Edit readings"
+                                onClick={() => onOpenReadingModal(d.date)}
+                              >
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                  <path d="M12 20h9" />
+                                  <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" />
+                                </svg>
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </div>
         </>
       )}

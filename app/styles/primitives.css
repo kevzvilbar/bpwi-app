@@ -359,6 +359,138 @@
   transition: background-color 0.12s ease;
 }
 
+/* Pavia Plant daily meter log: grouped columns, pinned date/status, compact one-line actions */
+.pavia-log-wrap {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.pavia-log-toolbar {
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.pavia-log-scroll {
+  border: 1px solid var(--border-light);
+  border-radius: 12px;
+}
+
+.pavia-log-table thead th {
+  font-size: 11.5px;
+  line-height: 1.25;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+
+.pavia-log-table .th-name {
+  display: block;
+}
+
+.pavia-log-table .th-unit {
+  display: block;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text-muted);
+}
+
+.pavia-log-table .num {
+  text-align: right;
+}
+
+.pavia-log-table td.is-strong {
+  font-weight: 700;
+}
+
+.pavia-log-table td {
+  white-space: nowrap;
+}
+
+.pavia-cell-zero {
+  color: var(--text-muted);
+}
+
+.pavia-cell-missing {
+  display: inline-block;
+  min-width: 2em;
+  padding: 0 6px;
+  border-radius: 6px;
+  text-align: center;
+  color: var(--text-muted);
+  background: var(--surface-muted);
+}
+
+.pavia-log-date-col,
+.pavia-log-status-col {
+  position: sticky;
+  z-index: 3;
+  background: var(--surface);
+}
+
+.pavia-log-table thead .pavia-log-date-col,
+.pavia-log-table thead .pavia-log-status-col {
+  z-index: 6;
+  background: var(--surface-muted);
+}
+
+.pavia-log-date-col {
+  left: 0;
+  min-width: 112px;
+  font-weight: 700;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.pavia-log-table .pavia-log-status-col {
+  right: 0;
+  text-align: right;
+  box-shadow: -1px 0 0 var(--border-light);
+}
+
+.pavia-log-table td.is-strong .pavia-cell-zero {
+  font-weight: 400;
+}
+
+.pavia-log-table tbody tr:hover .pavia-log-date-col,
+.pavia-log-table tbody tr:hover .pavia-log-status-col {
+  background: var(--surface-hover);
+}
+
+.pavia-log-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.pavia-log-edit {
+  min-width: 32px;
+  min-height: 32px;
+  padding: 4px 8px;
+}
+
+.pavia-log-table[data-show='water'] [data-col-group]:not([data-col-group='water']),
+.pavia-log-table[data-show='power'] [data-col-group]:not([data-col-group='power']),
+.pavia-log-table[data-show='chem'] [data-col-group]:not([data-col-group='chem']),
+.pavia-log-table[data-show='cost'] [data-col-group]:not([data-col-group='cost']) {
+  display: none;
+}
+
+@media print {
+  .pavia-log-toolbar {
+    display: none;
+  }
+  .pavia-log-table [data-col-group] {
+    display: table-cell !important;
+  }
+  .pavia-log-date-col,
+  .pavia-log-status-col {
+    position: static;
+  }
+}
+
 .data-table tbody tr:hover {
   background: var(--surface-hover);
 }
