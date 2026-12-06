@@ -50,6 +50,7 @@ This document is the day-one operational handover for incoming maintainers. It c
    - Do **not** restyle or alter the paper form layouts of [`components/AccomplishmentFormSheet.tsx`](components/AccomplishmentFormSheet.tsx) (`BPEMS-F-002`) or [`components/WellPulloutReportSheet.tsx`](components/WellPulloutReportSheet.tsx) (Pump & Motor Pull-out Report). They match BPWI's official printed forms.
 2. **Database RBAC, triggers & canonical site rules:**
    - Never relax `guard_dept_head_real_log_changes()` (`043` + `052`) or `validate_daily_activity_site()` (`051`).
+   - Keep personal saved signatures isolated in owner-only `public.user_signatures` (`059`, never on org-readable `user_profiles`); prepared/verifier/checker stamps are bound server-side to `auth.uid()`'s saved profile signature, and `prepared_signature_data` is immutable after submission (`daily_activities`, `accomplishment_reports`) or creation (`job_orders`).
    - Every new table in `supabase/migrations/` **must** enable RLS (`ENABLE ROW LEVEL SECURITY`) and every `SECURITY DEFINER` function **must** pin `SET search_path = public` (enforced automatically by `lib/__tests__/migrations.test.ts` and `lib/__tests__/sql-integration.test.ts`).
    - Every code `001`–`NNN` migration file must stay sequential with zero gaps and be written idempotently.
 3. **Strict CSP & maps (`lib/csp.ts`, `proxy.ts`):**
@@ -79,7 +80,7 @@ npm.cmd test             # Node unit tests + full PGlite SQL migration & RLS aud
 npm.cmd run test:ui      # Vitest + Testing Library component/UI tests (jsdom)
 ```
 
-- As of 6 Dec 2026: `typecheck` passed (0 errors), `lint` passed (0 errors, 9 pre-existing warnings), `npm.cmd test` passed (**392 / 392**), and `npm.cmd run test:ui` passed (**135 / 135** across **29** files).
+- As of 6 Dec 2026: `typecheck` passed (0 errors), `lint` passed (0 errors, 9 pre-existing warnings), `npm.cmd test` passed (**397 / 397** across **116** suites), and `npx.cmd vitest run --maxWorkers=4` (`test:ui`) passed (**148 / 148** across **31** files).
 
 ---
 

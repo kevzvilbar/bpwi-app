@@ -443,4 +443,23 @@ describe('Supabase SQL migrations integrity', () => {
       assert.ok(sql58.includes(required), `058_user_signatures_and_report_stamps.sql missing required construct: ${required}`);
     }
   });
+
+  it('moves signatures to private user_signatures table and enforces server-bound stamps in 059_server_bound_signatures_and_private_table.sql', () => {
+    const sql59 = fs.readFileSync(path.join(MIGRATIONS_DIR, '059_server_bound_signatures_and_private_table.sql'), 'utf8');
+    for (const required of [
+      'user_signatures',
+      'user_signatures owner select',
+      'save_my_signature',
+      'touch_daily_activities_updated_at',
+      'guard_accomplishment_report_integrity',
+      'guard_job_order_signatures',
+      'trg_job_orders_signature_guard',
+      'Prepared signature cannot be modified after submission',
+    ]) {
+      assert.ok(
+        sql59.includes(required),
+        `059_server_bound_signatures_and_private_table.sql missing required construct: ${required}`,
+      );
+    }
+  });
 });

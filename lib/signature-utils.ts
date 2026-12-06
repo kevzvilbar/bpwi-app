@@ -22,9 +22,11 @@ export function isMissingSignatureSchemaError(
   return (
     code === '42703' ||
     code === '42883' ||
+    code === '42P01' ||
     code === 'PGRST202' ||
     code === 'PGRST204' ||
-    /signature_data|signature_updated_at|prepared_signature_data|verified_signature_data|checked_signature_data|save_my_signature/i.test(
+    code === 'PGRST205' ||
+    /signature_data|signature_updated_at|prepared_signature_data|verified_signature_data|checked_signature_data|save_my_signature|user_signatures/i.test(
       msg,
     )
   );
@@ -82,22 +84,32 @@ export function trimAndExportCanvasSignature(
   const sw = Math.min(width - sx, maxX - minX + 1 + padding * 2);
   const sh = Math.min(height - sy, maxY - minY + 1 + padding * 2);
 
+  const maxOutW = 320;
+  const maxOutH = 110;
+  const outScale = Math.min(1, maxOutW / Math.max(1, sw), maxOutH / Math.max(1, sh));
+  const outW = Math.max(1, Math.round(sw * outScale));
+  const outH = Math.max(1, Math.round(sh * outScale));
+
   const out = document.createElement('canvas');
-  out.width = sw;
-  out.height = sh;
+  out.width = outW;
+  out.height = outH;
   const outCtx = out.getContext('2d');
   if (!outCtx) return null;
-  outCtx.drawImage(canvas, sx, sy, sw, sh, 0, 0, sw, sh);
+  outCtx.drawImage(canvas, sx, sy, sw, sh, 0, 0, outW, outH);
 
   let dataUrl = out.toDataURL('image/png');
+  if (dataUrl.length > 40_000) {
+    const webp = out.toDataURL('image/webp', 0.85);
+    if (webp.length < dataUrl.length) dataUrl = webp;
+  }
   if (dataUrl.length > MAX_SIGNATURE_DATA_URL_LENGTH) {
-    dataUrl = out.toDataURL('image/webp', 0.9);
+    dataUrl = out.toDataURL('image/webp', 0.8);
   }
   return isValidSignatureDataUrl(dataUrl) ? dataUrl : null;
 }
 
 /**
- * Loads an uploaded signature image file (PNG/JPG/WebP), scales it down to max 480x160,
+ * Loads an uploaded signature image file (PNG/JPG/WebP), scales it down to max 320x110,
  * optionally removes near-white paper backgrounds so scans look crisp, and exports PNG/WebP <= 200 KB.
  */
 export async function processUploadedSignatureImage(
@@ -118,8 +130,8 @@ export async function processUploadedSignatureImage(
       el.src = bitmapUrl;
     });
 
-    const maxW = 480;
-    const maxH = 160;
+    const maxW = 320;
+    const maxH = 110;
     const scale = Math.min(1, maxW / Math.max(1, img.naturalWidth || maxW), maxH / Math.max(1, img.naturalHeight || maxH));
     const w = Math.max(1, Math.round((img.naturalWidth || maxW) * scale));
     const h = Math.max(1, Math.round((img.naturalHeight || maxH) * scale));

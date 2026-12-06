@@ -438,7 +438,7 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
           }}
         >
           <div className="row-wrap" style={{ gap: 8, alignItems: 'center' }}>
-            <span style={{ fontSize: 12, fontWeight: 700 }}>Prepared Signature (Optional):</span>
+            <span style={{ fontSize: 12, fontWeight: 700 }}>Prepared Signature (Profile):</span>
             {f.preparedSig ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
@@ -507,10 +507,10 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
       <SignaturePadModal
         open={sigModalOpen}
         initialSignature={f.preparedSig}
-        title="Prepared By Signature"
-        subtitle="Attach your signature to this activity log (optionally save as your default profile signature)."
-        saveToProfile={false}
-        allowSaveToProfileToggle
+        title="My Digital Signature"
+        subtitle="Saved to your private profile and bound automatically by the server when you submit."
+        saveToProfile
+        allowSaveToProfileToggle={false}
         onClose={() => setSigModalOpen(false)}
         onSaved={(nextSig) => {
           f.handlePreparedSigChange(nextSig);

@@ -66,19 +66,31 @@ export default function FieldOfflineShell() {
           setLoadingInitial(false);
         }
 
-        let profRes = await sb
+        const profRes = await sb
           .from('user_profiles')
-          .select('organization_id, role, is_active, operator_id, can_approve, signature_data')
+          .select('organization_id, role, is_active, operator_id, can_approve')
           .eq('id', user.id)
           .maybeSingle();
-        if (profRes.error && isMissingSignatureSchemaError(profRes.error)) {
-          profRes = (await sb
-            .from('user_profiles')
-            .select('organization_id, role, is_active, operator_id, can_approve')
-            .eq('id', user.id)
-            .maybeSingle()) as unknown as typeof profRes;
-        }
         const prof = profRes.data;
+
+        let loadedSigData: string | null = null;
+        const sigRes = await sb
+          .from('user_signatures')
+          .select('signature_data')
+          .eq('user_id', user.id)
+          .maybeSingle();
+        if (!sigRes.error) {
+          loadedSigData = ((sigRes.data as { signature_data?: string | null } | null)?.signature_data ?? null) as string | null;
+        } else if (isMissingSignatureSchemaError(sigRes.error)) {
+          const legacySigRes = await sb
+            .from('user_profiles')
+            .select('signature_data')
+            .eq('id', user.id)
+            .maybeSingle();
+          if (!legacySigRes.error) {
+            loadedSigData = ((legacySigRes.data as { signature_data?: string | null } | null)?.signature_data ?? null) as string | null;
+          }
+        }
 
         if (!prof || prof.is_active === false || !prof.organization_id) {
           setSyncError('Your account is inactive or missing an organization.');
@@ -216,7 +228,7 @@ export default function FieldOfflineShell() {
           canLogActivity: perms.canLogActivity,
           canLogSampleActivity: perms.canLogSampleActivity,
           canVerifyActivity: perms.canVerifyActivity,
-          userSignatureData: ((prof as Record<string, unknown>).signature_data as string | null | undefined) ?? null,
+          userSignatureData: loadedSigData,
           savedAt: new Date().toISOString(),
           snapshotDate: targetDate,
           operators: ((ops.data ?? []) as Array<{

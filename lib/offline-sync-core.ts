@@ -1,6 +1,24 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { classifySyncError } from './error-utils.ts';
 import { buildPmActualPerformerIds, isMissingCompletedByColumnError } from './pm-credit.ts';
+import {
+  ACCOMPLISHMENT_REPORT_COLUMNS,
+  ACCOMPLISHMENT_REPORT_COLUMNS_058,
+  DAILY_ACTIVITY_LIST_COLUMNS,
+  JOB_ORDER_COLUMNS,
+  PAVIA_DAILY_READING_SYNC_COLUMNS,
+  PAVIA_DAILY_READING_SYNC_COLUMNS_LEGACY,
+  PM_TASK_COLUMNS,
+  SHIFT_HANDOVER_COLUMNS,
+} from './query-columns.ts';
+
+function syncReturnColumnsForTable(table: 'daily_activities' | 'accomplishment_reports' | 'job_orders', legacyCols = false): string {
+  if (table === 'daily_activities') return DAILY_ACTIVITY_LIST_COLUMNS;
+  if (table === 'accomplishment_reports') {
+    return legacyCols ? ACCOMPLISHMENT_REPORT_COLUMNS : ACCOMPLISHMENT_REPORT_COLUMNS_058;
+  }
+  return JOB_ORDER_COLUMNS;
+}
 
 export const OFFLINE_BLOB_PREFIX = 'offline-blob://';
 
@@ -247,27 +265,33 @@ async function updateWithOptimisticConcurrency(
 ): Promise<Row> {
   const expectedTs =
     typeof expectedUpdatedAt === 'string' && expectedUpdatedAt.trim() ? expectedUpdatedAt.trim() : null;
-  const runUpdate = (p: Row) => {
+  const runUpdate = (p: Row, cols: string) => {
     let query = sb.from(table).update(p).eq('id', targetEditId);
     if (expectedTs) query = query.eq('updated_at', expectedTs);
-    return expectedTs ? query.select('*').maybeSingle() : query.select('*').single();
+    return expectedTs ? query.select(cols).maybeSingle() : query.select(cols).single();
   };
-  let upd = await runUpdate(patch);
+  let useLegacyCols = false;
+  let upd = await runUpdate(patch, syncReturnColumnsForTable(table, false));
   if (
     upd.error &&
     (table === 'daily_activities' || table === 'accomplishment_reports' || table === 'job_orders') &&
     isMissingWave2SyncColumnError(upd.error)
   ) {
-    upd = await runUpdate(stripWave2OptionalCols(patch));
+    useLegacyCols = true;
+    upd = await runUpdate(stripWave2OptionalCols(patch), syncReturnColumnsForTable(table, true));
   }
   if (expectedTs) {
     if (upd.error) {
       throw new Error(upd.error.message);
     }
     if (!upd.data) {
-      const current = await sb.from(table).select('*').eq('id', targetEditId).maybeSingle();
+      const current = await sb
+        .from(table)
+        .select(syncReturnColumnsForTable(table, useLegacyCols))
+        .eq('id', targetEditId)
+        .maybeSingle();
       if (!current.error && current.data) {
-        const cur = current.data as Row;
+        const cur = current.data as unknown as Row;
         const ambiguousCompletedJo =
           table === 'job_orders' &&
           !('completed_at' in patch) &&
@@ -279,12 +303,12 @@ async function updateWithOptimisticConcurrency(
       }
       throw new Error(CONFLICT_ERROR_MESSAGE);
     }
-    return upd.data as Row;
+    return upd.data as unknown as Row;
   }
   if (upd.error || !upd.data) {
     throw new Error(upd.error?.message || fallbackErrorMsg);
   }
-  return upd.data as Row;
+  return upd.data as unknown as Row;
 }
 
 /**
@@ -356,14 +380,22 @@ export async function syncQueuedActivity(
 
   if (typeof body.id !== 'string' || !body.id) body.id = newClientId();
 
-  let ins = await sb.from('daily_activities').insert(body).select('*').single();
+  let ins = await sb.from('daily_activities').insert(body).select(DAILY_ACTIVITY_LIST_COLUMNS).single();
   if (ins.error && isMissingWave2SyncColumnError(ins.error)) {
-    ins = await sb.from('daily_activities').insert(stripWave2OptionalCols(body)).select('*').single();
+    ins = await sb
+      .from('daily_activities')
+      .insert(stripWave2OptionalCols(body))
+      .select(DAILY_ACTIVITY_LIST_COLUMNS)
+      .single();
   }
   let row = ins.data as Row | null;
   if (ins.error) {
     if (ins.error.code === '23505') {
-      const existing = await sb.from('daily_activities').select('*').eq('id', body.id as string).maybeSingle();
+      const existing = await sb
+        .from('daily_activities')
+        .select(DAILY_ACTIVITY_LIST_COLUMNS)
+        .eq('id', body.id as string)
+        .maybeSingle();
       if (existing.error || !existing.data) throw new Error(ins.error.message);
       row = existing.data as Row;
     } else {
@@ -449,20 +481,30 @@ export async function syncQueuedReport(
   const body: Row = { ...payload };
   if (typeof body.id !== 'string' || !body.id) body.id = newClientId();
 
-  let ins = await sb.from('accomplishment_reports').insert(body).select('*').single();
+  let ins = await sb
+    .from('accomplishment_reports')
+    .insert(body)
+    .select(syncReturnColumnsForTable('accomplishment_reports', false))
+    .single();
+  let useLegacyCols = false;
   if (ins.error && isMissingWave2SyncColumnError(ins.error)) {
-    ins = await sb.from('accomplishment_reports').insert(stripWave2OptionalCols(body)).select('*').single();
+    useLegacyCols = true;
+    ins = await sb
+      .from('accomplishment_reports')
+      .insert(stripWave2OptionalCols(body))
+      .select(syncReturnColumnsForTable('accomplishment_reports', true))
+      .single();
   }
-  let row = ins.data as Row | null;
+  let row = ins.data as unknown as Row | null;
   if (ins.error) {
     if (ins.error.code === '23505') {
       const existing = await sb
         .from('accomplishment_reports')
-        .select('*')
+        .select(syncReturnColumnsForTable('accomplishment_reports', useLegacyCols))
         .eq('id', body.id as string)
         .maybeSingle();
       if (existing.error || !existing.data) throw new Error(ins.error.message);
-      row = existing.data as Row;
+      row = existing.data as unknown as Row;
     } else {
       throw new Error(ins.error.message);
     }
@@ -500,7 +542,7 @@ export async function syncQueuedPmTaskStatus(
   if (res.error) throw new Error(res.error.message);
   if (!res.data) {
     if (expected) {
-      const current = await sb.from('pm_tasks').select('*').eq('id', taskId).maybeSingle();
+      const current = await sb.from('pm_tasks').select(PM_TASK_COLUMNS).eq('id', taskId).maybeSingle();
       if (!current.error && current.data) {
         const cur = current.data as Row;
         const statusOnlyPatch =
@@ -531,13 +573,13 @@ export async function syncQueuedShiftHandover(sb: SupabaseClient, payload: Row):
   const body: Row = { ...payload };
   if (typeof body.id !== 'string' || !body.id) body.id = newClientId();
 
-  const ins = await sb.from('shift_handovers').insert(body).select('*').single();
+  const ins = await sb.from('shift_handovers').insert(body).select(SHIFT_HANDOVER_COLUMNS).single();
   let row = ins.data as Row | null;
   if (ins.error) {
     if (ins.error.code === '23505') {
       const existing = await sb
         .from('shift_handovers')
-        .select('*')
+        .select(SHIFT_HANDOVER_COLUMNS)
         .eq('id', body.id as string)
         .maybeSingle();
       if (existing.error || !existing.data) throw new Error(ins.error.message);
@@ -607,7 +649,7 @@ export async function syncQueuedPaviaDailyReading(
   let res = await sb
     .from('pavia_plant_daily_readings')
     .upsert(body, { onConflict: 'organization_id,reading_date' })
-    .select('*')
+    .select(PAVIA_DAILY_READING_SYNC_COLUMNS)
     .single();
   if (
     res.error &&
@@ -621,7 +663,7 @@ export async function syncQueuedPaviaDailyReading(
     res = await sb
       .from('pavia_plant_daily_readings')
       .upsert(legacyBody, { onConflict: 'organization_id,reading_date' })
-      .select('*')
+      .select(PAVIA_DAILY_READING_SYNC_COLUMNS_LEGACY)
       .single();
   }
   if (res.error) throw new Error(res.error.message);

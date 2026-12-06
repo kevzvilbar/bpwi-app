@@ -65,6 +65,12 @@ export const PAVIA_READING_REPORT_COLUMNS =
 export const PAVIA_READING_REPORT_COLUMNS_LEGACY =
   'id, reading_date, reading_time, power_meter_kwh, intake_raw_m3, pre_mmf_m3, post_bf_product_m3, distribution_m3, free_water_m3, logged_by, logged_by_operator_id, notes, created_at';
 
+export const PAVIA_DAILY_READING_SYNC_COLUMNS =
+  'id, organization_id, reading_date, reading_time, power_meter_kwh, intake_raw_m3, pre_mmf_m3, post_bf_product_m3, belcy_commercial_m3, distribution_m3, free_water_m3, custom_meter_readings, active_pumps, clarifier_desludging, meter_photo_urls, meter_photo_storage_paths, logged_by, logged_by_operator_id, notes, verified_by, verified_at, created_at, updated_at';
+
+export const PAVIA_DAILY_READING_SYNC_COLUMNS_LEGACY =
+  'id, organization_id, reading_date, reading_time, power_meter_kwh, intake_raw_m3, pre_mmf_m3, post_bf_product_m3, distribution_m3, free_water_m3, active_pumps, clarifier_desludging, meter_photo_urls, meter_photo_storage_paths, logged_by, logged_by_operator_id, notes, verified_by, verified_at, created_at, updated_at';
+
 export const CHANGE_REQUEST_ITEM_COLUMNS =
   'id, request_id, organization_id, target_table, target_id, action, operator_id, schedule_date, shift_type_id, area_code_id, standby_type, pm_task_id, pm_title, pm_status, pm_assigned_operator_ids, leave_code, leave_start_date, leave_end_date, notes, original_state, status, rejection_reason, applied_at, created_at';
 

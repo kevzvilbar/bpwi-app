@@ -6,6 +6,8 @@ import { enqueueOfflineReport } from '@/lib/offline-queue';
 import { newClientId } from '@/lib/offline-sync-core';
 import { getErrorMessage, isNetworkErrorMessage } from '@/lib/error-utils';
 import {
+  ACCOMPLISHMENT_REPORT_COLUMNS,
+  ACCOMPLISHMENT_REPORT_COLUMNS_058,
   buildOwnActivityOrFilter,
   DAILY_ACTIVITY_REPORT_COLUMNS,
   fetchPaviaReadingsForReport,
@@ -182,6 +184,7 @@ export default function AccomplishmentReports(p: Props) {
   const [preparedSig, setPreparedSig] = useState<string | null>(
     existingForDate?.prepared_signature_data ?? p.userSignatureData ?? null,
   );
+  const [reportSigCache, setReportSigCache] = useState<Record<string, { prepared: string | null; checked: string | null }>>({});
   const [sigModalMode, setSigModalMode] = useState<'prepared' | 'profile' | null>(null);
   useEffect(() => {
     if (window.innerWidth <= 640) setShowPreview(false);
@@ -284,7 +287,7 @@ export default function AccomplishmentReports(p: Props) {
       setShiftTypeId(found.shift_type_id ?? '');
       setPreparedName(found.prepared_by_name || myOp?.full_name || p.userName);
       setPreparedTitle(found.prepared_by_title || myOp?.position || p.userJobTitle || 'Project & Maintenance Staff');
-      setPreparedSig(found.prepared_signature_data ?? profileSig ?? null);
+      setPreparedSig(found.prepared_signature_data ?? reportSigCache[found.id]?.prepared ?? profileSig ?? null);
       setSummaryNotes(found.summary_notes ?? '');
       if (found.status === 'draft' || found.status === 'returned') {
         await fetchAndSyncActivitiesForDate(nextDate, base, true);
@@ -443,18 +446,18 @@ export default function AccomplishmentReports(p: Props) {
     }
 
     try {
-      const savePayloadOnce = (pl: Record<string, unknown>) =>
+      const savePayloadOnce = (pl: Record<string, unknown>, cols: string) =>
         editingId
-          ? sb.from('accomplishment_reports').update(pl as never).eq('id', editingId).select('*').single()
+          ? sb.from('accomplishment_reports').update(pl as never).eq('id', editingId).select(cols).single()
           : sb
               .from('accomplishment_reports')
               .insert({ ...pl, id: newReportId as string } as never)
-              .select('*')
+              .select(cols)
               .single();
 
-      let res = await savePayloadOnce(payload);
+      let res = await savePayloadOnce(payload, ACCOMPLISHMENT_REPORT_COLUMNS_058);
       if (res.error && isMissingSignatureSchemaError(res.error)) {
-        res = await savePayloadOnce(stripSignatureColumns(payload));
+        res = await savePayloadOnce(stripSignatureColumns(payload), ACCOMPLISHMENT_REPORT_COLUMNS);
       }
       if (!editingId && res.error?.code === '23505') {
         // An earlier attempt already created this report; apply the current values to it.
@@ -462,14 +465,14 @@ export default function AccomplishmentReports(p: Props) {
           .from('accomplishment_reports')
           .update(payload as never)
           .eq('id', newReportId as string)
-          .select('*')
+          .select(ACCOMPLISHMENT_REPORT_COLUMNS_058)
           .single();
         if (res.error && isMissingSignatureSchemaError(res.error)) {
           res = await sb
             .from('accomplishment_reports')
             .update(stripSignatureColumns(payload) as never)
             .eq('id', newReportId as string)
-            .select('*')
+            .select(ACCOMPLISHMENT_REPORT_COLUMNS)
             .single();
         }
       }
@@ -488,9 +491,21 @@ export default function AccomplishmentReports(p: Props) {
         setMsg({ kind: 'err', text: errText });
         return;
       }
-      const saved = res.data as AccomplishmentReportRow;
+      const saved = res.data as unknown as AccomplishmentReportRow;
       newReportRef.current = null;
       setEditingId(saved.id);
+      if (saved.prepared_signature_data !== undefined || saved.checked_signature_data !== undefined) {
+        setReportSigCache((prev) => ({
+          ...prev,
+          [saved.id]: {
+            prepared: saved.prepared_signature_data ?? null,
+            checked: saved.checked_signature_data ?? null,
+          },
+        }));
+        if (saved.prepared_signature_data !== undefined) {
+          setPreparedSig(saved.prepared_signature_data ?? null);
+        }
+      }
       setReports((prev) => {
         const idx = prev.findIndex((r) => r.id === saved.id);
         return idx >= 0 ? prev.map((r) => (r.id === saved.id ? saved : r)) : [saved, ...prev];
@@ -542,7 +557,7 @@ export default function AccomplishmentReports(p: Props) {
       .from('accomplishment_reports')
       .update(patch)
       .eq('id', report.id)
-      .select('*')
+      .select(ACCOMPLISHMENT_REPORT_COLUMNS_058)
       .single();
 
     if (error && isMissingSignatureSchemaError(error)) {
@@ -550,9 +565,9 @@ export default function AccomplishmentReports(p: Props) {
         .from('accomplishment_reports')
         .update(stripSignatureColumns(patch) as never)
         .eq('id', report.id)
-        .select('*')
+        .select(ACCOMPLISHMENT_REPORT_COLUMNS)
         .single();
-      data = retry.data;
+      data = retry.data as unknown as typeof data;
       error = retry.error;
     }
 
@@ -561,7 +576,14 @@ export default function AccomplishmentReports(p: Props) {
       setMsg({ kind: 'err', text: error?.message ?? 'Failed to update report.' });
       return;
     }
-    const updated = data as AccomplishmentReportRow;
+    const updated = data as unknown as AccomplishmentReportRow;
+    setReportSigCache((prev) => ({
+      ...prev,
+      [updated.id]: {
+        prepared: updated.prepared_signature_data ?? prev[updated.id]?.prepared ?? null,
+        checked: updated.checked_signature_data ?? null,
+      },
+    }));
     setReports((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
     setMsg({
       kind: 'ok',
@@ -587,13 +609,73 @@ export default function AccomplishmentReports(p: Props) {
     [scopedReports],
   );
 
-  const selectedInboxReport = useMemo(
+  const rawSelectedInboxReport = useMemo(
     () => inboxReports.find((r) => r.id === selectedInboxId) ?? inboxReports[0] ?? null,
     [inboxReports, selectedInboxId],
   );
 
-  const activeReportForMy = existingForDate;
+  const selectedInboxReport = useMemo(() => {
+    if (!rawSelectedInboxReport) return null;
+    const cached = reportSigCache[rawSelectedInboxReport.id];
+    if (!cached) return rawSelectedInboxReport;
+    return {
+      ...rawSelectedInboxReport,
+      prepared_signature_data: rawSelectedInboxReport.prepared_signature_data ?? cached.prepared,
+      checked_signature_data: rawSelectedInboxReport.checked_signature_data ?? cached.checked,
+    };
+  }, [rawSelectedInboxReport, reportSigCache]);
+
+  const activeReportForMy = useMemo(() => {
+    if (!existingForDate) return null;
+    const cached = reportSigCache[existingForDate.id];
+    if (!cached) return existingForDate;
+    return {
+      ...existingForDate,
+      prepared_signature_data: existingForDate.prepared_signature_data ?? cached.prepared,
+      checked_signature_data: existingForDate.checked_signature_data ?? cached.checked,
+    };
+  }, [existingForDate, reportSigCache]);
   const isLocked = activeReportForMy?.status === 'checked';
+
+  useEffect(() => {
+    const candidates = [existingForDate, rawSelectedInboxReport].filter(
+      (r): r is AccomplishmentReportRow =>
+        Boolean(r && r.id && r.prepared_signature_data === undefined && r.checked_signature_data === undefined && !reportSigCache[r.id]),
+    );
+    const ids = Array.from(new Set(candidates.map((c) => c.id)));
+    if (ids.length === 0) return;
+    let cancelled = false;
+    void (async () => {
+      const { data, error } = await sb
+        .from('accomplishment_reports')
+        .select('id, prepared_signature_data, checked_signature_data')
+        .in('id', ids);
+      if (cancelled) return;
+      if (error && isMissingSignatureSchemaError(error)) {
+        setReportSigCache((prev) => {
+          const next = { ...prev };
+          for (const id of ids) next[id] = { prepared: null, checked: null };
+          return next;
+        });
+        return;
+      }
+      if (!error && Array.isArray(data)) {
+        setReportSigCache((prev) => {
+          const next = { ...prev };
+          for (const row of data as Array<{ id: string; prepared_signature_data?: string | null; checked_signature_data?: string | null }>) {
+            next[row.id] = {
+              prepared: row.prepared_signature_data ?? null,
+              checked: row.checked_signature_data ?? null,
+            };
+          }
+          return next;
+        });
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [existingForDate, rawSelectedInboxReport, reportSigCache, sb]);
 
   return (
     <div className="card-pad w-full" style={{ maxWidth: 1360, margin: '0 auto', display: 'grid', gap: 12 }}>
@@ -802,11 +884,13 @@ export default function AccomplishmentReports(p: Props) {
 
               <div className="report-meta-span-12 report-sig-strip">
                 <div className="row-wrap" style={{ gap: 8, alignItems: 'center' }}>
-                  <span style={{ fontSize: 12, fontWeight: 700 }}>Prepared Signature (Optional)</span>
-                  {preparedSig ? (
+                  <span style={{ fontSize: 12, fontWeight: 700 }}>
+                    {isLocked ? 'Prepared Signature' : 'Prepared Signature (Profile, Optional)'}
+                  </span>
+                  {(isLocked ? (activeReportForMy?.prepared_signature_data ?? null) : preparedSig) ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
-                      src={preparedSig}
+                      src={(isLocked ? activeReportForMy?.prepared_signature_data : preparedSig) ?? ''}
                       alt="Prepared signature"
                       className="report-sig-thumb"
                     />
@@ -916,7 +1000,11 @@ export default function AccomplishmentReports(p: Props) {
               entries={entries}
               preparedByName={preparedName}
               preparedByTitle={preparedTitle}
-              preparedSignatureUrl={preparedSig}
+              preparedSignatureUrl={
+                activeReportForMy && activeReportForMy.status !== 'draft' && activeReportForMy.status !== 'returned'
+                  ? (activeReportForMy.prepared_signature_data ?? null)
+                  : preparedSig
+              }
               checkedByName={
                 activeReportForMy?.checked_by_name ||
                 (activeReportForMy?.status === 'checked' && activeReportForMy.checked_by
@@ -957,17 +1045,15 @@ export default function AccomplishmentReports(p: Props) {
 
       <SignaturePadModal
         open={sigModalMode !== null}
-        initialSignature={sigModalMode === 'prepared' ? preparedSig : profileSig}
-        title={sigModalMode === 'prepared' ? 'Attach Prepared By Signature' : 'My Digital Signature'}
-        saveToProfile={sigModalMode === 'profile'}
-        allowSaveToProfileToggle={sigModalMode === 'prepared'}
+        initialSignature={sigModalMode === 'prepared' ? (preparedSig ?? profileSig) : profileSig}
+        title="My Digital Signature"
+        subtitle="Saved to your private profile and stamped server-side when you submit or verify."
+        saveToProfile
+        allowSaveToProfileToggle={false}
         onClose={() => setSigModalMode(null)}
         onSaved={(nextSig) => {
-          if (sigModalMode === 'prepared') {
-            setPreparedSig(nextSig);
-          } else {
-            setProfileSig(nextSig);
-          }
+          setProfileSig(nextSig);
+          setPreparedSig(nextSig);
         }}
       />
     </div>

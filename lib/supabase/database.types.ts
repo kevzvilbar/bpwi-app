@@ -83,8 +83,6 @@ export type Database = {
           operator_id: string | null;
           job_title: string | null;
           can_approve: boolean;
-          signature_data: string | null;
-          signature_updated_at: string | null;
         };
         Insert: {
           id: string;
@@ -96,8 +94,6 @@ export type Database = {
           operator_id?: string | null;
           job_title?: string | null;
           can_approve?: boolean;
-          signature_data?: string | null;
-          signature_updated_at?: string | null;
         };
         Update: {
           id?: string;
@@ -109,8 +105,6 @@ export type Database = {
           operator_id?: string | null;
           job_title?: string | null;
           can_approve?: boolean;
-          signature_data?: string | null;
-          signature_updated_at?: string | null;
         };
         Relationships: [
           {
@@ -121,6 +115,24 @@ export type Database = {
             referencedColumns: ['id'];
           },
         ];
+      };
+      user_signatures: {
+        Row: {
+          user_id: string;
+          signature_data: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          user_id: string;
+          signature_data?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          user_id?: string;
+          signature_data?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [];
       };
       operators: {
         Row: {

@@ -2,12 +2,10 @@ import { getProfile } from '@/lib/profile';
 import { manilaToday } from '@/lib/date';
 import {
   ACCOMPLISHMENT_REPORT_COLUMNS,
-  ACCOMPLISHMENT_REPORT_COLUMNS_058,
   buildOwnActivityOrFilter,
   DAILY_ACTIVITY_REPORT_COLUMNS,
   fetchPaviaReadingsForReport,
 } from '@/lib/query-columns';
-import { isMissingSignatureSchemaError } from '@/lib/signature-utils';
 import AccomplishmentReports from '@/components/AccomplishmentReports';
 import type { DailyActivityRow } from '@/lib/activity-types';
 import type { AccomplishmentReportRow, PaviaDailyReadingForReport } from '@/lib/accomplishment-form';
@@ -32,7 +30,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     return q;
   };
 
-  const [opsPrimary, headsRes, shiftsRes, areasRes, actsRes, paviaRes, reportsPrimary] = await Promise.all([
+  const [opsPrimary, headsRes, shiftsRes, areasRes, actsRes, paviaRes, reportsRes] = await Promise.all([
     sb
       .from('operators')
       .select('id, full_name, position, department_head_id')
@@ -63,13 +61,8 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       userId: user?.id,
       matchBy: 'own',
     }),
-    fetchReportsQuery(ACCOMPLISHMENT_REPORT_COLUMNS_058),
+    fetchReportsQuery(ACCOMPLISHMENT_REPORT_COLUMNS),
   ]);
-
-  const reportsRes =
-    reportsPrimary.error && isMissingSignatureSchemaError(reportsPrimary.error)
-      ? await fetchReportsQuery(ACCOMPLISHMENT_REPORT_COLUMNS)
-      : reportsPrimary;
 
   const opsRes = opsPrimary.error
     ? await sb.from('operators').select('id, full_name, position').eq('is_active', true).order('sort_order')

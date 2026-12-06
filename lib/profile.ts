@@ -107,15 +107,23 @@ export const getAuthProfile = cache(async () => {
   };
 
   let prof: ProfRow | null = null;
+  let signatureData: string | null = null;
   let orgName = 'BP Waterworks, Inc.';
   let appTitle = 'Plant Operations';
 
   if (user) {
-    const res = await sb
-      .from('user_profiles')
-      .select('full_name, role, job_title, is_active, organization_id, operator_id, can_approve, signature_data, organizations(name, app_title)')
-      .eq('id', user.id)
-      .maybeSingle();
+    const [res, sigRes] = await Promise.all([
+      sb
+        .from('user_profiles')
+        .select('full_name, role, job_title, is_active, organization_id, operator_id, can_approve, organizations(name, app_title)')
+        .eq('id', user.id)
+        .maybeSingle(),
+      sb
+        .from('user_signatures')
+        .select('signature_data')
+        .eq('user_id', user.id)
+        .maybeSingle(),
+    ]);
 
     if (!res.error) {
       prof = res.data as ProfRow | null;
@@ -123,28 +131,29 @@ export const getAuthProfile = cache(async () => {
       if (orgData?.name) orgName = orgData.name;
       if (orgData?.app_title) appTitle = orgData.app_title;
     } else {
-      const legacyRes = await sb
+      const fb = await sb
         .from('user_profiles')
-        .select('full_name, role, job_title, is_active, organization_id, operator_id, can_approve, organizations(name, app_title)')
+        .select('full_name, role, is_active, organization_id')
         .eq('id', user.id)
         .maybeSingle();
-      if (!legacyRes.error) {
-        prof = legacyRes.data as ProfRow | null;
-        const orgData = Array.isArray(prof?.organizations) ? prof?.organizations[0] : prof?.organizations;
-        if (orgData?.name) orgName = orgData.name;
-        if (orgData?.app_title) appTitle = orgData.app_title;
-      } else {
-        const fb = await sb
-          .from('user_profiles')
-          .select('full_name, role, is_active, organization_id')
-          .eq('id', user.id)
-          .maybeSingle();
-        prof = fb.data as ProfRow | null;
-        const fbOrgId = (prof?.organization_id ?? '') as string;
-        if (fbOrgId) {
-          const orgRes = await sb.from('organizations').select('name').eq('id', fbOrgId).maybeSingle();
-          if (orgRes.data?.name) orgName = orgRes.data.name;
-        }
+      prof = fb.data as ProfRow | null;
+      const fbOrgId = (prof?.organization_id ?? '') as string;
+      if (fbOrgId) {
+        const orgRes = await sb.from('organizations').select('name').eq('id', fbOrgId).maybeSingle();
+        if (orgRes.data?.name) orgName = orgRes.data.name;
+      }
+    }
+
+    if (!sigRes.error) {
+      signatureData = ((sigRes.data as { signature_data?: string | null } | null)?.signature_data ?? null) as string | null;
+    } else if (/42P01|PGRST205|user_signatures|does not exist/i.test(`${sigRes.error.code ?? ''} ${sigRes.error.message ?? ''}`)) {
+      const legacySig = await sb
+        .from('user_profiles')
+        .select('signature_data')
+        .eq('id', user.id)
+        .maybeSingle();
+      if (!legacySig.error) {
+        signatureData = ((legacySig.data as { signature_data?: string | null } | null)?.signature_data ?? null) as string | null;
       }
     }
   }
@@ -172,7 +181,7 @@ export const getAuthProfile = cache(async () => {
     operatorId: (prof?.operator_id ?? null) as string | null,
     name: (prof?.full_name ?? (user?.user_metadata?.full_name as string | undefined) ?? '') as string,
     jobTitle,
-    signatureData: (prof?.signature_data ?? null) as string | null,
+    signatureData,
     canApproveFlag,
     isAdmin: perms.isAdmin,
     isManager: perms.isManager,

@@ -5190,6 +5190,341 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
     ]);
     await db.exec(sql58);
 
+    // 27g. Migration 059: Private `user_signatures` isolation, server-bound stamps, and post-submission immutability
+    const sql59 = fs.readFileSync(
+      path.join(MIGRATIONS_DIR, '059_server_bound_signatures_and_private_table.sql'),
+      'utf8',
+    );
+    // Seed a legacy `user_profiles.signature_data` value to verify backfill + column drop
+    await setAuthUid(db, null);
+    await db.query(
+      `update user_profiles set signature_data = $2, signature_updated_at = now() where id = $1`,
+      [subUserId, validPngSig],
+    );
+    await db.exec(sql59);
+
+    const droppedSigCols = await db.query<{ column_name: string }>(
+      `select column_name
+         from information_schema.columns
+        where table_schema = 'public'
+          and table_name = 'user_profiles'
+          and column_name in ('signature_data', 'signature_updated_at')`,
+    );
+    assert.equal(droppedSigCols.rows.length, 0, '059 must drop signature columns from org-readable user_profiles');
+
+    const backfilledSubSig = await runAs(
+      subUserId,
+      async () =>
+        (
+          await db.query<{ signature_data: string | null }>(
+            `select signature_data from public.user_signatures where user_id = $1`,
+            [subUserId],
+          )
+        ).rows[0]?.signature_data ?? null,
+      true,
+    );
+    assert.equal(backfilledSubSig, validPngSig, '059 must backfill signature_data into user_signatures');
+
+    // Owner-only RLS isolation on `user_signatures`: colleagues AND admins cannot read another user's signature
+    await runAs(mgr1Id, () => db.query(`select save_my_signature($1)`, [validWebpSig]), true);
+    await runAs(adminId, () => db.query(`select save_my_signature($1)`, [validWebpSig]), true);
+
+    const subReadsMgrSig = await runAs(
+      subUserId,
+      async () =>
+        (
+          await db.query<{ user_id: string }>(
+            `select user_id from public.user_signatures where user_id = $1`,
+            [mgr1Id],
+          )
+        ).rows,
+      true,
+    );
+    assert.equal(subReadsMgrSig.length, 0, 'Operator must not read colleague or manager signature');
+
+    const adminReadsMgrSig = await runAs(
+      adminId,
+      async () =>
+        (
+          await db.query<{ user_id: string }>(
+            `select user_id from public.user_signatures where user_id = $1`,
+            [mgr1Id],
+          )
+        ).rows,
+      true,
+    );
+    assert.equal(adminReadsMgrSig.length, 0, 'Even admin must not read another user signature directly');
+
+    // `daily_activities`: forged prepared/verified signatures are overwritten from caller's `user_signatures` & locked on submit
+    const act059Id = await runAs(
+      subUserId,
+      async () =>
+        (
+          await db.query<{ id: string }>(
+            `insert into daily_activities (
+               organization_id, logged_by, activity_type, activity_date, site_or_well, status, prepared_signature_data, is_sample
+             ) values ($1, $2, 'backwash', $3, 'Pavia Plant', 'submitted', $4, false) returning id`,
+            [orgId, subUserId, manilaTodaySql, validWebpSig],
+          )
+        ).rows[0].id,
+      true,
+    );
+    await setAuthUid(db, null);
+    const insertedAct059 = (
+      await db.query<{ prepared_signature_data: string | null }>(
+        `select prepared_signature_data from daily_activities where id = $1`,
+        [act059Id],
+      )
+    ).rows[0];
+    assert.equal(
+      insertedAct059?.prepared_signature_data,
+      validPngSig,
+      'prepared_signature_data on insert must bind to caller saved profile signature, ignoring forged client payload',
+    );
+
+    await assert.rejects(
+      () =>
+        runAs(subUserId, () =>
+          db.query(`update daily_activities set prepared_signature_data = null where id = $1`, [act059Id]),
+        ),
+      /cannot be modified after submission/i,
+    );
+    await assert.rejects(
+      () =>
+        runAs(mgr1Id, () =>
+          db.query(`update daily_activities set prepared_signature_data = $2 where id = $1`, [
+            act059Id,
+            validWebpSig,
+          ]),
+        ),
+      /read-only/i,
+    );
+    await assert.rejects(
+      () =>
+        runAs(adminId, () =>
+          db.query(`update daily_activities set prepared_signature_data = $2 where id = $1`, [
+            act059Id,
+            validWebpSig,
+          ]),
+        ),
+      /cannot be modified after submission/i,
+    );
+
+    // Verifier stamping binds verified_by and verified_signature_data to auth.uid()
+    await runAs(
+      mgr1Id,
+      () =>
+        db.query(
+          `update daily_activities
+              set status = 'verified', verified_by = $2, verified_at = now(), verified_signature_data = $3
+            where id = $1`,
+          [act059Id, adminId, validPngSig],
+        ),
+      true,
+    );
+    await setAuthUid(db, null);
+    const verifiedAct059 = (
+      await db.query<{ verified_by: string | null; verified_signature_data: string | null }>(
+        `select verified_by, verified_signature_data from daily_activities where id = $1`,
+        [act059Id],
+      )
+    ).rows[0];
+    assert.equal(verifiedAct059?.verified_by, mgr1Id, 'verified_by must bind to caller auth.uid()');
+    assert.equal(
+      verifiedAct059?.verified_signature_data,
+      validWebpSig,
+      'verified_signature_data must come from caller user_signatures',
+    );
+
+    // Flagging clears verified_signature_data; owner editing while flagged binds to owner's current (cleared) signature
+    await runAs(
+      adminId,
+      () =>
+        db.query(
+          `update daily_activities
+              set status = 'flagged', verified_by = $2, verified_at = now(), review_note = 'Retake'
+            where id = $1`,
+          [act059Id, adminId],
+        ),
+      true,
+    );
+    await runAs(subUserId, () => db.query(`select save_my_signature(null)`), true);
+    await runAs(
+      subUserId,
+      () =>
+        db.query(
+          `update daily_activities
+              set status = 'submitted', prepared_signature_data = $2
+            where id = $1`,
+          [act059Id, validWebpSig],
+        ),
+      true,
+    );
+    await setAuthUid(db, null);
+    const resubmittedAct059 = (
+      await db.query<{ prepared_signature_data: string | null; verified_signature_data: string | null }>(
+        `select prepared_signature_data, verified_signature_data from daily_activities where id = $1`,
+        [act059Id],
+      )
+    ).rows[0];
+    assert.equal(resubmittedAct059?.verified_signature_data ?? null, null);
+    assert.equal(
+      resubmittedAct059?.prepared_signature_data ?? null,
+      null,
+      'When caller has no saved profile signature, submitted prepared_signature_data cannot be spoofed',
+    );
+    await db.query(`delete from daily_activities where id = $1`, [act059Id]);
+
+    // `accomplishment_reports`: forged prepared & checked stamps are overridden server-side and locked after submission
+    await runAs(subUserId, () => db.query(`select save_my_signature($1)`, [validPngSig]), true);
+    const rep059Id = await runAs(
+      subUserId,
+      async () =>
+        (
+          await db.query<{ id: string }>(
+            `insert into accomplishment_reports (
+               organization_id, report_date, submitted_by, assigned_head_id, status, prepared_signature_data
+             ) values ($1, '2026-12-30', $2, $3, 'draft', $4) returning id`,
+            [orgId, subUserId, mgr1Id, validWebpSig],
+          )
+        ).rows[0].id,
+      true,
+    );
+    await setAuthUid(db, null);
+    const draftRep059 = (
+      await db.query<{ prepared_signature_data: string | null }>(
+        `select prepared_signature_data from accomplishment_reports where id = $1`,
+        [rep059Id],
+      )
+    ).rows[0];
+    assert.equal(draftRep059?.prepared_signature_data, validPngSig);
+
+    await runAs(
+      subUserId,
+      () => db.query(`update accomplishment_reports set status = 'submitted' where id = $1`, [rep059Id]),
+      true,
+    );
+    await assert.rejects(
+      () =>
+        runAs(subUserId, () =>
+          db.query(`update accomplishment_reports set prepared_signature_data = null where id = $1`, [rep059Id]),
+        ),
+      /cannot be modified after submission/i,
+    );
+
+    await runAs(
+      mgr1Id,
+      () =>
+        db.query(
+          `update accomplishment_reports
+              set status = 'checked', checked_by = $2, checked_at = now(), checked_signature_data = $3
+            where id = $1`,
+          [rep059Id, adminId, validPngSig],
+        ),
+      true,
+    );
+    await setAuthUid(db, null);
+    const checkedRep059 = (
+      await db.query<{ checked_by: string | null; checked_signature_data: string | null }>(
+        `select checked_by, checked_signature_data from accomplishment_reports where id = $1`,
+        [rep059Id],
+      )
+    ).rows[0];
+    assert.equal(checkedRep059?.checked_by, mgr1Id);
+    assert.equal(checkedRep059?.checked_signature_data, validWebpSig);
+    await db.query(`delete from accomplishment_reports where id = $1`, [rep059Id]);
+
+    // `job_orders`: prepared signature bound on creation & locked; completed verifier stamp bound to supervisor only
+    const jo059Id = await runAs(
+      adminId,
+      async () =>
+        (
+          await db.query<{ id: string }>(
+            `insert into job_orders (
+               organization_id, jo_number, title, assigned_operator_ids, created_by, prepared_signature_data, is_sample
+             ) values ($1, 'AUTO', 'Sig Guard JO 059', array[$2]::uuid[], $3, $4, false) returning id`,
+            [orgId, opId, adminId, validPngSig],
+          )
+        ).rows[0].id,
+      true,
+    );
+    await setAuthUid(db, null);
+    const insertedJo059 = (
+      await db.query<{ prepared_signature_data: string | null }>(
+        `select prepared_signature_data from job_orders where id = $1`,
+        [jo059Id],
+      )
+    ).rows[0];
+    assert.equal(
+      insertedJo059?.prepared_signature_data,
+      validWebpSig,
+      'job_orders prepared_signature_data must bind to adminId saved user_signatures',
+    );
+    await assert.rejects(
+      () =>
+        runAs(adminId, () =>
+          db.query(`update job_orders set prepared_signature_data = null where id = $1`, [jo059Id]),
+        ),
+      /cannot be modified after creation/i,
+    );
+
+    // Non-supervisor completing JO cannot forge verified_signature_data
+    await runAs(
+      assignedUserId,
+      () =>
+        db.query(
+          `update job_orders set status = 'completed', verified_signature_data = $2 where id = $1`,
+          [jo059Id, validPngSig],
+        ),
+      true,
+    );
+    await setAuthUid(db, null);
+    const opCompletedJo059 = (
+      await db.query<{ verified_signature_data: string | null }>(
+        `select verified_signature_data from job_orders where id = $1`,
+        [jo059Id],
+      )
+    ).rows[0];
+    assert.equal(
+      opCompletedJo059?.verified_signature_data ?? null,
+      null,
+      'Non-supervisor completing job_order must not stamp verified_signature_data',
+    );
+
+    // Reopen as admin and complete as admin -> stamps adminId's saved signature
+    await runAs(
+      adminId,
+      () => db.query(`update job_orders set status = 'in_progress' where id = $1`, [jo059Id]),
+      true,
+    );
+    await runAs(
+      adminId,
+      () =>
+        db.query(
+          `update job_orders set status = 'completed', verified_signature_data = $2 where id = $1`,
+          [jo059Id, validPngSig],
+        ),
+      true,
+    );
+    await setAuthUid(db, null);
+    const adminCompletedJo059 = (
+      await db.query<{ verified_signature_data: string | null }>(
+        `select verified_signature_data from job_orders where id = $1`,
+        [jo059Id],
+      )
+    ).rows[0];
+    assert.equal(adminCompletedJo059?.verified_signature_data, validWebpSig);
+
+    // Clean up temporary rows and assert 059 migration idempotency
+    await db.query(`delete from job_orders where id = $1`, [jo059Id]);
+    await db.query(`delete from public.user_signatures where user_id in ($1, $2, $3)`, [
+      subUserId,
+      mgr1Id,
+      adminId,
+    ]);
+    await setAuthUid(db, null);
+    await db.exec(sql59);
+
     // 28. End-state catalog audit: RLS, policies, and SECURITY DEFINER search_path
     const definerFns = await db.query<{ name: string; proconfig: string[] | null }>(
       `select p.proname::text as name, p.proconfig
