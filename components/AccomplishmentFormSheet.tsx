@@ -230,11 +230,11 @@ export default function AccomplishmentFormSheet({
         </div>
 
         {/* Sign-offs & Form Code */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginTop: 18, fontSize: 10 }}>
-          <div style={{ minWidth: 250 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, marginTop: 18, fontSize: 10 }}>
+          <div style={{ width: 265 }}>
             <div style={{ fontWeight: 600, marginBottom: preparedSignatureUrl || checkedSignatureUrl ? 4 : 14 }}>Prepared by:</div>
             {(preparedSignatureUrl || checkedSignatureUrl) && (
-              <div style={{ height: 30, display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 2 }}>
+              <div style={{ height: 30, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', marginBottom: 2 }}>
                 {preparedSignatureUrl && (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
@@ -245,7 +245,7 @@ export default function AccomplishmentFormSheet({
                 )}
               </div>
             )}
-            <div style={{ borderBottom: '1px solid #0f172a', paddingBottom: 2, fontWeight: 700, textTransform: 'uppercase' }}>
+            <div style={{ borderBottom: '1px solid #0f172a', paddingBottom: 2, fontWeight: 700, textTransform: 'uppercase', minHeight: 16, lineHeight: 1.3 }}>
               {preparedByName || '\u00A0'}
             </div>
             <div style={{ fontSize: 9, color: '#475569', marginTop: 2 }}>
@@ -254,10 +254,10 @@ export default function AccomplishmentFormSheet({
             </div>
           </div>
 
-          <div style={{ minWidth: 250 }}>
+          <div style={{ width: 265 }}>
             <div style={{ fontWeight: 600, marginBottom: preparedSignatureUrl || checkedSignatureUrl ? 4 : 14 }}>Checked by:</div>
             {(preparedSignatureUrl || checkedSignatureUrl) && (
-              <div style={{ height: 30, display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 2 }}>
+              <div style={{ height: 30, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', marginBottom: 2 }}>
                 {checkedSignatureUrl && (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
@@ -268,7 +268,7 @@ export default function AccomplishmentFormSheet({
                 )}
               </div>
             )}
-            <div style={{ borderBottom: '1px solid #0f172a', paddingBottom: 2, fontWeight: 700, textTransform: 'uppercase' }}>
+            <div style={{ borderBottom: '1px solid #0f172a', paddingBottom: 2, fontWeight: 700, textTransform: 'uppercase', minHeight: 16, lineHeight: 1.3 }}>
               {checkedByName || '\u00A0'}
             </div>
             <div style={{ fontSize: 9, color: '#475569', marginTop: 2 }}>
@@ -277,7 +277,7 @@ export default function AccomplishmentFormSheet({
             </div>
           </div>
 
-          <div style={{ textAlign: 'right', fontSize: 8.5, color: '#475569', lineHeight: 1.3 }}>
+          <div style={{ textAlign: 'right', fontSize: 8.5, color: '#475569', lineHeight: 1.3, alignSelf: 'flex-end' }}>
             <div style={{ fontWeight: 700 }}>{FORM_CODE}</div>
             <div>{FORM_REV}</div>
           </div>

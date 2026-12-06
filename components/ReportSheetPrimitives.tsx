@@ -439,6 +439,17 @@ export function ReportSignatureGrid({
   marginTop = 22,
   fontSize = 11,
 }: ReportSignatureGridProps) {
+  const anyHasSignature = entries.some((e) => Boolean(e.signatureUrl));
+  const anyHasTopLabel = entries.some((e) => Boolean(e.topLabel));
+  const anyHasPrintedName = entries.some((e) => Boolean(e.printedName?.trim()));
+  const sigSlotHeight = fontSize <= 9 ? 20 : Math.max(30, Math.min(38, lineHeight));
+  const nameLineHeight = Math.ceil(fontSize * 1.45);
+  const totalLineBoxHeight = anyHasSignature
+    ? anyHasPrintedName
+      ? sigSlotHeight + nameLineHeight + 2
+      : Math.max(lineHeight, sigSlotHeight + 4)
+    : lineHeight;
+
   if (variant === 'boxed') {
     const colPct = `${(100 / Math.max(1, entries.length)).toFixed(2)}%`;
     return (
@@ -479,7 +490,7 @@ export function ReportSignatureGrid({
               >
                 <div
                   style={{
-                    minHeight: entry.signatureUrl ? 44 : 28,
+                    height: anyHasSignature ? 42 : 28,
                     borderBottom: '1px solid #0f172a',
                     marginBottom: 4,
                     display: 'grid',
@@ -508,80 +519,16 @@ export function ReportSignatureGrid({
     );
   }
 
-  if (variant === 'calm') {
-    return (
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: `repeat(${entries.length}, 1fr)`,
-          gap,
-          marginTop,
-          textAlign: 'center',
-          fontSize,
-        }}
-      >
-        {entries.map((entry, idx) => (
-          <div key={idx}>
-            {entry.topLabel && (
-              <div
-                style={{
-                  textAlign: 'left',
-                  fontSize: 9.5,
-                  fontWeight: 700,
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.05em',
-                  color: PRINT_MUTED,
-                }}
-              >
-                {entry.topLabel}
-              </div>
-            )}
-            <div
-              style={{
-                minHeight: lineHeight,
-                borderBottom: `1px solid ${PRINT_NAVY}`,
-                marginBottom: 4,
-                display: 'grid',
-                placeItems: 'end center',
-                gap: 2,
-                paddingBottom: 2,
-                fontWeight: 600,
-                color: PRINT_INK,
-              }}
-            >
-              {entry.signatureUrl && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={entry.signatureUrl}
-                  alt={entry.signatureAlt || 'Signature'}
-                  style={{ maxHeight: Math.max(24, lineHeight - 6), maxWidth: '100%', objectFit: 'contain' }}
-                />
-              )}
-              {entry.printedName ? (
-                <span>{entry.printedName}</span>
-              ) : !entry.signatureUrl && entry.emptySignatureText ? (
-                <span style={{ fontSize: 10.5, color: PRINT_MUTED, fontWeight: 400 }}>
-                  {entry.emptySignatureText}
-                </span>
-              ) : null}
-            </div>
-            {entry.roleTitle && <div style={{ fontWeight: 700, color: PRINT_NAVY }}>{entry.roleTitle}</div>}
-            {entry.subtitle && (
-              <div style={{ fontSize: Math.max(9.5, fontSize - 1.5), color: PRINT_MUTED, marginTop: 1 }}>
-                {entry.subtitle}
-              </div>
-            )}
-          </div>
-        ))}
-      </div>
-    );
-  }
+  const isCalm = variant === 'calm';
+  const emptyTextColor = isCalm ? PRINT_MUTED : '#94a3b8';
+  const emptyFontSize = isCalm ? 10.5 : 11;
 
   return (
     <div
       style={{
         display: 'grid',
         gridTemplateColumns: `repeat(${entries.length}, 1fr)`,
+        alignItems: 'start',
         gap,
         marginTop,
         textAlign: 'center',
@@ -590,46 +537,131 @@ export function ReportSignatureGrid({
     >
       {entries.map((entry, idx) => (
         <div key={idx}>
-          {entry.topLabel && (
-            <div style={{ textAlign: 'left', fontWeight: 700 }}>{entry.topLabel}</div>
+          {anyHasTopLabel && (
+            <div
+              style={
+                isCalm
+                  ? {
+                      textAlign: 'left',
+                      fontSize: 9.5,
+                      fontWeight: 700,
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.05em',
+                      color: PRINT_MUTED,
+                      minHeight: 14,
+                    }
+                  : { textAlign: 'left', fontWeight: 700, minHeight: 14 }
+              }
+            >
+              {entry.topLabel || '\u00A0'}
+            </div>
           )}
           <div
             style={{
-              minHeight: lineHeight,
-              borderBottom: '1px solid #0f172a',
-              marginBottom: entry.topLabel ? 0 : 4,
-              display: 'grid',
-              placeItems: 'end center',
-              gap: 2,
+              minHeight: totalLineBoxHeight,
+              borderBottom: isCalm ? `1px solid ${PRINT_NAVY}` : '1px solid #0f172a',
+              marginBottom: isCalm ? 4 : entry.topLabel ? 0 : 4,
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'flex-end',
+              alignItems: 'center',
               paddingBottom: 2,
-              fontWeight: entry.topLabel ? 800 : 600,
+              fontWeight: isCalm ? 600 : entry.topLabel ? 800 : 600,
+              color: isCalm ? PRINT_INK : undefined,
             }}
           >
-            {entry.signatureUrl && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={entry.signatureUrl}
-                alt={entry.signatureAlt || 'Signature'}
-                style={{ maxHeight: Math.max(24, lineHeight - 6), maxWidth: '100%', objectFit: 'contain' }}
-              />
+            {anyHasSignature && anyHasPrintedName ? (
+              !entry.printedName && entry.emptySignatureText ? (
+                <div
+                  style={{
+                    height: totalLineBoxHeight - 2,
+                    width: '100%',
+                    display: 'flex',
+                    alignItems: 'flex-end',
+                    justifyContent: 'center',
+                  }}
+                >
+                  {entry.signatureUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={entry.signatureUrl}
+                      alt={entry.signatureAlt || 'Signature'}
+                      style={{
+                        maxHeight: Math.max(sigSlotHeight, totalLineBoxHeight - 6),
+                        maxWidth: '100%',
+                        objectFit: 'contain',
+                      }}
+                    />
+                  ) : (
+                    <span style={{ fontSize: emptyFontSize, color: emptyTextColor, fontWeight: 400 }}>
+                      {entry.emptySignatureText}
+                    </span>
+                  )}
+                </div>
+              ) : (
+                <>
+                  <div
+                    style={{
+                      height: sigSlotHeight,
+                      width: '100%',
+                      display: 'flex',
+                      alignItems: 'flex-end',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    {entry.signatureUrl && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={entry.signatureUrl}
+                        alt={entry.signatureAlt || 'Signature'}
+                        style={{ maxHeight: sigSlotHeight, maxWidth: '100%', objectFit: 'contain' }}
+                      />
+                    )}
+                  </div>
+                  <div style={{ minHeight: nameLineHeight, lineHeight: 1.35, marginTop: 2, width: '100%' }}>
+                    {entry.printedName || '\u00A0'}
+                  </div>
+                </>
+              )
+            ) : (
+              <>
+                {entry.signatureUrl && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={entry.signatureUrl}
+                    alt={entry.signatureAlt || 'Signature'}
+                    style={{
+                      maxHeight: Math.max(24, totalLineBoxHeight - 6),
+                      maxWidth: '100%',
+                      objectFit: 'contain',
+                    }}
+                  />
+                )}
+                {entry.printedName ? (
+                  <span>{entry.printedName}</span>
+                ) : !entry.signatureUrl && entry.emptySignatureText ? (
+                  <span style={{ fontSize: emptyFontSize, color: emptyTextColor, fontWeight: 400 }}>
+                    {entry.emptySignatureText}
+                  </span>
+                ) : null}
+              </>
             )}
-            {entry.printedName ? (
-              <span>{entry.printedName}</span>
-            ) : !entry.signatureUrl && entry.emptySignatureText ? (
-              <span style={{ fontSize: 11, color: '#94a3b8', fontWeight: 400 }}>
-                {entry.emptySignatureText}
-              </span>
-            ) : null}
           </div>
-          {entry.roleTitle && <b>{entry.roleTitle}</b>}
+          {entry.roleTitle && (
+            isCalm ? <div style={{ fontWeight: 700, color: PRINT_NAVY }}>{entry.roleTitle}</div> : <b>{entry.roleTitle}</b>
+          )}
           {entry.subtitle && (
             <div
-              style={{
-                fontSize: fontSize <= 9 ? 8.2 : Math.max(10, fontSize - 1),
-                fontWeight: fontSize <= 9 ? 700 : 400,
-                color: fontSize <= 9 ? '#0f172a' : '#475569',
-                marginTop: fontSize <= 9 ? 2 : 0,
-              }}
+              style={
+                isCalm
+                  ? { fontSize: Math.max(9.5, fontSize - 1.5), color: PRINT_MUTED, marginTop: 1 }
+                  : {
+                      fontSize: fontSize <= 9 ? 8.2 : Math.max(10, fontSize - 1),
+                      fontWeight: fontSize <= 9 ? 700 : 400,
+                      color: fontSize <= 9 ? '#0f172a' : '#475569',
+                      marginTop: fontSize <= 9 ? 2 : 0,
+                    }
+              }
             >
               {entry.subtitle}
             </div>
