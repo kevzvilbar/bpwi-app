@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getProfile } from '@/lib/profile';
 import { buildSavedLocationCatalog, fetchPmLocations } from '@/lib/pm-locations';
+import { resolveSiteMetadata } from '@/lib/site-topology';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,10 +31,13 @@ export async function GET() {
   const areas = areasRes.error ? [] : (areasRes.data ?? []);
   const pmLocations = locationsRes.error ? [] : (locationsRes.data ?? []);
   const catalog = buildSavedLocationCatalog(pmLocations, areas);
-  const sites = catalog.map((opt) => ({
-    name: opt.name,
-    stationCode: opt.stationCode ?? opt.area_code ?? null,
-  }));
+  const sites = catalog.map((opt) => {
+    const meta = resolveSiteMetadata(opt);
+    return {
+      name: opt.name,
+      stationCode: meta.areaCode ?? (meta.siteType === 'plant' ? 'Plant' : opt.stationCode ?? null),
+    };
+  });
 
   const rawJos = joRes.error ? [] : (joRes.data ?? []);
   const jobOrders = p.canVerifyActivity

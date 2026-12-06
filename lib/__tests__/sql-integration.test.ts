@@ -4219,6 +4219,113 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
     // Re-running 052 migration is idempotent
     await db.exec(sql52);
 
+    // 27e. Migration 053: Hierarchy (parent_id), pumphouses, multi-tank children, & parent stock rollup
+    const sql53 = fs.readFileSync(path.join(MIGRATIONS_DIR, '053_site_hierarchy_and_topology_alignment.sql'), 'utf8');
+    await setAuthUid(db, null);
+    await db.exec(sql53);
+
+    const locs53 = await db.query<{
+      id: string;
+      name: string;
+      parent_id: string | null;
+      area_code: string | null;
+      site_type: string;
+      tank_type: string;
+      network_group: string | null;
+      is_active: boolean;
+    }>(
+      `select id, name, parent_id, area_code, site_type, tank_type, network_group, is_active
+       from pm_locations
+       where organization_id = $1`,
+      [orgId],
+    );
+    const byName53 = new Map(locs53.rows.map((r) => [r.name, r]));
+
+    // Treatment plants have area_code = null (never 'PLANT')
+    assert.equal(byName53.get('Pavia Plant')?.area_code, null);
+    assert.equal(byName53.get('Wakeboard Plant')?.area_code, null);
+    // Wakeboard sub-assets are children of Wakeboard Plant
+    const wbPlantId = byName53.get('Wakeboard Plant')?.id;
+    assert.ok(wbPlantId);
+    assert.equal(byName53.get('Wakeboard Well 1')?.parent_id, wbPlantId);
+    assert.equal(byName53.get('Wakeboard Well 2')?.parent_id, wbPlantId);
+    assert.equal(byName53.get('Wakeboard Channel')?.parent_id, wbPlantId);
+
+    // BAR Well 1 has Pumphouse + EWT children
+    const barW1Id = byName53.get('BAR Well 1')?.id;
+    assert.ok(barW1Id);
+    assert.equal(byName53.get('BAR Well 1 Pumphouse')?.parent_id, barW1Id);
+    assert.equal(byName53.get('BAR Well 1 Pumphouse')?.site_type, 'pumphouse');
+    assert.equal(byName53.get('BAR Well 1 EWT')?.parent_id, barW1Id);
+
+    // PRR Well 1 has Pumphouse + Ground Tank + Water Tank; Wells 2-4 + Pumphouse are inactive
+    const prrW1Id = byName53.get('PRR Well 1')?.id;
+    assert.ok(prrW1Id);
+    assert.equal(byName53.get('PRR Well 1 Pumphouse')?.parent_id, prrW1Id);
+    assert.equal(byName53.get('PRR Well 1 Ground Tank')?.parent_id, prrW1Id);
+    assert.equal(byName53.get('PRR Well 1 Ground Tank')?.tank_type, 'ground');
+    assert.equal(byName53.get('PRR Well 1 Water Tank')?.parent_id, prrW1Id);
+    assert.equal(byName53.get('PRR Well 1 Water Tank')?.tank_type, 'water_tank');
+    assert.equal(byName53.get('PRR Well 2')?.is_active, false);
+    assert.equal(byName53.get('PRR Well 3')?.is_active, false);
+    assert.equal(byName53.get('PRR Well 4')?.is_active, false);
+    assert.equal(byName53.get('PRR Wells 2–4 Pumphouse')?.is_active, false);
+    assert.equal(byName53.get('PRR Wells 2–4 Pumphouse')?.site_type, 'pumphouse');
+
+    // PR2 Well 6 has Pumphouse + EWT + Water Tank
+    const pr2W6Id = byName53.get('PR2 Well 6')?.id;
+    assert.ok(pr2W6Id);
+    assert.equal(byName53.get('PR2 Well 6 Pumphouse')?.parent_id, pr2W6Id);
+    assert.equal(byName53.get('PR2 Well 6 EWT')?.parent_id, pr2W6Id);
+    assert.equal(byName53.get('PR2 Well 6 Water Tank')?.parent_id, pr2W6Id);
+
+    // DHP Entrance parents DHP Tank 1; DHP Bulk Meter active; DHP Court Pumphouse inactive
+    const dhpEntId = byName53.get('DHP Entrance')?.id;
+    assert.ok(dhpEntId);
+    assert.equal(byName53.get('DHP Tank 1')?.parent_id, dhpEntId);
+    assert.equal(byName53.get('DHP Bulk Meter')?.is_active, true);
+    assert.equal(byName53.get('DHP Court Ground Tank')?.is_active, true);
+    assert.equal(byName53.get('DHP Court Pumphouse')?.is_active, false);
+    assert.equal(byName53.get('LEG Well 2')?.is_active, false);
+
+    // Hierarchy cycle/self-parent guard + 'PLANT' normalization
+    await assert.rejects(
+      () => db.query(`update pm_locations set parent_id = id where id = $1`, [barW1Id]),
+      /own parent facility/i,
+    );
+    await assert.rejects(
+      () => db.query(`update pm_locations set parent_id = $2 where id = $1`, [barW1Id, byName53.get('BAR Well 1 Pumphouse')!.id]),
+      /Circular site hierarchy/i,
+    );
+
+    // Chlorine refill logged against BAR Well 1 Pumphouse rolls stock up to parent BAR Well 1
+    let phActId = '';
+    await runAs(
+      subUserId,
+      async () => {
+        const res = await db.query<{ id: string }>(
+          `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
+           values ($1, $2, 'chlorine_refill', $3, 'BAR Well 1 Pumphouse', '{"chemicalType":"Calcium Hypochlorite 70%","amountAdded":5,"amountUnit":"kg"}'::jsonb, false)
+           returning id`,
+          [orgId, subUserId, manilaTodaySql],
+        );
+        phActId = res.rows[0].id;
+      },
+      true,
+    );
+    await setAuthUid(db, null);
+    const rolledUpMov = await db.query<{ site_name: string; quantity_delta: string }>(
+      `select site_name, quantity_delta::text from consumable_movements where activity_id = $1`,
+      [phActId],
+    );
+    assert.equal(rolledUpMov.rows[0]?.site_name, 'BAR Well 1');
+    assert.equal(Number(rolledUpMov.rows[0]?.quantity_delta), -5);
+    await db.query(`delete from daily_activities where id = $1`, [phActId]);
+
+    // Re-running 053 migration is idempotent
+    await setAuthUid(db, null);
+    await db.exec(sql53);
+
     // 28. End-state catalog audit: RLS, policies, and SECURITY DEFINER search_path
     const definerFns = await db.query<{ name: string; proconfig: string[] | null }>(
       `select p.proname::text as name, p.proconfig

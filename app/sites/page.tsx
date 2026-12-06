@@ -49,9 +49,19 @@ export default async function SitesPage() {
 
   const pmLocations = locationsRes.error ? [] : (locationsRes.data ?? []);
   const areas = areasRes.error ? [] : (areasRes.data ?? []);
-  const catalog = buildSavedLocationCatalog(pmLocations, areas).map((o) => ({
+  const fullCatalog = buildSavedLocationCatalog(pmLocations, areas);
+  const catalog = fullCatalog.map((o) => ({
+    id: o.id ?? null,
     name: o.name,
-    stationCode: o.stationCode ?? o.area_code ?? null,
+    parent_id: o.parent_id ?? null,
+    stationCode: o.stationCode ?? null,
+    area_code: o.area_code ?? null,
+    site_type: o.site_type ?? null,
+    tank_type: o.tank_type ?? null,
+    network_group: o.network_group ?? null,
+    inventory_site_name: o.inventory_site_name ?? null,
+    is_active: o.is_active,
+    notes: o.notes ?? null,
   }));
 
   const inventoryReady = !isMissingInventoryTableError(itemsRes.error) && !balancesRes.error;

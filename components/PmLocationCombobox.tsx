@@ -450,7 +450,7 @@ export default function PmLocationCombobox({
                       })
                     }
                   >
-                    <option value="">Area: Unassigned</option>
+                    <option value="">Area: None (Plant / General)</option>
                     {SERVICE_AREA_CODE_OPTIONS.map((opt) => (
                       <option key={opt.value} value={opt.value}>
                         {opt.label}

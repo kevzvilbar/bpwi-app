@@ -1,6 +1,6 @@
 # Supabase Migrations (`bpwi-app`)
 
-Migrations in this folder are strictly numbered (`001`–`052`) and verified by `npm test` (`lib/__tests__/migrations.test.ts`), which checks:
+Migrations in this folder are strictly numbered (`001`–`053`) and verified by `npm test` (`lib/__tests__/migrations.test.ts`), which checks:
 - Sequential numbering with no gaps or duplicates.
 - Every newly created table enables Row Level Security (`ENABLE ROW LEVEL SECURITY`).
 
@@ -13,7 +13,7 @@ supabase db push
 ```
 
 ### Option B — Supabase SQL Editor (Manual Fallback)
-Run each file in ascending numeric order (`001_init.sql` → `052_allow_self_verification_undo.sql`). All migrations are written idempotently (`IF NOT EXISTS`, `CREATE OR REPLACE`, `DROP POLICY IF EXISTS`).
+Run each file in ascending numeric order (`001_init.sql` → `053_site_hierarchy_and_topology_alignment.sql`). All migrations are written idempotently (`IF NOT EXISTS`, `CREATE OR REPLACE`, `DROP POLICY IF EXISTS`).
 
 ## Optional Local Seeds
 Org-chart structural templates do not commit employee names in migrations. To assign local directory names outside version control, copy `supabase/seeds/org_chart.example.sql` to `supabase/seeds/org_chart.local.sql` (gitignored) or assign holders in `/org-chart`.
@@ -62,3 +62,4 @@ Org-chart structural templates do not commit employee names in migrations. To as
 - `050`: Service areas & site topology — add `area_code`/`site_type`/`tank_type`/`network_group`/`inventory_site_name`/`is_active` metadata columns on `pm_locations`, seed canonical BPWI plants/wells/tanks/subdivision zones (`BAR`, `PRR`, `PR2`, `DHP`, `LEG`, `Pavia Plant`, `Wakeboard Plant` + `Wakeboard Well 1–2` + `Wakeboard Channel`) via `seed_bpwi_site_topology()`, seed `CHLORINE_REAGENT` (DPD residual reagent + 100-sachet box pack), and route sub-asset chlorine refills to their parent plant inventory (`Wakeboard Plant`).
 - `051`: Server-side activity–site validation & legacy location merge — add `validate_daily_activity_site()` trigger on `daily_activities` rejecting inactive sites and mismatched activity–site pairs (`well_pull_out`, `water_level_monitoring`, `flushing`, `chemical_dosing`, `backwash`, `bag_filter_replacement`, customer metering), plus admin-only `merge_pm_location()` RPC to consolidate duplicate legacy location names across logs, PM tasks, job orders, and inventory movements.
 - `052`: Allow schedulers and department heads (`manager`) to undo their own `daily_activities` verification (`verified` → `submitted`) within a 10-minute window (`old.verified_by = auth.uid()` and clearing `verified_by`/`verified_at`) in `guard_dept_head_real_log_changes()`, preserving all existing role boundaries from `043`.
+- `053`: BPWI site hierarchy (`parent_id`, `notes`, `'pumphouse'` site type, `'water_tank'` tank type), parent-facility stock rollup (`resolve_inventory_site_name()` across chlorine and fuel logs + child re-parenting in `merge_pm_location()`), cycle/self-parent guard normalizing `'PLANT'` to `NULL`, and updated seed alignment (PRR Wells 2–4 & pumphouse inactive, multi-tank children on PRR Well 1 & PR2 Well 6, DHP Entrance -> DHP Tank 1, BAR pumphouses & EWTs, Wakeboard children under Wakeboard Plant).

@@ -47,6 +47,7 @@ export default function PmLocationsManagerModal({
     siteType?: SiteType;
     areaCode?: ServiceAreaCode | '';
     tankType?: TankType;
+    parentId?: string;
   }>({});
   const [edits, setEdits] = useState<Record<string, string>>({});
   const [mergeSourceId, setMergeSourceId] = useState<string | null>(null);
@@ -98,6 +99,7 @@ export default function PmLocationsManagerModal({
       organization_id: orgId,
       name: cleaned,
       sort_order: nextSort,
+      parent_id: newMetaOverride.parentId || null,
       area_code: addAreaCode || null,
       site_type: addSiteType,
       tank_type: addTankType,
@@ -350,12 +352,34 @@ export default function PmLocationsManagerModal({
                   }))
                 }
               >
-                <option value="">Area: Unassigned</option>
+                <option value="">Area: None (Plant / General)</option>
                 {SERVICE_AREA_CODE_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
                     {opt.label}
                   </option>
                 ))}
+              </select>
+              <select
+                aria-label="Parent Facility"
+                className="input"
+                style={{ flex: '1 1 140px', minWidth: 0, fontSize: 12 }}
+                value={newMetaOverride.parentId ?? ''}
+                disabled={busy}
+                onChange={(e) =>
+                  setNewMetaOverride((prev) => ({
+                    ...prev,
+                    parentId: e.target.value || '',
+                  }))
+                }
+              >
+                <option value="">Parent: Top-level facility</option>
+                {pmLocations
+                  .filter((l) => !l.parent_id && l.site_type !== 'zone')
+                  .map((l) => (
+                    <option key={l.id} value={l.id}>
+                      Under {l.name}
+                    </option>
+                  ))}
               </select>
               <select
                 aria-label="Tank Type"
@@ -388,6 +412,9 @@ export default function PmLocationsManagerModal({
               const isDirty = draftName.trim() !== row.name;
               const isInactive = row.is_active === false;
               const isMergingThis = mergeSourceId === row.id;
+              const parentName = row.parent_id
+                ? pmLocations.find((l) => l.id === row.parent_id)?.name ?? null
+                : null;
               return (
                 <div key={row.id} style={{ display: 'grid', gap: 4 }}>
                   <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -409,6 +436,7 @@ export default function PmLocationsManagerModal({
                       }}
                     >
                       {formatSiteTypeBadge(row)}
+                      {parentName ? ` · Under ${parentName}` : ''}
                       {isInactive ? ' · Inactive' : ''}
                     </span>
                     {canEdit && tableReady && isDirty && (

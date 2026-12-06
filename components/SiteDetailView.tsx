@@ -19,8 +19,29 @@ import {
   type StockStatus,
 } from '@/lib/inventory';
 import { buildDailyChlorineUseSeries, buildDailyCountSeries } from '@/lib/sparklines';
-import { extractSitePhotos, siteHref } from '@/lib/site-detail';
+import { extractSitePhotos, matchesSiteName, siteHref } from '@/lib/site-detail';
+import { formatSiteTypeBadge, SERVICE_AREAS, type RealServiceAreaCode } from '@/lib/site-topology';
 import { Badge, EmptyState, PageHeader, SegmentedTabs, Sparkline, type BadgeTone } from '@/components/ui';
+
+export interface SiteChildSummary {
+  name: string;
+  siteType: string;
+  tankType: string;
+  isActive: boolean;
+  notes?: string | null;
+}
+
+export interface SiteDetailMeta {
+  siteType: string;
+  tankType: string;
+  serviceAreaCode: RealServiceAreaCode | null;
+  networkGroup: string | null;
+  isActive: boolean;
+  notes?: string | null;
+  parentSiteName?: string | null;
+  inventoryRollupSiteName?: string | null;
+  childSites?: SiteChildSummary[];
+}
 
 export interface SitePmTask {
   id: string;
@@ -46,6 +67,7 @@ export interface SiteDetailViewProps {
   itemById: Record<string, ConsumableItemRow>;
   movements: ConsumableMovementRow[];
   pmTasks: SitePmTask[];
+  siteMeta?: SiteDetailMeta;
 }
 
 type SiteTab = 'overview' | 'activities' | 'stock' | 'maintenance' | 'photos';
@@ -75,6 +97,7 @@ export default function SiteDetailView({
   itemById,
   movements,
   pmTasks,
+  siteMeta,
 }: SiteDetailViewProps) {
   const router = useRouter();
   const [tab, setTab] = useState<SiteTab>('overview');
@@ -147,6 +170,11 @@ export default function SiteDetailView({
                     style={{ width: 7, height: 7, borderRadius: 999, background: def?.color ?? 'var(--primary)' }}
                   />
                   <strong style={{ fontSize: 13 }}>{def?.label ?? act.activity_type}</strong>
+                  {act.site_or_well && !matchesSiteName(act.site_or_well, siteName) && (
+                    <Link href={siteHref(act.site_or_well)} style={{ textDecoration: 'none' }}>
+                      <Badge size="sm" tone="info">{act.site_or_well}</Badge>
+                    </Link>
+                  )}
                   {area && <Badge size="sm" tone="neutral">{area.code}</Badge>}
                 </div>
                 <div className="row-xs">
@@ -174,11 +202,40 @@ export default function SiteDetailView({
 
   function renderStockBlock() {
     if (stockBalances.length === 0) {
-      return <EmptyState minHeight={110} title="No consumables stock recorded at this site" />;
+      return (
+        <div className="stack-xs">
+          {siteMeta?.inventoryRollupSiteName && (
+            <div className="text-secondary-xs">
+              Consumable stock &amp; chlorine roll up to{' '}
+              <Link
+                href={siteHref(siteMeta.inventoryRollupSiteName)}
+                style={{ color: 'var(--accent)', fontWeight: 600 }}
+              >
+                {siteMeta.inventoryRollupSiteName}
+              </Link>
+              .
+            </div>
+          )}
+          <EmptyState minHeight={110} title="No consumables stock recorded at this site" />
+        </div>
+      );
     }
     return (
-      <div className="scroll-x">
-        <table className="stock-site-table">
+      <div className="stack-xs">
+        {siteMeta?.inventoryRollupSiteName && (
+          <div className="text-secondary-xs">
+            Consumable stock &amp; chlorine roll up to{' '}
+            <Link
+              href={siteHref(siteMeta.inventoryRollupSiteName)}
+              style={{ color: 'var(--accent)', fontWeight: 600 }}
+            >
+              {siteMeta.inventoryRollupSiteName}
+            </Link>
+            .
+          </div>
+        )}
+        <div className="scroll-x">
+          <table className="stock-site-table">
           <thead>
             <tr>
               <th>Consumable</th>
@@ -226,6 +283,7 @@ export default function SiteDetailView({
             })}
           </tbody>
         </table>
+        </div>
       </div>
     );
   }
@@ -296,16 +354,45 @@ export default function SiteDetailView({
     );
   }
 
+  const areaDef = siteMeta?.serviceAreaCode ? SERVICE_AREAS[siteMeta.serviceAreaCode] : null;
+  const childSites = siteMeta?.childSites ?? [];
+
   return (
     <div className="card-pad w-full stack-md" style={{ maxWidth: 1280, margin: '0 auto' }}>
       <PageHeader
         title={siteName}
+        badges={
+          siteMeta ? (
+            <div className="row-xs">
+              <Badge size="sm" tone={siteMeta.siteType === 'plant' ? 'info' : 'neutral'}>
+                {formatSiteTypeBadge({
+                  name: siteName,
+                  area_code: siteMeta.serviceAreaCode,
+                  site_type: siteMeta.siteType,
+                  tank_type: siteMeta.tankType,
+                  is_active: siteMeta.isActive,
+                })}
+              </Badge>
+              {!siteMeta.isActive && <Badge size="sm" tone="neutral">Inactive</Badge>}
+            </div>
+          ) : undefined
+        }
         subtitle={
           <span>
             <Link href="/sites" style={{ color: 'var(--accent)', fontWeight: 600 }}>
               Sites &amp; Wells
-            </Link>{' '}
-            / Unified site activity, consumables stock, maintenance &amp; photo log
+            </Link>
+            {siteMeta?.siteType === 'plant' && ' / Treatment Plants'}
+            {areaDef && ` / ${areaDef.code} · ${areaDef.name}`}
+            {siteMeta?.parentSiteName && (
+              <>
+                {' / '}
+                <Link href={siteHref(siteMeta.parentSiteName)} style={{ color: 'var(--accent)', fontWeight: 600 }}>
+                  {siteMeta.parentSiteName}
+                </Link>
+              </>
+            )}
+            {siteMeta?.notes ? ` — ${siteMeta.notes}` : ' / Unified site activity, consumables stock, maintenance & photo log'}
           </span>
         }
         actions={
@@ -380,6 +467,36 @@ export default function SiteDetailView({
 
       {tab === 'overview' && (
         <div className="site-hub-grid">
+          {childSites.length > 0 && (
+            <section className="card card-pad stack-sm" style={{ gridColumn: '1 / -1' }}>
+              <div className="row-between">
+                <strong style={{ fontSize: 14.5 }}>Attached Assets ({childSites.length})</strong>
+                <span className="text-secondary-xs">Pumphouses, tanks &amp; child units roll stock up to this facility</span>
+              </div>
+              <div className="site-child-chips">
+                {childSites.map((ch) => (
+                  <Link
+                    key={ch.name}
+                    href={siteHref(ch.name)}
+                    className={`site-child-pill is-link${!ch.isActive ? ' is-inactive' : ''}`}
+                    title={ch.notes ?? ch.name}
+                  >
+                    <span style={{ fontWeight: 700 }}>{ch.name}</span>
+                    <span className="text-secondary-xs">
+                      {formatSiteTypeBadge({
+                        name: ch.name,
+                        site_type: ch.siteType,
+                        tank_type: ch.tankType,
+                        is_active: ch.isActive,
+                      })}
+                      {!ch.isActive ? ' · Inactive' : ''}
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            </section>
+          )}
+
           <section className="card card-pad stack-sm">
             <div className="row-between">
               <strong style={{ fontSize: 14.5 }}>Recent Activity</strong>

@@ -142,6 +142,20 @@ describe('BPWI service areas & site topology helpers', () => {
     assert.equal(formatSiteTypeBadge(SAMPLE_CATALOG[8]), 'Village');
     assert.equal(formatSiteTypeBadge(SAMPLE_CATALOG[13]), 'EWT Tank');
     assert.equal(formatSiteTypeBadge(SAMPLE_CATALOG[14]), 'Site');
+    assert.equal(formatSiteTypeBadge({ name: 'BAR Well 1 Pumphouse', site_type: 'pumphouse' }), 'Pumphouse');
+    assert.equal(formatSiteTypeBadge({ name: 'PRR Well 1 Water Tank', site_type: 'tank', tank_type: 'water_tank' }), 'Water Tank');
+  });
+
+  it('normalizes legacy PLANT area_code to null and marks inactive PRR/DHP/LEG sites by default', () => {
+    const plantMeta = resolveSiteMetadata({ name: 'Pavia Plant', area_code: 'PLANT', site_type: 'plant' });
+    assert.equal(plantMeta.areaCode, null);
+    assert.equal(plantMeta.networkGroup, 'bar_pr2_prr_dhp');
+    assert.equal(plantMeta.siteType, 'plant');
+
+    const prrInactive = resolveSiteMetadata({ name: 'PRR Wells 2–4 Pumphouse' });
+    assert.equal(prrInactive.areaCode, 'PRR');
+    assert.equal(prrInactive.siteType, 'pumphouse');
+    assert.equal(prrInactive.isActive, false);
   });
 
   it('infers metadata cleanly on legacy well names and computes quick sub-units per service area', () => {

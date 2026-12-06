@@ -151,4 +151,39 @@ describe('SiteDetailView', () => {
     await user.click(screen.getByRole('tab', { name: /Stock \(1\)/i }));
     expect(screen.getByText('Recent Stock Movements')).toBeInTheDocument();
   });
+
+  it('displays Attached Assets on parent facilities and stock rollup notice on child facilities', () => {
+    render(
+      <SiteDetailView
+        siteName="PRR Well 1"
+        today="2026-12-06"
+        allSites={['PRR Well 1', 'PRR Well 1 Pumphouse', 'PRR Well 1 Ground Tank', 'PRR Well 1 Water Tank']}
+        activities={[]}
+        operators={[]}
+        areas={[]}
+        siteInventory={null}
+        itemById={{}}
+        movements={[]}
+        pmTasks={[]}
+        siteMeta={{
+          siteType: 'well',
+          tankType: 'ground',
+          serviceAreaCode: 'PRR',
+          networkGroup: 'bar_pr2_prr_dhp',
+          isActive: true,
+          notes: 'Well + pumphouse + ground tank + water tank',
+          childSites: [
+            { name: 'PRR Well 1 Pumphouse', siteType: 'pumphouse', tankType: 'none', isActive: true },
+            { name: 'PRR Well 1 Ground Tank', siteType: 'tank', tankType: 'ground', isActive: true },
+            { name: 'PRR Well 1 Water Tank', siteType: 'tank', tankType: 'water_tank', isActive: true },
+          ],
+        }}
+      />,
+    );
+
+    expect(screen.getByText('Attached Assets (3)')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /PRR Well 1 Pumphouse/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /PRR Well 1 Ground Tank/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /PRR Well 1 Water Tank/i })).toBeInTheDocument();
+  });
 });

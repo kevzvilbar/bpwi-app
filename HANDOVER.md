@@ -9,14 +9,14 @@ This document is the day-one operational handover for incoming maintainers. It c
 - **Setup, env vars & local bootstrap:** [`README.md`](README.md)
 - **Security model, RLS, triggers & RBAC matrix:** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 - **Photo retention & telemetry PII scrub policy:** [`docs/PRIVACY_AND_RETENTION.md`](docs/PRIVACY_AND_RETENTION.md)
-- **Full SQL migration index (`001`–`052`):** [`supabase/migrations/README.md`](supabase/migrations/README.md)
+- **Full SQL migration index (`001`–`053`):** [`supabase/migrations/README.md`](supabase/migrations/README.md)
 
 ---
 
 ## 1. Current Release State & Deployment Action Items
 
-- **Latest database migration:** [`supabase/migrations/052_allow_self_verification_undo.sql`](supabase/migrations/052_allow_self_verification_undo.sql)
-  - **Action required before deploying frontend:** Apply migrations up to `052` via `supabase db push` (or in the Supabase SQL Editor). Without `052`, clicking **Undo** after verifying an activity log as a `scheduler` or `manager` (department head) is rejected by `guard_dept_head_real_log_changes()`.
+- **Latest database migration:** [`supabase/migrations/053_site_hierarchy_and_topology_alignment.sql`](supabase/migrations/053_site_hierarchy_and_topology_alignment.sql)
+  - **Action required before deploying frontend:** Apply migrations through `053` (`052` enables 10-minute self-undo for `scheduler`/`manager` verification; `053` adds `pm_locations.parent_id`, `'pumphouse'`, `'water_tank'`, parent-facility inventory rollup, and the grouped site hierarchy seed) via `supabase db push` or the Supabase SQL Editor.
 - **Environment variables (Vercel / `.env.local`):** See [`.env.example`](.env.example) and [`README.md`](README.md) for the full table. In production, verify:
   - `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
   - `SUPABASE_SECRET_KEY` (required for `/api/routes/compute` shared cache/rate-limit RPCs and `/api/activities/purge-photos`)
@@ -34,7 +34,7 @@ This document is the day-one operational handover for incoming maintainers. It c
 | --- | --- | --- |
 | `/` | [`Roster.tsx`](components/Roster.tsx), [`useRosterActions.ts`](components/useRosterActions.ts), [`RosterToolbar.tsx`](components/RosterToolbar.tsx), [`RosterGrid.tsx`](components/RosterGrid.tsx) | Monthly shift schedule. **Opens in read-only View Mode by default**; authorized editors click **Edit** / **Propose Changes** to reveal the paint palette (`FD` default station, contrast-checked shift accents). |
 | `/activities` | [`ActivitiesMonitor.tsx`](components/ActivitiesMonitor.tsx), [`ActivityDetailPanel.tsx`](components/activities/ActivityDetailPanel.tsx), [`DutyMatrixSection.tsx`](components/activities/DutyMatrixSection.tsx) | Daily Operations Monitor: Today summary strip with real-history SVG [`Sparkline`](components/ui/Sparkline.tsx) trends, 1-line expandable crew strip, compact status/select filter chips, custom [`DatePickerButton`](components/ui/DatePickerButton.tsx), bulk verification + 7s Undo toast (`<= 10m` self-undo in Postgres `052`), keyboard shortcuts (`J`/`K`, `Enter`, `V`, `X`, `Esc`), and SlideOver record drawer with MapLibre [`MiniLocationMap`](components/MiniLocationMap.tsx). Also hosts Routes, Job Orders, Handovers, Pavia Plant, KPIs & Fuel, and Water Loss tabs. |
-| `/sites`, `/sites/[site]` | [`SiteDirectoryView.tsx`](components/SiteDirectoryView.tsx), [`SiteDetailView.tsx`](components/SiteDetailView.tsx), [`lib/site-detail.ts`](lib/site-detail.ts) | Per-well / plant directory and unified hub combining 90d activity logs, sparklines, consumables stock-vs-minimum table, PM tasks, evidence photos, and MapLibre `MiniLocationMap`. |
+| `/sites`, `/sites/[site]` | [`SiteDirectoryView.tsx`](components/SiteDirectoryView.tsx), [`SiteDetailView.tsx`](components/SiteDetailView.tsx), [`lib/site-detail.ts`](lib/site-detail.ts) | Grouped site directory (**Treatment Plants** at top, **Network A `BAR·PRR·PR2·DHP`** & **Network B `LEG`** split into Facilities vs. Zones, `parent_id` attached assets) and per-site detail hubs combining 90d logs, sparklines, parent-rolled-up consumables stock, PM tasks, photos, and MapLibre `MiniLocationMap`. |
 | Global Search (`Ctrl+K`) | [`Nav.tsx`](components/Nav.tsx), [`CommandPalette.tsx`](components/CommandPalette.tsx), [`app/api/search/route.ts`](app/api/search/route.ts) | Quick navigation & search across operators, canonical sites, activities, job orders, and actions; desktop header houses an account menu (`User Menu`) with role pill, dark mode, high-contrast toggle, and sign out. |
 | `/field` | [`FieldOfflineShell.tsx`](components/FieldOfflineShell.tsx), [`MobileView.tsx`](components/MobileView.tsx) | Offline-first operator workspace backed by IndexedDB (`lib/offline-queue.ts`). Single Next-Task highlight without repetition, folded top-bar sync status, and field activity logging. |
 | `/pm` | [`PmPlanner.tsx`](components/PmPlanner.tsx), [`PmDayInspector.tsx`](components/PmDayInspector.tsx) | Monthly/weekly PM calendar with holiday shading, recurrence builder (`lib/pm-recurrence.ts`), high-contrast out-of-month dates, and day inspector. |

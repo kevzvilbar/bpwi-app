@@ -4,6 +4,7 @@ import { addIsoDays, manilaToday } from '@/lib/date';
 import { buildOwnActivityOrFilter, DAILY_ACTIVITY_LIST_COLUMNS, PM_TASK_COLUMNS, PM_TASK_COLUMNS_LEGACY } from '@/lib/query-columns';
 import { buildSavedLocationCatalog, fetchPmLocations } from '@/lib/pm-locations';
 import { isMissingCompletedByColumnError } from '@/lib/pm-credit';
+import { resolveSiteMetadata } from '@/lib/site-topology';
 import {
   computeInventorySummariesFromBalances,
   isMissingInventoryTableError,
@@ -98,6 +99,32 @@ export default async function SiteDetailPage({
 
   const areas = areasRes.error ? [] : (areasRes.data ?? []);
   const pmLocations = locationsRes.error ? [] : (locationsRes.data ?? []);
+  const locById = new Map(pmLocations.map((l) => [l.id, l]));
+  const currentLoc = pmLocations.find((l) => matchesSiteName(l.name, siteName)) ?? null;
+  const parentLoc = currentLoc?.parent_id ? locById.get(currentLoc.parent_id) ?? null : null;
+  const childLocs = currentLoc
+    ? pmLocations.filter((l) => l.parent_id === currentLoc.id)
+    : [];
+  const childNames = new Set(childLocs.map((c) => c.name));
+
+  // Walk parent chain to find canonical inventory rollup site (e.g., BAR Well 1 Pumphouse -> BAR Well 1)
+  let rootLoc = currentLoc;
+  let hops = 0;
+  while (rootLoc?.parent_id && hops < 10) {
+    const up = locById.get(rootLoc.parent_id);
+    if (!up) break;
+    rootLoc = up;
+    hops += 1;
+  }
+  const currentMeta = resolveSiteMetadata(currentLoc ?? { name: siteName });
+  const inventorySiteTarget =
+    rootLoc && currentLoc && rootLoc.id !== currentLoc.id
+      ? rootLoc.name
+      : currentMeta.inventorySiteName || siteName;
+  const inventoryRollupSiteName = !matchesSiteName(inventorySiteTarget, siteName)
+    ? inventorySiteTarget
+    : null;
+
   const catalogNames = buildSavedLocationCatalog(pmLocations, areas).map((c) => c.name);
   const allSites = catalogNames.some((n) => matchesSiteName(n, siteName))
     ? catalogNames
@@ -105,8 +132,12 @@ export default async function SiteDetailPage({
 
   const allActivities = (actsRes.error ? [] : (actsRes.data ?? [])) as unknown as DailyActivityRow[];
   const areaById = new Map(areas.map((a) => [a.id, a]));
+  const matchesSiteOrChild = (candidate: string | null | undefined) =>
+    matchesSiteName(candidate, siteName) ||
+    Array.from(childNames).some((cn) => matchesSiteName(candidate, cn));
+
   const siteActivities = allActivities.filter((a) => {
-    if (matchesSiteName(a.site_or_well, siteName)) return true;
+    if (matchesSiteOrChild(a.site_or_well)) return true;
     const area = a.area_code_id ? areaById.get(a.area_code_id) : undefined;
     return area ? matchesSiteName(area.name, siteName) || matchesSiteName(area.code, siteName) : false;
   });
@@ -122,13 +153,13 @@ export default async function SiteDetailPage({
           items,
           balances: balancesRes.data as DbSiteBalanceRow[],
           savedSiteNames: allSites,
-        }).sites.find((s) => matchesSiteName(s.siteName, siteName)) ?? null
+        }).sites.find((s) => matchesSiteName(s.siteName, inventorySiteTarget)) ?? null
       : null;
 
   const allMovements = (movRes.error ? [] : (movRes.data ?? [])) as ConsumableMovementRow[];
-  const siteMovements = allMovements.filter((m) => matchesSiteName(m.site_name, siteName));
+  const siteMovements = allMovements.filter((m) => matchesSiteName(m.site_name, inventorySiteTarget));
 
-  const sitePmTasks = pmRows.filter((t) => (t.locations ?? []).some((loc) => matchesSiteName(loc, siteName)));
+  const sitePmTasks = pmRows.filter((t) => (t.locations ?? []).some((loc) => matchesSiteOrChild(loc)));
 
   return (
     <SiteDetailView
@@ -142,6 +173,26 @@ export default async function SiteDetailPage({
       itemById={itemById}
       movements={siteMovements}
       pmTasks={sitePmTasks}
+      siteMeta={{
+        siteType: currentMeta.siteType,
+        tankType: currentMeta.tankType,
+        serviceAreaCode: currentMeta.areaCode,
+        networkGroup: currentMeta.networkGroup,
+        isActive: currentMeta.isActive,
+        notes: currentMeta.notes,
+        parentSiteName: parentLoc?.name ?? null,
+        inventoryRollupSiteName,
+        childSites: childLocs.map((c) => {
+          const cm = resolveSiteMetadata(c);
+          return {
+            name: c.name,
+            siteType: cm.siteType,
+            tankType: cm.tankType,
+            isActive: cm.isActive,
+            notes: cm.notes,
+          };
+        }),
+      }}
     />
   );
 }

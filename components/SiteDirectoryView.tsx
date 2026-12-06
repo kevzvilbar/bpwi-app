@@ -3,7 +3,12 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { formatShortDayDate } from '@/lib/date';
-import { siteHref, type SiteDirectoryEntry } from '@/lib/site-detail';
+import {
+  groupSiteDirectory,
+  siteHref,
+  type SiteDirectoryEntry,
+} from '@/lib/site-detail';
+import { formatSiteTypeBadge } from '@/lib/site-topology';
 import { Badge, EmptyState, PageHeader, SegmentedTabs, Toolbar } from '@/components/ui';
 
 export interface SiteDirectoryViewProps {
@@ -11,36 +16,131 @@ export interface SiteDirectoryViewProps {
   today: string;
 }
 
-type SiteFilterMode = 'all' | 'alerts' | 'pm';
+type SiteFilterMode = 'all' | 'facilities' | 'zones' | 'alerts' | 'pm';
+
+function compactChildChipLabel(child: SiteDirectoryEntry, parentName: string): string {
+  const escaped = parentName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const stripped = child.siteName.replace(new RegExp(`^${escaped}\\s*[-–]?\\s*`, 'i'), '').trim();
+  return stripped || child.siteName;
+}
+
+function hasAlertOnEntry(e: SiteDirectoryEntry): boolean {
+  return e.lowStockCount + e.outStockCount + e.discrepancyCount > 0;
+}
+
+function matchesSearchEntry(e: SiteDirectoryEntry, q: string): boolean {
+  if (e.siteName.toLowerCase().includes(q)) return true;
+  if ((e.serviceAreaCode ?? '').toLowerCase().includes(q)) return true;
+  if ((e.notes ?? '').toLowerCase().includes(q)) return true;
+  return (e.children ?? []).some(
+    (c) => c.siteName.toLowerCase().includes(q) || (c.notes ?? '').toLowerCase().includes(q),
+  );
+}
+
+function SiteFacilityCard({ entry }: { entry: SiteDirectoryEntry }) {
+  const typeBadge = formatSiteTypeBadge({
+    name: entry.siteName,
+    area_code: entry.serviceAreaCode,
+    site_type: entry.siteType,
+    tank_type: entry.tankType,
+    is_active: entry.isActive,
+    stationCode: entry.stationCode ?? undefined,
+  });
+
+  return (
+    <Link
+      href={siteHref(entry.siteName)}
+      className={`card site-card${!entry.isActive ? ' is-inactive' : ''}`}
+    >
+      <div className="row-between-wrap" style={{ gap: 6 }}>
+        <strong style={{ fontSize: 14.5, color: 'var(--text)' }}>{entry.siteName}</strong>
+        <div className="row-xs" style={{ gap: 4 }}>
+          {!entry.isActive && <Badge size="sm" tone="neutral">Inactive</Badge>}
+          <Badge size="sm" tone={entry.siteType === 'plant' ? 'info' : 'neutral'}>{typeBadge}</Badge>
+          {entry.serviceAreaCode && <Badge size="sm" tone="neutral">{entry.serviceAreaCode}</Badge>}
+        </div>
+      </div>
+
+      {entry.notes && (
+        <div className="text-secondary-xs" style={{ lineHeight: 1.35 }}>
+          {entry.notes}
+        </div>
+      )}
+
+      {entry.children && entry.children.length > 0 && (
+        <div className="site-child-chips" aria-label={`Assets under ${entry.siteName}`}>
+          {entry.children.map((ch) => (
+            <span
+              key={ch.siteKey}
+              className={`site-child-pill${!ch.isActive ? ' is-inactive' : ''}`}
+              title={`${ch.siteName}${!ch.isActive ? ' (Inactive)' : ''}`}
+            >
+              {compactChildChipLabel(ch, entry.siteName)}
+              {!ch.isActive ? ' · inactive' : ''}
+            </span>
+          ))}
+        </div>
+      )}
+
+      <div className="row-wrap" style={{ gap: 6 }}>
+        {entry.discrepancyCount > 0 && (
+          <Badge size="sm" tone="danger">{entry.discrepancyCount} discrepancy</Badge>
+        )}
+        {entry.outStockCount > 0 && <Badge size="sm" tone="danger">{entry.outStockCount} out</Badge>}
+        {entry.lowStockCount > 0 && <Badge size="sm" tone="warn">{entry.lowStockCount} low stock</Badge>}
+        {entry.overduePmCount > 0 && (
+          <Badge size="sm" tone="danger">{entry.overduePmCount} PM overdue</Badge>
+        )}
+        {entry.openPmCount > 0 && entry.overduePmCount === 0 && (
+          <Badge size="sm" tone="info">{entry.openPmCount} PM open</Badge>
+        )}
+      </div>
+
+      <div className="row-between text-secondary-xs tabular-nums" style={{ marginTop: 'auto', paddingTop: 4 }}>
+        <span>
+          {entry.activityCount} log{entry.activityCount === 1 ? '' : 's'} · {entry.stockCount} stock
+          {entry.photoCount > 0 ? ` · ${entry.photoCount} photo${entry.photoCount === 1 ? '' : 's'}` : ''}
+        </span>
+        <span>{entry.lastActivityDate ? formatShortDayDate(entry.lastActivityDate) : 'No recent logs'}</span>
+      </div>
+    </Link>
+  );
+}
 
 export default function SiteDirectoryView({ entries, today }: SiteDirectoryViewProps) {
   const [search, setSearch] = useState('');
   const [filterMode, setFilterMode] = useState<SiteFilterMode>('all');
+  const [showInactive, setShowInactive] = useState(true);
+
+  const inactiveCount = useMemo(
+    () => entries.filter((e) => !e.isActive).length,
+    [entries],
+  );
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return entries.filter((e) => {
-      if (filterMode === 'alerts' && e.lowStockCount + e.outStockCount + e.discrepancyCount === 0) {
-        return false;
-      }
-      if (filterMode === 'pm' && e.openPmCount === 0) {
-        return false;
-      }
-      if (q && !e.siteName.toLowerCase().includes(q) && !(e.stationCode ?? '').toLowerCase().includes(q)) {
-        return false;
-      }
+      if (!showInactive && !e.isActive) return false;
+      if (filterMode === 'facilities' && e.siteType === 'zone') return false;
+      if (filterMode === 'zones' && e.siteType !== 'zone') return false;
+      if (filterMode === 'alerts' && !hasAlertOnEntry(e)) return false;
+      if (filterMode === 'pm' && e.openPmCount === 0) return false;
+      if (q && !matchesSearchEntry(e, q)) return false;
       return true;
     });
-  }, [entries, search, filterMode]);
+  }, [entries, search, filterMode, showInactive]);
 
-  const alertSites = entries.filter((e) => e.lowStockCount + e.outStockCount + e.discrepancyCount > 0).length;
+  const grouped = useMemo(() => groupSiteDirectory(filtered), [filtered]);
+  const facilitiesCount = entries.filter((e) => e.siteType !== 'zone').length;
+  const zonesCount = entries.filter((e) => e.siteType === 'zone').length;
+  const alertSites = entries.filter(hasAlertOnEntry).length;
   const openPmSites = entries.filter((e) => e.openPmCount > 0).length;
 
   return (
     <div className="card-pad w-full stack-md" style={{ maxWidth: 1280, margin: '0 auto' }}>
       <PageHeader
         title="Sites &amp; Wells Directory"
-        subtitle={`Unified view of activity logs, chemical stock, PM maintenance & photos (${formatShortDayDate(today)})`}
+        subtitle={`Treatment plants, interconnected & standalone networks, facilities & zones (${formatShortDayDate(today)})`}
         actions={
           <Link href="/activities" className="btn btn-sm">
             Operations Monitor
@@ -55,16 +155,28 @@ export default function SiteDirectoryView({ entries, today }: SiteDirectoryViewP
           value={filterMode}
           onChange={setFilterMode}
           items={[
-            { id: 'all', label: `All Sites (${entries.length})` },
+            { id: 'all', label: `All (${entries.length})` },
+            { id: 'facilities', label: `Facilities (${facilitiesCount})` },
+            { id: 'zones', label: `Zones (${zonesCount})` },
             { id: 'alerts', label: `Stock Alerts (${alertSites})` },
             { id: 'pm', label: `Open PMs (${openPmSites})` },
           ]}
         />
+        {inactiveCount > 0 && (
+          <button
+            type="button"
+            className={`filter-chip${showInactive ? ' is-active' : ''}`}
+            aria-pressed={showInactive}
+            onClick={() => setShowInactive((v) => !v)}
+          >
+            {showInactive ? `Showing Inactive (${inactiveCount})` : `Show Inactive (${inactiveCount})`}
+          </button>
+        )}
         <input
           type="search"
           className="input"
           aria-label="Search site or well"
-          placeholder="Search well, tank, or pump site…"
+          placeholder="Search plant, well, pumphouse, zone…"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           style={{ flex: '1 1 200px', maxWidth: 320, minWidth: 0, marginLeft: 'auto' }}
@@ -74,15 +186,16 @@ export default function SiteDirectoryView({ entries, today }: SiteDirectoryViewP
       {filtered.length === 0 ? (
         <EmptyState
           title="No matching wells or sites"
-          description="Try clearing the search query or switching back to All Sites."
+          description="Try clearing the search query or switching back to All."
           action={
-            search || filterMode !== 'all' ? (
+            search || filterMode !== 'all' || !showInactive ? (
               <button
                 type="button"
                 className="btn btn-sm"
                 onClick={() => {
                   setSearch('');
                   setFilterMode('all');
+                  setShowInactive(true);
                 }}
               >
                 Reset Filters
@@ -91,33 +204,88 @@ export default function SiteDirectoryView({ entries, today }: SiteDirectoryViewP
           }
         />
       ) : (
-        <div className="site-grid">
-          {filtered.map((s) => (
-            <Link key={s.siteKey} href={siteHref(s.siteName)} className="card site-card">
-              <div className="row-between-wrap" style={{ gap: 6 }}>
-                <strong style={{ fontSize: 14.5, color: 'var(--text)' }}>{s.siteName}</strong>
-                {s.stationCode && <Badge size="sm" tone="neutral">{s.stationCode}</Badge>}
+        <div className="stack-md">
+          {grouped.plants.length > 0 && (
+            <section className="site-dir-section" aria-label="Treatment Plants">
+              <div className="site-dir-head">
+                <strong style={{ fontSize: 15 }}>Treatment Plants</strong>
+                <span className="text-secondary-xs">Independent plant facilities (not a subdivision service area)</span>
+              </div>
+              <div className="site-grid">
+                {grouped.plants.map((plant) => (
+                  <SiteFacilityCard key={plant.siteKey} entry={plant} />
+                ))}
+              </div>
+            </section>
+          )}
+
+          {grouped.networks.map((net) => (
+            <section key={net.id} className="site-dir-section" aria-label={net.label}>
+              <div className="site-dir-head">
+                <strong style={{ fontSize: 15 }}>{net.label}</strong>
+                <span className="text-secondary-xs">{net.subtitle}</span>
               </div>
 
-              <div className="row-wrap" style={{ gap: 6 }}>
-                {s.discrepancyCount > 0 && <Badge size="sm" tone="danger">{s.discrepancyCount} discrepancy</Badge>}
-                {s.outStockCount > 0 && <Badge size="sm" tone="danger">{s.outStockCount} out</Badge>}
-                {s.lowStockCount > 0 && <Badge size="sm" tone="warn">{s.lowStockCount} low stock</Badge>}
-                {s.overduePmCount > 0 && <Badge size="sm" tone="danger">{s.overduePmCount} PM overdue</Badge>}
-                {s.openPmCount > 0 && s.overduePmCount === 0 && (
-                  <Badge size="sm" tone="info">{s.openPmCount} PM open</Badge>
-                )}
-              </div>
+              <div className="stack-md">
+                {net.areas.map((area) => (
+                  <div key={area.code} className="card card-pad site-area-card stack-sm">
+                    <div className="row-between-wrap" style={{ gap: 8 }}>
+                      <div className="row-xs" style={{ gap: 8 }}>
+                        <Badge size="sm" tone="info">{area.code}</Badge>
+                        <strong style={{ fontSize: 14.5 }}>{area.name}</strong>
+                      </div>
+                      <span className="text-secondary-xs tabular-nums">
+                        {area.facilities.length} facilit{area.facilities.length === 1 ? 'y' : 'ies'}
+                        {area.zones.length > 0 ? ` · ${area.zones.length} ${area.subUnitLabel.toLowerCase()}s` : ''}
+                      </span>
+                    </div>
 
-              <div className="row-between text-secondary-xs tabular-nums" style={{ marginTop: 'auto', paddingTop: 4 }}>
-                <span>
-                  {s.activityCount} log{s.activityCount === 1 ? '' : 's'} · {s.stockCount} stock
-                  {s.photoCount > 0 ? ` · ${s.photoCount} photo${s.photoCount === 1 ? '' : 's'}` : ''}
-                </span>
-                <span>{s.lastActivityDate ? formatShortDayDate(s.lastActivityDate) : 'No recent logs'}</span>
+                    {area.facilities.length > 0 && (
+                      <div className="stack-xs">
+                        <span className="site-subhead">Supply Facilities (Wells · Pumphouses · Tanks)</span>
+                        <div className="site-grid">
+                          {area.facilities.map((fac) => (
+                            <SiteFacilityCard key={fac.siteKey} entry={fac} />
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {area.zones.length > 0 && (
+                      <div className="stack-xs">
+                        <span className="site-subhead">Distribution Zones ({area.subUnitLabel}s)</span>
+                        <div className="site-zone-strip">
+                          {area.zones.map((z) => (
+                            <Link key={z.siteKey} href={siteHref(z.siteName)} className="site-zone-pill">
+                              <span style={{ fontWeight: 700 }}>{z.siteName}</span>
+                              <span className="text-secondary-xs tabular-nums">
+                                {z.activityCount} log{z.activityCount === 1 ? '' : 's'}
+                                {z.openPmCount > 0 ? ` · ${z.openPmCount} PM` : ''}
+                              </span>
+                            </Link>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ))}
               </div>
-            </Link>
+            </section>
           ))}
+
+          {grouped.unassigned.length > 0 && (
+            <section className="site-dir-section" aria-label="Other Saved Sites">
+              <div className="site-dir-head">
+                <strong style={{ fontSize: 15 }}>Other / Custom Locations</strong>
+                <span className="text-secondary-xs">Saved or historical locations not assigned to a service area</span>
+              </div>
+              <div className="site-grid">
+                {grouped.unassigned.map((u) => (
+                  <SiteFacilityCard key={u.siteKey} entry={u} />
+                ))}
+              </div>
+            </section>
+          )}
         </div>
       )}
     </div>

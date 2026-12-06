@@ -6,56 +6,93 @@
  * Intentionally uses zero `@/` imports so Node's native test runner executes it directly.
  */
 
-export type ServiceAreaCode = 'PLANT' | 'BAR' | 'PRR' | 'PR2' | 'DHP' | 'LEG';
+export type RealServiceAreaCode = 'BAR' | 'PRR' | 'PR2' | 'DHP' | 'LEG';
+export type ServiceAreaCode = RealServiceAreaCode;
 export type NetworkGroup = 'bar_pr2_prr_dhp' | 'leganes';
-export type SiteType = 'plant' | 'well' | 'tank' | 'sedimentation' | 'bulk_meter' | 'zone' | 'yard' | 'other';
-export type TankType = 'ewt' | 'ground' | 'sedimentation' | 'none';
+export type SiteType =
+  | 'plant'
+  | 'well'
+  | 'pumphouse'
+  | 'tank'
+  | 'sedimentation'
+  | 'bulk_meter'
+  | 'zone'
+  | 'yard'
+  | 'other';
+export type TankType = 'ewt' | 'ground' | 'water_tank' | 'sedimentation' | 'none';
 
 export interface SiteMetadata {
-  areaCode: ServiceAreaCode | null;
+  areaCode: RealServiceAreaCode | null;
   siteType: SiteType;
   tankType: TankType;
   networkGroup: NetworkGroup | null;
   inventorySiteName: string | null;
   isActive: boolean;
+  parentId: string | null;
+  notes: string | null;
 }
 
 export interface SiteCatalogEntry {
+  id?: string | null;
   name: string;
+  parent_id?: string | null;
   area_code?: string | null;
   site_type?: string | null;
   tank_type?: string | null;
   network_group?: string | null;
   inventory_site_name?: string | null;
   is_active?: boolean | null;
+  notes?: string | null;
 }
 
+export interface NetworkGroupDef {
+  id: NetworkGroup;
+  label: string;
+  subtitle: string;
+  areaCodes: readonly RealServiceAreaCode[];
+}
+
+export const NETWORK_GROUPS: Record<NetworkGroup, NetworkGroupDef> = {
+  bar_pr2_prr_dhp: {
+    id: 'bar_pr2_prr_dhp',
+    label: 'Network A — Interconnected',
+    subtitle: 'BAR · PRR · PR2 · DHP',
+    areaCodes: ['BAR', 'PRR', 'PR2', 'DHP'],
+  },
+  leganes: {
+    id: 'leganes',
+    label: 'Network B — Standalone',
+    subtitle: 'LEG · Bulk-water supplied',
+    areaCodes: ['LEG'],
+  },
+};
+
 export interface ServiceAreaDef {
-  code: Exclude<ServiceAreaCode, 'PLANT'>;
+  code: RealServiceAreaCode;
   name: string;
   subUnitLabel: 'Phase' | 'Village' | 'Site';
   subUnits: readonly string[];
   networkGroup: NetworkGroup;
 }
 
-export const SERVICE_AREAS: Record<Exclude<ServiceAreaCode, 'PLANT'>, ServiceAreaDef> = {
+export const SERVICE_AREAS: Record<RealServiceAreaCode, ServiceAreaDef> = {
   BAR: {
     code: 'BAR',
-    name: 'Deca Homes Sta. Barbara Resort and Residences',
+    name: 'Sta. Barbara Resort and Residences',
     subUnitLabel: 'Phase',
     subUnits: ['BAR Phase 1', 'BAR Phase 2', 'BAR Phase 3', 'BAR Phase 4'],
     networkGroup: 'bar_pr2_prr_dhp',
   },
   PRR: {
     code: 'PRR',
-    name: 'Deca Homes Pavia Resort and Residences',
+    name: 'Pavia Resort and Residences',
     subUnitLabel: 'Village',
     subUnits: ['PRR Village 1', 'PRR Village 2', 'PRR Village 3', 'PRR Village 4'],
     networkGroup: 'bar_pr2_prr_dhp',
   },
   PR2: {
     code: 'PR2',
-    name: 'Deca Homes Pavia Resort and Residences 2',
+    name: 'Pavia Resort and Residences 2',
     subUnitLabel: 'Phase',
     subUnits: ['PR2 Phase 1', 'PR2 Phase 2', 'PR2 Phase 3'],
     networkGroup: 'bar_pr2_prr_dhp',
@@ -83,9 +120,29 @@ export const WAKEBOARD_FILTER_UNITS = [
   'Zeomedia Filter 4',
 ] as const;
 
-const VALID_AREA_CODES = new Set<string>(['PLANT', 'BAR', 'PRR', 'PR2', 'DHP', 'LEG']);
-const VALID_SITE_TYPES = new Set<string>(['plant', 'well', 'tank', 'sedimentation', 'bulk_meter', 'zone', 'yard', 'other']);
-const VALID_TANK_TYPES = new Set<string>(['ewt', 'ground', 'sedimentation', 'none']);
+const VALID_AREA_CODES = new Set<string>(['BAR', 'PRR', 'PR2', 'DHP', 'LEG']);
+const VALID_SITE_TYPES = new Set<string>([
+  'plant',
+  'well',
+  'pumphouse',
+  'tank',
+  'sedimentation',
+  'bulk_meter',
+  'zone',
+  'yard',
+  'other',
+]);
+const VALID_TANK_TYPES = new Set<string>(['ewt', 'ground', 'water_tank', 'sedimentation', 'none']);
+
+const DEFAULT_INACTIVE_NAMES = new Set<string>([
+  'leg well 2',
+  'prr well 2',
+  'prr well 3',
+  'prr well 4',
+  'prr wells 2-4 pumphouse',
+  'prr wells 2–4 pumphouse',
+  'dhp court pumphouse',
+]);
 
 function norm(raw: string | null | undefined): string {
   return (raw ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
@@ -100,10 +157,13 @@ export function isWakeboardSubAsset(siteOrWell: string | null | undefined): bool
   return n === 'wakeboard well 1' || n === 'wakeboard well 2' || n === 'wakeboard channel';
 }
 
-function inferAreaCode(name: string): ServiceAreaCode | null {
+function isPlantName(n: string): boolean {
+  return n.includes('pavia plant') || n.startsWith('wakeboard');
+}
+
+function inferAreaCode(name: string): RealServiceAreaCode | null {
   const n = norm(name);
-  if (!n) return null;
-  if (n.includes('pavia plant') || n.startsWith('wakeboard')) return 'PLANT';
+  if (!n || isPlantName(n)) return null;
   if (/\bbar\b|sta\.?\s*barbara/.test(n)) return 'BAR';
   if (/\bpr2\b/.test(n)) return 'PR2';
   if (/\bprr\b/.test(n)) return 'PRR';
@@ -115,19 +175,23 @@ function inferAreaCode(name: string): ServiceAreaCode | null {
 /**
  * Resolves explicit DB metadata for a saved location, falling back cleanly for legacy/test names
  * such as `"Well 1 BAR"`, `"Well 1 PRR"`, `"BAR Phase 2"`, or `"Wakeboard Well 1"`.
+ * Treatment plants intentionally resolve to `areaCode: null` (legacy `'PLANT'` strings normalize to `null`).
  */
 export function resolveSiteMetadata(entry: SiteCatalogEntry): SiteMetadata {
   const name = entry.name;
   const n = norm(name);
 
-  const explicitArea = entry.area_code && VALID_AREA_CODES.has(entry.area_code.toUpperCase())
-    ? (entry.area_code.toUpperCase() as ServiceAreaCode)
-    : null;
-  const areaCode = explicitArea ?? inferAreaCode(name);
+  const upperExplicit = entry.area_code ? entry.area_code.trim().toUpperCase() : '';
+  const explicitArea =
+    upperExplicit && upperExplicit !== 'PLANT' && VALID_AREA_CODES.has(upperExplicit)
+      ? (upperExplicit as RealServiceAreaCode)
+      : null;
+  const areaCode = upperExplicit === 'PLANT' ? null : (explicitArea ?? inferAreaCode(name));
 
-  const explicitSiteType = entry.site_type && VALID_SITE_TYPES.has(entry.site_type) && entry.site_type !== 'other'
-    ? (entry.site_type as SiteType)
-    : null;
+  const explicitSiteType =
+    entry.site_type && VALID_SITE_TYPES.has(entry.site_type) && entry.site_type !== 'other'
+      ? (entry.site_type as SiteType)
+      : null;
 
   let inferredType: SiteType = 'other';
   let inferredTankType: TankType = 'none';
@@ -142,27 +206,37 @@ export function resolveSiteMetadata(entry: SiteCatalogEntry): SiteMetadata {
   } else if (n === 'wakeboard well 1' || n === 'wakeboard well 2') {
     inferredType = 'well';
     inferredInventorySite = 'Wakeboard Plant';
+  } else if (/\bpumphouse\b/.test(n) || n === 'dhp entrance') {
+    inferredType = 'pumphouse';
+    if (n === 'dhp entrance') inferredTankType = 'ground';
   } else if (n === 'dhp court') {
     inferredType = 'yard';
     inferredTankType = 'ground';
+  } else if (/\bwater\s*tank\b/.test(n)) {
+    inferredType = 'tank';
+    inferredTankType = 'water_tank';
+  } else if (/\btank\b|\bewt\b/.test(n)) {
+    inferredType = 'tank';
+    if (areaCode === 'DHP' || areaCode === 'PRR' || /\bground\b/.test(n)) {
+      inferredTankType = 'ground';
+    } else if (areaCode === 'BAR' || areaCode === 'PR2' || areaCode === 'LEG' || /\bewt\b/.test(n)) {
+      inferredTankType = 'ewt';
+    }
   } else if (/\bbulk\b/.test(n)) {
     inferredType = 'bulk_meter';
   } else if (/\bwell\b/.test(n)) {
     inferredType = 'well';
     if (areaCode === 'PRR') inferredTankType = 'ground';
     else if (areaCode === 'BAR' || areaCode === 'PR2') inferredTankType = 'ewt';
-  } else if (/\btank\b/.test(n)) {
-    inferredType = 'tank';
-    if (areaCode === 'DHP') inferredTankType = 'ground';
-    else if (areaCode === 'LEG') inferredTankType = 'ewt';
   } else if (/\b(?:phase|village|site)\b/.test(n)) {
     inferredType = 'zone';
   }
 
   const siteType = explicitSiteType ?? inferredType;
-  const explicitTankType = entry.tank_type && VALID_TANK_TYPES.has(entry.tank_type) && entry.tank_type !== 'none'
-    ? (entry.tank_type as TankType)
-    : null;
+  const explicitTankType =
+    entry.tank_type && VALID_TANK_TYPES.has(entry.tank_type) && entry.tank_type !== 'none'
+      ? (entry.tank_type as TankType)
+      : null;
   const tankType = explicitTankType ?? inferredTankType;
 
   const networkGroup: NetworkGroup | null =
@@ -170,14 +244,15 @@ export function resolveSiteMetadata(entry: SiteCatalogEntry): SiteMetadata {
       ? entry.network_group
       : areaCode === 'LEG'
         ? 'leganes'
-        : areaCode
+        : areaCode || isPlantName(n)
           ? 'bar_pr2_prr_dhp'
           : null;
 
   const inventorySiteName = entry.inventory_site_name?.trim() || inferredInventorySite;
-  const isActive = entry.is_active !== undefined && entry.is_active !== null
-    ? Boolean(entry.is_active)
-    : n !== 'leg well 2';
+  const isActive =
+    entry.is_active !== undefined && entry.is_active !== null
+      ? Boolean(entry.is_active)
+      : !DEFAULT_INACTIVE_NAMES.has(n);
 
   return {
     areaCode,
@@ -186,6 +261,8 @@ export function resolveSiteMetadata(entry: SiteCatalogEntry): SiteMetadata {
     networkGroup,
     inventorySiteName,
     isActive,
+    parentId: entry.parent_id ?? null,
+    notes: entry.notes ?? null,
   };
 }
 
@@ -307,16 +384,29 @@ export function filterLocationsForActivity<T extends SiteCatalogEntry>(
       if (isWakeboardSubAsset(entry.name) || meta.inventorySiteName === 'Wakeboard Plant') {
         return false;
       }
-      return meta.siteType === 'plant' || meta.siteType === 'well' || meta.siteType === 'tank' || meta.siteType === 'yard';
+      return (
+        meta.siteType === 'plant' ||
+        meta.siteType === 'well' ||
+        meta.siteType === 'pumphouse' ||
+        meta.siteType === 'tank' ||
+        meta.siteType === 'yard'
+      );
     }
     if (FACILITY_POWER_ACTIVITIES.has(activityType)) {
-      return meta.siteType === 'plant' || meta.siteType === 'well' || meta.siteType === 'tank' || meta.siteType === 'yard';
+      return (
+        meta.siteType === 'plant' ||
+        meta.siteType === 'well' ||
+        meta.siteType === 'pumphouse' ||
+        meta.siteType === 'tank' ||
+        meta.siteType === 'yard'
+      );
     }
     if (activityType === 'meter_check_bulk') {
       return (
         meta.siteType === 'bulk_meter' ||
         meta.siteType === 'plant' ||
         meta.siteType === 'well' ||
+        meta.siteType === 'pumphouse' ||
         meta.siteType === 'tank' ||
         meta.siteType === 'zone'
       );
@@ -333,6 +423,7 @@ export function filterLocationsForActivity<T extends SiteCatalogEntry>(
 
 export const SITE_TYPE_OPTIONS: ReadonlyArray<{ value: SiteType; label: string }> = [
   { value: 'well', label: 'Well' },
+  { value: 'pumphouse', label: 'Pumphouse (Control Room)' },
   { value: 'zone', label: 'Phase / Village / Site' },
   { value: 'tank', label: 'Water Tank (EWT / Ground)' },
   { value: 'plant', label: 'Treatment Plant' },
@@ -343,7 +434,6 @@ export const SITE_TYPE_OPTIONS: ReadonlyArray<{ value: SiteType; label: string }
 ];
 
 export const SERVICE_AREA_CODE_OPTIONS: ReadonlyArray<{ value: ServiceAreaCode; label: string }> = [
-  { value: 'PLANT', label: 'PLANT (Pavia / Wakeboard)' },
   { value: 'BAR', label: 'BAR (Sta. Barbara)' },
   { value: 'PRR', label: 'PRR (Pavia Resort)' },
   { value: 'PR2', label: 'PR2 (Pavia Resort 2)' },
@@ -355,6 +445,7 @@ export const TANK_TYPE_OPTIONS: ReadonlyArray<{ value: TankType; label: string }
   { value: 'none', label: 'None' },
   { value: 'ewt', label: 'Elevated Water Tank (EWT)' },
   { value: 'ground', label: 'Ground Tank' },
+  { value: 'water_tank', label: 'Water Tank (Storage)' },
   { value: 'sedimentation', label: 'Sedimentation Basin / Channel' },
 ];
 
@@ -413,7 +504,7 @@ export const STATION_QUICK_ACTIVITIES: Record<string, readonly string[]> = {
  * `DHP Phase 1–2`) for a matched customer account area code.
  */
 export function getSubUnitQuickSitesForArea(
-  areaCode: Exclude<ServiceAreaCode, 'PLANT'>,
+  areaCode: RealServiceAreaCode,
   catalog: readonly SiteCatalogEntry[],
 ): string[] {
   const area = SERVICE_AREAS[areaCode];
@@ -431,8 +522,8 @@ export function getActivityLocationScopeLabel(activityType: string): string | nu
   if (activityType === 'backwash') return 'Treatment Plants';
   if (activityType === 'chemical_dosing') return 'Pavia Plant only';
   if (activityType === 'bag_filter_replacement') return 'Pavia Plant & Wells';
-  if (CHLORINE_AND_TRANSFER_ACTIVITIES.has(activityType)) return 'Plants, Wells, Tanks & Yards';
-  if (FACILITY_POWER_ACTIVITIES.has(activityType)) return 'Plants, Wells, Tanks & Yards';
+  if (CHLORINE_AND_TRANSFER_ACTIVITIES.has(activityType)) return 'Plants, Pumphouses, Wells, Tanks & Yards';
+  if (FACILITY_POWER_ACTIVITIES.has(activityType)) return 'Plants, Pumphouses, Wells, Tanks & Yards';
   if (CUSTOMER_ZONE_ACTIVITIES.has(activityType)) return 'Phases, Villages & Sites';
   if (activityType === 'meter_check_bulk') return 'Bulk Meters & Network';
   return null;
@@ -448,9 +539,12 @@ export function formatSiteTypeBadge(entry: SiteCatalogEntry & { stationCode?: st
       if (meta.tankType === 'ewt') return 'Well · EWT';
       if (meta.tankType === 'ground') return 'Well · Ground Tank';
       return 'Well';
+    case 'pumphouse':
+      return meta.tankType === 'ground' ? 'Pumphouse · Ground Tank' : 'Pumphouse';
     case 'tank':
       if (meta.tankType === 'ewt') return 'EWT Tank';
       if (meta.tankType === 'ground') return 'Ground Tank';
+      if (meta.tankType === 'water_tank') return 'Water Tank';
       return 'Tank';
     case 'sedimentation':
       return 'Sedimentation';
