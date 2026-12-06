@@ -7,13 +7,9 @@ import {
   type PaviaPlantSummary,
 } from '@/lib/pavia-plant-ops';
 import { Badge, EmptyState } from '@/components/ui';
+import { formatNumber as fmtNum } from '@/lib/number-format';
 
 type PaviaSummaryDayRow = PaviaPlantSummary['days'][number];
-
-function fmtNum(n: number | null | undefined, dec = 1): string {
-  if (n === null || n === undefined || !Number.isFinite(n)) return '—';
-  return n.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: dec });
-}
 
 export interface PaviaPlantDailyLogSectionProps {
   visibleRows: PaviaSummaryDayRow[];

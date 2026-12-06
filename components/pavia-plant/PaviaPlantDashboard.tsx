@@ -13,6 +13,7 @@ import {
 } from '@/lib/pavia-plant-ops';
 import PaviaAssetHealthBoard from '@/components/pavia-plant/PaviaAssetHealthBoard';
 import { AlertBanner, Badge, ChipButton, Sparkline, StatCard } from '@/components/ui';
+import { formatNumber as fmtNum } from '@/lib/number-format';
 
 interface PaviaPlantDashboardProps {
   summary: PaviaPlantSummary;
@@ -23,11 +24,6 @@ interface PaviaPlantDashboardProps {
   canLogReadings: boolean;
   canManageCosts: boolean;
   onLogMissingDate: (date: string) => void;
-}
-
-function fmtNum(n: number | null | undefined, dec = 1): string {
-  if (n === null || n === undefined || !Number.isFinite(n)) return '—';
-  return n.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: dec });
 }
 
 function ChartCard({
@@ -184,15 +180,6 @@ export default function PaviaPlantDashboard({
               <Badge tone="ok">{compliance.currentStreakDays}d streak</Badge>
             )}
           </div>
-          {canLogReadings && !compliance.todayLogged && (
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              onClick={() => onLogMissingDate(today)}
-            >
-              Log Today&apos;s Reading
-            </button>
-          )}
         </div>
 
         {compliance.missingDates.length > 0 && (
@@ -247,6 +234,16 @@ export default function PaviaPlantDashboard({
           }
           subtitleTone={totals.recoveryPct !== null && totals.recoveryPct < 75 ? 'warn' : 'ok'}
           sparkline={<Sparkline points={intakeSeries} label="Intake raw water trend" unit="m³" tone="ok" />}
+        />
+        <StatCard
+          label="Clarifier / Settling Loss"
+          value={`${fmtNum(totals.clarifierSettlingLossM3, 1)} m³`}
+          subtitle={
+            <>
+              Raw − Pre-MMF (desludging) · Pre-MMF {fmtNum(totals.preMmfM3, 1)} m³ · Post-MMF variance{' '}
+              {fmtNum(totals.postMmfBalanceM3, 1)} m³
+            </>
+          }
         />
         <StatCard
           label="Grid Power & Outage Genset"
@@ -344,74 +341,6 @@ export default function PaviaPlantDashboard({
           </div>
         </div>
       )}
-
-      {/* PFD Water Balance Flow */}
-      <div className="card card-pad stack-sm">
-        <div className="row-between-wrap">
-          <div>
-            <strong style={{ fontSize: 14 }}>Pavia Plant Process Water Balance (PFD Flow)</strong>
-            <div className="text-secondary-xs">
-              Intake Ultrasonic &amp; Dosing → Floc Tanks 1–3 → Clarifiers 1–2 → Settling 1–2 → Pre-MMF Ultrasonic → MMF/Backwash &amp; BF1–12 → Product Tanks 1–4 → Distribution + Free Water
-            </div>
-          </div>
-          {totals.postBfDaysCount > 0 && (
-            <Badge tone="info" size="sm">
-              Post-BF FE logged on {totals.postBfDaysCount} day(s): {fmtNum(totals.postBfProductM3, 1)} m³
-            </Badge>
-          )}
-        </div>
-
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
-            gap: 8,
-          }}
-        >
-          <div className="field-subpanel">
-            <div className="text-secondary-xs">1. Raw Water Intake</div>
-            <strong className="tabular-nums" style={{ fontSize: 16 }}>
-              {fmtNum(totals.intakeRawM3, 1)} m³
-            </strong>
-          </div>
-          <div className="field-subpanel">
-            <div className="text-secondary-xs">2. Clarifier / Settling Loss</div>
-            <strong className="tabular-nums" style={{ fontSize: 16 }}>
-              {fmtNum(totals.clarifierSettlingLossM3, 1)} m³
-            </strong>
-            <div className="text-secondary-xs">Raw − Pre-MMF (desludging)</div>
-          </div>
-          <div className="field-subpanel">
-            <div className="text-secondary-xs">3. After Settling / Pre-MMF</div>
-            <strong className="tabular-nums" style={{ fontSize: 16 }}>
-              {fmtNum(totals.preMmfM3, 1)} m³
-            </strong>
-          </div>
-          <div className="field-subpanel">
-            <div className="text-secondary-xs">4. MMF Backwash Drain</div>
-            <strong className="tabular-nums" style={{ fontSize: 16 }}>
-              {fmtNum(totals.backwashM3, 1)} m³
-            </strong>
-            <div className="text-secondary-xs">{totals.backwashRuns} backwash run(s)</div>
-          </div>
-          <div className="field-subpanel">
-            <div className="text-secondary-xs">5. Delivered + Free Water</div>
-            <strong className="tabular-nums" style={{ fontSize: 16 }}>
-              {fmtNum(totals.totalDeliveredM3, 1)} m³
-            </strong>
-            <div className="text-secondary-xs">
-              Dist {fmtNum(totals.distributionM3, 1)} + Free {fmtNum(totals.freeWaterM3, 1)}
-            </div>
-          </div>
-          <div className="field-subpanel">
-            <div className="text-secondary-xs">6. Post-MMF / Tank Variance</div>
-            <strong className="tabular-nums" style={{ fontSize: 16 }}>
-              {fmtNum(totals.postMmfBalanceM3, 1)} m³
-            </strong>
-            <div className="text-secondary-xs">Pre-MMF − BW − Delivered</div>
-          </div>
-        </div>
-      </div>
 
       {/* Stock Runway & Live PFD Equipment Train Health */}
       {assetHealth && (

@@ -30,6 +30,8 @@ export interface PaviaPlantHeaderBarProps {
   canManageCosts: boolean;
   showQuickLog: boolean;
   isCockpitPage: boolean;
+  /** True while today's meter reading is still missing; the log button is primary only then. */
+  readingDue?: boolean;
   onLogDailyMeters: () => void;
   onOpenConfig: () => void;
   onOpenRates: () => void;
@@ -54,6 +56,7 @@ export default function PaviaPlantHeaderBar({
   canManageCosts,
   showQuickLog,
   isCockpitPage,
+  readingDue = true,
   onLogDailyMeters,
   onOpenConfig,
   onOpenRates,
@@ -68,14 +71,15 @@ export default function PaviaPlantHeaderBar({
   return (
     <div className="card card-pad stack-sm">
       <PageHeader
-        title="Pavia Plant Daily Operations & Water Balance"
-        subtitle="Daily meters (Power, Intake Raw, Pre-MMF, optional Post-BF, Distribution, Free Water) wired with Chemical Dosing, Backwash & 5 µm Bag Filters."
+        title="Pavia Water Treatment Plant — Operations"
+        titleAs={isCockpitPage ? 'h1' : 'h2'}
+        subtitle="Daily meters, water balance, chemical dosing, backwash and 5 µm bag filter status."
         actions={
           <>
             {canLogReadings && (
               <button
                 type="button"
-                className="btn btn-primary btn-sm"
+                className={readingDue ? 'btn btn-primary btn-sm' : 'btn btn-sm'}
                 disabled={schemaMissing}
                 onClick={onLogDailyMeters}
               >
@@ -108,7 +112,11 @@ export default function PaviaPlantHeaderBar({
             <button type="button" className="btn btn-sm" disabled={loading} onClick={onPrint}>
               Print / Save PDF
             </button>
-            {!isCockpitPage && (
+            {isCockpitPage ? (
+              <Link href="/activities" className="btn btn-sm">
+                ← Activities Monitor
+              </Link>
+            ) : (
               <Link href="/pavia-plant" className="btn btn-sm">
                 Open Full Cockpit ↗
               </Link>

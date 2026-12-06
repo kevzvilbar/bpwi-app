@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getProfile } from '@/lib/profile';
 import { manilaToday } from '@/lib/date';
@@ -46,20 +45,6 @@ export default async function PaviaPlantCockpitPage({
 
   return (
     <div style={{ maxWidth: 1440, margin: '0 auto', padding: '12px 16px 48px' }} className="stack-md">
-      <div className="card card-pad row-between-wrap" style={{ gap: 10 }}>
-        <div>
-          <h1 style={{ margin: 0, fontSize: 18 }}>Pavia Water Treatment Plant — Operations Cockpit</h1>
-          <div className="text-secondary-xs">
-            Daily meters, PFD equipment train health, chemical &amp; 5 µm bag filter stock runway, genset diesel, and operational alerts.
-          </div>
-        </div>
-        <div className="row-wrap" style={{ gap: 8 }}>
-          <Link href="/activities" className="btn btn-sm">
-            ← Activities Monitor
-          </Link>
-        </div>
-      </div>
-
       <ActivitiesPaviaPlantTab
         anchorDate={anchorDate}
         today={today}

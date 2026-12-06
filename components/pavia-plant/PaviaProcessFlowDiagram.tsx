@@ -11,6 +11,7 @@ import {
 import type { PaviaAssetHealth, PumpDutyMode } from '@/lib/pavia-plant-ops';
 import { siteHref } from '@/lib/site-detail';
 import { Badge } from '@/components/ui';
+import { formatNumber as fmtVol } from '@/lib/number-format';
 
 export interface PaviaPfdWaterTotals {
   intakeRawM3: number;
@@ -31,11 +32,6 @@ export interface PaviaProcessFlowDiagramProps {
   waterTotals?: PaviaPfdWaterTotals | null;
   linkUnits?: boolean;
   showOpsDashboardLink?: boolean;
-}
-
-function fmtVol(n: number | null | undefined, dec = 1): string {
-  if (n === null || n === undefined || !Number.isFinite(n)) return '—';
-  return n.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: dec });
 }
 
 function dutyLabel(mode: PumpDutyMode | undefined): string {
@@ -97,8 +93,10 @@ export default function PaviaProcessFlowDiagram({
       }
       return bw;
     }
-    if (stageId === 'product_storage' && assetHealth?.latestTankDate) {
-      return `Levels logged ${assetHealth.latestTankDate}`;
+    if (stageId === 'product_storage' && assetHealth) {
+      return assetHealth.latestTankDate
+        ? `Levels logged ${assetHealth.latestTankDate}`
+        : 'No tank levels logged — add them in Daily Meters';
     }
     if (stageId === 'distribution') {
       const parts: string[] = [];
@@ -186,7 +184,7 @@ export default function PaviaProcessFlowDiagram({
           </div>
         </div>
         {showOpsDashboardLink && (
-          <Link href="/activities?tab=pavia-plant" className="btn btn-xs btn-primary">
+          <Link href="/pavia-plant" className="btn btn-xs btn-primary">
             Open Plant Ops Dashboard
           </Link>
         )}

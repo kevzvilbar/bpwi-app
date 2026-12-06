@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 
 export interface PageHeaderProps {
   title: ReactNode;
+  /** Heading element for the title. Use 'h2' when the page already renders its own h1. */
+  titleAs?: 'h1' | 'h2';
   subtitle?: ReactNode;
   badges?: ReactNode;
   actions?: ReactNode;
@@ -11,6 +13,7 @@ export interface PageHeaderProps {
 /** Standard workspace page header placing title/metadata left and primary actions top-right. */
 export function PageHeader({
   title,
+  titleAs: TitleTag = 'h1',
   subtitle,
   badges,
   actions,
@@ -21,7 +24,7 @@ export function PageHeader({
     <header className={classes}>
       <div className="ui-page-header-main">
         <div className="ui-page-header-title-row">
-          <h1 className="page-title">{title}</h1>
+          <TitleTag className="page-title">{title}</TitleTag>
           {badges && <div className="row-wrap">{badges}</div>}
         </div>
         {subtitle && <p className="page-subtitle">{subtitle}</p>}

@@ -391,7 +391,7 @@ export default function FieldOfflineShell() {
               <span>
                 <strong>Pavia Plant Daily Meter Reading Due ({formatShortDayDate(liveToday)}):</strong> Please record today&apos;s plant meter readings.
               </span>
-              <Link href="/activities?tab=pavia-plant" className="btn btn-primary btn-sm">
+              <Link href="/pavia-plant" className="btn btn-primary btn-sm">
                 Log Pavia Meters
               </Link>
             </div>

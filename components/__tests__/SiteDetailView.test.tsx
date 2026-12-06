@@ -217,7 +217,7 @@ describe('SiteDetailView', () => {
       />,
     );
 
-    expect(screen.getByRole('link', { name: 'Plant Ops Dashboard' })).toHaveAttribute('href', '/activities?tab=pavia-plant');
+    expect(screen.getByRole('link', { name: 'Plant Ops Dashboard' })).toHaveAttribute('href', '/pavia-plant');
     const pfd = screen.getByRole('region', { name: 'Pavia Plant Process Flow Diagram' });
     expect(within(pfd).getByText('Floc Tank 1')).toBeInTheDocument();
     expect(within(pfd).getByText('Floc Tank 3')).toBeInTheDocument();

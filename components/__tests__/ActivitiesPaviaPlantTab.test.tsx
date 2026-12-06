@@ -248,7 +248,7 @@ describe('ActivitiesPaviaPlantTab', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText('Pavia Plant Process Water Balance (PFD Flow)')).toBeInTheDocument();
+      expect(screen.getByText('Clarifier / Settling Loss')).toBeInTheDocument();
     });
 
     // Multiplied power (20 raw * 10 multiplier from pavia_plant_config = 200 kWh) & Asset Health & Runway visible to operators
@@ -263,6 +263,11 @@ describe('ActivitiesPaviaPlantTab', () => {
     expect(within(pfd).getByText('Product Tank 4')).toBeInTheDocument();
     expect(screen.getByText('BF1')).toBeInTheDocument();
     expect(screen.getByText('MMF 1')).toBeInTheDocument();
+    // Data already shown on the PFD / KPI cards is not repeated in separate tiles
+    expect(screen.queryByText(/Process Water Balance/i)).not.toBeInTheDocument();
+    expect(screen.queryByText('Product Tanks 1–4 Levels')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Clarifiers 1 & 2 Desludging/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/Booster & Spare Pump Alternation/i)).toBeInTheDocument();
 
     // Zero cost visibility or rate-table/unit_cost fetches for operators
     expect(queriedTables).not.toContain('pavia_plant_cost_rates');
@@ -296,5 +301,45 @@ describe('ActivitiesPaviaPlantTab', () => {
       }),
     );
     expect(await screen.findByText(/Offline — queued Pavia Plant meter reading/i)).toBeInTheDocument();
+  });
+
+  const baseProps = {
+    anchorDate: '2026-12-03',
+    today: '2026-12-03',
+    orgId: 'org-1',
+    orgName: 'BP Waterworks, Inc.',
+    userId: 'u-op',
+    operatorId: 'op-1',
+    canLogReadings: true,
+    canManageCosts: false,
+  } as const;
+
+  it('renders a single page title: h1 + back link on the cockpit page', async () => {
+    render(<ActivitiesPaviaPlantTab {...baseProps} isCockpitPage />);
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: /Pavia Water Treatment Plant/i }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(screen.getByRole('link', { name: /Activities Monitor/i })).toHaveAttribute('href', '/activities');
+    expect(screen.queryByRole('link', { name: /Open Full Cockpit/i })).not.toBeInTheDocument();
+  });
+
+  it('demotes the title to h2 and links to the cockpit when embedded in the Activities Monitor', async () => {
+    render(<ActivitiesPaviaPlantTab {...baseProps} />);
+
+    expect(
+      await screen.findByRole('heading', { level: 2, name: /Pavia Water Treatment Plant/i }),
+    ).toBeInTheDocument();
+    expect(screen.queryAllByRole('heading', { level: 1 })).toHaveLength(0);
+    expect(screen.getByRole('link', { name: /Open Full Cockpit/i })).toHaveAttribute('href', '/pavia-plant');
+    expect(screen.queryByRole('link', { name: /Activities Monitor/i })).not.toBeInTheDocument();
+  });
+
+  it('offers one Log Daily Meters button instead of a second "Log Today\'s Reading" button', async () => {
+    render(<ActivitiesPaviaPlantTab {...baseProps} />);
+
+    expect(await screen.findByRole('button', { name: '+ Log Daily Meters' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Log Today.s Reading/i })).not.toBeInTheDocument();
   });
 });

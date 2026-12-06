@@ -466,6 +466,7 @@ export default function ActivitiesPaviaPlantTab({
         canManageCosts={canManageCosts}
         showQuickLog={Boolean(canLogActivity ?? canLogReadings) && operators.length > 0}
         isCockpitPage={isCockpitPage}
+        readingDue={!summary.compliance.todayLogged}
         onLogDailyMeters={() => openReadingModal(today)}
         onOpenConfig={() => setConfigModalOpen(true)}
         onOpenRates={() => setRatesModalOpen(true)}

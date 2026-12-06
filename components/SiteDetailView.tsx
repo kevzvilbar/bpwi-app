@@ -414,7 +414,7 @@ export default function SiteDetailView({
               </select>
             )}
             {isPaviaPlant && (
-              <Link href="/activities?tab=pavia-plant" className="btn btn-sm btn-primary">
+              <Link href="/pavia-plant" className="btn btn-sm btn-primary">
                 Plant Ops Dashboard
               </Link>
             )}
