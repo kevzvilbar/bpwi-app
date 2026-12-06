@@ -64,7 +64,7 @@ export default function PaviaAssetHealthBoard({
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))',
             gap: 8,
           }}
         >
@@ -112,7 +112,7 @@ export default function PaviaAssetHealthBoard({
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(210px, 100%), 1fr))',
             gap: 8,
           }}
         >
@@ -143,7 +143,7 @@ export default function PaviaAssetHealthBoard({
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(265px, 100%), 1fr))',
               gap: 8,
             }}
           >
@@ -157,18 +157,8 @@ export default function PaviaAssetHealthBoard({
                     const info = bfById.get(tag);
                     const mode = info?.lastMode ?? 'unlogged';
                     return (
-                      <div
-                        key={tag}
-                        style={{
-                          padding: '5px 6px',
-                          borderRadius: 6,
-                          border: '1px solid var(--border-light)',
-                          background: 'var(--surface)',
-                          display: 'grid',
-                          gap: 3,
-                        }}
-                      >
-                        <div className="row-between" style={{ gap: 4 }}>
+                      <div key={tag} className="bf-housing-tile">
+                        <div className="row-between-wrap" style={{ gap: '3px 4px', alignItems: 'center' }}>
                           <strong style={{ fontSize: 11.5 }}>{tag}</strong>
                           <Badge tone={BF_TONE[mode]} size="sm">
                             {mode === 'unlogged'

@@ -175,7 +175,7 @@ export default function PaviaProcessFlowDiagram({
     >
       <div className="row-between-wrap" style={{ gap: 8 }}>
         <div>
-          <div className="row-xs" style={{ gap: 6 }}>
+          <div className="row-wrap" style={{ gap: 6 }}>
             <strong style={{ fontSize: 14 }}>Pavia Plant Process Flow Diagram (Sheet No. 1)</strong>
             <Badge size="sm" tone="info">8-Stage Treatment Train</Badge>
           </div>
@@ -216,7 +216,7 @@ export default function PaviaProcessFlowDiagram({
                         ).length;
                         return (
                           <div key={train.mmfUnit} className="pfd-mmf-node">
-                            <div className="row-between" style={{ gap: 4 }}>
+                            <div className="row-between-wrap" style={{ gap: '2px 4px' }}>
                               <span className="pfd-unit-name">{train.mmfUnit} · {train.housingRangeLabel}</span>
                               {mmfHealth && (
                                 <span className="pfd-unit-meta tabular-nums">{mmfHealth.runs} BW</span>

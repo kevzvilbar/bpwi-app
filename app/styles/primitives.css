@@ -228,6 +228,8 @@
   padding: 16px 18px;
   display: grid;
   gap: 5px;
+  min-width: 0;
+  align-content: start;
   transition: border-color 0.15s ease;
 }
 
@@ -247,6 +249,8 @@
   color: var(--text-secondary);
   text-transform: uppercase;
   letter-spacing: 0.08em;
+  min-width: 0;
+  overflow-wrap: break-word;
 }
 
 .stat-value {
@@ -257,11 +261,21 @@
   letter-spacing: -0.03em;
   line-height: 1.12;
   color: var(--text);
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+@container (max-width: 240px) {
+  .stat-value {
+    font-size: 22px;
+  }
 }
 
 .stat-sub {
   font-size: 11.5px;
   color: var(--text-secondary);
+  min-width: 0;
+  overflow-wrap: break-word;
 }
 
 .stat-sub-warn {
@@ -816,6 +830,7 @@
   box-shadow: inset 0 1px 0 var(--border-specular);
   display: grid;
   gap: 8px;
+  min-width: 0;
 }
 
 [data-contrast='high'] .field-subpanel {
@@ -1796,18 +1811,22 @@
 
 /* Real-History Trend Sparklines */
 .sparkline-wrap {
-  display: inline-flex;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 4px 8px;
   margin-top: 4px;
   min-width: 0;
+  max-width: 100%;
 }
 
 .sparkline-meta {
   font-size: 11px;
   font-weight: 600;
   color: var(--text-muted);
-  white-space: nowrap;
+  line-height: 1.3;
+  min-width: 0;
+  overflow-wrap: break-word;
 }
 
 /* Topbar Ctrl+K Trigger & Global Command Palette */
@@ -2104,13 +2123,14 @@
 
 .pfd-stage-slot {
   display: flex;
-  align-items: center;
+  align-items: stretch;
   gap: 4px;
 }
 
 .pfd-connector {
   display: inline-flex;
   align-items: center;
+  align-self: center;
   justify-content: center;
   color: var(--accent);
   flex-shrink: 0;
@@ -2118,7 +2138,9 @@
 }
 
 .pfd-stage-card {
-  width: 172px;
+  width: 184px;
+  min-width: 0;
+  box-sizing: border-box;
   min-height: 100%;
   padding: 9px 10px;
   border-radius: 8px;
@@ -2130,7 +2152,7 @@
 }
 
 .pfd-stage-card.is-wide {
-  width: 256px;
+  width: 308px;
 }
 
 .pfd-stage-head {
@@ -2159,12 +2181,16 @@
   font-weight: 700;
   color: var(--text);
   line-height: 1.25;
+  min-width: 0;
+  overflow-wrap: break-word;
 }
 
 .pfd-stage-sub {
   font-size: 10.5px;
   color: var(--text-secondary);
   line-height: 1.25;
+  min-width: 0;
+  overflow-wrap: break-word;
 }
 
 .pfd-unit-list {
@@ -2189,6 +2215,7 @@
   background: var(--surface);
   color: var(--text);
   font-size: 11px;
+  min-width: 0;
 }
 
 .pfd-unit.is-link {
@@ -2204,11 +2231,17 @@
 .pfd-unit-name {
   font-weight: 600;
   line-height: 1.2;
+  min-width: 0;
+  overflow-wrap: break-word;
 }
 
 .pfd-unit-meta {
   font-size: 10px;
   color: var(--text-secondary);
+}
+
+.pfd-mmf-node .pfd-unit-meta {
+  white-space: nowrap;
 }
 
 .pfd-stage-metric {
@@ -2218,6 +2251,26 @@
   font-size: 10.5px;
   font-weight: 600;
   color: var(--accent);
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.bf-housing-tile {
+  padding: 6px;
+  border-radius: 6px;
+  border: 1px solid var(--border-light);
+  background: var(--surface);
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.bf-housing-tile .badge-sm {
+  padding: 1px 6px;
+  gap: 4px;
+  font-size: 10.5px;
+  max-width: 100%;
 }
 
 .pfd-legend {

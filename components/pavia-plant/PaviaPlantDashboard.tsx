@@ -209,7 +209,7 @@ export default function PaviaPlantDashboard({
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))',
           gap: 10,
         }}
       >
@@ -310,7 +310,7 @@ export default function PaviaPlantDashboard({
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))',
               gap: 10,
             }}
           >
@@ -372,7 +372,7 @@ export default function PaviaPlantDashboard({
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(310px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(310px, 100%), 1fr))',
             gap: 12,
           }}
         >
@@ -389,9 +389,10 @@ export default function PaviaPlantDashboard({
           >
             <div className="scroll-x">
               <svg
-                width="100%"
+                width={svgWidth}
                 height={svgHeight}
                 viewBox={`0 0 ${svgWidth} ${svgHeight}`}
+                style={{ width: '100%', minWidth: svgWidth, display: 'block' }}
                 role="img"
                 aria-label="Daily water production chart"
               >
@@ -423,9 +424,10 @@ export default function PaviaPlantDashboard({
           >
             <div className="scroll-x">
               <svg
-                width="100%"
+                width={svgWidth}
                 height={svgHeight}
                 viewBox={`0 0 ${svgWidth} ${svgHeight}`}
+                style={{ width: '100%', minWidth: svgWidth, display: 'block' }}
                 role="img"
                 aria-label="Daily power consumption chart"
               >
@@ -470,9 +472,10 @@ export default function PaviaPlantDashboard({
             >
               <div className="scroll-x">
                 <svg
-                  width="100%"
+                  width={svgWidth}
                   height={svgHeight}
                   viewBox={`0 0 ${svgWidth} ${svgHeight}`}
+                  style={{ width: '100%', minWidth: svgWidth, display: 'block' }}
                   role="img"
                   aria-label="Daily production cost chart"
                 >
