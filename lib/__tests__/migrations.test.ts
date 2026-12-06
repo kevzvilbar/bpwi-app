@@ -291,7 +291,7 @@ describe('Supabase SQL migrations integrity', () => {
 
     const rootReadme = fs.readFileSync(path.resolve(process.cwd(), 'README.md'), 'utf8');
     const migrationsReadme = fs.readFileSync(path.join(MIGRATIONS_DIR, 'README.md'), 'utf8');
-    assert.match(rootReadme, /058_user_signatures_and_report_stamps\.sql/);
+    assert.match(rootReadme, /059_server_bound_signatures_and_private_table\.sql/);
     assert.match(migrationsReadme, /\b042\b/);
     assert.match(migrationsReadme, /\b043\b/);
     assert.match(migrationsReadme, /\b044\b/);

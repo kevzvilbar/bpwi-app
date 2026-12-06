@@ -61,7 +61,7 @@ export default function SignaturePadModal({
         });
         if (error) {
           if (isMissingSignatureSchemaError(error)) {
-            setErr('Apply migration 058_user_signatures_and_report_stamps.sql in Supabase first to save profile signatures.');
+            setErr('Apply migrations 058 and 059 (059_server_bound_signatures_and_private_table.sql) in Supabase first to save profile signatures.');
           } else {
             setErr(error.message);
           }
