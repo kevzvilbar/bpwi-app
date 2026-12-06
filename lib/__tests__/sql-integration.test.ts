@@ -1072,7 +1072,7 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
     );
     const gs1Id = gs1Res.rows[0].id;
 
-    // Duplicate active genset on same normalized site fails via gensets_org_active_location_uidx
+    // Duplicate active genset on same normalized site fails via gensets_org_active_location_uidx or 055 facility-root guard
     await assert.rejects(
       () =>
         db.query(
@@ -1080,7 +1080,7 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
            values ($1, 'GS-02', 'active', '  well 4 bar ')`,
           [orgId],
         ),
-      /gensets_org_active_location_uidx|duplicate key/i,
+      /gensets_org_active_location_uidx|duplicate key|already has 1 active genset/i,
     );
 
     // Relocating GS-01 logs transfer history and frees Well 4 BAR for GS-02
@@ -4423,6 +4423,272 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
     // Re-running 054 migration is idempotent
     await setAuthUid(db, null);
     await db.exec(sql54);
+
+    // 27c. 055 Non-destructive seed, genset-safe merge, facility-root capacity & atomic transfer_genset RPC
+    const org2LocsBefore55 = await db.query<{ count: string }>(
+      `select count(*)::text as count from pm_locations where organization_id = $1`,
+      [org2Id],
+    );
+    const sql55 = fs.readFileSync(
+      path.join(MIGRATIONS_DIR, '055_non_destructive_seed_and_genset_hardening.sql'),
+      'utf8',
+    );
+    await setAuthUid(db, null);
+    // Simulate upgrading an existing 054 database that does not yet have max_active_gensets
+    await db.exec(`alter table pm_locations drop column if exists max_active_gensets;`);
+    await db.exec(sql55);
+
+    // 055 must NOT seed BPWI sites into unrelated org2Id
+    const org2LocsAfter55 = await db.query<{ count: string }>(
+      `select count(*)::text as count from pm_locations where organization_id = $1`,
+      [org2Id],
+    );
+    assert.equal(org2LocsAfter55.rows[0]?.count, org2LocsBefore55.rows[0]?.count);
+
+    // Check max_active_gensets defaults (Pavia Plant = 2, Zones/Bulk = 0, BAR Well 1 = 1)
+    const capCheck = await db.query<{ name: string; max_active_gensets: number }>(
+      `select name, max_active_gensets from pm_locations where organization_id = $1 and name in ('Pavia Plant', 'BAR Phase 1', 'DHP Bulk Meter', 'BAR Well 1') order by name`,
+      [orgId],
+    );
+    const capMap = new Map(capCheck.rows.map((r) => [r.name, r.max_active_gensets]));
+    assert.equal(capMap.get('Pavia Plant'), 2);
+    assert.equal(capMap.get('BAR Well 1'), 1);
+    assert.equal(capMap.get('BAR Phase 1'), 0);
+    assert.equal(capMap.get('DHP Bulk Meter'), 0);
+
+    // Non-destructive seed preserves admin edits (reactivating PRR Well 2 & custom notes)
+    await db.query(
+      `update pm_locations set is_active = true, notes = 'Rehabilitated by admin' where organization_id = $1 and name = 'PRR Well 2'`,
+      [orgId],
+    );
+    await db.query(`select seed_bpwi_site_topology($1::uuid)`, [orgId]);
+    const prr2AfterSeed = await db.query<{ is_active: boolean; notes: string }>(
+      `select is_active, notes from pm_locations where organization_id = $1 and name = 'PRR Well 2'`,
+      [orgId],
+    );
+    assert.equal(prr2AfterSeed.rows[0]?.is_active, true);
+    assert.equal(prr2AfterSeed.rows[0]?.notes, 'Rehabilitated by admin');
+    await db.query(
+      `update pm_locations set is_active = false, notes = 'Inactive deep well' where organization_id = $1 and name = 'PRR Well 2'`,
+      [orgId],
+    );
+
+    // State invariants: active with null location rejected; under_repair with location rejected; zone rejected; inactive rejected
+    await setAuthUid(db, adminId);
+    await assert.rejects(
+      () =>
+        db.query(
+          `insert into gensets (organization_id, control_no, status, current_location) values ($1, 'GS-BAD1', 'active', null)`,
+          [orgId],
+        ),
+      /gensets_status_location_chk|assigned to a host site/i,
+    );
+    await assert.rejects(
+      () =>
+        db.query(
+          `insert into gensets (organization_id, control_no, status, current_location) values ($1, 'GS-BAD2', 'under_repair', 'BAR Well 1')`,
+          [orgId],
+        ),
+      /gensets_status_location_chk/i,
+    );
+    await assert.rejects(
+      () =>
+        db.query(
+          `insert into gensets (organization_id, control_no, status, current_location) values ($1, 'GS-BAD3', 'active', 'BAR Phase 1')`,
+          [orgId],
+        ),
+      /cannot host a genset/i,
+    );
+    await assert.rejects(
+      () =>
+        db.query(
+          `insert into gensets (organization_id, control_no, status, current_location) values ($1, 'GS-BAD4', 'active', 'PRR Well 2')`,
+          [orgId],
+        ),
+      /inactive and cannot host/i,
+    );
+
+    // Facility-root capacity: BAR Well 1 + BAR Well 1 Pumphouse share root limit = 1
+    const gsBar1 = await db.query<{ id: string }>(
+      `insert into gensets (organization_id, control_no, kva_rating, status, current_location)
+       values ($1, 'GS-BAR1', '80 kVA', 'active', 'BAR Well 1') returning id`,
+      [orgId],
+    );
+    const gsBar1Id = gsBar1.rows[0].id;
+    await assert.rejects(
+      () =>
+        db.query(
+          `insert into gensets (organization_id, control_no, status, current_location) values ($1, 'GS-BAR1B', 'active', 'BAR Well 1 Pumphouse')`,
+          [orgId],
+        ),
+      /already has 1 active genset\(s\)/i,
+    );
+
+    // Pavia Plant supports 2 active gensets and rejects a 3rd
+    const gsPav1 = await db.query<{ id: string }>(
+      `insert into gensets (organization_id, control_no, status, current_location) values ($1, 'GS-PAV1', 'active', 'Pavia Plant') returning id`,
+      [orgId],
+    );
+    const gsPav2 = await db.query<{ id: string }>(
+      `insert into gensets (organization_id, control_no, status, current_location) values ($1, 'GS-PAV2', 'active', 'Pavia Plant') returning id`,
+      [orgId],
+    );
+    await assert.rejects(
+      () =>
+        db.query(
+          `insert into gensets (organization_id, control_no, status, current_location) values ($1, 'GS-PAV3', 'active', 'Pavia Plant')`,
+          [orgId],
+        ),
+      /already has 2 active genset\(s\)/i,
+    );
+
+    // Atomic transfer_genset RPC: operator rejected (RBAC), backdated move + status-only transition as admin + immutable genset_transfers + blocked hard-delete
+    const backdatedAt = new Date(Date.now() - 2 * 86_400_000).toISOString();
+    await assert.rejects(
+      () =>
+        runAs(
+          subUserId,
+          () =>
+            db.query(
+              `select transfer_genset($1::uuid, 'BAR Well 2', 'active', $2::timestamptz, 'Unauthorized op move')`,
+              [gsBar1Id, backdatedAt],
+            ),
+        ),
+      /Only admins, schedulers, or granted department heads can transfer gensets/i,
+    );
+
+    const trRpc1 = await runAs(
+      adminId,
+      async () =>
+        (
+          await db.query<{ transfer_genset: { changed: boolean; transfer_id: string } }>(
+            `select transfer_genset($1::uuid, 'BAR Well 2', 'active', $2::timestamptz, 'Scheduled backup swap')`,
+            [gsBar1Id, backdatedAt],
+          )
+        ).rows[0].transfer_genset,
+      true,
+    );
+    assert.equal(trRpc1.changed, true);
+    assert.ok(trRpc1.transfer_id);
+
+    const trRow1 = await db.query<{ from_location: string; to_location: string; from_status: string; to_status: string; reason: string }>(
+      `select from_location, to_location, from_status, to_status, reason from genset_transfers where id = $1`,
+      [trRpc1.transfer_id],
+    );
+    assert.deepEqual(trRow1.rows[0], {
+      from_location: 'BAR Well 1',
+      to_location: 'BAR Well 2',
+      from_status: 'active',
+      to_status: 'active',
+      reason: 'Scheduled backup swap',
+    });
+
+    // Status change (active -> under_repair) clears current_location & logs status transition atomically
+    const trRpc2 = await runAs(
+      adminId,
+      async () =>
+        (
+          await db.query<{ transfer_genset: { changed: boolean; transfer_id: string; genset: { status: string; current_location: string | null } } }>(
+            `select transfer_genset($1::uuid, null, 'under_repair', now(), 'Alternator fault')`,
+            [gsBar1Id],
+          )
+        ).rows[0].transfer_genset,
+      true,
+    );
+    assert.equal(trRpc2.genset.status, 'under_repair');
+    assert.equal(trRpc2.genset.current_location, null);
+
+    // Direct client UPDATE / DELETE on genset_transfers is denied (even for admins)
+    await setAuthUid(db, adminId);
+    await db.exec('begin; set local role authenticated;');
+    await assert.rejects(
+      () => db.query(`update genset_transfers set reason = 'Tampered' where id = $1`, [trRpc1.transfer_id]),
+      /permission denied|row-level security/i,
+    );
+    await db.exec('rollback;');
+    await db.exec('begin; set local role authenticated;');
+    await assert.rejects(
+      () => db.query(`delete from genset_transfers where id = $1`, [trRpc1.transfer_id]),
+      /permission denied|row-level security/i,
+    );
+    await db.exec('rollback;');
+
+    // Hard-deleting a genset with history is blocked; deleting an unused genset without history succeeds
+    await setAuthUid(db, adminId);
+    await assert.rejects(
+      () => db.query(`delete from gensets where id = $1`, [gsBar1Id]),
+      /relocation or status history|Set its status to Retired/i,
+    );
+    await db.query(`delete from gensets where id = $1`, [gsPav2.rows[0].id]);
+
+    // Genset-safe merge_pm_location: updates gensets + transfers and rejects capacity overflow
+    const legMergeSrc = await db.query<{ id: string }>(
+      `insert into pm_locations (organization_id, name, sort_order, site_type) values ($1, 'Temp Merge Well', 200, 'well') returning id`,
+      [orgId],
+    );
+    const bar3Loc = await db.query<{ id: string }>(
+      `select id from pm_locations where organization_id = $1 and name = 'BAR Well 3'`,
+      [orgId],
+    );
+    const bar4Loc = await db.query<{ id: string }>(
+      `select id from pm_locations where organization_id = $1 and name = 'BAR Well 4'`,
+      [orgId],
+    );
+    const gsMergeUnit = await db.query<{ id: string }>(
+      `insert into gensets (organization_id, control_no, status, current_location) values ($1, 'GS-MERGE', 'active', 'Temp Merge Well') returning id`,
+      [orgId],
+    );
+    const gsBar4Unit = await db.query<{ id: string }>(
+      `insert into gensets (organization_id, control_no, status, current_location) values ($1, 'GS-BAR4', 'active', 'BAR Well 4') returning id`,
+      [orgId],
+    );
+
+    // Merging Temp Merge Well into BAR Well 3 updates GS-MERGE cleanly with 0 fake transfer rows
+    const trCountBeforeMerge = await db.query<{ count: string }>(
+      `select count(*)::text as count from genset_transfers where genset_id = $1`,
+      [gsMergeUnit.rows[0].id],
+    );
+    const mergeGsRes = await runAs(
+      adminId,
+      async () =>
+        (
+          await db.query<{ merge_pm_location: { gensets_updated: number; target_name: string } }>(
+            `select merge_pm_location($1::uuid, $2::uuid)`,
+            [legMergeSrc.rows[0].id, bar3Loc.rows[0].id],
+          )
+        ).rows[0].merge_pm_location,
+      true,
+    );
+    assert.equal(mergeGsRes.gensets_updated, 1);
+    assert.equal(mergeGsRes.target_name, 'BAR Well 3');
+    const trCountAfterMerge = await db.query<{ count: string }>(
+      `select count(*)::text as count from genset_transfers where genset_id = $1`,
+      [gsMergeUnit.rows[0].id],
+    );
+    assert.equal(trCountAfterMerge.rows[0]?.count, trCountBeforeMerge.rows[0]?.count);
+
+    // Merging BAR Well 3 (GS-MERGE) into occupied BAR Well 4 (GS-BAR4) is rejected for capacity > 1
+    await assert.rejects(
+      () =>
+        runAs(
+          adminId,
+          () => db.query(`select merge_pm_location($1::uuid, $2::uuid)`, [bar3Loc.rows[0].id, bar4Loc.rows[0].id]),
+          true,
+        ),
+      /exceed target facility capacity/i,
+    );
+
+    // Cleanup test gensets
+    await setAuthUid(db, null);
+    await db.query(`delete from gensets where id in ($1, $2, $3)`, [
+      gsPav1.rows[0].id,
+      gsMergeUnit.rows[0].id,
+      gsBar4Unit.rows[0].id,
+    ]);
+    await db.query(`update gensets set status = 'retired', current_location = null where id = $1`, [gsBar1Id]);
+
+    // Re-running 055 migration is idempotent
+    await db.exec(sql55);
 
     // 28. End-state catalog audit: RLS, policies, and SECURITY DEFINER search_path
     const definerFns = await db.query<{ name: string; proconfig: string[] | null }>(

@@ -291,7 +291,7 @@ describe('Supabase SQL migrations integrity', () => {
 
     const rootReadme = fs.readFileSync(path.resolve(process.cwd(), 'README.md'), 'utf8');
     const migrationsReadme = fs.readFileSync(path.join(MIGRATIONS_DIR, 'README.md'), 'utf8');
-    assert.match(rootReadme, /054_pavia_plant_process_units\.sql/);
+    assert.match(rootReadme, /055_non_destructive_seed_and_genset_hardening\.sql/);
     assert.match(migrationsReadme, /\b042\b/);
     assert.match(migrationsReadme, /\b043\b/);
     assert.match(migrationsReadme, /\b044\b/);
@@ -305,6 +305,7 @@ describe('Supabase SQL migrations integrity', () => {
     assert.match(migrationsReadme, /\b052\b/);
     assert.match(migrationsReadme, /\b053\b/);
     assert.match(migrationsReadme, /\b054\b/);
+    assert.match(migrationsReadme, /\b055\b/);
 
     const sql54 = fs.readFileSync(path.join(MIGRATIONS_DIR, '054_pavia_plant_process_units.sql'), 'utf8');
     for (const required of [
@@ -315,6 +316,18 @@ describe('Supabase SQL migrations integrity', () => {
       'Pavia Plant Product Tank 1',
     ]) {
       assert.ok(sql54.includes(required), `054_pavia_plant_process_units.sql missing required construct: ${required}`);
+    }
+
+    const sql55 = fs.readFileSync(path.join(MIGRATIONS_DIR, '055_non_destructive_seed_and_genset_hardening.sql'), 'utf8');
+    for (const required of [
+      'max_active_gensets',
+      'on conflict (organization_id, lower(trim(name))) do nothing',
+      'gensets_status_location_chk',
+      'on delete restrict',
+      'transfer_genset',
+      'gensets_updated',
+    ]) {
+      assert.ok(sql55.includes(required), `055_non_destructive_seed_and_genset_hardening.sql missing required construct: ${required}`);
     }
   });
 

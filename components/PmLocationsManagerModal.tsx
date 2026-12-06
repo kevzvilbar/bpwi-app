@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import {
   insertPmLocationWithFallback,
+  isMissingPmLocationCapacityError,
   isMissingPmLocationMetadataError,
   isMissingPmLocationsTableError,
   normalizeLocationKey,
@@ -166,12 +167,40 @@ export default function PmLocationsManagerModal({
       pm_tasks_updated?: number;
       movements_updated?: number;
       job_orders_updated?: number;
+      gensets_updated?: number;
     };
     setPmLocations((prev) => prev.filter((l) => l.id !== sourceRow.id));
     setMergeSourceId(null);
     setMergeTargetId('');
+    const gensetSuffix =
+      (summary.gensets_updated ?? 0) > 0
+        ? `, ${summary.gensets_updated} genset${summary.gensets_updated === 1 ? '' : 's'}`
+        : '';
     setStatusMsg(
-      `Merged "${sourceRow.name}" into "${summary.target_name ?? 'canonical site'}" (${summary.activities_updated ?? 0} logs, ${summary.pm_tasks_updated ?? 0} PM tasks, ${summary.movements_updated ?? 0} inventory rows updated).`,
+      `Merged "${sourceRow.name}" into "${summary.target_name ?? 'canonical site'}" (${summary.activities_updated ?? 0} logs, ${summary.pm_tasks_updated ?? 0} PM tasks, ${summary.movements_updated ?? 0} inventory rows${gensetSuffix} updated).`,
+    );
+  };
+
+  const updateMaxGensets = async (row: PmLocationRow, nextCap: number) => {
+    if (!canEdit || !tableReady || busy) return;
+    setBusy(true);
+    setErrorMsg('');
+    setStatusMsg('');
+    const { error } = await supabaseBrowser()
+      .from('pm_locations')
+      .update({ max_active_gensets: nextCap })
+      .eq('id', row.id);
+    setBusy(false);
+    if (error) {
+      setErrorMsg(
+        isMissingPmLocationCapacityError(error)
+          ? 'Apply migration 055_non_destructive_seed_and_genset_hardening.sql to configure per-site genset capacity.'
+          : error.message,
+      );
+      return;
+    }
+    setPmLocations((prev) =>
+      prev.map((l) => (l.id === row.id ? { ...l, max_active_gensets: nextCap } : l)),
     );
   };
 
@@ -449,6 +478,23 @@ export default function PmLocationsManagerModal({
                       >
                         Save
                       </button>
+                    )}
+                    {canEdit && tableReady && row.site_type !== 'zone' && row.site_type !== 'bulk_meter' && row.site_type !== 'sedimentation' && !row.parent_id && (
+                      <select
+                        aria-label={`Max gensets for ${row.name}`}
+                        className="input"
+                        style={{ width: 'auto', minWidth: 88, fontSize: 11.5, padding: '3px 6px', flexShrink: 0 }}
+                        value={String(row.max_active_gensets ?? (row.name.toLowerCase() === 'pavia plant' ? 2 : 1))}
+                        disabled={busy}
+                        onChange={(e) => void updateMaxGensets(row, Number(e.target.value))}
+                      >
+                        <option value="0">0 gensets</option>
+                        <option value="1">1 genset</option>
+                        <option value="2">2 gensets</option>
+                        <option value="3">3 gensets</option>
+                        <option value="4">4 gensets</option>
+                        <option value="5">5 gensets</option>
+                      </select>
                     )}
                     {canEdit && tableReady && (
                       <button

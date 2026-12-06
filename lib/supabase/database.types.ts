@@ -419,12 +419,15 @@ export type Database = {
           organization_id: string;
           name: string;
           sort_order: number;
+          parent_id: string | null;
           area_code: string | null;
           site_type: string;
           tank_type: string;
           network_group: string | null;
           inventory_site_name: string | null;
           is_active: boolean;
+          notes: string | null;
+          max_active_gensets: number;
           created_at: string;
         };
         Insert: {
@@ -432,12 +435,15 @@ export type Database = {
           organization_id: string;
           name: string;
           sort_order?: number;
+          parent_id?: string | null;
           area_code?: string | null;
           site_type?: string;
           tank_type?: string;
           network_group?: string | null;
           inventory_site_name?: string | null;
           is_active?: boolean;
+          notes?: string | null;
+          max_active_gensets?: number;
           created_at?: string;
         };
         Update: {
@@ -445,12 +451,15 @@ export type Database = {
           organization_id?: string;
           name?: string;
           sort_order?: number;
+          parent_id?: string | null;
           area_code?: string | null;
           site_type?: string;
           tank_type?: string;
           network_group?: string | null;
           inventory_site_name?: string | null;
           is_active?: boolean;
+          notes?: string | null;
+          max_active_gensets?: number;
           created_at?: string;
         };
         Relationships: [];
@@ -504,6 +513,8 @@ export type Database = {
           genset_id: string;
           from_location: string | null;
           to_location: string | null;
+          from_status: string | null;
+          to_status: string | null;
           reason: string | null;
           moved_by: string | null;
           moved_at: string;
@@ -514,6 +525,8 @@ export type Database = {
           genset_id: string;
           from_location?: string | null;
           to_location?: string | null;
+          from_status?: string | null;
+          to_status?: string | null;
           reason?: string | null;
           moved_by?: string | null;
           moved_at?: string;
@@ -524,6 +537,8 @@ export type Database = {
           genset_id?: string;
           from_location?: string | null;
           to_location?: string | null;
+          from_status?: string | null;
+          to_status?: string | null;
           reason?: string | null;
           moved_by?: string | null;
           moved_at?: string;
@@ -1736,6 +1751,16 @@ export type Database = {
         Args: {
           p_source_id: string;
           p_target_id: string;
+        };
+        Returns: Json;
+      };
+      transfer_genset: {
+        Args: {
+          p_genset_id: string;
+          p_to_location?: string | null;
+          p_new_status?: string | null;
+          p_effective_at?: string;
+          p_reason?: string | null;
         };
         Returns: Json;
       };

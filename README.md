@@ -8,7 +8,7 @@
    supabase link --project-ref <your-project-ref>
    supabase db push
    ```
-   (Run `supabase db push`, or run `supabase/migrations/001_init.sql` through `054_pavia_plant_process_units.sql` in ascending order in the SQL Editor; see [`supabase/migrations/README.md`](supabase/migrations/README.md).)
+   (Run `supabase db push`, or run `supabase/migrations/001_init.sql` through `055_non_destructive_seed_and_genset_hardening.sql` in ascending order in the SQL Editor; see [`supabase/migrations/README.md`](supabase/migrations/README.md).)
 2. Bootstrap the organization and initial admin (sign-ups never auto-promote to `admin`):
    - First, initialize the organization in the Supabase SQL Editor:
      ```sql
