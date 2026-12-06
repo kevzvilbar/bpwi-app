@@ -212,8 +212,8 @@ describe('navigation workspace & role helpers', () => {
     });
 
     const combined = chunks.join('\n');
-    const hideIdx = combined.indexOf('.mobile-topbar-brand,\n.mobile-menu-btn');
-    const hideIdxCrlf = combined.indexOf('.mobile-topbar-brand,\r\n.mobile-menu-btn');
+    const hideIdx = combined.indexOf('.mobile-topbar-brand,\n.mobile-avatar-btn');
+    const hideIdxCrlf = combined.indexOf('.mobile-topbar-brand,\r\n.mobile-avatar-btn');
     const baseHidePos = hideIdx >= 0 ? hideIdx : hideIdxCrlf;
     const mobileRestorePos = combined.indexOf('@media screen and (max-width: 1024px) {\n  .app-sidebar');
     const mobileRestorePosCrlf = combined.indexOf('@media screen and (max-width: 1024px) {\r\n  .app-sidebar');

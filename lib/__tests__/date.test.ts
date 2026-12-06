@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { formatPrintDate, formatShortDayDate } from '../date.ts';
+import { formatPrintDate, formatShortDateRange, formatShortDayDate } from '../date.ts';
 
 describe('formatShortDayDate', () => {
   it('formats YYYY-MM-DD strings into short weekday, day, and month labels', () => {
@@ -25,5 +25,15 @@ describe('formatPrintDate', () => {
     assert.equal(formatPrintDate('not-a-date'), 'not-a-date');
     assert.equal(formatPrintDate('2026-02-31'), '2026-02-31');
     assert.equal(formatPrintDate(''), '');
+  });
+});
+
+describe('formatShortDateRange', () => {
+  it('formats same day, same month, cross-month, cross-year, and invalid date ranges cleanly', () => {
+    assert.equal(formatShortDateRange('2026-12-06', '2026-12-06'), 'Dec 6');
+    assert.equal(formatShortDateRange('2026-12-01', '2026-12-31'), 'Dec 1–31');
+    assert.equal(formatShortDateRange('2026-11-28', '2026-12-06'), 'Nov 28–Dec 6');
+    assert.equal(formatShortDateRange('2026-12-28', '2027-01-03'), 'Dec 28, 2026–Jan 3, 2027');
+    assert.equal(formatShortDateRange('invalid', '2026-12-06'), 'invalid – 2026-12-06');
   });
 });

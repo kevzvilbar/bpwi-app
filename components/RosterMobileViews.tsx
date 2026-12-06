@@ -322,7 +322,7 @@ export default function RosterMobileViews(p: {
                       className={`mobile-week-cell ${vis.isWorking ? 'is-work' : 'is-off'}${sb ? ' is-standby' : ''}${isOffArea ? ' cell-leave' : ''}`}
                       style={shiftAccentVars(vis)}
                     >
-                      <span style={{ fontSize: 9.5, opacity: 0.78 }}>{d.dowLabel} {d.dayNum}</span>
+                      <span style={{ fontSize: 10.5, color: 'var(--text-secondary)', fontWeight: 600 }}>{d.dowLabel} {d.dayNum}</span>
                       <span>{cellShort}</span>
                     </button>
                   );

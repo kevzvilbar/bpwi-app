@@ -79,6 +79,40 @@ export function formatPrintDate(ymd: string): string {
   return `${SHORT_WEEKDAYS[dt.getUTCDay()]}, ${day} ${SHORT_MONTHS[monthIdx]} ${year}`;
 }
 
+function parseYmdParts(ymd: string): { year: number; monthIdx: number; day: number } | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd);
+  if (!m) return null;
+  const year = Number(m[1]);
+  const monthIdx = Number(m[2]) - 1;
+  const day = Number(m[3]);
+  const dt = new Date(Date.UTC(year, monthIdx, day));
+  if (
+    dt.getUTCFullYear() !== year ||
+    dt.getUTCMonth() !== monthIdx ||
+    dt.getUTCDate() !== day
+  ) {
+    return null;
+  }
+  return { year, monthIdx, day };
+}
+
+/** Formats two YYYY-MM-DD dates into a compact human range such as "Dec 1–31" or "Nov 28–Dec 6". */
+export function formatShortDateRange(fromYmd: string, toYmd: string): string {
+  const a = parseYmdParts(fromYmd);
+  const b = parseYmdParts(toYmd);
+  if (!a || !b) return `${fromYmd} – ${toYmd}`;
+  if (fromYmd === toYmd) {
+    return `${SHORT_MONTHS[a.monthIdx]} ${a.day}`;
+  }
+  if (a.year === b.year && a.monthIdx === b.monthIdx) {
+    return `${SHORT_MONTHS[a.monthIdx]} ${a.day}–${b.day}`;
+  }
+  if (a.year === b.year) {
+    return `${SHORT_MONTHS[a.monthIdx]} ${a.day}–${SHORT_MONTHS[b.monthIdx]} ${b.day}`;
+  }
+  return `${SHORT_MONTHS[a.monthIdx]} ${a.day}, ${a.year}–${SHORT_MONTHS[b.monthIdx]} ${b.day}, ${b.year}`;
+}
+
 /** Value for <input type="datetime-local"> showing `date` in Manila time. */
 export function toManilaInput(date: Date) {
   return new Date(date.getTime() + MANILA_OFFSET_MS).toISOString().slice(0, 16);

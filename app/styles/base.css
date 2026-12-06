@@ -30,12 +30,14 @@
   letter-spacing: -0.005em;
   box-shadow: none;
   cursor: pointer;
+  text-decoration: none;
   transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .btn:hover:not(:disabled) {
   background: var(--surface-hover);
   border-color: var(--border-strong);
+  text-decoration: none;
 }
 
 .btn:disabled {

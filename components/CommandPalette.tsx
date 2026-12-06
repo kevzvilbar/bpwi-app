@@ -116,6 +116,7 @@ function CommandPaletteInner({
       onClick={onClose}
     >
       <div className="cmdk-dialog" onClick={(e) => e.stopPropagation()}>
+        <div className="sheet-drag-handle" aria-hidden="true" />
         <div className="cmdk-input-row">
           <svg
             width="16"
@@ -137,7 +138,7 @@ function CommandPaletteInner({
             type="search"
             className="cmdk-input"
             aria-label="Search sites, operators, job orders, and actions"
-            placeholder="Jump to a well/site, operator, job order, or page…"
+            placeholder="Search wells, people, jobs"
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
@@ -160,7 +161,8 @@ function CommandPaletteInner({
             }}
           />
           <button type="button" className="btn btn-xs" onClick={onClose} aria-label="Close search">
-            Esc
+            <span className="desktop-only">Esc</span>
+            <span className="cmdk-close-touch" aria-hidden="true">✕</span>
           </button>
         </div>
 

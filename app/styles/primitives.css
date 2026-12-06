@@ -1266,11 +1266,11 @@
     border-right: none;
   }
   .today-summary-label {
-    font-size: 9.5px;
+    font-size: 10px;
+    line-height: 1.2;
     letter-spacing: 0.02em;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    white-space: normal;
+    overflow-wrap: break-word;
   }
   .today-summary-value {
     font-size: 16px;
@@ -1963,6 +1963,49 @@
   background: var(--surface-muted);
   font-size: 11px;
   color: var(--text-secondary);
+}
+
+.cmdk-close-touch {
+  display: none;
+}
+
+@media screen and (max-width: 1024px) {
+  .cmdk-close-touch {
+    display: inline;
+  }
+}
+
+@media (hover: none), screen and (max-width: 768px) {
+  .cmdk-footer {
+    display: none;
+  }
+}
+
+@media screen and (max-width: 768px) {
+  .cmdk-overlay {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .cmdk-dialog {
+    max-width: 100%;
+    border-radius: 18px 18px 0 0;
+    border-left: none;
+    border-right: none;
+    border-bottom: none;
+    max-height: 85dvh;
+    padding-bottom: env(safe-area-inset-bottom);
+    animation: bpwi-sheet-up 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .cmdk-list {
+    max-height: 62dvh;
+  }
+
+  .cmdk-item {
+    min-height: 44px;
+    padding: 10px 12px;
+  }
 }
 
 /* Per-Well / Site Directory & Unified Detail Hub */

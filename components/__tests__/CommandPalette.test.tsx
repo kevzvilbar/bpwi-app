@@ -79,6 +79,7 @@ describe('CommandPalette', () => {
     );
 
     const searchInput = screen.getByRole('searchbox', { name: /Search sites, operators, job orders, and actions/i });
+    expect(searchInput).toHaveAttribute('placeholder', 'Search wells, people, jobs');
     await user.type(searchInput, 'Juan');
     await user.click(screen.getByRole('option', { name: /Juan Dela Cruz/i }));
 

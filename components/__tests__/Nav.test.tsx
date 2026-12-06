@@ -186,4 +186,33 @@ describe('Nav role-based workspaces', () => {
     expect(within(menu).getByRole('menuitem', { name: /Dark Mode/i })).toBeInTheDocument();
     expect(within(menu).getByRole('menuitem', { name: /Sign out/i })).toBeInTheDocument();
   });
+
+  it('renders crisp page titles and initials avatar in the mobile header, with admin branding moved into the drawer', async () => {
+    mockPathname = '/activities';
+    const user = userEvent.setup();
+    render(
+      <Nav
+        {...baseProps}
+        appTitle="Plant Operations"
+        userName="Kevin Vilbar"
+        role="admin"
+        canEdit={true}
+        isAdmin={true}
+        canGenerate={true}
+        canApprove={true}
+        canVerifyActivity={true}
+        pendingUsersCount={2}
+      />,
+    );
+
+    const banner = screen.getByRole('banner');
+    expect(within(banner).getByText('Monitor')).toBeInTheDocument();
+    const avatarBtn = within(banner).getByRole('button', { name: 'Open menu' });
+    expect(within(avatarBtn).getByText('KV')).toBeInTheDocument();
+    expect(within(banner).queryByRole('button', { name: /Edit app title/i })).not.toBeInTheDocument();
+
+    await user.click(avatarBtn);
+    const drawer = screen.getByRole('dialog', { name: 'App menu' });
+    expect(within(drawer).getByRole('button', { name: /Edit App Title & Company/i })).toBeInTheDocument();
+  });
 });

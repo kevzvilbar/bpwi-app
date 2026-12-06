@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { BAG_FILTER_ACTIVITY_TYPE } from '@/lib/bag-filter';
 import { CHEMICAL_DOSING_ACTIVITY_TYPE } from '@/lib/chemical-dosing';
 import { CHLORINE_REFILL_ACTIVITY_TYPE } from '@/lib/chlorine-refill';
+import { formatShortDateRange } from '@/lib/date';
 import { STOCK_TRANSFER_ACTIVITY_TYPE } from '@/lib/stock-transfer';
 import { shiftMonth } from '@/lib/water-loss-tabulation';
 import { PageHeader } from '@/components/ui';
@@ -193,7 +194,7 @@ export default function PaviaPlantHeaderBar({
           </div>
         ) : (
           <button type="button" className="btn btn-sm" onClick={() => onSetCustomRange(true)}>
-            Custom date range ({fromDate} → {toDate})
+            Custom range ({formatShortDateRange(fromDate, toDate)})
           </button>
         )}
       </div>

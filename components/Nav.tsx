@@ -8,7 +8,7 @@ import { supabaseBrowser } from '@/lib/supabase/client';
 import CommandPalette from '@/components/CommandPalette';
 import NotificationBell from '@/components/NotificationBell';
 import { clearOfflineQueues, describeSignOutOfflineWarning, getOfflineWorkSummary, type OfflineWorkSummary } from '@/lib/offline-queue';
-import { DEFAULT_APP_TITLE, getDocumentTitle, getRoutePageLabel, normalizeAppTitleDisplay } from '@/lib/nav-title';
+import { DEFAULT_APP_TITLE, getDocumentTitle, getMobileHeaderLabel, getRoutePageLabel, normalizeAppTitleDisplay } from '@/lib/nav-title';
 import {
   getDrawerSections,
   getPrimaryNavItems,
@@ -236,6 +236,7 @@ export default function Nav(p: {
   const [orgName, setOrgName] = useState(p.orgName);
   const displayAppTitle = normalizeAppTitleDisplay(appTitle);
   const routePageLabel = getRoutePageLabel(path);
+  const mobilePageLabel = getMobileHeaderLabel(path);
   const displayUserName = p.userName || 'BPWI User';
   const userInitials = displayUserName
     .split(/\s+/)
@@ -574,33 +575,13 @@ export default function Nav(p: {
           <Image
             src="/bpwi-logo.svg"
             alt="BP Waterworks, Inc."
-            width={42}
-            height={32}
+            width={32}
+            height={24}
             unoptimized
             className="topbar-logo"
           />
           <div className="topbar-brand-text">
-            <div className="topbar-title-row">
-              <span className="topbar-title">{displayAppTitle}</span>
-              {p.isAdmin && p.orgId && (
-                <button
-                  type="button"
-                  className="topbar-edit-btn"
-                  onClick={() => {
-                    setTitleErr('');
-                    setEditingTitle(true);
-                  }}
-                  aria-label="Edit app title and company name"
-                  title="Edit title"
-                >
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M12 20h9" />
-                    <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
-                  </svg>
-                </button>
-              )}
-            </div>
-            <div className="topbar-subtitle">{orgName}</div>
+            <span className="topbar-title mobile-page-title">{mobilePageLabel}</span>
           </div>
         </div>
 
@@ -711,16 +692,17 @@ export default function Nav(p: {
           </div>
           <button
             ref={menuBtnRef}
-            className="btn mobile-menu-btn"
+            type="button"
+            className="mobile-avatar-btn"
             onClick={() => setDrawerOpen(true)}
             aria-label="Open menu"
             aria-expanded={drawerOpen}
+            title={`${displayUserName} — Menu`}
           >
-            <Icon name="menu" />
-            <span>Menu</span>
+            <span aria-hidden="true">{userInitials}</span>
             {hasPendingMenuAlerts && (
               <span
-                className={`topbar-pill-badge${
+                className={`mobile-avatar-badge${
                   p.isAdmin && (p.pendingUsersCount ?? 0) > 0 ? ' is-alert' : ''
                 }`}
               >
@@ -821,6 +803,22 @@ export default function Nav(p: {
               Account &amp; Appearance
             </div>
             <div className="stack-sm">
+              {p.isAdmin && p.orgId && (
+                <button
+                  type="button"
+                  className="btn row-between"
+                  onClick={() => {
+                    setDrawerOpen(false);
+                    setTitleErr('');
+                    setEditingTitle(true);
+                  }}
+                >
+                  <span>Edit App Title &amp; Company</span>
+                  <span className="text-secondary-xs font-bold truncate" style={{ maxWidth: 110 }}>
+                    {displayAppTitle}
+                  </span>
+                </button>
+              )}
               {p.hasUser && (
                 <button
                   type="button"

@@ -1,20 +1,21 @@
 export const DEFAULT_APP_TITLE = 'Plant Operations';
 
-const ROUTE_TITLES: Array<{ prefix: string; title: string }> = [
-  { prefix: '/field', title: 'Tasks' },
-  { prefix: '/mobile', title: 'Tasks' },
-  { prefix: '/activities', title: 'Activities' },
-  { prefix: '/sites', title: 'Sites & Wells' },
-  { prefix: '/pm', title: 'PM Plan' },
-  { prefix: '/call-sheet', title: 'Standby' },
-  { prefix: '/inventory', title: 'Inventory' },
-  { prefix: '/reports', title: 'Reports' },
-  { prefix: '/requests', title: 'Change Requests' },
-  { prefix: '/operators', title: 'Operators & Setup' },
-  { prefix: '/org-chart', title: 'Org Chart' },
-  { prefix: '/generate', title: 'Generate Schedule' },
-  { prefix: '/leave', title: 'Leave Summary' },
-  { prefix: '/login', title: 'Sign in' },
+const ROUTE_TITLES: Array<{ prefix: string; title: string; mobileTitle?: string }> = [
+  { prefix: '/field', title: 'Tasks', mobileTitle: 'Today' },
+  { prefix: '/mobile', title: 'Tasks', mobileTitle: 'Today' },
+  { prefix: '/activities', title: 'Activities', mobileTitle: 'Monitor' },
+  { prefix: '/pavia-plant', title: 'Pavia Plant', mobileTitle: 'Pavia Plant' },
+  { prefix: '/sites', title: 'Sites & Wells', mobileTitle: 'Sites' },
+  { prefix: '/pm', title: 'PM Plan', mobileTitle: 'PM Plan' },
+  { prefix: '/call-sheet', title: 'Standby', mobileTitle: 'Standby' },
+  { prefix: '/inventory', title: 'Inventory', mobileTitle: 'Inventory' },
+  { prefix: '/reports', title: 'Reports', mobileTitle: 'Reports' },
+  { prefix: '/requests', title: 'Change Requests', mobileTitle: 'Requests' },
+  { prefix: '/operators', title: 'Operators & Setup', mobileTitle: 'Setup' },
+  { prefix: '/org-chart', title: 'Org Chart', mobileTitle: 'Org Chart' },
+  { prefix: '/generate', title: 'Generate Schedule', mobileTitle: 'Generate' },
+  { prefix: '/leave', title: 'Leave Summary', mobileTitle: 'Leave' },
+  { prefix: '/login', title: 'Sign in', mobileTitle: 'Sign in' },
 ];
 
 export function normalizeAppTitleDisplay(appTitle: string | null | undefined): string {
@@ -28,6 +29,11 @@ export function normalizeAppTitleDisplay(appTitle: string | null | undefined): s
 export function getRoutePageLabel(pathname: string): string {
   const match = ROUTE_TITLES.find((r) => pathname === r.prefix || pathname.startsWith(`${r.prefix}/`));
   return match ? match.title : 'Monthly Schedule';
+}
+
+export function getMobileHeaderLabel(pathname: string): string {
+  const match = ROUTE_TITLES.find((r) => pathname === r.prefix || pathname.startsWith(`${r.prefix}/`));
+  return match ? (match.mobileTitle ?? match.title) : 'Schedule';
 }
 
 export function getDocumentTitle(pathname: string, orgName: string, appTitle: string): string {

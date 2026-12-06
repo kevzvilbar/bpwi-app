@@ -46,6 +46,7 @@ export function SlideOver({
   const panelClass = `slideover-panel slideover-${size}`;
   const content = (
     <>
+      <div className="sheet-drag-handle" aria-hidden="true" />
       <div className="modal-header">
         <div>
           <h2 id={titleId} className="modal-title">
@@ -70,7 +71,7 @@ export function SlideOver({
 
   return (
     <div
-      className="drawer-overlay no-print"
+      className="drawer-overlay slideover-overlay no-print"
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}

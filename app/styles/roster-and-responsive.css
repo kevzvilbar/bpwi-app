@@ -291,7 +291,7 @@
   }
 
   .app-main {
-    padding-bottom: calc(80px + env(safe-area-inset-bottom));
+    padding-bottom: calc(88px + env(safe-area-inset-bottom));
   }
 
   .drawer-nav-link {
@@ -328,7 +328,7 @@
     z-index: 60;
     background: var(--surface);
     border-top: 1px solid var(--border-light);
-    padding: 4px 2px calc(4px + env(safe-area-inset-bottom));
+    padding: 6px 4px calc(8px + env(safe-area-inset-bottom));
     box-shadow: 0 -4px 16px -6px rgba(14, 23, 38, 0.08);
   }
 
@@ -351,21 +351,25 @@
   }
 
   .bottom-nav a {
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 3px;
-    min-height: 54px;
-    padding: 4px 4px;
+    gap: 4px;
+    min-height: 58px;
+    padding: 6px 4px 10px;
     text-decoration: none;
     font-size: 11.5px;
     font-weight: 600;
     white-space: nowrap;
-    border-top: 2px solid transparent;
-    border-radius: 0 0 var(--radius-md) var(--radius-md);
+    border-radius: 10px;
     color: var(--text-secondary);
-    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    transition: transform 0.12s ease, color 0.15s ease;
+  }
+
+  .bottom-nav a:active {
+    transform: scale(0.96);
   }
 
   .bottom-nav a svg {
@@ -374,16 +378,26 @@
   }
 
   .bottom-nav a[aria-current='page'] {
-    border-top-color: var(--primary);
     color: var(--primary);
-    background: var(--surface-muted);
+    background: transparent;
     font-weight: 700;
   }
 
+  .bottom-nav a[aria-current='page']::after {
+    content: '';
+    position: absolute;
+    bottom: 2px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 5px;
+    height: 5px;
+    border-radius: 999px;
+    background: var(--accent);
+  }
+
   [data-theme='dark'] .bottom-nav a[aria-current='page'] {
-    border-top-color: var(--accent);
     color: var(--accent);
-    background: var(--surface-muted);
+    background: transparent;
   }
 }
 
@@ -613,6 +627,11 @@
   color: var(--text-secondary);
   border: 1px solid var(--border-light);
   font-weight: 600;
+}
+
+.mobile-shift-pill:disabled {
+  opacity: 1;
+  cursor: default;
 }
 
 .mobile-week-cell {

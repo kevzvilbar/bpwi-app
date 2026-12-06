@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { supabaseBrowser } from '@/lib/supabase/client';
+import { formatShortDateRange } from '@/lib/date';
 import { DAILY_ACTIVITY_WATER_LOSS_COLUMNS } from '@/lib/query-columns';
 import type { ActivityProfileLookup } from '@/lib/activity-report-parameters';
 import {
@@ -451,7 +452,7 @@ export default function ActivitiesWaterLossTab({
 
             {tabulation.byLocation.length === 0 ? (
               <div className="card-pad text-secondary-sm">
-                No Backwash or Flushing logs found between {fromDate} and {toDate} matching your filters.
+                No Backwash or Flushing logs found for {formatShortDateRange(fromDate, toDate)} matching your filters.
               </div>
             ) : (
               <div style={{ overflowX: 'auto' }}>
@@ -577,7 +578,7 @@ export default function ActivitiesWaterLossTab({
             <div className="card-pad-sm row-between-wrap" style={CARD_HEADER_BORDER}>
               <strong style={{ fontSize: 14 }}>Detailed Backwash &amp; Flushing Logs ({tabulation.entries.length})</strong>
               <span className="text-secondary-xs">
-                {fromDate} to {toDate}
+                {formatShortDateRange(fromDate, toDate)}
               </span>
             </div>
 
