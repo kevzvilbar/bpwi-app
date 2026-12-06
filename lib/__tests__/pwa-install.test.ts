@@ -103,6 +103,13 @@ describe('PWA installability & manifest', () => {
     assert.ok(icons.some((i) => i.sizes === '192x192' && i.purpose === 'any'));
     assert.ok(icons.some((i) => i.sizes === '512x512' && i.purpose === 'any'));
     assert.ok(icons.some((i) => i.sizes === '512x512' && i.purpose === 'maskable'));
+    // Maskable icons must be dedicated full-bleed files, never the rounded 'any' tile.
+    for (const i of icons.filter((x) => x.purpose === 'maskable')) {
+      assert.match(i.src, /app-icon-maskable-(192|512)\.png$/);
+    }
+    for (const i of icons.filter((x) => x.purpose === 'any')) {
+      assert.match(i.src, /app-icon-(192|512)\.png$/);
+    }
     assert.ok((m.shortcuts ?? []).length >= 2);
     const tasksShortcut = (m.shortcuts ?? []).find((s) => s.name === 'Tasks & Logs');
     assert.equal(tasksShortcut?.url, '/field');
@@ -142,7 +149,7 @@ describe('PWA installability & manifest', () => {
   it('keeps sw.js OFFLINE_PAGE_ALLOWLIST restricted to /field while providing offline navigation fallback for /', async () => {
     const swPath = resolve(process.cwd(), 'public/sw.js');
     const source = readFileSync(swPath, 'utf8');
-    assert.match(source, /CACHE_NAME\s*=\s*'bpwi-ops-v12'/);
+    assert.match(source, /CACHE_NAME\s*=\s*'bpwi-ops-v13'/);
     assert.match(source, /OFFLINE_PAGE_ALLOWLIST\s*=\s*new Set\(\['\/field'\]\)/);
 
     // 1. Online navigation to '/' goes network-only and NEVER stores '/' in cache

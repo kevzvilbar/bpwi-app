@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bpwi-ops-v12';
+const CACHE_NAME = 'bpwi-ops-v13';
 const PRECACHE = ['/app-icon.svg', '/apple-touch-icon.png', '/app-icon-192.png', '/app-icon-512.png', '/manifest.webmanifest'];
 // Strict allow-list: only cache HTML for the data-free /field shell, never /mobile, phone lists, user roles, or admin reports.
 const OFFLINE_PAGE_ALLOWLIST = new Set(['/field']);

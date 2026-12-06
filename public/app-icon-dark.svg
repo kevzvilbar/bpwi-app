@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <title>BPWI</title>
+  <rect width="512" height="512" rx="115" ry="115" fill="#0B2559"/>
+  <g transform="translate(98.568 61.701) scale(0.39856)">
+    <defs><clipPath id="drop-clip"><path d="M 395 70 C 337 170 100 380 100 610 A 295 295 0 0 0 690 610 C 690 380 453 170 395 70 Z"/></clipPath></defs>
+    <path d="M 395 70 C 337 170 100 380 100 610 A 295 295 0 0 0 690 610 C 690 380 453 170 395 70 Z" fill="#FFFFFF"/>
+    <g clip-path="url(#drop-clip)" fill="none" stroke="#0B2559" stroke-width="38">
+      <path d="M 0 475 C 80 475 80 413 160 413 C 240 413 240 475 320 475 C 400 475 400 413 480 413 C 560 413 560 475 640 475 C 720 475 720 413 800 413"/>
+      <path d="M 0 682 C 80 682 80 620 160 620 C 240 620 240 682 320 682 C 400 682 400 620 480 620 C 560 620 560 682 640 682 C 720 682 720 620 800 620"/>
+    </g>
+  </g>
+</svg>
