@@ -9,8 +9,6 @@ interface Props {
   onRemove: (idx: number) => void;
 }
 
-const CELL_INPUT_STYLE = { padding: '4px 6px' } as const;
-
 export default function AccomplishmentEntryEditor({ entries, isLocked, onUpdate, onRemove }: Props) {
   return (
     <>
@@ -120,29 +118,28 @@ export default function AccomplishmentEntryEditor({ entries, isLocked, onUpdate,
       </div>
 
       {/* Desktop Editable Rows Table */}
-      <div className="responsive-table-wrap" style={{ overflowX: 'auto' }}>
-        <table className="data-table" style={{ fontSize: 12 }}>
+      <div className="responsive-table-wrap entry-table-shell">
+        <table>
           <thead>
-            <tr style={{ background: 'var(--surface-muted)', textAlign: 'left' }}>
-              <th style={{ padding: '6px 8px', minWidth: 180 }}>Form Column</th>
-              <th style={{ padding: '6px 8px', width: 108 }}>Others (Code)</th>
-              <th style={{ padding: '6px 8px', width: 130 }}>Project / Site</th>
-              <th style={{ padding: '6px 8px', width: 72 }}>PH</th>
-              <th style={{ padding: '6px 8px', width: 72 }}>BLK</th>
-              <th style={{ padding: '6px 8px', width: 72 }}>LOT</th>
-              <th style={{ padding: '6px 8px', width: 108 }}>Started</th>
-              <th style={{ padding: '6px 8px', width: 108 }}>Finished</th>
-              <th style={{ padding: '6px 8px', minWidth: 220 }}>Remarks</th>
-              <th style={{ padding: '6px 8px', width: 42 }}></th>
+            <tr>
+              <th style={{ minWidth: 185 }}>Form Column</th>
+              <th style={{ width: 92 }} title="Others (Specify) code">Code</th>
+              <th style={{ width: 140 }}>Project / Site</th>
+              <th style={{ width: 68 }}>PH</th>
+              <th style={{ width: 68 }}>BLK</th>
+              <th style={{ width: 68 }}>LOT</th>
+              <th style={{ width: 100 }}>Started</th>
+              <th style={{ width: 100 }}>Finished</th>
+              <th style={{ minWidth: 220 }}>Remarks</th>
+              <th style={{ width: 42 }}></th>
             </tr>
           </thead>
           <tbody>
             {entries.map((row, idx) => (
-              <tr key={row.id} style={{ borderBottom: '1px solid var(--border-light)' }}>
-                <td style={{ padding: 4 }}>
+              <tr key={row.id}>
+                <td>
                   <select
-                    className="input"
-                    style={CELL_INPUT_STYLE}
+                    className="input entry-table-input"
                     disabled={isLocked}
                     value={row.column_id ?? '__others__'}
                     onChange={(e) => {
@@ -166,89 +163,82 @@ export default function AccomplishmentEntryEditor({ entries, isLocked, onUpdate,
                     </optgroup>
                   </select>
                 </td>
-                <td style={{ padding: 4 }}>
+                <td>
                   <input
-                    className="input"
-                    style={CELL_INPUT_STYLE}
+                    className="input entry-table-input"
                     disabled={isLocked || row.column_id !== null}
                     placeholder="W.M"
                     value={row.column_id === null ? row.others_specify : ''}
                     onChange={(e) => onUpdate(idx, { others_specify: e.target.value })}
                   />
                 </td>
-                <td style={{ padding: 4 }}>
+                <td>
                   <input
-                    className="input"
-                    style={CELL_INPUT_STYLE}
+                    className="input entry-table-input"
                     disabled={isLocked}
                     placeholder="e.g. Sta. Barbara"
                     value={row.location_project}
                     onChange={(e) => onUpdate(idx, { location_project: e.target.value })}
                   />
                 </td>
-                <td style={{ padding: 4 }}>
+                <td>
                   <input
-                    className="input"
-                    style={CELL_INPUT_STYLE}
+                    className="input entry-table-input"
                     disabled={isLocked}
                     value={row.location_ph}
                     onChange={(e) => onUpdate(idx, { location_ph: e.target.value })}
                   />
                 </td>
-                <td style={{ padding: 4 }}>
+                <td>
                   <input
-                    className="input"
-                    style={CELL_INPUT_STYLE}
+                    className="input entry-table-input"
                     disabled={isLocked}
                     value={row.location_blk}
                     onChange={(e) => onUpdate(idx, { location_blk: e.target.value })}
                   />
                 </td>
-                <td style={{ padding: 4 }}>
+                <td>
                   <input
-                    className="input"
-                    style={CELL_INPUT_STYLE}
+                    className="input entry-table-input"
                     disabled={isLocked}
                     value={row.location_lot}
                     onChange={(e) => onUpdate(idx, { location_lot: e.target.value })}
                   />
                 </td>
-                <td style={{ padding: 4 }}>
+                <td>
                   <input
-                    className="input"
-                    style={CELL_INPUT_STYLE}
+                    className="input entry-table-input"
                     disabled={isLocked}
                     placeholder="3:10 PM"
                     value={row.time_started}
                     onChange={(e) => onUpdate(idx, { time_started: e.target.value })}
                   />
                 </td>
-                <td style={{ padding: 4 }}>
+                <td>
                   <input
-                    className="input"
-                    style={CELL_INPUT_STYLE}
+                    className="input entry-table-input"
                     disabled={isLocked}
                     placeholder="3:54 PM"
                     value={row.time_finished}
                     onChange={(e) => onUpdate(idx, { time_finished: e.target.value })}
                   />
                 </td>
-                <td style={{ padding: 4 }}>
+                <td>
                   <input
-                    className="input"
-                    style={CELL_INPUT_STYLE}
+                    className="input entry-table-input"
                     disabled={isLocked}
                     placeholder="Well / site status, FM & PG readings..."
                     value={row.remarks}
                     onChange={(e) => onUpdate(idx, { remarks: e.target.value })}
                   />
                 </td>
-                <td style={{ padding: 4, textAlign: 'center' }}>
+                <td style={{ textAlign: 'center' }}>
                   {!isLocked && (
                     <button
                       type="button"
-                      className="btn"
-                      style={{ padding: '4px 8px', color: 'var(--danger)' }}
+                      className="btn btn-danger-soft"
+                      aria-label={`Remove row ${idx + 1}`}
+                      style={{ minHeight: 34, width: 34, padding: 0 }}
                       onClick={() => onRemove(idx)}
                       title="Remove row"
                     >

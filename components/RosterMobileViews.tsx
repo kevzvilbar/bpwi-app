@@ -177,24 +177,24 @@ export default function RosterMobileViews(p: {
     <div className="mobile-only-schedule no-print">
       {/* Compact Mobile Header */}
       <div className="mobile-roster-header">
-        <div className="row-xs" style={{ gap: 6, minWidth: 0 }}>
+        <div className="row-xs" style={{ gap: 2, minWidth: 0 }}>
           {p.onGoMonth && (
             <button
               type="button"
-              className="btn btn-sm"
+              className="btn mobile-roster-chevron-btn"
               aria-label="Previous month in mobile roster"
               onClick={() => p.onGoMonth?.(-1)}
             >
               ‹
             </button>
           )}
-          <span style={{ fontWeight: 700, fontSize: 16, color: 'var(--text)' }} className="truncate">
+          <span style={{ fontWeight: 700, fontSize: 15.5, color: 'var(--text)' }} className="truncate">
             {p.monthLabel || formatShortMobileDate(`${p.month}-01`, '', p.today)}
           </span>
           {p.onGoMonth && (
             <button
               type="button"
-              className="btn btn-sm"
+              className="btn mobile-roster-chevron-btn"
               aria-label="Next month in mobile roster"
               onClick={() => p.onGoMonth?.(1)}
             >
@@ -202,11 +202,11 @@ export default function RosterMobileViews(p: {
             </button>
           )}
         </div>
-        <div className="row-xs" style={{ gap: 6, flexShrink: 0 }}>
-          {p.onGoToday && (
+        <div className="row-xs" style={{ gap: 4, flexShrink: 0 }}>
+          {p.onGoToday && view !== 'day' && (selectedDate !== p.today || !p.today.startsWith(p.month)) && (
             <button
               type="button"
-              className="btn btn-sm"
+              className="btn mobile-roster-edit-btn"
               aria-label="Jump to today in mobile roster"
               onClick={() => {
                 if (p.today.startsWith(p.month)) setSelectedDate(p.today);
@@ -219,7 +219,7 @@ export default function RosterMobileViews(p: {
           {p.onSearchChange && (
             <button
               type="button"
-              className="btn btn-sm"
+              className="btn mobile-roster-icon-btn"
               aria-label="Filter operators in mobile roster"
               aria-expanded={searchOpen || Boolean(p.search)}
               onClick={() => setSearchOpen((v) => !v)}
@@ -232,7 +232,7 @@ export default function RosterMobileViews(p: {
           )}
           <button
             type="button"
-            className="btn btn-sm"
+            className="btn mobile-roster-icon-btn"
             aria-label="Open shift legend"
             onClick={() => setLegendOpen(true)}
           >
@@ -241,7 +241,7 @@ export default function RosterMobileViews(p: {
           {p.canOperate && p.onToggleEditMode && (
             <button
               type="button"
-              className={p.editMode ? 'btn btn-primary btn-sm' : 'btn btn-sm'}
+              className={p.editMode ? 'btn btn-primary mobile-roster-edit-btn' : 'btn mobile-roster-edit-btn'}
               aria-label={
                 p.editMode
                   ? 'Finish editing schedule'
@@ -293,11 +293,11 @@ export default function RosterMobileViews(p: {
       {/* 1. DAY VIEW (Default on mobile) */}
       {view === 'day' && (
         <div style={{ display: 'grid', gap: 8 }}>
-          <div className="row-between" style={{ gap: 6, alignItems: 'center' }}>
-            <button type="button" className="btn btn-sm" onClick={() => stepDay(-1)} aria-label="Previous day">
+          <div className="mobile-day-strip-row">
+            <button type="button" className="mobile-day-nav-btn" onClick={() => stepDay(-1)} aria-label="Previous day">
               ‹
             </button>
-            <div className="mobile-day-strip flex-1" role="group" aria-label="Select day">
+            <div className="mobile-day-strip" role="group" aria-label="Select day">
               {weekDays.map((d) => {
                 const isSel = d.date === selectedDate;
                 const isToday = d.date === p.today;
@@ -316,7 +316,7 @@ export default function RosterMobileViews(p: {
                 );
               })}
             </div>
-            <button type="button" className="btn btn-sm" onClick={() => stepDay(1)} aria-label="Next day">
+            <button type="button" className="mobile-day-nav-btn" onClick={() => stepDay(1)} aria-label="Next day">
               ›
             </button>
           </div>
@@ -356,11 +356,26 @@ export default function RosterMobileViews(p: {
             );
           })()}
 
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', fontSize: 12, padding: '2px 2px' }}>
-            <Badge tone="ok" size="sm">{dayCoverage.duty} On Duty</Badge>
-            <Badge tone="violet" size="sm">{dayCoverage.sb} Standby</Badge>
-            <Badge tone="neutral" size="sm">{dayCoverage.off} Off</Badge>
-            <Badge tone="danger" size="sm">{dayCoverage.leave} Leave</Badge>
+          <div className="row-between-wrap" style={{ gap: 6, alignItems: 'center', fontSize: 12, padding: '2px 2px' }}>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+              <Badge tone="ok" size="sm">{dayCoverage.duty} On Duty</Badge>
+              <Badge tone="violet" size="sm">{dayCoverage.sb} Standby</Badge>
+              <Badge tone="neutral" size="sm">{dayCoverage.off} Off</Badge>
+              <Badge tone="danger" size="sm">{dayCoverage.leave} Leave</Badge>
+            </div>
+            {p.onGoToday && (selectedDate !== p.today || !p.today.startsWith(p.month)) && (
+              <button
+                type="button"
+                className="btn btn-xs"
+                aria-label="Jump to today in mobile roster"
+                onClick={() => {
+                  if (p.today.startsWith(p.month)) setSelectedDate(p.today);
+                  p.onGoToday?.();
+                }}
+              >
+                Today
+              </button>
+            )}
           </div>
 
           <div className="card mobile-roster-list">

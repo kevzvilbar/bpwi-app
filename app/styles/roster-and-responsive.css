@@ -271,6 +271,9 @@
   .mobile-only-schedule {
     display: grid;
     gap: 10px;
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: clip;
   }
 
   .pm-layout {
@@ -435,7 +438,6 @@
   .mobile-toolbar-compact .input,
   .mobile-toolbar-compact select,
   .mobile-roster-tab,
-  .mobile-day-pill,
   .mobile-shift-pill,
   .mobile-row-menu-btn {
     min-height: 44px;
@@ -721,26 +723,77 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 6px;
   padding: 2px 0;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.mobile-roster-icon-btn {
+  min-width: 36px;
+  width: 36px;
+  min-height: 44px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mobile-roster-chevron-btn {
+  min-width: 30px;
+  width: 30px;
+  min-height: 44px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+.mobile-roster-edit-btn {
+  min-height: 44px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+
+.mobile-day-strip-row {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) 28px;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+}
+
+.mobile-day-nav-btn {
+  width: 28px;
+  min-width: 28px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 8px;
+  border: 1px solid var(--border-light);
+  background: transparent;
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 16px;
 }
 
 .mobile-day-strip {
-  display: flex;
-  gap: 6px;
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: none;
-  padding: 2px 1px;
-}
-
-.mobile-day-strip::-webkit-scrollbar {
-  display: none;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+  min-width: 0;
+  width: 100%;
+  padding: 2px 0;
 }
 
 .mobile-day-pill {
-  flex: 1 0 46px;
-  min-height: 52px;
+  min-width: 0;
+  width: 100%;
+  min-height: 48px;
   border-radius: 10px;
   border: 1px solid var(--border);
   background: var(--surface);
@@ -751,7 +804,7 @@
   justify-content: center;
   gap: 2px;
   cursor: pointer;
-  padding: 4px 6px;
+  padding: 4px 2px;
   transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.08s ease;
 }
 

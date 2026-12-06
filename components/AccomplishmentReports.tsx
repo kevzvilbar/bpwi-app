@@ -11,12 +11,8 @@ import {
   fetchPaviaReadingsForReport,
 } from '@/lib/query-columns';
 import type { DailyActivityRow } from '@/lib/activity-types';
-import {
-  buildReportEntriesFromSources,
-  type AccomplishmentEntry,
-  type AccomplishmentReportRow,
-  type PaviaDailyReadingForReport,
-} from '@/lib/accomplishment-form';
+import { buildReportEntriesFromSources, type AccomplishmentEntry, type AccomplishmentReportRow, type PaviaDailyReadingForReport } from '@/lib/accomplishment-form';
+import { formatShortDayDate } from '@/lib/date';
 import AccomplishmentFormSheet from '@/components/AccomplishmentFormSheet';
 import AccomplishmentEntryEditor from '@/components/AccomplishmentEntryEditor';
 import EmployeeAccomplishmentGenerator from '@/components/EmployeeAccomplishmentGenerator';
@@ -26,7 +22,7 @@ import SignaturePadModal, { USER_SIGNATURE_UPDATED_EVENT } from '@/components/Si
 import { isMissingSignatureSchemaError, stripSignatureColumns } from '@/lib/signature-utils';
 import { SampleBadge } from '@/components/SampleBadge';
 import { NAV_TAB_SYNC_EVENT, resolveReportsTab, type ReportsTabId } from '@/lib/navigation';
-import { AlertBanner, SegmentedTabs } from '@/components/ui';
+import { AlertBanner, Badge, DatePickerButton, SegmentedTabs } from '@/components/ui';
 import { buildPrintDocumentTitle, printDocument } from '@/lib/print-document';
 
 export interface HeadOption {
@@ -735,18 +731,22 @@ export default function AccomplishmentReports(p: Props) {
               </div>
             )}
 
-            <div className="report-meta-grid">
-              <label style={{ fontSize: 12, display: 'grid', gap: 4 }}>
-                Report Date
-                <input
-                  type="date"
-                  className="input"
+            <div className="report-meta-grid--structured">
+              <div className="field-label report-meta-span-3" style={{ fontSize: 12 }}>
+                <span>Report Date</span>
+                <DatePickerButton
                   value={reportDate}
-                  onChange={(e) => loadDateIntoEditor(e.target.value)}
+                  today={p.today}
+                  showYear
+                  ariaLabel="Report Date"
+                  className="date-picker-input"
+                  onChange={(next) => {
+                    if (next) loadDateIntoEditor(next);
+                  }}
                 />
-              </label>
+              </div>
 
-              <label style={{ fontSize: 12, display: 'grid', gap: 4 }}>
+              <label className="field-label report-meta-span-4" style={{ fontSize: 12 }}>
                 Shift
                 <select
                   className="input"
@@ -763,7 +763,7 @@ export default function AccomplishmentReports(p: Props) {
                 </select>
               </label>
 
-              <label className="report-meta-full" style={{ fontSize: 12, display: 'grid', gap: 4 }}>
+              <label className="field-label report-meta-span-5" style={{ fontSize: 12 }}>
                 Assigned Department Head *
                 <select
                   className="input"
@@ -780,7 +780,7 @@ export default function AccomplishmentReports(p: Props) {
                 </select>
               </label>
 
-              <label style={{ fontSize: 12, display: 'grid', gap: 4 }}>
+              <label className="field-label report-meta-span-6" style={{ fontSize: 12 }}>
                 Prepared By
                 <input
                   className="input"
@@ -790,7 +790,7 @@ export default function AccomplishmentReports(p: Props) {
                 />
               </label>
 
-              <label style={{ fontSize: 12, display: 'grid', gap: 4 }}>
+              <label className="field-label report-meta-span-6" style={{ fontSize: 12 }}>
                 Designation / Title
                 <input
                   className="input"
@@ -800,18 +800,18 @@ export default function AccomplishmentReports(p: Props) {
                 />
               </label>
 
-              <div className="report-meta-full row-between-wrap" style={{ padding: '6px 10px', borderRadius: 6, background: 'var(--surface-muted)', border: '1px solid var(--border-light)', gap: 8 }}>
+              <div className="report-meta-span-12 report-sig-strip">
                 <div className="row-wrap" style={{ gap: 8, alignItems: 'center' }}>
-                  <span style={{ fontSize: 12, fontWeight: 700 }}>Prepared Signature (Optional):</span>
+                  <span style={{ fontSize: 12, fontWeight: 700 }}>Prepared Signature (Optional)</span>
                   {preparedSig ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={preparedSig}
                       alt="Prepared signature"
-                      style={{ height: 28, maxWidth: 140, objectFit: 'contain', background: '#ffffff', borderRadius: 4, border: '1px solid var(--border-light)', padding: '1px 4px' }}
+                      className="report-sig-thumb"
                     />
                   ) : (
-                    <span className="text-secondary-xs">Not attached (uses printed name)</span>
+                    <span className="text-secondary-xs">Not attached · uses printed name</span>
                   )}
                 </div>
                 {!isLocked && (
@@ -867,18 +867,24 @@ export default function AccomplishmentReports(p: Props) {
               </label>
             )}
 
-            <div className="mobile-action-grid">
-              <button type="button" className="btn" disabled={busy || isLocked} onClick={pullActivitiesForDate}>
-                Load Logged Activities ({reportDate})
-              </button>
-              <button
-                type="button"
-                className="btn btn-add"
-                disabled={isLocked}
-                onClick={() => setEntries((prev) => [...prev, emptyEntry(prev.length)])}
-              >
-                + Add Row
-              </button>
+            <div className="row-between-wrap" style={{ gap: 8 }}>
+              <div className="row-xs" style={{ gap: 8 }}>
+                <strong style={{ fontSize: 13 }}>Activity Entries</strong>
+                <Badge tone="neutral" size="sm">{entries.length}</Badge>
+              </div>
+              <div className="mobile-action-grid">
+                <button type="button" className="btn btn-sm" disabled={busy || isLocked} onClick={pullActivitiesForDate}>
+                  Load Logged Activities ({formatShortDayDate(reportDate)})
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-add btn-sm"
+                  disabled={isLocked}
+                  onClick={() => setEntries((prev) => [...prev, emptyEntry(prev.length)])}
+                >
+                  + Add Row
+                </button>
+              </div>
             </div>
 
             <AccomplishmentEntryEditor
@@ -888,7 +894,7 @@ export default function AccomplishmentReports(p: Props) {
               onRemove={(idx) => setEntries((prev) => prev.filter((_, i) => i !== idx))}
             />
 
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
+            <div className="report-editor-footer">
               <button type="button" className="btn" onClick={() => setShowPreview((v) => !v)}>
                 {showPreview ? 'Hide Form Preview' : 'Show Official Form Preview'}
               </button>

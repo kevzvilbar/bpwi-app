@@ -97,12 +97,14 @@ export default function AccomplishmentFormSheet({
           color: #0f172a;
         }
         .bpems-subhdr {
-          font-size: 6.8px !important;
+          font-size: 6.5px !important;
           letter-spacing: -0.02em;
+          line-height: 1.15;
           word-break: normal;
-          overflow-wrap: break-word;
-          height: 28px;
-          padding: 2px 2px !important;
+          overflow-wrap: normal;
+          hyphens: none;
+          height: 30px;
+          padding: 3px 2px !important;
         }
         .bpems-chk {
           text-align: center;
@@ -119,7 +121,7 @@ export default function AccomplishmentFormSheet({
           padding: '14px 16px 12px',
           border: '1px solid #cbd5e1',
           borderRadius: 6,
-          minWidth: 1020,
+          minWidth: 1080,
           boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
         }}
       >
@@ -148,22 +150,26 @@ export default function AccomplishmentFormSheet({
         {/* Exact BPEMS-F-002 Table */}
         <table className="bpems-table">
           <colgroup>
-            {/* 7 TECHNICAL + 7 PROJECT = 14 narrow columns */}
-            {Array.from({ length: 14 }).map((_, i) => (
-              <col key={`c-${i}`} style={{ width: '3.2%' }} />
+            {/* 7 TECHNICAL columns (27.8% total) */}
+            {['3.5%', '4.3%', '3.8%', '4.0%', '3.8%', '4.8%', '3.6%'].map((w, i) => (
+              <col key={`tech-${i}`} style={{ width: w }} />
+            ))}
+            {/* 7 PROJECT columns (19.8% total) */}
+            {['2.5%', '2.5%', '2.8%', '3.0%', '3.0%', '2.8%', '3.2%'].map((w, i) => (
+              <col key={`proj-${i}`} style={{ width: w }} />
             ))}
             {/* OTHERS (SPECIFY) */}
-            <col style={{ width: '4.5%' }} />
-            {/* LOCATION: PROJECT, PH, BLK, LOT */}
-            <col style={{ width: '5.5%' }} />
-            <col style={{ width: '2.6%' }} />
-            <col style={{ width: '2.6%' }} />
-            <col style={{ width: '2.6%' }} />
-            {/* TIME: STARTED, FINISHED */}
+            <col style={{ width: '4.4%' }} />
+            {/* LOCATION: PROJECT, PH, BLK, LOT (12.8% total) */}
+            <col style={{ width: '5.6%' }} />
+            <col style={{ width: '2.4%' }} />
+            <col style={{ width: '2.4%' }} />
+            <col style={{ width: '2.4%' }} />
+            {/* TIME: STARTED, FINISHED (9.6% total) */}
             <col style={{ width: '4.8%' }} />
             <col style={{ width: '4.8%' }} />
-            {/* REMARKS */}
-            <col style={{ width: '27.8%' }} />
+            {/* REMARKS (25.6% total -> 100.0% sum) */}
+            <col style={{ width: '25.6%' }} />
           </colgroup>
           <thead>
             <tr>
