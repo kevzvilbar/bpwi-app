@@ -1,12 +1,14 @@
 # BPWI Monitoring (Next.js + Supabase + Vercel)
 
+> **New maintainer?** Start with [`HANDOVER.md`](HANDOVER.md) for current release state, recent features, key invariants, and known tech debt.
+
 ## Setup
 1. Create a Supabase project and apply migrations via Supabase CLI (recommended default):
    ```bash
    supabase link --project-ref <your-project-ref>
    supabase db push
    ```
-   (Run `supabase db push`, or run `supabase/migrations/001_init.sql` through `051_activity_site_validation_and_location_merge.sql` in ascending order in the SQL Editor; see [`supabase/migrations/README.md`](supabase/migrations/README.md).)
+   (Run `supabase db push`, or run `supabase/migrations/001_init.sql` through `052_allow_self_verification_undo.sql` in ascending order in the SQL Editor; see [`supabase/migrations/README.md`](supabase/migrations/README.md).)
 2. Bootstrap the organization and initial admin (sign-ups never auto-promote to `admin`):
    - First, initialize the organization in the Supabase SQL Editor:
      ```sql
