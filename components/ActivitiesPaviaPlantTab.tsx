@@ -545,6 +545,12 @@ export default function ActivitiesPaviaPlantTab({
             orgId={orgId}
             today={today}
             rates={rateHistory}
+            powerMeterMultiplier={plantConfig.power_meter_multiplier}
+            unitCostsByCode={unitCostsByCode}
+            onOpenPlantSettings={() => {
+              setRatesModalOpen(false);
+              setConfigModalOpen(true);
+            }}
             onClose={() => setRatesModalOpen(false)}
             onRatesUpdated={setRateHistory}
           />
