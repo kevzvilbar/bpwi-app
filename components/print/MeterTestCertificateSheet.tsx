@@ -34,6 +34,8 @@ interface MeterTestCertificateSheetProps {
   verifier: ReturnType<typeof resolveActivityVerifier>;
   gpsInfo: ReturnType<typeof formatTaggedGpsPosition>;
   fetchedSig: { id: string; data: string | null } | null;
+  preparedSignatureUrl?: string | null;
+  verifiedSignatureUrl?: string | null;
 }
 
 const fmtTs = formatReportPrintedTs;
@@ -48,6 +50,8 @@ export default function MeterTestCertificateSheet({
   verifier,
   gpsInfo,
   fetchedSig,
+  preparedSignatureUrl = null,
+  verifiedSignatureUrl = null,
 }: MeterTestCertificateSheetProps) {
   const det: Record<string, unknown> = act?.details ?? {};
   const detPrim = (k: string): string | number | null => {
@@ -166,6 +170,8 @@ export default function MeterTestCertificateSheet({
           variant="calm"
           entries={[
             {
+              signatureUrl: preparedSignatureUrl,
+              signatureAlt: 'Tested by signature',
               printedName: leadOp?.full_name ?? '',
               roleTitle: 'Tested By',
               subtitle: 'Field Technician / Operator',
@@ -183,6 +189,8 @@ export default function MeterTestCertificateSheet({
               subtitle: 'Signature over Printed Name',
             },
             {
+              signatureUrl: verifiedSignatureUrl,
+              signatureAlt: 'Verified by signature',
               printedName: verifier?.name ?? '',
               roleTitle: 'Verified / Noted By',
               subtitle: verifier

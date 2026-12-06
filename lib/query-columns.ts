@@ -56,6 +56,9 @@ export const PM_TASK_MONITOR_COLUMNS_LEGACY =
 export const ACCOMPLISHMENT_REPORT_COLUMNS =
   'id, organization_id, report_date, shift_type_id, operator_id, submitted_by, assigned_head_id, prepared_by_name, prepared_by_title, checked_by_name, checked_by_title, status, entries, summary_notes, head_remarks, submitted_at, checked_by, checked_at, is_sample, sample_expires_at, created_at, updated_at';
 
+export const ACCOMPLISHMENT_REPORT_COLUMNS_058 =
+  'id, organization_id, report_date, shift_type_id, operator_id, submitted_by, assigned_head_id, prepared_by_name, prepared_by_title, prepared_signature_data, checked_by_name, checked_by_title, checked_signature_data, status, entries, summary_notes, head_remarks, submitted_at, checked_by, checked_at, is_sample, sample_expires_at, created_at, updated_at';
+
 export const PAVIA_READING_REPORT_COLUMNS =
   'id, reading_date, reading_time, power_meter_kwh, intake_raw_m3, pre_mmf_m3, post_bf_product_m3, distribution_m3, free_water_m3, clarifier_desludging, logged_by, logged_by_operator_id, notes, created_at';
 

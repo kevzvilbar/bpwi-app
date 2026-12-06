@@ -1,6 +1,12 @@
 'use client';
 
-import { formatPhp, type PaviaPlantSummary } from '@/lib/pavia-plant-ops';
+import {
+  formatPhp,
+  getActiveCustomMeters,
+  resolvePaviaMeterLabel,
+  type PaviaPlantConfigRow,
+  type PaviaPlantSummary,
+} from '@/lib/pavia-plant-ops';
 import { formatPrintDate, formatShortDayDate } from '@/lib/date';
 import { buildPrintDocumentTitle } from '@/lib/print-document';
 import PrintableDocumentShell from '@/components/PrintableDocumentShell';
@@ -21,6 +27,9 @@ export interface PrintablePaviaPlantReportProps {
   toDate: string;
   canManageCosts: boolean;
   summary: PaviaPlantSummary;
+  plantConfig?: Partial<PaviaPlantConfigRow> | null;
+  preparedByName?: string;
+  preparedSignatureUrl?: string | null;
   onClose: () => void;
 }
 
@@ -30,11 +39,22 @@ export default function PrintablePaviaPlantReport({
   toDate,
   canManageCosts,
   summary,
+  plantConfig = null,
+  preparedByName,
+  preparedSignatureUrl = null,
   onClose,
 }: PrintablePaviaPlantReportProps) {
   const printedTs = formatReportPrintedTs(new Date().toISOString());
   const { totals, compliance } = summary;
   const documentTitle = buildPrintDocumentTitle(['BPWI_Pavia_Plant_Ops', fromDate, toDate]);
+  const activeCustomMeters = getActiveCustomMeters(plantConfig);
+  const showBelcy = totals.belcyCommercialDaysCount > 0 || totals.belcyCommercialM3 > 0;
+  const lblPower = resolvePaviaMeterLabel(plantConfig, 'power_meter_kwh', { short: true });
+  const lblIntake = resolvePaviaMeterLabel(plantConfig, 'intake_raw_m3', { short: true });
+  const lblPreMmf = resolvePaviaMeterLabel(plantConfig, 'pre_mmf_m3', { short: true });
+  const lblBelcy = resolvePaviaMeterLabel(plantConfig, 'belcy_commercial_m3', { short: true });
+  const lblDist = resolvePaviaMeterLabel(plantConfig, 'distribution_m3', { short: true });
+  const lblFree = resolvePaviaMeterLabel(plantConfig, 'free_water_m3', { short: true });
 
   const activeDays = summary.days.filter(
     (d) =>
@@ -79,17 +99,27 @@ export default function PrintablePaviaPlantReport({
 
       <div style={{ ...PRINT_META_GRID_STYLE, fontVariantNumeric: 'tabular-nums' }}>
         <div>
-          <strong>Intake Raw:</strong> {fmt(totals.intakeRawM3, 1)} m³
+          <strong>{lblIntake}:</strong> {fmt(totals.intakeRawM3, 1)} m³
         </div>
         <div>
-          <strong>Pre-MMF:</strong> {fmt(totals.preMmfM3, 1)} m³
+          <strong>{lblPreMmf}:</strong> {fmt(totals.preMmfM3, 1)} m³
+        </div>
+        {showBelcy && (
+          <div>
+            <strong>{lblBelcy}:</strong> {fmt(totals.belcyCommercialM3, 1)} m³
+          </div>
+        )}
+        <div>
+          <strong>{lblDist}:</strong> {fmt(totals.distributionM3, 1)} m³
         </div>
         <div>
-          <strong>Distribution:</strong> {fmt(totals.distributionM3, 1)} m³
+          <strong>{lblFree}:</strong> {fmt(totals.freeWaterM3, 1)} m³
         </div>
-        <div>
-          <strong>Free Water:</strong> {fmt(totals.freeWaterM3, 1)} m³
-        </div>
+        {activeCustomMeters.map((cm) => (
+          <div key={cm.key}>
+            <strong>{cm.name}:</strong> {fmt(totals.customMeterTotals[cm.key] ?? 0, 1)} {cm.unit}
+          </div>
+        ))}
         <div>
           <strong>Backwash:</strong> {fmt(totals.backwashM3, 1)} m³ ({totals.backwashRuns}×)
         </div>
@@ -128,11 +158,17 @@ export default function PrintablePaviaPlantReport({
           <thead>
             <tr>
               <th style={PRINT_TH_STYLE}>Date</th>
-              <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>Power (kWh)</th>
-              <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>Intake (m³)</th>
-              <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>Pre-MMF (m³)</th>
-              <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>Dist (m³)</th>
-              <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>Free (m³)</th>
+              <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>{lblPower} (kWh)</th>
+              <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>{lblIntake} (m³)</th>
+              <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>{lblPreMmf} (m³)</th>
+              {showBelcy && <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>{lblBelcy} (m³)</th>}
+              <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>{lblDist} (m³)</th>
+              <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>{lblFree} (m³)</th>
+              {activeCustomMeters.map((cm) => (
+                <th key={cm.key} style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>
+                  {cm.name} ({cm.unit})
+                </th>
+              ))}
               <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>BW (m³)</th>
               <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>PAC (kg)</th>
               <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>Poly (kg)</th>
@@ -158,8 +194,14 @@ export default function PrintablePaviaPlantReport({
                 <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>{fmt(d.powerKwh, 1)}</td>
                 <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>{fmt(d.intakeRawM3, 1)}</td>
                 <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>{fmt(d.preMmfM3, 1)}</td>
+                {showBelcy && <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>{fmt(d.belcyCommercialM3, 1)}</td>}
                 <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>{fmt(d.distributionM3, 1)}</td>
                 <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>{fmt(d.freeWaterM3, 1)}</td>
+                {activeCustomMeters.map((cm) => (
+                  <td key={cm.key} style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>
+                    {fmt(d.customMeterDeltas[cm.key], 1)}
+                  </td>
+                ))}
                 <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>{fmt(d.backwashM3, 1)}</td>
                 <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>{fmt(d.pacKg, 1)}</td>
                 <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>{fmt(d.polymerKg, 1)}</td>
@@ -191,7 +233,13 @@ export default function PrintablePaviaPlantReport({
       <ReportSignatureGrid
         variant="calm"
         entries={[
-          { topLabel: 'Prepared by:', roleTitle: 'Plant Operator / Lead' },
+          {
+            topLabel: 'Prepared by:',
+            printedName: preparedByName,
+            signatureUrl: preparedSignatureUrl,
+            signatureAlt: preparedByName ? `${preparedByName} signature` : 'Prepared by signature',
+            roleTitle: 'Plant Operator / Lead',
+          },
           { topLabel: 'Checked by:', roleTitle: 'Department Head' },
           { topLabel: 'Noted by:', roleTitle: 'Operations Manager / Admin' },
         ]}

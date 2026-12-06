@@ -221,4 +221,53 @@ describe('PrintableActivityReport parameter labels & verifier attribution', () =
       unmount();
     }
   });
+
+  it('renders prepared and verified signature images only when verified', () => {
+    const prepSig = 'data:image/png;base64,PREP';
+    const verSig = 'data:image/png;base64,VERIF';
+
+    const { rerender } = render(
+      <PrintableActivityReport
+        mode="activity"
+        orgName="BP Waterworks, Inc."
+        activity={{
+          ...BASE_ACT,
+          status: 'verified',
+          prepared_signature_data: prepSig,
+          verified_signature_data: verSig,
+        }}
+        operators={OPERATORS}
+        profiles={PROFILES}
+        areas={AREAS}
+        shifts={SHIFTS}
+        onClose={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByAltText('Prepared by signature')).toHaveAttribute('src', prepSig);
+    expect(screen.getByAltText('Verified by signature')).toHaveAttribute('src', verSig);
+
+    rerender(
+      <PrintableActivityReport
+        mode="activity"
+        orgName="BP Waterworks, Inc."
+        activity={{
+          ...BASE_ACT,
+          status: 'submitted',
+          verified_by: null,
+          verified_at: null,
+          prepared_signature_data: prepSig,
+          verified_signature_data: verSig,
+        }}
+        operators={OPERATORS}
+        profiles={PROFILES}
+        areas={AREAS}
+        shifts={SHIFTS}
+        onClose={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByAltText('Prepared by signature')).toHaveAttribute('src', prepSig);
+    expect(screen.queryByAltText('Verified by signature')).not.toBeInTheDocument();
+  });
 });

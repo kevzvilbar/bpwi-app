@@ -26,6 +26,8 @@ interface WellPulloutReportSheetProps {
   verifiedByName?: string | null;
   verifiedByTitle?: string | null;
   verifiedAt?: string | null;
+  preparedSignatureUrl?: string | null;
+  verifiedSignatureUrl?: string | null;
 }
 
 type FieldRowSpec = {
@@ -259,6 +261,8 @@ export default function WellPulloutReportSheet({
   verifiedByName = null,
   verifiedByTitle = null,
   verifiedAt = null,
+  preparedSignatureUrl = null,
+  verifiedSignatureUrl = null,
 }: WellPulloutReportSheetProps) {
   const w = resolveInstalledPulloutSpecs(hydrateWellPulloutDetails(activity.details ?? {}), activity.activity_date);
   const derivedMY = deriveMonthYear(activity.activity_date || w.dateStarted);
@@ -270,6 +274,7 @@ export default function WellPulloutReportSheet({
   const performedByDisplay =
     Array.from(new Set([leadOpName, ...crewNames].filter(Boolean))).join(', ') || w.performedByContractor || '';
   const signatureDataUrl = typeof activity.details?.signatureDataUrl === 'string' ? activity.details.signatureDataUrl : '';
+  const contractorSigUrl = signatureDataUrl || preparedSignatureUrl || '';
   const irRows = Array.from({ length: 34 }, (_, idx) => idx + 1);
 
   const headerMetaFields = [
@@ -657,12 +662,11 @@ export default function WellPulloutReportSheet({
             <div className="font-bold" style={{ fontSize: 8.5 }}>Performed By:</div>
             <div className="text-center" style={{ paddingTop: 2 }}>
               <div style={S.sigLine}>
-                {signatureDataUrl ? (
+                {contractorSigUrl && (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={signatureDataUrl} alt="Contractor signature" style={S.sigImg} />
-                ) : (
-                  performedByDisplay
+                  <img src={contractorSigUrl} alt="Contractor signature" style={{ ...S.sigImg, maxHeight: 20, display: 'block', margin: '0 auto 1px' }} />
                 )}
+                {performedByDisplay && <div>{performedByDisplay}</div>}
               </div>
               <div className="font-bold" style={S.sigSub}>Contractor&apos;s Name / Signature / Date</div>
             </div>
@@ -686,6 +690,8 @@ export default function WellPulloutReportSheet({
         entries={[
           {
             topLabel: 'Checked By:',
+            signatureUrl: verifiedSignatureUrl,
+            signatureAlt: 'Checked by signature',
             printedName: w.checkedByCoordinator.trim() || verifiedByName?.trim() || '',
             roleTitle: '',
             subtitle: verifiedByName
@@ -696,7 +702,7 @@ export default function WellPulloutReportSheet({
           },
           { topLabel: 'Noted By:', printedName: w.notedByEngineer, roleTitle: '', subtitle: 'Electromechanical Engineer / Technical Head' },
         ]}
-        lineHeight={18}
+        lineHeight={24}
         gap={36}
         marginTop={2}
         fontSize={8.8}

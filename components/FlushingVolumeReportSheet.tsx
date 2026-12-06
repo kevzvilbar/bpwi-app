@@ -36,6 +36,8 @@ interface FlushingVolumeReportSheetProps {
   verifiedByName?: string | null;
   verifiedByTitle?: string | null;
   verifiedAt?: string | null;
+  preparedSignatureUrl?: string | null;
+  verifiedSignatureUrl?: string | null;
 }
 
 /**
@@ -51,6 +53,8 @@ export default function FlushingVolumeReportSheet({
   verifiedByName = null,
   verifiedByTitle = null,
   verifiedAt = null,
+  preparedSignatureUrl = null,
+  verifiedSignatureUrl = null,
 }: FlushingVolumeReportSheetProps) {
   const d = activity.details ?? {};
   const summary = hydrateFlushingSummaryFromDetails(d);
@@ -267,11 +271,15 @@ export default function FlushingVolumeReportSheet({
         variant="calm"
         entries={[
           {
+            signatureUrl: preparedSignatureUrl,
+            signatureAlt: 'Prepared by signature',
             printedName: leadOpName,
             roleTitle: 'Prepared By (Field Operations)',
             subtitle: crewNames.length > 0 ? `Crew: ${crewNames.join(', ')}` : 'Lead Operator / Personnel',
           },
           {
+            signatureUrl: verifiedSignatureUrl,
+            signatureAlt: 'Verified by signature',
             printedName: verifiedByName ?? '',
             roleTitle: 'Checked / Verified By',
             subtitle: verifiedByName

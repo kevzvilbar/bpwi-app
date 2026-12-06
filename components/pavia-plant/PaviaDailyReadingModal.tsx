@@ -15,6 +15,8 @@ import {
 import { extractOfflineBlobId, OFFLINE_BLOB_PREFIX } from '@/lib/offline-sync-core';
 import {
   computeMeterDelta,
+  getActiveCustomMeters,
+  resolvePaviaMeterLabel,
   type PaviaActivePumps,
   type PaviaClarifierDesludging,
   type PaviaDailyReadingRow,
@@ -54,7 +56,8 @@ const METER_CONFIGS: readonly MeterFieldConfig[] = [
   { key: 'intake_raw_m3', serialKey: 'intake_meter_serial', label: 'Intake Raw Water Meter *', unit: 'm³', helper: 'Ultrasonic #1 before flocculants / clarifiers' },
   { key: 'pre_mmf_m3', serialKey: 'pre_mmf_meter_serial', label: 'After Settling / Pre-MMF Water Meter *', unit: 'm³', helper: 'Ultrasonic #2 after Settling Tank 1–2, before MMF' },
   { key: 'post_bf_product_m3', serialKey: 'post_bf_meter_serial', label: 'Post-BF Product Water Meter (optional)', unit: 'm³', optional: true, helper: 'FE meter after BF1–12 entering Product Tanks 1–4' },
-  { key: 'distribution_m3', serialKey: 'distribution_meter_serial', label: 'Distribution Water Meter *', unit: 'm³', helper: 'FE meter out to distribution network' },
+  { key: 'belcy_commercial_m3', serialKey: 'belcy_meter_serial', label: 'Belcy Bldg. Meter (1" Commercial) (optional)', unit: 'm³', optional: true, helper: '1" commercial tap after Product Tanks 1–4, before Mother / Distribution meter' },
+  { key: 'distribution_m3', serialKey: 'distribution_meter_serial', label: 'Distribution Water Meter *', unit: 'm³', helper: 'Mother / FE meter out to distribution network' },
   { key: 'free_water_m3', serialKey: 'free_water_meter_serial', label: 'Free Community Water Meter *', unit: 'm³', helper: 'Outside plant community tap meter' },
 ];
 
@@ -65,6 +68,7 @@ const EMPTY_METER_STRINGS: MeterStringState = {
   intake_raw_m3: '',
   pre_mmf_m3: '',
   post_bf_product_m3: '',
+  belcy_commercial_m3: '',
   distribution_m3: '',
   free_water_m3: '',
 };
@@ -94,8 +98,10 @@ export default function PaviaDailyReadingModal({
   const [readingTime, setReadingTime] = useState('08:00');
   const [loggedOpId, setLoggedOpId] = useState(operatorId ?? '');
   const [values, setValues] = useState<MeterStringState>(EMPTY_METER_STRINGS);
+  const [customValues, setCustomValues] = useState<Record<string, string>>({});
   const [resetFlags, setResetFlags] = useState<PaviaMeterResetFlags>({});
-  const [openResetKey, setOpenResetKey] = useState<PaviaMeterKey | null>(null);
+  const [openResetKey, setOpenResetKey] = useState<string | null>(null);
+  const activeCustomMeters = useMemo(() => getActiveCustomMeters(plantConfig), [plantConfig]);
 
   const [snapshotOpen, setSnapshotOpen] = useState(false);
   const [tank1, setTank1] = useState('');
@@ -160,9 +166,19 @@ export default function PaviaDailyReadingModal({
           existingForDate.post_bf_product_m3 !== null && existingForDate.post_bf_product_m3 !== undefined
             ? String(existingForDate.post_bf_product_m3)
             : '',
+        belcy_commercial_m3:
+          existingForDate.belcy_commercial_m3 !== null && existingForDate.belcy_commercial_m3 !== undefined
+            ? String(existingForDate.belcy_commercial_m3)
+            : '',
         distribution_m3: String(existingForDate.distribution_m3),
         free_water_m3: String(existingForDate.free_water_m3),
       });
+      const existingCustom = existingForDate.custom_meter_readings ?? {};
+      const nextCustomStrings: Record<string, string> = {};
+      for (const [ck, cv] of Object.entries(existingCustom)) {
+        if (cv !== null && cv !== undefined) nextCustomStrings[ck] = String(cv);
+      }
+      setCustomValues(nextCustomStrings);
       setResetFlags(existingForDate.meter_reset_flags ?? {});
       const tl = existingForDate.product_tank_levels ?? {};
       setTank1(tl.tank1Pct != null ? String(tl.tank1Pct) : '');
@@ -205,6 +221,7 @@ export default function PaviaDailyReadingModal({
       setReadingTime(currentManilaHHMM());
       setLoggedOpId(operatorId ?? '');
       setValues(EMPTY_METER_STRINGS);
+      setCustomValues({});
       setResetFlags({});
       setTank1('');
       setTank2('');
@@ -296,18 +313,19 @@ export default function PaviaDailyReadingModal({
 
     const parsedNums: Partial<Record<PaviaMeterKey, number | null>> = {};
     for (const cfg of METER_CONFIGS) {
+      const displayTitle = resolvePaviaMeterLabel(plantConfig, cfg.key);
       const raw = values[cfg.key].trim();
       if (!raw) {
         if (cfg.optional) {
           parsedNums[cfg.key] = null;
           continue;
         }
-        setErr(`Enter ${cfg.label.replace(' *', '')}.`);
+        setErr(`Enter ${displayTitle}.`);
         return;
       }
       const n = Number(raw);
       if (!Number.isFinite(n) || n < 0) {
-        setErr(`${cfg.label.replace(' *', '')} must be 0 or greater.`);
+        setErr(`${displayTitle} must be 0 or greater.`);
         return;
       }
       if (priorReading && !resetFlags[cfg.key]?.replaced) {
@@ -315,12 +333,40 @@ export default function PaviaDailyReadingModal({
         const deltaCheck = computeMeterDelta(prevVal, n, resetFlags[cfg.key]);
         if (deltaCheck.isNegativeAnomaly) {
           setErr(
-            `${cfg.label.replace(' *', '')} (${n}) is lower than ${priorReading.reading_date} (${prevVal}). Fix typo or expand "Meter replaced?".`,
+            `${displayTitle} (${n}) is lower than ${priorReading.reading_date} (${prevVal}). Fix typo or expand "Meter replaced?".`,
           );
           return;
         }
       }
       parsedNums[cfg.key] = Math.round(n * 1000) / 1000;
+    }
+
+    const parsedCustom: Record<string, number> = {};
+    for (const cm of activeCustomMeters) {
+      const raw = (customValues[cm.key] ?? '').trim();
+      if (!raw) {
+        if (cm.isRequired) {
+          setErr(`Enter ${cm.name}.`);
+          return;
+        }
+        continue;
+      }
+      const n = Number(raw);
+      if (!Number.isFinite(n) || n < 0) {
+        setErr(`${cm.name} must be 0 or greater.`);
+        return;
+      }
+      const prevVal = priorReading?.custom_meter_readings?.[cm.key] ?? null;
+      if (priorReading && prevVal !== null && prevVal !== undefined && !resetFlags[cm.key]?.replaced) {
+        const deltaCheck = computeMeterDelta(prevVal, n, resetFlags[cm.key]);
+        if (deltaCheck.isNegativeAnomaly) {
+          setErr(
+            `${cm.name} (${n}) is lower than ${priorReading.reading_date} (${prevVal}). Fix typo or expand "Meter replaced?".`,
+          );
+          return;
+        }
+      }
+      parsedCustom[cm.key] = Math.round(n * 1000) / 1000;
     }
 
     const tankLevels: PaviaProductTankLevels = {
@@ -346,8 +392,10 @@ export default function PaviaDailyReadingModal({
       intake_raw_m3: parsedNums.intake_raw_m3!,
       pre_mmf_m3: parsedNums.pre_mmf_m3!,
       post_bf_product_m3: parsedNums.post_bf_product_m3 ?? null,
+      belcy_commercial_m3: parsedNums.belcy_commercial_m3 ?? null,
       distribution_m3: parsedNums.distribution_m3!,
       free_water_m3: parsedNums.free_water_m3!,
+      custom_meter_readings: parsedCustom as unknown as Json,
       meter_reset_flags: resetFlags as unknown as Json,
       meter_photo_urls: photos.map((ph) => ph.url),
       meter_photo_storage_paths: photos.map((ph) => ph.storagePath).filter((p): p is string => Boolean(p)),
@@ -368,8 +416,10 @@ export default function PaviaDailyReadingModal({
       intake_raw_m3: fullPayload.intake_raw_m3,
       pre_mmf_m3: fullPayload.pre_mmf_m3,
       post_bf_product_m3: fullPayload.post_bf_product_m3,
+      belcy_commercial_m3: fullPayload.belcy_commercial_m3,
       distribution_m3: fullPayload.distribution_m3,
       free_water_m3: fullPayload.free_water_m3,
+      custom_meter_readings: parsedCustom,
       meter_reset_flags: resetFlags,
       meter_photo_urls: fullPayload.meter_photo_urls,
       meter_photo_storage_paths: fullPayload.meter_photo_storage_paths,
@@ -415,8 +465,8 @@ export default function PaviaDailyReadingModal({
         .select('*')
         .single();
 
-      // Graceful fallback when migration 047 columns haven't been applied yet
-      if (error && /42703|meter_photo|product_tank|active_pumps|clarifier_desludging/i.test(`${error.code ?? ''} ${error.message ?? ''}`)) {
+      // Graceful fallback when migration 047 or 057 columns haven't been applied yet
+      if (error && /42703|PGRST204|belcy_commercial_m3|custom_meter_readings|meter_photo|product_tank|active_pumps|clarifier_desludging/i.test(`${error.code ?? ''} ${error.message ?? ''}`)) {
         const legacyPayload = {
           organization_id: orgId,
           reading_date: readingDate,
@@ -544,6 +594,8 @@ export default function PaviaDailyReadingModal({
 
         <div className="stack-xs">
           {METER_CONFIGS.map((cfg) => {
+            const customLabel = resolvePaviaMeterLabel(plantConfig, cfg.key);
+            const displayLabel = cfg.optional ? `${customLabel} (optional)` : `${customLabel} *`;
             const prevVal = priorReading ? priorReading[cfg.key] : null;
             const rawVal = values[cfg.key].trim();
             const numVal = rawVal !== '' && Number.isFinite(Number(rawVal)) ? Number(rawVal) : null;
@@ -556,7 +608,7 @@ export default function PaviaDailyReadingModal({
               <div key={cfg.key} className="field-subpanel stack-xs">
                 <div className="row-between-wrap">
                   <div>
-                    <strong style={{ fontSize: 12.5 }}>{cfg.label}</strong>
+                    <strong style={{ fontSize: 12.5 }}>{displayLabel}</strong>
                     <div className="text-secondary-xs">
                       {cfg.helper}
                       {serial ? ` · S/N: ${serial}` : ''}
@@ -588,7 +640,7 @@ export default function PaviaDailyReadingModal({
                     step="any"
                     min="0"
                     className="input"
-                    aria-label={cfg.label.replace(' *', '')}
+                    aria-label={customLabel}
                     placeholder={prevVal != null ? `>= ${prevVal}` : `Enter ${cfg.unit}`}
                     value={values[cfg.key]}
                     onChange={(e) => setValues((prev) => ({ ...prev, [cfg.key]: e.target.value }))}
@@ -658,6 +710,141 @@ export default function PaviaDailyReadingModal({
                                 ...prev,
                                 [cfg.key]: {
                                   ...(prev[cfg.key] ?? {}),
+                                  replaced: true,
+                                  newStartReading: e.target.value === '' ? null : Number(e.target.value),
+                                },
+                              }))
+                            }
+                          />
+                        </FormField>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+
+          {activeCustomMeters.map((cm) => {
+            const prevVal = priorReading?.custom_meter_readings?.[cm.key] ?? null;
+            const rawVal = (customValues[cm.key] ?? '').trim();
+            const numVal = rawVal !== '' && Number.isFinite(Number(rawVal)) ? Number(rawVal) : null;
+            const spec = resetFlags[cm.key];
+            const deltaRes = prevVal !== null && prevVal !== undefined && numVal !== null ? computeMeterDelta(prevVal, numVal, spec) : null;
+            const showReset = openResetKey === cm.key || Boolean(spec?.replaced) || Boolean(deltaRes?.isNegativeAnomaly);
+            const helperParts = [
+              cm.pipeSize ? cm.pipeSize : null,
+              cm.countAsDelivered && cm.unit === 'm³' ? 'Counted in Total Delivered' : null,
+              cm.serial ? `S/N: ${cm.serial}` : null,
+            ].filter(Boolean);
+
+            return (
+              <div key={cm.key} className="field-subpanel stack-xs">
+                <div className="row-between-wrap">
+                  <div>
+                    <strong style={{ fontSize: 12.5 }}>
+                      {cm.name} {cm.isRequired ? '*' : '(optional)'}
+                    </strong>
+                    {helperParts.length > 0 && (
+                      <div className="text-secondary-xs">{helperParts.join(' · ')}</div>
+                    )}
+                  </div>
+                  <div className="row-wrap" style={{ gap: 6, alignItems: 'center' }}>
+                    {prevVal !== null && prevVal !== undefined && (
+                      <Badge tone="neutral" size="sm">
+                        Prev: {prevVal} {cm.unit}
+                      </Badge>
+                    )}
+                    {deltaRes?.delta !== null && deltaRes?.delta !== undefined && (
+                      <Badge tone="ok" size="sm">
+                        +{deltaRes.delta} {cm.unit}
+                      </Badge>
+                    )}
+                    {deltaRes?.isNegativeAnomaly && (
+                      <Badge tone="danger" size="sm">
+                        Lower than prev!
+                      </Badge>
+                    )}
+                  </div>
+                </div>
+
+                <div className="row-wrap" style={{ gap: 8, alignItems: 'center' }}>
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    step="any"
+                    min="0"
+                    className="input"
+                    aria-label={cm.name}
+                    placeholder={prevVal != null ? `>= ${prevVal}` : `Enter ${cm.unit}`}
+                    value={customValues[cm.key] ?? ''}
+                    onChange={(e) => setCustomValues((prev) => ({ ...prev, [cm.key]: e.target.value }))}
+                    style={{ flex: '1 1 180px' }}
+                  />
+                  {priorReading && (
+                    <button
+                      type="button"
+                      className="btn-link text-xs"
+                      onClick={() => setOpenResetKey((k) => (k === cm.key ? null : cm.key))}
+                    >
+                      {spec?.replaced ? 'Reset active' : 'Meter replaced?'}
+                    </button>
+                  )}
+                </div>
+
+                {showReset && priorReading && (
+                  <div className="stack-xs" style={{ paddingTop: 6, borderTop: '1px dashed var(--border)' }}>
+                    <label className="row-xs text-xs font-bold" style={{ gap: 6 }}>
+                      <input
+                        type="checkbox"
+                        checked={Boolean(spec?.replaced)}
+                        onChange={(e) =>
+                          setResetFlags((prev) => ({
+                            ...prev,
+                            [cm.key]: {
+                              ...(prev[cm.key] ?? {}),
+                              replaced: e.target.checked,
+                            },
+                          }))
+                        }
+                      />
+                      <span>Meter was replaced / rolled over since {priorReading.reading_date}</span>
+                    </label>
+                    {spec?.replaced && (
+                      <div className="form-grid-sm">
+                        <FormField label="Old meter final reading">
+                          <input
+                            type="number"
+                            step="any"
+                            min="0"
+                            className="input"
+                            placeholder={prevVal != null ? String(prevVal) : '0'}
+                            value={spec.prevFinalReading ?? ''}
+                            onChange={(e) =>
+                              setResetFlags((prev) => ({
+                                ...prev,
+                                [cm.key]: {
+                                  ...(prev[cm.key] ?? {}),
+                                  replaced: true,
+                                  prevFinalReading: e.target.value === '' ? null : Number(e.target.value),
+                                },
+                              }))
+                            }
+                          />
+                        </FormField>
+                        <FormField label="New meter start reading">
+                          <input
+                            type="number"
+                            step="any"
+                            min="0"
+                            className="input"
+                            placeholder="0"
+                            value={spec.newStartReading ?? ''}
+                            onChange={(e) =>
+                              setResetFlags((prev) => ({
+                                ...prev,
+                                [cm.key]: {
+                                  ...(prev[cm.key] ?? {}),
                                   replaced: true,
                                   newStartReading: e.target.value === '' ? null : Number(e.target.value),
                                 },

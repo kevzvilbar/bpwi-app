@@ -36,6 +36,8 @@ interface LeakVolumeLossReportSheetProps {
   verifiedByName?: string | null;
   verifiedByTitle?: string | null;
   verifiedAt?: string | null;
+  preparedSignatureUrl?: string | null;
+  verifiedSignatureUrl?: string | null;
 }
 
 /**
@@ -52,6 +54,8 @@ export default function LeakVolumeLossReportSheet({
   verifiedByName = null,
   verifiedByTitle = null,
   verifiedAt = null,
+  preparedSignatureUrl = null,
+  verifiedSignatureUrl = null,
 }: LeakVolumeLossReportSheetProps) {
   const d = activity.details ?? {};
   const leak = hydrateLeakLossDetails(d);
@@ -82,11 +86,15 @@ export default function LeakVolumeLossReportSheet({
 
   const sigEntries = [
     {
+      signatureUrl: preparedSignatureUrl,
+      signatureAlt: 'Prepared by signature',
       printedName: leadOpName,
       roleTitle: 'Prepared By (Field Operations)',
       subtitle: crewNames.length > 0 ? `Crew: ${crewNames.join(', ')}` : 'Lead Operator / Technician',
     },
     {
+      signatureUrl: verifiedSignatureUrl,
+      signatureAlt: 'Verified by signature',
       printedName: verifiedByName ?? '',
       roleTitle: 'Checked / Verified By',
       subtitle: verifiedByName

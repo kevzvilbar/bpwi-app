@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabaseBrowser } from '@/lib/supabase/client';
-import { ACCOMPLISHMENT_REPORT_COLUMNS } from '@/lib/query-columns';
+import { ACCOMPLISHMENT_REPORT_COLUMNS, ACCOMPLISHMENT_REPORT_COLUMNS_058 } from '@/lib/query-columns';
+import { isMissingSignatureSchemaError } from '@/lib/signature-utils';
 import { getErrorMessage } from '@/lib/error-utils';
 import { formatShortDayDate } from '@/lib/date';
 import type { AccomplishmentReportRow } from '@/lib/accomplishment-form';
@@ -90,30 +91,38 @@ export default function BulkAccomplishmentPrintModal({
       setError('');
       setHitLimit(false);
       try {
-        let q = sb
-          .from('accomplishment_reports')
-          .select(ACCOMPLISHMENT_REPORT_COLUMNS)
-          .eq('organization_id', orgId)
-          .eq('status', 'checked')
-          .eq('is_sample', false)
-          .gte('report_date', rangeFrom)
-          .lte('report_date', rangeTo)
-          .order('report_date', { ascending: true })
-          .order('prepared_by_name', { ascending: true })
-          .limit(200);
+        const buildQuery = (cols: string) => {
+          let q = sb
+            .from('accomplishment_reports')
+            .select(cols)
+            .eq('organization_id', orgId)
+            .eq('status', 'checked')
+            .eq('is_sample', false)
+            .gte('report_date', rangeFrom)
+            .lte('report_date', rangeTo)
+            .order('report_date', { ascending: true })
+            .order('prepared_by_name', { ascending: true })
+            .limit(200);
 
-        if (!canVerify) {
-          q = q.eq('submitted_by', userId);
-        } else {
-          if (scope === 'mine') {
-            q = q.eq('assigned_head_id', userId);
+          if (!canVerify) {
+            q = q.eq('submitted_by', userId);
+          } else {
+            if (scope === 'mine') {
+              q = q.eq('assigned_head_id', userId);
+            }
+            if (employeeOpId) {
+              q = q.eq('operator_id', employeeOpId);
+            }
           }
-          if (employeeOpId) {
-            q = q.eq('operator_id', employeeOpId);
-          }
+          return q;
+        };
+
+        let { data, error: fetchErr } = await buildQuery(ACCOMPLISHMENT_REPORT_COLUMNS_058);
+        if (fetchErr && isMissingSignatureSchemaError(fetchErr)) {
+          const fb = await buildQuery(ACCOMPLISHMENT_REPORT_COLUMNS);
+          data = fb.data;
+          fetchErr = fb.error;
         }
-
-        const { data, error: fetchErr } = await q;
         if (cancelled || reqId !== reqSeqRef.current) return;
 
         if (fetchErr) {
@@ -452,6 +461,7 @@ export default function BulkAccomplishmentPrintModal({
                 entries={r.entries}
                 preparedByName={r.prepared_by_name}
                 preparedByTitle={r.prepared_by_title}
+                preparedSignatureUrl={r.prepared_signature_data}
                 checkedByName={
                   r.checked_by_name ||
                   (r.checked_by ? headById.get(r.checked_by)?.full_name : null)
@@ -460,6 +470,7 @@ export default function BulkAccomplishmentPrintModal({
                   r.checked_by_title ||
                   (r.checked_by ? headById.get(r.checked_by)?.job_title : null)
                 }
+                checkedSignatureUrl={r.checked_signature_data}
                 status={r.status}
                 submittedAt={r.submitted_at}
                 checkedAt={r.checked_at}

@@ -317,6 +317,13 @@ export const PAVIA_PFD_STAGES: readonly PaviaPfdStageDef[] = [
         detail: '2-in line',
       },
       {
+        id: 'belcy-commercial-fe',
+        label: 'Belcy Bldg. Meter (1" Commercial)',
+        shortLabel: 'Belcy Bldg. (1")',
+        kind: 'meter',
+        detail: '1-in before mother meter',
+      },
+      {
         id: 'dist-fe',
         label: 'Distribution Water Meter (FE)',
         shortLabel: 'Distribution FE Meter',

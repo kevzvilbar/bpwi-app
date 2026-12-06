@@ -44,6 +44,8 @@ interface TankCleaningReportSheetProps {
   verifiedByName?: string | null;
   verifiedByTitle?: string | null;
   verifiedAt?: string | null;
+  preparedSignatureUrl?: string | null;
+  verifiedSignatureUrl?: string | null;
 }
 
 const B = PRINT_HAIRLINE;
@@ -137,6 +139,8 @@ export default function TankCleaningReportSheet({
   verifiedByName = null,
   verifiedByTitle = null,
   verifiedAt = null,
+  preparedSignatureUrl = null,
+  verifiedSignatureUrl = null,
 }: TankCleaningReportSheetProps) {
   const tc = hydrateTankCleaningDetails(activity.details ?? {});
   const evalRes = evaluateTankWaterQuality(tc);
@@ -540,12 +544,16 @@ export default function TankCleaningReportSheet({
           entries={[
             {
               topLabel: 'Prepared By',
+              signatureUrl: preparedSignatureUrl,
+              signatureAlt: 'Prepared by signature',
               printedName: preparedByName,
               roleTitle: 'Prepared By',
               subtitle: `${preparedByRole} · Date: __________`,
             },
             {
               topLabel: 'Noted By',
+              signatureUrl: verifiedSignatureUrl,
+              signatureAlt: 'Verified by signature',
               printedName: tc.notedByName.trim() || verifiedByName?.trim() || ' ',
               roleTitle: 'Noted By',
               subtitle: verifiedByName

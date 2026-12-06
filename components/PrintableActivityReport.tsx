@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { ACTIVITY_BY_ID, type DailyActivityRow, type JobOrderRow } from '@/lib/activity-types';
 import { formatTaggedGpsPosition } from '@/lib/gps-accuracy';
+import { isMissingSignatureSchemaError } from '@/lib/signature-utils';
 import {
   computeLeakVolumeLoss,
   hydrateLeakLossDetails,
@@ -46,10 +47,25 @@ export default function PrintableActivityReport(p: {
 }) {
   const [sheetView, setSheetView] = useState<'form' | 'standard'>('form');
   const [fetchedSig, setFetchedSig] = useState<{ id: string; data: string | null } | null>(null);
+  const [fetchedActSigs, setFetchedActSigs] = useState<{
+    id: string;
+    prepared: string | null;
+    verified: string | null;
+  } | null>(null);
+  const [fetchedJoSigs, setFetchedJoSigs] = useState<{
+    id: string;
+    prepared: string | null;
+    verified: string | null;
+  } | null>(null);
   const [fetchedVerifier, setFetchedVerifier] = useState<ActivityProfileLookup | null>(null);
   const actId = p.activity?.id ?? '';
+  const joId = p.jobOrder?.id ?? '';
   const actType = p.activity?.activity_type;
   const actSignatureProp = p.activity?.signature_data;
+  const actPreparedProp = p.activity?.prepared_signature_data;
+  const actVerifiedProp = p.activity?.verified_signature_data;
+  const joPreparedProp = p.jobOrder?.prepared_signature_data;
+  const joVerifiedProp = p.jobOrder?.verified_signature_data;
   const verifiedById = p.activity?.status === 'verified' ? (p.activity.verified_by ?? '') : '';
   const hasVerifierInProps = Boolean(
     verifiedById && (p.profiles ?? []).some((u) => u.id === verifiedById && u.full_name?.trim()),
@@ -67,23 +83,63 @@ export default function PrintableActivityReport(p: {
   }, [p.mode, actId, actType]);
 
   useEffect(() => {
-    if (!actId || (p.mode !== 'meter_test' && actType !== 'meter_test') || actSignatureProp !== undefined) {
+    const needWitness = (p.mode === 'meter_test' || actType === 'meter_test') && actSignatureProp === undefined;
+    const needStamped = actPreparedProp === undefined || actVerifiedProp === undefined;
+    if (!actId || (!needWitness && !needStamped)) {
+      return;
+    }
+    let active = true;
+    const sb = supabaseBrowser();
+    void (async () => {
+      let res = await sb
+        .from('daily_activities')
+        .select('signature_data, prepared_signature_data, verified_signature_data')
+        .eq('id', actId)
+        .maybeSingle();
+      if (res.error && isMissingSignatureSchemaError(res.error)) {
+        res = (await sb
+          .from('daily_activities')
+          .select('signature_data')
+          .eq('id', actId)
+          .maybeSingle()) as unknown as typeof res;
+      }
+      if (!active) return;
+      const row = res.data as Record<string, unknown> | null;
+      setFetchedSig({ id: actId, data: (row?.signature_data as string | null | undefined) ?? null });
+      setFetchedActSigs({
+        id: actId,
+        prepared: (row?.prepared_signature_data as string | null | undefined) ?? null,
+        verified: (row?.verified_signature_data as string | null | undefined) ?? null,
+      });
+    })();
+    return () => {
+      active = false;
+    };
+  }, [actId, p.mode, actType, actSignatureProp, actPreparedProp, actVerifiedProp]);
+
+  useEffect(() => {
+    if (actId || !joId || (joPreparedProp !== undefined && joVerifiedProp !== undefined)) {
       return;
     }
     let active = true;
     void supabaseBrowser()
-      .from('daily_activities')
-      .select('signature_data')
-      .eq('id', actId)
+      .from('job_orders')
+      .select('prepared_signature_data, verified_signature_data')
+      .eq('id', joId)
       .maybeSingle()
-      .then(({ data }) => {
-        if (!active) return;
-        setFetchedSig({ id: actId, data: (data?.signature_data as string | null | undefined) ?? null });
+      .then(({ data, error }) => {
+        if (!active || error) return;
+        const row = data as Record<string, unknown> | null;
+        setFetchedJoSigs({
+          id: joId,
+          prepared: (row?.prepared_signature_data as string | null | undefined) ?? null,
+          verified: (row?.verified_signature_data as string | null | undefined) ?? null,
+        });
       });
     return () => {
       active = false;
     };
-  }, [actId, p.mode, actType, actSignatureProp]);
+  }, [actId, joId, joPreparedProp, joVerifiedProp]);
 
   useEffect(() => {
     if (!verifiedById || hasVerifierInProps) return;
@@ -153,6 +209,16 @@ export default function PrintableActivityReport(p: {
     ? evaluateGensetDurationGuidance(gensetChecklist.runMode, gensetChecklist.runDurationMin, gensetChecklist.unitFuelType)
     : null;
   const verifier = resolveActivityVerifier(act, profileById);
+  const preparedSignatureUrl = act
+    ? (act.prepared_signature_data ?? (fetchedActSigs?.id === act.id ? fetchedActSigs?.prepared ?? null : null))
+    : (jo?.prepared_signature_data ?? (fetchedJoSigs?.id === jo?.id ? fetchedJoSigs?.prepared ?? null : null));
+  const verifiedSignatureUrl = act
+    ? act.status === 'verified'
+      ? (act.verified_signature_data ?? (fetchedActSigs?.id === act.id ? fetchedActSigs?.verified ?? null : null))
+      : null
+    : jo?.status === 'completed'
+      ? (jo.verified_signature_data ?? (fetchedJoSigs?.id === jo?.id ? fetchedJoSigs?.verified ?? null : null))
+      : null;
   const telemetryEntries = act
     ? formatActivityParameterRows(act.activity_type, det, {
         skipGensetChecklist: Boolean(gensetChecklist),
@@ -246,6 +312,8 @@ export default function PrintableActivityReport(p: {
           verifiedByName={verifier?.name ?? null}
           verifiedByTitle={verifier?.title ?? null}
           verifiedAt={verifier?.reviewedAt ?? null}
+          preparedSignatureUrl={preparedSignatureUrl}
+          verifiedSignatureUrl={verifiedSignatureUrl}
         />
       ) : showTankCleaningSheet && act ? (
         <TankCleaningReportSheet
@@ -257,6 +325,8 @@ export default function PrintableActivityReport(p: {
           verifiedByName={verifier?.name ?? null}
           verifiedByTitle={verifier?.title ?? null}
           verifiedAt={verifier?.reviewedAt ?? null}
+          preparedSignatureUrl={preparedSignatureUrl}
+          verifiedSignatureUrl={verifiedSignatureUrl}
         />
       ) : showLeakVolumeSheet && act ? (
         <LeakVolumeLossReportSheet
@@ -268,6 +338,8 @@ export default function PrintableActivityReport(p: {
           verifiedByName={verifier?.name ?? null}
           verifiedByTitle={verifier?.title ?? null}
           verifiedAt={verifier?.reviewedAt ?? null}
+          preparedSignatureUrl={preparedSignatureUrl}
+          verifiedSignatureUrl={verifiedSignatureUrl}
         />
       ) : showFlushingVolumeSheet && act ? (
         <FlushingVolumeReportSheet
@@ -279,6 +351,8 @@ export default function PrintableActivityReport(p: {
           verifiedByName={verifier?.name ?? null}
           verifiedByTitle={verifier?.title ?? null}
           verifiedAt={verifier?.reviewedAt ?? null}
+          preparedSignatureUrl={preparedSignatureUrl}
+          verifiedSignatureUrl={verifiedSignatureUrl}
         />
       ) : p.mode === 'meter_test' ? (
         <MeterTestCertificateSheet
@@ -291,6 +365,8 @@ export default function PrintableActivityReport(p: {
           verifier={verifier}
           gpsInfo={gpsInfo}
           fetchedSig={fetchedSig}
+          preparedSignatureUrl={preparedSignatureUrl}
+          verifiedSignatureUrl={verifiedSignatureUrl}
         />
       ) : (
         <StandardActivitySheet
@@ -314,6 +390,8 @@ export default function PrintableActivityReport(p: {
           gensetHealth={gensetHealth}
           gensetGuidance={gensetGuidance}
           telemetryEntries={telemetryEntries}
+          preparedSignatureUrl={preparedSignatureUrl}
+          verifiedSignatureUrl={verifiedSignatureUrl}
         />
       )}
     </PrintableDocumentShell>

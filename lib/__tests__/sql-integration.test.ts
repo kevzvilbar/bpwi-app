@@ -4865,6 +4865,331 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
     // Re-running 056 migration is idempotent
     await db.exec(sql56);
 
+    // 27e. Migration 057: Pavia Plant configurable meter labels, custom_meters, and Belcy Bldg. 1" Commercial tap
+    const sql57 = fs.readFileSync(path.join(MIGRATIONS_DIR, '057_pavia_plant_meters.sql'), 'utf8');
+    await setAuthUid(db, null);
+    await db.exec(sql57);
+
+    await runAs(
+      adminId,
+      async () => {
+        await db.query(
+          `insert into pavia_plant_config (
+             organization_id, belcy_meter_serial, meter_labels, custom_meters
+           ) values ($1, 'BLC-001', $2::jsonb, $3::jsonb)
+           on conflict (organization_id) do update
+             set belcy_meter_serial = excluded.belcy_meter_serial,
+                 meter_labels = excluded.meter_labels,
+                 custom_meters = excluded.custom_meters`,
+          [
+            orgId,
+            JSON.stringify({ intake_raw_m3: 'Intake Main 8"' }),
+            JSON.stringify([{ key: 'custom_cip_rinse', name: 'CIP Rinse', unit: 'm³', isActive: true, sortOrder: 10 }]),
+          ],
+        );
+      },
+      true,
+    );
+
+    const paviaCfg057 = await db.query<{
+      belcy_meter_serial: string | null;
+      meter_labels: Record<string, string>;
+      custom_meters: Array<{ key: string }>;
+    }>(`select belcy_meter_serial, meter_labels, custom_meters from pavia_plant_config where organization_id = $1`, [
+      orgId,
+    ]);
+    assert.equal(paviaCfg057.rows[0]?.belcy_meter_serial, 'BLC-001');
+    assert.equal(paviaCfg057.rows[0]?.meter_labels?.intake_raw_m3, 'Intake Main 8"');
+    assert.equal(paviaCfg057.rows[0]?.custom_meters?.[0]?.key, 'custom_cip_rinse');
+
+    // Operator logs draft reading with Belcy 1" & custom meter readings; negative or non-object values fail
+    const paviaRead057 = await runAs(
+      subUserId,
+      async () =>
+        (
+          await db.query<{ id: string }>(
+            `insert into pavia_plant_daily_readings (
+               organization_id, reading_date, power_meter_kwh, intake_raw_m3, pre_mmf_m3,
+               post_bf_product_m3, belcy_commercial_m3, distribution_m3, free_water_m3, custom_meter_readings
+             ) values ($1, '2026-12-29', 150, 1200, 1150, 1100, 24.5, 950, 40, '{"custom_cip_rinse": 15.5}'::jsonb)
+             returning id`,
+            [orgId],
+          )
+        ).rows[0].id,
+      true,
+    );
+
+    await assert.rejects(
+      () =>
+        runAs(subUserId, () =>
+          db.query(
+            `update pavia_plant_daily_readings set belcy_commercial_m3 = -1 where id = $1`,
+            [paviaRead057],
+          ),
+        ),
+      /belcy_commercial_m3|check constraint/i,
+    );
+    await assert.rejects(
+      () =>
+        runAs(subUserId, () =>
+          db.query(
+            `update pavia_plant_daily_readings set custom_meter_readings = '[]'::jsonb where id = $1`,
+            [paviaRead057],
+          ),
+        ),
+      /custom_meter_readings must be a JSON object|pavia_plant_daily_readings_custom_obj_chk/i,
+    );
+
+    // Operator can edit unverified row, then after mgr1 verifies, operator cannot edit Belcy or custom readings
+    await runAs(
+      subUserId,
+      () =>
+        db.query(
+          `update pavia_plant_daily_readings
+              set belcy_commercial_m3 = 26, custom_meter_readings = '{"custom_cip_rinse": 18}'::jsonb
+            where id = $1`,
+          [paviaRead057],
+        ),
+      true,
+    );
+    await runAs(
+      mgr1Id,
+      () =>
+        db.query(
+          `update pavia_plant_daily_readings set verified_by = $2, verified_at = now() where id = $1`,
+          [paviaRead057, mgr1Id],
+        ),
+      true,
+    );
+    await runAs(
+      subUserId,
+      () =>
+        db.query(
+          `update pavia_plant_daily_readings set belcy_commercial_m3 = 30 where id = $1`,
+          [paviaRead057],
+        ),
+      true,
+    );
+    await setAuthUid(db, null);
+    const afterOpVerifiedCheck = await db.query<{ belcy_commercial_m3: string }>(
+      `select belcy_commercial_m3::text from pavia_plant_daily_readings where id = $1`,
+      [paviaRead057],
+    );
+    assert.equal(Number(afterOpVerifiedCheck.rows[0]?.belcy_commercial_m3), 26);
+    await db.query(`delete from pavia_plant_daily_readings where id = $1`, [paviaRead057]);
+    await db.exec(sql57);
+
+    // 27f. Migration 058: User profile signatures, save_my_signature() RPC & report/activity signature stamps
+    const sql58 = fs.readFileSync(path.join(MIGRATIONS_DIR, '058_user_signatures_and_report_stamps.sql'), 'utf8');
+    await setAuthUid(db, null);
+    await db.exec(sql58);
+    const validPngSig = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+    const validWebpSig = 'data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=';
+
+    // save_my_signature saves caller signature cleanly, clears on null, and rejects invalid formats or >200 KB payloads
+    const saveOpRes = await runAs(
+      subUserId,
+      async () =>
+        (
+          await db.query<{ save_my_signature: { saved: boolean; signature_updated_at: string | null } }>(
+            `select save_my_signature($1)`,
+            [validPngSig],
+          )
+        ).rows[0].save_my_signature,
+      true,
+    );
+    assert.equal(saveOpRes.saved, true);
+    assert.ok(saveOpRes.signature_updated_at);
+
+    await setAuthUid(db, null);
+    const profAfterOpSave = await db.query<{ id: string; signature_data: string | null }>(
+      `select id, signature_data from user_profiles where id in ($1, $2)`,
+      [subUserId, mgr1Id],
+    );
+    assert.equal(profAfterOpSave.rows.find((r) => r.id === subUserId)?.signature_data, validPngSig);
+    assert.equal(profAfterOpSave.rows.find((r) => r.id === mgr1Id)?.signature_data ?? null, null);
+
+    await assert.rejects(
+      () => runAs(subUserId, () => db.query(`select save_my_signature('data:image/svg+xml;base64,PHN2Zz4=')`)),
+      /PNG or WebP/i,
+    );
+    await assert.rejects(
+      () => runAs(subUserId, () => db.query(`select save_my_signature($1)`, [`data:image/png;base64,${'A'.repeat(200010)}`])),
+      /PNG or WebP/i,
+    );
+
+    const clearOpRes = await runAs(
+      subUserId,
+      async () =>
+        (
+          await db.query<{ save_my_signature: { saved: boolean; signature_updated_at: string | null } }>(
+            `select save_my_signature(null)`,
+          )
+        ).rows[0].save_my_signature,
+      true,
+    );
+    assert.equal(clearOpRes.saved, false);
+    assert.equal(clearOpRes.signature_updated_at, null);
+
+    await runAs(mgr1Id, () => db.query(`select save_my_signature($1)`, [validWebpSig]), true);
+
+    // accomplishment_reports: submitter can stamp prepared_signature_data, cannot forge checked_signature_data; returning clears checked_signature_data
+    const rep058Id = await runAs(
+      subUserId,
+      async () =>
+        (
+          await db.query<{ id: string }>(
+            `insert into accomplishment_reports (
+               organization_id, report_date, submitted_by, assigned_head_id, status, prepared_signature_data
+             ) values ($1, '2026-12-29', $2, $3, 'draft', $4) returning id`,
+            [orgId, subUserId, mgr1Id, validPngSig],
+          )
+        ).rows[0].id,
+      true,
+    );
+    await assert.rejects(
+      () =>
+        runAs(subUserId, () =>
+          db.query(
+            `update accomplishment_reports set checked_signature_data = $2 where id = $1`,
+            [rep058Id, validWebpSig],
+          ),
+        ),
+      /review fields/i,
+    );
+    await runAs(
+      subUserId,
+      () => db.query(`update accomplishment_reports set status = 'submitted' where id = $1`, [rep058Id]),
+      true,
+    );
+    await runAs(
+      mgr1Id,
+      () =>
+        db.query(
+          `update accomplishment_reports
+              set status = 'checked', checked_by = $2, checked_at = now(), checked_signature_data = $3
+            where id = $1`,
+          [rep058Id, mgr1Id, validWebpSig],
+        ),
+      true,
+    );
+    await setAuthUid(db, null);
+    const checkedRepRow = await db.query<{ checked_signature_data: string | null }>(
+      `select checked_signature_data from accomplishment_reports where id = $1`,
+      [rep058Id],
+    );
+    assert.equal(checkedRepRow.rows[0]?.checked_signature_data, validWebpSig);
+
+    await runAs(
+      mgr1Id,
+      () =>
+        db.query(
+          `update accomplishment_reports
+              set status = 'returned', head_remarks = 'Recheck readings', checked_by = null, checked_at = null, checked_signature_data = null
+            where id = $1`,
+          [rep058Id],
+        ),
+      true,
+    );
+    await setAuthUid(db, null);
+    const returnedRepRow = await db.query<{ checked_signature_data: string | null }>(
+      `select checked_signature_data from accomplishment_reports where id = $1`,
+      [rep058Id],
+    );
+    assert.equal(returnedRepRow.rows[0]?.checked_signature_data ?? null, null);
+    await db.query(`delete from accomplishment_reports where id = $1`, [rep058Id]);
+
+    // daily_activities: operator can stamp prepared_signature_data, cannot forge verified_signature_data; self-undo & flagging clear verified_signature_data
+    const act058Id = await runAs(
+      subUserId,
+      async () =>
+        (
+          await db.query<{ id: string }>(
+            `insert into daily_activities (
+               organization_id, logged_by, activity_type, activity_date, site_or_well, status, prepared_signature_data, is_sample
+             ) values ($1, $2, 'backwash', $3, 'Pavia Plant', 'submitted', $4, false) returning id`,
+            [orgId, subUserId, manilaTodaySql, validPngSig],
+          )
+        ).rows[0].id,
+      true,
+    );
+    await assert.rejects(
+      () =>
+        runAs(subUserId, () =>
+          db.query(`update daily_activities set verified_signature_data = $2 where id = $1`, [act058Id, validWebpSig]),
+        ),
+      /verification fields/i,
+    );
+
+    await runAs(
+      mgr1Id,
+      () =>
+        db.query(
+          `update daily_activities
+              set status = 'verified', verified_by = $2, verified_at = now(), verified_signature_data = $3
+            where id = $1`,
+          [act058Id, mgr1Id, validWebpSig],
+        ),
+      true,
+    );
+    // Mgr self-undo within 10m resets verified_signature_data
+    await runAs(
+      mgr1Id,
+      () =>
+        db.query(
+          `update daily_activities
+              set status = 'submitted', verified_by = null, verified_at = null, review_note = null, verified_signature_data = null
+            where id = $1`,
+          [act058Id],
+        ),
+      true,
+    );
+    await setAuthUid(db, null);
+    const undoneActRow = await db.query<{ status: string; verified_signature_data: string | null }>(
+      `select status, verified_signature_data from daily_activities where id = $1`,
+      [act058Id],
+    );
+    assert.equal(undoneActRow.rows[0]?.status, 'submitted');
+    assert.equal(undoneActRow.rows[0]?.verified_signature_data ?? null, null);
+
+    // Scheduler verifies with signature, then flags and trigger clears verified_signature_data
+    await runAs(
+      schedUserId,
+      () =>
+        db.query(
+          `update daily_activities
+              set status = 'verified', verified_by = $2, verified_at = now(), verified_signature_data = $3
+            where id = $1`,
+          [act058Id, schedUserId, validWebpSig],
+        ),
+      true,
+    );
+    await runAs(
+      schedUserId,
+      () =>
+        db.query(
+          `update daily_activities
+              set status = 'flagged', verified_by = $2, verified_at = now(), review_note = 'Photo blurry', verified_signature_data = null
+            where id = $1`,
+          [act058Id, schedUserId],
+        ),
+      true,
+    );
+    await setAuthUid(db, null);
+    const flaggedActRow = await db.query<{ status: string; verified_signature_data: string | null }>(
+      `select status, verified_signature_data from daily_activities where id = $1`,
+      [act058Id],
+    );
+    assert.equal(flaggedActRow.rows[0]?.status, 'flagged');
+    assert.equal(flaggedActRow.rows[0]?.verified_signature_data ?? null, null);
+
+    await db.query(`delete from daily_activities where id = $1`, [act058Id]);
+    await db.query(`update user_profiles set signature_data = null, signature_updated_at = null where id in ($1, $2)`, [
+      subUserId,
+      mgr1Id,
+    ]);
+    await db.exec(sql58);
+
     // 28. End-state catalog audit: RLS, policies, and SECURITY DEFINER search_path
     const definerFns = await db.query<{ name: string; proconfig: string[] | null }>(
       `select p.proname::text as name, p.proconfig

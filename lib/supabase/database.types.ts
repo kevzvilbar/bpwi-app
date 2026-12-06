@@ -83,6 +83,8 @@ export type Database = {
           operator_id: string | null;
           job_title: string | null;
           can_approve: boolean;
+          signature_data: string | null;
+          signature_updated_at: string | null;
         };
         Insert: {
           id: string;
@@ -94,6 +96,8 @@ export type Database = {
           operator_id?: string | null;
           job_title?: string | null;
           can_approve?: boolean;
+          signature_data?: string | null;
+          signature_updated_at?: string | null;
         };
         Update: {
           id?: string;
@@ -105,6 +109,8 @@ export type Database = {
           operator_id?: string | null;
           job_title?: string | null;
           can_approve?: boolean;
+          signature_data?: string | null;
+          signature_updated_at?: string | null;
         };
         Relationships: [
           {
@@ -940,8 +946,10 @@ export type Database = {
           photo_hold_by: string | null;
           photo_hold_at: string | null;
           signature_data: string | null;
+          prepared_signature_data: string | null;
           verified_by: string | null;
           verified_at: string | null;
+          verified_signature_data: string | null;
           review_note: string | null;
           revision_count?: number;
           resubmitted_at?: string | null;
@@ -983,8 +991,10 @@ export type Database = {
           photo_hold_by?: string | null;
           photo_hold_at?: string | null;
           signature_data?: string | null;
+          prepared_signature_data?: string | null;
           verified_by?: string | null;
           verified_at?: string | null;
+          verified_signature_data?: string | null;
           review_note?: string | null;
           revision_count?: number;
           resubmitted_at?: string | null;
@@ -1026,8 +1036,10 @@ export type Database = {
           photo_hold_by?: string | null;
           photo_hold_at?: string | null;
           signature_data?: string | null;
+          prepared_signature_data?: string | null;
           verified_by?: string | null;
           verified_at?: string | null;
+          verified_signature_data?: string | null;
           review_note?: string | null;
           revision_count?: number;
           resubmitted_at?: string | null;
@@ -1062,6 +1074,8 @@ export type Database = {
           tat_justification: string | null;
           created_by: string | null;
           completed_at: string | null;
+          prepared_signature_data: string | null;
+          verified_signature_data: string | null;
           is_sample: boolean;
           sample_expires_at: string | null;
           created_at: string;
@@ -1089,6 +1103,8 @@ export type Database = {
           tat_justification?: string | null;
           created_by?: string | null;
           completed_at?: string | null;
+          prepared_signature_data?: string | null;
+          verified_signature_data?: string | null;
           is_sample?: boolean;
           sample_expires_at?: string | null;
           created_at?: string;
@@ -1116,6 +1132,8 @@ export type Database = {
           tat_justification?: string | null;
           created_by?: string | null;
           completed_at?: string | null;
+          prepared_signature_data?: string | null;
+          verified_signature_data?: string | null;
           is_sample?: boolean;
           sample_expires_at?: string | null;
           created_at?: string;
@@ -1188,8 +1206,10 @@ export type Database = {
           assigned_head_id: string | null;
           prepared_by_name: string;
           prepared_by_title: string;
+          prepared_signature_data: string | null;
           checked_by_name: string | null;
           checked_by_title: string | null;
+          checked_signature_data: string | null;
           status: 'draft' | 'submitted' | 'checked' | 'returned';
           entries: AccomplishmentEntryJson[];
           summary_notes: string | null;
@@ -1212,8 +1232,10 @@ export type Database = {
           assigned_head_id?: string | null;
           prepared_by_name?: string;
           prepared_by_title?: string;
+          prepared_signature_data?: string | null;
           checked_by_name?: string | null;
           checked_by_title?: string | null;
+          checked_signature_data?: string | null;
           status?: 'draft' | 'submitted' | 'checked' | 'returned';
           entries?: AccomplishmentEntryJson[];
           summary_notes?: string | null;
@@ -1236,8 +1258,10 @@ export type Database = {
           assigned_head_id?: string | null;
           prepared_by_name?: string;
           prepared_by_title?: string;
+          prepared_signature_data?: string | null;
           checked_by_name?: string | null;
           checked_by_title?: string | null;
+          checked_signature_data?: string | null;
           status?: 'draft' | 'submitted' | 'checked' | 'returned';
           entries?: AccomplishmentEntryJson[];
           summary_notes?: string | null;
@@ -1625,8 +1649,10 @@ export type Database = {
           intake_raw_m3: number;
           pre_mmf_m3: number;
           post_bf_product_m3: number | null;
+          belcy_commercial_m3: number | null;
           distribution_m3: number;
           free_water_m3: number;
+          custom_meter_readings: Json;
           meter_reset_flags: Json;
           meter_photo_urls: string[];
           meter_photo_storage_paths: string[];
@@ -1650,8 +1676,10 @@ export type Database = {
           intake_raw_m3: number;
           pre_mmf_m3: number;
           post_bf_product_m3?: number | null;
+          belcy_commercial_m3?: number | null;
           distribution_m3: number;
           free_water_m3: number;
+          custom_meter_readings?: Json;
           meter_reset_flags?: Json;
           meter_photo_urls?: string[];
           meter_photo_storage_paths?: string[];
@@ -1675,8 +1703,10 @@ export type Database = {
           intake_raw_m3?: number;
           pre_mmf_m3?: number;
           post_bf_product_m3?: number | null;
+          belcy_commercial_m3?: number | null;
           distribution_m3?: number;
           free_water_m3?: number;
+          custom_meter_readings?: Json;
           meter_reset_flags?: Json;
           meter_photo_urls?: string[];
           meter_photo_storage_paths?: string[];
@@ -1757,8 +1787,11 @@ export type Database = {
           intake_meter_serial: string | null;
           pre_mmf_meter_serial: string | null;
           post_bf_meter_serial: string | null;
+          belcy_meter_serial: string | null;
           distribution_meter_serial: string | null;
           free_water_meter_serial: string | null;
+          meter_labels: Json;
+          custom_meters: Json;
           min_recovery_pct: number;
           max_specific_energy_kwh_m3: number;
           max_product_turbidity_ntu: number;
@@ -1777,8 +1810,11 @@ export type Database = {
           intake_meter_serial?: string | null;
           pre_mmf_meter_serial?: string | null;
           post_bf_meter_serial?: string | null;
+          belcy_meter_serial?: string | null;
           distribution_meter_serial?: string | null;
           free_water_meter_serial?: string | null;
+          meter_labels?: Json;
+          custom_meters?: Json;
           min_recovery_pct?: number;
           max_specific_energy_kwh_m3?: number;
           max_product_turbidity_ntu?: number;
@@ -1797,8 +1833,11 @@ export type Database = {
           intake_meter_serial?: string | null;
           pre_mmf_meter_serial?: string | null;
           post_bf_meter_serial?: string | null;
+          belcy_meter_serial?: string | null;
           distribution_meter_serial?: string | null;
           free_water_meter_serial?: string | null;
+          meter_labels?: Json;
+          custom_meters?: Json;
           min_recovery_pct?: number;
           max_specific_energy_kwh_m3?: number;
           max_product_turbidity_ntu?: number;
@@ -1863,6 +1902,12 @@ export type Database = {
           p_genset_b_id: string;
           p_effective_at?: string;
           p_reason?: string | null;
+        };
+        Returns: Json;
+      };
+      save_my_signature: {
+        Args: {
+          p_signature_data?: string | null;
         };
         Returns: Json;
       };

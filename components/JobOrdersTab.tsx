@@ -24,6 +24,7 @@ import { enqueueOfflineMutation } from '@/lib/offline-queue';
 import { Badge, EmptyState, SegmentedTabs } from '@/components/ui';
 import { SampleBadge } from '@/components/SampleBadge';
 import { canEditLogRow } from '@/lib/sample-logs';
+import { isMissingSignatureSchemaError, stripSignatureColumns } from '@/lib/signature-utils';
 
 type JoOp = { id: string; full_name: string };
 type JoArea = { id: string; code: string; name: string | null };
@@ -50,6 +51,7 @@ interface JobOrdersTabProps {
   canLogSample?: boolean;
   /** Viewer role; department heads ('manager') may change sample job orders only. */
   role?: string;
+  userSignatureData?: string | null;
   joFilter: 'open' | 'completed' | 'all';
   onChangeJoFilter: (f: 'open' | 'completed' | 'all') => void;
   filteredJobOrders: JobOrderRow[];
@@ -72,6 +74,7 @@ export default function JobOrdersTab({
   canLogActivity,
   canLogSample = false,
   role,
+  userSignatureData = null,
   joFilter,
   onChangeJoFilter,
   filteredJobOrders,
@@ -139,37 +142,49 @@ export default function JobOrdersTab({
     const parsedAcct = parse12DigitAccount(joAccountNo);
 
     const sb = supabaseBrowser();
-    const { data, error } = await sb
+    const insertBody = {
+      organization_id: orgId,
+      jo_number: 'AUTO',
+      title: joTitle.trim(),
+      activity_type: joActivityType || null,
+      priority: joPriority,
+      area_code_id: joAreaId || null,
+      site_or_well: joSite.trim() || (parsedAcct ? `Phase ${parsedAcct.phaseCode}` : null),
+      block_lot: joBlockLot.trim() || parsedAcct?.blockLotFormatted || null,
+      account_number: joAccountNo.trim() || null,
+      account_name: joAccountName.trim() || null,
+      contact_number: null,
+      description: joDesc.trim() || null,
+      assigned_operator_ids: joAssignedOps,
+      deadline: joDeadline ? new Date(`${joDeadline}:00+08:00`).toISOString() : null,
+      estimated_hours: Number(joEstHours) || 24,
+      status: 'pending' as const,
+      created_by: userId,
+      prepared_signature_data: userSignatureData ?? null,
+      is_sample: sampleOnlyDispatch ? true : (canLogSample ? joIsSample : false),
+    };
+    let { data, error } = await sb
       .from('job_orders')
-      .insert({
-        organization_id: orgId,
-        jo_number: 'AUTO',
-        title: joTitle.trim(),
-        activity_type: joActivityType || null,
-        priority: joPriority,
-        area_code_id: joAreaId || null,
-        site_or_well: joSite.trim() || (parsedAcct ? `Phase ${parsedAcct.phaseCode}` : null),
-        block_lot: joBlockLot.trim() || parsedAcct?.blockLotFormatted || null,
-        account_number: joAccountNo.trim() || null,
-        account_name: joAccountName.trim() || null,
-        contact_number: null,
-        description: joDesc.trim() || null,
-        assigned_operator_ids: joAssignedOps,
-        deadline: joDeadline ? new Date(`${joDeadline}:00+08:00`).toISOString() : null,
-        estimated_hours: Number(joEstHours) || 24,
-        status: 'pending',
-        created_by: userId,
-        is_sample: sampleOnlyDispatch ? true : (canLogSample ? joIsSample : false),
-      })
+      .insert(insertBody)
       .select(JOB_ORDER_COLUMNS)
       .single();
+    if (error && isMissingSignatureSchemaError(error)) {
+      ({ data, error } = await sb
+        .from('job_orders')
+        .insert(stripSignatureColumns(insertBody))
+        .select(JOB_ORDER_COLUMNS)
+        .single());
+    }
 
     setSavingJo(false);
     if (error) {
       onBannerMsg(`Job order error: ${error.message}`);
       return;
     }
-    const created = data as unknown as JobOrderRow;
+    const created = {
+      ...(data as unknown as JobOrderRow),
+      prepared_signature_data: userSignatureData ?? null,
+    };
     onJobOrderCreated(created);
     setJoModalOpen(false);
     onBannerMsg(`✓ Dispatched ${created.jo_number}.`);
@@ -188,10 +203,12 @@ export default function JobOrdersTab({
       status: JobOrderRow['status'];
       completed_at: string | null;
       tat_justification?: string | null;
+      verified_signature_data?: string | null;
     } = {
       status: nextStatus,
       completed_at: nextStatus === 'completed' ? new Date().toISOString() : null,
       ...(tatJustification !== undefined ? { tat_justification: tatJustification } : {}),
+      verified_signature_data: nextStatus === 'completed' ? (userSignatureData ?? null) : null,
     };
 
     const queueJoOffline = async () => {
@@ -210,6 +227,7 @@ export default function JobOrdersTab({
         status: updates.status,
         completed_at: updates.completed_at,
         ...(updates.tat_justification !== undefined ? { tat_justification: updates.tat_justification } : {}),
+        verified_signature_data: updates.verified_signature_data ?? null,
       });
       onBannerMsg(`Saved offline — ${jo.jo_number} update will sync when signal returns.`);
     };
@@ -221,12 +239,20 @@ export default function JobOrdersTab({
 
     try {
       const sb = supabaseBrowser();
-      const { data, error } = await sb
+      let { data, error } = await sb
         .from('job_orders')
         .update(updates)
         .eq('id', jo.id)
         .select(JOB_ORDER_COLUMNS)
         .single();
+      if (error && isMissingSignatureSchemaError(error)) {
+        ({ data, error } = await sb
+          .from('job_orders')
+          .update(stripSignatureColumns(updates))
+          .eq('id', jo.id)
+          .select(JOB_ORDER_COLUMNS)
+          .single());
+      }
       if (error) {
         if (isNetworkErrorMessage(error.message)) {
           await queueJoOffline();
@@ -235,7 +261,10 @@ export default function JobOrdersTab({
         onBannerMsg(`Update failed: ${error.message}`);
         return;
       }
-      onJobOrderUpdated(data as unknown as JobOrderRow);
+      onJobOrderUpdated({
+        ...(data as unknown as JobOrderRow),
+        verified_signature_data: updates.verified_signature_data ?? null,
+      });
     } catch (err: unknown) {
       const message = getErrorMessage(err, 'Update failed');
       if ((typeof navigator !== 'undefined' && !navigator.onLine) || isNetworkErrorMessage(message)) {

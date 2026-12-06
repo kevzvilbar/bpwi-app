@@ -212,10 +212,21 @@ export function describeSignOutOfflineWarning(summary: { queued: number; drafts:
 }
 
 function stripWave2OptionalCols(row: Row): Row {
-  const { location_id: _a, genset_id: _b, genset_assigned_at: _c, ...rest } = row;
+  const {
+    location_id: _a,
+    genset_id: _b,
+    genset_assigned_at: _c,
+    prepared_signature_data: _d,
+    verified_signature_data: _e,
+    checked_signature_data: _f,
+    ...rest
+  } = row;
   void _a;
   void _b;
   void _c;
+  void _d;
+  void _e;
+  void _f;
   return rest;
 }
 
@@ -223,7 +234,7 @@ function isMissingWave2SyncColumnError(err: { code?: string; message?: string } 
   if (!err) return false;
   if (err.code === '42703' || err.code === 'PGRST204') return true;
   const msg = err.message ?? '';
-  return /(?:location_id|genset_id|genset_assigned_at).*(?:does not exist|schema cache)/i.test(msg);
+  return /(?:location_id|genset_id|genset_assigned_at|prepared_signature_data|verified_signature_data|checked_signature_data).*(?:does not exist|schema cache)/i.test(msg);
 }
 
 async function updateWithOptimisticConcurrency(
@@ -242,7 +253,11 @@ async function updateWithOptimisticConcurrency(
     return expectedTs ? query.select('*').maybeSingle() : query.select('*').single();
   };
   let upd = await runUpdate(patch);
-  if (upd.error && table === 'daily_activities' && isMissingWave2SyncColumnError(upd.error)) {
+  if (
+    upd.error &&
+    (table === 'daily_activities' || table === 'accomplishment_reports' || table === 'job_orders') &&
+    isMissingWave2SyncColumnError(upd.error)
+  ) {
     upd = await runUpdate(stripWave2OptionalCols(patch));
   }
   if (expectedTs) {
@@ -434,7 +449,10 @@ export async function syncQueuedReport(
   const body: Row = { ...payload };
   if (typeof body.id !== 'string' || !body.id) body.id = newClientId();
 
-  const ins = await sb.from('accomplishment_reports').insert(body).select('*').single();
+  let ins = await sb.from('accomplishment_reports').insert(body).select('*').single();
+  if (ins.error && isMissingWave2SyncColumnError(ins.error)) {
+    ins = await sb.from('accomplishment_reports').insert(stripWave2OptionalCols(body)).select('*').single();
+  }
   let row = ins.data as Row | null;
   if (ins.error) {
     if (ins.error.code === '23505') {
@@ -586,11 +604,26 @@ export async function syncQueuedPaviaDailyReading(
     body.meter_photo_storage_paths = paths;
   }
 
-  const res = await sb
+  let res = await sb
     .from('pavia_plant_daily_readings')
     .upsert(body, { onConflict: 'organization_id,reading_date' })
     .select('*')
     .single();
+  if (
+    res.error &&
+    (res.error.code === '42703' ||
+      res.error.code === 'PGRST204' ||
+      /(?:belcy_commercial_m3|custom_meter_readings).*(?:does not exist|schema cache)/i.test(res.error.message ?? ''))
+  ) {
+    const { belcy_commercial_m3: _dropBelcy, custom_meter_readings: _dropCustom, ...legacyBody } = body;
+    void _dropBelcy;
+    void _dropCustom;
+    res = await sb
+      .from('pavia_plant_daily_readings')
+      .upsert(legacyBody, { onConflict: 'organization_id,reading_date' })
+      .select('*')
+      .single();
+  }
   if (res.error) throw new Error(res.error.message);
   if (!res.data) throw new Error('Pavia Plant daily reading was not saved');
   return res.data as Row;

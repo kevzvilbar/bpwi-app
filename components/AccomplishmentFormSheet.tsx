@@ -17,8 +17,10 @@ interface Props {
   entries: AccomplishmentEntry[];
   preparedByName: string;
   preparedByTitle: string;
+  preparedSignatureUrl?: string | null;
   checkedByName?: string | null;
   checkedByTitle?: string | null;
+  checkedSignatureUrl?: string | null;
   status?: 'draft' | 'submitted' | 'checked' | 'returned';
   submittedAt?: string | null;
   checkedAt?: string | null;
@@ -44,8 +46,10 @@ export default function AccomplishmentFormSheet({
   entries,
   preparedByName,
   preparedByTitle,
+  preparedSignatureUrl = null,
   checkedByName,
   checkedByTitle,
+  checkedSignatureUrl = null,
   status,
   submittedAt,
   checkedAt,
@@ -228,7 +232,19 @@ export default function AccomplishmentFormSheet({
         {/* Sign-offs & Form Code */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginTop: 18, fontSize: 10 }}>
           <div style={{ minWidth: 250 }}>
-            <div style={{ fontWeight: 600, marginBottom: 14 }}>Prepared by:</div>
+            <div style={{ fontWeight: 600, marginBottom: preparedSignatureUrl || checkedSignatureUrl ? 4 : 14 }}>Prepared by:</div>
+            {(preparedSignatureUrl || checkedSignatureUrl) && (
+              <div style={{ height: 30, display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 2 }}>
+                {preparedSignatureUrl && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={preparedSignatureUrl}
+                    alt={`${preparedByName || 'Prepared by'} signature`}
+                    style={{ maxHeight: 28, maxWidth: 190, objectFit: 'contain' }}
+                  />
+                )}
+              </div>
+            )}
             <div style={{ borderBottom: '1px solid #0f172a', paddingBottom: 2, fontWeight: 700, textTransform: 'uppercase' }}>
               {preparedByName || '\u00A0'}
             </div>
@@ -239,7 +255,19 @@ export default function AccomplishmentFormSheet({
           </div>
 
           <div style={{ minWidth: 250 }}>
-            <div style={{ fontWeight: 600, marginBottom: 14 }}>Checked by:</div>
+            <div style={{ fontWeight: 600, marginBottom: preparedSignatureUrl || checkedSignatureUrl ? 4 : 14 }}>Checked by:</div>
+            {(preparedSignatureUrl || checkedSignatureUrl) && (
+              <div style={{ height: 30, display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 2 }}>
+                {checkedSignatureUrl && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={checkedSignatureUrl}
+                    alt={`${checkedByName || 'Checked by'} signature`}
+                    style={{ maxHeight: 28, maxWidth: 190, objectFit: 'contain' }}
+                  />
+                )}
+              </div>
+            )}
             <div style={{ borderBottom: '1px solid #0f172a', paddingBottom: 2, fontWeight: 700, textTransform: 'uppercase' }}>
               {checkedByName || '\u00A0'}
             </div>

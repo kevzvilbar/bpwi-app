@@ -16,6 +16,7 @@ import { uploadBlobPhoto, uploadDataUrlPhoto } from '@/lib/image-compress';
 import { extractOfflineBlobId, OFFLINE_BLOB_PREFIX } from '@/lib/offline-sync-core';
 import { isMissingWave2ColumnError } from '@/lib/gensets';
 import { getOfflinePhotoBlob } from '@/lib/offline-queue';
+import { isMissingSignatureSchemaError, stripSignatureColumns } from '@/lib/signature-utils';
 import type { ActivityPhotoEntry } from '@/components/ActivityMediaCapture';
 
 export type ActivitySubmitPayload = Omit<
@@ -52,6 +53,7 @@ export interface BuildActivitySubmitPayloadInput {
   gpsSource: GpsSource | null;
   photos: ActivityPhotoEntry[];
   sigData: string | null;
+  preparedSignatureData?: string | null;
   isSample: boolean;
   sampleOnly?: boolean;
   editingActivity?: DailyActivityRow | null;
@@ -175,6 +177,7 @@ export function buildActivitySubmitPayload(input: BuildActivitySubmitPayloadInpu
     photo_storage_paths: input.photos.map((ph) => ph.storagePath).filter((sp): sp is string => Boolean(sp)),
     photos_expires_at: input.photos.length > 0 ? preservedExpiry : null,
     signature_data: input.sigData,
+    ...(input.preparedSignatureData !== undefined ? { prepared_signature_data: input.preparedSignatureData } : {}),
     is_sample: effectiveIsSample,
     ...(input.linkedJobOrder?.id ? { job_order_id: input.linkedJobOrder.id } : {}),
   };
@@ -292,8 +295,9 @@ export async function persistActivitySubmission(
       details: payload.details,
       photo_urls: payload.photo_urls,
       photo_storage_paths: payload.photo_storage_paths,
-      photos_expires_at: payload.photos_expires_at,
+      ...(payload.photos_expires_at !== undefined ? { photos_expires_at: payload.photos_expires_at } : {}),
       ...(sigData !== null ? { signature_data: sigData } : {}),
+      ...(payload.prepared_signature_data !== undefined ? { prepared_signature_data: payload.prepared_signature_data } : {}),
       status: editingActivity.status === 'flagged' ? 'submitted' : editingActivity.status,
     };
     let { data, error } = await sb
@@ -302,10 +306,10 @@ export async function persistActivitySubmission(
       .eq('id', editingActivity.id)
       .select(DAILY_ACTIVITY_LIST_COLUMNS)
       .single();
-    if (error && isMissingWave2ColumnError(error)) {
+    if (error && (isMissingWave2ColumnError(error) || isMissingSignatureSchemaError(error))) {
       ({ data, error } = await sb
         .from('daily_activities')
-        .update(stripWave2ActivityCols(updatePayload))
+        .update(stripSignatureColumns(stripWave2ActivityCols(updatePayload)))
         .eq('id', editingActivity.id)
         .select(DAILY_ACTIVITY_LIST_COLUMNS)
         .single());
@@ -314,6 +318,7 @@ export async function persistActivitySubmission(
     const savedRow: DailyActivityRow = {
       ...(data as unknown as DailyActivityRow),
       ...(sigData !== null ? { signature_data: sigData } : {}),
+      ...(payload.prepared_signature_data !== undefined ? { prepared_signature_data: payload.prepared_signature_data } : {}),
     };
     return { savedRow, isEdit: true, pmUpdateFailed: false };
   }
@@ -323,10 +328,10 @@ export async function persistActivitySubmission(
     .insert({ ...dbInsertPayload, id: newLogId as string })
     .select(DAILY_ACTIVITY_LIST_COLUMNS)
     .single();
-  if (error && isMissingWave2ColumnError(error)) {
+  if (error && (isMissingWave2ColumnError(error) || isMissingSignatureSchemaError(error))) {
     ({ data, error } = await sb
       .from('daily_activities')
-      .insert({ ...stripWave2ActivityCols(dbInsertPayload), id: newLogId as string })
+      .insert({ ...stripSignatureColumns(stripWave2ActivityCols(dbInsertPayload)), id: newLogId as string })
       .select(DAILY_ACTIVITY_LIST_COLUMNS)
       .single());
   }
@@ -349,10 +354,10 @@ export async function persistActivitySubmission(
       .eq('id', newLogId as string)
       .select(DAILY_ACTIVITY_LIST_COLUMNS)
       .single());
-    if (error && isMissingWave2ColumnError(error)) {
+    if (error && (isMissingWave2ColumnError(error) || isMissingSignatureSchemaError(error))) {
       ({ data, error } = await sb
         .from('daily_activities')
-        .update({ ...stripWave2ActivityCols(latest), ...(signature !== null ? { signature_data: signature } : {}) })
+        .update({ ...stripSignatureColumns(stripWave2ActivityCols(latest)), ...(signature !== null ? { signature_data: signature } : {}) })
         .eq('id', newLogId as string)
         .select(DAILY_ACTIVITY_LIST_COLUMNS)
         .single());

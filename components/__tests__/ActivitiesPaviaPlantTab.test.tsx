@@ -12,6 +12,8 @@ import type {
 const queriedTables: string[] = [];
 const selectedColsByTable: Array<{ table: string; cols: string }> = [];
 let forceUpsertNetworkError = false;
+let customConfigOverride: Partial<PaviaPlantConfigRow> | null = null;
+let customReadingOverride: Partial<PaviaDailyReadingRow> | null = null;
 
 const enqueueOfflineMutationMock = vi.fn(async (_arg: unknown) => ({ queueId: 'q-pavia-mock' }));
 
@@ -135,7 +137,10 @@ vi.mock('@/lib/supabase/client', () => ({
           order: () =>
             isBaseline
               ? { limit: async () => ({ data: [READINGS[0]], error: null }) }
-              : Promise.resolve({ data: [READINGS[1]], error: null }),
+              : Promise.resolve({
+                  data: [customReadingOverride ? { ...READINGS[1], ...customReadingOverride } : READINGS[1]],
+                  error: null,
+                }),
         });
         return {
           select: () => ({
@@ -171,7 +176,10 @@ vi.mock('@/lib/supabase/client', () => ({
       if (table === 'pavia_plant_config') {
         return {
           select: () => ({
-            limit: async () => ({ data: [CONFIG], error: null }),
+            limit: async () => ({
+              data: [customConfigOverride ? { ...CONFIG, ...customConfigOverride } : CONFIG],
+              error: null,
+            }),
           }),
         };
       }
@@ -203,6 +211,8 @@ describe('ActivitiesPaviaPlantTab', () => {
     queriedTables.length = 0;
     selectedColsByTable.length = 0;
     forceUpsertNetworkError = false;
+    customConfigOverride = null;
+    customReadingOverride = null;
   });
 
   it('shows production costs (Chem + Grid Power + Genset Diesel), New bag filter line at ₱0 for washed, Plant Settings, and Cost & Tariff Rates for Heads/Admin', async () => {
@@ -341,5 +351,33 @@ describe('ActivitiesPaviaPlantTab', () => {
 
     expect(await screen.findByRole('button', { name: '+ Log Daily Meters' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Log Today.s Reading/i })).not.toBeInTheDocument();
+  });
+
+  it('surfaces Belcy Bldg. 1" Commercial meter and custom meter labels when logged', async () => {
+    customReadingOverride = {
+      belcy_commercial_m3: 112,
+      custom_meter_readings: { custom_flush_line: 15 },
+    };
+    customConfigOverride = {
+      meter_labels: { intake_raw_m3: 'Intake Main 8"' },
+      custom_meters: [
+        {
+          key: 'custom_flush_line',
+          name: 'MMF Drain Meter',
+          shortLabel: 'Drain',
+          unit: 'm³',
+          pfdStage: 'filtration',
+          countAsDelivered: false,
+          isActive: true,
+          sortOrder: 10,
+        },
+      ],
+    };
+    render(<ActivitiesPaviaPlantTab {...baseProps} anchorDate="2026-12-01" today="2026-12-02" />);
+
+    const pfd = await screen.findByRole('region', { name: 'Pavia Plant Process Flow Diagram' });
+    expect(within(pfd).getByText(/Belcy Bldg\./i)).toBeInTheDocument();
+    expect(screen.getAllByText(/Intake Main 8"/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/MMF Drain Meter/i).length).toBeGreaterThan(0);
   });
 });

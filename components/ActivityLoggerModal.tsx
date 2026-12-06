@@ -16,6 +16,7 @@ import ActivityCategoryFields from '@/components/ActivityCategoryFields';
 import ActivityMediaCapture from '@/components/ActivityMediaCapture';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import PmLocationCombobox from '@/components/PmLocationCombobox';
+import SignaturePadModal from '@/components/SignaturePadModal';
 import { formatGensetTag } from '@/lib/gensets';
 import { STATION_QUICK_ACTIVITIES, getActivityLocationScopeLabel } from '@/lib/site-topology';
 import { AlertBanner, ChipButton, FormField, Modal } from '@/components/ui';
@@ -49,9 +50,13 @@ const STRUCTURED_MODAL_ACTIVITY_TYPES = new Set([
 export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
   const f = useActivityLoggerForm(p);
   const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
+  const [sigModalOpen, setSigModalOpen] = useState(false);
 
   useEffect(() => {
-    if (!p.open) setConfirmDiscardOpen(false);
+    if (!p.open) {
+      setConfirmDiscardOpen(false);
+      setSigModalOpen(false);
+    }
   }, [p.open]);
 
   if (!p.open) return null;
@@ -422,6 +427,53 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
           }
         />
 
+        <div
+          className="row-between-wrap"
+          style={{
+            padding: '7px 10px',
+            borderRadius: 6,
+            background: 'var(--surface-muted)',
+            border: '1px solid var(--border-light)',
+            gap: 8,
+          }}
+        >
+          <div className="row-wrap" style={{ gap: 8, alignItems: 'center' }}>
+            <span style={{ fontSize: 12, fontWeight: 700 }}>Prepared Signature (Optional):</span>
+            {f.preparedSig ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={f.preparedSig}
+                alt="Prepared signature"
+                style={{
+                  height: 26,
+                  maxWidth: 130,
+                  objectFit: 'contain',
+                  background: '#ffffff',
+                  borderRadius: 4,
+                  border: '1px solid var(--border-light)',
+                  padding: '1px 4px',
+                }}
+              />
+            ) : (
+              <span className="text-secondary-xs">Not attached (uses printed name)</span>
+            )}
+          </div>
+          <div className="row-wrap" style={{ gap: 6 }}>
+            <button type="button" className="btn btn-xs" onClick={() => setSigModalOpen(true)}>
+              {f.preparedSig ? 'Change Signature' : '+ Attach Signature'}
+            </button>
+            {f.preparedSig && (
+              <button
+                type="button"
+                className="btn btn-xs btn-danger-soft"
+                onClick={() => f.handlePreparedSigChange(null)}
+              >
+                Clear
+              </button>
+            )}
+          </div>
+        </div>
+
         {p.linkedJobOrder?.deadline && f.openAtMs > new Date(p.linkedJobOrder.deadline).getTime() && (
           <label className="alert alert-warn field-label">
             <span>Job Order {p.linkedJobOrder.jo_number} is past its SLA deadline — TAT Justification (optional)</span>
@@ -451,6 +503,20 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
           </label>
         )}
       </Modal>
+
+      <SignaturePadModal
+        open={sigModalOpen}
+        initialSignature={f.preparedSig}
+        title="Prepared By Signature"
+        subtitle="Attach your signature to this activity log (optionally save as your default profile signature)."
+        saveToProfile={false}
+        allowSaveToProfileToggle
+        onClose={() => setSigModalOpen(false)}
+        onSaved={(nextSig) => {
+          f.handlePreparedSigChange(nextSig);
+          setSigModalOpen(false);
+        }}
+      />
 
       <ConfirmDialog
         open={confirmDiscardOpen}

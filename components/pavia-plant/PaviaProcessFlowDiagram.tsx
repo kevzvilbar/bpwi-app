@@ -8,7 +8,13 @@ import {
   type PaviaPfdStageId,
   type PaviaPfdUnitItem,
 } from '@/lib/pavia-pfd';
-import type { PaviaAssetHealth, PumpDutyMode } from '@/lib/pavia-plant-ops';
+import {
+  getActiveCustomMeters,
+  resolvePaviaMeterLabel,
+  type PaviaAssetHealth,
+  type PaviaPlantConfigRow,
+  type PumpDutyMode,
+} from '@/lib/pavia-plant-ops';
 import { siteHref } from '@/lib/site-detail';
 import { Badge } from '@/components/ui';
 import { formatNumber as fmtVol } from '@/lib/number-format';
@@ -18,8 +24,11 @@ export interface PaviaPfdWaterTotals {
   preMmfM3: number;
   postBfProductM3: number;
   postBfDaysCount: number;
+  belcyCommercialM3?: number;
+  belcyCommercialDaysCount?: number;
   distributionM3: number;
   freeWaterM3: number;
+  customMeterTotals?: Record<string, number>;
   pacKg: number;
   polymerKg: number;
   chlorineGranKg: number;
@@ -30,6 +39,7 @@ export interface PaviaPfdWaterTotals {
 export interface PaviaProcessFlowDiagramProps {
   assetHealth?: PaviaAssetHealth | null;
   waterTotals?: PaviaPfdWaterTotals | null;
+  plantConfig?: Partial<PaviaPlantConfigRow> | null;
   linkUnits?: boolean;
   showOpsDashboardLink?: boolean;
 }
@@ -60,11 +70,13 @@ function StageArrow() {
 export default function PaviaProcessFlowDiagram({
   assetHealth = null,
   waterTotals = null,
+  plantConfig = null,
   linkUnits = true,
   showOpsDashboardLink = false,
 }: PaviaProcessFlowDiagramProps) {
   const mmfByName = new Map((assetHealth?.mmfUnits ?? []).map((m) => [m.unitName, m]));
   const bfById = new Map((assetHealth?.bfHousings ?? []).map((b) => [b.housing, b]));
+  const activeCustomMeters = getActiveCustomMeters(plantConfig);
 
   const tankPctBySiteName: Record<string, number | null | undefined> = {
     'Pavia Plant Product Tank 1': assetHealth?.latestTankLevels?.tank1Pct,
@@ -102,12 +114,25 @@ export default function PaviaProcessFlowDiagram({
       const parts: string[] = [];
       if (assetHealth) parts.push(dutyLabel(assetHealth.distPumpCounts.latest));
       if (waterTotals) {
+        if ((waterTotals.belcyCommercialDaysCount ?? 0) > 0 || (waterTotals.belcyCommercialM3 ?? 0) > 0) {
+          parts.push(
+            `${resolvePaviaMeterLabel(plantConfig, 'belcy_commercial_m3', { short: true })} ${fmtVol(waterTotals.belcyCommercialM3)} m³`,
+          );
+        }
         parts.push(`Dist ${fmtVol(waterTotals.distributionM3)} m³`);
         if (waterTotals.freeWaterM3 > 0) parts.push(`Free ${fmtVol(waterTotals.freeWaterM3)} m³`);
       }
       return parts.length > 0 ? parts.join(' · ') : null;
     }
     return null;
+  }
+
+  function resolvePfdUnitDisplayLabel(unit: PaviaPfdUnitItem): string {
+    if (unit.id === 'intake-ultrasonic') return resolvePaviaMeterLabel(plantConfig, 'intake_raw_m3', { short: true });
+    if (unit.id === 'pre-mmf-ultrasonic') return resolvePaviaMeterLabel(plantConfig, 'pre_mmf_m3', { short: true });
+    if (unit.id === 'belcy-commercial-fe') return resolvePaviaMeterLabel(plantConfig, 'belcy_commercial_m3', { short: true });
+    if (unit.id === 'dist-fe') return resolvePaviaMeterLabel(plantConfig, 'distribution_m3', { short: true });
+    return unit.shortLabel;
   }
 
   function renderUnitPill(unit: PaviaPfdUnitItem) {
@@ -119,6 +144,8 @@ export default function PaviaProcessFlowDiagram({
     } else if (unit.siteName && unit.kind === 'tank') {
       const pct = tankPctBySiteName[unit.siteName];
       if (pct != null) tag = `${pct}%`;
+    } else if (unit.id === 'belcy-commercial-fe' && waterTotals && (waterTotals.belcyCommercialDaysCount ?? 0) > 0) {
+      tag = `${fmtVol(waterTotals.belcyCommercialM3)} m³`;
     } else if (unit.id === 'pre-mmf-booster' && assetHealth) {
       tag =
         assetHealth.preMmfPumpCounts.latest === 'main' || assetHealth.preMmfPumpCounts.latest === 'both'
@@ -143,7 +170,7 @@ export default function PaviaProcessFlowDiagram({
 
     const content = (
       <>
-        <span className="pfd-unit-name">{unit.shortLabel}</span>
+        <span className="pfd-unit-name">{resolvePfdUnitDisplayLabel(unit)}</span>
         {tag && <span className="pfd-unit-meta tabular-nums">{tag}</span>}
       </>
     );
@@ -230,17 +257,45 @@ export default function PaviaProcessFlowDiagram({
                         );
                       })}
                       <div className="pfd-unit kind-meter" style={{ gridColumn: '1 / -1' }}>
-                        <span className="pfd-unit-name">Post-BF Water Meter (FE)</span>
+                        <span className="pfd-unit-name">
+                          {resolvePaviaMeterLabel(plantConfig, 'post_bf_product_m3', { short: true })}
+                        </span>
                         <span className="pfd-unit-meta tabular-nums">
                           {waterTotals && waterTotals.postBfDaysCount > 0
                             ? `${fmtVol(waterTotals.postBfProductM3)} m³`
                             : 'Combined header'}
                         </span>
                       </div>
+                      {activeCustomMeters
+                        .filter((cm) => cm.pfdStage === stage.id)
+                        .map((cm) => {
+                          const total = waterTotals?.customMeterTotals?.[cm.key];
+                          return (
+                            <div key={cm.key} className="pfd-unit kind-meter" style={{ gridColumn: '1 / -1' }}>
+                              <span className="pfd-unit-name">{cm.name}</span>
+                              <span className="pfd-unit-meta tabular-nums">
+                                {total != null ? `${fmtVol(total)} ${cm.unit}` : cm.pipeSize || cm.unit}
+                              </span>
+                            </div>
+                          );
+                        })}
                     </div>
                   ) : (
                     <div className="pfd-unit-list">
                       {stage.units.map((u) => renderUnitPill(u))}
+                      {activeCustomMeters
+                        .filter((cm) => cm.pfdStage === stage.id)
+                        .map((cm) => {
+                          const total = waterTotals?.customMeterTotals?.[cm.key];
+                          return (
+                            <div key={cm.key} className="pfd-unit kind-meter">
+                              <span className="pfd-unit-name">{cm.name}</span>
+                              <span className="pfd-unit-meta tabular-nums">
+                                {total != null ? `${fmtVol(total)} ${cm.unit}` : cm.pipeSize || cm.unit}
+                              </span>
+                            </div>
+                          );
+                        })}
                     </div>
                   )}
 

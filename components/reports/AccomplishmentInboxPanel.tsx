@@ -24,6 +24,8 @@ export interface AccomplishmentInboxPanelProps {
   onChangeHeadRemarks: (value: string) => void;
   canReviewRole: boolean;
   canSubmitReport: boolean;
+  hasProfileSignature?: boolean;
+  onManageSignature?: () => void;
   busy: boolean;
   onSelectReport: (report: AccomplishmentReportRow) => void;
   onReviewReport: (report: AccomplishmentReportRow, decision: 'checked' | 'returned') => void;
@@ -45,6 +47,8 @@ export default function AccomplishmentInboxPanel({
   onChangeHeadRemarks,
   canReviewRole,
   canSubmitReport,
+  hasProfileSignature = false,
+  onManageSignature,
   busy,
   onSelectReport,
   onReviewReport,
@@ -175,6 +179,11 @@ export default function AccomplishmentInboxPanel({
               >
                 Return for Revision
               </button>
+              {onManageSignature && selectedInboxReport.status !== 'checked' && (
+                <button type="button" className="btn btn-sm" onClick={onManageSignature}>
+                  {hasProfileSignature ? 'My Signature (Saved)' : '+ Attach My Signature'}
+                </button>
+              )}
             </div>
           ) : (
             <div className="no-print card" style={{ padding: '10px 14px', fontSize: 12.5, color: 'var(--text-secondary)' }}>
@@ -187,6 +196,7 @@ export default function AccomplishmentInboxPanel({
             entries={selectedInboxReport.entries}
             preparedByName={selectedInboxReport.prepared_by_name}
             preparedByTitle={selectedInboxReport.prepared_by_title}
+            preparedSignatureUrl={selectedInboxReport.prepared_signature_data}
             checkedByName={
               selectedInboxReport.checked_by_name ||
               (selectedInboxReport.status === 'checked' && selectedInboxReport.checked_by
@@ -199,6 +209,7 @@ export default function AccomplishmentInboxPanel({
                 ? headById.get(selectedInboxReport.checked_by)?.job_title
                 : null)
             }
+            checkedSignatureUrl={selectedInboxReport.status === 'checked' ? selectedInboxReport.checked_signature_data : null}
             status={selectedInboxReport.status}
             submittedAt={selectedInboxReport.submitted_at}
             checkedAt={selectedInboxReport.checked_at}

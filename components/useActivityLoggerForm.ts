@@ -58,6 +58,7 @@ import {
   saveActivityDraft,
   saveOfflinePhotoBlob,
 } from '@/lib/offline-queue';
+import { USER_SIGNATURE_UPDATED_EVENT } from '@/components/SignaturePadModal';
 import {
   CHEMICAL_DOSING_ACTIVITY_TYPE,
   isPaviaPlantSite,
@@ -119,6 +120,7 @@ export type ActivityLoggerModalProps = {
     payload: ActivitySubmitPayload,
     opts?: { editingId?: string | null; expectedUpdatedAt?: string | null },
   ) => Promise<void> | void;
+  userSignatureData?: string | null;
 };
 
 function toManilaHHMM(iso: string | null) {
@@ -177,6 +179,30 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
   const sigCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const sigDrawingRef = useRef(false);
   const [hasSignature, setHasSignature] = useState(false);
+  const [preparedSig, setPreparedSig] = useState<string | null>(p.userSignatureData ?? null);
+  const [preparedSigTouched, setPreparedSigTouched] = useState(false);
+
+  const handlePreparedSigChange = useCallback((next: string | null) => {
+    setPreparedSig(next);
+    setPreparedSigTouched(true);
+  }, []);
+
+  useEffect(() => {
+    if (!preparedSigTouched && !p.editingActivity) {
+      setPreparedSig(p.userSignatureData ?? null);
+    }
+  }, [p.userSignatureData, p.editingActivity, preparedSigTouched]);
+
+  useEffect(() => {
+    const onSigUpdated = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ signatureData?: string | null }>).detail;
+      if (!preparedSigTouched) {
+        setPreparedSig(detail?.signatureData ?? null);
+      }
+    };
+    window.addEventListener(USER_SIGNATURE_UPDATED_EVENT, onSigUpdated);
+    return () => window.removeEventListener(USER_SIGNATURE_UPDATED_EVENT, onSigUpdated);
+  }, [preparedSigTouched]);
 
   const [submitting, setSubmitting] = useState(false);
   const [errMsg, setErrMsg] = useState('');
@@ -376,6 +402,14 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
     setPhotos([]);
     setSavedBytesTotal(0);
     setHasSignature(false);
+    setPreparedSigTouched(false);
+    setPreparedSig(
+      props.editingActivity
+        ? props.editingActivity.prepared_signature_data !== undefined
+          ? (props.editingActivity.prepared_signature_data ?? null)
+          : (props.userSignatureData ?? null)
+        : (props.userSignatureData ?? null),
+    );
     setAreaTouched(false);
     setStartedHHMM('');
     setCompletedHHMM(currentManilaHHMM());
@@ -904,6 +938,10 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
       gpsSource,
       photos,
       sigData,
+      preparedSignatureData:
+        p.editingActivity && p.editingActivity.prepared_signature_data === undefined && !preparedSigTouched && preparedSig === null
+          ? undefined
+          : preparedSig,
       isSample,
       sampleOnly: p.sampleOnly,
       editingActivity: p.editingActivity,
@@ -1048,6 +1086,7 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
     blockLot, setBlockLot, startedHHMM, setStartedHHMM, completedHHMM, setCompletedHHMM, notes, setNotes,
     gpsLat, gpsLng, gpsAccuracyM, gpsSource, handleGpsChange, photos, savedBytesTotal, uploadingPhoto,
     handlePhotoUpload, handleRemovePhoto, details, setDetails, sigCanvasRef, sigDrawingRef, setHasSignature,
+    preparedSig, handlePreparedSigChange,
     submitting, errMsg, joTatJustification, setJoTatJustification, isSample, setIsSample, openAtMs, isDirty,
     draftRestoredAt, discardDraft, startFreshDraft,
     leadOpName, performedBySummary, sameShiftOps, otherOps, meterCalc, toggleCrew, handleSubmit,

@@ -76,6 +76,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     orgId: '',
     orgName: 'BP Waterworks, Inc.',
     appTitle: 'Plant Operations',
+    signatureData: null as string | null,
     canEdit: false,
     canGenerate: false,
     canApprove: false,
@@ -101,6 +102,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         orgId: p.orgId,
         orgName: p.orgName,
         appTitle: p.appTitle,
+        signatureData: p.signatureData,
         canEdit: p.canEdit,
         canGenerate: p.canGenerate,
         canApprove: p.canApprove,
@@ -146,6 +148,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             pendingUsersCount={profile.pendingUsersCount}
             pendingRequestsCount={profile.pendingRequestsCount}
             pendingReportsCount={profile.pendingReportsCount}
+            initialSignatureData={profile.signatureData}
             hasUser={profile.hasUser}
           />
         )}

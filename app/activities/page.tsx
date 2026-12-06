@@ -268,6 +268,7 @@ export default async function ActivitiesPage({
       userId={p.user?.id ?? ''}
       role={p.role}
       operatorId={p.operatorId}
+      userSignatureData={p.signatureData}
       canLogActivity={p.canLogActivity}
       canLogSampleActivity={p.canLogSampleActivity}
       canVerifyActivity={p.canVerifyActivity}

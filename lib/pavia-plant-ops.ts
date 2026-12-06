@@ -28,8 +28,48 @@ export type PaviaMeterKey =
   | 'intake_raw_m3'
   | 'pre_mmf_m3'
   | 'post_bf_product_m3'
+  | 'belcy_commercial_m3'
   | 'distribution_m3'
   | 'free_water_m3';
+
+export type PaviaCustomMeterUnit = 'm³' | 'kWh' | 'L' | 'units';
+
+export type PaviaCustomMeterPfdStage =
+  | 'none'
+  | 'intake_dosing'
+  | 'flocculation'
+  | 'clarification'
+  | 'settling'
+  | 'pre_mmf_feed'
+  | 'filtration'
+  | 'product_storage'
+  | 'distribution';
+
+export interface PaviaCustomMeterDef {
+  key: string;
+  name: string;
+  shortLabel?: string | null;
+  unit: PaviaCustomMeterUnit;
+  pipeSize?: string | null;
+  serial?: string | null;
+  pfdStage?: PaviaCustomMeterPfdStage;
+  countAsDelivered?: boolean;
+  isRequired?: boolean;
+  isActive: boolean;
+  sortOrder: number;
+}
+
+export type PaviaMeterLabels = Partial<Record<PaviaMeterKey, string>>;
+
+export const DEFAULT_PAVIA_METER_LABELS: Record<PaviaMeterKey, { label: string; shortLabel: string; unit: string }> = {
+  power_meter_kwh: { label: 'Power Meter Reading', shortLabel: 'Power', unit: 'kWh' },
+  intake_raw_m3: { label: 'Intake Raw Water Meter', shortLabel: 'Intake', unit: 'm³' },
+  pre_mmf_m3: { label: 'After Settling / Pre-MMF Water Meter', shortLabel: 'Pre-MMF', unit: 'm³' },
+  post_bf_product_m3: { label: 'Post-BF Product Water Meter', shortLabel: 'Post-BF', unit: 'm³' },
+  belcy_commercial_m3: { label: 'Belcy Bldg. Meter (1" Commercial)', shortLabel: 'Belcy Bldg. (1")', unit: 'm³' },
+  distribution_m3: { label: 'Distribution Water Meter', shortLabel: 'Dist', unit: 'm³' },
+  free_water_m3: { label: 'Free Community Water Meter', shortLabel: 'Free', unit: 'm³' },
+};
 
 export interface PaviaMeterResetSpec {
   replaced?: boolean;
@@ -37,7 +77,7 @@ export interface PaviaMeterResetSpec {
   newStartReading?: number | null;
 }
 
-export type PaviaMeterResetFlags = Partial<Record<PaviaMeterKey, PaviaMeterResetSpec>>;
+export type PaviaMeterResetFlags = Record<string, PaviaMeterResetSpec | undefined>;
 
 export interface PaviaProductTankLevels {
   tank1Pct?: number | null;
@@ -67,8 +107,11 @@ export interface PaviaPlantConfigRow {
   intake_meter_serial?: string | null;
   pre_mmf_meter_serial?: string | null;
   post_bf_meter_serial?: string | null;
+  belcy_meter_serial?: string | null;
   distribution_meter_serial?: string | null;
   free_water_meter_serial?: string | null;
+  meter_labels?: PaviaMeterLabels | null;
+  custom_meters?: readonly PaviaCustomMeterDef[] | null;
   min_recovery_pct: number;
   max_specific_energy_kwh_m3: number;
   max_product_turbidity_ntu: number;
@@ -79,6 +122,8 @@ export interface PaviaPlantConfigRow {
 export const DEFAULT_PAVIA_PLANT_CONFIG: PaviaPlantConfigRow = {
   power_meter_multiplier: 1,
   target_reading_time: '08:00:00',
+  meter_labels: {},
+  custom_meters: [],
   min_recovery_pct: 75,
   max_specific_energy_kwh_m3: 1.0,
   max_product_turbidity_ntu: 1.0,
@@ -95,8 +140,10 @@ export interface PaviaDailyReadingRow {
   intake_raw_m3: number;
   pre_mmf_m3: number;
   post_bf_product_m3: number | null;
+  belcy_commercial_m3?: number | null;
   distribution_m3: number;
   free_water_m3: number;
+  custom_meter_readings?: Record<string, number | null | undefined> | null;
   meter_reset_flags?: PaviaMeterResetFlags | null;
   meter_photo_urls?: string[] | null;
   meter_photo_storage_paths?: string[] | null;
@@ -170,8 +217,10 @@ export interface PaviaDayMetrics {
   intakeRawM3: number | null;
   preMmfM3: number | null;
   postBfProductM3: number | null;
+  belcyCommercialM3: number | null;
   distributionM3: number | null;
   freeWaterM3: number | null;
+  customMeterDeltas: Record<string, number | null>;
   totalDeliveredM3: number | null;
   clarifierSettlingLossM3: number | null;
   filtrationLossM3: number | null;
@@ -224,8 +273,11 @@ export interface PaviaPeriodTotals {
   preMmfM3: number;
   postBfProductM3: number;
   postBfDaysCount: number;
+  belcyCommercialM3: number;
+  belcyCommercialDaysCount: number;
   distributionM3: number;
   freeWaterM3: number;
+  customMeterTotals: Record<string, number>;
   totalDeliveredM3: number;
   clarifierSettlingLossM3: number;
   postMmfBalanceM3: number;
@@ -383,6 +435,87 @@ export function enumerateIsoDates(fromDate: string, toDate: string): string[] {
     cur = addIsoDays(cur, 1);
   }
   return out;
+}
+
+const VALID_CUSTOM_UNITS = new Set<PaviaCustomMeterUnit>(['m³', 'kWh', 'L', 'units']);
+const VALID_PFD_STAGES = new Set<PaviaCustomMeterPfdStage>([
+  'none',
+  'intake_dosing',
+  'flocculation',
+  'clarification',
+  'settling',
+  'pre_mmf_feed',
+  'filtration',
+  'product_storage',
+  'distribution',
+]);
+
+export function resolvePaviaMeterLabel(
+  config: Partial<PaviaPlantConfigRow> | null | undefined,
+  key: PaviaMeterKey,
+  opts?: { short?: boolean },
+): string {
+  const raw = config?.meter_labels?.[key];
+  const custom = typeof raw === 'string' ? raw.trim() : '';
+  if (custom) return custom;
+  const def = DEFAULT_PAVIA_METER_LABELS[key];
+  return opts?.short ? def.shortLabel : def.label;
+}
+
+export function normalizeCustomMeters(raw: unknown): PaviaCustomMeterDef[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: PaviaCustomMeterDef[] = [];
+  raw.forEach((item, idx) => {
+    if (!item || typeof item !== 'object') return;
+    const obj = item as Record<string, unknown>;
+    const key = typeof obj.key === 'string' ? obj.key.trim() : '';
+    const name = typeof obj.name === 'string' ? obj.name.trim() : '';
+    if (!key || !name || seen.has(key)) return;
+    seen.add(key);
+    const rawUnit = typeof obj.unit === 'string' ? (obj.unit.trim() as PaviaCustomMeterUnit) : 'm³';
+    const unit: PaviaCustomMeterUnit = VALID_CUSTOM_UNITS.has(rawUnit) ? rawUnit : 'm³';
+    const rawStage = typeof obj.pfdStage === 'string' ? (obj.pfdStage.trim() as PaviaCustomMeterPfdStage) : 'none';
+    const pfdStage: PaviaCustomMeterPfdStage = VALID_PFD_STAGES.has(rawStage) ? rawStage : 'none';
+    const shortRaw = typeof obj.shortLabel === 'string' ? obj.shortLabel.trim() : '';
+    const pipeRaw = typeof obj.pipeSize === 'string' ? obj.pipeSize.trim() : '';
+    const serialRaw = typeof obj.serial === 'string' ? obj.serial.trim() : '';
+    out.push({
+      key,
+      name,
+      shortLabel: shortRaw || null,
+      unit,
+      pipeSize: pipeRaw || null,
+      serial: serialRaw || null,
+      pfdStage,
+      countAsDelivered: unit === 'm³' ? Boolean(obj.countAsDelivered) : false,
+      isRequired: Boolean(obj.isRequired),
+      isActive: obj.isActive !== false,
+      sortOrder: Number.isFinite(Number(obj.sortOrder)) ? Number(obj.sortOrder) : (idx + 1) * 10,
+    });
+  });
+  return out.sort((a, b) => a.sortOrder - b.sortOrder);
+}
+
+export function getActiveCustomMeters(config: Partial<PaviaPlantConfigRow> | null | undefined): PaviaCustomMeterDef[] {
+  return normalizeCustomMeters(config?.custom_meters).filter((m) => m.isActive);
+}
+
+export function buildCustomMeterKey(name: string, existingKeys: ReadonlySet<string> | readonly string[]): string {
+  const taken = existingKeys instanceof Set ? existingKeys : new Set(existingKeys);
+  const slug =
+    name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '')
+      .slice(0, 32) || 'meter';
+  const base = `custom_${slug}`;
+  if (!taken.has(base)) return base;
+  for (let i = 2; i < 1000; i += 1) {
+    const cand = `${base}_${i}`;
+    if (!taken.has(cand)) return cand;
+  }
+  return `${base}_${Date.now()}`;
 }
 
 export function computeMeterDelta(
@@ -662,6 +795,8 @@ export function buildPaviaPlantSummary(params: {
   const days: PaviaDayMetrics[] = [];
   const allDates = enumerateIsoDates(fromDate, toDate);
 
+  const configuredCustomMeters = normalizeCustomMeters(plantConfig?.custom_meters);
+
   for (const d of allDates) {
     const reading = readingsByDate.get(d) ?? null;
     const prev =
@@ -696,16 +831,44 @@ export function buildPaviaPlantSummary(params: {
       reading && prev && reading.post_bf_product_m3 != null && prev.post_bf_product_m3 != null
         ? computeMeterDelta(prev.post_bf_product_m3, reading.post_bf_product_m3, resets.post_bf_product_m3)
         : null;
+    const belcyDelta =
+      reading && prev && reading.belcy_commercial_m3 != null && prev.belcy_commercial_m3 != null
+        ? computeMeterDelta(prev.belcy_commercial_m3, reading.belcy_commercial_m3, resets.belcy_commercial_m3)
+        : null;
     const distDelta = reading && prev ? computeMeterDelta(prev.distribution_m3, reading.distribution_m3, resets.distribution_m3) : null;
     const freeDelta = reading && prev ? computeMeterDelta(prev.free_water_m3, reading.free_water_m3, resets.free_water_m3) : null;
+
+    const customMeterDeltas: Record<string, number | null> = {};
+    let deliveredCustomM3 = 0;
+    let hasDeliveredCustom = false;
+    let customNegAnomaly = false;
+    const currCustom = reading?.custom_meter_readings ?? {};
+    const prevCustom = prev?.custom_meter_readings ?? {};
+    for (const cm of configuredCustomMeters) {
+      const cVal = currCustom[cm.key];
+      const pVal = prevCustom[cm.key];
+      if (reading && prev && cVal != null && pVal != null) {
+        const res = computeMeterDelta(pVal, cVal, resets[cm.key]);
+        customMeterDeltas[cm.key] = res.delta;
+        if (res.isNegativeAnomaly) customNegAnomaly = true;
+        if (res.delta !== null && cm.isActive && cm.unit === 'm³' && cm.countAsDelivered) {
+          deliveredCustomM3 = round3(deliveredCustomM3 + res.delta);
+          hasDeliveredCustom = true;
+        }
+      } else {
+        customMeterDeltas[cm.key] = null;
+      }
+    }
 
     const hasNegativeAnomaly = Boolean(
       pwrDelta?.isNegativeAnomaly ||
         intakeDelta?.isNegativeAnomaly ||
         preMmfDelta?.isNegativeAnomaly ||
         postBfDelta?.isNegativeAnomaly ||
+        belcyDelta?.isNegativeAnomaly ||
         distDelta?.isNegativeAnomaly ||
-        freeDelta?.isNegativeAnomaly,
+        freeDelta?.isNegativeAnomaly ||
+        customNegAnomaly,
     );
 
     const powerRawDeltaKwh = pwrDelta?.delta ?? null;
@@ -713,12 +876,16 @@ export function buildPaviaPlantSummary(params: {
     const intakeRawM3 = intakeDelta?.delta ?? null;
     const preMmfM3 = preMmfDelta?.delta ?? null;
     const postBfProductM3 = postBfDelta?.delta ?? null;
+    const belcyCommercialM3 = belcyDelta?.delta ?? null;
     const distributionM3 = distDelta?.delta ?? null;
     const freeWaterM3 = freeDelta?.delta ?? null;
+    const extraDeliveredM3 = round3((belcyCommercialM3 ?? 0) + deliveredCustomM3);
     const totalDeliveredM3 =
-      distributionM3 !== null && freeWaterM3 !== null
-        ? round3(distributionM3 + freeWaterM3)
-        : distributionM3;
+      distributionM3 !== null
+        ? round3(distributionM3 + (freeWaterM3 ?? 0) + extraDeliveredM3)
+        : belcyCommercialM3 !== null || freeWaterM3 !== null || hasDeliveredCustom
+          ? round3((freeWaterM3 ?? 0) + extraDeliveredM3)
+          : null;
 
     const clarifierSettlingLossM3 =
       intakeRawM3 !== null && preMmfM3 !== null ? round3(intakeRawM3 - preMmfM3) : null;
@@ -800,8 +967,10 @@ export function buildPaviaPlantSummary(params: {
       intakeRawM3,
       preMmfM3,
       postBfProductM3,
+      belcyCommercialM3,
       distributionM3,
       freeWaterM3,
+      customMeterDeltas,
       totalDeliveredM3,
       clarifierSettlingLossM3,
       filtrationLossM3,
@@ -854,8 +1023,11 @@ export function buildPaviaPlantSummary(params: {
     preMmfM3: 0,
     postBfProductM3: 0,
     postBfDaysCount: 0,
+    belcyCommercialM3: 0,
+    belcyCommercialDaysCount: 0,
     distributionM3: 0,
     freeWaterM3: 0,
+    customMeterTotals: {},
     totalDeliveredM3: 0,
     clarifierSettlingLossM3: 0,
     postMmfBalanceM3: 0,
@@ -910,8 +1082,17 @@ export function buildPaviaPlantSummary(params: {
       totals.postBfProductM3 = round3(totals.postBfProductM3 + day.postBfProductM3);
       totals.postBfDaysCount += 1;
     }
+    if (day.belcyCommercialM3 !== null) {
+      totals.belcyCommercialM3 = round3(totals.belcyCommercialM3 + day.belcyCommercialM3);
+      totals.belcyCommercialDaysCount += 1;
+    }
     if (day.distributionM3 !== null) totals.distributionM3 = round3(totals.distributionM3 + day.distributionM3);
     if (day.freeWaterM3 !== null) totals.freeWaterM3 = round3(totals.freeWaterM3 + day.freeWaterM3);
+    for (const [cKey, cVal] of Object.entries(day.customMeterDeltas)) {
+      if (cVal !== null) {
+        totals.customMeterTotals[cKey] = round3((totals.customMeterTotals[cKey] ?? 0) + cVal);
+      }
+    }
     if (day.totalDeliveredM3 !== null) totals.totalDeliveredM3 = round3(totals.totalDeliveredM3 + day.totalDeliveredM3);
     if (day.clarifierSettlingLossM3 !== null) {
       totals.clarifierSettlingLossM3 = round3(totals.clarifierSettlingLossM3 + day.clarifierSettlingLossM3);
@@ -1286,17 +1467,21 @@ export function formatPhp(amount: number | null | undefined): string {
 
 export function buildPaviaPlantCsv(
   summary: PaviaPlantSummary,
-  opts: { includeCosts: boolean },
+  opts: { includeCosts: boolean; config?: Partial<PaviaPlantConfigRow> | null },
 ): string {
+  const cfg = opts.config ?? null;
+  const activeCustom = getActiveCustomMeters(cfg);
   const baseHeaders = [
     'Date',
-    'Power (kWh)',
+    `${resolvePaviaMeterLabel(cfg, 'power_meter_kwh', { short: true })} (kWh)`,
     'Genset Diesel (L)',
-    'Intake Raw (m3)',
-    'Pre-MMF (m3)',
-    'Post-BF Product (m3)',
-    'Distribution (m3)',
-    'Free Water (m3)',
+    `${resolvePaviaMeterLabel(cfg, 'intake_raw_m3', { short: true })} (m3)`,
+    `${resolvePaviaMeterLabel(cfg, 'pre_mmf_m3', { short: true })} (m3)`,
+    `${resolvePaviaMeterLabel(cfg, 'post_bf_product_m3', { short: true })} (m3)`,
+    `${resolvePaviaMeterLabel(cfg, 'belcy_commercial_m3', { short: true })} (m3)`,
+    `${resolvePaviaMeterLabel(cfg, 'distribution_m3', { short: true })} (m3)`,
+    `${resolvePaviaMeterLabel(cfg, 'free_water_m3', { short: true })} (m3)`,
+    ...activeCustom.map((cm) => `${cm.name} (${cm.unit === 'm³' ? 'm3' : cm.unit})`),
     'Total Delivered (m3)',
     'Backwash (m3)',
     'Clarifier Loss (m3)',
@@ -1325,7 +1510,7 @@ export function buildPaviaPlantCsv(
     : [];
 
   const rows: string[][] = [[...baseHeaders, ...costHeaders]];
-  const fmt = (n: number | null, dec = 2) => (n === null ? '' : n.toFixed(dec));
+  const fmt = (n: number | null | undefined, dec = 2) => (n === null || n === undefined ? '' : n.toFixed(dec));
 
   for (const day of summary.days) {
     const baseRow = [
@@ -1335,8 +1520,10 @@ export function buildPaviaPlantCsv(
       fmt(day.intakeRawM3, 2),
       fmt(day.preMmfM3, 2),
       fmt(day.postBfProductM3, 2),
+      fmt(day.belcyCommercialM3, 2),
       fmt(day.distributionM3, 2),
       fmt(day.freeWaterM3, 2),
+      ...activeCustom.map((cm) => fmt(day.customMeterDeltas[cm.key], 2)),
       fmt(day.totalDeliveredM3, 2),
       day.backwashM3.toFixed(2),
       fmt(day.clarifierSettlingLossM3, 2),

@@ -3,6 +3,7 @@
 import type {
   PaviaAssetHealth,
   PaviaBfHousingHealth,
+  PaviaPlantConfigRow,
   PaviaStockRunwayItem,
   PumpDutyMode,
 } from '@/lib/pavia-plant-ops';
@@ -14,6 +15,7 @@ interface PaviaAssetHealthBoardProps {
   stockRunway: readonly PaviaStockRunwayItem[];
   assetHealth: PaviaAssetHealth;
   waterTotals?: PaviaPfdWaterTotals | null;
+  plantConfig?: Partial<PaviaPlantConfigRow> | null;
 }
 
 const RUNWAY_TONE: Record<PaviaStockRunwayItem['status'], BadgeTone> = {
@@ -46,6 +48,7 @@ export default function PaviaAssetHealthBoard({
   stockRunway,
   assetHealth,
   waterTotals = null,
+  plantConfig = null,
 }: PaviaAssetHealthBoardProps) {
   const bfById = new Map(assetHealth.bfHousings.map((h) => [h.housing, h]));
 
@@ -96,7 +99,7 @@ export default function PaviaAssetHealthBoard({
       </div>
 
       {/* Visual 8-Stage Process Flow Diagram */}
-      <PaviaProcessFlowDiagram assetHealth={assetHealth} waterTotals={waterTotals} />
+      <PaviaProcessFlowDiagram assetHealth={assetHealth} waterTotals={waterTotals} plantConfig={plantConfig} />
 
       {/* Equipment Train Health Board */}
       <div className="card card-pad stack-sm">

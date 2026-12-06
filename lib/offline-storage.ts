@@ -85,6 +85,7 @@ export interface FieldReferenceSnapshot {
   canLogActivity: boolean;
   canLogSampleActivity: boolean;
   canVerifyActivity: boolean;
+  userSignatureData?: string | null;
   savedAt: string;
   snapshotDate: string;
   operators: FieldSnapshotOperator[];

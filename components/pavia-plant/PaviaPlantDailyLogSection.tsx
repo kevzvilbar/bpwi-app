@@ -3,7 +3,10 @@
 import { formatShortDayDate } from '@/lib/date';
 import {
   formatPhp,
+  getActiveCustomMeters,
+  resolvePaviaMeterLabel,
   type PaviaDailyReadingRow,
+  type PaviaPlantConfigRow,
   type PaviaPlantSummary,
 } from '@/lib/pavia-plant-ops';
 import { Badge, EmptyState } from '@/components/ui';
@@ -13,6 +16,7 @@ type PaviaSummaryDayRow = PaviaPlantSummary['days'][number];
 
 export interface PaviaPlantDailyLogSectionProps {
   visibleRows: PaviaSummaryDayRow[];
+  plantConfig?: Partial<PaviaPlantConfigRow> | null;
   loading: boolean;
   canLogReadings: boolean;
   canManageCosts: boolean;
@@ -24,6 +28,7 @@ export interface PaviaPlantDailyLogSectionProps {
 /** Daily Pavia Plant operations and meter ledger (responsive mobile cards + desktop sticky table). */
 export default function PaviaPlantDailyLogSection({
   visibleRows,
+  plantConfig = null,
   loading,
   canLogReadings,
   canManageCosts,
@@ -31,6 +36,16 @@ export default function PaviaPlantDailyLogSection({
   onOpenReadingModal,
   onVerifyReading,
 }: PaviaPlantDailyLogSectionProps) {
+  const activeCustomMeters = getActiveCustomMeters(plantConfig);
+  const lblPower = resolvePaviaMeterLabel(plantConfig, 'power_meter_kwh', { short: true });
+  const lblIntake = resolvePaviaMeterLabel(plantConfig, 'intake_raw_m3', { short: true });
+  const lblPreMmf = resolvePaviaMeterLabel(plantConfig, 'pre_mmf_m3', { short: true });
+  const lblBelcy = resolvePaviaMeterLabel(plantConfig, 'belcy_commercial_m3', { short: true });
+  const lblDist = resolvePaviaMeterLabel(plantConfig, 'distribution_m3', { short: true });
+  const lblFree = resolvePaviaMeterLabel(plantConfig, 'free_water_m3', { short: true });
+  const showBelcyColumn = visibleRows.some(
+    (d) => d.belcyCommercialM3 !== null || d.reading?.belcy_commercial_m3 != null,
+  );
   return (
     <div className="card card-pad stack-sm">
       <div className="row-between-wrap">
@@ -84,12 +99,22 @@ export default function PaviaPlantDailyLogSection({
                     </div>
                   </div>
                   <div className="text-secondary-xs tabular-nums">
-                    Power: <strong>{fmtNum(d.powerKwh, 1)} kWh</strong> · Genset Diesel:{' '}
-                    <strong>{fmtNum(d.gensetDieselL, 1)} L</strong> · Intake:{' '}
-                    <strong>{fmtNum(d.intakeRawM3, 1)} m³</strong> · Pre-MMF:{' '}
-                    <strong>{fmtNum(d.preMmfM3, 1)} m³</strong> · Dist:{' '}
-                    <strong>{fmtNum(d.distributionM3, 1)} m³</strong> · Free:{' '}
+                    {lblPower}: <strong>{fmtNum(d.powerKwh, 1)} kWh</strong> · Genset Diesel:{' '}
+                    <strong>{fmtNum(d.gensetDieselL, 1)} L</strong> · {lblIntake}:{' '}
+                    <strong>{fmtNum(d.intakeRawM3, 1)} m³</strong> · {lblPreMmf}:{' '}
+                    <strong>{fmtNum(d.preMmfM3, 1)} m³</strong> ·{' '}
+                    {showBelcyColumn && (
+                      <>
+                        {lblBelcy}: <strong>{fmtNum(d.belcyCommercialM3, 1)} m³</strong> ·{' '}
+                      </>
+                    )}
+                    {lblDist}: <strong>{fmtNum(d.distributionM3, 1)} m³</strong> · {lblFree}:{' '}
                     <strong>{fmtNum(d.freeWaterM3, 1)} m³</strong>
+                    {activeCustomMeters.map((cm) => (
+                      <span key={cm.key}>
+                        {' '}· {cm.name}: <strong>{fmtNum(d.customMeterDeltas[cm.key], 1)} {cm.unit}</strong>
+                      </span>
+                    ))}
                   </div>
                   <div className="text-secondary-xs tabular-nums">
                     BW: {fmtNum(d.backwashM3, 1)} m³ · PAC: {fmtNum(d.pacKg, 1)} kg · Poly:{' '}
@@ -135,12 +160,18 @@ export default function PaviaPlantDailyLogSection({
               <thead>
                 <tr>
                   <th>Date</th>
-                  <th style={{ textAlign: 'right' }}>Power (kWh)</th>
+                  <th style={{ textAlign: 'right' }}>{lblPower} (kWh)</th>
                   <th style={{ textAlign: 'right' }}>Diesel (L)</th>
-                  <th style={{ textAlign: 'right' }}>Intake (m³)</th>
-                  <th style={{ textAlign: 'right' }}>Pre-MMF (m³)</th>
-                  <th style={{ textAlign: 'right' }}>Dist (m³)</th>
-                  <th style={{ textAlign: 'right' }}>Free (m³)</th>
+                  <th style={{ textAlign: 'right' }}>{lblIntake} (m³)</th>
+                  <th style={{ textAlign: 'right' }}>{lblPreMmf} (m³)</th>
+                  {showBelcyColumn && <th style={{ textAlign: 'right' }}>{lblBelcy} (m³)</th>}
+                  <th style={{ textAlign: 'right' }}>{lblDist} (m³)</th>
+                  <th style={{ textAlign: 'right' }}>{lblFree} (m³)</th>
+                  {activeCustomMeters.map((cm) => (
+                    <th key={cm.key} style={{ textAlign: 'right' }}>
+                      {cm.name} ({cm.unit})
+                    </th>
+                  ))}
                   <th style={{ textAlign: 'right' }}>BW (m³)</th>
                   <th style={{ textAlign: 'right' }}>PAC / Poly (kg)</th>
                   <th style={{ textAlign: 'right' }}>Cl₂ (kg/L)</th>
@@ -174,8 +205,16 @@ export default function PaviaPlantDailyLogSection({
                       <td className="tabular-nums" style={{ textAlign: 'right' }}>{fmtNum(d.gensetDieselL, 1)}</td>
                       <td className="tabular-nums" style={{ textAlign: 'right' }}>{fmtNum(d.intakeRawM3, 1)}</td>
                       <td className="tabular-nums" style={{ textAlign: 'right' }}>{fmtNum(d.preMmfM3, 1)}</td>
+                      {showBelcyColumn && (
+                        <td className="tabular-nums" style={{ textAlign: 'right' }}>{fmtNum(d.belcyCommercialM3, 1)}</td>
+                      )}
                       <td className="tabular-nums" style={{ textAlign: 'right' }}>{fmtNum(d.distributionM3, 1)}</td>
                       <td className="tabular-nums" style={{ textAlign: 'right' }}>{fmtNum(d.freeWaterM3, 1)}</td>
+                      {activeCustomMeters.map((cm) => (
+                        <td key={cm.key} className="tabular-nums" style={{ textAlign: 'right' }}>
+                          {fmtNum(d.customMeterDeltas[cm.key], 1)}
+                        </td>
+                      ))}
                       <td className="tabular-nums" style={{ textAlign: 'right' }}>{fmtNum(d.backwashM3, 1)}</td>
                       <td className="tabular-nums" style={{ textAlign: 'right' }}>
                         {fmtNum(d.pacKg, 1)} / {fmtNum(d.polymerKg, 1)}

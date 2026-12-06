@@ -64,8 +64,10 @@ export interface AccomplishmentReportRow {
   assigned_head_id: string | null;
   prepared_by_name: string;
   prepared_by_title: string;
+  prepared_signature_data?: string | null;
   checked_by_name: string | null;
   checked_by_title: string | null;
+  checked_signature_data?: string | null;
   status: 'draft' | 'submitted' | 'checked' | 'returned';
   entries: AccomplishmentEntry[];
   summary_notes: string | null;

@@ -7,6 +7,7 @@ import { supabaseBrowser } from '@/lib/supabase/client';
 import { subscribeVisibilityAwareChannel } from '@/lib/supabase/realtime';
 import ActivityLoggerModal, { type LinkedPmTask } from '@/components/ActivityLoggerModal';
 import PmCompleteModal from '@/components/PmCompleteModal';
+import { USER_SIGNATURE_UPDATED_EVENT } from '@/components/SignaturePadModal';
 import MobileActivitiesAndSchedule, { type MobileArea, type MobileOp, type MobileShift } from '@/components/MobileActivitiesAndSchedule';
 import MobileTaskCard, { type MobileActType, type MobileTask } from '@/components/MobileTaskCard';
 import { ACTIVITY_BY_ID, type DailyActivityRow } from '@/lib/activity-types';
@@ -81,6 +82,7 @@ export default function MobileView(p: {
   canLogActivity?: boolean;
   canLogSampleActivity?: boolean;
   canVerifyActivity?: boolean;
+  userSignatureData?: string | null;
   operators: MobileOp[];
   profiles?: ActivityProfileLookup[];
   shifts: MobileShift[];
@@ -141,6 +143,20 @@ export default function MobileView(p: {
 
   useEffect(() => setTasks(p.tasks), [p.tasks]);
   useEffect(() => setActivities(p.initialActivities ?? []), [p.initialActivities]);
+  const [mySignature, setMySignature] = useState<string | null>(p.userSignatureData ?? null);
+
+  useEffect(() => {
+    setMySignature(p.userSignatureData ?? null);
+  }, [p.userSignatureData]);
+
+  useEffect(() => {
+    const onSigUpdated = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ signatureData?: string | null }>).detail;
+      setMySignature(detail?.signatureData ?? null);
+    };
+    window.addEventListener(USER_SIGNATURE_UPDATED_EVENT, onSigUpdated);
+    return () => window.removeEventListener(USER_SIGNATURE_UPDATED_EVENT, onSigUpdated);
+  }, []);
 
   useEffect(() => {
     return subscribeVisibilityAwareChannel({
@@ -821,7 +837,7 @@ export default function MobileView(p: {
               );
             }
           }}
-          orgId={p.orgId} userId={p.userId ?? ''} role={p.role} operatorId={p.operatorId} date={effectiveLogDate}
+          orgId={p.orgId} userId={p.userId ?? ''} role={p.role} operatorId={p.operatorId} userSignatureData={mySignature} date={effectiveLogDate}
           operators={p.operators} areas={p.areas} shifts={p.shifts} assignments={p.assignments}
           linkedPmTask={linkedPmForLog} pmActivityTypes={p.activityTypes} editingActivity={editingActivity}
           pmLocations={pmLocations}

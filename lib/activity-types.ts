@@ -266,6 +266,8 @@ export type JobOrderRow = {
   tat_justification: string | null;
   created_by: string | null;
   completed_at: string | null;
+  prepared_signature_data?: string | null;
+  verified_signature_data?: string | null;
   is_sample?: boolean;
   sample_expires_at?: string | null;
   created_at: string;

@@ -17,8 +17,10 @@ import {
   PM_TASK_COLUMNS_LEGACY,
 } from '@/lib/query-columns';
 import { getErrorMessage } from '@/lib/error-utils';
+import { isMissingSignatureSchemaError } from '@/lib/signature-utils';
 import type { DailyActivityRow } from '@/lib/activity-types';
 import type { ActivityProfileLookup } from '@/lib/activity-report-parameters';
+import { USER_SIGNATURE_UPDATED_EVENT } from '@/components/SignaturePadModal';
 import {
   loadFieldReferenceSnapshot,
   saveFieldReferenceSnapshot,
@@ -65,11 +67,19 @@ export default function FieldOfflineShell() {
           setLoadingInitial(false);
         }
 
-        const { data: prof } = await sb
+        let profRes = await sb
           .from('user_profiles')
-          .select('organization_id, role, is_active, operator_id, can_approve')
+          .select('organization_id, role, is_active, operator_id, can_approve, signature_data')
           .eq('id', user.id)
           .maybeSingle();
+        if (profRes.error && isMissingSignatureSchemaError(profRes.error)) {
+          profRes = (await sb
+            .from('user_profiles')
+            .select('organization_id, role, is_active, operator_id, can_approve')
+            .eq('id', user.id)
+            .maybeSingle()) as unknown as typeof profRes;
+        }
+        const prof = profRes.data;
 
         if (!prof || prof.is_active === false || !prof.organization_id) {
           setSyncError('Your account is inactive or missing an organization.');
@@ -207,6 +217,7 @@ export default function FieldOfflineShell() {
           canLogActivity: perms.canLogActivity,
           canLogSampleActivity: perms.canLogSampleActivity,
           canVerifyActivity: perms.canVerifyActivity,
+          userSignatureData: ((prof as Record<string, unknown>).signature_data as string | null | undefined) ?? null,
           savedAt: new Date().toISOString(),
           snapshotDate: targetDate,
           operators: ((ops.data ?? []) as Array<{
@@ -334,14 +345,27 @@ export default function FieldOfflineShell() {
       setNowMinutes(manilaNowMinutes());
     }, 60_000);
 
+    const onSigUpdated = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ signatureData?: string | null }>).detail;
+      const nextSig = detail?.signatureData ?? null;
+      setSnapshot((prev) => {
+        if (!prev) return prev;
+        const updated: FieldReferenceSnapshot = { ...prev, userSignatureData: nextSig };
+        void saveFieldReferenceSnapshot(updated);
+        return updated;
+      });
+    };
+
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
+    window.addEventListener(USER_SIGNATURE_UPDATED_EVENT, onSigUpdated);
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
       active = false;
       clearInterval(timer);
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
+      window.removeEventListener(USER_SIGNATURE_UPDATED_EVENT, onSigUpdated);
       document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [refreshOnlineData]);
@@ -412,6 +436,7 @@ export default function FieldOfflineShell() {
         canLogActivity={snapshot.canLogActivity}
         canLogSampleActivity={snapshot.canLogSampleActivity}
         canVerifyActivity={snapshot.canVerifyActivity}
+        userSignatureData={snapshot.userSignatureData ?? null}
         operators={snapshot.operators}
         profiles={snapshot.profiles}
         shifts={snapshot.shifts}

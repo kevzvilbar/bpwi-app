@@ -5,9 +5,13 @@ import {
   buildPaviaPlantCsv,
   buildPaviaPlantSummary,
   buildPaviaStockRunway,
+  buildCustomMeterKey,
   computeMeterDelta,
   evaluatePaviaPlantAlerts,
+  getActiveCustomMeters,
+  normalizeCustomMeters,
   resolveEffectiveRates,
+  resolvePaviaMeterLabel,
   type PaviaCostRateRow,
   type PaviaDailyReadingRow,
   type PaviaPlantActivityRow,
@@ -413,5 +417,97 @@ describe('pavia-plant-ops engine', () => {
     assert.equal(health.preMmfPumpCounts.latest, 'main');
     assert.equal(health.distPumpCounts.latest, 'spare');
     assert.equal(health.latestTankLevels?.tank1Pct, 80);
+  });
+
+  it('supports configurable meter labels, Belcy Bldg. 1" Commercial tap in water balance, custom meters, and renamed CSV headers', () => {
+    const cfg: PaviaPlantConfigRow = {
+      ...{
+        power_meter_multiplier: 10,
+        target_reading_time: '08:00',
+        min_recovery_pct: 75,
+        max_specific_energy_kwh_m3: 1,
+        max_product_turbidity_ntu: 1,
+        max_clarifier_loss_pct: 15,
+        max_pac_dose_mg_l: 60,
+      },
+      meter_labels: {
+        intake_raw_m3: 'Raw Intake 8"',
+        belcy_commercial_m3: 'Belcy Bldg. Meter (1" Comm)',
+      },
+      custom_meters: [
+        {
+          key: 'custom_cip_rinse',
+          name: 'CIP Rinse Meter',
+          shortLabel: 'CIP Rinse',
+          unit: 'm³',
+          pfdStage: 'filtration',
+          countAsDelivered: true,
+          isRequired: false,
+          isActive: true,
+          sortOrder: 10,
+        },
+        {
+          key: 'custom_archived',
+          name: 'Old Bypass Meter',
+          unit: 'm³',
+          isActive: false,
+          sortOrder: 20,
+        },
+      ],
+    };
+
+    assert.equal(resolvePaviaMeterLabel(cfg, 'intake_raw_m3'), 'Raw Intake 8"');
+    assert.equal(resolvePaviaMeterLabel(cfg, 'free_water_m3', { short: true }), 'Free');
+    assert.equal(getActiveCustomMeters(cfg).length, 1);
+    assert.equal(normalizeCustomMeters(cfg.custom_meters).length, 2);
+    assert.equal(buildCustomMeterKey('Wash Pump Line #1', ['custom_wash_pump_line_1']), 'custom_wash_pump_line_1_2');
+
+    const prior: PaviaDailyReadingRow = {
+      id: 'rd-b0',
+      reading_date: '2026-12-01',
+      reading_time: '08:00',
+      power_meter_kwh: 100,
+      intake_raw_m3: 1000,
+      pre_mmf_m3: 950,
+      post_bf_product_m3: 900,
+      belcy_commercial_m3: 100,
+      distribution_m3: 700,
+      free_water_m3: 50,
+      custom_meter_readings: { custom_cip_rinse: 200 },
+    };
+    const curr: PaviaDailyReadingRow = {
+      id: 'rd-b1',
+      reading_date: '2026-12-02',
+      reading_time: '08:00',
+      power_meter_kwh: 110,
+      intake_raw_m3: 1500, // +500 raw
+      pre_mmf_m3: 1430, // +480 pre-mmf
+      post_bf_product_m3: 1360, // +460 post-bf
+      belcy_commercial_m3: 115, // +15 belcy 1"
+      distribution_m3: 1120, // +420 dist
+      free_water_m3: 70, // +20 free => delivered = 420 + 15 + 20 + 10(custom countAsDelivered) = 465
+      custom_meter_readings: { custom_cip_rinse: 210 },
+    };
+
+    const summary = buildPaviaPlantSummary({
+      fromDate: '2026-12-02',
+      toDate: '2026-12-02',
+      today: '2026-12-02',
+      readings: [curr],
+      priorReading: prior,
+      activities: [],
+      plantConfig: cfg,
+    });
+
+    assert.equal(summary.days[0].belcyCommercialM3, 15);
+    assert.equal(summary.days[0].customMeterDeltas.custom_cip_rinse, 10);
+    assert.equal(summary.days[0].totalDeliveredM3, 465);
+    assert.equal(summary.totals.belcyCommercialM3, 15);
+    assert.equal(summary.totals.customMeterTotals.custom_cip_rinse, 10);
+
+    const csv = buildPaviaPlantCsv(summary, { includeCosts: false, config: cfg });
+    assert.match(csv, /Raw Intake 8""/);
+    assert.match(csv, /Belcy Bldg\. Meter \(1"" Comm\)/);
+    assert.match(csv, /CIP Rinse Meter \(m3\)/);
   });
 });

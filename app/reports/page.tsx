@@ -2,10 +2,12 @@ import { getProfile } from '@/lib/profile';
 import { manilaToday } from '@/lib/date';
 import {
   ACCOMPLISHMENT_REPORT_COLUMNS,
+  ACCOMPLISHMENT_REPORT_COLUMNS_058,
   buildOwnActivityOrFilter,
   DAILY_ACTIVITY_REPORT_COLUMNS,
   fetchPaviaReadingsForReport,
 } from '@/lib/query-columns';
+import { isMissingSignatureSchemaError } from '@/lib/signature-utils';
 import AccomplishmentReports from '@/components/AccomplishmentReports';
 import type { DailyActivityRow } from '@/lib/activity-types';
 import type { AccomplishmentReportRow, PaviaDailyReadingForReport } from '@/lib/accomplishment-form';
@@ -14,11 +16,23 @@ export const dynamic = 'force-dynamic';
 
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const sp = await searchParams;
-  const { sb, user, role, orgId, operatorId, name, jobTitle, canLogSampleActivity, canVerifyActivity } = await getProfile();
+  const { sb, user, role, orgId, operatorId, name, jobTitle, signatureData, canLogSampleActivity, canVerifyActivity } = await getProfile();
   const today = manilaToday();
   const ownActFilter = buildOwnActivityOrFilter(user?.id, operatorId);
 
-  const [opsPrimary, headsRes, shiftsRes, areasRes, actsRes, paviaRes, reportsRes] = await Promise.all([
+  const fetchReportsQuery = (cols: string) => {
+    let q = sb
+      .from('accomplishment_reports')
+      .select(cols)
+      .eq('organization_id', orgId)
+      .order('report_date', { ascending: false })
+      .order('created_at', { ascending: false })
+      .limit(35);
+    if (!canVerifyActivity && user) q = q.eq('submitted_by', user.id);
+    return q;
+  };
+
+  const [opsPrimary, headsRes, shiftsRes, areasRes, actsRes, paviaRes, reportsPrimary] = await Promise.all([
     sb
       .from('operators')
       .select('id, full_name, position, department_head_id')
@@ -49,18 +63,13 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       userId: user?.id,
       matchBy: 'own',
     }),
-    (() => {
-      let q = sb
-        .from('accomplishment_reports')
-        .select(ACCOMPLISHMENT_REPORT_COLUMNS)
-        .eq('organization_id', orgId)
-        .order('report_date', { ascending: false })
-        .order('created_at', { ascending: false })
-        .limit(35);
-      if (!canVerifyActivity && user) q = q.eq('submitted_by', user.id);
-      return q;
-    })(),
+    fetchReportsQuery(ACCOMPLISHMENT_REPORT_COLUMNS_058),
   ]);
+
+  const reportsRes =
+    reportsPrimary.error && isMissingSignatureSchemaError(reportsPrimary.error)
+      ? await fetchReportsQuery(ACCOMPLISHMENT_REPORT_COLUMNS)
+      : reportsPrimary;
 
   const opsRes = opsPrimary.error
     ? await sb.from('operators').select('id, full_name, position').eq('is_active', true).order('sort_order')
@@ -89,6 +98,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       userName={name}
       userRole={role}
       userJobTitle={jobTitle}
+      userSignatureData={signatureData}
       operatorId={operatorId}
       today={today}
       initialTab={sp.tab}
@@ -100,7 +110,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       areas={areasRes.data ?? []}
       initialActivities={(actsRes.data ?? []) as DailyActivityRow[]}
       initialPaviaReadings={paviaRes.data}
-      initialReports={migrationMissing ? [] : ((reportsRes.data ?? []) as AccomplishmentReportRow[])}
+      initialReports={migrationMissing ? [] : ((reportsRes.data ?? []) as unknown as AccomplishmentReportRow[])}
       migrationMissing={migrationMissing}
       error={!migrationMissing ? loadErrors.join(' · ') : ''}
     />

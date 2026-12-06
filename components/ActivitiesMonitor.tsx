@@ -24,6 +24,8 @@ import type { SparklinePoint } from '@/lib/sparklines';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import SampleCleanupHealth from '@/components/SampleCleanupHealth';
 import { enqueueOfflineActivity } from '@/lib/offline-queue';
+import { USER_SIGNATURE_UPDATED_EVENT } from '@/components/SignaturePadModal';
+import { isMissingSignatureSchemaError } from '@/lib/signature-utils';
 
 const ActivityLoggerModal = dynamic(() => import('@/components/ActivityLoggerModal'), { ssr: false });
 const PrintableActivityReport = dynamic(() => import('@/components/PrintableActivityReport'), { ssr: false });
@@ -66,6 +68,7 @@ export default function ActivitiesMonitor(p: {
   userId: string;
   role: string;
   operatorId: string | null;
+  userSignatureData?: string | null;
   canLogActivity: boolean;
   canLogSampleActivity?: boolean;
   canVerifyActivity: boolean;
@@ -96,7 +99,21 @@ export default function ActivitiesMonitor(p: {
   const router = useRouter();
   const [tab, setTab] = useState<ActivitiesTabId>(p.initialTab ?? 'monitor');
   const [activities, setActivities] = useState<DailyActivityRow[]>(p.activities);
+  const [mySignature, setMySignature] = useState<string | null>(p.userSignatureData ?? null);
   const [paviaTodayDone, setPaviaTodayDone] = useState<boolean>(p.paviaTodayReadingLogged ?? true);
+
+  useEffect(() => {
+    setMySignature(p.userSignatureData ?? null);
+  }, [p.userSignatureData]);
+
+  useEffect(() => {
+    const onSigUpdated = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ signatureData?: string | null }>).detail;
+      setMySignature(detail?.signatureData ?? null);
+    };
+    window.addEventListener(USER_SIGNATURE_UPDATED_EVENT, onSigUpdated);
+    return () => window.removeEventListener(USER_SIGNATURE_UPDATED_EVENT, onSigUpdated);
+  }, []);
 
   useEffect(() => {
     setPaviaTodayDone(p.paviaTodayReadingLogged ?? true);
@@ -167,6 +184,7 @@ export default function ActivitiesMonitor(p: {
       verified_by: string | null;
       verified_at: string | null;
       review_note: string | null;
+      verified_signature_data?: string | null;
     }>;
   } | null>(null);
   const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -316,6 +334,7 @@ export default function ActivitiesMonitor(p: {
           verified_by: r.verified_by ?? null,
           verified_at: r.verified_at ?? null,
           review_note: r.review_note ?? null,
+          verified_signature_data: r.verified_signature_data ?? null,
         })),
       });
       undoTimerRef.current = setTimeout(() => setVerifyUndoToast(null), 7000);
@@ -326,17 +345,36 @@ export default function ActivitiesMonitor(p: {
   const updateActivityVerification = useCallback(
     async (act: DailyActivityRow, nextStatus: 'verified' | 'flagged', note?: string) => {
       if (!p.canVerifyActivity) return;
-      const { data, error } = await supabaseBrowser()
+      const stampedSig = nextStatus === 'verified' ? (mySignature ?? null) : null;
+      const basePatch = {
+        status: nextStatus,
+        verified_by: p.userId,
+        verified_at: new Date().toISOString(),
+        review_note: note?.trim() || null,
+      };
+      let { data, error } = await supabaseBrowser()
         .from('daily_activities')
-        .update({ status: nextStatus, verified_by: p.userId, verified_at: new Date().toISOString(), review_note: note?.trim() || null })
+        .update({ ...basePatch, verified_signature_data: stampedSig })
         .eq('id', act.id)
         .select(DAILY_ACTIVITY_LIST_COLUMNS)
         .single();
+      if (error && isMissingSignatureSchemaError(error)) {
+        ({ data, error } = await supabaseBrowser()
+          .from('daily_activities')
+          .update(basePatch)
+          .eq('id', act.id)
+          .select(DAILY_ACTIVITY_LIST_COLUMNS)
+          .single());
+      }
       if (error) {
         showError(`Could not update verification: ${error.message}`);
         return;
       }
-      setActivities((prev) => prev.map((x) => (x.id === act.id ? (data as unknown as DailyActivityRow) : x)));
+      const nextRow: DailyActivityRow = {
+        ...(data as unknown as DailyActivityRow),
+        verified_signature_data: stampedSig,
+      };
+      setActivities((prev) => prev.map((x) => (x.id === act.id ? nextRow : x)));
       setSelectedIds((prev) => prev.filter((id) => id !== act.id));
       setFlaggingId(null);
       setFlagReason('');
@@ -345,7 +383,7 @@ export default function ActivitiesMonitor(p: {
         pushVerifyUndoToast([act], `${typeLabel} marked verified`);
       }
     },
-    [p.canVerifyActivity, p.userId, pushVerifyUndoToast, showError],
+    [p.canVerifyActivity, p.userId, mySignature, pushVerifyUndoToast, showError],
   );
 
   const verifiableFiltered = useMemo(
@@ -363,16 +401,35 @@ export default function ActivitiesMonitor(p: {
     setBulkVerifying(true);
     try {
       const ids = selectedVerifiableRows.map((r) => r.id);
-      const { data, error } = await supabaseBrowser()
+      const stampedSig = mySignature ?? null;
+      const basePatch = {
+        status: 'verified' as const,
+        verified_by: p.userId,
+        verified_at: new Date().toISOString(),
+        review_note: null,
+      };
+      let { data, error } = await supabaseBrowser()
         .from('daily_activities')
-        .update({ status: 'verified', verified_by: p.userId, verified_at: new Date().toISOString(), review_note: null })
+        .update({ ...basePatch, verified_signature_data: stampedSig })
         .in('id', ids)
         .select(DAILY_ACTIVITY_LIST_COLUMNS);
+      if (error && isMissingSignatureSchemaError(error)) {
+        ({ data, error } = await supabaseBrowser()
+          .from('daily_activities')
+          .update(basePatch)
+          .in('id', ids)
+          .select(DAILY_ACTIVITY_LIST_COLUMNS));
+      }
       if (error) {
         showError(`Could not verify selected logs: ${error.message}`);
         return;
       }
-      const updatedMap = new Map(((data ?? []) as unknown as DailyActivityRow[]).map((r) => [r.id, r]));
+      const updatedMap = new Map(
+        ((data ?? []) as unknown as DailyActivityRow[]).map((r) => [
+          r.id,
+          { ...r, verified_signature_data: stampedSig },
+        ]),
+      );
       setActivities((prev) => prev.map((x) => updatedMap.get(x.id) ?? x));
       setSelectedIds([]);
       pushVerifyUndoToast(
@@ -382,7 +439,7 @@ export default function ActivitiesMonitor(p: {
     } finally {
       setBulkVerifying(false);
     }
-  }, [p.canVerifyActivity, p.userId, selectedVerifiableRows, bulkVerifying, pushVerifyUndoToast, showError]);
+  }, [p.canVerifyActivity, p.userId, mySignature, selectedVerifiableRows, bulkVerifying, pushVerifyUndoToast, showError]);
 
   const undoLastVerify = useCallback(async () => {
     if (!verifyUndoToast || !p.canVerifyActivity) return;
@@ -392,22 +449,37 @@ export default function ActivitiesMonitor(p: {
 
     const restored: DailyActivityRow[] = [];
     for (const snap of prior) {
-      const { data, error } = await supabaseBrowser()
+      const priorSig = snap.verified_signature_data ?? null;
+      const basePatch = {
+        status: snap.status,
+        verified_by: snap.verified_by,
+        verified_at: snap.verified_at,
+        review_note: snap.review_note,
+      };
+      let { data, error } = await supabaseBrowser()
         .from('daily_activities')
-        .update({
-          status: snap.status,
-          verified_by: snap.verified_by,
-          verified_at: snap.verified_at,
-          review_note: snap.review_note,
-        })
+        .update({ ...basePatch, verified_signature_data: priorSig })
         .eq('id', snap.id)
         .select(DAILY_ACTIVITY_LIST_COLUMNS)
         .single();
+      if (error && isMissingSignatureSchemaError(error)) {
+        ({ data, error } = await supabaseBrowser()
+          .from('daily_activities')
+          .update(basePatch)
+          .eq('id', snap.id)
+          .select(DAILY_ACTIVITY_LIST_COLUMNS)
+          .single());
+      }
       if (error) {
         showError(`Could not undo verification: ${error.message}`);
         return;
       }
-      if (data) restored.push(data as unknown as DailyActivityRow);
+      if (data) {
+        restored.push({
+          ...(data as unknown as DailyActivityRow),
+          verified_signature_data: priorSig,
+        });
+      }
     }
     const restoredMap = new Map(restored.map((r) => [r.id, r]));
     setActivities((prev) => prev.map((x) => restoredMap.get(x.id) ?? x));
@@ -1013,7 +1085,7 @@ export default function ActivitiesMonitor(p: {
 
       {tab === 'job-orders' && (
         <JobOrdersTab
-          orgId={p.orgId} userId={p.userId} canManageJo={canManageJo} canManageRealJo={p.isAdmin} canLogActivity={p.canLogActivity} canLogSample={p.canLogSampleActivity} role={p.role}
+          orgId={p.orgId} userId={p.userId} canManageJo={canManageJo} canManageRealJo={p.isAdmin} canLogActivity={p.canLogActivity} canLogSample={p.canLogSampleActivity} role={p.role} userSignatureData={mySignature}
           joFilter={joFilter} onChangeJoFilter={setJoFilter} filteredJobOrders={filteredJobOrders} operators={p.operators} stationAreas={stationAreas} opBy={opBy} areaBy={areaBy}
           onJobOrderCreated={(jo) => setJobOrders((prev) => [jo, ...prev])}
           onJobOrderUpdated={(jo) => setJobOrders((prev) => prev.map((x) => (x.id === jo.id ? jo : x)))}
@@ -1091,7 +1163,7 @@ export default function ActivitiesMonitor(p: {
               setJobOrders((prev) => prev.map((j) => (j.id === linkedJoForLog.id ? { ...j, status: 'completed', completed_at: new Date().toISOString(), ...(opts?.tatJustification ? { tat_justification: opts.tatJustification } : {}) } : j)));
             }
           }}
-          orgId={p.orgId} userId={p.userId} operatorId={p.operatorId} date={p.date} operators={p.operators} areas={p.areas}
+          orgId={p.orgId} userId={p.userId} operatorId={p.operatorId} userSignatureData={mySignature} date={p.date} operators={p.operators} areas={p.areas}
           shifts={p.shifts} assignments={dateAssignments} initialLeadOperatorId={loggerLeadOpId} linkedJobOrder={linkedJoForLog} editingActivity={editingActivity}
           pmLocations={pmLocations}
           gensets={p.gensets}

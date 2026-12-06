@@ -19,6 +19,7 @@ import {
   type NavIconName,
 } from '@/lib/navigation';
 import { OPEN_INSTALL_EVENT } from '@/lib/pwa-install';
+import SignaturePadModal, { USER_SIGNATURE_UPDATED_EVENT } from '@/components/SignaturePadModal';
 import { FormField, Modal } from '@/components/ui';
 
 function Icon({ name }: { name: NavIconName }) {
@@ -215,6 +216,7 @@ export default function Nav(p: {
   pendingUsersCount?: number;
   pendingRequestsCount?: number;
   pendingReportsCount?: number;
+  initialSignatureData?: string | null;
   hasUser?: boolean;
 }) {
   const path = usePathname();
@@ -247,6 +249,8 @@ export default function Nav(p: {
   const [signOutConfirmSummary, setSignOutConfirmSummary] = useState<OfflineWorkSummary | null>(null);
   const [signingOut, setSigningOut] = useState(false);
   const [isStandalone, setIsStandalone] = useState(true);
+  const [mySignature, setMySignature] = useState<string | null>(p.initialSignatureData ?? null);
+  const [signatureModalOpen, setSignatureModalOpen] = useState(false);
   const menuBtnRef = useRef<HTMLButtonElement | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
   const userMenuRef = useRef<HTMLDivElement | null>(null);
@@ -255,6 +259,18 @@ export default function Nav(p: {
     setAppTitle(p.appTitle);
     setOrgName(p.orgName);
   }, [p.appTitle, p.orgName]);
+
+  useEffect(() => {
+    setMySignature(p.initialSignatureData ?? null);
+  }, [p.initialSignatureData]);
+
+  useEffect(() => {
+    const onSigSync = (e: Event) => {
+      setMySignature((e as CustomEvent<string | null>).detail ?? null);
+    };
+    window.addEventListener(USER_SIGNATURE_UPDATED_EVENT, onSigSync);
+    return () => window.removeEventListener(USER_SIGNATURE_UPDATED_EVENT, onSigSync);
+  }, []);
 
   useEffect(() => {
     document.title = getDocumentTitle(path, orgName, appTitle);
@@ -638,6 +654,18 @@ export default function Nav(p: {
                   type="button"
                   role="menuitem"
                   className="ui-dropdown-item row-between"
+                  onClick={() => {
+                    setUserMenuOpen(false);
+                    setSignatureModalOpen(true);
+                  }}
+                >
+                  <span>My Signature</span>
+                  <span className="text-secondary-xs font-bold">{mySignature ? 'Saved' : 'Not set'}</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="ui-dropdown-item row-between"
                   onClick={toggleDark}
                 >
                   <span>Dark Mode</span>
@@ -790,9 +818,22 @@ export default function Nav(p: {
             ))}
 
             <div className="drawer-section-label" style={{ marginTop: 6 }}>
-              Appearance
+              Account &amp; Appearance
             </div>
             <div className="stack-sm">
+              {p.hasUser && (
+                <button
+                  type="button"
+                  className="btn row-between"
+                  onClick={() => {
+                    setDrawerOpen(false);
+                    setSignatureModalOpen(true);
+                  }}
+                >
+                  <span>My Signature</span>
+                  <b>{mySignature ? 'Saved' : 'Set'}</b>
+                </button>
+              )}
               <button className="btn row-between" onClick={toggleDark}>
                 <span>Dark Mode</span>
                 <b>{dark ? 'ON' : 'OFF'}</b>
@@ -900,6 +941,16 @@ export default function Nav(p: {
           canApprove={Boolean(p.canApprove)}
           canGenerate={canGenerate}
           canVerifyActivity={canVerifyActivity}
+        />
+      )}
+
+      {p.hasUser && (
+        <SignaturePadModal
+          open={signatureModalOpen}
+          initialSignature={mySignature}
+          saveToProfile
+          onClose={() => setSignatureModalOpen(false)}
+          onSaved={(nextSig) => setMySignature(nextSig)}
         />
       )}
     </>

@@ -57,6 +57,8 @@ interface StandardActivitySheetProps {
   gensetHealth: ReturnType<typeof evaluateGensetHealth> | null;
   gensetGuidance: ReturnType<typeof evaluateGensetDurationGuidance> | null;
   telemetryEntries: ActivityParameterRow[];
+  preparedSignatureUrl?: string | null;
+  verifiedSignatureUrl?: string | null;
 }
 
 const fmtTs = formatReportPrintedTs;
@@ -90,6 +92,8 @@ export default function StandardActivitySheet({
   gensetHealth,
   gensetGuidance,
   telemetryEntries,
+  preparedSignatureUrl = null,
+  verifiedSignatureUrl = null,
 }: StandardActivitySheetProps) {
   const det: Record<string, unknown> = act?.details ?? {};
   const detStr = (k: string, fallback = ''): string => {
@@ -321,11 +325,15 @@ export default function StandardActivitySheet({
           variant="calm"
           entries={[
             {
+              signatureUrl: preparedSignatureUrl,
+              signatureAlt: 'Prepared by signature',
               printedName: leadOp?.full_name ?? '',
               roleTitle: 'Prepared By',
               subtitle: 'Assigned Operator / Personnel',
             },
             {
+              signatureUrl: verifiedSignatureUrl,
+              signatureAlt: 'Verified by signature',
               printedName: verifier?.name ?? '',
               roleTitle: 'Checked / Verified By',
               subtitle: verifier

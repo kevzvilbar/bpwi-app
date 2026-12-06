@@ -291,7 +291,7 @@ describe('Supabase SQL migrations integrity', () => {
 
     const rootReadme = fs.readFileSync(path.resolve(process.cwd(), 'README.md'), 'utf8');
     const migrationsReadme = fs.readFileSync(path.join(MIGRATIONS_DIR, 'README.md'), 'utf8');
-    assert.match(rootReadme, /056_location_fks_genset_assignments_and_event_genset_ids\.sql/);
+    assert.match(rootReadme, /058_user_signatures_and_report_stamps\.sql/);
     assert.match(migrationsReadme, /\b042\b/);
     assert.match(migrationsReadme, /\b043\b/);
     assert.match(migrationsReadme, /\b044\b/);
@@ -411,6 +411,36 @@ describe('Supabase SQL migrations integrity', () => {
       "v_poly_unit in ('sack', 'sacks', 'bag', 'bags')",
     ]) {
       assert.ok(sql45.includes(required), `045_pac_polymer_consumables.sql missing required construct: ${required}`);
+    }
+  });
+
+  it('adds configurable Pavia meters, custom_meters, and Belcy 1" commercial tap in 057_pavia_plant_meters.sql', () => {
+    const sql57 = fs.readFileSync(path.join(MIGRATIONS_DIR, '057_pavia_plant_meters.sql'), 'utf8');
+    for (const required of [
+      'belcy_meter_serial',
+      'meter_labels',
+      'custom_meters',
+      'belcy_commercial_m3',
+      'custom_meter_readings',
+      'guard_pavia_daily_reading_row',
+    ]) {
+      assert.ok(sql57.includes(required), `057_pavia_plant_meters.sql missing required construct: ${required}`);
+    }
+  });
+
+  it('adds profile signatures, save_my_signature RPC, and report/activity stamps in 058_user_signatures_and_report_stamps.sql', () => {
+    const sql58 = fs.readFileSync(path.join(MIGRATIONS_DIR, '058_user_signatures_and_report_stamps.sql'), 'utf8');
+    for (const required of [
+      'signature_data',
+      'save_my_signature',
+      'prepared_signature_data',
+      'verified_signature_data',
+      'checked_signature_data',
+      'guard_dept_head_real_log_changes',
+      'touch_daily_activities_updated_at',
+      'guard_accomplishment_report_integrity',
+    ]) {
+      assert.ok(sql58.includes(required), `058_user_signatures_and_report_stamps.sql missing required construct: ${required}`);
     }
   });
 });

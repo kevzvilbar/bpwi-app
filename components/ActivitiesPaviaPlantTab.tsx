@@ -443,7 +443,7 @@ export default function ActivitiesPaviaPlantTab({
   }
 
   function handleExportCsv() {
-    const csv = buildPaviaPlantCsv(summary, { includeCosts: canManageCosts });
+    const csv = buildPaviaPlantCsv(summary, { includeCosts: canManageCosts, config: plantConfig });
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
     const a = document.createElement('a');
     a.href = url;
@@ -496,6 +496,7 @@ export default function ActivitiesPaviaPlantTab({
         alerts={alerts}
         stockRunway={stockRunway}
         assetHealth={assetHealth}
+        plantConfig={plantConfig}
         today={today}
         canLogReadings={canLogReadings && !schemaMissing}
         canManageCosts={canManageCosts}
@@ -504,6 +505,7 @@ export default function ActivitiesPaviaPlantTab({
 
       <PaviaPlantDailyLogSection
         visibleRows={visibleRows}
+        plantConfig={plantConfig}
         loading={loading}
         canLogReadings={canLogReadings}
         canManageCosts={canManageCosts}
@@ -617,6 +619,7 @@ export default function ActivitiesPaviaPlantTab({
           toDate={toDate}
           canManageCosts={canManageCosts}
           summary={summary}
+          plantConfig={plantConfig}
           onClose={() => setPrintOpen(false)}
         />
       )}

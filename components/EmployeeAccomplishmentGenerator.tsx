@@ -405,8 +405,12 @@ export default function EmployeeAccomplishmentGenerator({
           entries={entries}
           preparedByName={preparedName}
           preparedByTitle={preparedTitle}
+          preparedSignatureUrl={activeSavedSheetMeta?.prepared_signature_data}
           checkedByName={checkedByName || null}
           checkedByTitle={checkedByTitle || null}
+          checkedSignatureUrl={
+            activeSavedSheetMeta?.status === 'checked' ? activeSavedSheetMeta.checked_signature_data : null
+          }
           status={activeSavedSheetMeta?.status ?? 'checked'}
           submittedAt={activeSavedSheetMeta?.submitted_at}
           checkedAt={activeSavedSheetMeta?.checked_at}

@@ -477,7 +477,25 @@ export function ReportSignatureGrid({
                   width: colPct,
                 }}
               >
-                <div style={{ height: 28, borderBottom: '1px solid #0f172a', marginBottom: 4 }} />
+                <div
+                  style={{
+                    minHeight: entry.signatureUrl ? 44 : 28,
+                    borderBottom: '1px solid #0f172a',
+                    marginBottom: 4,
+                    display: 'grid',
+                    placeItems: 'center',
+                    paddingBottom: 2,
+                  }}
+                >
+                  {entry.signatureUrl && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={entry.signatureUrl}
+                      alt={entry.signatureAlt || 'Signature'}
+                      style={{ maxHeight: 32, maxWidth: '100%', objectFit: 'contain' }}
+                    />
+                  )}
+                </div>
                 <div style={{ fontWeight: 800, fontSize: 9.5, minHeight: 14 }}>{entry.printedName || '\u00A0'}</div>
                 <div style={{ fontSize: 8.5, color: '#475569' }}>
                   {entry.subtitle || entry.roleTitle}
@@ -520,25 +538,28 @@ export function ReportSignatureGrid({
             )}
             <div
               style={{
-                height: lineHeight,
+                minHeight: lineHeight,
                 borderBottom: `1px solid ${PRINT_NAVY}`,
                 marginBottom: 4,
                 display: 'grid',
-                placeItems: entry.signatureUrl ? 'center' : 'end center',
+                placeItems: 'end center',
+                gap: 2,
+                paddingBottom: 2,
                 fontWeight: 600,
                 color: PRINT_INK,
               }}
             >
-              {entry.signatureUrl ? (
+              {entry.signatureUrl && (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={entry.signatureUrl}
                   alt={entry.signatureAlt || 'Signature'}
                   style={{ maxHeight: Math.max(24, lineHeight - 6), maxWidth: '100%', objectFit: 'contain' }}
                 />
-              ) : entry.printedName ? (
-                entry.printedName
-              ) : entry.emptySignatureText ? (
+              )}
+              {entry.printedName ? (
+                <span>{entry.printedName}</span>
+              ) : !entry.signatureUrl && entry.emptySignatureText ? (
                 <span style={{ fontSize: 10.5, color: PRINT_MUTED, fontWeight: 400 }}>
                   {entry.emptySignatureText}
                 </span>
@@ -574,24 +595,27 @@ export function ReportSignatureGrid({
           )}
           <div
             style={{
-              height: lineHeight,
+              minHeight: lineHeight,
               borderBottom: '1px solid #0f172a',
               marginBottom: entry.topLabel ? 0 : 4,
               display: 'grid',
-              placeItems: entry.signatureUrl ? 'center' : 'end center',
+              placeItems: 'end center',
+              gap: 2,
+              paddingBottom: 2,
               fontWeight: entry.topLabel ? 800 : 600,
             }}
           >
-            {entry.signatureUrl ? (
+            {entry.signatureUrl && (
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={entry.signatureUrl}
                 alt={entry.signatureAlt || 'Signature'}
                 style={{ maxHeight: Math.max(24, lineHeight - 6), maxWidth: '100%', objectFit: 'contain' }}
               />
-            ) : entry.printedName ? (
-              entry.printedName
-            ) : entry.emptySignatureText ? (
+            )}
+            {entry.printedName ? (
+              <span>{entry.printedName}</span>
+            ) : !entry.signatureUrl && entry.emptySignatureText ? (
               <span style={{ fontSize: 11, color: '#94a3b8', fontWeight: 400 }}>
                 {entry.emptySignatureText}
               </span>

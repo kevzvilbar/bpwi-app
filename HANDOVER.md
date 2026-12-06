@@ -9,14 +9,14 @@ This document is the day-one operational handover for incoming maintainers. It c
 - **Setup, env vars & local bootstrap:** [`README.md`](README.md)
 - **Security model, RLS, triggers & RBAC matrix:** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 - **Photo retention & telemetry PII scrub policy:** [`docs/PRIVACY_AND_RETENTION.md`](docs/PRIVACY_AND_RETENTION.md)
-- **Full SQL migration index (`001`–`056`):** [`supabase/migrations/README.md`](supabase/migrations/README.md)
+- **Full SQL migration index (`001`–`058`):** [`supabase/migrations/README.md`](supabase/migrations/README.md)
 
 ---
 
 ## 1. Current Release State & Deployment Action Items
 
-- **Latest database migration:** [`supabase/migrations/056_location_fks_genset_assignments_and_event_genset_ids.sql`](supabase/migrations/056_location_fks_genset_assignments_and_event_genset_ids.sql)
-  - **Action required before deploying frontend:** Apply migrations through `056` (`052` enables 10-minute self-undo; `053`–`055` add site hierarchy, Pavia Plant PFD units, non-destructive seeding & genset capacity/immutable transfers; `056` adds backfilled & dual-written `location_id` FKs + `pm_task_locations`, location rename propagation, temporal `genset_assignments` with deferrable swap support via `swap_gensets()`, and event-time `genset_id` / `genset_assigned_at` reconciliation on activities & PM completions) via `supabase db push` or the Supabase SQL Editor.
+- **Latest database migration:** [`supabase/migrations/058_user_signatures_and_report_stamps.sql`](supabase/migrations/058_user_signatures_and_report_stamps.sql)
+  - **Action required before deploying frontend:** Apply migrations through `058` (`052` enables 10-minute self-undo; `053`–`055` add site hierarchy, Pavia Plant PFD units, non-destructive seeding & genset capacity/immutable transfers; `056` adds backfilled & dual-written `location_id` FKs + `pm_task_locations`, location rename propagation, temporal `genset_assignments` with deferrable swap support via `swap_gensets()`, and event-time `genset_id` / `genset_assigned_at` reconciliation on activities & PM completions; `057` adds Pavia Plant custom meter labels, custom metering points, and the optional Belcy Bldg. 1" Commercial meter before Distribution; `058` adds saved user PNG/WebP digital signatures via `save_my_signature()` and immutable prepared/checker signature snapshots across Accomplishment Reports, Activity Logs, and Job Reports) via `supabase db push` or the Supabase SQL Editor.
 - **Environment variables (Vercel / `.env.local`):** See [`.env.example`](.env.example) and [`README.md`](README.md) for the full table. In production, verify:
   - `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
   - `SUPABASE_SECRET_KEY` (required for `/api/routes/compute` shared cache/rate-limit RPCs and `/api/activities/purge-photos`)
@@ -79,7 +79,7 @@ npm.cmd test             # Node unit tests + full PGlite SQL migration & RLS aud
 npm.cmd run test:ui      # Vitest + Testing Library component/UI tests (jsdom)
 ```
 
-- As of 6 Dec 2026: `typecheck` passed (0 errors), `lint` passed (0 errors, 9 pre-existing warnings), `npm.cmd test` passed (**377 / 377**), and `npm.cmd run test:ui` passed (**108 / 108** across **24** files).
+- As of 6 Dec 2026: `typecheck` passed (0 errors), `lint` passed (0 errors, 9 pre-existing warnings), `npm.cmd test` passed (**390 / 390**), and `npm.cmd run test:ui` passed (**122 / 122** across **27** files).
 
 ---
 

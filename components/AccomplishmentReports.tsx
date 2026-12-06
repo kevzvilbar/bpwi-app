@@ -22,6 +22,8 @@ import AccomplishmentEntryEditor from '@/components/AccomplishmentEntryEditor';
 import EmployeeAccomplishmentGenerator from '@/components/EmployeeAccomplishmentGenerator';
 import AccomplishmentInboxPanel from '@/components/reports/AccomplishmentInboxPanel';
 import BulkAccomplishmentPrintModal from '@/components/reports/BulkAccomplishmentPrintModal';
+import SignaturePadModal, { USER_SIGNATURE_UPDATED_EVENT } from '@/components/SignaturePadModal';
+import { isMissingSignatureSchemaError, stripSignatureColumns } from '@/lib/signature-utils';
 import { SampleBadge } from '@/components/SampleBadge';
 import { NAV_TAB_SYNC_EVENT, resolveReportsTab, type ReportsTabId } from '@/lib/navigation';
 import { AlertBanner, SegmentedTabs } from '@/components/ui';
@@ -53,6 +55,7 @@ interface Props {
   userName: string;
   userRole: string;
   userJobTitle: string | null;
+  userSignatureData?: string | null;
   operatorId: string | null;
   today: string;
   initialTab?: string;
@@ -179,8 +182,22 @@ export default function AccomplishmentReports(p: Props) {
   const [headRemarksInput, setHeadRemarksInput] = useState<string>('');
   const [showPreview, setShowPreview] = useState<boolean>(true);
   const [bulkPrintOpen, setBulkPrintOpen] = useState<boolean>(false);
+  const [profileSig, setProfileSig] = useState<string | null>(p.userSignatureData ?? null);
+  const [preparedSig, setPreparedSig] = useState<string | null>(
+    existingForDate?.prepared_signature_data ?? p.userSignatureData ?? null,
+  );
+  const [sigModalMode, setSigModalMode] = useState<'prepared' | 'profile' | null>(null);
   useEffect(() => {
     if (window.innerWidth <= 640) setShowPreview(false);
+  }, []);
+  useEffect(() => {
+    const onSigUpdated = (e: Event) => {
+      const next = (e as CustomEvent<string | null>).detail ?? null;
+      setProfileSig(next);
+      setPreparedSig((prev) => prev ?? next);
+    };
+    window.addEventListener(USER_SIGNATURE_UPDATED_EVENT, onSigUpdated);
+    return () => window.removeEventListener(USER_SIGNATURE_UPDATED_EVENT, onSigUpdated);
   }, []);
   const [isSample, setIsSample] = useState<boolean>(
     sampleOnlyReport ? true : Boolean(existingForDate?.is_sample),
@@ -271,6 +288,7 @@ export default function AccomplishmentReports(p: Props) {
       setShiftTypeId(found.shift_type_id ?? '');
       setPreparedName(found.prepared_by_name || myOp?.full_name || p.userName);
       setPreparedTitle(found.prepared_by_title || myOp?.position || p.userJobTitle || 'Project & Maintenance Staff');
+      setPreparedSig(found.prepared_signature_data ?? profileSig ?? null);
       setSummaryNotes(found.summary_notes ?? '');
       if (found.status === 'draft' || found.status === 'returned') {
         await fetchAndSyncActivitiesForDate(nextDate, base, true);
@@ -291,6 +309,7 @@ export default function AccomplishmentReports(p: Props) {
       setShiftTypeId('');
       setPreparedName(myOp?.full_name || p.userName);
       setPreparedTitle(myOp?.position || p.userJobTitle || 'Project & Maintenance Staff');
+      setPreparedSig(profileSig ?? null);
       setSummaryNotes('');
       await fetchAndSyncActivitiesForDate(nextDate, base, true);
     }
@@ -395,6 +414,7 @@ export default function AccomplishmentReports(p: Props) {
       assigned_head_id: assignedHeadId || null,
       prepared_by_name: preparedName.trim() || p.userName,
       prepared_by_title: preparedTitle.trim() || 'Project & Maintenance Staff',
+      prepared_signature_data: preparedSig ?? null,
       status: targetStatus,
       entries: cleanEntries,
       summary_notes: summaryNotes.trim() || null,
@@ -427,21 +447,35 @@ export default function AccomplishmentReports(p: Props) {
     }
 
     try {
-      let res = editingId
-        ? await sb.from('accomplishment_reports').update(payload).eq('id', editingId).select('*').single()
-        : await sb
-            .from('accomplishment_reports')
-            .insert({ ...payload, id: newReportId as string })
-            .select('*')
-            .single();
+      const savePayloadOnce = (pl: Record<string, unknown>) =>
+        editingId
+          ? sb.from('accomplishment_reports').update(pl as never).eq('id', editingId).select('*').single()
+          : sb
+              .from('accomplishment_reports')
+              .insert({ ...pl, id: newReportId as string } as never)
+              .select('*')
+              .single();
+
+      let res = await savePayloadOnce(payload);
+      if (res.error && isMissingSignatureSchemaError(res.error)) {
+        res = await savePayloadOnce(stripSignatureColumns(payload));
+      }
       if (!editingId && res.error?.code === '23505') {
         // An earlier attempt already created this report; apply the current values to it.
         res = await sb
           .from('accomplishment_reports')
-          .update(payload)
+          .update(payload as never)
           .eq('id', newReportId as string)
           .select('*')
           .single();
+        if (res.error && isMissingSignatureSchemaError(res.error)) {
+          res = await sb
+            .from('accomplishment_reports')
+            .update(stripSignatureColumns(payload) as never)
+            .eq('id', newReportId as string)
+            .select('*')
+            .single();
+        }
       }
 
       setBusy(false);
@@ -498,20 +532,33 @@ export default function AccomplishmentReports(p: Props) {
             checked_by: p.userId,
             checked_by_name: p.userName,
             checked_by_title: p.userJobTitle || 'Project Head/Technical Head',
+            checked_signature_data: profileSig ?? null,
             checked_at: new Date().toISOString(),
             head_remarks: headRemarksInput.trim() || null,
           }
         : {
             status: 'returned' as const,
+            checked_signature_data: null,
             head_remarks: headRemarksInput.trim() || 'Please review and update entries.',
           };
 
-    const { data, error } = await sb
+    let { data, error } = await sb
       .from('accomplishment_reports')
       .update(patch)
       .eq('id', report.id)
       .select('*')
       .single();
+
+    if (error && isMissingSignatureSchemaError(error)) {
+      const retry = await sb
+        .from('accomplishment_reports')
+        .update(stripSignatureColumns(patch) as never)
+        .eq('id', report.id)
+        .select('*')
+        .single();
+      data = retry.data;
+      error = retry.error;
+    }
 
     setBusy(false);
     if (error || !data) {
@@ -652,6 +699,8 @@ export default function AccomplishmentReports(p: Props) {
           onChangeHeadRemarks={setHeadRemarksInput}
           canReviewRole={canReviewRole}
           canSubmitReport={canSubmitReport}
+          hasProfileSignature={Boolean(profileSig)}
+          onManageSignature={() => setSigModalMode('profile')}
           busy={busy}
           onSelectReport={(r) => {
             setSelectedInboxId(r.id);
@@ -750,6 +799,42 @@ export default function AccomplishmentReports(p: Props) {
                   onChange={(e) => setPreparedTitle(e.target.value)}
                 />
               </label>
+
+              <div className="report-meta-full row-between-wrap" style={{ padding: '6px 10px', borderRadius: 6, background: 'var(--surface-muted)', border: '1px solid var(--border-light)', gap: 8 }}>
+                <div className="row-wrap" style={{ gap: 8, alignItems: 'center' }}>
+                  <span style={{ fontSize: 12, fontWeight: 700 }}>Prepared Signature (Optional):</span>
+                  {preparedSig ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={preparedSig}
+                      alt="Prepared signature"
+                      style={{ height: 28, maxWidth: 140, objectFit: 'contain', background: '#ffffff', borderRadius: 4, border: '1px solid var(--border-light)', padding: '1px 4px' }}
+                    />
+                  ) : (
+                    <span className="text-secondary-xs">Not attached (uses printed name)</span>
+                  )}
+                </div>
+                {!isLocked && (
+                  <div className="row-wrap" style={{ gap: 6 }}>
+                    <button
+                      type="button"
+                      className="btn btn-xs"
+                      onClick={() => setSigModalMode('prepared')}
+                    >
+                      {preparedSig ? 'Change Signature' : '+ Attach Signature'}
+                    </button>
+                    {preparedSig && (
+                      <button
+                        type="button"
+                        className="btn btn-xs btn-danger-soft"
+                        onClick={() => setPreparedSig(null)}
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
 
             {sampleOnlyReport ? (
@@ -825,6 +910,7 @@ export default function AccomplishmentReports(p: Props) {
               entries={entries}
               preparedByName={preparedName}
               preparedByTitle={preparedTitle}
+              preparedSignatureUrl={preparedSig}
               checkedByName={
                 activeReportForMy?.checked_by_name ||
                 (activeReportForMy?.status === 'checked' && activeReportForMy.checked_by
@@ -836,6 +922,9 @@ export default function AccomplishmentReports(p: Props) {
                 (activeReportForMy?.status === 'checked' && activeReportForMy.checked_by
                   ? headById.get(activeReportForMy.checked_by)?.job_title
                   : null)
+              }
+              checkedSignatureUrl={
+                activeReportForMy?.status === 'checked' ? activeReportForMy?.checked_signature_data : null
               }
               status={activeReportForMy?.status}
               submittedAt={activeReportForMy?.submitted_at}
@@ -859,6 +948,22 @@ export default function AccomplishmentReports(p: Props) {
           headById={headById}
         />
       )}
+
+      <SignaturePadModal
+        open={sigModalMode !== null}
+        initialSignature={sigModalMode === 'prepared' ? preparedSig : profileSig}
+        title={sigModalMode === 'prepared' ? 'Attach Prepared By Signature' : 'My Digital Signature'}
+        saveToProfile={sigModalMode === 'profile'}
+        allowSaveToProfileToggle={sigModalMode === 'prepared'}
+        onClose={() => setSigModalMode(null)}
+        onSaved={(nextSig) => {
+          if (sigModalMode === 'prepared') {
+            setPreparedSig(nextSig);
+          } else {
+            setProfileSig(nextSig);
+          }
+        }}
+      />
     </div>
   );
 }

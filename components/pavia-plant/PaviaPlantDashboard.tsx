@@ -5,9 +5,11 @@ import { formatShortDayDate } from '@/lib/date';
 import { buildDailyMeterSeries } from '@/lib/sparklines';
 import {
   formatPhp,
+  resolvePaviaMeterLabel,
   type PaviaAssetHealth,
   type PaviaDayMetrics,
   type PaviaPlantAlert,
+  type PaviaPlantConfigRow,
   type PaviaPlantSummary,
   type PaviaStockRunwayItem,
 } from '@/lib/pavia-plant-ops';
@@ -20,6 +22,7 @@ interface PaviaPlantDashboardProps {
   alerts?: readonly PaviaPlantAlert[];
   stockRunway?: readonly PaviaStockRunwayItem[];
   assetHealth?: PaviaAssetHealth | null;
+  plantConfig?: Partial<PaviaPlantConfigRow> | null;
   today: string;
   canLogReadings: boolean;
   canManageCosts: boolean;
@@ -72,6 +75,7 @@ export default function PaviaPlantDashboard({
   alerts = [],
   stockRunway = [],
   assetHealth = null,
+  plantConfig = null,
   today,
   canLogReadings,
   canManageCosts,
@@ -218,6 +222,12 @@ export default function PaviaPlantDashboard({
           value={`${fmtNum(totals.distributionM3, 1)} m³`}
           subtitle={
             <>
+              {totals.belcyCommercialDaysCount > 0 || totals.belcyCommercialM3 > 0 ? (
+                <>
+                  {resolvePaviaMeterLabel(plantConfig, 'belcy_commercial_m3', { short: true })}:{' '}
+                  <strong>{fmtNum(totals.belcyCommercialM3, 1)} m³</strong> ·{' '}
+                </>
+              ) : null}
               Free Water: <strong>{fmtNum(totals.freeWaterM3, 1)} m³</strong> · Total Delivered:{' '}
               <strong>{fmtNum(totals.totalDeliveredM3, 1)} m³</strong>
             </>
@@ -347,13 +357,17 @@ export default function PaviaPlantDashboard({
         <PaviaAssetHealthBoard
           stockRunway={stockRunway}
           assetHealth={assetHealth}
+          plantConfig={plantConfig}
           waterTotals={{
             intakeRawM3: totals.intakeRawM3,
             preMmfM3: totals.preMmfM3,
             postBfProductM3: totals.postBfProductM3,
             postBfDaysCount: totals.postBfDaysCount,
+            belcyCommercialM3: totals.belcyCommercialM3,
+            belcyCommercialDaysCount: totals.belcyCommercialDaysCount,
             distributionM3: totals.distributionM3,
             freeWaterM3: totals.freeWaterM3,
+            customMeterTotals: totals.customMeterTotals,
             pacKg: totals.pacKg,
             polymerKg: totals.polymerKg,
             chlorineGranKg: totals.chlorineGranKg,

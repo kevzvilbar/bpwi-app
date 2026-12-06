@@ -66,6 +66,8 @@ export type DailyActivityRow = {
   photo_hold_by?: string | null;
   photo_hold_at?: string | null;
   signature_data?: string | null;
+  prepared_signature_data?: string | null;
+  verified_signature_data?: string | null;
   verified_by: string | null;
   verified_at: string | null;
   review_note: string | null;
