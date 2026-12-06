@@ -8,6 +8,7 @@ import { addIsoDays, fmtTimeManila, formatShortDayDate, manilaNowMinutes, manila
 import { computePermissions } from '@/lib/permissions';
 import { isMissingCompletedByColumnError } from '@/lib/pm-credit';
 import { fetchPmLocations, isMissingPmLocationsTableError, type PmLocationRow } from '@/lib/pm-locations';
+import type { GensetRow } from '@/lib/gensets';
 import { isMissingPaviaPlantTableError } from '@/lib/pavia-plant-ops';
 import {
   buildOwnActivityOrFilter,
@@ -105,7 +106,7 @@ export default function FieldOfflineShell() {
         const pmTo = addIsoDays(targetDate, 30);
         const ownActFilter = !perms.canVerifyActivity ? buildOwnActivityOrFilter(user.id, operatorId) : null;
 
-        const [areasPrimary, ops, profilesRes, shifts, allAsg, standby, tasksPrimary, actTypes, dailyActs, locationsRes, paviaTodayRes] = await Promise.all([
+        const [areasPrimary, ops, profilesRes, shifts, allAsg, standby, tasksPrimary, actTypes, dailyActs, locationsRes, paviaTodayRes, gensetsRes, openGensetAsgRes] = await Promise.all([
           sb.from('area_codes').select('id, code, name, category, sub_sites'),
           sb
             .from('operators')
@@ -143,6 +144,8 @@ export default function FieldOfflineShell() {
           })(),
           fetchPmLocations(sb),
           sb.from('pavia_plant_daily_readings').select('id').eq('reading_date', targetDate).limit(1),
+          sb.from('gensets').select('id, control_no, brand_model, kva_rating, fuel_type, status, current_location, notes').order('control_no'),
+          sb.from('genset_assignments').select('genset_id, effective_from').is('effective_to', null),
         ]);
 
         let tasksData = (tasksPrimary.data ?? []) as FieldSnapshotTask[];
@@ -248,6 +251,19 @@ export default function FieldOfflineShell() {
           pmLocations: locationsRes.error
             ? (cachedForUser?.pmLocations ?? [])
             : ((locationsRes.data ?? []) as PmLocationRow[]),
+          gensets: (() => {
+            if (gensetsRes.error) return cachedForUser?.gensets ?? [];
+            const assignedMap = new Map<string, string>();
+            if (!openGensetAsgRes.error && Array.isArray(openGensetAsgRes.data)) {
+              for (const r of openGensetAsgRes.data as Array<{ genset_id: string; effective_from: string }>) {
+                if (r.genset_id && r.effective_from) assignedMap.set(r.genset_id, r.effective_from);
+              }
+            }
+            return ((gensetsRes.data ?? []) as GensetRow[]).map((g) => ({
+              ...g,
+              assigned_at: assignedMap.get(g.id) ?? null,
+            }));
+          })(),
           canManagePmLocations: perms.canEditSchedule,
           paviaTodayReadingLogged:
             isMissingPaviaPlantTableError(paviaTodayRes.error) || Boolean(paviaTodayRes.error)
@@ -407,6 +423,8 @@ export default function FieldOfflineShell() {
         activityTypes={snapshot.activityTypes}
         initialActivities={effectiveActivities}
         pmLocations={snapshot.pmLocations ?? []}
+        gensets={snapshot.gensets ?? []}
+        snapshotSavedAt={snapshot.savedAt}
         canManagePmLocations={Boolean(snapshot.canManagePmLocations)}
         onPmLocationAdded={(row) => {
           setSnapshot((prev) => {

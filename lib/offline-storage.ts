@@ -2,6 +2,7 @@ import type { DailyActivityRow } from './activity-types';
 import type { ActivityProfileLookup } from './activity-report-parameters';
 import type { ActivityDetailFieldsState } from './activity-logger-details';
 import type { GpsSource } from './gps-accuracy';
+import type { GensetRow } from './gensets';
 import type { PmLocationRow } from './pm-locations';
 import { extractOfflineBlobId, newClientId, OFFLINE_BLOB_PREFIX } from './offline-sync-core';
 
@@ -97,6 +98,7 @@ export interface FieldReferenceSnapshot {
   activityTypes: FieldSnapshotActType[];
   recentActivities: DailyActivityRow[];
   pmLocations?: PmLocationRow[];
+  gensets?: GensetRow[];
   canManagePmLocations?: boolean;
   paviaTodayReadingLogged?: boolean;
 }

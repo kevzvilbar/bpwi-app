@@ -10,6 +10,7 @@ import { addIsoDays as addDays, fmtTimeManila, formatShortDayDate } from '@/lib/
 import { isValidCoordinate } from '@/lib/route-footprints';
 import { resolvePmCreditedOperators } from '@/lib/pm-credit';
 import type { PmLocationRow } from '@/lib/pm-locations';
+import type { GensetRow } from '@/lib/gensets';
 import type { RouteBaseRow } from '@/lib/route-bases';
 import { ACTIVITY_BY_ID, ACTIVITY_TYPES, canDeleteActivity, canEditActivity, type DailyActivityRow, type JobOrderRow, type ShiftHandoverRow } from '@/lib/activity-types';
 import { NAV_TAB_SYNC_EVENT, type ActivitiesTabId } from '@/lib/navigation';
@@ -80,6 +81,7 @@ export default function ActivitiesMonitor(p: {
   jobOrders: JobOrderRow[];
   handovers: ShiftHandoverRow[];
   pmLocations?: PmLocationRow[];
+  gensets?: GensetRow[];
   routeBases?: RouteBaseRow[];
   routeBasesTableReady?: boolean;
   canManagePmLocations?: boolean;
@@ -1092,6 +1094,7 @@ export default function ActivitiesMonitor(p: {
           orgId={p.orgId} userId={p.userId} operatorId={p.operatorId} date={p.date} operators={p.operators} areas={p.areas}
           shifts={p.shifts} assignments={dateAssignments} initialLeadOperatorId={loggerLeadOpId} linkedJobOrder={linkedJoForLog} editingActivity={editingActivity}
           pmLocations={pmLocations}
+          gensets={p.gensets}
           canManagePmLocations={p.canManagePmLocations ?? p.isAdmin}
           onPmLocationAdded={(row) => setPmLocations((prev) => (prev.some((x) => x.id === row.id) ? prev : [...prev, row]))}
         />

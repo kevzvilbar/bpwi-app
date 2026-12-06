@@ -45,6 +45,16 @@ vi.mock('@/lib/supabase/client', () => ({
   supabaseBrowser: () => ({
     rpc: async (fn: string, params: Record<string, unknown>) => {
       rpcCalls.push({ fn, params });
+      if (fn === 'swap_gensets') {
+        return {
+          data: {
+            genset_a: { ...INITIAL_GENSETS[0], current_location: 'Pavia Plant' },
+            genset_b: { ...INITIAL_GENSETS[1], current_location: 'BAR Well 1' },
+            moved_at: '2026-12-06T08:00:00Z',
+          },
+          error: null,
+        };
+      }
       return {
         data: {
           changed: true,
@@ -59,7 +69,7 @@ vi.mock('@/lib/supabase/client', () => ({
       };
     },
     from: (table: string) => {
-      if (table === 'genset_transfers') {
+      if (table === 'genset_assignments') {
         return {
           select: () => ({
             eq: () => ({
@@ -67,17 +77,32 @@ vi.mock('@/lib/supabase/client', () => ({
                 limit: async () => ({
                   data: [
                     {
-                      id: 'tr-1',
+                      id: 'asg-1',
                       genset_id: 'gs-1',
-                      from_location: 'BAR Well 1',
-                      to_location: 'BAR Well 2',
-                      from_status: 'active',
-                      to_status: 'active',
+                      location_id: 'loc-bar2',
+                      location_name: 'BAR Well 2',
+                      status: 'active',
+                      effective_from: '2026-12-04T09:30:00Z',
+                      effective_to: null,
                       reason: 'Backup swap',
-                      moved_by: 'u-1',
-                      moved_at: '2026-12-05T10:00:00Z',
+                      assigned_by: 'u-1',
+                      created_at: '2026-12-04T09:30:00Z',
                     },
                   ],
+                  error: null,
+                }),
+              }),
+            }),
+          }),
+        };
+      }
+      if (table === 'genset_transfers') {
+        return {
+          select: () => ({
+            eq: () => ({
+              order: () => ({
+                limit: async () => ({
+                  data: [],
                   error: null,
                 }),
               }),
@@ -157,8 +182,33 @@ describe('GensetsManager', () => {
     expect(typeof rpcCalls[0].params.p_effective_at).toBe('string');
     expect(gensetTransfersUpdates).toHaveLength(0);
 
-    // History drawer automatically opened after transfer and shows reason
-    expect(screen.getByText(/Relocation & Status History/i)).toBeInTheDocument();
+    // History drawer automatically opened after transfer and shows genset_assignments interval + reason
+    expect(screen.getByText(/Assignment & Relocation History/i)).toBeInTheDocument();
+    expect(screen.getByText(/2026-12-04 → Present:/)).toBeInTheDocument();
     expect(screen.getByText(/\(Backup swap\)/)).toBeInTheDocument();
+  });
+
+  it('swaps two active gensets in one atomic swap_gensets RPC transaction', async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+
+    await user.click(screen.getByRole('button', { name: 'Swap 2 Units' }));
+    await user.type(screen.getByLabelText('Swap reason'), 'Swap kVA');
+    await user.click(screen.getByRole('button', { name: 'Confirm Swap' }));
+
+    expect(rpcCalls).toHaveLength(1);
+    expect(rpcCalls[0]).toEqual({
+      fn: 'swap_gensets',
+      params: {
+        p_genset_a_id: 'gs-1',
+        p_genset_b_id: 'gs-2',
+        p_reason: 'Swap kVA',
+      },
+    });
+
+    const gs1Card = screen.getByText('GS-01').closest('.card') as HTMLElement;
+    const gs2Card = screen.getByText('GS-02').closest('.card') as HTMLElement;
+    expect(within(gs1Card).getByText('Pavia Plant')).toBeInTheDocument();
+    expect(within(gs2Card).getByText('BAR Well 1')).toBeInTheDocument();
   });
 });

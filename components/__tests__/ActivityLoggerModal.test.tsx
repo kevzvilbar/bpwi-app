@@ -1389,4 +1389,59 @@ describe('ActivityLoggerModal', () => {
       }),
     });
   });
+
+  it('auto-captures location_id, event-time genset_id, and genset_assigned_at on genset_monitoring logs', async () => {
+    const user = userEvent.setup();
+    const onSaved = vi.fn();
+    activityInsertSingleMock.mockResolvedValue({
+      data: makeSavedRow({ activity_type: 'genset_monitoring', site_or_well: 'BAR Well 1' }),
+      error: null,
+    });
+
+    render(
+      <ActivityLoggerModal
+        {...loggerProps}
+        pmLocations={[
+          { id: 'loc-bar1', name: 'BAR Well 1', sort_order: 10, area_code: 'BAR', site_type: 'well', tank_type: 'ewt', is_active: true },
+        ]}
+        gensets={[
+          {
+            id: 'gs-bar1',
+            control_no: 'GS-01',
+            brand_model: 'Cummins',
+            kva_rating: '100 kVA',
+            fuel_type: 'Diesel',
+            status: 'active',
+            current_location: 'BAR Well 1',
+            location_id: 'loc-bar1',
+            assigned_at: '2026-12-01T00:00:00Z',
+            notes: null,
+          },
+        ]}
+        onClose={vi.fn()}
+        onSaved={onSaved}
+      />,
+    );
+
+    await user.selectOptions(screen.getByLabelText(/Activity Type \*/i), 'genset_monitoring');
+    const siteInput = screen.getByLabelText(/Well \/ Pump \/ Site \*/i);
+    await user.type(siteInput, 'BAR');
+    const listbox = await screen.findByRole('listbox');
+    fireEvent.mouseDown(within(listbox).getByRole('option', { name: /BAR Well 1/i }));
+
+    const unitSelect = screen.getByLabelText('Genset Unit') as HTMLSelectElement;
+    expect(unitSelect.value).toBe('gs-bar1');
+
+    await user.click(screen.getByRole('button', { name: 'Test attach GPS' }));
+    await user.click(screen.getByRole('button', { name: 'Submit Activity Log' }));
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+    expect(activityInsertPayloads[0]).toMatchObject({
+      activity_type: 'genset_monitoring',
+      site_or_well: 'BAR Well 1',
+      location_id: 'loc-bar1',
+      genset_id: 'gs-bar1',
+      genset_assigned_at: '2026-12-01T00:00:00Z',
+    });
+  });
 });

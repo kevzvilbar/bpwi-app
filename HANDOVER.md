@@ -9,14 +9,14 @@ This document is the day-one operational handover for incoming maintainers. It c
 - **Setup, env vars & local bootstrap:** [`README.md`](README.md)
 - **Security model, RLS, triggers & RBAC matrix:** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 - **Photo retention & telemetry PII scrub policy:** [`docs/PRIVACY_AND_RETENTION.md`](docs/PRIVACY_AND_RETENTION.md)
-- **Full SQL migration index (`001`–`055`):** [`supabase/migrations/README.md`](supabase/migrations/README.md)
+- **Full SQL migration index (`001`–`056`):** [`supabase/migrations/README.md`](supabase/migrations/README.md)
 
 ---
 
 ## 1. Current Release State & Deployment Action Items
 
-- **Latest database migration:** [`supabase/migrations/055_non_destructive_seed_and_genset_hardening.sql`](supabase/migrations/055_non_destructive_seed_and_genset_hardening.sql)
-  - **Action required before deploying frontend:** Apply migrations through `055` (`052` enables 10-minute self-undo; `053`–`054` add site hierarchy & Pavia Plant process units; `055` makes `seed_bpwi_site_topology` non-destructive, hardens gensets with facility-root capacity & `max_active_gensets`, makes `genset_transfers` immutable with `ON DELETE RESTRICT`, adds `transfer_genset()`, and updates `merge_pm_location()` for gensets) via `supabase db push` or the Supabase SQL Editor.
+- **Latest database migration:** [`supabase/migrations/056_location_fks_genset_assignments_and_event_genset_ids.sql`](supabase/migrations/056_location_fks_genset_assignments_and_event_genset_ids.sql)
+  - **Action required before deploying frontend:** Apply migrations through `056` (`052` enables 10-minute self-undo; `053`–`055` add site hierarchy, Pavia Plant PFD units, non-destructive seeding & genset capacity/immutable transfers; `056` adds backfilled & dual-written `location_id` FKs + `pm_task_locations`, location rename propagation, temporal `genset_assignments` with deferrable swap support via `swap_gensets()`, and event-time `genset_id` / `genset_assigned_at` reconciliation on activities & PM completions) via `supabase db push` or the Supabase SQL Editor.
 - **Environment variables (Vercel / `.env.local`):** See [`.env.example`](.env.example) and [`README.md`](README.md) for the full table. In production, verify:
   - `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
   - `SUPABASE_SECRET_KEY` (required for `/api/routes/compute` shared cache/rate-limit RPCs and `/api/activities/purge-photos`)

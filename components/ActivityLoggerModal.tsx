@@ -16,6 +16,7 @@ import ActivityCategoryFields from '@/components/ActivityCategoryFields';
 import ActivityMediaCapture from '@/components/ActivityMediaCapture';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import PmLocationCombobox from '@/components/PmLocationCombobox';
+import { formatGensetTag } from '@/lib/gensets';
 import { STATION_QUICK_ACTIVITIES, getActivityLocationScopeLabel } from '@/lib/site-topology';
 import { AlertBanner, ChipButton, FormField, Modal } from '@/components/ui';
 import {
@@ -245,6 +246,34 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
             />
           </FormField>
         </div>
+
+        {f.isGensetEvent && f.gensetChoices.length > 0 && (
+          <FormField
+            label="Genset Unit"
+            hint={
+              f.gensetSiteMatches.length === 1
+                ? `Auto-matched from active site assignment (${formatGensetTag(f.gensetSiteMatches[0])})`
+                : f.gensetSiteMatches.length > 1
+                  ? 'Multiple active gensets share this facility — pick the unit serviced'
+                  : 'Optional: pick the specific genset if moved or in standby'
+            }
+          >
+            <select
+              className="input"
+              aria-label="Genset Unit"
+              value={f.effectiveGensetId}
+              onChange={(e) => f.setSelectedGensetId(e.target.value)}
+            >
+              <option value="">— Auto-resolve from site &amp; time —</option>
+              {f.gensetChoices.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {formatGensetTag(g)}
+                  {g.current_location ? ` · ${g.current_location}` : ''}
+                </option>
+              ))}
+            </select>
+          </FormField>
+        )}
 
         <div className="field-subpanel">
           <div className="grid-auto-sm">

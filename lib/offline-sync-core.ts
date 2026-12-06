@@ -211,6 +211,21 @@ export function describeSignOutOfflineWarning(summary: { queued: number; drafts:
   return `You have ${parts.join(' and ')} on this device. Signing out will permanently delete your unsaved and queued offline work so it cannot leak to the next user.`;
 }
 
+function stripWave2OptionalCols(row: Row): Row {
+  const { location_id: _a, genset_id: _b, genset_assigned_at: _c, ...rest } = row;
+  void _a;
+  void _b;
+  void _c;
+  return rest;
+}
+
+function isMissingWave2SyncColumnError(err: { code?: string; message?: string } | null | undefined): boolean {
+  if (!err) return false;
+  if (err.code === '42703' || err.code === 'PGRST204') return true;
+  const msg = err.message ?? '';
+  return /(?:location_id|genset_id|genset_assigned_at).*(?:does not exist|schema cache)/i.test(msg);
+}
+
 async function updateWithOptimisticConcurrency(
   sb: SupabaseClient,
   table: 'daily_activities' | 'accomplishment_reports' | 'job_orders',
@@ -221,10 +236,16 @@ async function updateWithOptimisticConcurrency(
 ): Promise<Row> {
   const expectedTs =
     typeof expectedUpdatedAt === 'string' && expectedUpdatedAt.trim() ? expectedUpdatedAt.trim() : null;
-  let query = sb.from(table).update(patch).eq('id', targetEditId);
+  const runUpdate = (p: Row) => {
+    let query = sb.from(table).update(p).eq('id', targetEditId);
+    if (expectedTs) query = query.eq('updated_at', expectedTs);
+    return expectedTs ? query.select('*').maybeSingle() : query.select('*').single();
+  };
+  let upd = await runUpdate(patch);
+  if (upd.error && table === 'daily_activities' && isMissingWave2SyncColumnError(upd.error)) {
+    upd = await runUpdate(stripWave2OptionalCols(patch));
+  }
   if (expectedTs) {
-    query = query.eq('updated_at', expectedTs);
-    const upd = await query.select('*').maybeSingle();
     if (upd.error) {
       throw new Error(upd.error.message);
     }
@@ -245,7 +266,6 @@ async function updateWithOptimisticConcurrency(
     }
     return upd.data as Row;
   }
-  const upd = await query.select('*').single();
   if (upd.error || !upd.data) {
     throw new Error(upd.error?.message || fallbackErrorMsg);
   }
@@ -321,7 +341,10 @@ export async function syncQueuedActivity(
 
   if (typeof body.id !== 'string' || !body.id) body.id = newClientId();
 
-  const ins = await sb.from('daily_activities').insert(body).select('*').single();
+  let ins = await sb.from('daily_activities').insert(body).select('*').single();
+  if (ins.error && isMissingWave2SyncColumnError(ins.error)) {
+    ins = await sb.from('daily_activities').insert(stripWave2OptionalCols(body)).select('*').single();
+  }
   let row = ins.data as Row | null;
   if (ins.error) {
     if (ins.error.code === '23505') {

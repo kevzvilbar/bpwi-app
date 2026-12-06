@@ -44,6 +44,9 @@ export type DailyActivityRow = {
   shift_type_id: string | null;
   area_code_id: string | null;
   site_or_well: string | null;
+  location_id?: string | null;
+  genset_id?: string | null;
+  genset_assigned_at?: string | null;
   block_lot: string | null;
   activity_type: string;
   pm_task_id: string | null;

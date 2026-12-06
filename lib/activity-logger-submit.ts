@@ -14,6 +14,7 @@ import {
 import { normalizePulloutDateYMD, normalizePulloutTimeHHMM } from '@/lib/well-pullout-types';
 import { uploadBlobPhoto, uploadDataUrlPhoto } from '@/lib/image-compress';
 import { extractOfflineBlobId, OFFLINE_BLOB_PREFIX } from '@/lib/offline-sync-core';
+import { isMissingWave2ColumnError } from '@/lib/gensets';
 import { getOfflinePhotoBlob } from '@/lib/offline-queue';
 import type { ActivityPhotoEntry } from '@/components/ActivityMediaCapture';
 
@@ -36,6 +37,9 @@ export interface BuildActivitySubmitPayloadInput {
   shiftTypeId: string;
   areaCodeId: string;
   siteOrWell: string;
+  locationId?: string | null;
+  gensetId?: string | null;
+  gensetAssignedAt?: string | null;
   blockLot: string;
   startedHHMM: string;
   completedHHMM: string;
@@ -154,6 +158,9 @@ export function buildActivitySubmitPayload(input: BuildActivitySubmitPayloadInpu
     shift_type_id: input.shiftTypeId || null,
     area_code_id: input.areaCodeId || null,
     site_or_well: siteText || null,
+    ...(input.locationId ? { location_id: input.locationId } : { location_id: null }),
+    ...(input.gensetId ? { genset_id: input.gensetId } : {}),
+    ...(input.gensetId && input.gensetAssignedAt ? { genset_assigned_at: input.gensetAssignedAt } : {}),
     block_lot: blockLot.trim() || null,
     activity_type: activityType,
     pm_task_id: input.linkedPmTask?.id ?? null,
@@ -241,6 +248,14 @@ export interface PersistActivitySubmissionParams {
   linkedJobOrder?: LinkedJobOrder | null;
 }
 
+function stripWave2ActivityCols<T extends Record<string, unknown>>(obj: T): Omit<T, 'location_id' | 'genset_id' | 'genset_assigned_at'> {
+  const { location_id: _a, genset_id: _b, genset_assigned_at: _c, ...rest } = obj;
+  void _a;
+  void _b;
+  void _c;
+  return rest;
+}
+
 /**
  * Persists an activity edit or idempotent insert (`23505` recovery) and closes any linked PM task or Job Order.
  */
@@ -264,6 +279,9 @@ export async function persistActivitySubmission(
       shift_type_id: payload.shift_type_id,
       area_code_id: payload.area_code_id,
       site_or_well: payload.site_or_well,
+      ...(payload.location_id !== undefined ? { location_id: payload.location_id } : {}),
+      ...(payload.genset_id !== undefined ? { genset_id: payload.genset_id } : {}),
+      ...(payload.genset_assigned_at !== undefined ? { genset_assigned_at: payload.genset_assigned_at } : {}),
       block_lot: payload.block_lot,
       activity_type: payload.activity_type,
       started_at: payload.started_at,
@@ -278,12 +296,20 @@ export async function persistActivitySubmission(
       ...(sigData !== null ? { signature_data: sigData } : {}),
       status: editingActivity.status === 'flagged' ? 'submitted' : editingActivity.status,
     };
-    const { data, error } = await sb
+    let { data, error } = await sb
       .from('daily_activities')
       .update(updatePayload)
       .eq('id', editingActivity.id)
       .select(DAILY_ACTIVITY_LIST_COLUMNS)
       .single();
+    if (error && isMissingWave2ColumnError(error)) {
+      ({ data, error } = await sb
+        .from('daily_activities')
+        .update(stripWave2ActivityCols(updatePayload))
+        .eq('id', editingActivity.id)
+        .select(DAILY_ACTIVITY_LIST_COLUMNS)
+        .single());
+    }
     if (error) throw error;
     const savedRow: DailyActivityRow = {
       ...(data as unknown as DailyActivityRow),
@@ -297,6 +323,13 @@ export async function persistActivitySubmission(
     .insert({ ...dbInsertPayload, id: newLogId as string })
     .select(DAILY_ACTIVITY_LIST_COLUMNS)
     .single();
+  if (error && isMissingWave2ColumnError(error)) {
+    ({ data, error } = await sb
+      .from('daily_activities')
+      .insert({ ...stripWave2ActivityCols(dbInsertPayload), id: newLogId as string })
+      .select(DAILY_ACTIVITY_LIST_COLUMNS)
+      .single());
+  }
   if (error?.code === '23505') {
     // An earlier attempt reached the server but its response was lost. Apply the current form values
     // to that row instead of creating a second one.
@@ -316,6 +349,14 @@ export async function persistActivitySubmission(
       .eq('id', newLogId as string)
       .select(DAILY_ACTIVITY_LIST_COLUMNS)
       .single());
+    if (error && isMissingWave2ColumnError(error)) {
+      ({ data, error } = await sb
+        .from('daily_activities')
+        .update({ ...stripWave2ActivityCols(latest), ...(signature !== null ? { signature_data: signature } : {}) })
+        .eq('id', newLogId as string)
+        .select(DAILY_ACTIVITY_LIST_COLUMNS)
+        .single());
+    }
   }
   if (error) throw error;
 

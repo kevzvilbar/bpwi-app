@@ -4,11 +4,18 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import {
   DAILY_ACTIVITY_GENSET_COLUMNS,
+  DAILY_ACTIVITY_GENSET_COLUMNS_056,
   DAILY_ACTIVITY_KPI_COLUMNS,
   JOB_ORDER_KPI_COLUMNS,
   PM_TASK_KPI_COLUMNS,
   PM_TASK_KPI_COLUMNS_LEGACY,
 } from '@/lib/query-columns';
+import {
+  formatGensetTag,
+  isMissingGensetsTableError,
+  isMissingWave2ColumnError,
+  type GensetRow,
+} from '@/lib/gensets';
 import { computeOperatorPmKpis, isMissingCompletedByColumnError } from '@/lib/pm-credit';
 import {
   ACTIVITY_BY_ID,
@@ -52,6 +59,9 @@ type KpiGensetAct = {
   activity_type?: string;
   area_code_id: string | null;
   site_or_well: string | null;
+  location_id?: string | null;
+  genset_id?: string | null;
+  genset_assigned_at?: string | null;
   details: Record<string, unknown> | null;
 };
 type KpiJo = {
@@ -66,6 +76,7 @@ type KpiDataset = {
   fetchedDays: 7 | 30 | 90;
   acts: KpiAct[];
   gensetActs: KpiGensetAct[];
+  gensets: GensetRow[];
   assignments: KpiAsg[];
   pmTasks: KpiPm[];
   jobOrders: KpiJo[];
@@ -113,6 +124,8 @@ export interface KpiGensetLogRow {
   date: string;
   station: string;
   site: string;
+  gensetId: string | null;
+  gensetTag: string | null;
   initialFuel: string | number | null;
   refilledLiters: string | number | null;
   finalFuel: string | number | null;
@@ -221,7 +234,18 @@ export function useActivitiesKpiData(params: {
           return { data: data as KpiPm[] | null, error };
         });
 
-      const [actsRes, gensetRes, asgRes, pmPrimaryRes, joRes] = await Promise.all([
+      const fetchGensetActs = (withWave2: boolean) =>
+        sb
+          .from('daily_activities')
+          .select(withWave2 ? DAILY_ACTIVITY_GENSET_COLUMNS_056 : DAILY_ACTIVITY_GENSET_COLUMNS)
+          .eq('is_sample', false)
+          .in('activity_type', ['genset_monitoring', 'genset_fuel_refill'])
+          .gte('activity_date', fetchStart)
+          .lte('activity_date', anchorDate)
+          .order('activity_date', { ascending: false })
+          .limit(100);
+
+      const [actsRes, gensetPrimaryRes, gensetListRes, asgRes, pmPrimaryRes, joRes] = await Promise.all([
         fetchAllClient<KpiAct>((from, to) =>
           sb
             .from('daily_activities')
@@ -232,15 +256,11 @@ export function useActivitiesKpiData(params: {
             .order('activity_date', { ascending: false })
             .range(from, to),
         ),
+        fetchGensetActs(true),
         sb
-          .from('daily_activities')
-          .select(DAILY_ACTIVITY_GENSET_COLUMNS)
-          .eq('is_sample', false)
-          .in('activity_type', ['genset_monitoring', 'genset_fuel_refill'])
-          .gte('activity_date', fetchStart)
-          .lte('activity_date', anchorDate)
-          .order('activity_date', { ascending: false })
-          .limit(36),
+          .from('gensets')
+          .select('id, control_no, brand_model, kva_rating, fuel_type, status, current_location, notes')
+          .order('control_no'),
         fetchAllClient<KpiAsg>((from, to) =>
           sb
             .from('schedule_assignments')
@@ -262,6 +282,11 @@ export function useActivitiesKpiData(params: {
         ),
       ]);
 
+      const gensetRes =
+        gensetPrimaryRes.error && isMissingWave2ColumnError(gensetPrimaryRes.error)
+          ? await fetchGensetActs(false)
+          : gensetPrimaryRes;
+
       const pmRes =
         pmPrimaryRes.error && isMissingCompletedByColumnError({ message: pmPrimaryRes.error })
           ? await fetchPmTasks(false)
@@ -279,7 +304,11 @@ export function useActivitiesKpiData(params: {
       const nextData: KpiDataset = {
         fetchedDays: periodDays,
         acts: actsRes.data,
-        gensetActs: (gensetRes.data ?? []) as KpiGensetAct[],
+        gensetActs: (gensetRes.data ?? []) as unknown as KpiGensetAct[],
+        gensets:
+          gensetListRes.error || isMissingGensetsTableError(gensetListRes.error)
+            ? []
+            : ((gensetListRes.data ?? []) as GensetRow[]),
         assignments: asgRes.data,
         pmTasks: pmRes.data,
         jobOrders: joRes.data,
@@ -407,16 +436,22 @@ export function useActivitiesKpiData(params: {
     return list.slice(0, 8).map((x) => ({ key: x.code, label: x.code, count: x.count, pct: Math.round((x.count / maxCount) * 100) }));
   }, [periodActs, areaBy]);
 
+  const gensetById = useMemo(
+    () => new Map((dataset?.gensets ?? []).map((g) => [g.id, g])),
+    [dataset],
+  );
+
   const gensetLogs = useMemo<KpiGensetLogRow[]>(() => {
     const prim = (v: unknown): string | number | null => (typeof v === 'string' || typeof v === 'number' ? v : null);
     return (dataset?.gensetActs ?? [])
       .filter((a) => a.activity_date >= startDate && a.activity_date <= anchorDate)
-      .slice(0, 12)
+      .slice(0, 50)
       .map((a) => {
         const d = a.details ?? {};
         const isRefill = a.activity_type === 'genset_fuel_refill';
         const gState = !isRefill && hasGensetChecklistDetails(d) ? hydrateGensetMonitoringDetails(d) : null;
         const health = gState ? evaluateGensetHealth(gState) : null;
+        const gensetObj = a.genset_id ? gensetById.get(a.genset_id) : undefined;
         const runSummary = gState
           ? gState.runMode === 'skipped_ran_outage'
             ? 'Insp. only'
@@ -437,6 +472,8 @@ export function useActivitiesKpiData(params: {
           date: a.activity_date,
           station: a.area_code_id ? (areaBy.get(a.area_code_id)?.code ?? '—') : '—',
           site: a.site_or_well ?? 'Main Genset',
+          gensetId: a.genset_id ?? null,
+          gensetTag: gensetObj ? formatGensetTag(gensetObj) : null,
           initialFuel: isRefill ? prim(d.fuelBefore) : prim(d.gensetInitialFuel),
           refilledLiters: isRefill ? prim(d.litersAdded) : null,
           finalFuel: isRefill ? prim(d.fuelAfter) : prim(d.gensetFinalFuel),
@@ -455,7 +492,7 @@ export function useActivitiesKpiData(params: {
           findingsText: health?.findings.join(', ') ?? '',
         };
       });
-  }, [dataset, startDate, anchorDate, areaBy]);
+  }, [dataset, startDate, anchorDate, areaBy, gensetById]);
 
   const gensetHealthCounts = useMemo<KpiGensetHealthCounts>(() => {
     let ready = 0;
@@ -479,6 +516,7 @@ export function useActivitiesKpiData(params: {
     categoryCounts,
     stationCounts,
     gensetLogs,
+    gensets: dataset?.gensets ?? [],
     gensetHealthCounts,
   };
 }

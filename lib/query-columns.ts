@@ -19,6 +19,9 @@ export const DAILY_ACTIVITY_KPI_COLUMNS =
 export const DAILY_ACTIVITY_GENSET_COLUMNS =
   'id, activity_date, activity_type, area_code_id, site_or_well, details';
 
+export const DAILY_ACTIVITY_GENSET_COLUMNS_056 =
+  'id, activity_date, activity_type, area_code_id, site_or_well, location_id, genset_id, genset_assigned_at, details';
+
 /** Minimal columns needed for Backwash & Flushing water loss tabulation. */
 export const DAILY_ACTIVITY_WATER_LOSS_COLUMNS =
   'id, activity_date, activity_type, status, area_code_id, site_or_well, lead_operator_id, crew_operator_ids, verified_by, started_at, completed_at, details, is_sample';

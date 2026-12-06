@@ -10,6 +10,7 @@ import {
 } from '@/lib/query-columns';
 import { isMissingCompletedByColumnError } from '@/lib/pm-credit';
 import { fetchPmLocations, isMissingPmLocationsTableError, type PmLocationRow } from '@/lib/pm-locations';
+import { type GensetRow } from '@/lib/gensets';
 import { isMissingRouteBasesTableError, type RouteBaseRow } from '@/lib/route-bases';
 import { isMissingPaviaPlantTableError } from '@/lib/pavia-plant-ops';
 import { mergeJobOrders } from '@/lib/job-order-merge';
@@ -76,7 +77,7 @@ export default async function ActivitiesPage({
   const overdueFrom = addDays(date, -180);
   const ownActFilter = !p.canVerifyActivity ? buildOwnActivityOrFilter(p.user?.id, p.operatorId) : null;
 
-  const [areasPrimary, opsRes, profilesRes, shiftsRes, asgRes, standbyRes, pmPrimary, actRes, openJoRes, recentClosedJoRes, hoRes, locationsRes, routeBasesRes, paviaTodayRes, recentActsTrendRes, paviaTrendRes] = await Promise.all([
+  const [areasPrimary, opsRes, profilesRes, shiftsRes, asgRes, standbyRes, pmPrimary, actRes, openJoRes, recentClosedJoRes, hoRes, locationsRes, routeBasesRes, paviaTodayRes, recentActsTrendRes, paviaTrendRes, gensetsRes, openAsgRes] = await Promise.all([
     p.sb
       .from('area_codes')
       .select('id, code, name, category, background_color, text_color, sub_sites')
@@ -151,6 +152,14 @@ export default async function ActivitiesPage({
       .lte('reading_date', date)
       .order('reading_date', { ascending: true })
       .limit(20),
+    p.sb
+      .from('gensets')
+      .select('id, control_no, brand_model, kva_rating, fuel_type, status, current_location, notes')
+      .order('control_no'),
+    p.sb
+      .from('genset_assignments')
+      .select('genset_id, effective_from')
+      .is('effective_to', null),
   ]);
 
   const joError = openJoRes.error ?? recentClosedJoRes.error;
@@ -180,6 +189,18 @@ export default async function ActivitiesPage({
 
   const pmLocationsTableReady = !isMissingPmLocationsTableError(locationsRes.error);
   const pmLocations: PmLocationRow[] = locationsRes.error ? [] : (locationsRes.data ?? []);
+  const openAssignedAtByGenset = new Map<string, string>();
+  if (!openAsgRes.error && Array.isArray(openAsgRes.data)) {
+    for (const r of openAsgRes.data as Array<{ genset_id: string; effective_from: string }>) {
+      if (r.genset_id && r.effective_from) openAssignedAtByGenset.set(r.genset_id, r.effective_from);
+    }
+  }
+  const gensets: GensetRow[] = gensetsRes.error
+    ? []
+    : ((gensetsRes.data ?? []) as GensetRow[]).map((g) => ({
+        ...g,
+        assigned_at: openAssignedAtByGenset.get(g.id) ?? null,
+      }));
   const routeBasesTableReady = !isMissingRouteBasesTableError(routeBasesRes.error);
   const routeBases: RouteBaseRow[] = routeBasesRes.error ? [] : (routeBasesRes.data ?? []);
   const paviaTableReady = !isMissingPaviaPlantTableError(paviaTodayRes.error);
@@ -262,6 +283,7 @@ export default async function ActivitiesPage({
       jobOrders={mergedJobOrders}
       handovers={hoRes.error ? [] : ((hoRes.data ?? []) as ShiftHandoverRow[])}
       pmLocations={pmLocations}
+      gensets={gensets}
       routeBases={routeBases}
       routeBasesTableReady={routeBasesTableReady}
       canManagePmLocations={p.canEdit}

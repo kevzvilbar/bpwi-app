@@ -350,6 +350,8 @@ export type Database = {
           status: 'planned' | 'done' | 'postponed';
           completed_at: string | null;
           remarks: string | null;
+          completed_genset_id: string | null;
+          completed_genset_assigned_at: string | null;
         };
         Insert: {
           id?: string;
@@ -365,6 +367,8 @@ export type Database = {
           status?: 'planned' | 'done' | 'postponed';
           completed_at?: string | null;
           remarks?: string | null;
+          completed_genset_id?: string | null;
+          completed_genset_assigned_at?: string | null;
         };
         Update: {
           id?: string;
@@ -380,6 +384,29 @@ export type Database = {
           status?: 'planned' | 'done' | 'postponed';
           completed_at?: string | null;
           remarks?: string | null;
+          completed_genset_id?: string | null;
+          completed_genset_assigned_at?: string | null;
+        };
+        Relationships: [];
+      };
+      pm_task_locations: {
+        Row: {
+          organization_id: string;
+          pm_task_id: string;
+          location_id: string;
+          sort_order: number;
+        };
+        Insert: {
+          organization_id: string;
+          pm_task_id: string;
+          location_id: string;
+          sort_order?: number;
+        };
+        Update: {
+          organization_id?: string;
+          pm_task_id?: string;
+          location_id?: string;
+          sort_order?: number;
         };
         Relationships: [];
       };
@@ -474,6 +501,7 @@ export type Database = {
           fuel_type: string;
           status: 'active' | 'standby_yard' | 'under_repair' | 'retired';
           current_location: string | null;
+          location_id: string | null;
           notes: string | null;
           created_at: string;
           updated_at: string;
@@ -487,6 +515,7 @@ export type Database = {
           fuel_type?: string;
           status?: 'active' | 'standby_yard' | 'under_repair' | 'retired';
           current_location?: string | null;
+          location_id?: string | null;
           notes?: string | null;
           created_at?: string;
           updated_at?: string;
@@ -500,6 +529,7 @@ export type Database = {
           fuel_type?: string;
           status?: 'active' | 'standby_yard' | 'under_repair' | 'retired';
           current_location?: string | null;
+          location_id?: string | null;
           notes?: string | null;
           created_at?: string;
           updated_at?: string;
@@ -513,6 +543,8 @@ export type Database = {
           genset_id: string;
           from_location: string | null;
           to_location: string | null;
+          from_location_id: string | null;
+          to_location_id: string | null;
           from_status: string | null;
           to_status: string | null;
           reason: string | null;
@@ -525,6 +557,8 @@ export type Database = {
           genset_id: string;
           from_location?: string | null;
           to_location?: string | null;
+          from_location_id?: string | null;
+          to_location_id?: string | null;
           from_status?: string | null;
           to_status?: string | null;
           reason?: string | null;
@@ -537,11 +571,55 @@ export type Database = {
           genset_id?: string;
           from_location?: string | null;
           to_location?: string | null;
+          from_location_id?: string | null;
+          to_location_id?: string | null;
           from_status?: string | null;
           to_status?: string | null;
           reason?: string | null;
           moved_by?: string | null;
           moved_at?: string;
+        };
+        Relationships: [];
+      };
+      genset_assignments: {
+        Row: {
+          id: string;
+          organization_id: string;
+          genset_id: string;
+          location_id: string | null;
+          location_name: string | null;
+          status: 'active' | 'standby_yard' | 'under_repair' | 'retired';
+          effective_from: string;
+          effective_to: string | null;
+          reason: string | null;
+          assigned_by: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          organization_id: string;
+          genset_id: string;
+          location_id?: string | null;
+          location_name?: string | null;
+          status: 'active' | 'standby_yard' | 'under_repair' | 'retired';
+          effective_from?: string;
+          effective_to?: string | null;
+          reason?: string | null;
+          assigned_by?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          organization_id?: string;
+          genset_id?: string;
+          location_id?: string | null;
+          location_name?: string | null;
+          status?: 'active' | 'standby_yard' | 'under_repair' | 'retired';
+          effective_from?: string;
+          effective_to?: string | null;
+          reason?: string | null;
+          assigned_by?: string | null;
+          created_at?: string;
         };
         Relationships: [];
       };
@@ -840,6 +918,9 @@ export type Database = {
           shift_type_id: string | null;
           area_code_id: string | null;
           site_or_well: string | null;
+          location_id: string | null;
+          genset_id: string | null;
+          genset_assigned_at: string | null;
           block_lot: string | null;
           activity_type: string;
           pm_task_id: string | null;
@@ -880,6 +961,9 @@ export type Database = {
           shift_type_id?: string | null;
           area_code_id?: string | null;
           site_or_well?: string | null;
+          location_id?: string | null;
+          genset_id?: string | null;
+          genset_assigned_at?: string | null;
           block_lot?: string | null;
           activity_type: string;
           pm_task_id?: string | null;
@@ -920,6 +1004,9 @@ export type Database = {
           shift_type_id?: string | null;
           area_code_id?: string | null;
           site_or_well?: string | null;
+          location_id?: string | null;
+          genset_id?: string | null;
+          genset_assigned_at?: string | null;
           block_lot?: string | null;
           activity_type?: string;
           pm_task_id?: string | null;
@@ -962,6 +1049,7 @@ export type Database = {
           priority: 'low' | 'medium' | 'high';
           area_code_id: string | null;
           site_or_well: string | null;
+          location_id: string | null;
           block_lot: string | null;
           account_number: string | null;
           account_name: string | null;
@@ -988,6 +1076,7 @@ export type Database = {
           priority?: 'low' | 'medium' | 'high';
           area_code_id?: string | null;
           site_or_well?: string | null;
+          location_id?: string | null;
           block_lot?: string | null;
           account_number?: string | null;
           account_name?: string | null;
@@ -1014,6 +1103,7 @@ export type Database = {
           priority?: 'low' | 'medium' | 'high';
           area_code_id?: string | null;
           site_or_well?: string | null;
+          location_id?: string | null;
           block_lot?: string | null;
           account_number?: string | null;
           account_name?: string | null;
@@ -1348,6 +1438,7 @@ export type Database = {
           organization_id: string;
           item_id: string;
           site_name: string;
+          location_id: string | null;
           movement_type:
             | 'opening_stock'
             | 'delivery'
@@ -1371,6 +1462,7 @@ export type Database = {
           organization_id: string;
           item_id: string;
           site_name: string;
+          location_id?: string | null;
           movement_type:
             | 'opening_stock'
             | 'delivery'
@@ -1394,6 +1486,7 @@ export type Database = {
           organization_id?: string;
           item_id?: string;
           site_name?: string;
+          location_id?: string | null;
           movement_type?:
             | 'opening_stock'
             | 'delivery'
@@ -1759,6 +1852,15 @@ export type Database = {
           p_genset_id: string;
           p_to_location?: string | null;
           p_new_status?: string | null;
+          p_effective_at?: string;
+          p_reason?: string | null;
+        };
+        Returns: Json;
+      };
+      swap_gensets: {
+        Args: {
+          p_genset_a_id: string;
+          p_genset_b_id: string;
           p_effective_at?: string;
           p_reason?: string | null;
         };

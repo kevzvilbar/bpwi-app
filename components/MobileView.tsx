@@ -17,6 +17,7 @@ import { isNetworkErrorMessage } from '@/lib/error-utils';
 import { enqueueOfflineActivity, enqueueOfflineMutation, saveFieldReferenceSnapshot } from '@/lib/offline-queue';
 import { buildPmActualPerformerIds, isMissingCompletedByColumnError } from '@/lib/pm-credit';
 import type { PmLocationRow } from '@/lib/pm-locations';
+import type { GensetRow } from '@/lib/gensets';
 import { AlertBanner, Badge, SegmentedTabs } from '@/components/ui';
 
 type Asg = { operator_id: string; shift_type_id: string | null; area_code_id: string | null };
@@ -91,6 +92,8 @@ export default function MobileView(p: {
   activityTypes: MobileActType[];
   initialActivities?: DailyActivityRow[];
   pmLocations?: PmLocationRow[];
+  gensets?: GensetRow[];
+  snapshotSavedAt?: string | null;
   canManagePmLocations?: boolean;
   onPmLocationAdded?: (row: PmLocationRow) => void;
   disableSnapshotSave?: boolean;
@@ -233,13 +236,14 @@ export default function MobileView(p: {
       activityTypes: p.activityTypes,
       recentActivities: activities,
       pmLocations,
+      gensets: p.gensets,
       canManagePmLocations: Boolean(p.canManagePmLocations),
     });
   }, [
     p.disableSnapshotSave, p.userId, p.orgId, p.error, online, p.role, p.operatorId,
     p.canClosePm, p.canLogActivity, p.canLogSampleActivity, p.canVerifyActivity,
     p.date, p.operators, p.shifts, p.areas, p.assignments, p.yesterdayAssignments,
-    p.standby, tasks, p.activityTypes, activities, pmLocations, p.canManagePmLocations,
+    p.standby, tasks, p.activityTypes, activities, pmLocations, p.gensets, p.canManagePmLocations,
   ]);
 
   useEffect(() => () => { if (undoTimerRef.current) clearTimeout(undoTimerRef.current); }, []);
@@ -821,6 +825,8 @@ export default function MobileView(p: {
           operators={p.operators} areas={p.areas} shifts={p.shifts} assignments={p.assignments}
           linkedPmTask={linkedPmForLog} pmActivityTypes={p.activityTypes} editingActivity={editingActivity}
           pmLocations={pmLocations}
+          gensets={p.gensets}
+          gensetSnapshotAt={p.snapshotSavedAt}
           canManagePmLocations={Boolean(p.canManagePmLocations)}
           onPmLocationAdded={(row) => {
             setPmLocations((prev) => (prev.some((x) => x.id === row.id) ? prev : [...prev, row]));

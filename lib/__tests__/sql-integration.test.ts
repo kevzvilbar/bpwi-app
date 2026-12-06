@@ -4434,9 +4434,15 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
       'utf8',
     );
     await setAuthUid(db, null);
-    // Simulate upgrading an existing 054 database that does not yet have max_active_gensets
+    // Simulate upgrading an existing 054 database that does not yet have max_active_gensets,
+    // then re-apply 056 so 056 triggers/FKs and functions stay in sync.
+    const sql56 = fs.readFileSync(
+      path.join(MIGRATIONS_DIR, '056_location_fks_genset_assignments_and_event_genset_ids.sql'),
+      'utf8',
+    );
     await db.exec(`alter table pm_locations drop column if exists max_active_gensets;`);
     await db.exec(sql55);
+    await db.exec(sql56);
 
     // 055 must NOT seed BPWI sites into unrelated org2Id
     const org2LocsAfter55 = await db.query<{ count: string }>(
@@ -4689,6 +4695,175 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
 
     // Re-running 055 migration is idempotent
     await db.exec(sql55);
+
+    // 27d. 056 Location FKs, pm_task_locations, rename propagation, temporal genset_assignments/swap & event-time genset_id
+    await setAuthUid(db, null);
+    await db.exec(sql56);
+
+    // Dual-write location_id + backfill + rename propagation across all tables without fake transfers
+    const renSrc = await db.query<{ id: string }>(
+      `insert into pm_locations (organization_id, name, sort_order, site_type)
+       values ($1, 'Rename Well Old', 210, 'well') returning id`,
+      [orgId],
+    );
+    const renSrcId = renSrc.rows[0].id;
+    const gsSwapA = await db.query<{ id: string; location_id: string | null }>(
+      `insert into gensets (organization_id, control_no, kva_rating, status, current_location)
+       values ($1, 'GS-SWAPA', '90 kVA', 'active', 'Rename Well Old') returning id, location_id`,
+      [orgId],
+    );
+    assert.equal(gsSwapA.rows[0]?.location_id, renSrcId);
+
+    const renPm = await db.query<{ id: string }>(
+      `insert into pm_tasks (organization_id, activity_type, title, locations, asset, scheduled_date, status)
+       values ($1, 'GENSET', 'Genset Weekly PMS', array['Rename Well Old'], 'GS-OLD', $2, 'planned') returning id`,
+      [orgId, manilaTodaySql],
+    );
+    const ptlCheck = await db.query<{ location_id: string }>(
+      `select location_id from pm_task_locations where pm_task_id = $1`,
+      [renPm.rows[0].id],
+    );
+    assert.equal(ptlCheck.rows[0]?.location_id, renSrcId);
+
+    // Rename 'Rename Well Old' -> 'Rename Well New' and confirm propagation + 0 fake transfers
+    await setAuthUid(db, adminId);
+    await db.query(`update pm_locations set name = 'Rename Well New' where id = $1`, [renSrcId]);
+    await setAuthUid(db, null);
+
+    const renamedGs = await db.query<{ current_location: string; location_id: string | null }>(
+      `select current_location, location_id from gensets where id = $1`,
+      [gsSwapA.rows[0].id],
+    );
+    assert.equal(renamedGs.rows[0]?.current_location, 'Rename Well New');
+    assert.equal(renamedGs.rows[0]?.location_id, renSrcId);
+
+    const renamedPm = await db.query<{ locations: string[] }>(
+      `select locations from pm_tasks where id = $1`,
+      [renPm.rows[0].id],
+    );
+    assert.deepEqual(renamedPm.rows[0]?.locations, ['Rename Well New']);
+
+    const renamedTrCount = await db.query<{ count: string }>(
+      `select count(*)::text as count from genset_transfers where genset_id = $1`,
+      [gsSwapA.rows[0].id],
+    );
+    assert.equal(renamedTrCount.rows[0]?.count, '0');
+
+    // Second active genset at BAR Well 5 -> direct atomic swap_gensets(GS-SWAPA, GS-SWAPB) without yard staging
+    const gsSwapB = await db.query<{ id: string }>(
+      `insert into gensets (organization_id, control_no, kva_rating, status, current_location)
+       values ($1, 'GS-SWAPB', '120 kVA', 'active', 'BAR Well 5') returning id`,
+      [orgId],
+    );
+    const tBeforeSwap = new Date(Date.now() - 3 * 86_400_000).toISOString();
+    const tAtSwap = new Date(Date.now() - 2 * 86_400_000).toISOString();
+
+    // First anchor GS-SWAPA & GS-SWAPB at earlier timestamp cleanly via backdated initial assignment or direct swap
+    // Note: since neither has prior transfers, swap_gensets shifts seed rows before tAtSwap cleanly
+    const swapRes = await runAs(
+      adminId,
+      async () =>
+        (
+          await db.query<{ swap_gensets: { genset_a: { current_location: string }; genset_b: { current_location: string } } }>(
+            `select swap_gensets($1::uuid, $2::uuid, $3::timestamptz, 'Load balancing swap')`,
+            [gsSwapA.rows[0].id, gsSwapB.rows[0].id, tAtSwap],
+          )
+        ).rows[0].swap_gensets,
+      true,
+    );
+    assert.equal(swapRes.genset_a.current_location, 'BAR Well 5');
+    assert.equal(swapRes.genset_b.current_location, 'Rename Well New');
+
+    // Backdated overlapping transfer onto BAR Well 5 (which already held GS-SWAPB before tAtSwap and GS-SWAPA after tAtSwap) MUST be rejected by deferred trigger
+    const gsOverlap = await db.query<{ id: string }>(
+      `insert into gensets (organization_id, control_no, status, current_location)
+       values ($1, 'GS-OVERLAP', 'active', 'BAR Well 3') returning id`,
+      [orgId],
+    );
+    await assert.rejects(
+      () =>
+        runAs(
+          adminId,
+          () =>
+            db.query(
+              `select transfer_genset($1::uuid, 'BAR Well 5', 'active', $2::timestamptz, 'Invalid backdated overlap')`,
+              [gsOverlap.rows[0].id, tBeforeSwap],
+            ),
+          true,
+        ),
+      /already has 1 active genset\(s\)/i,
+    );
+
+    // Event-time genset_id + offline stale roster reconciliation on daily_activities
+    // Log activity occurring BEFORE swap at BAR Well 5 while passing stale post-swap (GS-SWAPA, genset_assigned_at < effective_from) or null genset_id
+    await setAuthUid(db, null);
+    const staleActRes = await runAs(
+      subUserId,
+      async () =>
+        (
+          await db.query<{ id: string; genset_id: string | null; location_id: string | null }>(
+            `insert into daily_activities (
+               organization_id, logged_by, activity_type, activity_date, started_at, completed_at,
+               site_or_well, genset_id, genset_assigned_at, is_sample
+             ) values (
+               $1, $2, 'genset_monitoring', $3, $4::timestamptz, $4::timestamptz,
+               'BAR Well 5', $5::uuid, $6::timestamptz, false
+             ) returning id, genset_id, location_id`,
+            [
+              orgId,
+              subUserId,
+              manilaTodaySql,
+              new Date(Date.now() - 86_400_000).toISOString(), // 1 day ago (after tAtSwap -> GS-SWAPA is at BAR Well 5)
+              gsSwapB.rows[0].id, // stale cached unit from before swap
+              new Date(Date.now() - 10 * 86_400_000).toISOString(), // older roster snapshot
+            ],
+          )
+        ).rows[0],
+      true,
+    );
+    assert.equal(staleActRes.genset_id, gsSwapA.rows[0].id, 'Expected stale offline genset_id to reconcile to GS-SWAPA at event time');
+    assert.ok(staleActRes.location_id);
+
+    // Operator closing GENSET PM task after swap resolves completion-time GS-SWAPA & updates asset tag despite trg_enforce_operator_pm_update!
+    const pmDoneAfterSwap = await runAs(
+      subUserId,
+      async () =>
+        (
+          await db.query<{ completed_genset_id: string | null; asset: string | null }>(
+            `update pm_tasks
+                set status = 'done',
+                    completed_at = $2,
+                    completed_by_operator_ids = array[$3::uuid]
+              where id = $1
+              returning completed_genset_id, asset`,
+            [renPm.rows[0].id, manilaTodaySql, subOpId],
+          )
+        ).rows[0],
+      true,
+    );
+    assert.equal(pmDoneAfterSwap.completed_genset_id, gsSwapB.rows[0].id);
+    assert.equal(pmDoneAfterSwap.asset, 'GS-SWAPB (120 kVA)');
+
+    // Deleting a genset referenced by daily_activities or PM completions is blocked; retiring succeeds
+    await setAuthUid(db, adminId);
+    await assert.rejects(
+      () => db.query(`delete from gensets where id = $1`, [gsSwapA.rows[0].id]),
+      /Cannot delete genset/i,
+    );
+
+    // Cleanup 056 test records
+    await setAuthUid(db, null);
+    await db.query(`delete from daily_activities where id = $1`, [staleActRes.id]);
+    await db.query(`delete from pm_tasks where id = $1`, [renPm.rows[0].id]);
+    await db.query(`delete from gensets where id = $1`, [gsOverlap.rows[0].id]);
+    await db.query(`update gensets set status = 'retired', current_location = null, location_id = null where id in ($1, $2)`, [
+      gsSwapA.rows[0].id,
+      gsSwapB.rows[0].id,
+    ]);
+    await db.query(`delete from pm_locations where id = $1`, [renSrcId]);
+
+    // Re-running 056 migration is idempotent
+    await db.exec(sql56);
 
     // 28. End-state catalog audit: RLS, policies, and SECURITY DEFINER search_path
     const definerFns = await db.query<{ name: string; proconfig: string[] | null }>(

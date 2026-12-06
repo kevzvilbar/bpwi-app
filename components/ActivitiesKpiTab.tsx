@@ -126,7 +126,11 @@ export default function ActivitiesKpiTab(p: {
 
       <KpiOperatorScorecard periodDays={periodDays} operatorRows={kpi.operatorRows} />
 
-      <KpiGensetHealthCard gensetLogs={kpi.gensetLogs} gensetHealthCounts={kpi.gensetHealthCounts} />
+      <KpiGensetHealthCard
+        gensetLogs={kpi.gensetLogs}
+        gensetHealthCounts={kpi.gensetHealthCounts}
+        gensets={kpi.gensets}
+      />
     </div>
   );
 }

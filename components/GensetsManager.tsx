@@ -8,9 +8,11 @@ import {
   findActiveGensetsAtFacilityRoot,
   GENSET_STATUS_LABELS,
   isGensetHostableLocation,
+  isMissingGensetAssignmentsTableError,
   isMissingGensetsTableError,
   normalizeGensetKey,
   resolveGensetFacilityRoot,
+  type GensetAssignmentRow,
   type GensetRow,
   type GensetStatus,
   type GensetTransferRow,
@@ -51,8 +53,15 @@ export default function GensetsManager({
   const [editNotes, setEditNotes] = useState('');
 
   const [historyForId, setHistoryForId] = useState<string | null>(null);
+  const [assignments, setAssignments] = useState<GensetAssignmentRow[]>([]);
   const [transfers, setTransfers] = useState<GensetTransferRow[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
+
+  const [swapOpen, setSwapOpen] = useState(false);
+  const [swapAId, setSwapAId] = useState('');
+  const [swapBId, setSwapBId] = useState('');
+  const [swapEffectiveAt, setSwapEffectiveAt] = useState('');
+  const [swapReason, setSwapReason] = useState('');
 
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -247,19 +256,101 @@ export default function GensetsManager({
 
   const fetchHistoryRows = async (gensetId: string) => {
     setLoadingHistory(true);
-    const { data, error } = await supabaseBrowser()
+    const sb = supabaseBrowser();
+    const asgRes = await sb
+      .from('genset_assignments')
+      .select('id, genset_id, location_id, location_name, status, effective_from, effective_to, reason, assigned_by, created_at')
+      .eq('genset_id', gensetId)
+      .order('effective_from', { ascending: false })
+      .limit(20);
+
+    if (!asgRes.error && Array.isArray(asgRes.data)) {
+      setLoadingHistory(false);
+      setAssignments(asgRes.data as GensetAssignmentRow[]);
+      setTransfers([]);
+      return;
+    }
+
+    if (asgRes.error && !isMissingGensetAssignmentsTableError(asgRes.error)) {
+      setLoadingHistory(false);
+      setErrorMsg(asgRes.error.message);
+      setAssignments([]);
+      setTransfers([]);
+      return;
+    }
+
+    const trRes = await sb
       .from('genset_transfers')
       .select('id, genset_id, from_location, to_location, from_status, to_status, reason, moved_by, moved_at')
       .eq('genset_id', gensetId)
       .order('moved_at', { ascending: false })
       .limit(20);
     setLoadingHistory(false);
-    if (error) {
-      setErrorMsg(error.message);
+    if (trRes.error) {
+      setErrorMsg(trRes.error.message);
+      setAssignments([]);
       setTransfers([]);
       return;
     }
-    setTransfers((data ?? []) as GensetTransferRow[]);
+    setAssignments([]);
+    setTransfers((trRes.data ?? []) as GensetTransferRow[]);
+  };
+
+  const handleSwapGensets = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canEdit || !tableReady || busy || !swapAId || !swapBId || swapAId === swapBId) return;
+
+    let isoEffectiveAt: string | undefined;
+    if (swapEffectiveAt.trim()) {
+      const parsed = new Date(swapEffectiveAt);
+      if (Number.isNaN(parsed.getTime())) {
+        setErrorMsg('Enter a valid swap date and time.');
+        return;
+      }
+      if (parsed.getTime() > Date.now() + 5 * 60_000) {
+        setErrorMsg('Swap effective timestamp cannot be in the future.');
+        return;
+      }
+      isoEffectiveAt = parsed.toISOString();
+    }
+
+    setBusy(true);
+    setErrorMsg('');
+    const { data, error } = await supabaseBrowser().rpc('swap_gensets', {
+      p_genset_a_id: swapAId,
+      p_genset_b_id: swapBId,
+      ...(isoEffectiveAt ? { p_effective_at: isoEffectiveAt } : {}),
+      p_reason: swapReason.trim() || null,
+    });
+    setBusy(false);
+
+    if (error) {
+      setErrorMsg(error.message);
+      return;
+    }
+
+    const payload = (data ?? {}) as { genset_a?: GensetRow; genset_b?: GensetRow };
+    if (payload.genset_a || payload.genset_b) {
+      setGensets((prev) =>
+        prev
+          .map((g) => {
+            if (payload.genset_a && g.id === payload.genset_a.id) return payload.genset_a;
+            if (payload.genset_b && g.id === payload.genset_b.id) return payload.genset_b;
+            return g;
+          })
+          .sort((a, b) => a.control_no.localeCompare(b.control_no)),
+      );
+    }
+
+    const refreshedId = historyForId === swapAId || historyForId === swapBId ? historyForId : null;
+    setSwapOpen(false);
+    setSwapAId('');
+    setSwapBId('');
+    setSwapEffectiveAt('');
+    setSwapReason('');
+    if (refreshedId) {
+      await fetchHistoryRows(refreshedId);
+    }
   };
 
   const loadHistory = async (gensetId: string) => {
@@ -432,12 +523,113 @@ export default function GensetsManager({
             <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
               Active gensets require an allowed host site (respecting each facility&apos;s capacity). Non-active units stay in Yard / Standby.
             </span>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              {gensets.filter((x) => x.status === 'active' && Boolean(x.current_location)).length >= 2 && (
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={busy}
+                  onClick={() => {
+                    const actives = gensets.filter((x) => x.status === 'active' && Boolean(x.current_location));
+                    setSwapOpen((v) => !v);
+                    if (!swapAId && actives[0]) setSwapAId(actives[0].id);
+                    if (!swapBId && actives[1]) setSwapBId(actives[1].id);
+                  }}
+                >
+                  {swapOpen ? 'Cancel Swap' : 'Swap 2 Units'}
+                </button>
+              )}
+              <button
+                type="submit"
+                className="btn btn-add"
+                disabled={busy || !newControlNo.trim() || (newStatus === 'active' && !newLocation.trim())}
+              >
+                + Add genset
+              </button>
+            </div>
+          </div>
+        </form>
+      )}
+
+      {canEdit && tableReady && swapOpen && (
+        <form
+          onSubmit={(e) => void handleSwapGensets(e)}
+          className="card"
+          style={{ padding: 10, display: 'grid', gap: 8, borderColor: 'var(--accent)', background: 'var(--surface)' }}
+        >
+          <div style={{ fontSize: 12.5, fontWeight: 700 }}>Atomic Swap Between Two Active Sites</div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 8 }}>
+            <label className="field-label" style={{ minWidth: 0 }}>
+              First Active Unit
+              <select
+                className="input"
+                aria-label="Swap Unit A"
+                value={swapAId}
+                onChange={(e) => setSwapAId(e.target.value)}
+                disabled={busy}
+              >
+                <option value="">— Select Unit A —</option>
+                {gensets
+                  .filter((x) => x.status === 'active' && Boolean(x.current_location))
+                  .map((x) => (
+                    <option key={x.id} value={x.id}>
+                      {x.control_no} · {x.current_location}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <label className="field-label" style={{ minWidth: 0 }}>
+              Second Active Unit
+              <select
+                className="input"
+                aria-label="Swap Unit B"
+                value={swapBId}
+                onChange={(e) => setSwapBId(e.target.value)}
+                disabled={busy}
+              >
+                <option value="">— Select Unit B —</option>
+                {gensets
+                  .filter((x) => x.status === 'active' && Boolean(x.current_location) && x.id !== swapAId)
+                  .map((x) => (
+                    <option key={x.id} value={x.id}>
+                      {x.control_no} · {x.current_location}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <label className="field-label" style={{ minWidth: 0 }}>
+              Swap effective date/time (optional)
+              <input
+                type="datetime-local"
+                className="input"
+                aria-label="Swap effective date/time"
+                value={swapEffectiveAt}
+                onChange={(e) => setSwapEffectiveAt(e.target.value)}
+                disabled={busy}
+              />
+            </label>
+            <label className="field-label" style={{ minWidth: 0 }}>
+              Swap reason (optional)
+              <input
+                className="input"
+                aria-label="Swap reason"
+                placeholder="e.g. Direct kVA capacity swap"
+                value={swapReason}
+                onChange={(e) => setSwapReason(e.target.value)}
+                disabled={busy}
+              />
+            </label>
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6 }}>
+            <button type="button" className="btn" disabled={busy} onClick={() => setSwapOpen(false)}>
+              Cancel
+            </button>
             <button
               type="submit"
-              className="btn btn-add"
-              disabled={busy || !newControlNo.trim() || (newStatus === 'active' && !newLocation.trim())}
+              className="btn btn-primary"
+              disabled={busy || !swapAId || !swapBId || swapAId === swapBId}
             >
-              + Add genset
+              Confirm Swap
             </button>
           </div>
         </form>
@@ -604,9 +796,19 @@ export default function GensetsManager({
 
                 {showHistory && (
                   <div style={{ borderTop: '1px solid var(--border-light)', paddingTop: 6, fontSize: 12, display: 'grid', gap: 4 }}>
-                    <strong style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>Relocation &amp; Status History</strong>
+                    <strong style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>Assignment &amp; Relocation History</strong>
                     {loadingHistory ? (
                       <span style={{ color: 'var(--text-muted)' }}>Loading…</span>
+                    ) : assignments.length > 0 ? (
+                      assignments.map((asg) => (
+                        <div key={asg.id} style={{ color: 'var(--text-secondary)' }}>
+                          <span>
+                            {asg.effective_from.slice(0, 10)} → {asg.effective_to ? asg.effective_to.slice(0, 10) : 'Present'}:
+                          </span>{' '}
+                          <b>{asg.status === 'active' ? (asg.location_name || 'Assigned') : GENSET_STATUS_LABELS[asg.status]}</b>
+                          {asg.reason ? ` (${asg.reason})` : ''}
+                        </div>
+                      ))
                     ) : transfers.length === 0 ? (
                       <span style={{ color: 'var(--text-muted)' }}>No relocations or status changes recorded yet.</span>
                     ) : (

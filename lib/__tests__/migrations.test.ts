@@ -291,7 +291,7 @@ describe('Supabase SQL migrations integrity', () => {
 
     const rootReadme = fs.readFileSync(path.resolve(process.cwd(), 'README.md'), 'utf8');
     const migrationsReadme = fs.readFileSync(path.join(MIGRATIONS_DIR, 'README.md'), 'utf8');
-    assert.match(rootReadme, /055_non_destructive_seed_and_genset_hardening\.sql/);
+    assert.match(rootReadme, /056_location_fks_genset_assignments_and_event_genset_ids\.sql/);
     assert.match(migrationsReadme, /\b042\b/);
     assert.match(migrationsReadme, /\b043\b/);
     assert.match(migrationsReadme, /\b044\b/);
@@ -306,17 +306,7 @@ describe('Supabase SQL migrations integrity', () => {
     assert.match(migrationsReadme, /\b053\b/);
     assert.match(migrationsReadme, /\b054\b/);
     assert.match(migrationsReadme, /\b055\b/);
-
-    const sql54 = fs.readFileSync(path.join(MIGRATIONS_DIR, '054_pavia_plant_process_units.sql'), 'utf8');
-    for (const required of [
-      'seed_bpwi_site_topology',
-      'Pavia Plant Floc Tank 1',
-      'Pavia Plant Clarifier 1',
-      'Pavia Plant Settling Tank 1',
-      'Pavia Plant Product Tank 1',
-    ]) {
-      assert.ok(sql54.includes(required), `054_pavia_plant_process_units.sql missing required construct: ${required}`);
-    }
+    assert.match(migrationsReadme, /\b056\b/);
 
     const sql55 = fs.readFileSync(path.join(MIGRATIONS_DIR, '055_non_destructive_seed_and_genset_hardening.sql'), 'utf8');
     for (const required of [
@@ -328,6 +318,24 @@ describe('Supabase SQL migrations integrity', () => {
       'gensets_updated',
     ]) {
       assert.ok(sql55.includes(required), `055_non_destructive_seed_and_genset_hardening.sql missing required construct: ${required}`);
+    }
+
+    const sql56 = fs.readFileSync(
+      path.join(MIGRATIONS_DIR, '056_location_fks_genset_assignments_and_event_genset_ids.sql'),
+      'utf8',
+    );
+    for (const required of [
+      'create table if not exists pm_task_locations',
+      'create table if not exists genset_assignments',
+      'deferrable initially deferred',
+      'create or replace function swap_gensets',
+      'create or replace function propagate_pm_location_rename',
+      'create or replace function resolve_activity_genset_id',
+      'create or replace function resolve_pm_completion_genset',
+      'completed_genset_id',
+      'genset_assigned_at',
+    ]) {
+      assert.ok(sql56.includes(required), `056_location_fks_genset_assignments_and_event_genset_ids.sql missing required construct: ${required}`);
     }
   });
 

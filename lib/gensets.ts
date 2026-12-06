@@ -17,8 +17,28 @@ export interface GensetRow {
   fuel_type: string;
   status: GensetStatus;
   current_location: string | null;
+  location_id?: string | null;
+  assigned_at?: string | null;
   notes: string | null;
 }
+
+export interface GensetAssignmentRow {
+  id: string;
+  genset_id: string;
+  location_id: string | null;
+  location_name: string | null;
+  status: GensetStatus;
+  effective_from: string;
+  effective_to: string | null;
+  reason: string | null;
+  assigned_by: string | null;
+  created_at: string;
+}
+
+export const GENSET_EVENT_ACTIVITY_TYPES: ReadonlySet<string> = new Set([
+  'genset_monitoring',
+  'genset_fuel_refill',
+]);
 
 export interface GensetTransferRow {
   id: string;
@@ -266,4 +286,22 @@ export function isMissingGensetsTableError(
   if (err.code === '42P01' || err.code === 'PGRST205') return true;
   const msg = err.message ?? '';
   return /gensets.*does not exist|could not find the table.*gensets/i.test(msg);
+}
+
+export function isMissingGensetAssignmentsTableError(
+  err: { code?: string; message?: string } | null | undefined,
+): boolean {
+  if (!err) return false;
+  if (err.code === '42P01' || err.code === 'PGRST205') return true;
+  const msg = err.message ?? '';
+  return /genset_assignments.*does not exist|could not find the table.*genset_assignments/i.test(msg);
+}
+
+export function isMissingWave2ColumnError(
+  err: { code?: string; message?: string } | null | undefined,
+): boolean {
+  if (!err) return false;
+  if (err.code === '42703' || err.code === 'PGRST204') return true;
+  const msg = err.message ?? '';
+  return /(?:location_id|genset_id|genset_assigned_at|completed_genset_id|completed_genset_assigned_at).*(?:does not exist|schema cache)/i.test(msg);
 }

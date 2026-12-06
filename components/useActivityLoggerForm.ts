@@ -43,6 +43,11 @@ import {
   getSubUnitQuickSitesForArea,
   matchAccountServiceArea,
 } from '@/lib/site-topology';
+import {
+  findActiveGensetsAtFacilityRoot,
+  GENSET_EVENT_ACTIVITY_TYPES,
+  type GensetRow,
+} from '@/lib/gensets';
 import { extractOfflineBlobId, newClientId, OFFLINE_BLOB_PREFIX } from '@/lib/offline-sync-core';
 import {
   buildActivityDraftKey,
@@ -104,6 +109,8 @@ export type ActivityLoggerModalProps = {
   linkedJobOrder?: LinkedJobOrder | null;
   editingActivity?: DailyActivityRow | null;
   pmLocations?: PmLocationRow[];
+  gensets?: GensetRow[];
+  gensetSnapshotAt?: string | null;
   canManagePmLocations?: boolean;
   onPmLocationAdded?: (row: PmLocationRow) => void;
   canLogSample?: boolean;
@@ -148,6 +155,7 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
   const [areaCodeId, setAreaCodeId] = useState<string>('');
   const [areaTouched, setAreaTouched] = useState(false);
   const [siteOrWell, setSiteOrWell] = useState<string>('');
+  const [selectedGensetId, setSelectedGensetId] = useState<string>('');
   const [legacyAllowedSites, setLegacyAllowedSites] = useState<string[]>([]);
   const [localPmLocations, setLocalPmLocations] = useState<PmLocationRow[]>(() => p.pmLocations ?? []);
   const [blockLot, setBlockLot] = useState<string>('');
@@ -426,6 +434,7 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
         }
       }
       setLegacyAllowedSites(initialEditSite ? [initialEditSite] : []);
+      setSelectedGensetId(ea.genset_id ?? '');
       if (ea.activity_type === 'well_pull_out') {
         hydrated.wellPullout = {
           ...hydrated.wellPullout,
@@ -502,6 +511,7 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
       initialSite = props.initialSiteOrWell;
     }
     setSiteOrWell(initialSite);
+    setSelectedGensetId('');
     setLegacyAllowedSites(legacyAllowed);
     setBlockLot(props.linkedJobOrder?.block_lot ?? '');
 
@@ -848,6 +858,25 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
         ? sigCanvasRef.current.toDataURL('image/png')
         : null;
 
+    const matchedLocation = resolveSavedLocation(locationCatalog, siteCheck.value);
+    const resolvedLocationId = matchedLocation?.id ?? null;
+
+    let resolvedGensetId: string | null = null;
+    let resolvedGensetAssignedAt: string | null = null;
+    if (GENSET_EVENT_ACTIVITY_TYPES.has(activityType) && p.gensets && p.gensets.length > 0) {
+      const siteChoices = findActiveGensetsAtFacilityRoot(p.gensets, siteCheck.value, locationCatalog);
+      const picked =
+        (selectedGensetId ? p.gensets.find((g) => g.id === selectedGensetId) : undefined) ??
+        (siteChoices.length === 1 ? siteChoices[0] : undefined);
+      if (picked) {
+        resolvedGensetId = picked.id;
+        resolvedGensetAssignedAt = picked.assigned_at ?? p.gensetSnapshotAt ?? null;
+      }
+    } else if (selectedGensetId) {
+      resolvedGensetId = selectedGensetId;
+      resolvedGensetAssignedAt = p.gensets?.find((g) => g.id === selectedGensetId)?.assigned_at ?? p.gensetSnapshotAt ?? null;
+    }
+
     const { payload, resolvedCompletedAt, effectiveIsSample } = buildActivitySubmitPayload({
       orgId: p.orgId,
       userId: p.userId,
@@ -860,6 +889,9 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
       shiftTypeId,
       areaCodeId,
       siteOrWell: siteCheck.value,
+      locationId: resolvedLocationId,
+      gensetId: resolvedGensetId,
+      gensetAssignedAt: resolvedGensetAssignedAt,
       blockLot,
       startedHHMM,
       completedHHMM,
@@ -990,9 +1022,25 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
     }
   }
 
+  const isGensetEvent = GENSET_EVENT_ACTIVITY_TYPES.has(activityType);
+  const gensetSiteMatches = useMemo(
+    () =>
+      isGensetEvent && p.gensets && p.gensets.length > 0 && siteOrWell.trim()
+        ? findActiveGensetsAtFacilityRoot(p.gensets, siteOrWell, locationCatalog)
+        : [],
+    [isGensetEvent, p.gensets, siteOrWell, locationCatalog],
+  );
+  const gensetChoices = useMemo(() => {
+    if (!isGensetEvent || !p.gensets || p.gensets.length === 0) return [] as GensetRow[];
+    return gensetSiteMatches.length > 0 ? gensetSiteMatches : p.gensets.filter((g) => g.status !== 'retired');
+  }, [isGensetEvent, p.gensets, gensetSiteMatches]);
+  const effectiveGensetId =
+    selectedGensetId || (gensetSiteMatches.length === 1 ? gensetSiteMatches[0].id : '');
+
   return {
     stationAreas, activityType, setActivityType: handleActivityTypeChange, leadOpId, setLeadOpId, crewOpIds, showAllOps, setShowAllOps,
     shiftTypeId, setShiftTypeId, areaCodeId, setAreaCodeId, setAreaTouched, siteOrWell, setSiteOrWell,
+    isGensetEvent, gensetChoices, gensetSiteMatches, effectiveGensetId, setSelectedGensetId,
     isPaviaOnlyActivity, paviaPlantSiteName,
     locationCatalog: activityLocationCatalog,
     accountQuickSites,
