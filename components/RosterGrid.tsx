@@ -31,6 +31,7 @@ interface RosterGridProps {
   density?: 'compact' | 'comfortable';
   showTotals?: boolean;
   days: RosterDay[];
+  dayOffset?: number;
   allDays?: RosterDay[];
   operators: Op[];
   totalOperatorsCount: number;
@@ -283,7 +284,8 @@ export default function RosterGrid(p: RosterGridProps) {
                       className="sticky-col-name"
                       title={o.position ? `${o.full_name} — ${o.position}` : o.full_name}
                       style={{
-                        background: o.id === p.operatorId ? 'rgba(3, 105, 161, 0.08)' : 'var(--surface)',
+                        background: 'var(--surface)',
+                        boxShadow: o.id === p.operatorId ? 'inset 0 0 0 999px rgba(3, 105, 161, 0.10)' : undefined,
                         padding: '4px 8px',
                         fontWeight: 600,
                         whiteSpace: 'nowrap',
@@ -306,6 +308,7 @@ export default function RosterGrid(p: RosterGridProps) {
                     </td>
 
                     {p.days.map((d, cIdx) => {
+                      const fullCIdx = cIdx + (p.dayOffset ?? 0);
                       const k = cellKey(o.id, d.date);
                       const r = p.cell.get(k);
                       const pending = p.pendingMap.get(k);
@@ -341,7 +344,7 @@ export default function RosterGrid(p: RosterGridProps) {
                         pending ? 'cell-pending' : '',
                       ].filter(Boolean).join(' ');
                       const isFocused = focused.r === rIdx && focused.c === cIdx;
-                      const isInCopySelect = p.mode === 'copy' && isCellInRect(rIdx, cIdx, p.copySelection);
+                      const isInCopySelect = p.mode === 'copy' && isCellInRect(rIdx, fullCIdx, p.copySelection);
                       const isPastePreview = p.mode === 'copy' && isCellInRect(rIdx, cIdx, pastePreviewRect);
                       const isCopiedSource = p.mode === 'copy' && Boolean(p.copiedBlock?.sourceKeys.has(k));
                       const copyOutline = isPastePreview
@@ -406,9 +409,9 @@ export default function RosterGrid(p: RosterGridProps) {
                             setFocused({ r: rIdx, c: cIdx });
                             if (p.mode === 'copy') {
                               if (p.copyStep === 'select' || !p.copiedBlock) {
-                                p.onStartCopySelection(rIdx, cIdx);
+                                p.onStartCopySelection(rIdx, fullCIdx);
                               } else {
-                                p.onPasteBlockAt(rIdx, cIdx);
+                                p.onPasteBlockAt(rIdx, fullCIdx);
                               }
                               return;
                             }
@@ -423,7 +426,7 @@ export default function RosterGrid(p: RosterGridProps) {
                             if (!p.canOperate) return;
                             if (p.mode === 'copy') {
                               if (p.copyStep === 'select' || !p.copiedBlock) {
-                                p.onUpdateCopySelection(rIdx, cIdx);
+                                p.onUpdateCopySelection(rIdx, fullCIdx);
                               } else {
                                 setPasteOrigin({ r: rIdx, c: cIdx });
                               }

@@ -128,6 +128,7 @@ export default function Roster(p: RosterProps) {
         density={r.density}
         showTotals={r.showTotals}
         days={visibleDays}
+        dayOffset={sliceStart}
         allDays={r.days}
         operators={r.filteredOperators}
         totalOperatorsCount={p.operators.length}

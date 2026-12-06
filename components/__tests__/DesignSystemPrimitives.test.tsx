@@ -183,7 +183,7 @@ describe('Field-first Design System primitives', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it('opens DropdownMenu, triggers item selection, and closes on Escape', async () => {
+  it('opens portaled DropdownMenu on body, triggers item selection, and closes on outside click or Escape', async () => {
     const user = userEvent.setup();
     const onExport = vi.fn();
     const onPrint = vi.fn();
@@ -203,6 +203,8 @@ describe('Field-first Design System primitives', () => {
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
     await user.click(trigger);
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    const menu = screen.getByRole('menu');
+    expect(menu.parentElement).toBe(document.body);
     expect(screen.queryByRole('menuitem', { name: 'Hidden' })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('menuitem', { name: 'Export CSV' }));
@@ -211,7 +213,37 @@ describe('Field-first Design System primitives', () => {
 
     await user.click(trigger);
     expect(screen.getByRole('menu')).toBeInTheDocument();
+    fireEvent.mouseDown(document.body);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+
+    await user.click(trigger);
+    expect(screen.getByRole('menu')).toBeInTheDocument();
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  it('portals Modal to document.body and enforces Escape + busy close guard', () => {
+    const onClose = vi.fn();
+    const { rerender } = render(
+      <Modal open={true} onClose={onClose} title="Tariff Settings" titleId="modal-tariff">
+        <div>Body content</div>
+      </Modal>,
+    );
+
+    const dialog = screen.getByRole('dialog', { name: 'Tariff Settings' });
+    expect(dialog.parentElement).toBe(document.body);
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    onClose.mockClear();
+    rerender(
+      <Modal open={true} onClose={onClose} busy={true} title="Tariff Settings" titleId="modal-tariff">
+        <div>Saving</div>
+      </Modal>,
+    );
+    fireEvent.keyDown(window, { key: 'Escape' });
+    fireEvent.click(screen.getByRole('dialog', { name: 'Tariff Settings' }));
+    expect(onClose).not.toHaveBeenCalled();
   });
 });

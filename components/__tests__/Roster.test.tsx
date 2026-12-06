@@ -511,4 +511,74 @@ describe('Roster', () => {
     expect(within(grid).queryByRole('gridcell', { name: /Alice Santos, 2026-04-15/i })).not.toBeInTheDocument();
     expect(within(grid).getByRole('gridcell', { name: /Alice Santos, 2026-04-16/i })).toBeInTheDocument();
   });
+
+  it('toggles Quick Tips in default view mode and portals the Actions menu to document.body', async () => {
+    const user = userEvent.setup();
+    renderRoster({ role: 'admin', canEdit: true });
+
+    const tipsBtn = screen.getByRole('button', { name: '? Tips' });
+    expect(tipsBtn).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('note')).not.toBeInTheDocument();
+
+    await user.click(tipsBtn);
+    expect(tipsBtn).toHaveAttribute('aria-expanded', 'true');
+    const note = screen.getByRole('note');
+    expect(note).toHaveTextContent(/Click Edit/i);
+
+    await user.click(within(note).getByRole('button', { name: 'Hide tips' }));
+    expect(screen.queryByRole('note')).not.toBeInTheDocument();
+
+    const actionsBtn = screen.getByRole('button', { name: 'Roster actions' });
+    await user.click(actionsBtn);
+    const menu = screen.getByRole('menu');
+    expect(menu.parentElement).toBe(document.body);
+    expect(within(menu).getByRole('menuitem', { name: 'Export CSV' })).toBeInTheDocument();
+    expect(within(menu).getByRole('menuitem', { name: 'Print Schedule' })).toBeInTheDocument();
+    expect(within(menu).getByRole('menuitem', { name: 'Import JSON' })).toBeInTheDocument();
+  });
+
+  it('pastes into the exact visible date when viewing Days 16–End (second half-month slice)', async () => {
+    const user = userEvent.setup();
+    renderRoster({
+      rows: [
+        {
+          operator_id: 'op-1',
+          schedule_date: '2026-04-16',
+          shift_type_id: 'shift-day',
+          area_code_id: 'area-pl',
+        },
+      ],
+    });
+
+    await user.selectOptions(screen.getByLabelText('Visible roster days'), 'second');
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.selectOptions(screen.getByLabelText('Roster edit mode'), 'copy');
+
+    const grid = screen.getByRole('grid');
+    const srcCell = within(grid).getByRole('gridcell', { name: /Alice Santos, 2026-04-16, D1, D1·PL/i });
+    await user.pointer([
+      { keys: '[MouseLeft>]', target: srcCell },
+      { keys: '[/MouseLeft]' },
+    ]);
+
+    expect(screen.getByText('Copied: D1 · PL')).toBeInTheDocument();
+    const targetCell = within(grid).getByRole('gridcell', { name: /Bob Reyes, 2026-04-18, No shift/i });
+    await user.click(targetCell);
+
+    await waitFor(() => {
+      expect(scheduleUpsertMock).toHaveBeenCalledTimes(1);
+    });
+    expect(scheduleUpsertMock).toHaveBeenCalledWith(
+      [
+        {
+          operator_id: 'op-2',
+          schedule_date: '2026-04-18',
+          shift_type_id: 'shift-day',
+          area_code_id: 'area-pl',
+          organization_id: 'org-1',
+        },
+      ],
+      { onConflict: 'operator_id,schedule_date' },
+    );
+  });
 });

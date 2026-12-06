@@ -96,9 +96,15 @@ export default function RosterMobileViews(p: {
   const myOp = p.operatorId ? p.operators.find((o) => o.id === p.operatorId) : undefined;
   const shiftLegendList = p.shifts ?? Array.from(p.shiftBy.values());
 
+  const activeDate = p.days.some((d) => d.date === selectedDate)
+    ? selectedDate
+    : p.today.startsWith(p.month) && p.days.some((d) => d.date === p.today)
+      ? p.today
+      : (p.days[0]?.date ?? `${p.month}-01`);
+
   const selectedDayIdx = Math.max(
     0,
-    p.days.findIndex((d) => d.date === selectedDate),
+    p.days.findIndex((d) => d.date === activeDate),
   );
 
   // Week slice around selectedDate (7 days)
@@ -129,7 +135,7 @@ export default function RosterMobileViews(p: {
     let off = 0;
     let leave = 0;
     for (const op of p.operators) {
-      const k = cellKey(op.id, selectedDate);
+      const k = cellKey(op.id, activeDate);
       const r = p.cell.get(k);
       const s = r?.shift_type_id ? p.shiftBy.get(r.shift_type_id) : undefined;
       const a = r?.area_code_id ? p.areaBy.get(r.area_code_id) : undefined;
@@ -139,7 +145,7 @@ export default function RosterMobileViews(p: {
       else if (s && !s.is_off) duty += 1;
     }
     return { duty, sb, off, leave };
-  }, [p.areaBy, p.cell, p.operators, p.shiftBy, p.standbyMap, selectedDate]);
+  }, [activeDate, p.areaBy, p.cell, p.operators, p.shiftBy, p.standbyMap]);
 
   function resolveMobileCellVisual(s: Shift | undefined, a: Area | undefined) {
     if (isOffPartnerArea(a)) {
@@ -203,7 +209,7 @@ export default function RosterMobileViews(p: {
           )}
         </div>
         <div className="row-xs" style={{ gap: 4, flexShrink: 0 }}>
-          {p.onGoToday && view !== 'day' && (selectedDate !== p.today || !p.today.startsWith(p.month)) && (
+          {p.onGoToday && view !== 'day' && (activeDate !== p.today || !p.today.startsWith(p.month)) && (
             <button
               type="button"
               className="btn mobile-roster-edit-btn"
@@ -299,7 +305,7 @@ export default function RosterMobileViews(p: {
             </button>
             <div className="mobile-day-strip" role="group" aria-label="Select day">
               {weekDays.map((d) => {
-                const isSel = d.date === selectedDate;
+                const isSel = d.date === activeDate;
                 const isToday = d.date === p.today;
                 return (
                   <button
@@ -322,7 +328,7 @@ export default function RosterMobileViews(p: {
           </div>
 
           {myOp && (() => {
-            const k = cellKey(myOp.id, selectedDate);
+            const k = cellKey(myOp.id, activeDate);
             const r = p.cell.get(k);
             const s = r?.shift_type_id ? p.shiftBy.get(r.shift_type_id) : undefined;
             const a = r?.area_code_id ? p.areaBy.get(r.area_code_id) : undefined;
@@ -337,7 +343,7 @@ export default function RosterMobileViews(p: {
                     You · {myPillLabel}
                   </div>
                   <div style={{ fontSize: 12, color: 'var(--text-secondary)' }} className="truncate">
-                    {formatShortMobileDate(selectedDate, '', p.today)} · {myOp.full_name}
+                    {formatShortMobileDate(activeDate, '', p.today)} · {myOp.full_name}
                   </div>
                 </div>
                 <div className="mobile-roster-row-actions">
@@ -346,7 +352,7 @@ export default function RosterMobileViews(p: {
                     type="button"
                     className={`mobile-shift-pill ${vis.isWorking ? 'is-work' : 'is-off'}${isOffArea ? ' cell-leave' : ''}`}
                     disabled={!p.canEdit}
-                    onClick={() => { if (p.canEdit) p.onCellTap(myOp.id, selectedDate); }}
+                    onClick={() => { if (p.canEdit) p.onCellTap(myOp.id, activeDate); }}
                     style={{ ...shiftAccentVars(vis), cursor: p.canEdit ? 'pointer' : 'default' }}
                   >
                     {myPillLabel}
@@ -363,7 +369,7 @@ export default function RosterMobileViews(p: {
               <Badge tone="neutral" size="sm">{dayCoverage.off} Off</Badge>
               <Badge tone="danger" size="sm">{dayCoverage.leave} Leave</Badge>
             </div>
-            {p.onGoToday && (selectedDate !== p.today || !p.today.startsWith(p.month)) && (
+            {p.onGoToday && (activeDate !== p.today || !p.today.startsWith(p.month)) && (
               <button
                 type="button"
                 className="btn btn-xs"
@@ -380,7 +386,7 @@ export default function RosterMobileViews(p: {
 
           <div className="card mobile-roster-list">
             {p.operators.map((op) => {
-              const k = cellKey(op.id, selectedDate);
+              const k = cellKey(op.id, activeDate);
               const r = p.cell.get(k);
               const s = r?.shift_type_id ? p.shiftBy.get(r.shift_type_id) : undefined;
               const a = r?.area_code_id ? p.areaBy.get(r.area_code_id) : undefined;
@@ -413,7 +419,7 @@ export default function RosterMobileViews(p: {
                       className={`mobile-shift-pill ${vis.isWorking ? 'is-work' : 'is-off'}${isOffArea ? ' cell-leave' : ''}`}
                       disabled={!p.canEdit}
                       onClick={() => {
-                        if (p.canEdit) p.onCellTap(op.id, selectedDate);
+                        if (p.canEdit) p.onCellTap(op.id, activeDate);
                       }}
                       style={{ ...shiftAccentVars(vis), cursor: p.canEdit ? 'pointer' : 'default' }}
                     >
@@ -424,7 +430,7 @@ export default function RosterMobileViews(p: {
                         type="button"
                         className="mobile-row-menu-btn"
                         aria-label={`More actions for ${op.full_name}`}
-                        onClick={(e) => p.onCellMenu(op, selectedDate, { clientX: e.clientX, clientY: e.clientY })}
+                        onClick={(e) => p.onCellMenu(op, activeDate, { clientX: e.clientX, clientY: e.clientY })}
                       >
                         ⋯
                       </button>
@@ -518,7 +524,7 @@ export default function RosterMobileViews(p: {
               <div key={`b${i}`} />
             ))}
             {p.days.map((d) => {
-              const isSel = d.date === selectedDate;
+              const isSel = d.date === activeDate;
               let dutyCnt = 0;
               let sbCnt = 0;
               for (const op of p.operators) {
@@ -556,10 +562,10 @@ export default function RosterMobileViews(p: {
             })}
           </div>
 
-          <div style={{ fontWeight: 700, fontSize: 13.5 }}>Assignments for {formatShortDayDate(selectedDate)}</div>
+          <div style={{ fontWeight: 700, fontSize: 13.5 }}>Assignments for {formatShortDayDate(activeDate)}</div>
           <div className="card mobile-roster-list">
             {p.operators.map((op) => {
-              const k = cellKey(op.id, selectedDate);
+              const k = cellKey(op.id, activeDate);
               const r = p.cell.get(k);
               const s = r?.shift_type_id ? p.shiftBy.get(r.shift_type_id) : undefined;
               const a = r?.area_code_id ? p.areaBy.get(r.area_code_id) : undefined;
@@ -578,7 +584,7 @@ export default function RosterMobileViews(p: {
                     <button
                       type="button"
                       disabled={!p.canEdit}
-                      onClick={() => { if (p.canEdit) p.onCellTap(op.id, selectedDate); }}
+                      onClick={() => { if (p.canEdit) p.onCellTap(op.id, activeDate); }}
                       className={`mobile-shift-pill ${vis.isWorking ? 'is-work' : 'is-off'}${isOffArea ? ' cell-leave' : ''}`}
                       style={{ ...shiftAccentVars(vis), cursor: p.canEdit ? 'pointer' : 'default' }}
                     >

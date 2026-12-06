@@ -156,17 +156,30 @@ describe('Phase 3 mobile density & sheet refinements', () => {
       background_color: '#dcfce7',
       text_color: '#166534',
     };
-    const days = [
+    const decDays = [
       { date: '2026-12-06', dayNum: 6, dow: 0, dowLabel: 'Sun', isWeekend: true },
       { date: '2026-12-07', dayNum: 7, dow: 1, dowLabel: 'Mon', isWeekend: false },
     ];
+    const janDays = [
+      { date: '2027-01-01', dayNum: 1, dow: 5, dowLabel: 'Fri', isWeekend: false },
+      { date: '2027-01-02', dayNum: 2, dow: 6, dowLabel: 'Sat', isWeekend: true },
+    ];
+    const janShift = {
+      id: 'sh-2',
+      code: '12-8',
+      description: 'Night Shift',
+      duration_hours: 8,
+      background_color: '#fef3c7',
+      text_color: '#92400e',
+      is_off: false,
+    };
 
-    render(
+    const { rerender } = render(
       <RosterMobileViews
         month="2026-12"
         monthLabel="December 2026"
         today="2026-12-06"
-        days={days}
+        days={decDays}
         operators={[
           { id: 'op-1', full_name: 'Exo Rogador', position: 'Operator' },
           { id: 'op-2', full_name: 'Ana Cruz', position: 'Operator' },
@@ -175,12 +188,13 @@ describe('Phase 3 mobile density & sheet refinements', () => {
         cell={
           new Map([
             ['op-1:2026-12-06', { operator_id: 'op-1', schedule_date: '2026-12-06', shift_type_id: 'sh-1', area_code_id: 'ar-1' }],
+            ['op-1:2027-01-01', { operator_id: 'op-1', schedule_date: '2027-01-01', shift_type_id: 'sh-2', area_code_id: 'ar-1' }],
           ])
         }
         standbyMap={new Map()}
-        shiftBy={new Map([['sh-1', shift]])}
+        shiftBy={new Map([['sh-1', shift], ['sh-2', janShift]])}
         areaBy={new Map([['ar-1', area]])}
-        shifts={[shift]}
+        shifts={[shift, janShift]}
         canOperate
         editMode={false}
         onToggleEditMode={vi.fn()}
@@ -200,6 +214,42 @@ describe('Phase 3 mobile density & sheet refinements', () => {
     await user.click(screen.getByRole('button', { name: 'Open shift legend' }));
     expect(screen.getByRole('dialog', { name: 'Shift Legend' })).toBeInTheDocument();
     expect(screen.getByText('Day Shift')).toBeInTheDocument();
+
+    rerender(
+      <RosterMobileViews
+        month="2027-01"
+        monthLabel="January 2027"
+        today="2026-12-06"
+        days={janDays}
+        operators={[
+          { id: 'op-1', full_name: 'Exo Rogador', position: 'Operator' },
+          { id: 'op-2', full_name: 'Ana Cruz', position: 'Operator' },
+        ]}
+        operatorId="op-1"
+        cell={
+          new Map([
+            ['op-1:2026-12-06', { operator_id: 'op-1', schedule_date: '2026-12-06', shift_type_id: 'sh-1', area_code_id: 'ar-1' }],
+            ['op-1:2027-01-01', { operator_id: 'op-1', schedule_date: '2027-01-01', shift_type_id: 'sh-2', area_code_id: 'ar-1' }],
+          ])
+        }
+        standbyMap={new Map()}
+        shiftBy={new Map([['sh-1', shift], ['sh-2', janShift]])}
+        areaBy={new Map([['ar-1', area]])}
+        shifts={[shift, janShift]}
+        canOperate
+        editMode={false}
+        onToggleEditMode={vi.fn()}
+        onGoMonth={vi.fn()}
+        onGoToday={vi.fn()}
+        canEdit={false}
+        onCellTap={vi.fn()}
+        onCellMenu={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText('January 2027')).toBeInTheDocument();
+    expect(screen.getByText(/You · 12-8/i)).toBeInTheDocument();
+    expect(screen.getByText(/Fri, 1 Jan · Exo Rogador/i)).toBeInTheDocument();
   });
 
   it('opens PaviaPlantHeaderBar More SlideOver with secondary actions and quick-log items', async () => {

@@ -1,4 +1,9 @@
 /* Schedule Table & Sticky Headers */
+.schedule-container {
+  position: relative;
+  z-index: 1;
+}
+
 .schedule-table {
   border-collapse: separate;
   border-spacing: 0;
@@ -31,7 +36,7 @@
 .sticky-col-idx { position: sticky; left: 0; z-index: 25; }
 .sticky-col-name { position: sticky; left: 36px; z-index: 25; }
 .sticky-header-month { position: sticky; top: 0; z-index: 35; }
-.sticky-header-days { position: sticky; top: 26px; z-index: 35; }
+.sticky-header-days { position: sticky; top: 28px; z-index: 35; }
 .sticky-corner-idx { position: sticky; top: 0; left: 0; z-index: 45; }
 .sticky-corner-name { position: sticky; top: 0; left: 36px; z-index: 45; }
 .sticky-col-duty { position: sticky; right: 168px; z-index: 25; }

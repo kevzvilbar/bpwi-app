@@ -1,6 +1,7 @@
 'use client';
 
-import type { FormEvent, ReactNode } from 'react';
+import { useEffect, type FormEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 
 export interface ModalProps {
   open: boolean;
@@ -29,6 +30,15 @@ export function Modal({
   footer,
   children,
 }: ModalProps) {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !busy) onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, busy, onClose]);
+
   if (!open) return null;
 
   const sheetClass = `modal-sheet modal-sheet-flex modal-sheet-${size}`;
@@ -56,7 +66,7 @@ export function Modal({
     </>
   );
 
-  return (
+  const overlay = (
     <div
       className="modal-overlay no-print"
       role="dialog"
@@ -77,4 +87,7 @@ export function Modal({
       )}
     </div>
   );
+
+  if (typeof document === 'undefined') return overlay;
+  return createPortal(overlay, document.body);
 }

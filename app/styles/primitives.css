@@ -223,6 +223,12 @@
   border-bottom-color: var(--accent);
 }
 
+.stat-card,
+.kpi-stat-card {
+  container-type: inline-size;
+  contain: layout style;
+}
+
 .stat-card {
   position: relative;
   padding: 16px 18px;

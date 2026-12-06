@@ -213,7 +213,7 @@ export default function RosterToolbar(p: RosterToolbarProps) {
           {p.canOperate && (
             <button
               type="button"
-              className="btn btn-sm desktop-only"
+              className={`btn btn-sm desktop-only${p.showHint ? ' btn-primary' : ''}`}
               aria-expanded={p.showHint}
               onClick={p.onToggleHint}
             >
@@ -221,6 +221,7 @@ export default function RosterToolbar(p: RosterToolbarProps) {
             </button>
           )}
           <DropdownMenu
+            size="sm"
             className="desktop-only"
             label="Actions ▾"
             ariaLabel="Roster actions"
@@ -256,7 +257,7 @@ export default function RosterToolbar(p: RosterToolbarProps) {
         </div>
       )}
 
-      {p.showHint && p.canOperate && p.editMode && (
+      {p.showHint && p.canOperate && (
         <div
           className="no-print"
           role="note"
@@ -276,7 +277,18 @@ export default function RosterToolbar(p: RosterToolbarProps) {
           }}
         >
           <span>
-            <b>Quick tips:</b> Click or drag across cells to paint. Use arrow keys + Enter for keyboard editing, <code>Ctrl+Z</code> to undo, and right-click (or long-press on mobile) for standby &amp; bulk fill actions.
+            <b>Quick tips:</b>{' '}
+            {p.editMode
+              ? (
+                <>
+                  Click or drag across cells to paint. Use keys <code>1–9</code> for shifts, <code>S</code> for standby, <code>E</code> to erase, arrow keys + Enter for keyboard editing, <code>Ctrl+Z</code> / <code>Ctrl+Y</code> to undo/redo, and right-click (or long-press on mobile) for standby &amp; bulk fill actions.
+                </>
+              )
+              : (
+                <>
+                  Click <b>{p.isPropose ? 'Propose Changes' : 'Edit'}</b> to unlock shift painting, Copy &amp; Paste mode, and right-click standby / bulk fill actions. Use arrow keys to navigate the grid, <b>Show Totals</b> for monthly counts, and <b>Actions ▾</b> to export CSV or print.
+                </>
+              )}
           </span>
           <button type="button" className="btn btn-sm" onClick={p.onToggleHint}>
             Hide tips
