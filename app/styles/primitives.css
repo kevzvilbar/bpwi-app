@@ -572,14 +572,14 @@
     min-height: 44px;
   }
 }
+/* Opacity only: a transform on this wrapper would make it the containing block for every
+   position:fixed descendant (e.g. the pinned "+ Log Daily Meters" bar) for the whole animation. */
 @keyframes routeFadeIn {
   from {
     opacity: 0;
-    transform: translateY(3px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
   }
 }
 .route-fade-shell {
@@ -2804,6 +2804,7 @@
 .activity-swipe-wrap .activity-list-row {
   position: relative;
   z-index: 1;
+  touch-action: pan-y;
   border-bottom: none;
   transition: transform 0.14s ease, background-color 0.14s ease;
 }

@@ -1,0 +1,109 @@
+/*
+ * Phone floor: minimum tap-target height and minimum text size.
+ *
+ * Loaded LAST (see globals.css) on purpose. Earlier phone rules for these same selectors were silently
+ * overridden by base rules defined further down the cascade (for example `.pfd-stage-sub`, `.pm-task-chip`,
+ * `.pavia-collapsible-toggle`, `.chip-btn-xs`), so 12px / 44px never applied. A floor must not depend on
+ * source order, hence `!important` here and nowhere else in the design system.
+ *
+ * Scope: screen only (print is untouched) and <= 768px. Report sheets and the print overlay keep their own
+ * dense type. Deliberately NOT raised: tiny numeric count badges, kbd hints, the map pin label and the
+ * on-call glyph, which are sized by their container and need a layout change, not just a font bump.
+ */
+@media screen and (max-width: 768px) {
+  /* ---- tap targets: 44px minimum height ---- */
+  .chip-btn,
+  .chip-btn-xs,
+  .filter-chip,
+  .segmented-tab,
+  .pavia-collapsible-toggle,
+  .propose-bar .btn {
+    min-height: 44px !important;
+  }
+  .topbar-edit-btn,
+  .pavia-log-edit {
+    min-width: 44px !important;
+    min-height: 44px !important;
+  }
+  .app-topbar .topbar-search-btn,
+  .app-topbar .notif-btn,
+  .mobile-avatar-btn {
+    width: 44px !important;
+    height: 44px !important;
+    min-height: 44px !important;
+  }
+  .modal-sheet label:has(> input[type='checkbox']),
+  .modal-sheet label:has(> input[type='radio']) {
+    min-height: 44px !important;
+  }
+
+  /* ---- text: 12px minimum ---- */
+  .drawer-section-label,
+  .drawer-badge,
+  .stat-label,
+  .stat-sub,
+  .data-table thead th,
+  .entry-table-shell thead th,
+  .stock-site-table th,
+  .pavia-log-table thead th,
+  .pavia-log-table .th-unit,
+  .mono-xs,
+  .btn-xs,
+  .chip-btn-xs,
+  .pm-chip-pill,
+  .pm-task-chip,
+  .pm-holiday-banner,
+  .pm-day-date-btn,
+  .topbar-subtitle,
+  .topbar-role-pill,
+  .topbar-user-avatar,
+  .notif-row-time,
+  .today-summary-sub,
+  .activity-list-header,
+  .detail-meta-label,
+  .detail-section-title,
+  .sparkline-meta,
+  .cmdk-group-label,
+  .cmdk-footer,
+  .site-subhead,
+  .site-child-pill,
+  .mobile-week-cell,
+  .pfd-stage-step,
+  .pfd-stage-sub,
+  .pfd-unit,
+  .pfd-mmf-node,
+  .pfd-unit-meta,
+  .pfd-stage-metric,
+  .pfd-legend-item,
+  .bf-housing-tile .badge-sm,
+  .bottom-nav a,
+  .bottom-nav[data-cols='5'] a {
+    font-size: 12px !important;
+  }
+  .bottom-nav a {
+    white-space: nowrap;
+  }
+
+  /* Inline `style={{ fontSize: <12 }}` (about 280 call sites): lift to the floor without touching each file.
+     Both serialisations are listed because SSR emits "font-size:11px" and client renders emit "font-size: 11px". */
+  :is(
+  [style*="font-size:8px"],
+  [style*="font-size: 8px"],
+  [style*="font-size:8.5px"],
+  [style*="font-size: 8.5px"],
+  [style*="font-size:9px"],
+  [style*="font-size: 9px"],
+  [style*="font-size:9.5px"],
+  [style*="font-size: 9.5px"],
+  [style*="font-size:10px"],
+  [style*="font-size: 10px"],
+  [style*="font-size:10.5px"],
+  [style*="font-size: 10.5px"],
+  [style*="font-size:11px"],
+  [style*="font-size: 11px"],
+  [style*="font-size:11.5px"],
+  [style*="font-size: 11.5px"]
+  ):not(:is(.report-sheet, .rpt-sheet, .bpwi-printable-overlay) *) {
+    font-size: 12px !important;
+  }
+}
