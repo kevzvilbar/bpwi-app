@@ -4,6 +4,7 @@ import {
   resolvePositionDisplayName,
   wouldCreateCycle,
   collectSubordinatePositionIds,
+  countHeadTeam,
   type OrgPositionRow,
   type OrgUserLite,
   type OrgOperatorLite,
@@ -62,5 +63,19 @@ describe('org-chart helpers', () => {
     const s2 = makePos({ id: 's2', title: 'Tech 2', parent_position_id: 'l1' });
     const subs = collectSubordinatePositionIds([head, lead, s1, s2], 'h1');
     assert.deepEqual([...subs].sort(), ['l1', 's1', 's2']);
+  });
+});
+
+describe('countHeadTeam', () => {
+  it('sums staff across crew groups and adds direct leadmen', () => {
+    assert.equal(countHeadTeam([['A', [1, 2, 3]], ['B', [4]]], 1), 5);
+  });
+
+  it('returns 0 for a head with no groups or leadmen', () => {
+    assert.equal(countHeadTeam([]), 0);
+  });
+
+  it('ignores a negative leadman count', () => {
+    assert.equal(countHeadTeam([['A', [1]]], -3), 1);
   });
 });

@@ -103,3 +103,14 @@ export function collectSubordinatePositionIds(
   }
   return result;
 }
+
+/**
+ * Headcount shown on a department head's card: staff across every crew group plus the
+ * leadmen who report directly to the head. The head themself is not counted.
+ */
+export function countHeadTeam(
+  groups: ReadonlyArray<readonly [string, ReadonlyArray<unknown>]>,
+  leadmanCount = 0,
+): number {
+  return groups.reduce((total, [, members]) => total + members.length, Math.max(0, leadmanCount));
+}

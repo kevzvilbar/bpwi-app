@@ -1,0 +1,280 @@
+/* Org Chart — premium treatment
+   Concept: colour-keyed lineage. A department's colour runs from its head card, through the
+   dot where the connector lands, to the rule on top of its team box, so ownership reads
+   without tracing lines. Everything else stays quiet. */
+
+.org-canvas {
+  --org-line: var(--border-strong);
+  display: grid;
+  padding: 22px 24px 28px;
+  background: var(--surface-muted);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+
+/* Chart header ------------------------------------------------------------------------------ */
+.org-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-bottom: 24px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+.org-head--editable { cursor: pointer; }
+.org-head__id { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.org-head__logo { width: 52px; height: 40px; object-fit: contain; flex: none; }
+.org-head__title {
+  display: block;
+  font-family: var(--font-display), var(--font-sans), system-ui, sans-serif;
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  color: var(--text);
+}
+.org-head__sub { margin-top: 2px; font-size: 13px; color: var(--text-secondary); }
+
+.org-legend { display: flex; flex-wrap: wrap; gap: 8px; }
+.org-legend__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 13px 5px 11px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.org-legend__item::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--info-fg);
+}
+.org-legend__item--night::before { background: var(--warn-fg); }
+
+/* Person card ------------------------------------------------------------------------------- */
+.org-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px 11px;
+  background: var(--org-bg, var(--surface));
+  color: var(--org-fg, var(--text));
+  border: 1px solid var(--org-border, var(--border));
+  border-radius: 10px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+.org-card--roomy { padding: 11px 15px; }
+.org-card--centered { justify-content: center; text-align: center; }
+
+/* Executive and department-head cards carry the colour; they get depth, staff cards do not. */
+.org-card--solid {
+  padding: 14px 18px;
+  border-color: transparent;
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0) 60%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 10px 20px -12px rgba(15, 23, 42, 0.6);
+}
+
+.org-card--night {
+  background: var(--warn-bg);
+  color: var(--warn-fg);
+  border-color: var(--warn-border);
+}
+.org-card--vacant {
+  background: var(--warn-bg);
+  color: var(--warn-fg);
+  border: 1.5px dashed var(--warn-border);
+}
+.org-card--archived { opacity: 0.55; }
+
+.org-card__body { min-width: 0; }
+.org-card__eyebrow {
+  margin-bottom: 3px;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  opacity: 0.78;
+}
+.org-card__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.005em;
+}
+.org-card--roomy .org-card__name { font-size: 14px; }
+.org-card--solid .org-card__name {
+  font-family: var(--font-display), var(--font-sans), system-ui, sans-serif;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.012em;
+}
+.org-card__role { margin-top: 1px; font-size: 10.5px; line-height: 1.3; opacity: 0.74; }
+.org-card--roomy .org-card__role { font-size: 11.5px; }
+.org-card--solid .org-card__role { opacity: 0.9; }
+
+.org-card__count {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 1px 10px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.16);
+  font-size: 10.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.org-shift {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--org-badge-bg, var(--info-bg));
+  color: var(--org-badge-fg, var(--info-fg));
+  font-size: 10.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.org-card--night .org-shift { border: 1px solid var(--warn-border); }
+
+/* Edit mode: only then do cards behave like controls. */
+.org-card--editable {
+  cursor: pointer;
+  outline: 1px dashed rgba(2, 132, 199, 0.4);
+  outline-offset: 2px;
+}
+.org-card--editable:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .org-card--editable { transition: box-shadow 0.15s ease, border-color 0.15s ease; }
+}
+.org-card--editable:hover {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(15, 110, 140, 0.16), var(--shadow-sm);
+}
+
+/* Team box ---------------------------------------------------------------------------------- */
+.org-team {
+  --lineage: var(--accent);
+  --lineage-ink: var(--accent);
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 11px 10px 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--lineage);
+  border-radius: 10px;
+  box-shadow: var(--shadow-sm);
+}
+.org-team__label {
+  padding: 0 2px 3px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--lineage-ink);
+}
+[data-theme='dark'] .org-team__label { color: var(--text); }
+.org-team--empty {
+  align-content: center;
+  border-top-style: dashed;
+  text-align: center;
+  box-shadow: none;
+}
+
+/* Support group ----------------------------------------------------------------------------- */
+.org-support-link { width: 22px; border-top: 1.5px dashed var(--org-line); }
+.org-support {
+  padding: 8px 10px 10px;
+  background: var(--surface);
+  border: 1.5px dashed var(--border-strong);
+  border-radius: 12px;
+}
+.org-support__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 6px;
+  padding: 0 2px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+.org-support__head span + span { font-weight: 500; }
+
+/* Connectors -------------------------------------------------------------------------------- */
+.org-stem { display: flex; justify-content: center; }
+.org-stem::before { content: ''; border-left: 1.5px solid var(--org-line); }
+
+.org-bus { display: grid; column-gap: 12px; }
+.org-bus__cell { position: relative; }
+.org-bus__line { position: absolute; top: 0; border: 0 solid var(--org-line); }
+.org-bus__line--solo {
+  bottom: 0;
+  left: calc(50% - 0.75px);
+  border-left-width: 1.5px;
+}
+.org-bus__line--first {
+  bottom: 0;
+  left: calc(50% - 0.75px);
+  right: -6px;
+  border-top-width: 1.5px;
+  border-left-width: 1.5px;
+  border-top-left-radius: 10px;
+}
+.org-bus__line--last {
+  bottom: 0;
+  left: -6px;
+  right: calc(50% - 0.75px);
+  border-top-width: 1.5px;
+  border-right-width: 1.5px;
+  border-top-right-radius: 10px;
+}
+.org-bus__line--mid { left: -6px; right: -6px; height: 0; border-top-width: 1.5px; }
+.org-bus__line--mid::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  height: var(--org-bus-h);
+  border-left: 1.5px solid var(--org-line);
+  transform: translateX(-0.75px);
+}
+.org-bus__dot {
+  position: absolute;
+  bottom: -3px;
+  left: calc(50% - 3.5px);
+  z-index: 1;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--org-dot, var(--org-line));
+  box-shadow: 0 0 0 2px var(--surface-muted);
+}
+
+/* Print ------------------------------------------------------------------------------------- */
+@media print {
+  .org-canvas,
+  .org-canvas * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .org-card,
+  .org-card--solid,
+  .org-team { box-shadow: none !important; }
+  .org-card--editable { outline: none; }
+}

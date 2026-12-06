@@ -1,9 +1,9 @@
 'use client';
 
-import type { ReactNode } from 'react';
-import type { OrgPositionRow } from '@/lib/org-chart';
+import type { CSSProperties, ReactNode } from 'react';
+import { countHeadTeam, type OrgPositionRow } from '@/lib/org-chart';
 import type { OrgChartMeta } from '@/components/OrgChartModals';
-import { ORG_S } from '@/components/OrgChartConnectors';
+import { lineageOf, ORG_S } from '@/components/OrgChartConnectors';
 
 export interface OrgChartHeadColumn {
   head: OrgPositionRow;
@@ -37,7 +37,12 @@ export default function OrgChartMobileTree({
   leadmen: OrgPositionRow[];
   orphanStaff: OrgPositionRow[];
   positionsCount: number;
-  renderPersonCard: (pos: OrgPositionRow, compact?: boolean, centered?: boolean) => ReactNode;
+  renderPersonCard: (
+    pos: OrgPositionRow,
+    compact?: boolean,
+    centered?: boolean,
+    opts?: { staffCount?: number },
+  ) => ReactNode;
   onOpenHeaderEditor: () => void;
   onAddPositionUnderHead: (draft: Partial<OrgPositionRow>) => void;
 }) {
@@ -120,9 +125,11 @@ export default function OrgChartMobileTree({
       {/* Tier 2 & 3: Department Heads -> Leadmen -> Crew Groups */}
       {headColumns.map(({ head, groups }) => {
         const headLeadmen = leadmen.filter((l) => l.parent_position_id === head.id);
+        const lineage = lineageOf(head.color_theme);
+        const lineageVars = { '--lineage': lineage.bg, '--lineage-ink': lineage.ink } as CSSProperties;
         return (
           <div key={`m-${head.id}`} className="card" style={{ padding: 12, display: 'grid', gap: 10 }}>
-            {renderPersonCard(head, false, false)}
+            {renderPersonCard(head, false, false, { staffCount: countHeadTeam(groups, headLeadmen.length) })}
 
             {headLeadmen.length > 0 && (
               <div style={{ paddingLeft: 10, borderLeft: '2px solid var(--border)', display: 'grid', gap: 6 }}>
@@ -134,20 +141,8 @@ export default function OrgChartMobileTree({
             <div style={{ paddingLeft: 10, borderLeft: '2px solid var(--border)', display: 'grid', gap: 8 }}>
               {groups.length > 0 ? (
                 groups.map(([groupName, members]) => (
-                  <div
-                    key={`m-${head.id}-${groupName}`}
-                    style={{
-                      background: 'var(--surface-muted)',
-                      border: '1px solid var(--border)',
-                      borderRadius: 8,
-                      padding: 8,
-                      display: 'grid',
-                      gap: 6,
-                    }}
-                  >
-                    <div className="font-bold" style={{ fontSize: 11, color: 'var(--accent)', letterSpacing: '0.03em' }}>
-                      {groupName}
-                    </div>
+                  <div key={`m-${head.id}-${groupName}`} className="org-team" style={lineageVars}>
+                    <div className="org-team__label">{groupName}</div>
                     {members.map((m) => renderPersonCard(m, true))}
                   </div>
                 ))

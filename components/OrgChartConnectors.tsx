@@ -19,73 +19,60 @@ export const THEME_STYLES: Record<OrgColorTheme, { bg: string; fg: string; borde
 };
 
 export const ORG_S = {
-  canvas: {
-    background: 'var(--surface-muted)',
-    color: 'var(--text)',
-    border: '1px solid var(--border)',
-    borderRadius: 10,
-    padding: '16px 18px 20px',
-    display: 'grid',
-    gap: 0,
-  },
   execGrid: { display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'start', gap: 0 },
   execCenter: { display: 'flex', flexDirection: 'column', alignItems: 'center' },
   supportBox: { border: '1.5px dashed var(--border)', borderRadius: 8, background: 'var(--surface)' },
   teamBox: { background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 8 },
   emptyTeamBox: { background: 'var(--surface)', border: '1px dashed var(--border)', borderRadius: 8 },
   orphanBox: { border: '1px dashed var(--border)', borderRadius: 8, background: 'var(--surface)', marginTop: 12 },
-  stemWrap: { display: 'flex', justifyContent: 'center' },
-  stemLine: { width: 2, height: '100%', background: 'var(--border)' },
-  logoImg: { width: 48, height: 36, objectFit: 'contain' },
 } satisfies Record<string, CSSProperties>;
 
-export function StemDown({ height = 14 }: { height?: number }) {
-  return (
-    <div style={{ ...ORG_S.stemWrap, height }}>
-      <div style={ORG_S.stemLine} />
-    </div>
-  );
+/**
+ * Colour that runs from a department head through its connector dot to its team box.
+ * `bg` is the fill (dots, top rule); `ink` is a darker shade for text on a light surface.
+ */
+export function lineageOf(theme: OrgColorTheme): { bg: string; ink: string } {
+  if (theme === 'navy' || theme === 'blue' || theme === 'teal' || theme === 'purple') {
+    return { bg: THEME_STYLES[theme].bg, ink: THEME_STYLES[theme].border };
+  }
+  if (theme === 'amber') return { bg: 'var(--warn-fg)', ink: 'var(--warn-fg)' };
+  return { bg: 'var(--accent)', ink: 'var(--accent)' };
 }
 
+export function StemDown({ height = 14 }: { height?: number }) {
+  return <div className="org-stem" style={{ height }} aria-hidden="true" />;
+}
+
+/** Bus with rounded elbows; each drop ends in a dot that can carry its department colour. */
 export function BusConnector({
   items,
   gridTemplateColumns,
   height,
+  dotColors,
 }: {
   items: Array<{ key: string; span?: number }>;
   gridTemplateColumns: string;
   height: number;
+  dotColors?: Array<string | undefined>;
 }) {
+  const last = items.length - 1;
   return (
-    <div style={{ display: 'grid', gridTemplateColumns, columnGap: 12 }}>
-      {items.map((item, idx) => (
-        <div
-          key={item.key}
-          style={{ gridColumn: item.span ? `span ${item.span}` : undefined, position: 'relative', height }}
-        >
-          <div
-            style={{
-              position: 'absolute',
-              top: 0,
-              left: idx === 0 ? '50%' : -6,
-              right: idx === items.length - 1 ? '50%' : -6,
-              height: 2,
-              background: 'var(--border)',
-            }}
-          />
-          <div
-            style={{
-              position: 'absolute',
-              top: 0,
-              left: '50%',
-              width: 2,
-              height,
-              background: 'var(--border)',
-              transform: 'translateX(-50%)',
-            }}
-          />
-        </div>
-      ))}
+    <div className="org-bus" style={{ gridTemplateColumns }} aria-hidden="true">
+      {items.map((item, idx) => {
+        const kind = items.length === 1 ? 'solo' : idx === 0 ? 'first' : idx === last ? 'last' : 'mid';
+        const cellStyle = {
+          gridColumn: item.span ? `span ${item.span}` : undefined,
+          height,
+          '--org-bus-h': `${height}px`,
+          '--org-dot': dotColors?.[idx],
+        } as CSSProperties;
+        return (
+          <div key={item.key} className="org-bus__cell" style={cellStyle}>
+            <span className={`org-bus__line org-bus__line--${kind}`} />
+            <span className="org-bus__dot" />
+          </div>
+        );
+      })}
     </div>
   );
 }

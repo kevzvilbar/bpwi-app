@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import {
+  countHeadTeam,
   resolvePositionDisplayName,
   wouldCreateCycle,
   type OrgColorTheme,
@@ -20,6 +21,7 @@ import {
 import {
   BusConnector,
   DEFAULT_META,
+  lineageOf,
   ORG_S,
   StemDown,
   THEME_STYLES,
@@ -263,60 +265,73 @@ export default function OrgChart(p: Props) {
     setMsg({ kind: 'ok', text: `Restructured ${children.length} position(s) under ${targetHead?.title ?? 'target head'}.` });
   }
 
-  function renderPersonCard(pos: OrgPositionRow, compact = false, centered = false) {
+  function renderPersonCard(
+    pos: OrgPositionRow,
+    compact = false,
+    centered = false,
+    opts?: { staffCount?: number },
+  ) {
     const { name } = resolvePositionDisplayName(pos, usersById, opsById);
     const theme = THEME_STYLES[pos.color_theme] ?? THEME_STYLES.slate;
     const isSolidHeader = pos.tier === 'executive' || pos.tier === 'head';
     const isNightCard = pos.color_theme === 'amber' && !isSolidHeader;
     const editable = editMode && p.canEdit;
+    const showCount = pos.tier === 'head' && !pos.is_vacant && opts?.staffCount !== undefined;
+
+    const className = [
+      'org-card',
+      !compact && 'org-card--roomy',
+      centered && 'org-card--centered',
+      isSolidHeader && !pos.is_vacant && 'org-card--solid',
+      pos.is_vacant ? 'org-card--vacant' : isNightCard && 'org-card--night',
+      !pos.is_active && 'org-card--archived',
+      editable && 'org-card--editable',
+    ]
+      .filter(Boolean)
+      .join(' ');
+
+    const vars = {
+      '--org-bg': isSolidHeader ? theme.bg : 'var(--surface)',
+      '--org-fg': isSolidHeader ? theme.fg : 'var(--text)',
+      '--org-border': theme.border,
+      '--org-badge-bg': pos.color_theme === 'amber' ? 'var(--warn-bg)' : theme.badgeBg,
+      '--org-badge-fg': pos.color_theme === 'amber' ? 'var(--warn-fg)' : theme.badgeFg,
+    } as CSSProperties;
 
     return (
       <div
         key={pos.id}
+        className={className}
+        style={vars}
         onClick={() => editable && setEditingPos({ ...pos })}
-        className={centered ? 'row-sm text-center' : 'row-between'}
-        style={{
-          justifyContent: centered ? 'center' : 'space-between',
-          background: pos.is_vacant ? 'var(--warn-bg)' : isSolidHeader ? theme.bg : isNightCard ? 'var(--warn-bg)' : 'var(--surface)',
-          color: pos.is_vacant ? 'var(--warn-fg)' : isSolidHeader ? theme.fg : isNightCard ? 'var(--warn-fg)' : 'var(--text)',
-          border: pos.is_vacant ? '2px dashed var(--warn-border)' : `1px solid ${theme.border}`,
-          borderRadius: 8,
-          padding: compact ? '6px 9px' : '10px 14px',
-          cursor: editable ? 'pointer' : 'default',
-          opacity: pos.is_active ? 1 : 0.55,
-          boxShadow: isSolidHeader ? '0 2px 6px rgba(15,23,42,0.12)' : '0 1px 2px rgba(15,23,42,0.04)',
-          outline: editable ? '1px dashed rgba(2,132,199,0.35)' : undefined,
-        }}
+        onKeyDown={
+          editable
+            ? (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  setEditingPos({ ...pos });
+                }
+              }
+            : undefined
+        }
+        role={editable ? 'button' : undefined}
+        tabIndex={editable ? 0 : undefined}
         title={editable ? 'Click to edit position or reassign person' : undefined}
       >
-        <div style={{ minWidth: 0 }}>
-          {pos.tier === 'executive' && (
-            <div className="font-bold" style={{ fontSize: 9.5, opacity: 0.8, letterSpacing: '0.06em', textTransform: 'uppercase', marginBottom: 1 }}>
-              {pos.department_group}
-            </div>
-          )}
-          <div className="font-bold truncate" style={{ fontSize: compact ? 12 : 14 }} title={name}>{name}</div>
-          <div style={{ fontSize: compact ? 10.5 : 11.5, opacity: isSolidHeader && !pos.is_vacant ? 0.9 : 0.72 }}>
+        <div className="org-card__body">
+          {pos.tier === 'executive' && <div className="org-card__eyebrow">{pos.department_group}</div>}
+          <div className="org-card__name" title={name}>{name}</div>
+          <div className="org-card__role">
             {pos.title}
             {!pos.is_active ? ' · Archived' : ''}
           </div>
+          {showCount && (
+            <span className="org-card__count">
+              {opts!.staffCount} {opts!.staffCount === 1 ? 'person' : 'people'}
+            </span>
+          )}
         </div>
-        {pos.shift_badge && (
-          <span
-            className="font-bold"
-            style={{
-              background: pos.color_theme === 'amber' ? 'var(--warn-bg)' : theme.badgeBg,
-              color: pos.color_theme === 'amber' ? 'var(--warn-fg)' : theme.badgeFg,
-              border: pos.color_theme === 'amber' ? '1px solid var(--warn-border)' : undefined,
-              fontSize: 10,
-              padding: '2px 7px',
-              borderRadius: 999,
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {pos.shift_badge}
-          </span>
-        )}
+        {pos.shift_badge && <span className="org-shift">{pos.shift_badge}</span>}
       </div>
     );
   }
@@ -434,25 +449,18 @@ export default function OrgChart(p: Props) {
 
       {/* Visual Org Chart Canvas (Desktop) */}
       <div className="responsive-table-wrap">
-        <div className="org-canvas scroll-x" style={ORG_S.canvas}>
+        <div className="org-canvas scroll-x">
         <div
           onClick={() => editMode && p.canEdit && openHeaderEditor()}
-          className="row-between-wrap"
-          style={{
-            gap: 12,
-            borderBottom: '1px solid var(--border-light)',
-            paddingBottom: 12,
-            marginBottom: 16,
-            cursor: editMode && p.canEdit ? 'pointer' : 'default',
-          }}
+          className={`org-head${editMode && p.canEdit ? ' org-head--editable' : ''}`}
           title={editMode && p.canEdit ? 'Click to edit chart title, subtitle, and shift legends' : undefined}
         >
-          <div className="row-md">
+          <div className="org-head__id">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/bpwi-logo.svg" alt="BPWI Logo" style={ORG_S.logoImg} />
+            <img src="/bpwi-logo.svg" alt="BPWI Logo" className="org-head__logo" />
             <div>
               <div className="row-sm">
-                <span className="font-bold" style={{ fontSize: 18, color: 'var(--text)' }}>{meta.title}</span>
+                <span className="org-head__title">{meta.title}</span>
                 {editMode && p.canEdit && (
                   <button
                     type="button"
@@ -471,13 +479,13 @@ export default function OrgChart(p: Props) {
                   </button>
                 )}
               </div>
-              <div className="text-secondary-sm">{meta.subtitle}</div>
+              <div className="org-head__sub">{meta.subtitle}</div>
             </div>
           </div>
 
-          <div className="row-wrap">
-            {meta.legend1 && <span className="badge badge-info">{meta.legend1}</span>}
-            {meta.legend2 && <span className="badge badge-warn">{meta.legend2}</span>}
+          <div className="org-legend">
+            {meta.legend1 && <span className="org-legend__item">{meta.legend1}</span>}
+            {meta.legend2 && <span className="org-legend__item org-legend__item--night">{meta.legend2}</span>}
           </div>
         </div>
 
@@ -492,18 +500,18 @@ export default function OrgChart(p: Props) {
           <div className="stack-sm" style={{ justifyItems: 'start' }}>
             {supportGroup.length > 0 && (
               <div className="row-sm" style={{ gap: 0 }}>
-                <div style={{ width: 20, borderTop: '2px dashed var(--border)' }} />
-                <div className="card-pad-xs" style={ORG_S.supportBox}>
-                  <div className="row-between text-secondary-xs font-bold" style={{ fontSize: 9.5, marginBottom: 5, gap: 12 }}>
-                    <span>SUPPORT GROUP</span>
-                    <span style={{ fontStyle: 'italic', fontWeight: 500 }}>Advisory &amp; Control</span>
+                <div className="org-support-link" aria-hidden="true" />
+                <div className="org-support">
+                  <div className="org-support__head">
+                    <span>Support group</span>
+                    <span>Advisory &amp; control</span>
                   </div>
                   <div className="row-wrap" style={{ gap: 6 }}>{supportGroup.map((s) => renderPersonCard(s, true))}</div>
                 </div>
               </div>
             )}
             {execDirectStaff.length > 0 && (
-              <div className="row-wrap" style={{ gap: 6, paddingLeft: 20 }}>
+              <div className="row-wrap" style={{ gap: 6, paddingLeft: 22 }}>
                 {execDirectStaff.map((s) => renderPersonCard(s, true))}
               </div>
             )}
@@ -513,16 +521,19 @@ export default function OrgChart(p: Props) {
         <BusConnector
           items={headColumns.map((col) => ({ key: `stem-${col.head.id}`, span: col.span }))}
           gridTemplateColumns={`repeat(${totalTeamCols}, minmax(220px, 1fr))`}
-          height={20}
+          height={22}
+          dotColors={headColumns.map((col) => lineageOf(col.head.color_theme).bg)}
         />
 
         {/* Tier 2 & 3: Department Heads + Optional Leadman + Team Columns */}
         <div style={{ display: 'grid', gridTemplateColumns: `repeat(${totalTeamCols}, minmax(220px, 1fr))`, columnGap: 12, alignItems: 'start' }}>
           {headColumns.map(({ head, groups }) => {
             const headLeadmen = leadmen.filter((l) => l.parent_position_id === head.id);
+            const lineage = lineageOf(head.color_theme);
+            const lineageVars = { '--lineage': lineage.bg, '--lineage-ink': lineage.ink } as CSSProperties;
             return (
               <div key={head.id} style={{ gridColumn: `span ${Math.max(1, groups.length)}`, display: 'flex', flexDirection: 'column' }}>
-                {renderPersonCard(head, false, true)}
+                {renderPersonCard(head, false, true, { staffCount: countHeadTeam(groups, headLeadmen.length) })}
 
                 {headLeadmen.length > 0 && (
                   <>
@@ -545,22 +556,21 @@ export default function OrgChart(p: Props) {
                       <BusConnector
                         items={groups.map(([gName]) => ({ key: `substem-${head.id}-${gName}` }))}
                         gridTemplateColumns={`repeat(${groups.length}, 1fr)`}
-                        height={14}
+                        height={16}
+                        dotColors={groups.map(() => lineage.bg)}
                       />
                     )}
                     <div style={{ display: 'grid', gridTemplateColumns: `repeat(${groups.length}, 1fr)`, columnGap: 12, alignItems: 'start' }}>
                       {groups.map(([groupName, members]) => (
-                        <div key={`${head.id}-${groupName}`} className="card-pad-xs stack-sm" style={ORG_S.teamBox}>
-                          <div className="font-bold" style={{ fontSize: 10.5, color: 'var(--accent)', letterSpacing: '0.03em' }}>
-                            {groupName}
-                          </div>
+                        <div key={`${head.id}-${groupName}`} className="org-team" style={lineageVars}>
+                          <div className="org-team__label">{groupName}</div>
                           {members.map((m) => renderPersonCard(m, true))}
                         </div>
                       ))}
                     </div>
                   </>
                 ) : (
-                  <div className="card-pad-xs text-center text-muted-xs" style={ORG_S.emptyTeamBox}>
+                  <div className="org-team org-team--empty text-muted-xs" style={lineageVars}>
                     No staff assigned yet
                   </div>
                 )}
