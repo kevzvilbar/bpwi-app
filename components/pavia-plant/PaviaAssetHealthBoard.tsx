@@ -162,7 +162,7 @@ export default function PaviaAssetHealthBoard({
                     return (
                       <div key={tag} className="bf-housing-tile">
                         <div className="row-between-wrap" style={{ gap: '3px 4px', alignItems: 'center' }}>
-                          <strong style={{ fontSize: 11.5 }}>{tag}</strong>
+                          <strong style={{ fontSize: 12 }}>{tag}</strong>
                           <Badge tone={BF_TONE[mode]} size="sm">
                             {mode === 'unlogged'
                               ? '—'
@@ -173,7 +173,7 @@ export default function PaviaAssetHealthBoard({
                                   : 'Mix'}
                           </Badge>
                         </div>
-                        <span className="text-secondary-xs" style={{ fontSize: 10.5 }}>
+                        <span className="text-secondary-xs" style={{ fontSize: 12 }}>
                           {info?.lastChangedDate ? info.lastChangedDate.slice(5) : 'No log'}
                         </span>
                       </div>

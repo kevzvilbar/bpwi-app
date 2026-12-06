@@ -953,7 +953,7 @@ export default function PaviaDailyReadingModal({
                       border: '1px solid var(--border)',
                       background: 'var(--surface)',
                       cursor: 'pointer',
-                      fontSize: 11,
+                      fontSize: 12,
                       fontWeight: 700,
                     }}
                   >

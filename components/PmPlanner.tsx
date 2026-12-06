@@ -180,7 +180,7 @@ export default function PmPlanner(p: PmPlannerProps) {
             }}
           >
             <span>All</span>
-            <span style={{ opacity: 0.78, fontSize: 10.5 }}>· {pm.counts.total}</span>
+            <span style={{ opacity: 0.78, fontSize: 12 }}>· {pm.counts.total}</span>
           </button>
           {orderedChips.map((c) => {
             const active = pm.typeFilter === c.type;
@@ -208,7 +208,7 @@ export default function PmPlanner(p: PmPlannerProps) {
                   }}
                 />
                 <span>{c.short}</span>
-                <span style={{ fontSize: 10.5, opacity: active ? 0.88 : 0.65 }}>{c.count}</span>
+                <span style={{ fontSize: 12, opacity: active ? 0.88 : 0.65 }}>{c.count}</span>
               </button>
             );
           })}

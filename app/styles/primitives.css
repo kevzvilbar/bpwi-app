@@ -435,7 +435,8 @@
 }
 @media screen and (max-width: 768px) {
   .btn-xs,
-  .btn-sm {
+  .btn-sm,
+  .pavia-collapsible-toggle {
     min-height: 44px;
   }
 }
