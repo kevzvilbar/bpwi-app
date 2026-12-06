@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { classifyPmCompletionRoles } from '@/lib/pm-credit';
 import { formatShortDayDate } from '@/lib/date';
 import { Badge } from '@/components/ui';
@@ -63,6 +64,7 @@ export default function MobileTaskCard({
   onOpenCompleteModal,
   onReopenTask,
 }: MobileTaskCardProps) {
+  const [showNotes, setShowNotes] = useState(() => Boolean(remarksValue.trim()));
   const color = actTypeMeta?.color ?? PRESET_COLOR[t.activity_type] ?? '#7c3aed';
   const isDone = t.status === 'done';
   const isOverdue = !isDone && t.scheduled_date < today;
@@ -139,15 +141,26 @@ export default function MobileTaskCard({
 
       {canModifyTask ? (
         <>
-          <input
-            className="input"
-            aria-label="Completion remarks"
-            placeholder="Completion notes / remarks…"
-            value={remarksValue}
-            onChange={(e) => onRemarksChange(e.target.value)}
-            disabled={busy}
-          />
+          {showNotes && (
+            <input
+              className="input"
+              aria-label="Completion remarks"
+              placeholder="Completion notes / remarks…"
+              value={remarksValue}
+              onChange={(e) => onRemarksChange(e.target.value)}
+              disabled={busy}
+            />
+          )}
           <div className="row-wrap" style={{ gap: 6 }}>
+            <button
+              type="button"
+              className="btn"
+              aria-expanded={showNotes}
+              disabled={busy}
+              onClick={() => setShowNotes((v) => !v)}
+            >
+              {showNotes ? 'Hide notes' : remarksValue.trim() ? 'Edit notes' : '+ Notes'}
+            </button>
             {canLogActivity && !isDone && (
               <button
                 type="button"

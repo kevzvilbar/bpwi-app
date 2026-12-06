@@ -91,6 +91,7 @@ export default function Roster(p: RosterProps) {
 
       <RosterMobileViews
         month={p.month}
+        monthLabel={r.monthLabel}
         today={p.today}
         days={r.days}
         operators={r.filteredOperators}
@@ -99,6 +100,15 @@ export default function Roster(p: RosterProps) {
         standbyMap={r.standbyMap}
         shiftBy={r.shiftBy}
         areaBy={r.areaBy}
+        shifts={p.shifts}
+        search={r.search}
+        onSearchChange={r.setSearch}
+        canOperate={r.canOperate}
+        editMode={r.editMode}
+        isPropose={r.isPropose}
+        onToggleEditMode={r.toggleEditMode}
+        onGoMonth={r.go}
+        onGoToday={r.goToday}
         canEdit={r.isEditing}
         onCellTap={(opId, date) => void r.activateCell(opId, date)}
         onCellMenu={(op, date, coords) =>

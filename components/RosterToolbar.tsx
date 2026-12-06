@@ -79,7 +79,7 @@ export default function RosterToolbar(p: RosterToolbarProps) {
       <h1 className="sr-only">Plant Operations Monthly Schedule</h1>
       {/* Action & Filter Bar */}
       <div
-        className="no-print card mobile-toolbar-compact"
+        className="no-print card mobile-toolbar-compact desktop-only"
         style={{
           display: 'flex',
           gap: 6,
@@ -287,7 +287,7 @@ export default function RosterToolbar(p: RosterToolbarProps) {
       {/* Shift Legend (shown for viewers or when editing/printing) */}
       {(!p.canOperate || p.editMode) && (
         <div
-          className="card"
+          className="card desktop-only"
           style={{
             display: 'flex',
             gap: 10,

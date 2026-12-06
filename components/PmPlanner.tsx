@@ -1,11 +1,11 @@
 'use client';
 
-import type { CSSProperties } from 'react';
+import { useState, type CSSProperties } from 'react';
 import dynamic from 'next/dynamic';
 import { isMissingGensetsTableError } from '@/lib/gensets';
 import { buildPrintDocumentTitle, printDocument } from '@/lib/print-document';
 import PmDayInspector from '@/components/PmDayInspector';
-import { MonthPickerButton } from '@/components/ui';
+import { MonthPickerButton, SlideOver } from '@/components/ui';
 import PmPlannerModals, {
   formatPmDayHeading as formatDayHeading,
   formatPmShortDay as formatShortDay,
@@ -28,6 +28,7 @@ export type { PmPlannerProps };
 
 export default function PmPlanner(p: PmPlannerProps) {
   const pm = usePmPlannerState(p);
+  const [moreOpen, setMoreOpen] = useState(false);
   const activeFilterCount = (pm.statusFilter ? 1 : 0) + (pm.areaFilter ? 1 : 0);
   const completionPct = pm.counts.total > 0 ? Math.round((pm.counts.done / pm.counts.total) * 100) : 0;
   const orderedChips = [...pm.activityChips].sort(
@@ -110,6 +111,8 @@ export default function PmPlanner(p: PmPlannerProps) {
                   </option>
                 ))}
               </select>
+            </div>
+            <span className="desktop-only-flex">
               <button
                 className="btn"
                 onClick={() =>
@@ -133,25 +136,34 @@ export default function PmPlanner(p: PmPlannerProps) {
                   Export CSV
                 </button>
               )}
-            </div>
-            {p.canEdit && (
-              <button
-                className="btn"
-                onClick={() => pm.setManageGensetsOpen(true)}
-                title="Manage Genset Control #s and site assignments"
-              >
-                Gensets ({pm.gensets.length})
-              </button>
-            )}
-            {p.canEdit && (
-              <button className="btn" onClick={pm.openEditActivities} title="Edit activity names & colors">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M12 20h9" />
-                  <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
-                </svg>
-                <span className="pm-label-desktop"> Edit</span>
-              </button>
-            )}
+              {p.canEdit && (
+                <button
+                  className="btn"
+                  onClick={() => pm.setManageGensetsOpen(true)}
+                  title="Manage Genset Control #s and site assignments"
+                >
+                  Gensets ({pm.gensets.length})
+                </button>
+              )}
+              {p.canEdit && (
+                <button className="btn" onClick={pm.openEditActivities} title="Edit activity names & colors">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M12 20h9" />
+                    <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+                  </svg>
+                  <span className="pm-label-desktop"> Edit</span>
+                </button>
+              )}
+            </span>
+            <button
+              type="button"
+              className="btn mobile-only-block"
+              aria-haspopup="dialog"
+              aria-expanded={moreOpen}
+              onClick={() => setMoreOpen(true)}
+            >
+              More
+            </button>
           </div>
         </div>
 
@@ -538,6 +550,76 @@ export default function PmPlanner(p: PmPlannerProps) {
           onConfirm={(payload) => pm.confirmComplete(payload)}
         />
       )}
+
+      <SlideOver
+        open={moreOpen}
+        onClose={() => setMoreOpen(false)}
+        title="PM Schedule Actions"
+        titleId="pm-more-sheet-title"
+        size="sm"
+      >
+        <div className="stack-xs">
+          {p.canEdit && (
+            <>
+              <button
+                type="button"
+                className="btn w-full"
+                onClick={() => {
+                  setMoreOpen(false);
+                  pm.setManageGensetsOpen(true);
+                }}
+              >
+                Gensets ({pm.gensets.length})
+              </button>
+              <button
+                type="button"
+                className="btn w-full"
+                onClick={() => {
+                  setMoreOpen(false);
+                  pm.openEditActivities();
+                }}
+              >
+                Edit Activity Categories
+              </button>
+            </>
+          )}
+          <button
+            type="button"
+            className="btn w-full"
+            onClick={() => {
+              setMoreOpen(false);
+              pm.exportIcs();
+            }}
+          >
+            Export .ics
+          </button>
+          {p.canExportCsv && (
+            <button
+              type="button"
+              className="btn w-full"
+              onClick={() => {
+                setMoreOpen(false);
+                pm.setExportCsvOpen(true);
+              }}
+            >
+              Export CSV
+            </button>
+          )}
+          <button
+            type="button"
+            className="btn w-full"
+            onClick={() => {
+              setMoreOpen(false);
+              printDocument({
+                title: buildPrintDocumentTitle(['BPWI_PM_Schedule', pm.monthLabel || p.month]),
+                preset: 'a4-landscape',
+              });
+            }}
+          >
+            Print / Save PDF
+          </button>
+        </div>
+      </SlideOver>
     </div>
   );
 }

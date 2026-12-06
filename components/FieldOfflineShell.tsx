@@ -1,10 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { supabaseBrowser } from '@/lib/supabase/client';
-import { addIsoDays, fmtTimeManila, formatShortDayDate, manilaNowMinutes, manilaToday } from '@/lib/date';
+import { addIsoDays, fmtTimeManila, manilaNowMinutes, manilaToday } from '@/lib/date';
 import { computePermissions } from '@/lib/permissions';
 import { isMissingCompletedByColumnError } from '@/lib/pm-credit';
 import { fetchPmLocations, isMissingPmLocationsTableError, type PmLocationRow } from '@/lib/pm-locations';
@@ -29,7 +28,7 @@ import {
   type FieldSnapshotTask,
 } from '@/lib/offline-queue';
 import MobileView from '@/components/MobileView';
-import { AlertBanner, EmptyState } from '@/components/ui';
+import { EmptyState } from '@/components/ui';
 
 /**
  * Offline-first app shell for `/field`.
@@ -408,21 +407,6 @@ export default function FieldOfflineShell() {
 
   return (
     <div className="stack-sm">
-      {snapshot.paviaTodayReadingLogged === false && (snapshot.canLogActivity || snapshot.canVerifyActivity) && (
-        <div className="tasks-shell" style={{ paddingBottom: 0 }}>
-          <AlertBanner tone="warn">
-            <div className="row-between-wrap" style={{ gap: 8 }}>
-              <span>
-                <strong>Pavia Plant Daily Meter Reading Due ({formatShortDayDate(liveToday)}):</strong> Please record today&apos;s plant meter readings.
-              </span>
-              <Link href="/pavia-plant" className="btn btn-primary btn-sm">
-                Log Pavia Meters
-              </Link>
-            </div>
-          </AlertBanner>
-        </div>
-      )}
-
       <MobileView
         key={`${liveToday}-${snapshot.savedAt}`}
         date={liveToday}
@@ -436,6 +420,7 @@ export default function FieldOfflineShell() {
         canLogActivity={snapshot.canLogActivity}
         canLogSampleActivity={snapshot.canLogSampleActivity}
         canVerifyActivity={snapshot.canVerifyActivity}
+        paviaTodayReadingLogged={snapshot.paviaTodayReadingLogged ?? null}
         userSignatureData={snapshot.userSignatureData ?? null}
         operators={snapshot.operators}
         profiles={snapshot.profiles}

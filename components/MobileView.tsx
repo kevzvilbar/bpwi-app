@@ -82,6 +82,7 @@ export default function MobileView(p: {
   canLogActivity?: boolean;
   canLogSampleActivity?: boolean;
   canVerifyActivity?: boolean;
+  paviaTodayReadingLogged?: boolean | null;
   userSignatureData?: string | null;
   operators: MobileOp[];
   profiles?: ActivityProfileLookup[];
@@ -504,6 +505,8 @@ export default function MobileView(p: {
         (p.operatorId && (a.lead_operator_id === p.operatorId || (a.crew_operator_ids ?? []).includes(p.operatorId))),
     ).length;
   }, [activities, p.userId, p.operatorId]);
+  const myOpName = p.operatorId ? opBy.get(p.operatorId)?.full_name : null;
+  const myGreeting = myOpName ? `Hi, ${myOpName.split(/\s+/)[0]}` : 'Today';
 
   return (
     <div className="tasks-shell stack-sm">
@@ -515,55 +518,41 @@ export default function MobileView(p: {
         </AlertBanner>
       )}
 
-      <div className="card card-pad-sm stack-xs mobile-toolbar-compact">
-        <div className="row-between-wrap" style={{ gap: 6 }}>
-          <div className="row-wrap text-xs" style={{ gap: 5 }}>
-            <Badge tone={myIsOff && !myStandby ? 'neutral' : 'info'} size="sm">{myShiftLabel}</Badge>
-            <span className="tabular-nums text-secondary-xs font-bold">
-              {myOpenCount} open · {myLogsCount} logged
-            </span>
-            {p.syncStatus && (
-              <span
-                className="row-xs"
-                style={{ gap: 4 }}
-                title={`Last updated: ${formatShortDayDate(p.syncStatus.snapshotDate)} · ${p.syncStatus.savedLabel}`}
-              >
-                <Badge tone={p.syncStatus.online ? 'ok' : 'warn'} size="sm">
-                  {p.syncStatus.online ? 'Synced' : 'Offline Snapshot'}
-                </Badge>
-                {p.syncStatus.online && (
-                  <button
-                    type="button"
-                    className="btn btn-xs"
-                    disabled={p.syncStatus.refreshing}
-                    aria-label="Refresh field data"
-                    title="Refresh field data"
-                    onClick={p.syncStatus.onRefresh}
-                    style={{ minHeight: 24, padding: '0 6px' }}
-                  >
-                    {p.syncStatus.refreshing ? (
-                      '…'
-                    ) : (
-                      <svg
-                        width="12"
-                        height="12"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2.2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        aria-hidden="true"
-                      >
-                        <polyline points="23 4 23 10 17 10" />
-                        <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
-                      </svg>
-                    )}
-                  </button>
-                )}
-              </span>
-            )}
-          </div>
+      <div className="card card-pad-sm row-between-wrap mobile-toolbar-compact" style={{ gap: 8 }}>
+        <div className="row-wrap" style={{ gap: 8, alignItems: 'center' }}>
+          <span style={{ fontSize: 15, fontWeight: 700, color: 'var(--text)' }}>{myGreeting}</span>
+          <Badge tone={myIsOff && !myStandby ? 'neutral' : 'info'} size="sm">{myShiftLabel}</Badge>
+        </div>
+        <div className="row-xs" style={{ gap: 6 }}>
+          {p.syncStatus?.online && (
+            <button
+              type="button"
+              className="btn btn-sm"
+              disabled={p.syncStatus.refreshing}
+              aria-label="Refresh field data"
+              title="Refresh field data"
+              onClick={p.syncStatus.onRefresh}
+            >
+              {p.syncStatus.refreshing ? (
+                '…'
+              ) : (
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <polyline points="23 4 23 10 17 10" />
+                  <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+                </svg>
+              )}
+            </button>
+          )}
           {(p.canLogActivity || p.canLogSampleActivity) && p.orgId && (
             <button
               type="button"
@@ -578,22 +567,97 @@ export default function MobileView(p: {
             </button>
           )}
         </div>
-        {p.syncStatus && (!p.syncStatus.online || p.syncStatus.syncError) && (
-          <div className="text-secondary-xs" style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-            <span>
-              Last updated: <b>{formatShortDayDate(p.syncStatus.snapshotDate)}</b> · <b>{p.syncStatus.savedLabel}</b>
-            </span>
-            {p.syncStatus.syncError && (
-              <span style={{ color: 'var(--danger)' }}>· {p.syncStatus.syncError}</span>
-            )}
-          </div>
-        )}
-        {p.syncStatus && p.syncStatus.online && !p.syncStatus.syncError && (
-          <span className="sr-only">
-            Last updated: {formatShortDayDate(p.syncStatus.snapshotDate)} · {p.syncStatus.savedLabel}
-          </span>
-        )}
+      </div>
 
+      {tab === 'tasks' && nextUpTask && taskFilter !== 'done' && (
+        <div className="mobile-only-block">
+          <div className={`card field-next-task-card is-hero${nextUpTask.scheduled_date < p.today ? ' is-overdue' : ''}`}>
+            <div className="row-between">
+              <span className="section-eyebrow">Next task</span>
+              <Badge size="sm" tone={nextUpTask.scheduled_date < p.today ? 'danger' : 'info'}>
+                {nextUpTask.scheduled_date < p.today ? 'Overdue' : formatShortDayDate(nextUpTask.scheduled_date)}
+              </Badge>
+            </div>
+            <div style={{ fontWeight: 700, fontSize: 16 }}>{nextUpTask.title}</div>
+            {(nextUpTask.locations.length > 0 || nextUpTask.asset) && (
+              <div className="field-next-task-meta">
+                {[nextUpTask.locations.join(', '), nextUpTask.asset].filter(Boolean).join(' · ')}
+              </div>
+            )}
+            {(p.canLogActivity || p.canLogSampleActivity) && p.orgId ? (
+              <button
+                type="button"
+                className="btn btn-hero-light field-thumb-cta"
+                onClick={() => {
+                  setLinkedPmForLog({
+                    id: nextUpTask.id,
+                    title: nextUpTask.title,
+                    activity_type: nextUpTask.activity_type,
+                    locations: nextUpTask.locations,
+                    asset: nextUpTask.asset,
+                    assigned_operator_ids: nextUpTask.assigned_operator_ids,
+                  });
+                  setLoggerOpen(true);
+                }}
+              >
+                Log Activity for Next Task
+              </button>
+            ) : p.canClosePm ? (
+              <button
+                type="button"
+                className="btn btn-hero-light field-thumb-cta"
+                onClick={() => setCompleteModal({ task: nextUpTask, mode: 'complete' })}
+              >
+                Complete Next Task
+              </button>
+            ) : null}
+          </div>
+        </div>
+      )}
+
+      {p.syncStatus && (
+        <div className="field-summary-status-line" title={`Last updated: ${formatShortDayDate(p.syncStatus.snapshotDate)} · ${p.syncStatus.savedLabel}`}>
+          <Badge tone={p.syncStatus.online ? 'ok' : 'warn'} size="sm">
+            {p.syncStatus.online ? 'Synced' : 'Offline Snapshot'}
+          </Badge>
+          <span className="tabular-nums font-bold">
+            {myOpenCount} open · {myLogsCount} logged
+          </span>
+          {p.paviaTodayReadingLogged === false && (p.canLogActivity || p.canVerifyActivity) && (
+            <>
+              <span aria-hidden="true">·</span>
+              <Link href="/pavia-plant" className="field-summary-status-link">
+                Pavia meters due
+              </Link>
+            </>
+          )}
+          {(!p.syncStatus.online || p.syncStatus.syncError) ? (
+            <span>
+              · Last updated: <b>{formatShortDayDate(p.syncStatus.snapshotDate)}</b> · <b>{p.syncStatus.savedLabel}</b>
+              {p.syncStatus.syncError ? <span style={{ color: 'var(--danger)' }}> · {p.syncStatus.syncError}</span> : null}
+            </span>
+          ) : (
+            <span className="sr-only">
+              Last updated: {formatShortDayDate(p.syncStatus.snapshotDate)} · {p.syncStatus.savedLabel}
+            </span>
+          )}
+        </div>
+      )}
+      {!p.syncStatus && (
+        <div className="field-summary-status-line">
+          <span className="tabular-nums font-bold">{myOpenCount} open · {myLogsCount} logged</span>
+          {p.paviaTodayReadingLogged === false && (p.canLogActivity || p.canVerifyActivity) && (
+            <>
+              <span aria-hidden="true">·</span>
+              <Link href="/pavia-plant" className="field-summary-status-link">
+                Pavia meters due
+              </Link>
+            </>
+          )}
+        </div>
+      )}
+
+      <div className="card card-pad-sm stack-xs mobile-toolbar-compact">
         <div className="row-between-wrap">
           <SegmentedTabs
             ariaLabel="Tasks and field views"
@@ -658,7 +722,7 @@ export default function MobileView(p: {
 
       {tab === 'tasks' && (
         <>
-          <div className="row-wrap text-xs font-bold tabular-nums">
+          <div className="row-wrap desktop-only text-xs font-bold tabular-nums">
             <Badge tone={delayedTasks.length > 0 ? 'danger' : 'neutral'} size="sm">{delayedTasks.length} Delayed</Badge>
             <Badge tone={dueTodayCount > 0 ? 'info' : 'neutral'} size="sm">{dueTodayCount} Today</Badge>
             <Badge tone="neutral" size="sm">{upcomingTasks.length} Upcoming</Badge>
@@ -692,49 +756,6 @@ export default function MobileView(p: {
           </div>
 
           <div className="mobile-only-block stack-sm">
-            {nextUpTask && taskFilter !== 'done' && (
-              <div className={`card field-next-task-card${nextUpTask.scheduled_date < p.today ? ' is-overdue' : ''}`}>
-                <div className="row-between">
-                  <span className="section-eyebrow">Next task</span>
-                  <Badge size="sm" tone={nextUpTask.scheduled_date < p.today ? 'danger' : 'info'}>
-                    {nextUpTask.scheduled_date < p.today ? 'Overdue' : formatShortDayDate(nextUpTask.scheduled_date)}
-                  </Badge>
-                </div>
-                <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--text)' }}>{nextUpTask.title}</div>
-                {(nextUpTask.locations.length > 0 || nextUpTask.asset) && (
-                  <div className="text-secondary-xs">
-                    {[nextUpTask.locations.join(', '), nextUpTask.asset].filter(Boolean).join(' · ')}
-                  </div>
-                )}
-                {(p.canLogActivity || p.canLogSampleActivity) && p.orgId ? (
-                  <button
-                    type="button"
-                    className="btn btn-primary field-thumb-cta"
-                    onClick={() => {
-                      setLinkedPmForLog({
-                        id: nextUpTask.id,
-                        title: nextUpTask.title,
-                        activity_type: nextUpTask.activity_type,
-                        locations: nextUpTask.locations,
-                        asset: nextUpTask.asset,
-                        assigned_operator_ids: nextUpTask.assigned_operator_ids,
-                      });
-                      setLoggerOpen(true);
-                    }}
-                  >
-                    Log Activity for Next Task
-                  </button>
-                ) : p.canClosePm ? (
-                  <button
-                    type="button"
-                    className="btn btn-primary field-thumb-cta"
-                    onClick={() => setCompleteModal({ task: nextUpTask, mode: 'complete' })}
-                  >
-                    Complete Next Task
-                  </button>
-                ) : null}
-              </div>
-            )}
             <SegmentedTabs
               ariaLabel="Filter PM tasks"
               fullWidth

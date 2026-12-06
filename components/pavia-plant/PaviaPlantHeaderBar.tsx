@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
 import { BAG_FILTER_ACTIVITY_TYPE } from '@/lib/bag-filter';
 import { CHEMICAL_DOSING_ACTIVITY_TYPE } from '@/lib/chemical-dosing';
@@ -7,7 +8,7 @@ import { CHLORINE_REFILL_ACTIVITY_TYPE } from '@/lib/chlorine-refill';
 import { formatShortDateRange } from '@/lib/date';
 import { STOCK_TRANSFER_ACTIVITY_TYPE } from '@/lib/stock-transfer';
 import { shiftMonth } from '@/lib/water-loss-tabulation';
-import { PageHeader } from '@/components/ui';
+import { PageHeader, SlideOver } from '@/components/ui';
 
 const QUICK_LOG_ACTIONS = [
   { activityType: CHEMICAL_DOSING_ACTIVITY_TYPE, label: '+ PAC / Polymer' },
@@ -69,6 +70,8 @@ export default function PaviaPlantHeaderBar({
   onSetFromDate,
   onSetToDate,
 }: PaviaPlantHeaderBarProps) {
+  const [moreOpen, setMoreOpen] = useState(false);
+
   return (
     <div className="card card-pad stack-sm">
       <PageHeader
@@ -87,47 +90,58 @@ export default function PaviaPlantHeaderBar({
                 + Log Daily Meters
               </button>
             )}
-            {canManageCosts && (
-              <>
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  disabled={schemaMissing}
-                  onClick={onOpenConfig}
-                >
-                  Plant Settings
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  disabled={schemaMissing}
-                  onClick={onOpenRates}
-                >
-                  Cost &amp; Tariff Rates
-                </button>
-              </>
-            )}
-            <button type="button" className="btn btn-sm" disabled={loading} onClick={onExportCsv}>
-              Export CSV
+            <button
+              type="button"
+              className="btn btn-sm mobile-only-block"
+              aria-haspopup="dialog"
+              aria-expanded={moreOpen}
+              onClick={() => setMoreOpen(true)}
+            >
+              More
             </button>
-            <button type="button" className="btn btn-sm" disabled={loading} onClick={onPrint}>
-              Print / Save PDF
-            </button>
-            {isCockpitPage ? (
-              <Link href="/activities" className="btn btn-sm">
-                ← Activities Monitor
-              </Link>
-            ) : (
-              <Link href="/pavia-plant" className="btn btn-sm">
-                Open Full Cockpit ↗
-              </Link>
-            )}
+            <span className="desktop-only-flex">
+              {canManageCosts && (
+                <>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    disabled={schemaMissing}
+                    onClick={onOpenConfig}
+                  >
+                    Plant Settings
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    disabled={schemaMissing}
+                    onClick={onOpenRates}
+                  >
+                    Cost &amp; Tariff Rates
+                  </button>
+                </>
+              )}
+              <button type="button" className="btn btn-sm" disabled={loading} onClick={onExportCsv}>
+                Export CSV
+              </button>
+              <button type="button" className="btn btn-sm" disabled={loading} onClick={onPrint}>
+                Print / Save PDF
+              </button>
+              {isCockpitPage ? (
+                <Link href="/activities" className="btn btn-sm">
+                  ← Activities Monitor
+                </Link>
+              ) : (
+                <Link href="/pavia-plant" className="btn btn-sm">
+                  Open Full Cockpit ↗
+                </Link>
+              )}
+            </span>
           </>
         }
       />
 
       {showQuickLog && (
-        <div className="field-subpanel stack-xs">
+        <div className="field-subpanel stack-xs desktop-only">
           <div className="text-secondary-xs font-bold">Unified Daily Check-In (Pavia Plant)</div>
           <div className="row-wrap" style={{ gap: 6 }}>
             {QUICK_LOG_ACTIONS.map((qa) => (
@@ -143,6 +157,98 @@ export default function PaviaPlantHeaderBar({
           </div>
         </div>
       )}
+
+      <SlideOver
+        open={moreOpen}
+        onClose={() => setMoreOpen(false)}
+        title="Pavia Plant Tools & Actions"
+        titleId="pavia-more-sheet-title"
+        size="sm"
+      >
+        <div className="stack-md">
+          {showQuickLog && (
+            <div className="stack-xs">
+              <div className="text-secondary-xs font-bold">Unified Daily Check-In</div>
+              <div className="grid-2" style={{ gap: 8 }}>
+                {QUICK_LOG_ACTIONS.map((qa) => (
+                  <button
+                    key={qa.activityType}
+                    type="button"
+                    className="btn"
+                    onClick={() => {
+                      setMoreOpen(false);
+                      onQuickLog(qa.activityType);
+                    }}
+                  >
+                    {qa.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="stack-xs">
+            <div className="text-secondary-xs font-bold">Plant Actions</div>
+            {canManageCosts && (
+              <>
+                <button
+                  type="button"
+                  className="btn w-full"
+                  disabled={schemaMissing}
+                  onClick={() => {
+                    setMoreOpen(false);
+                    onOpenConfig();
+                  }}
+                >
+                  Plant Settings
+                </button>
+                <button
+                  type="button"
+                  className="btn w-full"
+                  disabled={schemaMissing}
+                  onClick={() => {
+                    setMoreOpen(false);
+                    onOpenRates();
+                  }}
+                >
+                  Cost &amp; Tariff Rates
+                </button>
+              </>
+            )}
+            <button
+              type="button"
+              className="btn w-full"
+              disabled={loading}
+              onClick={() => {
+                setMoreOpen(false);
+                onExportCsv();
+              }}
+            >
+              Export CSV
+            </button>
+            <button
+              type="button"
+              className="btn w-full"
+              disabled={loading}
+              onClick={() => {
+                setMoreOpen(false);
+                onPrint();
+              }}
+            >
+              Print / Save PDF
+            </button>
+            {isCockpitPage ? (
+              <Link href="/activities" className="btn w-full" onClick={() => setMoreOpen(false)}>
+                ← Activities Monitor
+              </Link>
+            ) : (
+              <Link href="/pavia-plant" className="btn w-full" onClick={() => setMoreOpen(false)}>
+                Open Full Cockpit ↗
+              </Link>
+            )}
+          </div>
+        </div>
+      </SlideOver>
 
       <div className="row-wrap" style={{ gap: 10, alignItems: 'flex-end' }}>
         <div className="row-wrap" style={{ gap: 4, alignItems: 'center' }}>
