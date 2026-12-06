@@ -4,9 +4,11 @@ import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { fmtTimeManila, formatShortDayDate } from '@/lib/date';
+import { isValidCoordinate } from '@/lib/route-footprints';
 import { ACTIVITY_BY_ID, type DailyActivityRow } from '@/lib/activity-types';
 import { formatTelemetrySummary } from '@/lib/activity-telemetry';
 import { resolveActivityPhotoUrl } from '@/lib/activity-media';
+import MiniLocationMap, { type MiniMapPoint } from '@/components/MiniLocationMap';
 import {
   CONSUMABLE_CATEGORY_LABELS,
   formatInventoryQtyWithPack,
@@ -80,6 +82,25 @@ export default function SiteDetailView({
   const opById = useMemo(() => new Map(operators.map((o) => [o.id, o])), [operators]);
   const areaById = useMemo(() => new Map(areas.map((a) => [a.id, a])), [areas]);
   const photos = useMemo(() => extractSitePhotos(activities), [activities]);
+  const gpsPoints = useMemo<MiniMapPoint[]>(() => {
+    const seen = new Set<string>();
+    const pts: MiniMapPoint[] = [];
+    for (const a of activities) {
+      if (a.gps_lat == null || a.gps_lng == null || !isValidCoordinate(a.gps_lat, a.gps_lng)) continue;
+      const key = `${a.gps_lat.toFixed(4)},${a.gps_lng.toFixed(4)}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const def = ACTIVITY_BY_ID[a.activity_type];
+      pts.push({
+        lat: a.gps_lat,
+        lng: a.gps_lng,
+        label: `${siteName} · ${def?.shortLabel ?? a.activity_type} (${formatShortDayDate(a.activity_date)})`,
+        color: def?.color,
+      });
+      if (pts.length >= 20) break;
+    }
+    return pts;
+  }, [activities, siteName]);
 
   const activityTrend = useMemo(
     () => buildDailyCountSeries(activities.map((a) => a.activity_date)),
@@ -398,6 +419,22 @@ export default function SiteDetailView({
             </div>
             {renderPhotosBlock(8)}
           </section>
+
+          {gpsPoints.length > 0 && (
+            <section className="card card-pad stack-sm" style={{ gridColumn: '1 / -1' }}>
+              <div className="row-between-wrap" style={{ gap: 8 }}>
+                <strong style={{ fontSize: 14.5 }}>Site Location Map</strong>
+                <span className="text-secondary-xs tabular-nums">
+                  {gpsPoints.length} logged GPS point{gpsPoints.length === 1 ? '' : 's'}
+                </span>
+              </div>
+              <MiniLocationMap
+                points={gpsPoints}
+                height={190}
+                title={`Map for ${siteName}`}
+              />
+            </section>
+          )}
         </div>
       )}
 

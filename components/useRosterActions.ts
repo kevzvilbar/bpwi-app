@@ -101,8 +101,7 @@ export function useRosterActions(p: RosterProps) {
   const [density, setDensity] = useState<'compact' | 'comfortable'>('comfortable');
   const [showTotals, setShowTotals] = useState(false);
   const [dayRange, setDayRange] = useState<'all' | 'first' | 'second'>('all');
-  const [desktopPaletteOpen, setDesktopPaletteOpen] = useState(true);
-  const [mobileToolsOpen, setMobileToolsOpen] = useState(false);
+  const [editMode, setEditMode] = useState(false);
   const [confirmFill, setConfirmFill] = useState<{ opId: string; opName: string; date: string; count: number } | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -119,6 +118,7 @@ export function useRosterActions(p: RosterProps) {
   const hasActiveEdit = p.canEdit && (p.role !== 'manager' || (!grantExpired && isGrantActiveAt(p.editGrant)));
   const isPropose = p.role === 'manager' && !hasActiveEdit;
   const canOperate = hasActiveEdit || Boolean(p.canPropose) || p.role === 'manager';
+  const isEditing = canOperate && editMode;
   const shouldProposeDate = useCallback(
     (date: string) => p.role === 'manager' && (!hasActiveEdit || !canManagerDirectEditDate(p.editGrant, date)),
     [hasActiveEdit, p.editGrant, p.role],
@@ -331,7 +331,7 @@ export function useRosterActions(p: RosterProps) {
   }
 
   function handleUndo() {
-    if (!canOperate || undoStack.length === 0) return;
+    if (!isEditing || undoStack.length === 0) return;
     const last = undoStack[undoStack.length - 1];
     setUndoStack((s) => s.slice(0, -1));
     setRedoStack((s) => [...s, last]);
@@ -339,7 +339,7 @@ export function useRosterActions(p: RosterProps) {
   }
 
   function handleRedo() {
-    if (!canOperate || redoStack.length === 0) return;
+    if (!isEditing || redoStack.length === 0) return;
     const last = redoStack[redoStack.length - 1];
     setRedoStack((s) => s.slice(0, -1));
     setUndoStack((s) => [...s, last]);
@@ -348,7 +348,7 @@ export function useRosterActions(p: RosterProps) {
 
   const keyHandlerRef = useRef<(e: KeyboardEvent) => void>(() => {});
   keyHandlerRef.current = (e: KeyboardEvent) => {
-    if (importOpen || confirmFill || ctxMenu || document.querySelector('[role="dialog"]')) return;
+    if (!isEditing || importOpen || confirmFill || ctxMenu || document.querySelector('[role="dialog"]')) return;
     const tag = (e.target as HTMLElement)?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
     if (e.key === 'Escape' && mode === 'copy') {
@@ -376,11 +376,11 @@ export function useRosterActions(p: RosterProps) {
   };
 
   useEffect(() => {
-    if (!canOperate) return;
+    if (!isEditing) return;
     const onKeyDown = (e: KeyboardEvent) => keyHandlerRef.current(e);
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [canOperate]);
+  }, [isEditing]);
 
   async function persistShiftEntries(entries: ShiftHistoryItem[]) {
     if (entries.length === 0) return;
@@ -418,7 +418,7 @@ export function useRosterActions(p: RosterProps) {
   }
 
   async function setStandbyValue(opId: string, date: string, nextType: string | null) {
-    if (!canOperate) return;
+    if (!isEditing) return;
     setMsg('');
     const prevSb = standbyMap.get(cellKey(opId, date)) ?? null;
     const nextSb: Standby | null = nextType ? { operator_id: opId, schedule_date: date, standby_type: nextType } : null;
@@ -450,7 +450,7 @@ export function useRosterActions(p: RosterProps) {
   }
 
   async function clearCell(opId: string, date: string) {
-    if (!canOperate) return;
+    if (!isEditing) return;
     setMsg('');
     const existing = cell.get(cellKey(opId, date)) ?? null;
     if (!existing) return;
@@ -458,7 +458,7 @@ export function useRosterActions(p: RosterProps) {
   }
 
   async function fillRight(opId: string, fromDate: string) {
-    if (!canOperate) return;
+    if (!isEditing) return;
     const source = cell.get(cellKey(opId, fromDate));
     if (!source) { setMsg('Select a cell with an assignment before filling right.'); return; }
     const normalizedShiftId = normalizeShiftForArea(source.shift_type_id, source.area_code_id, areaBy, offShift);
@@ -477,6 +477,7 @@ export function useRosterActions(p: RosterProps) {
   }
 
   function applyBrushLocal(opId: string, date: string) {
+    if (!isEditing) return;
     const batch = dragRef.current;
     if (!batch) return;
     const k = cellKey(opId, date);
@@ -510,7 +511,7 @@ export function useRosterActions(p: RosterProps) {
   }
 
   const clip = useRosterClipboard({
-    canOperate,
+    canOperate: isEditing,
     filteredOperators,
     days,
     cell,
@@ -540,7 +541,7 @@ export function useRosterActions(p: RosterProps) {
   }, []);
 
   async function activateCell(opId: string, date: string) {
-    if (!canOperate) return;
+    if (!isEditing) return;
     setMsg('');
     if (mode === 'copy') {
       await clip.activateCopyCell(opId, date);
@@ -633,8 +634,22 @@ export function useRosterActions(p: RosterProps) {
         ? selectedArea?.code ?? (selectedShiftCode || 'OFF')
         : `${selectedShiftCode || '—'} + ${selectedArea?.code ?? DEFAULT_STATION_CODE}`;
 
+  const toggleEditMode = useCallback(() => {
+    if (!canOperate) return;
+    setEditMode((prev) => {
+      const next = !prev;
+      if (!next) {
+        dragRef.current = null;
+        clip.resetCopySource();
+        setMode('paint');
+        setCtxMenu(null);
+      }
+      return next;
+    });
+  }, [canOperate, clip]);
+
   return {
-    hasActiveEdit, isPropose, canOperate, holidayByDate,
+    hasActiveEdit, isPropose, canOperate, isEditing, editMode, toggleEditMode, holidayByDate,
     draftItems: drafts.draftItems, proposedDraftItems: drafts.proposedDraftItems,
     submitModalOpen: drafts.submitModalOpen, setSubmitModalOpen: drafts.setSubmitModalOpen,
     submitNote: drafts.submitNote, setSubmitNote: drafts.setSubmitNote,
@@ -649,8 +664,7 @@ export function useRosterActions(p: RosterProps) {
     updateCopySelection: clip.updateCopySelection,
     pasteCopiedBlockAt: clip.pasteCopiedBlockAt,
     shiftId, areaId, search, setSearch, isPending, saveState, msg,
-    showHint, setShowHint, density, toggleDensity, showTotals, toggleTotals, dayRange, setDayRange, desktopPaletteOpen, setDesktopPaletteOpen,
-    mobileToolsOpen, setMobileToolsOpen,
+    showHint, setShowHint, density, toggleDensity, showTotals, toggleTotals, dayRange, setDayRange,
     confirmFill, setConfirmFill, importOpen, setImportOpen, importing, importStatus, setImportStatus,
     ctxMenu, setCtxMenu, canUndo: undoStack.length > 0, canRedo: redoStack.length > 0,
     dragRef, monthLabel, days, cell, standbyMap, shiftBy, areaBy, pmByCell,

@@ -64,7 +64,7 @@ export default function PmPlanner(p: PmPlannerProps) {
           </div>
 
           {p.canEdit && (
-            <button className="btn btn-add" onClick={() => pm.openDraft(pm.blank(pm.selectedDate))}>
+            <button className="btn btn-primary" onClick={() => pm.openDraft(pm.blank(pm.selectedDate))}>
               + Schedule<span className="pm-label-desktop"> PM</span>
             </button>
           )}
@@ -290,7 +290,6 @@ export default function PmPlanner(p: PmPlannerProps) {
                   cursor: 'pointer',
                   outline: isSelected ? '2px solid var(--teal)' : 'none',
                   outlineOffset: -2,
-                  opacity: inMonth ? 1 : 0.65,
                 }}
               >
                 <div className="text-center" style={{ marginBottom: 4 }}>
@@ -312,7 +311,7 @@ export default function PmPlanner(p: PmPlannerProps) {
                     style={{
                       fontSize: dayNum === 1 ? 10 : 11,
                       background: isToday ? 'var(--primary)' : hol ? 'var(--danger-bg)' : 'transparent',
-                      color: isToday ? 'var(--primary-fg)' : hol ? 'var(--danger-fg)' : inMonth ? 'var(--text)' : 'var(--text-muted)',
+                      color: isToday ? 'var(--primary-fg)' : hol ? 'var(--danger-fg)' : inMonth ? 'var(--text)' : 'var(--text-secondary)',
                     }}
                     title={hol ? hol.name : undefined}
                   >

@@ -340,7 +340,7 @@ export function formatPmShortChipDate(dateStr: string, referenceYear?: number): 
   const parts = parseIsoDateParts(dateStr);
   if (!parts) return dateStr;
   const dow = new Date(Date.UTC(parts.year, parts.monthIdx, parts.day)).getUTCDay();
-  const base = `${PM_WEEKDAYS_SHORT[dow]}, ${PM_MONTHS_SHORT[parts.monthIdx]} ${parts.day}`;
+  const base = `${PM_WEEKDAYS_SHORT[dow]}, ${parts.day} ${PM_MONTHS_SHORT[parts.monthIdx]}`;
   if (referenceYear !== undefined && parts.year !== referenceYear) {
     return `${base} '${String(parts.year).slice(-2)}`;
   }

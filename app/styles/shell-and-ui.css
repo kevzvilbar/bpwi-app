@@ -108,6 +108,52 @@
   max-width: 240px;
 }
 
+.topbar-section-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text);
+  max-width: 260px;
+}
+
+.topbar-user-menu-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 9px 3px 5px;
+  min-height: 34px;
+  border-radius: var(--radius-pill);
+}
+
+.topbar-user-avatar {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--primary-fg);
+  font-size: 11px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.topbar-user-menu-name {
+  font-size: 12.5px;
+  font-weight: 700;
+  max-width: 140px;
+}
+
+.topbar-user-menu-panel {
+  min-width: 220px;
+  padding: 6px;
+}
+
+.topbar-user-menu-header {
+  padding: 6px 10px 8px;
+  border-bottom: 1px solid var(--border-light);
+  margin-bottom: 4px;
+}
+
 .mobile-topbar-brand,
 .mobile-menu-btn {
   display: none;

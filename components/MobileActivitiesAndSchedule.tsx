@@ -205,15 +205,29 @@ export default function MobileActivitiesAndSchedule({
                   {act.notes && <div style={{ fontSize: 12.5, color: 'var(--text)' }}>{act.notes}</div>}
                   {reviewer && (
                     <div
+                      className="row-xs"
                       style={{
                         fontSize: 11.5,
                         fontWeight: 700,
                         color: reviewer.action === 'verified' ? 'var(--ok-fg)' : 'var(--danger)',
                       }}
                     >
-                      {reviewer.action === 'verified' ? '✓ Verified by ' : '⚠ Flagged by '}
-                      {reviewer.name}
-                      {reviewer.reviewedAt ? ` · ${fmtTimeManila(reviewer.reviewedAt)}` : ''}
+                      {reviewer.action === 'verified' ? (
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <polyline points="20 6 9 17 4 12" />
+                        </svg>
+                      ) : (
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+                          <line x1="12" y1="9" x2="12" y2="13" />
+                          <line x1="12" y1="17" x2="12.01" y2="17" />
+                        </svg>
+                      )}
+                      <span>
+                        {reviewer.action === 'verified' ? 'Verified by ' : 'Flagged by '}
+                        {reviewer.name}
+                        {reviewer.reviewedAt ? ` · ${fmtTimeManila(reviewer.reviewedAt)}` : ''}
+                      </span>
                     </div>
                   )}
                   {Array.isArray(act.photo_urls) && act.photo_urls.length > 0 && !act.photos_purged_at && (

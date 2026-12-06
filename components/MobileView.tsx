@@ -496,37 +496,53 @@ export default function MobileView(p: {
       )}
 
       <div className="card card-pad-sm stack-xs mobile-toolbar-compact">
-        {p.syncStatus && (
-          <div className="row-between-wrap" style={{ gap: 6, paddingBottom: 6, borderBottom: '1px solid var(--border-light)' }}>
-            <div className="row-wrap" style={{ fontSize: 12, gap: 6 }}>
-              <Badge tone={p.syncStatus.online ? 'ok' : 'warn'} size="sm">
-                {p.syncStatus.online ? 'Synced · Online' : 'Offline Snapshot'}
-              </Badge>
-              <span style={{ color: 'var(--text-secondary)' }}>
-                Last updated: <b>{formatShortDayDate(p.syncStatus.snapshotDate)}</b> · <b>{p.syncStatus.savedLabel}</b>
-              </span>
-              {p.syncStatus.syncError && (
-                <span style={{ color: 'var(--danger)' }}>· {p.syncStatus.syncError}</span>
-              )}
-            </div>
-            {p.syncStatus.online && (
-              <button
-                type="button"
-                className="btn btn-xs"
-                disabled={p.syncStatus.refreshing}
-                onClick={p.syncStatus.onRefresh}
-              >
-                {p.syncStatus.refreshing ? 'Refreshing…' : 'Refresh'}
-              </button>
-            )}
-          </div>
-        )}
-        <div className="row-between-wrap">
-          <div className="row-wrap text-xs">
+        <div className="row-between-wrap" style={{ gap: 6 }}>
+          <div className="row-wrap text-xs" style={{ gap: 5 }}>
             <Badge tone={myIsOff && !myStandby ? 'neutral' : 'info'} size="sm">{myShiftLabel}</Badge>
             <span className="tabular-nums text-secondary-xs font-bold">
               {myOpenCount} open · {myLogsCount} logged
             </span>
+            {p.syncStatus && (
+              <span
+                className="row-xs"
+                style={{ gap: 4 }}
+                title={`Last updated: ${formatShortDayDate(p.syncStatus.snapshotDate)} · ${p.syncStatus.savedLabel}`}
+              >
+                <Badge tone={p.syncStatus.online ? 'ok' : 'warn'} size="sm">
+                  {p.syncStatus.online ? 'Synced' : 'Offline Snapshot'}
+                </Badge>
+                {p.syncStatus.online && (
+                  <button
+                    type="button"
+                    className="btn btn-xs"
+                    disabled={p.syncStatus.refreshing}
+                    aria-label="Refresh field data"
+                    title="Refresh field data"
+                    onClick={p.syncStatus.onRefresh}
+                    style={{ minHeight: 24, padding: '0 6px' }}
+                  >
+                    {p.syncStatus.refreshing ? (
+                      '…'
+                    ) : (
+                      <svg
+                        width="12"
+                        height="12"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                      >
+                        <polyline points="23 4 23 10 17 10" />
+                        <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+                      </svg>
+                    )}
+                  </button>
+                )}
+              </span>
+            )}
           </div>
           {(p.canLogActivity || p.canLogSampleActivity) && p.orgId && (
             <button
@@ -534,10 +550,29 @@ export default function MobileView(p: {
               className="btn btn-primary btn-sm font-bold"
               onClick={() => { setLinkedPmForLog(null); setLoggerOpen(true); }}
             >
-              {p.canLogActivity ? '+ Log Activity' : '+ Log Sample'}
+              {p.canLogActivity ? (
+                <>+ Log<span className="desktop-only"> Activity</span></>
+              ) : (
+                <>+ Log<span className="desktop-only"> Sample</span></>
+              )}
             </button>
           )}
         </div>
+        {p.syncStatus && (!p.syncStatus.online || p.syncStatus.syncError) && (
+          <div className="text-secondary-xs" style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            <span>
+              Last updated: <b>{formatShortDayDate(p.syncStatus.snapshotDate)}</b> · <b>{p.syncStatus.savedLabel}</b>
+            </span>
+            {p.syncStatus.syncError && (
+              <span style={{ color: 'var(--danger)' }}>· {p.syncStatus.syncError}</span>
+            )}
+          </div>
+        )}
+        {p.syncStatus && p.syncStatus.online && !p.syncStatus.syncError && (
+          <span className="sr-only">
+            Last updated: {formatShortDayDate(p.syncStatus.snapshotDate)} · {p.syncStatus.savedLabel}
+          </span>
+        )}
 
         <div className="row-between-wrap">
           <SegmentedTabs

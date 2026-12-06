@@ -175,12 +175,25 @@ export default function ActivityFeedCard({
 
       {reviewer && (
         <div
-          className="text-xs font-bold"
+          className="text-xs font-bold row-xs"
           style={{ color: reviewer.action === 'verified' ? 'var(--ok-fg)' : 'var(--danger)' }}
         >
-          {reviewer.action === 'verified' ? '✓ Verified by ' : '⚠ Flagged by '}
-          {reviewer.name}
-          {reviewer.reviewedAt ? ` · ${fmtTimeManila(reviewer.reviewedAt)}` : ''}
+          {reviewer.action === 'verified' ? (
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <polyline points="20 6 9 17 4 12" />
+            </svg>
+          ) : (
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+              <line x1="12" y1="9" x2="12" y2="13" />
+              <line x1="12" y1="17" x2="12.01" y2="17" />
+            </svg>
+          )}
+          <span>
+            {reviewer.action === 'verified' ? 'Verified by ' : 'Flagged by '}
+            {reviewer.name}
+            {reviewer.reviewedAt ? ` · ${fmtTimeManila(reviewer.reviewedAt)}` : ''}
+          </span>
         </div>
       )}
 
@@ -309,7 +322,10 @@ export default function ActivityFeedCard({
             className="btn btn-primary btn-sm"
             onClick={onVerify}
           >
-            ✓ Verify
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <polyline points="20 6 9 17 4 12" />
+            </svg>
+            Verify
           </button>
         )}
         {canVerifyActivity && !act.is_sample && act.status !== 'flagged' && (
@@ -318,7 +334,12 @@ export default function ActivityFeedCard({
             className="btn btn-sm btn-danger-soft"
             onClick={onToggleFlag}
           >
-            ⚠ Flag
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+              <line x1="12" y1="9" x2="12" y2="13" />
+              <line x1="12" y1="17" x2="12.01" y2="17" />
+            </svg>
+            Flag
           </button>
         )}
         {canVerifyActivity && !act.is_sample && !act.photos_purged_at && Array.isArray(act.photo_urls) && act.photo_urls.length > 0 && onTogglePhotoHold && (

@@ -159,4 +159,31 @@ describe('Nav role-based workspaces', () => {
     );
     expect(container).toBeEmptyDOMElement();
   });
+
+  it('shortens legacy Operations & Plant Schedule title and moves the role badge into the account menu', async () => {
+    mockPathname = '/activities';
+    const user = userEvent.setup();
+    render(
+      <Nav
+        {...baseProps}
+        appTitle="Operations & Plant Schedule"
+        userName="Kevin Vilbar"
+        role="manager"
+        isAdmin={false}
+        canGenerate={false}
+        canApprove={false}
+        canVerifyActivity={true}
+      />,
+    );
+
+    expect(screen.getAllByText('Plant Operations').length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText('Operations & Plant Schedule')).not.toBeInTheDocument();
+
+    const accountBtn = screen.getByRole('button', { name: 'Open account menu' });
+    await user.click(accountBtn);
+    const menu = screen.getByRole('menu');
+    expect(within(menu).getByText('dept head')).toBeInTheDocument();
+    expect(within(menu).getByRole('menuitem', { name: /Dark Mode/i })).toBeInTheDocument();
+    expect(within(menu).getByRole('menuitem', { name: /Sign out/i })).toBeInTheDocument();
+  });
 });

@@ -353,7 +353,7 @@ export default function PmDayInspector({
 
       {canEdit && (
         <button
-          className="btn btn-add"
+          className="btn btn-primary"
           style={{
             width: '100%',
             padding: '8px 12px',

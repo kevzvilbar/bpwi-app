@@ -4093,6 +4093,132 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
     await setAuthUid(db, null);
     await db.exec(sql51);
 
+    // 27d. Migration 052: Schedulers and department heads can undo their own recent verification (<= 10m)
+    const sql52 = fs.readFileSync(path.join(MIGRATIONS_DIR, '052_allow_self_verification_undo.sql'), 'utf8');
+    await setAuthUid(db, null);
+    await db.exec(sql52);
+
+    const undoActIdRes = await runAs(
+      subUserId,
+      async () =>
+        db.query<{ id: string }>(
+          `insert into daily_activities (organization_id, activity_date, logged_by, lead_operator_id, activity_type, status, is_sample)
+           values ($1, $2, $3, $4, 'pump_monitoring', 'submitted', false)
+           returning id`,
+          [orgId, manilaTodaySql, subUserId, subOpId],
+        ),
+      true,
+    );
+    const undoActId = undoActIdRes.rows[0].id;
+
+    // Scheduler verifies then immediately undoes back to submitted
+    await runAs(
+      schedUserId,
+      async () => {
+        const ver = await db.query(
+          `update daily_activities set status = 'verified', verified_by = $2, verified_at = now(), review_note = null where id = $1`,
+          [undoActId, schedUserId],
+        );
+        assert.equal(ver.affectedRows, 1, 'scheduler verifies log');
+        const undo = await db.query(
+          `update daily_activities set status = 'submitted', verified_by = null, verified_at = null, review_note = null where id = $1`,
+          [undoActId],
+        );
+        assert.equal(undo.affectedRows, 1, 'scheduler can undo own recent verification');
+      },
+      true,
+    );
+
+    // Manager verifies then immediately undoes back to submitted
+    await runAs(
+      mgr1Id,
+      async () => {
+        const ver = await db.query(
+          `update daily_activities set status = 'verified', verified_by = $2, verified_at = now(), review_note = null where id = $1`,
+          [undoActId, mgr1Id],
+        );
+        assert.equal(ver.affectedRows, 1, 'manager verifies log');
+        const undo = await db.query(
+          `update daily_activities set status = 'submitted', verified_by = null, verified_at = null, review_note = null where id = $1`,
+          [undoActId],
+        );
+        assert.equal(undo.affectedRows, 1, 'manager can undo own recent verification');
+      },
+      true,
+    );
+
+    // Verify again as manager, then assert another reviewer (scheduler) cannot undo it
+    await runAs(
+      mgr1Id,
+      () =>
+        db.query(
+          `update daily_activities set status = 'verified', verified_by = $2, verified_at = now(), review_note = null where id = $1`,
+          [undoActId, mgr1Id],
+        ),
+      true,
+    );
+    await assert.rejects(
+      () =>
+        runAs(schedUserId, () =>
+          db.query(
+            `update daily_activities set status = 'submitted', verified_by = null, verified_at = null, review_note = null where id = $1`,
+            [undoActId],
+          ),
+        ),
+      /may only verify or flag/i,
+      'scheduler must not undo a verification performed by another reviewer',
+    );
+
+    // Cannot undo to submitted while keeping verified_by / verified_at or demoting to draft
+    await assert.rejects(
+      () =>
+        runAs(mgr1Id, () =>
+          db.query(
+            `update daily_activities set status = 'submitted' where id = $1`,
+            [undoActId],
+          ),
+        ),
+      /may only verify or flag/i,
+      'manager must clear verified_by/verified_at when undoing verification',
+    );
+    await assert.rejects(
+      () =>
+        runAs(mgr1Id, () =>
+          db.query(
+            `update daily_activities set status = 'draft', verified_by = null, verified_at = null where id = $1`,
+            [undoActId],
+          ),
+        ),
+      /may only verify or flag/i,
+      'reviewer must not demote verified log to draft',
+    );
+
+    // Backdate verification > 10m as superuser and assert own undo is rejected
+    await setAuthUid(db, null);
+    await db.query(
+      `update daily_activities
+       set verified_at = now() - interval '15 minutes',
+           updated_at = now() - interval '15 minutes'
+       where id = $1`,
+      [undoActId],
+    );
+    await assert.rejects(
+      () =>
+        runAs(mgr1Id, () =>
+          db.query(
+            `update daily_activities set status = 'submitted', verified_by = null, verified_at = null, review_note = null where id = $1`,
+            [undoActId],
+          ),
+        ),
+      /may only verify or flag/i,
+      'manager cannot undo verification after the 10-minute window',
+    );
+
+    await setAuthUid(db, null);
+    await db.query(`delete from daily_activities where id = $1`, [undoActId]);
+    // Re-running 052 migration is idempotent
+    await db.exec(sql52);
+
     // 28. End-state catalog audit: RLS, policies, and SECURITY DEFINER search_path
     const definerFns = await db.query<{ name: string; proconfig: string[] | null }>(
       `select p.proname::text as name, p.proconfig

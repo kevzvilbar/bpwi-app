@@ -208,9 +208,30 @@ describe('Roster', () => {
     expect(within(grid).getByText('Bob Reyes')).toBeInTheDocument();
   });
 
+  it('opens in view mode by default so stray clicks do not modify the schedule', async () => {
+    const user = userEvent.setup();
+    renderRoster({ role: 'admin', canEdit: true });
+
+    expect(screen.queryByRole('button', { name: 'FD (default)' })).not.toBeInTheDocument();
+    const grid = screen.getByRole('grid');
+    const targetCell = within(grid).getByRole('gridcell', {
+      name: /Alice Santos, 2026-04-05, No shift/i,
+    });
+
+    await user.click(targetCell);
+    expect(scheduleUpsertMock).not.toHaveBeenCalled();
+
+    const editBtn = screen.getByRole('button', { name: 'Edit' });
+    await user.click(editBtn);
+    expect(screen.getByRole('button', { name: 'Done Editing' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'FD (default)' })).toBeInTheDocument();
+  });
+
   it('persists a direct schedule_assignments upsert when clicking a gridcell as an editor', async () => {
     const user = userEvent.setup();
     renderRoster({ role: 'admin', canEdit: true });
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
 
     const grid = screen.getByRole('grid');
     const targetCell = within(grid).getByRole('gridcell', {
@@ -259,6 +280,8 @@ describe('Roster', () => {
       canPropose: true,
       editGrant: grant,
     });
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
 
     const grid = screen.getByRole('grid');
 
@@ -309,6 +332,8 @@ describe('Roster', () => {
     const user = userEvent.setup();
     renderRoster({ role: 'admin', canEdit: true });
 
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+
     const grid = screen.getByRole('grid');
     const cell = within(grid).getByRole('gridcell', {
       name: /Bob Reyes, 2026-04-03, No shift/i,
@@ -337,6 +362,8 @@ describe('Roster', () => {
   it('reverts a proposed shift edit via draft discard on Ctrl+Z without direct schedule_assignments writes', async () => {
     const user = userEvent.setup();
     renderRoster({ role: 'manager', canEdit: false, canPropose: true });
+
+    await user.click(screen.getByRole('button', { name: 'Propose Changes' }));
 
     const grid = screen.getByRole('grid');
     const targetCell = within(grid).getByRole('gridcell', {
@@ -370,7 +397,8 @@ describe('Roster', () => {
     expect(scheduleDeleteEqFirstMock).not.toHaveBeenCalled();
   });
 
-  it('uses FD as the default station in toolbar and cells instead of PL', () => {
+  it('uses FD as the default station in toolbar and cells instead of PL', async () => {
+    const user = userEvent.setup();
     renderRoster({
       role: 'admin',
       canEdit: true,
@@ -379,6 +407,7 @@ describe('Roster', () => {
       ],
     });
 
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
     expect(screen.getByRole('button', { name: 'FD (default)' })).toBeInTheDocument();
     expect(screen.getAllByText('Brush: D1 + FD').length).toBeGreaterThanOrEqual(1);
 
@@ -396,6 +425,8 @@ describe('Roster', () => {
         { operator_id: 'op-1', schedule_date: '2026-04-02', shift_type_id: 'shift-off', area_code_id: null },
       ],
     });
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
 
     const modeSelect = screen.getByLabelText(/Roster edit mode/i);
     expect(modeSelect).toHaveValue('direct');

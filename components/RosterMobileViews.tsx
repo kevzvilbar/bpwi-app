@@ -15,19 +15,9 @@ import {
   resolveShiftAccentColors,
 } from '@/lib/roster-helpers';
 
-const MONTHS_SHORT = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-] as const;
-
-function formatShortMobileDate(dateYmd: string, dowLabel: string, todayYmd: string): string {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateYmd);
-  const todaySuffix = dateYmd === todayYmd ? ' · Today' : '';
-  if (!m) return `${dateYmd} (${dowLabel})${todaySuffix}`;
-  const monthName = MONTHS_SHORT[Number(m[2]) - 1];
-  const dayNum = Number(m[3]);
-  if (!monthName) return `${dateYmd} (${dowLabel})${todaySuffix}`;
-  return `${dowLabel}, ${monthName} ${dayNum}${todaySuffix}`;
+function formatShortMobileDate(dateYmd: string, _dowLabel: string, todayYmd: string): string {
+  const formatted = formatShortDayDate(dateYmd);
+  return dateYmd === todayYmd ? `${formatted} · Today` : formatted;
 }
 
 type Op = { id: string; full_name: string; position: string | null };
@@ -234,7 +224,7 @@ export default function RosterMobileViews(p: {
               const sb = p.standbyMap.get(k);
               const vis = resolveMobileCellVisual(s, a);
               const { effShift, isOffArea } = vis;
-              const pillLabel = formatRosterCellLabel(effShift, a, { emptyLabel: 'Assign' });
+              const pillLabel = formatRosterCellLabel(effShift, a, { emptyLabel: p.canEdit ? 'Assign' : '—' });
 
               return (
                 <div
@@ -258,8 +248,11 @@ export default function RosterMobileViews(p: {
                     <button
                       type="button"
                       className={`mobile-shift-pill ${vis.isWorking ? 'is-work' : 'is-off'}${isOffArea ? ' cell-leave' : ''}`}
-                      onClick={() => p.onCellTap(op.id, selectedDate)}
-                      style={shiftAccentVars(vis)}
+                      disabled={!p.canEdit}
+                      onClick={() => {
+                        if (p.canEdit) p.onCellTap(op.id, selectedDate);
+                      }}
+                      style={{ ...shiftAccentVars(vis), cursor: p.canEdit ? 'pointer' : 'default' }}
                     >
                       {pillLabel}
                     </button>
@@ -462,7 +455,7 @@ export default function RosterMobileViews(p: {
                 const op = p.operators.find((o) => o.id === activeOpId)!;
                 const vis = resolveMobileCellVisual(s, a);
                 const { effShift, isOffArea } = vis;
-                const pillLabel = formatRosterCellLabel(effShift, a, { emptyLabel: 'Assign' });
+                const pillLabel = formatRosterCellLabel(effShift, a, { emptyLabel: p.canEdit ? 'Assign' : '—' });
 
                 return (
                   <div

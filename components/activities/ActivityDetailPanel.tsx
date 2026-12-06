@@ -14,6 +14,7 @@ import { formatTelemetrySummary } from '@/lib/activity-telemetry';
 import type { ActivityResolvedReview } from '@/lib/activity-report-parameters';
 import { Badge, DropdownMenu, type DropdownMenuItem } from '@/components/ui';
 import { SampleBadge } from '@/components/SampleBadge';
+import MiniLocationMap from '@/components/MiniLocationMap';
 
 interface ActivityRevisionRow {
   id: string;
@@ -302,36 +303,40 @@ export function ActivityDetailPanel({
                 </a>
               </div>
             </div>
-            <div
-              className="gps-locator-box"
-              role="img"
+            <MiniLocationMap
+              points={[
+                {
+                  lat: act.gps_lat,
+                  lng: act.gps_lng,
+                  label: act.site_or_well || area?.name || area?.code || 'Field Location',
+                  color: def?.color,
+                },
+              ]}
+              height={170}
               title={`GPS map preview for ${act.site_or_well || area?.code || 'activity'}`}
-              aria-label={`GPS coordinates ${act.gps_lat}, ${act.gps_lng}`}
-            >
-              <div className="row-sm" style={{ gap: 10 }}>
-                <svg width="36" height="36" viewBox="0 0 36 36" fill="none" aria-hidden="true">
-                  <rect x="1" y="1" width="34" height="34" rx="8" stroke="var(--border-strong)" strokeWidth="1" fill="var(--surface)" />
-                  <circle cx="18" cy="18" r="9" stroke="var(--accent)" strokeWidth="1.2" strokeDasharray="2 2" />
-                  <path d="M18 9C14.7 9 12 11.7 12 15c0 4.5 6 11 6 11s6-6.5 6-11c0-3.3-2.7-6-6-6z" fill="color-mix(in srgb, var(--accent) 22%, transparent)" stroke="var(--accent)" strokeWidth="1.6" />
-                  <circle cx="18" cy="15" r="2.2" fill="var(--accent)" />
-                </svg>
-                <div>
-                  <div className="font-bold text-sm" style={{ color: 'var(--text)' }}>
-                    {act.site_or_well || area?.name || area?.code || 'Field Location'}
-                  </div>
-                  <div className="text-secondary-xs tabular-nums">
-                    Lat {act.gps_lat} · Lng {act.gps_lng}
-                  </div>
-                </div>
+            />
+            <div className="row-between-wrap text-secondary-xs" style={{ gap: 6 }}>
+              <span className="tabular-nums">
+                Lat {act.gps_lat.toFixed(5)} · Lng {act.gps_lng.toFixed(5)}
+              </span>
+              <div className="row-xs">
+                <a
+                  href={`https://www.openstreetmap.org/?mlat=${act.gps_lat}&mlon=${act.gps_lng}#map=17/${act.gps_lat}/${act.gps_lng}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  style={{ color: 'var(--accent)', fontWeight: 600 }}
+                >
+                  OpenStreetMap ↗
+                </a>
+                <a
+                  href={`https://maps.google.com/?q=${act.gps_lat},${act.gps_lng}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  style={{ color: 'var(--accent)', fontWeight: 600 }}
+                >
+                  Google Maps ↗
+                </a>
               </div>
-              <a
-                href={`https://maps.google.com/?q=${act.gps_lat},${act.gps_lng}`}
-                target="_blank"
-                rel="noreferrer"
-                className="btn btn-xs"
-              >
-                Open Map ↗
-              </a>
             </div>
           </div>
         );

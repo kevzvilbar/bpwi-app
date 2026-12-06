@@ -75,7 +75,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     name: '',
     orgId: '',
     orgName: 'BP Waterworks, Inc.',
-    appTitle: 'Operations & Plant Schedule',
+    appTitle: 'Plant Operations',
     canEdit: false,
     canGenerate: false,
     canApprove: false,

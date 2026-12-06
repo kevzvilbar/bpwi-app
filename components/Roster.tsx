@@ -45,8 +45,8 @@ export default function Roster(p: RosterProps) {
         todayCoverage={r.todayCoverage}
         saveState={r.saveState}
         msg={r.msg}
-        mobileToolsOpen={r.mobileToolsOpen}
-        onToggleMobileTools={() => r.setMobileToolsOpen((o) => !o)}
+        editMode={r.editMode}
+        onToggleEditMode={r.toggleEditMode}
         brushLabel={r.brushLabel}
         onExportCsv={r.exportCsv}
         onPrint={() =>
@@ -67,8 +67,6 @@ export default function Roster(p: RosterProps) {
         onToggleTotals={r.toggleTotals}
         dayRange={r.dayRange}
         onChangeDayRange={r.setDayRange}
-        desktopPaletteOpen={r.desktopPaletteOpen}
-        onToggleDesktopPalette={() => r.setDesktopPaletteOpen((v) => !v)}
         shifts={p.shifts}
         areas={p.areas}
         mode={r.mode}
@@ -101,7 +99,7 @@ export default function Roster(p: RosterProps) {
         standbyMap={r.standbyMap}
         shiftBy={r.shiftBy}
         areaBy={r.areaBy}
-        canEdit={r.canOperate}
+        canEdit={r.isEditing}
         onCellTap={(opId, date) => void r.activateCell(opId, date)}
         onCellMenu={(op, date, coords) =>
           r.setCtxMenu({
@@ -125,7 +123,7 @@ export default function Roster(p: RosterProps) {
         totalOperatorsCount={p.operators.length}
         operatorId={p.operatorId}
         canEdit={r.hasActiveEdit}
-        canOperate={r.canOperate}
+        canOperate={r.isEditing}
         mode={r.mode}
         copyStep={r.copyStep}
         copiedBlock={r.copiedBlock}

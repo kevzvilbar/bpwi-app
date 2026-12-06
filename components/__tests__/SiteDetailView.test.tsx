@@ -144,6 +144,8 @@ describe('SiteDetailView', () => {
     expect(screen.getByText('Chlorine Granules 70%')).toBeInTheDocument();
     expect(screen.getByText('20 kg')).toBeInTheDocument();
     expect(screen.getByText('Monthly Blow-off Flush')).toBeInTheDocument();
+    expect(screen.getByText('Site Location Map')).toBeInTheDocument();
+    expect(screen.getByTitle('Map for Well 4 BAR')).toBeInTheDocument();
     expect(screen.getByAltText(/Well 4 BAR/i)).toBeInTheDocument();
 
     await user.click(screen.getByRole('tab', { name: /Stock \(1\)/i }));

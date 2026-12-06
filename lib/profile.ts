@@ -107,7 +107,7 @@ export const getAuthProfile = cache(async () => {
 
   let prof: ProfRow | null = null;
   let orgName = 'BP Waterworks, Inc.';
-  let appTitle = 'Operations & Plant Schedule';
+  let appTitle = 'Plant Operations';
 
   if (user) {
     const res = await sb

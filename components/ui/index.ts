@@ -4,6 +4,7 @@ export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from '.
 export { Card, type CardProps } from './Card';
 export { ChipButton, type ChipButtonProps, type ChipTone } from './ChipButton';
 export { DataTable, type DataTableProps } from './DataTable';
+export { DatePickerButton, type DatePickerButtonProps } from './DatePickerButton';
 export {
   DropdownMenu,
   type DropdownMenuItem,

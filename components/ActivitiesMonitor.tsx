@@ -18,7 +18,7 @@ import type { LinkedJobOrder } from '@/components/ActivityLoggerModal';
 import ActivityFeedCard, { type PrintPreviewMode } from '@/components/ActivityFeedCard';
 import { ActivityDetailFooter, ActivityDetailPanel } from '@/components/activities/ActivityDetailPanel';
 import DutyMatrixSection from '@/components/activities/DutyMatrixSection';
-import { AlertBanner, Badge, EmptyState, PageHeader, SegmentedTabs, SlideOver, Sparkline } from '@/components/ui';
+import { AlertBanner, Badge, DatePickerButton, EmptyState, PageHeader, SegmentedTabs, SlideOver, Sparkline } from '@/components/ui';
 import type { SparklinePoint } from '@/lib/sparklines';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import SampleCleanupHealth from '@/components/SampleCleanupHealth';
@@ -415,17 +415,13 @@ export default function ActivitiesMonitor(p: {
     if (tab !== 'monitor' || activityView !== 'list') return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (loggerOpen || pendingDeleteAct !== null || printState !== null) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       const target = e.target as HTMLElement | null;
-      if (
-        target &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.tagName === 'SELECT' ||
-          target.isContentEditable)
-      ) {
-        return;
-      }
+      const inEditableField = Boolean(
+        target?.closest('input, textarea, select, [contenteditable="true"]'),
+      );
       if (e.key === 'Escape') {
+        if (inEditableField) return;
         if (selectedActivityId) {
           setSelectedActivityId(null);
           return;
@@ -435,6 +431,30 @@ export default function ActivitiesMonitor(p: {
         }
         return;
       }
+      if (
+        target?.closest(
+          'input, textarea, select, button, a, [contenteditable="true"], [role="button"], [role="link"], [role="menuitem"], [role="tab"], [role="checkbox"], [role="option"]',
+        )
+      ) {
+        return;
+      }
+
+      const openActivity = selectedActivityId
+        ? activities.find((a) => a.id === selectedActivityId) ?? null
+        : null;
+      if (openActivity) {
+        if (
+          e.key.toLowerCase() === 'v' &&
+          p.canVerifyActivity &&
+          !openActivity.is_sample &&
+          openActivity.status !== 'verified'
+        ) {
+          e.preventDefault();
+          void updateActivityVerification(openActivity, 'verified');
+        }
+        return;
+      }
+
       if (filteredActivities.length === 0) return;
       if (e.key === 'j' || e.key === 'ArrowDown') {
         e.preventDefault();
@@ -451,7 +471,7 @@ export default function ActivitiesMonitor(p: {
           e.preventDefault();
           setSelectedIds((prev) => (prev.includes(row.id) ? prev.filter((id) => id !== row.id) : [...prev, row.id]));
         }
-      } else if (e.key === 'v' && p.canVerifyActivity && focusedRowIdx >= 0 && focusedRowIdx < filteredActivities.length) {
+      } else if (e.key.toLowerCase() === 'v' && p.canVerifyActivity && focusedRowIdx >= 0 && focusedRowIdx < filteredActivities.length) {
         const row = filteredActivities[focusedRowIdx];
         if (!row.is_sample && row.status !== 'verified') {
           e.preventDefault();
@@ -468,6 +488,7 @@ export default function ActivitiesMonitor(p: {
     pendingDeleteAct,
     printState,
     selectedActivityId,
+    activities,
     selectedIds.length,
     filteredActivities,
     focusedRowIdx,
@@ -566,8 +587,8 @@ export default function ActivitiesMonitor(p: {
   );
 
   return (
-    <div className="stack-md" style={{ maxWidth: 1440, margin: '0 auto', padding: '12px 16px 40px' }}>
-      <div className="stack-xs mobile-toolbar-compact">
+    <div className="stack-md activities-monitor-shell" style={{ maxWidth: 1440, margin: '0 auto', padding: '12px 16px 40px' }}>
+      <div className="stack-xs mobile-toolbar-compact activities-monitor-header">
         <PageHeader
           className="mb-0"
           title={p.canVerifyActivity ? 'Operations Monitor & Analytics' : 'My Field Activities'}
@@ -577,21 +598,25 @@ export default function ActivitiesMonitor(p: {
               : 'Your field logs, routes, job orders & shift handovers'
           }
           actions={
-            <>
-              <div className="row-wrap" style={{ gap: 4 }}>
+            <div className="activities-header-controls">
+              <div className="row-xs" style={{ gap: 4, flexWrap: 'nowrap' }}>
                 <button type="button" className="btn btn-sm" onClick={() => navigateDate(addDays(p.date, -1))} aria-label="Previous day">‹</button>
-                <input type="date" className="input" aria-label="Monitoring date" value={p.date} onChange={(e) => e.target.value && navigateDate(e.target.value)} style={{ width: 'auto', minWidth: 132 }} />
+                <DatePickerButton value={p.date} today={p.today} onChange={navigateDate} ariaLabel="Monitoring date" />
                 <button type="button" className="btn btn-sm" onClick={() => navigateDate(addDays(p.date, 1))} aria-label="Next day">›</button>
                 {p.date !== p.today && (
                   <button type="button" className="btn btn-primary btn-sm" onClick={() => navigateDate(p.today)}>Today</button>
                 )}
               </div>
               {(p.canLogActivity || p.canLogSampleActivity) && (
-                <button type="button" className="btn btn-primary font-bold" onClick={() => openNewLogger()}>
-                  {p.canLogActivity ? '+ Log Activity' : '+ Log Sample'}
+                <button type="button" className="btn btn-primary btn-sm font-bold activities-log-btn" onClick={() => openNewLogger()}>
+                  {p.canLogActivity ? (
+                    <>+ Log<span className="desktop-only"> Activity</span></>
+                  ) : (
+                    <>+ Log<span className="desktop-only"> Sample</span></>
+                  )}
                 </button>
               )}
-            </>
+            </div>
           }
         />
       </div>
@@ -599,13 +624,15 @@ export default function ActivitiesMonitor(p: {
       {p.isAdmin && <SampleCleanupHealth />}
       {p.schemaWarning && <AlertBanner tone="warn"><b>Setup Notice:</b> {p.schemaWarning}</AlertBanner>}
       {!paviaTodayDone && !paviaReminderDismissed && tab !== 'pavia-plant' && (p.canLogActivity || p.canVerifyActivity) && (
-        <AlertBanner tone="warn" onDismiss={() => setPaviaReminderDismissed(true)}>
-          <div className="row-between-wrap" style={{ gap: 8 }}>
-            <span>
-              <strong>Pavia Plant Meter Reading Due ({formatShortDayDate(p.today)}):</strong> Not logged today yet.
+        <AlertBanner tone="warn" className="pavia-due-banner" onDismiss={() => setPaviaReminderDismissed(true)}>
+          <div className="row-between-wrap pavia-due-banner-row" style={{ gap: 8 }}>
+            <span className="pavia-due-text">
+              <strong className="desktop-only">Pavia Plant Meter Reading Due ({formatShortDayDate(p.today)}): </strong>
+              <strong className="mobile-inline-only">Pavia meter due ({formatShortDayDate(p.today)}) </strong>
+              <span className="desktop-only">Not logged today yet.</span>
             </span>
             <button type="button" className="btn btn-primary btn-sm" onClick={() => handleTabChange('pavia-plant')}>
-              Open Pavia Plant
+              Open<span className="desktop-only"> Pavia Plant</span>
             </button>
           </div>
         </AlertBanner>
@@ -705,33 +732,83 @@ export default function ActivitiesMonitor(p: {
             />
           )}
 
-          <div className="card card-pad-sm activity-filter-grid mobile-toolbar-compact">
-            <strong className="section-eyebrow activity-filter-head">Filter Logs</strong>
-            <select className="input" aria-label="Filter by station or area" value={filterAreaId} onChange={(e) => setFilterAreaId(e.target.value)} style={{ flex: '1 1 150px', minWidth: 0 }}>
-              <option value="">All Stations / Areas</option>
-              {stationAreas.map((a) => <option key={a.id} value={a.id}>{a.code}{a.name ? ` · ${a.name}` : ''}</option>)}
-            </select>
-            <select className="input" aria-label="Filter by activity type" value={filterType} onChange={(e) => setFilterType(e.target.value)} style={{ flex: '1 1 150px', minWidth: 0 }}>
-              <option value="">All Activity Types</option>
-              {ACTIVITY_TYPES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
-            </select>
-            {p.canVerifyActivity && (
-              <select className="input" aria-label="Filter by operator" value={filterOpId} onChange={(e) => setFilterOpId(e.target.value)} style={{ flex: '1 1 150px', minWidth: 0 }}>
-                <option value="">All Operators</option>
-                {p.operators.map((o) => <option key={o.id} value={o.id}>{o.full_name}</option>)}
-              </select>
-            )}
-            <select className="input" aria-label="Filter by status" value={filterStatus} onChange={(e) => setFilterStatus(e.target.value as 'all' | 'submitted' | 'verified' | 'flagged')} style={{ flex: '1 1 130px', minWidth: 0 }}>
-              <option value="all">All Statuses</option>
-              <option value="submitted">Submitted</option>
-              <option value="verified">Verified</option>
-              <option value="flagged">Flagged</option>
-            </select>
-            {hasActiveFilters && (
-              <button type="button" className="btn activity-filter-head" onClick={resetFilters}>
-                Reset
-              </button>
-            )}
+          <div className="card card-pad-sm activity-filter-bar mobile-toolbar-compact" role="region" aria-label="Filter activity logs">
+            <div className="activity-status-chips" role="group" aria-label="Filter by status">
+              {(
+                [
+                  { id: 'all', label: 'All' },
+                  { id: 'submitted', label: 'Submitted' },
+                  { id: 'verified', label: 'Verified' },
+                  { id: 'flagged', label: 'Flagged' },
+                ] as const
+              ).map((st) => (
+                <button
+                  key={st.id}
+                  type="button"
+                  className={`filter-chip${filterStatus === st.id ? ' is-active' : ''}`}
+                  aria-pressed={filterStatus === st.id}
+                  onClick={() => setFilterStatus(st.id)}
+                >
+                  {st.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="activity-select-chips">
+              <div className={`filter-chip-select${filterAreaId ? ' is-active' : ''}`}>
+                <select
+                  aria-label="Filter by station or area"
+                  value={filterAreaId}
+                  onChange={(e) => setFilterAreaId(e.target.value)}
+                >
+                  <option value="">Site: All</option>
+                  {stationAreas.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.code}{a.name ? ` · ${a.name}` : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className={`filter-chip-select${filterType ? ' is-active' : ''}`}>
+                <select
+                  aria-label="Filter by activity type"
+                  value={filterType}
+                  onChange={(e) => setFilterType(e.target.value)}
+                >
+                  <option value="">Type: All</option>
+                  {ACTIVITY_TYPES.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.shortLabel ?? t.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {p.canVerifyActivity && (
+                <div className={`filter-chip-select${filterOpId ? ' is-active' : ''}`}>
+                  <select
+                    aria-label="Filter by operator"
+                    value={filterOpId}
+                    onChange={(e) => setFilterOpId(e.target.value)}
+                  >
+                    <option value="">Crew: All</option>
+                    {p.operators.map((o) => (
+                      <option key={o.id} value={o.id}>
+                        {o.full_name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              {hasActiveFilters && (
+                <button type="button" className="filter-chip is-reset" onClick={resetFilters}>
+                  Reset
+                </button>
+              )}
+            </div>
+
             <div className="row-xs" role="group" aria-label="Activity feed layout" style={{ marginLeft: 'auto' }}>
               <button
                 type="button"
@@ -904,7 +981,7 @@ export default function ActivitiesMonitor(p: {
               </div>
 
               <div className="desktop-only text-muted-xs" style={{ paddingLeft: 4 }}>
-                Shortcuts: <b>j</b>/<b>k</b> move · <b>Enter</b> open details · <b>x</b> select · <b>v</b> verify · <b>Esc</b> close
+                J/K move · Enter open{p.canVerifyActivity ? ' · V verify · X select' : ''}
               </div>
             </div>
           ) : (

@@ -45,7 +45,7 @@ export function Sparkline({
 
   const stroke = TONE_COLOR[tone];
   const unitSuffix = unit ? ` ${unit}` : '';
-  const summaryText = `${geom.count}d · ${fmtSparkVal(geom.min)}–${fmtSparkVal(geom.max)}${unitSuffix}`;
+  const summaryText = `Last ${geom.count} days · ${fmtSparkVal(geom.min)}–${fmtSparkVal(geom.max)}${unitSuffix} a day`;
   const ariaLabel = `${label}: ${geom.count} days from ${geom.startDate} to ${geom.endDate}, latest ${fmtSparkVal(geom.latest)}${unitSuffix}, range ${fmtSparkVal(geom.min)} to ${fmtSparkVal(geom.max)}${unitSuffix}`;
 
   return (

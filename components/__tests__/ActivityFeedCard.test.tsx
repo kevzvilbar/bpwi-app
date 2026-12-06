@@ -143,7 +143,7 @@ describe('ActivityFeedCard Edit/Delete visibility', () => {
       />,
     );
 
-    expect(screen.getByText(/✓ Verified by Kevin Vilbar/)).toBeInTheDocument();
+    expect(screen.getByText(/Verified by Kevin Vilbar/)).toBeInTheDocument();
 
     rerender(
       <ActivityFeedCard
@@ -165,7 +165,7 @@ describe('ActivityFeedCard Edit/Delete visibility', () => {
       />,
     );
 
-    expect(screen.getByText(/⚠ Flagged by Kevin Vilbar/)).toBeInTheDocument();
+    expect(screen.getByText(/Flagged by Kevin Vilbar/)).toBeInTheDocument();
   });
 
   it('highlights resubmitted previously-flagged logs with REVISED · NEEDS RE-REVIEW and Revision History toggle', () => {

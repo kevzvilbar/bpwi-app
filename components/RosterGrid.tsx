@@ -86,22 +86,22 @@ export default function RosterGrid(p: RosterGridProps) {
     else if (e.key === 'ArrowLeft') nc = Math.max(0, cIdx - 1);
     else if (e.key === 'ArrowDown') nr = Math.min(maxR, rIdx + 1);
     else if (e.key === 'ArrowUp') nr = Math.max(0, rIdx - 1);
-    else if (e.key === 'Enter' || e.key === ' ') {
+    else if (p.canOperate && (e.key === 'Enter' || e.key === ' ')) {
       e.preventDefault();
       p.onActivateCell(op.id, date);
       return;
-    } else if (e.key === 'Delete' || e.key === 'Backspace') {
+    } else if (p.canOperate && (e.key === 'Delete' || e.key === 'Backspace')) {
       e.preventDefault();
       p.onClearCell(op.id, date);
       return;
-    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') {
+    } else if (p.canOperate && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') {
       p.onCopyCell(op.id, date);
       return;
-    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v') {
+    } else if (p.canOperate && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v') {
       e.preventDefault();
       p.onPasteCell(op.id, date);
       return;
-    } else if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
+    } else if (p.canOperate && (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10'))) {
       e.preventDefault();
       const rect = e.currentTarget.getBoundingClientRect();
       p.onOpenContextMenu({ x: rect.left, y: rect.bottom + 2, opId: op.id, opName: op.full_name, date });
@@ -206,7 +206,7 @@ export default function RosterGrid(p: RosterGridProps) {
                     title={hol ? `${hol.name} (${hol.holiday_type.replace(/_/g, ' ')})` : undefined}
                     style={{
                       background: isToday
-                        ? 'var(--accent)'
+                        ? '#0f6e8c'
                         : hol
                           ? hol.holiday_type === 'regular'
                             ? '#9f1239'
@@ -214,7 +214,7 @@ export default function RosterGrid(p: RosterGridProps) {
                           : d.isWeekend
                             ? 'var(--surface-muted)'
                             : 'var(--header-bg)',
-                      color: d.isWeekend && !isToday && !hol ? 'var(--text)' : 'var(--header-fg)',
+                      color: isToday || hol ? '#ffffff' : d.isWeekend ? 'var(--text)' : 'var(--header-fg)',
                       minWidth: 58,
                       padding: '3px 4px',
                       textAlign: 'center',

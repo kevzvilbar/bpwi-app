@@ -711,6 +711,27 @@ export function resolveShiftAccentColors(
 }
 
 /**
+ * Ensures foreground text achieves >= 4.5:1 WCAG AA contrast against a hex background color.
+ * Falls back to dark ink (#0f172a) or white (#ffffff) when the supplied text color is too faint.
+ */
+export function resolveContrastTextColor(
+  bgHex: string | null | undefined,
+  preferredFgHex: string | null | undefined,
+): string {
+  const bgRgb = bgHex ? parseHexRgb(bgHex) : null;
+  if (!bgRgb) return preferredFgHex || 'var(--text)';
+  const bgLum = relativeLuminance(bgRgb);
+  const contrastRatio = (l1: number, l2: number) => (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+  const fgRgb = preferredFgHex ? parseHexRgb(preferredFgHex) : null;
+  if (fgRgb && contrastRatio(bgLum, relativeLuminance(fgRgb)) >= 4.5) {
+    return preferredFgHex!;
+  }
+  const darkLum = relativeLuminance([15, 23, 42]);
+  const whiteLum = 1;
+  return contrastRatio(bgLum, darkLum) >= contrastRatio(bgLum, whiteLum) ? '#0f172a' : '#ffffff';
+}
+
+/**
  * Strips trailing parenthetical color tags such as `(White)` or `(Off-White)`
  * from legacy shift codes (e.g. `OFF (White)` -> `OFF`).
  */

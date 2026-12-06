@@ -13,6 +13,7 @@ describe('getDocumentTitle', () => {
 
   it('falls back to orgName and appTitle on the root roster and unknown routes', () => {
     assert.equal(getDocumentTitle('/', 'BP Waterworks, Inc.', 'Plant Operations Schedule'), 'BP Waterworks, Inc. · Plant Operations Schedule');
-    assert.equal(getDocumentTitle('/unknown', '', ''), 'BP Waterworks, Inc. · Operations & Plant Schedule');
+    assert.equal(getDocumentTitle('/unknown', '', ''), 'BP Waterworks, Inc. · Plant Operations');
+    assert.equal(getDocumentTitle('/', 'BP Waterworks, Inc.', 'Operations & Plant Schedule'), 'BP Waterworks, Inc. · Plant Operations');
   });
 });

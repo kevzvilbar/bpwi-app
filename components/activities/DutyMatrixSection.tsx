@@ -108,7 +108,7 @@ export default function DutyMatrixSection({
       </div>
 
       {matrixExpanded && dutyMatrix.length > 0 && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 8, paddingTop: 4, borderTop: '1px solid var(--border-light)' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(245px, 1fr))', gap: 8, paddingTop: 4, borderTop: '1px solid var(--border-light)' }}>
           {dutyMatrix.map((row) => {
             const hasOutput = row.logsCount > 0 || row.pmsClosedToday > 0;
             const canLogForThisOp = isAdmin || (canLogActivity && currentOperatorId === row.op.id);
@@ -142,20 +142,22 @@ export default function DutyMatrixSection({
                       : '0 logs'}
                   </Badge>
                 </div>
-                <div className="row-between text-secondary-xs">
-                  <span>Last: {row.lastTimestamp ? fmtTimeManila(row.lastTimestamp) : '—'}</span>
-                  <div className="row-xs">
+                <div className="row-between text-secondary-xs" style={{ gap: 6 }}>
+                  <span style={{ whiteSpace: 'nowrap' }}>Last: {row.lastTimestamp ? fmtTimeManila(row.lastTimestamp) : '—'}</span>
+                  <div className="row-xs" style={{ flexWrap: 'nowrap', flexShrink: 0 }}>
                     <button
                       type="button"
                       className="btn btn-xs"
+                      style={{ whiteSpace: 'nowrap' }}
                       onClick={() => onToggleFilterOp(isFiltered ? '' : row.op.id)}
                     >
-                      {isFiltered ? 'Clear Filter' : 'Filter Feed'}
+                      {isFiltered ? 'Clear' : 'Filter Feed'}
                     </button>
                     {canLogForThisOp && (
                       <button
                         type="button"
                         className="btn btn-xs"
+                        style={{ whiteSpace: 'nowrap' }}
                         onClick={() => onOpenNewLogger(row.op.id)}
                       >
                         + Log

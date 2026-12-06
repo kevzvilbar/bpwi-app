@@ -111,7 +111,8 @@ export default function SiteDirectoryView({ entries, today }: SiteDirectoryViewP
 
               <div className="row-between text-secondary-xs tabular-nums" style={{ marginTop: 'auto', paddingTop: 4 }}>
                 <span>
-                  {s.activityCount} log{s.activityCount === 1 ? '' : 's'} · {s.stockCount} stock · {s.photoCount} photo{s.photoCount === 1 ? '' : 's'}
+                  {s.activityCount} log{s.activityCount === 1 ? '' : 's'} · {s.stockCount} stock
+                  {s.photoCount > 0 ? ` · ${s.photoCount} photo${s.photoCount === 1 ? '' : 's'}` : ''}
                 </span>
                 <span>{s.lastActivityDate ? formatShortDayDate(s.lastActivityDate) : 'No recent logs'}</span>
               </div>

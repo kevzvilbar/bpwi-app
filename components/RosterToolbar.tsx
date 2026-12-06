@@ -9,6 +9,7 @@ import {
   findOffShift,
   formatShiftCode,
   isOffPartnerArea,
+  resolveContrastTextColor,
   type Area,
   type CopiedScheduleBlock,
   type Shift,
@@ -35,8 +36,8 @@ interface RosterToolbarProps {
   todayCoverage: { duty: number; sb: number; off: number; leave: number };
   saveState: 'idle' | 'saving' | 'saved' | 'error';
   msg: string;
-  mobileToolsOpen: boolean;
-  onToggleMobileTools: () => void;
+  editMode: boolean;
+  onToggleEditMode: () => void;
   brushLabel: string;
   onExportCsv: () => void;
   onPrint: () => void;
@@ -49,8 +50,6 @@ interface RosterToolbarProps {
   onToggleTotals: () => void;
   dayRange: 'all' | 'first' | 'second';
   onChangeDayRange: (v: 'all' | 'first' | 'second') => void;
-  desktopPaletteOpen: boolean;
-  onToggleDesktopPalette: () => void;
   shifts: Shift[];
   areas: Area[];
   mode: ToolMode;
@@ -174,25 +173,14 @@ export default function RosterToolbar(p: RosterToolbarProps) {
               Propose · needs approval
             </span>
           )}
-          {/* Viewers have no brush; their legend is always visible, so the toggle would do nothing. */}
-          {p.canOperate && (
-            <button
-              className="btn mobile-only-block"
-              style={{ display: undefined }}
-              onClick={p.onToggleMobileTools}
-              aria-expanded={p.mobileToolsOpen}
-            >
-              {p.mobileToolsOpen ? 'Hide Brush & Legend' : `Brush: ${p.brushLabel}`}
-            </button>
-          )}
           {p.canOperate && (
             <button
               type="button"
-              className="btn btn-sm desktop-only"
-              onClick={p.onToggleDesktopPalette}
-              aria-expanded={p.desktopPaletteOpen}
+              className={`btn btn-sm${p.editMode ? ' btn-primary' : ''}`}
+              onClick={p.onToggleEditMode}
+              aria-pressed={p.editMode}
             >
-              {p.desktopPaletteOpen ? 'Palette ▴' : 'Palette ▾'}
+              {p.editMode ? 'Done Editing' : p.isPropose ? 'Propose Changes' : 'Edit'}
             </button>
           )}
           <select
@@ -268,7 +256,7 @@ export default function RosterToolbar(p: RosterToolbarProps) {
         </div>
       )}
 
-      {p.showHint && p.canOperate && (
+      {p.showHint && p.canOperate && p.editMode && (
         <div
           className="no-print"
           role="note"
@@ -296,8 +284,8 @@ export default function RosterToolbar(p: RosterToolbarProps) {
         </div>
       )}
 
-      {/* Shift Legend (for viewers, print, or mobile drawer toggle) */}
-      {(!p.canOperate || p.mobileToolsOpen) && (
+      {/* Shift Legend (shown for viewers or when editing/printing) */}
+      {(!p.canOperate || p.editMode) && (
         <div
           className="card"
           style={{
@@ -333,10 +321,10 @@ export default function RosterToolbar(p: RosterToolbarProps) {
         </div>
       )}
 
-      {/* Paint Palette Bar (Editors and Proposers; collapsible on desktop & mobile) */}
-      {p.canOperate && (p.mobileToolsOpen || p.desktopPaletteOpen) && (
+      {/* Paint Palette Bar (only shown after clicking Edit / Propose) */}
+      {p.canOperate && p.editMode && (
         <div
-          className={p.mobileToolsOpen ? 'no-print card' : 'no-print card desktop-only'}
+          className="no-print card"
           style={{
             display: 'flex',
             gap: 5,
@@ -436,29 +424,35 @@ export default function RosterToolbar(p: RosterToolbarProps) {
           )}
 
           <span style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Shifts:</span>
-          {p.shifts.map((s, i) => (
-            <button
-              key={s.id}
-              className="chip-btn"
-              onClick={() => {
-                p.setMode('paint');
-                p.setShiftId(s.id);
-              }}
-              title={i < 9 ? `${s.description ?? formatShiftCode(s.code)} (Key ${i + 1})` : (s.description ?? '')}
-              style={{
-                padding: '3px 8px',
-                borderRadius: 5,
-                fontSize: 11.5,
-                fontWeight: 700,
-                cursor: 'pointer',
-                background: s.background_color,
-                color: s.text_color,
-                border: p.mode === 'paint' && p.shiftId === s.id ? '2px solid var(--primary)' : '1px solid var(--border)',
-              }}
-            >
-              {formatShiftCode(s.code)}
-            </button>
-          ))}
+          {p.shifts.map((s, i) => {
+            const safeFg = s.is_off
+              ? 'var(--text)'
+              : resolveContrastTextColor(s.background_color, s.text_color);
+            const btnBg = s.is_off ? 'var(--surface-muted)' : s.background_color;
+            return (
+              <button
+                key={s.id}
+                className="chip-btn"
+                onClick={() => {
+                  p.setMode('paint');
+                  p.setShiftId(s.id);
+                }}
+                title={i < 9 ? `${s.description ?? formatShiftCode(s.code)} (Key ${i + 1})` : (s.description ?? '')}
+                style={{
+                  padding: '3px 8px',
+                  borderRadius: 5,
+                  fontSize: 11.5,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  background: btnBg,
+                  color: safeFg,
+                  border: p.mode === 'paint' && p.shiftId === s.id ? '2px solid var(--primary)' : '1px solid var(--border)',
+                }}
+              >
+                {formatShiftCode(s.code)}
+              </button>
+            );
+          })}
 
           <span style={{ width: 1, height: 18, background: 'var(--border)', margin: '0 3px' }} />
           <span style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Area / Leave:</span>
@@ -483,6 +477,10 @@ export default function RosterToolbar(p: RosterToolbarProps) {
           </button>
           {p.areas.map((a) => {
             const isOffPartner = isOffPartnerArea(a);
+            const areaBg = isOffPartner ? 'var(--surface-muted)' : a.background_color;
+            const areaFg = isOffPartner
+              ? 'var(--text)'
+              : resolveContrastTextColor(a.background_color, a.text_color);
             return (
               <button
                 key={a.id}
@@ -502,8 +500,8 @@ export default function RosterToolbar(p: RosterToolbarProps) {
                   fontSize: 11.5,
                   fontWeight: 700,
                   cursor: 'pointer',
-                  background: isOffPartner ? (offShift?.background_color ?? a.background_color) : a.background_color,
-                  color: a.text_color,
+                  background: areaBg,
+                  color: areaFg,
                   border: p.mode === 'paint' && p.areaId === a.id ? '2px solid var(--primary)' : '1px solid var(--border)',
                 }}
               >

@@ -273,4 +273,38 @@ describe('ActivitiesMonitor Stage 1 & Stage 2 upgrades', () => {
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
+
+  it('guards keyboard shortcuts against modifier keys, focused buttons, and background row while panel is open', async () => {
+    const user = userEvent.setup();
+    renderMonitor();
+
+    // 1. Ctrl+V / Cmd+V must NOT verify a highlighted row
+    await user.keyboard('j');
+    await user.keyboard('{Control>}v{/Control}');
+    await user.keyboard('{Meta>}v{/Meta}');
+    expect(updatePayloads).toHaveLength(0);
+
+    // 2. Pressing Enter on a focused button must NOT hijack and open row 0's SlideOver
+    const matrixBtn = screen.getByRole('button', { name: 'Matrix' });
+    matrixBtn.focus();
+    expect(matrixBtn).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Collapse' })).toHaveAttribute('aria-expanded', 'true');
+
+    // 3. Highlight row 0 with J, open row 1's Details panel, press V -> verifies ONLY act-2
+    const detailsButtons = screen.getAllByRole('button', { name: 'Details' });
+    await user.click(detailsButtons[1]);
+    expect(within(screen.getByRole('dialog')).getByText('Main Booster')).toBeInTheDocument();
+
+    // Move focus away from any button onto dialog/body so 'v' triggers shortcut
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    await user.keyboard('v');
+
+    await waitFor(() => {
+      expect(updatePayloads).toHaveLength(1);
+    });
+    expect(updatePayloads[0].ids).toEqual(['act-2']);
+    expect(updatePayloads[0].payload.status).toBe('verified');
+  });
 });

@@ -8,7 +8,7 @@ import { supabaseBrowser } from '@/lib/supabase/client';
 import CommandPalette from '@/components/CommandPalette';
 import NotificationBell from '@/components/NotificationBell';
 import { clearOfflineQueues, describeSignOutOfflineWarning, getOfflineWorkSummary, type OfflineWorkSummary } from '@/lib/offline-queue';
-import { getDocumentTitle } from '@/lib/nav-title';
+import { DEFAULT_APP_TITLE, getDocumentTitle, getRoutePageLabel, normalizeAppTitleDisplay } from '@/lib/nav-title';
 import {
   getDrawerSections,
   getPrimaryNavItems,
@@ -224,6 +224,7 @@ export default function Nav(p: {
   const roleLabel = p.role === 'manager' ? 'dept head' : p.role;
   const workspaceLabel = workspaceMode === 'field' ? 'Field Workspace' : 'Operations Hub';
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [activeTab, setActiveTab] = useState<string | null>(null);
@@ -231,6 +232,15 @@ export default function Nav(p: {
   const [highContrast, setHighContrast] = useState(false);
   const [appTitle, setAppTitle] = useState(p.appTitle);
   const [orgName, setOrgName] = useState(p.orgName);
+  const displayAppTitle = normalizeAppTitleDisplay(appTitle);
+  const routePageLabel = getRoutePageLabel(path);
+  const displayUserName = p.userName || 'BPWI User';
+  const userInitials = displayUserName
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? '')
+    .join('') || 'BP';
   const [editingTitle, setEditingTitle] = useState(false);
   const [savingTitle, setSavingTitle] = useState(false);
   const [titleErr, setTitleErr] = useState('');
@@ -239,6 +249,7 @@ export default function Nav(p: {
   const [isStandalone, setIsStandalone] = useState(true);
   const menuBtnRef = useRef<HTMLButtonElement | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
+  const userMenuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setAppTitle(p.appTitle);
@@ -266,7 +277,26 @@ export default function Nav(p: {
 
   useEffect(() => {
     setDrawerOpen(false);
+    setUserMenuOpen(false);
   }, [path]);
+
+  useEffect(() => {
+    if (!userMenuOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (userMenuRef.current && !userMenuRef.current.contains(e.target as Node)) {
+        setUserMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setUserMenuOpen(false);
+    };
+    window.addEventListener('mousedown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('mousedown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [userMenuOpen]);
 
   useEffect(() => {
     const syncTabFromLocation = () => {
@@ -349,7 +379,7 @@ export default function Nav(p: {
     if (!p.orgId) return;
     setSavingTitle(true);
     setTitleErr('');
-    const nextTitle = appTitle.trim() || 'Operations & Plant Schedule';
+    const nextTitle = appTitle.trim() || DEFAULT_APP_TITLE;
     const nextOrg = orgName.trim() || 'BP Waterworks, Inc.';
     const { error } = await supabaseBrowser()
       .from('organizations')
@@ -416,7 +446,7 @@ export default function Nav(p: {
           {!sidebarCollapsed && (
             <div className="sidebar-brand-text">
               <div className="topbar-title-row">
-                <span className="topbar-title">{appTitle}</span>
+                <span className="topbar-title">{displayAppTitle}</span>
                 {p.isAdmin && p.orgId && (
                   <button
                     type="button"
@@ -521,10 +551,7 @@ export default function Nav(p: {
           >
             <Icon name="panel-left" />
           </button>
-          <span className={`workspace-pill${workspaceMode === 'field' ? ' is-field' : ''}`}>
-            {workspaceLabel}
-          </span>
-          <span className="topbar-user-name truncate">{p.userName || 'BPWI User'}</span>
+          <span className="topbar-section-title truncate">{routePageLabel}</span>
         </div>
 
         <div className="topbar-brand mobile-topbar-brand">
@@ -538,7 +565,7 @@ export default function Nav(p: {
           />
           <div className="topbar-brand-text">
             <div className="topbar-title-row">
-              <span className="topbar-title">{appTitle}</span>
+              <span className="topbar-title">{displayAppTitle}</span>
               {p.isAdmin && p.orgId && (
                 <button
                   type="button"
@@ -578,22 +605,82 @@ export default function Nav(p: {
               <span className="desktop-only cmdk-kbd">Ctrl K</span>
             </button>
           )}
-          <span
-            className={`desktop-only topbar-role-pill${
-              workspaceMode === 'field' ? ' is-field' : p.canEdit ? ' is-editor' : ''
-            }`}
-          >
-            {workspaceMode === 'field' ? 'Field' : roleLabel}
-          </span>
           <NotificationBell hasUser={Boolean(p.hasUser)} />
-          <button
-            className="btn desktop-only"
-            onClick={toggleDark}
-            aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
-            title={dark ? 'Light mode' : 'Dark mode'}
-          >
-            <Icon name={dark ? 'sun' : 'moon'} />
-          </button>
+          <div ref={userMenuRef} className="ui-dropdown desktop-only">
+            <button
+              type="button"
+              className="btn btn-sm topbar-user-menu-btn"
+              aria-haspopup="menu"
+              aria-expanded={userMenuOpen}
+              aria-label="Open account menu"
+              onClick={() => setUserMenuOpen((prev) => !prev)}
+            >
+              <span className="topbar-user-avatar" aria-hidden="true">{userInitials}</span>
+              <span className="topbar-user-menu-name truncate">{displayUserName}</span>
+              <span aria-hidden="true" style={{ fontSize: 10, color: 'var(--text-secondary)' }}>▾</span>
+            </button>
+            {userMenuOpen && (
+              <div className="card ui-dropdown-menu align-right topbar-user-menu-panel" role="menu">
+                <div className="topbar-user-menu-header">
+                  <div className="font-bold text-sm truncate">{displayUserName}</div>
+                  <div className="row-wrap" style={{ gap: 6, marginTop: 4 }}>
+                    <span
+                      className={`topbar-role-pill${
+                        workspaceMode === 'field' ? ' is-field' : p.canEdit ? ' is-editor' : ''
+                      }`}
+                    >
+                      {workspaceMode === 'field' ? 'Field' : roleLabel}
+                    </span>
+                    <span className="text-secondary-xs">{workspaceLabel}</span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="ui-dropdown-item row-between"
+                  onClick={toggleDark}
+                >
+                  <span>Dark Mode</span>
+                  <span className="text-secondary-xs font-bold">{dark ? 'ON' : 'OFF'}</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="ui-dropdown-item row-between"
+                  onClick={toggleContrast}
+                >
+                  <span>High Contrast</span>
+                  <span className="text-secondary-xs font-bold">{highContrast ? 'ON' : 'OFF'}</span>
+                </button>
+                {!isStandalone && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="ui-dropdown-item"
+                    onClick={() => {
+                      setUserMenuOpen(false);
+                      window.dispatchEvent(new Event(OPEN_INSTALL_EVENT));
+                    }}
+                  >
+                    Install App
+                  </button>
+                )}
+                <div style={{ borderTop: '1px solid var(--border-light)', margin: '3px 0' }} />
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="ui-dropdown-item is-danger"
+                  disabled={signingOut}
+                  onClick={() => {
+                    setUserMenuOpen(false);
+                    void handleSignOutClick();
+                  }}
+                >
+                  {signingOut ? 'Signing out…' : 'Sign out'}
+                </button>
+              </div>
+            )}
+          </div>
           <button
             ref={menuBtnRef}
             className="btn mobile-menu-btn"
