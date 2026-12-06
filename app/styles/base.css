@@ -266,6 +266,13 @@ textarea:focus-visible {
   contain: layout style;
 }
 
+/* Cards containing a viewport-pinned (position: fixed) child, e.g. the mobile
+   "+ Log Daily Meters" bar, must not establish a containing block for it. */
+.card.card-allow-fixed {
+  container-type: normal;
+  contain: none;
+}
+
 @media print {
   .card {
     background: #ffffff !important;

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, type FormEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 
 export interface SlideOverProps {
   open: boolean;
@@ -69,7 +70,7 @@ export function SlideOver({
     </>
   );
 
-  return (
+  const overlay = (
     <div
       className="drawer-overlay slideover-overlay no-print"
       role="dialog"
@@ -90,4 +91,10 @@ export function SlideOver({
       )}
     </div>
   );
+
+  // Render at <body> level: `.card` sets `contain: layout` + `container-type`, which turns any
+  // card into the containing block for `position: fixed`, trapping the overlay inside the card
+  // (clipped, offset, scrolling with the page) when a SlideOver is rendered inside one.
+  if (typeof document === 'undefined') return overlay;
+  return createPortal(overlay, document.body);
 }

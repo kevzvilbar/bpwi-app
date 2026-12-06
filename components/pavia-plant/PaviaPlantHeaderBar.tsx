@@ -73,7 +73,7 @@ export default function PaviaPlantHeaderBar({
   const [moreOpen, setMoreOpen] = useState(false);
 
   return (
-    <div className="card card-pad stack-sm">
+    <div className="card card-pad stack-sm card-allow-fixed">
       <PageHeader
         title="Pavia Water Treatment Plant — Operations"
         titleAs={isCockpitPage ? 'h1' : 'h2'}
