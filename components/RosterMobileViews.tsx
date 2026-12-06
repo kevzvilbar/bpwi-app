@@ -481,9 +481,10 @@ export default function RosterMobileViews(p: {
                     <button
                       type="button"
                       key={d.date}
-                      onClick={() => p.onCellTap(op.id, d.date)}
+                      disabled={!p.canEdit}
+                      onClick={() => { if (p.canEdit) p.onCellTap(op.id, d.date); }}
                       className={`mobile-week-cell ${vis.isWorking ? 'is-work' : 'is-off'}${sb ? ' is-standby' : ''}${isOffArea ? ' cell-leave' : ''}`}
-                      style={shiftAccentVars(vis)}
+                      style={{ ...shiftAccentVars(vis), cursor: p.canEdit ? 'pointer' : 'default' }}
                     >
                       <span style={{ fontSize: 12, color: 'var(--text-secondary)', fontWeight: 600 }}>{d.dowLabel} {d.dayNum}</span>
                       <span>{cellShort}</span>
@@ -576,9 +577,10 @@ export default function RosterMobileViews(p: {
                     {sb && <Badge tone="violet" size="sm">{sb.standby_type}</Badge>}
                     <button
                       type="button"
-                      onClick={() => p.onCellTap(op.id, selectedDate)}
+                      disabled={!p.canEdit}
+                      onClick={() => { if (p.canEdit) p.onCellTap(op.id, selectedDate); }}
                       className={`mobile-shift-pill ${vis.isWorking ? 'is-work' : 'is-off'}${isOffArea ? ' cell-leave' : ''}`}
-                      style={shiftAccentVars(vis)}
+                      style={{ ...shiftAccentVars(vis), cursor: p.canEdit ? 'pointer' : 'default' }}
                     >
                       {pillLabel}
                     </button>
@@ -638,9 +640,10 @@ export default function RosterMobileViews(p: {
                       {sb && <Badge tone="violet" size="sm">{sb.standby_type}</Badge>}
                       <button
                         type="button"
+                        disabled={!p.canEdit}
                         className={`mobile-shift-pill ${vis.isWorking ? 'is-work' : 'is-off'}${isOffArea ? ' cell-leave' : ''}`}
-                        onClick={() => p.onCellTap(activeOpId, d.date)}
-                        style={shiftAccentVars(vis)}
+                        onClick={() => { if (p.canEdit) p.onCellTap(activeOpId, d.date); }}
+                        style={{ ...shiftAccentVars(vis), cursor: p.canEdit ? 'pointer' : 'default' }}
                       >
                         {pillLabel}
                       </button>

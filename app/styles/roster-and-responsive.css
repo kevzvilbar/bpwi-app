@@ -303,7 +303,7 @@
   }
 
   .field-quick-pill {
-    min-height: 40px;
+    min-height: 44px;
     font-size: 13px;
   }
 
@@ -312,12 +312,12 @@
   }
 
   .chip-btn {
-    min-height: 40px;
+    min-height: 44px;
     font-size: 13px;
   }
 
   .chip-btn-xs {
-    min-height: 36px;
+    min-height: 44px;
     font-size: 12px;
   }
 
@@ -539,6 +539,10 @@
   background: transparent;
   color: var(--text-secondary);
   transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.mobile-roster-tab:active {
+  transform: scale(0.97);
 }
 
 .mobile-roster-tab[aria-selected='true'] {
@@ -820,6 +824,10 @@
   background: var(--primary);
   border-color: var(--primary);
   color: var(--primary-fg);
+}
+
+.mobile-day-pill.is-selected .mobile-day-pill-dow {
+  opacity: 1;
 }
 
 .mobile-day-pill-dow {

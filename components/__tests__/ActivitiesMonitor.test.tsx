@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ActivitiesMonitor from '@/components/ActivitiesMonitor';
@@ -305,6 +305,22 @@ describe('ActivitiesMonitor Stage 1 & Stage 2 upgrades', () => {
       expect(updatePayloads).toHaveLength(1);
     });
     expect(updatePayloads[0].ids).toEqual(['act-2']);
+    expect(updatePayloads[0].payload.status).toBe('verified');
+  });
+
+  it('verifies an unverified row when swiped right (dx >= 72)', async () => {
+    renderMonitor();
+    const rowEl = screen.getAllByRole('button', { name: 'Details' })[0].closest('.activity-list-row') as HTMLElement;
+    expect(rowEl).toBeTruthy();
+
+    fireEvent.touchStart(rowEl, { touches: [{ clientX: 20, clientY: 100 }] });
+    fireEvent.touchMove(rowEl, { touches: [{ clientX: 110, clientY: 102 }] });
+    fireEvent.touchEnd(rowEl);
+
+    await waitFor(() => {
+      expect(updatePayloads).toHaveLength(1);
+    });
+    expect(updatePayloads[0].ids).toEqual(['act-1']);
     expect(updatePayloads[0].payload.status).toBe('verified');
   });
 });

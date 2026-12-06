@@ -453,7 +453,7 @@ export default function ActivitiesPaviaPlantTab({
   }
 
   return (
-    <div className="stack-md">
+    <div className="stack-md pavia-plant-shell">
       <PaviaPlantHeaderBar
         today={today}
         selectedMonth={selectedMonth}

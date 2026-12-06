@@ -49,7 +49,7 @@ export default function DutyMatrixSection({
   const extraActiveCount = dutyMatrix.length - onDutyCount;
 
   return (
-    <div className="card stack-sm" style={{ padding: matrixExpanded ? 14 : '8px 12px' }}>
+    <div className={`card stack-sm duty-strip-card${matrixExpanded ? ' is-expanded' : ''}`} style={{ padding: matrixExpanded ? 14 : '8px 12px' }}>
       <div className="duty-strip" style={{ padding: 0 }}>
         <div className="duty-strip-summary">
           <strong className="section-eyebrow" style={{ marginRight: 2 }}>

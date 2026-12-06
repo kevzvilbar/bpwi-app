@@ -151,20 +151,11 @@ export default function MobileTaskCard({
               disabled={busy}
             />
           )}
-          <div className="row-wrap" style={{ gap: 6 }}>
-            <button
-              type="button"
-              className="btn"
-              aria-expanded={showNotes}
-              disabled={busy}
-              onClick={() => setShowNotes((v) => !v)}
-            >
-              {showNotes ? 'Hide notes' : remarksValue.trim() ? 'Edit notes' : '+ Notes'}
-            </button>
-            {canLogActivity && !isDone && (
+          {canLogActivity && !isDone ? (
+            <div className="stack-xs">
               <button
                 type="button"
-                className="btn btn-primary flex-1 font-bold"
+                className="btn btn-primary w-full font-bold"
                 disabled={busy}
                 onClick={() => onOpenLogger(t)}
               >
@@ -174,26 +165,57 @@ export default function MobileTaskCard({
                 </svg>
                 Log &amp; Complete
               </button>
-            )}
-            {isDone && (
+              <div className="row-wrap" style={{ gap: 6 }}>
+                <button
+                  type="button"
+                  className="btn flex-1"
+                  aria-expanded={showNotes}
+                  disabled={busy}
+                  onClick={() => setShowNotes((v) => !v)}
+                >
+                  {showNotes ? 'Hide notes' : remarksValue.trim() ? 'Edit notes' : '+ Notes'}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-teal-soft flex-1 font-bold"
+                  disabled={busy}
+                  onClick={() => onOpenCompleteModal(t, 'complete')}
+                >
+                  {busy ? 'Updating…' : 'Quick Done'}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="row-wrap" style={{ gap: 6 }}>
               <button
                 type="button"
-                className="btn flex-1 font-bold"
+                className="btn"
+                aria-expanded={showNotes}
                 disabled={busy}
-                onClick={() => onOpenCompleteModal(t, 'edit')}
+                onClick={() => setShowNotes((v) => !v)}
               >
-                Edit Crew
+                {showNotes ? 'Hide notes' : remarksValue.trim() ? 'Edit notes' : '+ Notes'}
               </button>
-            )}
-            <button
-              type="button"
-              className={isDone ? 'btn flex-1 font-bold' : 'btn btn-teal-soft flex-1 font-bold'}
-              disabled={busy}
-              onClick={() => (isDone ? onReopenTask(t) : onOpenCompleteModal(t, 'complete'))}
-            >
-              {busy ? 'Updating…' : isDone ? 'Reopen Task' : 'Quick Done'}
-            </button>
-          </div>
+              {isDone && (
+                <button
+                  type="button"
+                  className="btn flex-1 font-bold"
+                  disabled={busy}
+                  onClick={() => onOpenCompleteModal(t, 'edit')}
+                >
+                  Edit Crew
+                </button>
+              )}
+              <button
+                type="button"
+                className={isDone ? 'btn flex-1 font-bold' : 'btn btn-teal-soft flex-1 font-bold'}
+                disabled={busy}
+                onClick={() => (isDone ? onReopenTask(t) : onOpenCompleteModal(t, 'complete'))}
+              >
+                {busy ? 'Updating…' : isDone ? 'Reopen Task' : 'Quick Done'}
+              </button>
+            </div>
+          )}
         </>
       ) : (
         <div className="stack-xs">

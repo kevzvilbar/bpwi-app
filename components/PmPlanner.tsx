@@ -47,8 +47,8 @@ export default function PmPlanner(p: PmPlannerProps) {
       {/* Top Toolbar */}
       <div className="no-print card card-pad-sm stack-sm pm-toolbar-compact" style={{ marginBottom: 8 }}>
         {/* Row 1: Date navigation + Primary CTA */}
-        <div className="row-between-wrap">
-          <div className="row-xs" style={{ flexWrap: 'wrap', gap: 5 }}>
+        <div className="row-between" style={{ gap: 6, flexWrap: 'nowrap' }}>
+          <div className="row-xs" style={{ flexWrap: 'nowrap', gap: 4, minWidth: 0 }}>
             <button className="btn" onClick={() => pm.go(-1)} title="Previous" aria-label="Previous period">
               ‹
             </button>
@@ -56,7 +56,7 @@ export default function PmPlanner(p: PmPlannerProps) {
             <button className="btn" onClick={() => pm.go(1)} title="Next" aria-label="Next period">
               ›
             </button>
-            <button className="btn" onClick={pm.goToday}>
+            <button className="btn desktop-only" onClick={pm.goToday}>
               {pm.isPending ? 'Loading…' : 'Today'}
             </button>
             <h1 className="page-title desktop-only" style={{ fontSize: 16, margin: '0 4px' }}>
@@ -65,14 +65,14 @@ export default function PmPlanner(p: PmPlannerProps) {
           </div>
 
           {p.canEdit && (
-            <button className="btn btn-primary" onClick={() => pm.openDraft(pm.blank(pm.selectedDate))}>
+            <button className="btn btn-primary" style={{ flexShrink: 0, whiteSpace: 'nowrap' }} onClick={() => pm.openDraft(pm.blank(pm.selectedDate))}>
               + Schedule<span className="pm-label-desktop"> PM</span>
             </button>
           )}
         </div>
 
         {/* Row 2: View Toggle + Compact Actions / Filters */}
-        <div className="row-between-wrap">
+        <div className="row-between" style={{ gap: 6, flexWrap: 'nowrap' }}>
           <div className="segmented-tabs segmented-tabs-sm" role="tablist" aria-label="Calendar view">
             {(['month', 'week'] as const).map((v) => (
               <button
@@ -88,7 +88,7 @@ export default function PmPlanner(p: PmPlannerProps) {
             ))}
           </div>
 
-          <div className="row-xs" style={{ flexWrap: 'wrap', gap: 6 }}>
+          <div className="row-xs" style={{ flexWrap: 'nowrap', gap: 6, flexShrink: 0 }}>
             <button
               className="btn mobile-only-block"
               onClick={() => pm.setFiltersOpen((o) => !o)}
@@ -321,7 +321,7 @@ export default function PmPlanner(p: PmPlannerProps) {
                       }
                     }}
                     style={{
-                      fontSize: dayNum === 1 ? 10 : 11,
+                      fontSize: 12,
                       background: isToday ? 'var(--primary)' : hol ? 'var(--danger-bg)' : 'transparent',
                       color: isToday ? 'var(--primary-fg)' : hol ? 'var(--danger-fg)' : inMonth ? 'var(--text)' : 'var(--text-secondary)',
                     }}
@@ -559,6 +559,16 @@ export default function PmPlanner(p: PmPlannerProps) {
         size="sm"
       >
         <div className="stack-xs">
+          <button
+            type="button"
+            className="btn w-full"
+            onClick={() => {
+              setMoreOpen(false);
+              pm.goToday();
+            }}
+          >
+            Jump to Today
+          </button>
           {p.canEdit && (
             <>
               <button

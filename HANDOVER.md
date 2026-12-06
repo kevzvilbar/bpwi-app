@@ -79,7 +79,7 @@ npm.cmd test             # Node unit tests + full PGlite SQL migration & RLS aud
 npm.cmd run test:ui      # Vitest + Testing Library component/UI tests (jsdom)
 ```
 
-- As of 6 Dec 2026: `typecheck` passed (0 errors), `lint` passed (0 errors, 9 pre-existing warnings), `npm.cmd test` passed (**392 / 392**), and `npm.cmd run test:ui` passed (**129 / 129** across **28** files).
+- As of 6 Dec 2026: `typecheck` passed (0 errors), `lint` passed (0 errors, 9 pre-existing warnings), `npm.cmd test` passed (**392 / 392**), and `npm.cmd run test:ui` passed (**134 / 134** across **29** files).
 
 ---
 

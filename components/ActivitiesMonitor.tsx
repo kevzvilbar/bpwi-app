@@ -19,6 +19,7 @@ import type { LinkedJobOrder } from '@/components/ActivityLoggerModal';
 import ActivityFeedCard, { type PrintPreviewMode } from '@/components/ActivityFeedCard';
 import { ActivityDetailFooter, ActivityDetailPanel } from '@/components/activities/ActivityDetailPanel';
 import DutyMatrixSection from '@/components/activities/DutyMatrixSection';
+import { useActivityRowGestures } from '@/components/activities/useActivityRowGestures';
 import { AlertBanner, Badge, DatePickerButton, EmptyState, PageHeader, SegmentedTabs, SlideOver, Sparkline } from '@/components/ui';
 import type { SparklinePoint } from '@/lib/sparklines';
 import ConfirmDialog from '@/components/ConfirmDialog';
@@ -440,6 +441,16 @@ export default function ActivitiesMonitor(p: {
       setBulkVerifying(false);
     }
   }, [p.canVerifyActivity, p.userId, mySignature, selectedVerifiableRows, bulkVerifying, pushVerifyUndoToast, showError]);
+
+  const { getRowTouchHandlers } = useActivityRowGestures<DailyActivityRow>({
+    onSwipeVerify: (act) => void updateActivityVerification(act, 'verified'),
+    onLongPressSelect: (actId) =>
+      setSelectedIds((prev) => (prev.includes(actId) ? prev.filter((id) => id !== actId) : [...prev, actId])),
+    onRowClick: (act, rowIdx) => {
+      setFocusedRowIdx(rowIdx);
+      setSelectedActivityId(act.id);
+    },
+  });
 
   const undoLastVerify = useCallback(async () => {
     if (!verifyUndoToast || !p.canVerifyActivity) return;
@@ -985,14 +996,16 @@ export default function ActivitiesMonitor(p: {
                   const isChecked = canBulkCheck && selectedIdSet.has(act.id);
                   const siteLabel = `${area ? area.code : 'Unassigned'}${act.site_or_well ? ` — ${act.site_or_well}` : ''}`;
                   return (
-                    <div
-                      key={act.id}
-                      className={`activity-list-row${p.canVerifyActivity ? ' has-select' : ''}${isSelected ? ' is-selected' : ''}${isFocused ? ' is-focused' : ''}`}
-                      onClick={() => {
-                        setFocusedRowIdx(rowIdx);
-                        setSelectedActivityId(act.id);
-                      }}
-                    >
+                    <div key={act.id} className="activity-swipe-wrap">
+                      {canBulkCheck && (
+                        <div className="activity-swipe-reveal" aria-hidden="true">
+                          ✓ Verify
+                        </div>
+                      )}
+                      <div
+                        className={`activity-list-row${p.canVerifyActivity ? ' has-select' : ''}${isSelected ? ' is-selected' : ''}${isFocused ? ' is-focused' : ''}`}
+                        {...getRowTouchHandlers(act, rowIdx, canBulkCheck)}
+                      >
                       {p.canVerifyActivity && (
                         <span className="activity-list-select" onClick={(e) => e.stopPropagation()}>
                           <input
@@ -1050,6 +1063,7 @@ export default function ActivitiesMonitor(p: {
                         </button>
                       </span>
                     </div>
+                  </div>
                   );
                 })}
               </div>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { formatShortDayDate } from '@/lib/date';
 import { buildDailyMeterSeries } from '@/lib/sparklines';
 import {
@@ -82,6 +82,17 @@ export default function PaviaPlantDashboard({
   onLogMissingDate,
 }: PaviaPlantDashboardProps) {
   const { totals, compliance, days } = summary;
+  const [missingOpen, setMissingOpen] = useState(false);
+  const [costsOpen, setCostsOpen] = useState(true);
+  const [processOpen, setProcessOpen] = useState(true);
+  const [chartsOpen, setChartsOpen] = useState(true);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.innerWidth <= 768) {
+      setProcessOpen(false);
+      setChartsOpen(false);
+    }
+  }, []);
   const { distSeries, intakeSeries, powerSeries, chemSeries, chemLabel, chemUnit } = useMemo(() => {
     const dist = buildDailyMeterSeries(days.map((d) => ({ date: d.date, value: d.distributionM3 })));
     const intake = buildDailyMeterSeries(days.map((d) => ({ date: d.date, value: d.intakeRawM3 })));
@@ -187,23 +198,37 @@ export default function PaviaPlantDashboard({
         </div>
 
         {compliance.missingDates.length > 0 && (
-          <div className="row-wrap" style={{ alignItems: 'center', gap: 6 }}>
-            <span className="text-secondary-xs">
-              Missing ({compliance.missingDates.length}):
-            </span>
-            {compliance.missingDates.slice(0, 8).map((md) => (
-              <ChipButton
-                key={md}
-                size="xs"
-                tone="warn"
-                disabled={!canLogReadings}
-                onClick={() => canLogReadings && onLogMissingDate(md)}
+          <div className="stack-xs">
+            <div className="row-between-wrap" style={{ gap: 8 }}>
+              <button
+                type="button"
+                className="pavia-collapsible-toggle"
+                aria-expanded={missingOpen}
+                onClick={() => setMissingOpen((v) => !v)}
               >
-                {md}
-              </ChipButton>
-            ))}
-            {compliance.missingDates.length > 8 && (
-              <span className="text-secondary-xs">+{compliance.missingDates.length - 8} more</span>
+                <span>
+                  Missing {compliance.missingDates.length} {compliance.missingDates.length === 1 ? 'day' : 'days'}
+                </span>
+                <span aria-hidden="true">{missingOpen ? '▴' : '▾'}</span>
+              </button>
+            </div>
+            {missingOpen && (
+              <div className="row-wrap" style={{ alignItems: 'center', gap: 6 }}>
+                {compliance.missingDates.slice(0, 8).map((md) => (
+                  <ChipButton
+                    key={md}
+                    size="xs"
+                    tone="warn"
+                    disabled={!canLogReadings}
+                    onClick={() => canLogReadings && onLogMissingDate(md)}
+                  >
+                    {formatShortDayDate(md)}
+                  </ChipButton>
+                ))}
+                {compliance.missingDates.length > 8 && (
+                  <span className="text-secondary-xs">+{compliance.missingDates.length - 8} more</span>
+                )}
+              </div>
             )}
           </div>
         )}
@@ -308,15 +333,26 @@ export default function PaviaPlantDashboard({
       {/* Heads & Admin Only: Production Cost KPI Cards */}
       {canManageCosts && (
         <div className="card card-pad stack-sm" style={{ borderColor: 'var(--accent)' }}>
-          <div className="row-between-wrap">
+          <div className="row-between-wrap" style={{ gap: 8 }}>
             <div>
               <strong style={{ fontSize: 14 }}>Production Cost Summary (Heads &amp; Admin Only)</strong>
               <div className="text-secondary-xs">
                 Production Cost = Chemicals + Grid Power + Genset Diesel. New 5 µm Bag Filters shown separately; Washed/Recycled = ₱0.
               </div>
             </div>
-            <Badge tone="info" size="sm">Confidential · Heads &amp; Admin</Badge>
+            <div className="row-xs" style={{ gap: 6 }}>
+              <Badge tone="info" size="sm">Confidential · Heads &amp; Admin</Badge>
+              <button
+                type="button"
+                className="pavia-collapsible-toggle"
+                aria-expanded={costsOpen}
+                onClick={() => setCostsOpen((v) => !v)}
+              >
+                {costsOpen ? 'Hide' : 'Show'}
+              </button>
+            </div>
           </div>
+          {costsOpen && (
           <div
             style={{
               display: 'grid',
@@ -349,32 +385,48 @@ export default function PaviaPlantDashboard({
               subtitle={`PAC ${formatPhp(totals.pacCostPhp)} · Poly ${formatPhp(totals.polymerCostPhp)} · Cl₂ ${formatPhp(totals.chlorineCostPhp)}`}
             />
           </div>
+          )}
         </div>
       )}
 
       {/* Stock Runway & Live PFD Equipment Train Health */}
       {assetHealth && (
-        <PaviaAssetHealthBoard
-          stockRunway={stockRunway}
-          assetHealth={assetHealth}
-          plantConfig={plantConfig}
-          waterTotals={{
-            intakeRawM3: totals.intakeRawM3,
-            preMmfM3: totals.preMmfM3,
-            postBfProductM3: totals.postBfProductM3,
-            postBfDaysCount: totals.postBfDaysCount,
-            belcyCommercialM3: totals.belcyCommercialM3,
-            belcyCommercialDaysCount: totals.belcyCommercialDaysCount,
-            distributionM3: totals.distributionM3,
-            freeWaterM3: totals.freeWaterM3,
-            customMeterTotals: totals.customMeterTotals,
-            pacKg: totals.pacKg,
-            polymerKg: totals.polymerKg,
-            chlorineGranKg: totals.chlorineGranKg,
-            chlorineLiqL: totals.chlorineLiqL,
-            backwashM3: totals.backwashM3,
-          }}
-        />
+        <div className="stack-xs">
+          <div className="row-between-wrap card card-pad-sm" style={{ gap: 8 }}>
+            <strong style={{ fontSize: 13.5 }}>Process Train Health &amp; Stock Runway</strong>
+            <button
+              type="button"
+              className="pavia-collapsible-toggle"
+              aria-expanded={processOpen}
+              onClick={() => setProcessOpen((v) => !v)}
+            >
+              {processOpen ? 'Hide Process Flow' : 'Show Process Flow'}
+            </button>
+          </div>
+          {processOpen && (
+            <PaviaAssetHealthBoard
+              stockRunway={stockRunway}
+              assetHealth={assetHealth}
+              plantConfig={plantConfig}
+              waterTotals={{
+                intakeRawM3: totals.intakeRawM3,
+                preMmfM3: totals.preMmfM3,
+                postBfProductM3: totals.postBfProductM3,
+                postBfDaysCount: totals.postBfDaysCount,
+                belcyCommercialM3: totals.belcyCommercialM3,
+                belcyCommercialDaysCount: totals.belcyCommercialDaysCount,
+                distributionM3: totals.distributionM3,
+                freeWaterM3: totals.freeWaterM3,
+                customMeterTotals: totals.customMeterTotals,
+                pacKg: totals.pacKg,
+                polymerKg: totals.polymerKg,
+                chlorineGranKg: totals.chlorineGranKg,
+                chlorineLiqL: totals.chlorineLiqL,
+                backwashM3: totals.backwashM3,
+              }}
+            />
+          )}
+        </div>
       )}
 
       {/* SVG Charts */}
@@ -383,6 +435,19 @@ export default function PaviaPlantDashboard({
           Log consecutive daily meter readings (baseline day + current day) or Pavia Plant activities to render daily production, energy, and process trends.
         </AlertBanner>
       ) : (
+        <div className="stack-xs">
+          <div className="row-between-wrap card card-pad-sm" style={{ gap: 8 }}>
+            <strong style={{ fontSize: 13.5 }}>Daily Production, Power &amp; Cost Charts ({chartDays.length}d)</strong>
+            <button
+              type="button"
+              className="pavia-collapsible-toggle"
+              aria-expanded={chartsOpen}
+              onClick={() => setChartsOpen((v) => !v)}
+            >
+              {chartsOpen ? 'Hide Charts' : 'Show Charts'}
+            </button>
+          </div>
+          {chartsOpen && (
         <div
           style={{
             display: 'grid',
@@ -520,6 +585,8 @@ export default function PaviaPlantDashboard({
                 </svg>
               </div>
             </ChartCard>
+          )}
+        </div>
           )}
         </div>
       )}

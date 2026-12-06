@@ -81,14 +81,16 @@ export default function PaviaPlantHeaderBar({
         actions={
           <>
             {canLogReadings && (
-              <button
-                type="button"
-                className={readingDue ? 'btn btn-primary btn-sm' : 'btn btn-sm'}
-                disabled={schemaMissing}
-                onClick={onLogDailyMeters}
-              >
-                + Log Daily Meters
-              </button>
+              <span className="pavia-log-cta-wrap">
+                <button
+                  type="button"
+                  className={readingDue ? 'btn btn-primary btn-sm' : 'btn btn-sm'}
+                  disabled={schemaMissing}
+                  onClick={onLogDailyMeters}
+                >
+                  + Log Daily Meters
+                </button>
+              </span>
             )}
             <button
               type="button"

@@ -65,7 +65,7 @@ export default function PmDayInspector({
     >
       <div>
         <h3 style={{ margin: 0, fontSize: 15, color: 'var(--text)' }}>{heading}</h3>
-        <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginTop: 2 }}>
+        <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
           {dayTasks.length} PM {dayTasks.length === 1 ? 'task' : 'tasks'} · {dayRel}
         </div>
         {holiday && (
@@ -77,7 +77,7 @@ export default function PmDayInspector({
               gap: 5,
               padding: '2px 8px',
               borderRadius: 6,
-              fontSize: 11.5,
+              fontSize: 12,
               fontWeight: 600,
               background: 'color-mix(in srgb, var(--danger-bg) 55%, var(--surface))',
               color: 'var(--danger-fg)',
@@ -92,7 +92,7 @@ export default function PmDayInspector({
       </div>
 
       {/* Crew & Standby Summary */}
-      <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', fontSize: 11 }}>
+      <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', fontSize: 12 }}>
         <Badge tone="ok" size="sm">{onDuty} on duty</Badge>
         <Badge tone="warn" size="sm">{onRest} rest</Badge>
         <Badge tone="danger" size="sm">{onLeave} leave</Badge>

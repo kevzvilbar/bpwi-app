@@ -658,10 +658,10 @@ export default function MobileView(p: {
       )}
 
       <div className="card card-pad-sm stack-xs mobile-toolbar-compact">
-        <div className="row-between-wrap">
+        <div className="row-between" style={{ gap: 6, flexWrap: 'nowrap' }}>
           <SegmentedTabs
             ariaLabel="Tasks and field views"
-            className="mobile-full-tabs"
+            className="mobile-full-tabs flex-1"
             size="sm"
             value={tab}
             onChange={setTab}
@@ -674,10 +674,16 @@ export default function MobileView(p: {
           <button
             type="button"
             className="btn btn-sm mobile-only-block"
+            aria-label={showFieldTools ? 'Hide search and quick links' : 'Search and quick links'}
+            title={showFieldTools ? 'Hide search and quick links' : 'Search & Links'}
             aria-expanded={showFieldTools || Boolean(search)}
+            style={{ minWidth: 44, padding: '0 10px', flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
             onClick={() => setShowFieldTools((v) => !v)}
           >
-            {showFieldTools ? 'Hide Tools' : 'Search & Links'}
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
           </button>
         </div>
 
