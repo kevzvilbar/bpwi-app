@@ -6,7 +6,7 @@ import { ACTIVITY_BY_ID, canDeleteActivity, canEditActivity, type DailyActivityR
 import { resolveActivityReviewer, type ActivityProfileLookup } from '@/lib/activity-report-parameters';
 import { fmtTimeManila } from '@/lib/date';
 import { resolveActivityPhotoUrl } from '@/lib/activity-media';
-import { DEFAULT_STATION_CODE } from '@/lib/roster-helpers';
+import { DEFAULT_STATION_CODE, formatShiftCode } from '@/lib/roster-helpers';
 import { SampleBadge } from '@/components/SampleBadge';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { Badge, EmptyState } from '@/components/ui';
@@ -346,11 +346,11 @@ export default function MobileActivitiesAndSchedule({
                       border: '1px solid var(--border)',
                     }}
                   >
-                    {isNow ? 'ON DUTY NOW' : 'DUTY'} · {shift.code}
+                    {isNow ? 'ON DUTY NOW' : 'DUTY'} · {formatShiftCode(shift.code)}
                   </span>
                 ) : shift?.is_off ? (
                   <span style={{ background: 'var(--surface-muted)', color: 'var(--text-secondary)', padding: '3px 8px', borderRadius: 6, fontSize: 11, fontWeight: 600 }}>
-                    OFF · {shift.code}
+                    {formatShiftCode(shift.code) || 'OFF'}
                   </span>
                 ) : (
                   <span style={{ color: 'var(--text-muted)', fontSize: 11.5 }}>Unassigned</span>

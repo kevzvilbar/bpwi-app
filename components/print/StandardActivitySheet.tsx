@@ -2,6 +2,7 @@
 
 import type { ACTIVITY_BY_ID, DailyActivityRow, JobOrderRow } from '@/lib/activity-types';
 import { formatPrintDate } from '@/lib/date';
+import { formatShiftCode } from '@/lib/roster-helpers';
 import type { ActivityParameterRow, resolveActivityVerifier } from '@/lib/activity-report-parameters';
 import type { formatTaggedGpsPosition } from '@/lib/gps-accuracy';
 import type { computeLeakVolumeLoss, hydrateLeakLossDetails } from '@/lib/leak-volume-loss';
@@ -130,7 +131,7 @@ export default function StandardActivitySheet({
           <div><b>Site / Well / Location:</b> {[act?.site_or_well ?? jo?.site_or_well, act?.block_lot ?? jo?.block_lot].filter(Boolean).join(' · ') || 'N/A'}</div>
           <div><b>Lead Operator:</b> {leadOp?.full_name ?? 'Unspecified'}</div>
           <div><b>Crew Tagged:</b> {crewOps.length > 0 ? crewOps.join(', ') : 'None'}</div>
-          <div><b>Shift:</b> {shiftObj ? `${shiftObj.code}${shiftObj.description ? ` (${shiftObj.description})` : ''}` : 'N/A'}</div>
+          <div><b>Shift:</b> {shiftObj ? `${formatShiftCode(shiftObj.code)}${shiftObj.description ? ` (${shiftObj.description})` : ''}` : 'N/A'}</div>
           <div style={{ fontVariantNumeric: 'tabular-nums' }}>
             <b>Turnaround Time:</b> {calcTatHours(jo?.created_at ?? act?.started_at, jo?.completed_at ?? act?.completed_at) ?? 'N/A'}
           </div>

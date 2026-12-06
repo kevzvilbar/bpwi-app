@@ -537,8 +537,8 @@ export function extractCopiedBlock(params: {
     const s = only.shift_type_id ? shiftBy.get(only.shift_type_id) : undefined;
     const a = only.area_code_id ? areaBy.get(only.area_code_id) : undefined;
     if (isOffPartnerArea(a)) label = a?.code ?? 'OFF';
-    else if (s && !s.is_off) label = `${s.code} · ${a?.code ?? DEFAULT_STATION_CODE}`;
-    else if (s?.is_off) label = a?.code ?? s.code;
+    else if (s && !s.is_off) label = `${formatShiftCode(s.code)} · ${a?.code ?? DEFAULT_STATION_CODE}`;
+    else if (s?.is_off) label = a?.code ?? (formatShiftCode(s.code) || 'OFF');
     else if (a) label = a.code;
     else label = 'Empty cell';
   } else if (rows === 1) {
@@ -708,4 +708,41 @@ export function resolveShiftAccentColors(
   }
 
   return { light, dark };
+}
+
+/**
+ * Strips trailing parenthetical color tags such as `(White)` or `(Off-White)`
+ * from legacy shift codes (e.g. `OFF (White)` -> `OFF`).
+ */
+export function formatShiftCode(code: string | null | undefined): string {
+  if (!code) return '';
+  return code
+    .trim()
+    .replace(/\s*\((?:off[\s-]?)?white\)\s*$/i, '')
+    .trim();
+}
+
+/**
+ * Formats a roster cell display string cleanly without redundant `OFF · RD` or `OFF (White)` wording.
+ */
+export function formatRosterCellLabel(
+  shift: Pick<Shift, 'code' | 'is_off'> | null | undefined,
+  area: Pick<Area, 'code' | 'category'> | null | undefined,
+  opts?: { sep?: string; emptyLabel?: string },
+): string {
+  const sep = opts?.sep ?? ' · ';
+  const emptyLabel = opts?.emptyLabel ?? '—';
+
+  if (isOffPartnerArea(area ?? undefined)) {
+    return area!.code;
+  }
+
+  const cleanCode = formatShiftCode(shift?.code);
+  if (shift && !shift.is_off) {
+    return `${cleanCode}${sep}${area?.code ?? DEFAULT_STATION_CODE}`;
+  }
+  if (shift?.is_off) {
+    return area?.code ?? (cleanCode || 'OFF');
+  }
+  return area?.code ?? emptyLabel;
 }

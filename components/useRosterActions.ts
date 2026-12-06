@@ -11,7 +11,7 @@ import { useRosterRealtime } from '@/components/useRosterRealtime';
 import { useRosterClipboard } from '@/components/useRosterClipboard';
 import {
   buildRosterCsv, buildRosterPendingMap, cellKey, computeHistoryTransition,
-  DEFAULT_STATION_CODE, findOffShift, friendlyError, isHolidayArea, isLeaveArea,
+  DEFAULT_STATION_CODE, findOffShift, formatShiftCode, friendlyError, isHolidayArea, isLeaveArea,
   isOffPartnerArea, isRestArea, MONTHS_FULL, normalizeShiftForArea, persistDirectShiftChanges,
   persistDirectStandbyChanges, resolveAreaSelection, resolveShiftSelection, WEEKDAYS,
   type Area, type HistoryEntry, type HolidayItem, type Op,
@@ -622,11 +622,16 @@ export function useRosterActions(p: RosterProps) {
 
   const selectedShift = shiftId ? shiftBy.get(shiftId) : undefined;
   const selectedArea = areaId ? areaBy.get(areaId) : undefined;
+  const selectedShiftCode = formatShiftCode(selectedShift?.code);
   const brushLabel = mode === 'copy'
     ? (clip.copiedBlock ? `Copied: ${clip.copiedBlock.label}` : 'Copy & Paste: Select cells')
     : mode === 'erase' ? 'Clear Cell'
     : mode === 'standby' ? `Standby (${standbyType})`
-    : `${selectedShift?.code ?? '—'} + ${selectedArea?.code ?? (selectedShift?.is_off ? 'none' : DEFAULT_STATION_CODE)}`;
+    : isOffPartnerArea(selectedArea)
+      ? selectedArea!.code
+      : selectedShift?.is_off
+        ? selectedArea?.code ?? (selectedShiftCode || 'OFF')
+        : `${selectedShiftCode || '—'} + ${selectedArea?.code ?? DEFAULT_STATION_CODE}`;
 
   return {
     hasActiveEdit, isPropose, canOperate, holidayByDate,

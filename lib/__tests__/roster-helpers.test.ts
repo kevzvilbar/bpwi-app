@@ -6,6 +6,8 @@ import {
   DEFAULT_STATION_CODE,
   extractCopiedBlock,
   findOffShift,
+  formatRosterCellLabel,
+  formatShiftCode,
   isCellInRect,
   isHolidayArea,
   isOffPartnerArea,
@@ -338,5 +340,25 @@ describe('roster-helpers off-shift partnering', () => {
       light: '#0f6e8c',
       dark: '#38bdf8',
     });
+  });
+
+  it('formatShiftCode and formatRosterCellLabel strip (White)/(Off-White) wording and avoid OFF · RD redundancy', () => {
+    assert.equal(formatShiftCode('OFF (White)'), 'OFF');
+    assert.equal(formatShiftCode('OFF (Off-White)'), 'OFF');
+    assert.equal(formatShiftCode('12-8'), '12-8');
+    assert.equal(formatShiftCode(null), '');
+
+    const offWhiteShift = { code: 'OFF (White)', is_off: true };
+    const workShift = { code: '12-8', is_off: false };
+    const rdArea = { code: 'RD', category: 'rest' };
+    const alArea = { code: 'AL', category: 'leave' };
+    const stationArea = { code: 'PL', category: 'station' };
+
+    assert.equal(formatRosterCellLabel(offWhiteShift, rdArea), 'RD');
+    assert.equal(formatRosterCellLabel(offWhiteShift, alArea), 'AL');
+    assert.equal(formatRosterCellLabel(offWhiteShift, null), 'OFF');
+    assert.equal(formatRosterCellLabel(workShift, null), '12-8 · FD');
+    assert.equal(formatRosterCellLabel(workShift, stationArea, { sep: '·' }), '12-8·PL');
+    assert.equal(formatRosterCellLabel(null, null, { emptyLabel: 'Assign' }), 'Assign');
   });
 });

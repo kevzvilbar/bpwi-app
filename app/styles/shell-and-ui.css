@@ -121,11 +121,61 @@
 
   .mobile-topbar-brand {
     display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .mobile-topbar-brand .topbar-logo {
+    width: 34px;
+    height: 26px;
+    flex-shrink: 0;
+  }
+
+  .mobile-topbar-brand .topbar-brand-text {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .mobile-topbar-brand .topbar-title {
+    font-size: 13.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .mobile-topbar-brand .topbar-subtitle {
+    font-size: 11px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .app-topbar .topbar-actions {
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .app-topbar .topbar-search-btn,
+  .app-topbar .notif-btn {
+    width: 36px;
+    height: 36px;
+    min-height: 36px;
+    padding: 0;
+    justify-content: center;
+    border-radius: 8px;
   }
 
   .mobile-menu-btn {
     display: inline-flex;
-    padding: 6px 10px;
+    align-items: center;
+    gap: 5px;
+    height: 36px;
+    min-height: 36px;
+    padding: 0 10px;
+    border-radius: 8px;
+    font-size: 13px;
     white-space: nowrap;
     flex-shrink: 0;
   }

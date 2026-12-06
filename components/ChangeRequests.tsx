@@ -8,7 +8,7 @@ import { formatManila, formatDateOnly } from '@/lib/date';
 import type { ChangeRequest, ChangeRequestItem } from '@/lib/profile';
 import { getErrorMessage } from '@/lib/error-utils';
 
-import { findOffShift, isOffPartnerArea } from '@/lib/roster-helpers';
+import { findOffShift, formatShiftCode, isOffPartnerArea } from '@/lib/roster-helpers';
 import { conflictLabel, describeReviewResult, toggleAllSelection, type ReviewRpcResult } from '@/lib/change-request-conflicts';
 import { AlertBanner, Badge, EmptyState, PageHeader, SegmentedTabs, type BadgeTone } from '@/components/ui';
 import {
@@ -235,8 +235,9 @@ export default function ChangeRequests(p: Props) {
           border: '1px solid var(--border)',
         }}
       >
-        {effShift?.code ?? 'Off'}
-        {a && <span style={{ opacity: 0.85 }}>· {a.code}</span>}
+        {formatShiftCode(effShift?.code) || 'Off'}
+        {a && !isOffArea && <span style={{ opacity: 0.85 }}>· {a.code}</span>}
+        {a && isOffArea && effShift && formatShiftCode(effShift.code) !== a.code && <span style={{ opacity: 0.85 }}>· {a.code}</span>}
       </span>
     );
   }

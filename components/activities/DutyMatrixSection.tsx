@@ -1,7 +1,7 @@
 'use client';
 
 import { fmtTimeManila, formatShortDayDate } from '@/lib/date';
-import { DEFAULT_STATION_CODE } from '@/lib/roster-helpers';
+import { DEFAULT_STATION_CODE, formatShiftCode } from '@/lib/roster-helpers';
 import { Badge } from '@/components/ui';
 
 export interface DutyMatrixRow {
@@ -79,7 +79,7 @@ export default function DutyMatrixSection({
                   aria-pressed={isFiltered}
                   className={`duty-chip${isFiltered ? ' is-active' : ''}`}
                   onClick={() => onToggleFilterOp(isFiltered ? '' : row.op.id)}
-                  title={`${row.op.full_name} · ${row.shift ? row.shift.code : 'Unscheduled'} (${row.logsCount} logs${row.pmsClosedToday ? `, ${row.pmsClosedToday} PM` : ''})`}
+                  title={`${row.op.full_name} · ${row.shift ? formatShiftCode(row.shift.code) : 'Unscheduled'} (${row.logsCount} logs${row.pmsClosedToday ? `, ${row.pmsClosedToday} PM` : ''})`}
                 >
                   <span
                     className="duty-chip-dot"
@@ -127,7 +127,7 @@ export default function DutyMatrixSection({
                   <div style={{ minWidth: 0 }}>
                     <div className="font-bold" style={{ fontSize: 13 }}>{row.op.full_name}</div>
                     <div className="text-secondary-xs">
-                      {row.shift ? row.shift.code : 'Unscheduled'} ·{' '}
+                      {row.shift ? formatShiftCode(row.shift.code) : 'Unscheduled'} ·{' '}
                       {row.area ? row.area.code : row.isOnDuty ? DEFAULT_STATION_CODE : '—'}
                       {row.standbyType && (
                         <span className="font-bold" style={{ marginLeft: 5, color: 'var(--violet)' }}>

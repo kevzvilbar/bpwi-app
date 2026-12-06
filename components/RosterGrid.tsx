@@ -3,8 +3,9 @@
 import { useMemo, useRef, useState, type CSSProperties, type MutableRefObject } from 'react';
 import {
   cellKey,
-  DEFAULT_STATION_CODE,
   findOffShift,
+  formatRosterCellLabel,
+  formatShiftCode,
   isCellInRect,
   isHolidayArea,
   isLeaveArea,
@@ -330,10 +331,9 @@ export default function RosterGrid(p: RosterGridProps) {
                       const isWorkingCell = !isOffArea && Boolean(effShift && !effShift.is_off);
                       const isOffCell = isOffArea || Boolean(effShift?.is_off);
                       const shiftAccents = resolveShiftAccentColors(s);
-                      const cellText =
-                        !isOffArea && effShift && !effShift.is_off
-                          ? `${effShift.code}·${a?.code ?? DEFAULT_STATION_CODE}`
-                          : a?.code ?? effShift?.code ?? '';
+                      const cellText = isOffArea || effShift || a
+                        ? formatRosterCellLabel(isOffArea ? (offShift ?? s) : effShift, a, { sep: '·', emptyLabel: '' })
+                        : '';
                       const classes = [
                         isWorkingCell ? 'roster-cell-work' : isOffCell ? 'roster-cell-off' : '',
                         isOffArea ? 'cell-leave' : '',
@@ -397,7 +397,7 @@ export default function RosterGrid(p: RosterGridProps) {
                           data-rc={`${rIdx}-${cIdx}`}
                           tabIndex={isFocused ? 0 : -1}
                           role="gridcell"
-                          aria-label={`${o.full_name}, ${d.date}, ${effShift ? effShift.code : 'No shift'}, ${cellText || 'none'}${sb ? `, Standby ${sb.standby_type}` : ''}${pending ? ' (Pending proposal)' : ''}`}
+                          aria-label={`${o.full_name}, ${d.date}, ${effShift ? formatShiftCode(effShift.code) : 'No shift'}, ${cellText || 'none'}${sb ? `, Standby ${sb.standby_type}` : ''}${pending ? ' (Pending proposal)' : ''}`}
                           className={classes || undefined}
                           onFocus={() => setFocused({ r: rIdx, c: cIdx })}
                           onKeyDown={(e) => handleCellKeyDown(e, rIdx, cIdx, o, d.date)}
@@ -454,7 +454,7 @@ export default function RosterGrid(p: RosterGridProps) {
                           title={[
                             `${o.full_name} • ${d.date}`,
                             pending ? `[Proposed: ${pending.isDraft ? 'Draft' : 'Pending Review'}]` : null,
-                            effShift ? `${effShift.code}${effShift.description ? ` (${effShift.description})` : ''}` : null,
+                            effShift ? `${formatShiftCode(effShift.code)}${effShift.description ? ` (${effShift.description})` : ''}` : null,
                             cellText ? `Area: ${a?.name ?? cellText}` : null,
                             sb ? `Standby: ${sb.standby_type}` : null,
                             pm ? `PM: ${pm.titles.join(', ')}` : null,

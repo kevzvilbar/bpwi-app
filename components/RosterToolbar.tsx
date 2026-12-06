@@ -7,6 +7,7 @@ import type { ChangeRequestItem } from '@/lib/profile';
 import {
   DEFAULT_STATION_CODE,
   findOffShift,
+  formatShiftCode,
   isOffPartnerArea,
   type Area,
   type CopiedScheduleBlock,
@@ -82,11 +83,11 @@ export default function RosterToolbar(p: RosterToolbarProps) {
         className="no-print card mobile-toolbar-compact"
         style={{
           display: 'flex',
-          gap: 8,
+          gap: 6,
           alignItems: 'center',
           flexWrap: 'wrap',
           marginBottom: 8,
-          padding: '8px 12px',
+          padding: '8px 10px',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
@@ -110,7 +111,7 @@ export default function RosterToolbar(p: RosterToolbarProps) {
           value={p.search}
           onChange={(e) => p.onSearchChange(e.target.value)}
           className="input"
-          style={{ flex: '1 1 160px', maxWidth: 220, minWidth: 0 }}
+          style={{ flex: '1 1 140px', maxWidth: 220, minWidth: 0 }}
         />
 
         {p.hasLinkedOp && (
@@ -323,7 +324,7 @@ export default function RosterToolbar(p: RosterToolbarProps) {
                   fontSize: 11,
                 }}
               >
-                {s.code}
+                {formatShiftCode(s.code)}
               </span>
               <span style={{ color: 'var(--text-secondary)' }}>{s.description ?? (s.is_off ? 'Off' : 'Duty')}</span>
             </span>
@@ -443,7 +444,7 @@ export default function RosterToolbar(p: RosterToolbarProps) {
                 p.setMode('paint');
                 p.setShiftId(s.id);
               }}
-              title={i < 9 ? `${s.description ?? s.code} (Key ${i + 1})` : (s.description ?? '')}
+              title={i < 9 ? `${s.description ?? formatShiftCode(s.code)} (Key ${i + 1})` : (s.description ?? '')}
               style={{
                 padding: '3px 8px',
                 borderRadius: 5,
@@ -455,7 +456,7 @@ export default function RosterToolbar(p: RosterToolbarProps) {
                 border: p.mode === 'paint' && p.shiftId === s.id ? '2px solid var(--primary)' : '1px solid var(--border)',
               }}
             >
-              {s.code}
+              {formatShiftCode(s.code)}
             </button>
           ))}
 
@@ -491,7 +492,7 @@ export default function RosterToolbar(p: RosterToolbarProps) {
                 }}
                 title={
                   isOffPartner
-                    ? `${a.name ?? a.code} (auto-paired with ${offShift?.code ?? 'OFF'})`
+                    ? `${a.name ?? a.code} (auto-paired with ${formatShiftCode(offShift?.code) || 'OFF'})`
                     : (a.name ?? '')
                 }
                 className={isOffPartner ? 'cell-leave chip-btn' : 'chip-btn'}

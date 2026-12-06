@@ -6,6 +6,8 @@ import { formatShortDayDate } from '@/lib/date';
 import {
   DEFAULT_STATION_CODE,
   findOffShift,
+  formatRosterCellLabel,
+  formatShiftCode,
   isHolidayArea,
   isLeaveArea,
   isOffPartnerArea,
@@ -157,42 +159,20 @@ export default function RosterMobileViews(p: {
     };
   }
 
-  function shiftPillStyle(vis: ReturnType<typeof resolveMobileCellVisual>, extra?: CSSProperties): CSSProperties {
+  function shiftAccentVars(vis: ReturnType<typeof resolveMobileCellVisual>): CSSProperties | undefined {
     if (vis.isWorking && vis.accentLight && vis.accentDark) {
       return {
-        ...extra,
         '--shift-accent-light': vis.accentLight,
         '--shift-accent-dark': vis.accentDark,
-        background: 'var(--surface)',
-        color: 'var(--text)',
-        border: '1px solid var(--border)',
-        fontWeight: 700,
       } as CSSProperties;
     }
-    return {
-      ...extra,
-      background: 'var(--surface-muted)',
-      color: 'var(--text-secondary)',
-      border: '1px solid var(--border-light)',
-      fontWeight: 600,
-    };
+    return undefined;
   }
 
   return (
     <div className="mobile-only-schedule no-print">
       {/* Mobile View Mode Tabs */}
-      <div
-        role="tablist"
-        aria-label="Schedule view mode"
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(4, 1fr)',
-          gap: 4,
-          padding: 4,
-          background: 'var(--border-light)',
-          borderRadius: 10,
-        }}
-      >
+      <div className="mobile-roster-tabs" role="tablist" aria-label="Schedule view mode">
         {(
           [
             ['day', 'Day'],
@@ -204,19 +184,9 @@ export default function RosterMobileViews(p: {
           <button
             key={id}
             role="tab"
+            className="mobile-roster-tab"
             aria-selected={view === id}
             onClick={() => setView(id)}
-            style={{
-              minHeight: 44,
-              borderRadius: 8,
-              border: 'none',
-              fontSize: 13,
-              fontWeight: 700,
-              cursor: 'pointer',
-              background: view === id ? 'var(--surface)' : 'transparent',
-              color: view === id ? 'var(--text)' : 'var(--text-secondary)',
-              boxShadow: view === id ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
-            }}
           >
             {label}
           </button>
@@ -226,8 +196,8 @@ export default function RosterMobileViews(p: {
       {/* 1. DAY VIEW (Default on mobile) */}
       {view === 'day' && (
         <div style={{ display: 'grid', gap: 8 }}>
-          <div className="card" style={{ padding: 8, display: 'flex', gap: 6, alignItems: 'center' }}>
-            <button className="btn" onClick={() => stepDay(-1)} aria-label="Previous day">
+          <div className="card mobile-day-picker-bar">
+            <button className="btn btn-sm" onClick={() => stepDay(-1)} aria-label="Previous day">
               ‹
             </button>
             <select
@@ -243,7 +213,7 @@ export default function RosterMobileViews(p: {
                 </option>
               ))}
             </select>
-            <button className="btn" onClick={() => stepDay(1)} aria-label="Next day">
+            <button className="btn btn-sm" onClick={() => stepDay(1)} aria-label="Next day">
               ›
             </button>
           </div>
@@ -255,63 +225,59 @@ export default function RosterMobileViews(p: {
             <Badge tone="danger" size="sm">{dayCoverage.leave} Leave</Badge>
           </div>
 
-          {p.operators.map((op) => {
-            const k = cellKey(op.id, selectedDate);
-            const r = p.cell.get(k);
-            const s = r?.shift_type_id ? p.shiftBy.get(r.shift_type_id) : undefined;
-            const a = r?.area_code_id ? p.areaBy.get(r.area_code_id) : undefined;
-            const sb = p.standbyMap.get(k);
-            const vis = resolveMobileCellVisual(s, a);
-            const { effShift, isOffArea } = vis;
-            const areaLabel = a?.code ?? (effShift && !effShift.is_off ? DEFAULT_STATION_CODE : '');
+          <div className="card mobile-roster-list">
+            {p.operators.map((op) => {
+              const k = cellKey(op.id, selectedDate);
+              const r = p.cell.get(k);
+              const s = r?.shift_type_id ? p.shiftBy.get(r.shift_type_id) : undefined;
+              const a = r?.area_code_id ? p.areaBy.get(r.area_code_id) : undefined;
+              const sb = p.standbyMap.get(k);
+              const vis = resolveMobileCellVisual(s, a);
+              const { effShift, isOffArea } = vis;
+              const pillLabel = formatRosterCellLabel(effShift, a, { emptyLabel: 'Assign' });
 
-            return (
-              <div
-                key={op.id}
-                className="card"
-                style={{
-                  padding: '10px 12px',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  gap: 8,
-                  borderLeft: sb ? '4px solid var(--violet)' : undefined,
-                }}
-              >
-                <div style={{ minWidth: 0, flex: '1 1 120px' }}>
-                  <div style={{ fontWeight: 700, fontSize: 14 }}>
-                    {op.full_name}
-                    {op.id === p.operatorId && (
-                      <span style={{ marginLeft: 6, fontSize: 11, fontWeight: 700, color: 'var(--accent)' }}>(Me)</span>
+              return (
+                <div
+                  key={op.id}
+                  className={`mobile-roster-row${sb ? ' is-standby' : ''}`}
+                >
+                  <div style={{ minWidth: 0, flex: '1 1 120px' }}>
+                    <div style={{ fontWeight: 700, fontSize: 14, color: 'var(--text)' }} className="truncate">
+                      {op.full_name}
+                      {op.id === p.operatorId && (
+                        <span style={{ marginLeft: 6, fontSize: 11, fontWeight: 700, color: 'var(--accent)' }}>(Me)</span>
+                      )}
+                    </div>
+                    {op.position && <div className="text-secondary-xs truncate">{op.position}</div>}
+                  </div>
+
+                  <div className="mobile-roster-row-actions">
+                    {sb && (
+                      <Badge tone="violet" size="sm">{sb.standby_type}</Badge>
+                    )}
+                    <button
+                      type="button"
+                      className={`mobile-shift-pill ${vis.isWorking ? 'is-work' : 'is-off'}${isOffArea ? ' cell-leave' : ''}`}
+                      onClick={() => p.onCellTap(op.id, selectedDate)}
+                      style={shiftAccentVars(vis)}
+                    >
+                      {pillLabel}
+                    </button>
+                    {p.canEdit && (
+                      <button
+                        type="button"
+                        className="mobile-row-menu-btn"
+                        aria-label={`More actions for ${op.full_name}`}
+                        onClick={(e) => p.onCellMenu(op, selectedDate, { clientX: e.clientX, clientY: e.clientY })}
+                      >
+                        ⋯
+                      </button>
                     )}
                   </div>
-                  {op.position && <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{op.position}</div>}
                 </div>
-
-                <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexShrink: 0 }}>
-                  {sb && (
-                    <Badge tone="violet" size="sm">{sb.standby_type}</Badge>
-                  )}
-                  <button
-                    className={`btn${vis.isWorking ? ' roster-cell-work' : ''}${isOffArea ? ' cell-leave' : ''}`}
-                    onClick={() => p.onCellTap(op.id, selectedDate)}
-                    style={shiftPillStyle(vis, { minWidth: 74 })}
-                  >
-                    {effShift ? `${effShift.code}${areaLabel ? ` · ${areaLabel}` : ''}` : areaLabel || 'Assign'}
-                  </button>
-                  {p.canEdit && (
-                    <button
-                      className="btn"
-                      aria-label={`More actions for ${op.full_name}`}
-                      onClick={(e) => p.onCellMenu(op, selectedDate, { clientX: e.clientX, clientY: e.clientY })}
-                    >
-                      ⋯
-                    </button>
-                  )}
-                </div>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
       )}
 
@@ -330,15 +296,15 @@ export default function RosterMobileViews(p: {
             else if (dx < -55) stepWeek(1);
           }}
         >
-          <div className="card" style={{ padding: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
-            <button className="btn" onClick={() => stepWeek(-1)}>
-              ‹ Prev Week
+          <div className="card mobile-day-picker-bar" style={{ justifyContent: 'space-between' }}>
+            <button className="btn btn-sm" onClick={() => stepWeek(-1)}>
+              ‹ Prev
             </button>
             <span style={{ fontSize: 12.5, fontWeight: 700 }}>
               {weekDays[0]?.date ? formatShortDayDate(weekDays[0].date) : ''} – {weekDays[weekDays.length - 1]?.date ? formatShortDayDate(weekDays[weekDays.length - 1].date) : ''}
             </span>
-            <button className="btn" onClick={() => stepWeek(1)}>
-              Next Week ›
+            <button className="btn btn-sm" onClick={() => stepWeek(1)}>
+              Next ›
             </button>
           </div>
 
@@ -354,26 +320,17 @@ export default function RosterMobileViews(p: {
                   const sb = p.standbyMap.get(k);
                   const vis = resolveMobileCellVisual(s, a);
                   const { effShift, isOffArea } = vis;
+                  const cellShort = a?.code ?? (effShift && !effShift.is_off ? DEFAULT_STATION_CODE : formatShiftCode(effShift?.code) || '—');
                   return (
                     <button
+                      type="button"
                       key={d.date}
                       onClick={() => p.onCellTap(op.id, d.date)}
-                      className={`${vis.isWorking ? 'roster-cell-work ' : ''}${isOffArea ? 'cell-leave' : ''}`.trim() || undefined}
-                      style={shiftPillStyle(vis, {
-                        minHeight: 46,
-                        borderRadius: 6,
-                        border: sb ? '2px solid var(--violet)' : '1px solid var(--border)',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontSize: 10.5,
-                        padding: 2,
-                        cursor: 'pointer',
-                      })}
+                      className={`mobile-week-cell ${vis.isWorking ? 'is-work' : 'is-off'}${sb ? ' is-standby' : ''}${isOffArea ? ' cell-leave' : ''}`}
+                      style={shiftAccentVars(vis)}
                     >
-                      <span style={{ fontSize: 9.5, opacity: 0.8 }}>{d.dowLabel} {d.dayNum}</span>
-                      <span>{a?.code ?? (effShift && !effShift.is_off ? DEFAULT_STATION_CODE : effShift?.code ?? '—')}</span>
+                      <span style={{ fontSize: 9.5, opacity: 0.78 }}>{d.dowLabel} {d.dayNum}</span>
+                      <span>{cellShort}</span>
                     </button>
                   );
                 })}
@@ -443,40 +400,37 @@ export default function RosterMobileViews(p: {
           </div>
 
           <div style={{ fontWeight: 700, fontSize: 13.5 }}>Assignments for {formatShortDayDate(selectedDate)}</div>
-          {p.operators.map((op) => {
-            const k = cellKey(op.id, selectedDate);
-            const r = p.cell.get(k);
-            const s = r?.shift_type_id ? p.shiftBy.get(r.shift_type_id) : undefined;
-            const a = r?.area_code_id ? p.areaBy.get(r.area_code_id) : undefined;
-            const sb = p.standbyMap.get(k);
-            const vis = resolveMobileCellVisual(s, a);
-            const { effShift, isOffArea } = vis;
-            return (
-              <div
-                key={op.id}
-                className="card"
-                onClick={() => p.onCellTap(op.id, selectedDate)}
-                style={{ padding: '10px 12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer' }}
-              >
-                <span style={{ fontWeight: 600, fontSize: 13.5 }}>{op.full_name}</span>
-                <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                  {sb && (
-                    <Badge tone="violet" size="sm">{sb.standby_type}</Badge>
-                  )}
-                  <span
-                    className={`${vis.isWorking ? 'roster-cell-work ' : ''}${isOffArea ? 'cell-leave' : ''}`.trim() || undefined}
-                    style={shiftPillStyle(vis, {
-                      borderRadius: 6,
-                      padding: '3px 8px',
-                      fontSize: 12,
-                    })}
-                  >
-                    {effShift ? `${effShift.code} · ${a?.code ?? (effShift.is_off ? 'OFF' : DEFAULT_STATION_CODE)}` : a?.code ?? '—'}
-                  </span>
-                </span>
-              </div>
-            );
-          })}
+          <div className="card mobile-roster-list">
+            {p.operators.map((op) => {
+              const k = cellKey(op.id, selectedDate);
+              const r = p.cell.get(k);
+              const s = r?.shift_type_id ? p.shiftBy.get(r.shift_type_id) : undefined;
+              const a = r?.area_code_id ? p.areaBy.get(r.area_code_id) : undefined;
+              const sb = p.standbyMap.get(k);
+              const vis = resolveMobileCellVisual(s, a);
+              const { effShift, isOffArea } = vis;
+              const pillLabel = formatRosterCellLabel(effShift, a, { emptyLabel: '—' });
+              return (
+                <div
+                  key={op.id}
+                  className={`mobile-roster-row${sb ? ' is-standby' : ''}`}
+                >
+                  <span style={{ fontWeight: 600, fontSize: 13.5 }} className="truncate">{op.full_name}</span>
+                  <div className="mobile-roster-row-actions">
+                    {sb && <Badge tone="violet" size="sm">{sb.standby_type}</Badge>}
+                    <button
+                      type="button"
+                      onClick={() => p.onCellTap(op.id, selectedDate)}
+                      className={`mobile-shift-pill ${vis.isWorking ? 'is-work' : 'is-off'}${isOffArea ? ' cell-leave' : ''}`}
+                      style={shiftAccentVars(vis)}
+                    >
+                      {pillLabel}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
       )}
 
@@ -498,7 +452,7 @@ export default function RosterMobileViews(p: {
           </select>
 
           {activeOpId && (
-            <div style={{ display: 'grid', gap: 6 }}>
+            <div className="card mobile-roster-list">
               {p.days.map((d) => {
                 const k = cellKey(activeOpId, d.date);
                 const r = p.cell.get(k);
@@ -508,39 +462,36 @@ export default function RosterMobileViews(p: {
                 const op = p.operators.find((o) => o.id === activeOpId)!;
                 const vis = resolveMobileCellVisual(s, a);
                 const { effShift, isOffArea } = vis;
+                const pillLabel = formatRosterCellLabel(effShift, a, { emptyLabel: 'Assign' });
 
                 return (
                   <div
                     key={d.date}
-                    className="card"
-                    style={{
-                      padding: '8px 12px',
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      borderLeft: d.date === p.today ? '4px solid var(--accent)' : '4px solid var(--border)',
-                    }}
+                    className={`mobile-roster-row${sb ? ' is-standby' : ''}`}
+                    style={d.date === p.today ? { boxShadow: 'inset 3px 0 0 0 var(--accent)' } : undefined}
                   >
-                    <div>
+                    <div style={{ minWidth: 0 }}>
                       <div style={{ fontWeight: 700, fontSize: 13 }}>
                         {formatShortDayDate(d.date)}
                       </div>
-                      {effShift?.description && <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>{effShift.description}</div>}
-                    </div>
-                    <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                      {sb && (
-                        <Badge tone="violet" size="sm">{sb.standby_type}</Badge>
+                      {effShift?.description && (
+                        <div className="text-secondary-xs truncate">{effShift.description}</div>
                       )}
+                    </div>
+                    <div className="mobile-roster-row-actions">
+                      {sb && <Badge tone="violet" size="sm">{sb.standby_type}</Badge>}
                       <button
-                        className={`btn${vis.isWorking ? ' roster-cell-work' : ''}${isOffArea ? ' cell-leave' : ''}`}
+                        type="button"
+                        className={`mobile-shift-pill ${vis.isWorking ? 'is-work' : 'is-off'}${isOffArea ? ' cell-leave' : ''}`}
                         onClick={() => p.onCellTap(activeOpId, d.date)}
-                        style={shiftPillStyle(vis)}
+                        style={shiftAccentVars(vis)}
                       >
-                        {effShift ? `${effShift.code} · ${a?.code ?? (effShift.is_off ? 'OFF' : DEFAULT_STATION_CODE)}` : a?.code ?? 'Assign'}
+                        {pillLabel}
                       </button>
                       {p.canEdit && op && (
                         <button
-                          className="btn"
+                          type="button"
+                          className="mobile-row-menu-btn"
                           aria-label={`Actions for ${op.full_name} on ${d.date}`}
                           onClick={(e) => p.onCellMenu(op, d.date, { clientX: e.clientX, clientY: e.clientY })}
                         >

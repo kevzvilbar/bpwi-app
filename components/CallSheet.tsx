@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import EscalationContacts, { type EscalationContact } from '@/components/EscalationContacts';
 import { Badge } from '@/components/ui';
-import { DEFAULT_STATION_CODE } from '@/lib/roster-helpers';
+import { DEFAULT_STATION_CODE, formatShiftCode } from '@/lib/roster-helpers';
 import { buildPrintDocumentTitle, printDocument } from '@/lib/print-document';
 
 type Op = { id: string; full_name: string; position: string | null; phone_number: string | null; default_station: string | null };
@@ -257,7 +257,7 @@ export default function CallSheet(p: {
                     {standbyType && <Badge tone="violet" size="sm">{standbyType}</Badge>}
                     {isNow && shift && (
                       <span style={{ background: shift.background_color, color: shift.text_color, padding: '2px 7px', borderRadius: 6, fontSize: 12, fontWeight: 700, border: '1px solid var(--border)' }}>
-                        NOW · {shift.code}
+                        NOW · {formatShiftCode(shift.code)}
                       </span>
                     )}
                   </div>
@@ -336,10 +336,10 @@ export default function CallSheet(p: {
                             border: '1px solid var(--border)',
                           }}
                         >
-                          {isNow ? 'ON DUTY NOW' : 'ON DUTY'} · {shift.code}
+                          {isNow ? 'ON DUTY NOW' : 'ON DUTY'} · {formatShiftCode(shift.code)}
                         </span>
                       ) : shift?.is_off ? (
-                        <Badge tone="neutral" size="sm">OFF · {shift.code}</Badge>
+                        <Badge tone="neutral" size="sm">OFF</Badge>
                       ) : (
                         <span style={{ color: 'var(--text-muted)', fontSize: 12 }}>Unassigned</span>
                       )}
@@ -426,9 +426,9 @@ export default function CallSheet(p: {
                       : isRestDay
                         ? `REST DAY (${area?.code})`
                         : isOnDuty && shift
-                          ? `ON DUTY (${shift.code})`
+                          ? `ON DUTY (${formatShiftCode(shift.code)})`
                           : shift?.is_off
-                            ? `OFF (${shift.code})`
+                            ? 'OFF'
                             : 'Unassigned'}
                   </b>
                 </span>

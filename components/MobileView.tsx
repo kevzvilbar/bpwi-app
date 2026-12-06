@@ -12,6 +12,7 @@ import MobileTaskCard, { type MobileActType, type MobileTask } from '@/component
 import { ACTIVITY_BY_ID, type DailyActivityRow } from '@/lib/activity-types';
 import type { ActivityProfileLookup } from '@/lib/activity-report-parameters';
 import { formatShortDayDate, manilaToday } from '@/lib/date';
+import { formatShiftCode } from '@/lib/roster-helpers';
 import { isNetworkErrorMessage } from '@/lib/error-utils';
 import { enqueueOfflineActivity, enqueueOfflineMutation, saveFieldReferenceSnapshot } from '@/lib/offline-queue';
 import { buildPmActualPerformerIds, isMissingCompletedByColumnError } from '@/lib/pm-credit';
@@ -464,8 +465,8 @@ export default function MobileView(p: {
     : !p.operatorId
       ? `Today (${formatShortDayDate(p.date)})`
       : myIsOff
-        ? `${myArea?.code ?? (myShift?.is_off ? myShift.code : 'Off Duty / Unscheduled')}`
-        : `Shift: ${myShift?.code ?? '—'}${myArea ? ` · ${myArea.code}` : ''}`;
+        ? `${myArea?.code ?? (myShift?.is_off ? (formatShiftCode(myShift.code) || 'OFF') : 'Off Duty / Unscheduled')}`
+        : `Shift: ${formatShiftCode(myShift?.code) || '—'}${myArea ? ` · ${myArea.code}` : ''}`;
   const nextUpTask = delayedTasks[0] ?? upcomingTasks[0] ?? null;
   const remainingMobileTasks =
     nextUpTask && taskFilter !== 'done'
