@@ -400,8 +400,8 @@ export default function InventoryManager(p: InventoryManagerProps) {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10, marginBottom: 14 }}>
         <StatCard label="Sites with Stock" value={`${stats.sitesWithStock} / ${stats.totalSites}`} subtitle="Wells & pump stations" />
         <StatCard label="Active Consumables" value={stats.activeItems} subtitle="Chlorine, fuel & custom" />
-        <StatCard label="Low Stock Alerts" value={stats.lowCount} subtitleTone={stats.lowCount > 0 ? 'warn' : 'ok'} subtitle={stats.lowCount > 0 ? 'Needs restock' : 'All sufficient'} />
-        <StatCard label="Out of Stock" value={stats.outCount} subtitleTone={stats.outCount > 0 ? 'danger' : 'ok'} subtitle={stats.outCount > 0 ? 'Depleted / 0 left' : 'None empty'} />
+        <StatCard label="Low Stock Alerts" value={stats.lowCount} subtitleTone={stats.lowCount > 0 ? 'warn' : stats.activeItems > 0 ? 'ok' : undefined} subtitle={stats.lowCount > 0 ? 'Needs restock' : stats.activeItems > 0 ? 'All sufficient' : 'No stock data yet'} />
+        <StatCard label="Out of Stock" value={stats.outCount} subtitleTone={stats.outCount > 0 ? 'danger' : stats.activeItems > 0 ? 'ok' : undefined} subtitle={stats.outCount > 0 ? 'Depleted / 0 left' : stats.activeItems > 0 ? 'None empty' : 'No stock data yet'} />
       </div>
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>

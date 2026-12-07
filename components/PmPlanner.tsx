@@ -418,7 +418,7 @@ export default function PmPlanner(p: PmPlannerProps) {
                       >
                         <span
                           className="flex-1 truncate"
-                          style={isDone ? { textDecoration: 'line-through', opacity: 0.72 } : undefined}
+                          style={isDone ? { opacity: 0.72 } : undefined}
                         >
                           {chipText}
                         </span>
