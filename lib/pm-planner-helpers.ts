@@ -9,12 +9,14 @@ export const PM_PRESETS: Record<string, { label: string; short: string; color: s
   THERM: { label: 'Thermal Scanning', short: 'Thermal Scan', color: '#ea580c' },
   LEVEL: { label: 'Water Level Monitoring', short: 'SWL&PWL', color: '#ca8a04' },
   GENSET: { label: 'Genset Monitoring', short: 'Genset PMS', color: '#b45309' },
+  DESLUDG: { label: 'Desludging (Clarifier & Floc Tank)', short: 'Desludging', color: '#0e7490' },
 };
 
 const PM_CUSTOM_PALETTE = ['#7c3aed', '#4f46e5', '#059669', '#be185d', '#0369a1'];
 
 export function pmActivityColor(type: string, title?: string) {
   if (PM_PRESETS[type]) return PM_PRESETS[type].color;
+  if (/desludg/i.test(type) || /desludg/i.test(title ?? '')) return '#0e7490';
   if (/mmf|backwash/i.test(type) || /mmf|backwash/i.test(title ?? '')) return '#7c3aed';
   let h = 0;
   for (let i = 0; i < type.length; i++) h = (h * 31 + type.charCodeAt(i)) >>> 0;

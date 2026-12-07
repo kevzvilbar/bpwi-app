@@ -1555,4 +1555,78 @@ describe('ActivityLoggerModal', () => {
       }),
     });
   });
+
+  it('pre-fills desludging units from a PMS Floc Tank 1, 2 and 3 task and submits multi-unit desludging details', async () => {
+    const user = userEvent.setup();
+    const onSaved = vi.fn();
+
+    render(
+      <ActivityLoggerModal
+        {...loggerProps}
+        pmLocations={[
+          { id: 'loc-pavia', name: 'Pavia Plant', sort_order: 1, site_type: 'plant', is_active: true },
+          { id: 'loc-floc1', name: 'Pavia Plant Floc Tank 1', sort_order: 101, site_type: 'sedimentation', tank_type: 'sedimentation', is_active: true },
+        ]}
+        linkedPmTask={{
+          id: 'pm-desludge-1',
+          activity_type: 'TANK',
+          title: 'Desludging of Floc Tank 1, 2 and 3',
+          locations: ['Pavia Plant'],
+          asset: null,
+          assigned_operator_ids: ['op-1'],
+        }}
+        onClose={vi.fn()}
+        onSaved={onSaved}
+      />,
+    );
+
+    const activitySelect = screen.getByLabelText(/Activity Type \*/i) as HTMLSelectElement;
+    expect(activitySelect.value).toBe('desludging');
+    expect(screen.getByText('3 units')).toBeInTheDocument();
+
+    // Add Clarifier 1, fill runs & clarity, submit
+    await user.click(screen.getByRole('button', { name: 'Clarifier 1' }));
+    expect(screen.getByText('4 units')).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Desludge Runs / Cycles'), '2');
+    await user.selectOptions(screen.getByLabelText('Desludge Discharge Clarity'), 'Heavy Sludge');
+
+    await user.click(screen.getByRole('button', { name: 'Test attach GPS' }));
+    await user.click(screen.getByRole('button', { name: /Log Activity & Complete PM/i }));
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+    expect(activityInsertPayloads[0]).toMatchObject({
+      activity_type: 'desludging',
+      site_or_well: 'Pavia Plant',
+      pm_task_id: 'pm-desludge-1',
+      details: expect.objectContaining({
+        units: [
+          'Pavia Plant Floc Tank 1',
+          'Pavia Plant Floc Tank 2',
+          'Pavia Plant Floc Tank 3',
+          'Pavia Plant Clarifier 1',
+        ],
+        runsCount: 2,
+        dischargeClarity: 'Heavy Sludge',
+      }),
+    });
+  });
+
+  it('requires at least one Floc Tank or Clarifier unit when logging standalone desludging', async () => {
+    const user = userEvent.setup();
+    render(
+      <ActivityLoggerModal
+        {...loggerProps}
+        pmLocations={[
+          { id: 'loc-pavia', name: 'Pavia Plant', sort_order: 1, site_type: 'plant', is_active: true },
+        ]}
+        onClose={vi.fn()}
+        onSaved={vi.fn()}
+      />,
+    );
+
+    await user.selectOptions(screen.getByLabelText(/Activity Type \*/i), 'desludging');
+    await user.click(screen.getByRole('button', { name: 'Test attach GPS' }));
+    await user.click(screen.getByRole('button', { name: 'Submit Activity Log' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/at least one Floc Tank or Clarifier/i);
+  });
 });

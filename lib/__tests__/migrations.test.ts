@@ -529,4 +529,20 @@ describe('Supabase SQL migrations integrity', () => {
       );
     }
   });
+
+  it('adds desludging site validation and two-way PMS task sync in 065_desludging_activity_and_pm_sync.sql', () => {
+    const sql65 = fs.readFileSync(path.join(MIGRATIONS_DIR, '065_desludging_activity_and_pm_sync.sql'), 'utf8');
+    for (const required of [
+      'validate_daily_activity_site',
+      'sync_desludging_pm_tasks',
+      'trg_daily_activities_sync_desludging_pm',
+      'pavia plant floc tank 1',
+      'pavia plant clarifier 1',
+    ]) {
+      assert.ok(
+        sql65.includes(required),
+        `065_desludging_activity_and_pm_sync.sql missing required construct: ${required}`,
+      );
+    }
+  });
 });

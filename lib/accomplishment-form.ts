@@ -4,6 +4,7 @@ import { CHEMICAL_DOSING_ACTIVITY_TYPE, describeChemicalDosing } from './chemica
 import { BAG_FILTER_ACTIVITY_TYPE, describeBagFilter } from './bag-filter.ts';
 import { describeStockTransfer, STOCK_TRANSFER_ACTIVITY_TYPE } from './stock-transfer.ts';
 import { describeProductionMeterReading, PRODUCTION_METER_ACTIVITY_TYPE } from './production-meter-reading.ts';
+import { DESLUDGING_ACTIVITY_TYPE } from './desludging.ts';
 import { isEstimatedBackwashMode } from './backwash-volume.ts';
 import type { DailyActivityRow } from './activities/types.ts';
 
@@ -316,6 +317,7 @@ function paviaReadingSortIso(r: PaviaDailyReadingForReport): string {
  */
 export function paviaReadingToAccomplishmentEntries(
   r: PaviaDailyReadingForReport,
+  opts?: { suppressLegacyDesludge?: boolean },
 ): AccomplishmentEntry[] {
   const timeLabel = formatManilaTime12(r.reading_time ?? r.created_at);
   const meterParts = [
@@ -357,7 +359,7 @@ export function paviaReadingToAccomplishmentEntries(
   const c2 = Number(r.clarifier_desludging?.clarifier2Runs ?? 0);
   const hasC1 = Number.isFinite(c1) && c1 > 0;
   const hasC2 = Number.isFinite(c2) && c2 > 0;
-  if (hasC1 || hasC2) {
+  if (!opts?.suppressLegacyDesludge && (hasC1 || hasC2)) {
     const runParts = [
       hasC1 ? `Clarifier 1: ${c1} run(s)` : null,
       hasC2 ? `Clarifier 2: ${c2} run(s)` : null,
@@ -390,6 +392,11 @@ export function buildReportEntriesFromSources(opts: {
   areaCodeById: ReadonlyMap<string, string>;
 }): AccomplishmentEntry[] {
   const items: Array<{ sortIso: string; tieKey: string; entry: AccomplishmentEntry }> = [];
+  const desludgeDates = new Set(
+    opts.activities
+      .filter((a) => !a.is_sample && a.activity_type === DESLUDGING_ACTIVITY_TYPE && a.activity_date)
+      .map((a) => a.activity_date),
+  );
 
   for (const a of opts.activities) {
     items.push({
@@ -401,7 +408,9 @@ export function buildReportEntriesFromSources(opts: {
 
   for (const r of opts.paviaReadings ?? []) {
     const sortIso = paviaReadingSortIso(r);
-    const converted = paviaReadingToAccomplishmentEntries(r);
+    const converted = paviaReadingToAccomplishmentEntries(r, {
+      suppressLegacyDesludge: desludgeDates.has(r.reading_date),
+    });
     converted.forEach((entry, idx) => {
       items.push({
         sortIso,

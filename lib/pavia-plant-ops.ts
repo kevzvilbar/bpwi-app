@@ -21,6 +21,11 @@ import {
   PAVIA_BAG_FILTER_HOUSINGS,
 } from './bag-filter.ts';
 import { CHLORINE_REFILL_ACTIVITY_TYPE } from './chlorine-refill.ts';
+import {
+  DESLUDGING_ACTIVITY_TYPE,
+  extractDesludgingSummary,
+  isDesludgingSite,
+} from './desludging.ts';
 import { extractBackwashWaterLoss } from './water-loss-tabulation.ts';
 
 export type PaviaMeterKey =
@@ -374,12 +379,81 @@ export interface PaviaBfHousingHealth {
 export interface PaviaAssetHealth {
   mmfUnits: PaviaMmfUnitHealth[];
   bfHousings: PaviaBfHousingHealth[];
+  floc1Runs: number;
+  floc2Runs: number;
+  floc3Runs: number;
   clarifier1Runs: number;
   clarifier2Runs: number;
+  desludgeWaterLossM3: number;
   latestTankLevels: PaviaProductTankLevels | null;
   latestTankDate: string | null;
   preMmfPumpCounts: { main: number; spare: number; both: number; latest: PumpDutyMode };
   distPumpCounts: { main: number; spare: number; both: number; latest: PumpDutyMode };
+}
+
+export interface PaviaDayDesludgingSummary {
+  floc1Runs: number;
+  floc2Runs: number;
+  floc3Runs: number;
+  clarifier1Runs: number;
+  clarifier2Runs: number;
+  totalRuns: number;
+  source: 'activities' | 'legacy' | 'none';
+}
+
+export function summarizePaviaDesludgingForDate(
+  dateYmd: string,
+  activities: readonly PaviaPlantActivityRow[],
+  legacyReading?: Pick<PaviaDailyReadingRow, 'clarifier_desludging'> | null,
+): PaviaDayDesludgingSummary {
+  let floc1Runs = 0;
+  let floc2Runs = 0;
+  let floc3Runs = 0;
+  let clarifier1Runs = 0;
+  let clarifier2Runs = 0;
+  let hasActivityLogs = false;
+
+  for (const a of activities) {
+    if (a.is_sample || a.activity_type !== DESLUDGING_ACTIVITY_TYPE) continue;
+    if (a.activity_date !== dateYmd) continue;
+    if (!isPaviaPlantSite(a.site_or_well) && !isDesludgingSite(a.site_or_well)) continue;
+    const summary = extractDesludgingSummary(a.details ?? {}, a.site_or_well);
+    if (summary.units.length === 0) continue;
+    hasActivityLogs = true;
+    for (const unit of summary.units) {
+      if (unit === 'Pavia Plant Floc Tank 1') floc1Runs += summary.runsPerUnit;
+      else if (unit === 'Pavia Plant Floc Tank 2') floc2Runs += summary.runsPerUnit;
+      else if (unit === 'Pavia Plant Floc Tank 3') floc3Runs += summary.runsPerUnit;
+      else if (unit === 'Pavia Plant Clarifier 1') clarifier1Runs += summary.runsPerUnit;
+      else if (unit === 'Pavia Plant Clarifier 2') clarifier2Runs += summary.runsPerUnit;
+    }
+  }
+
+  let source: 'activities' | 'legacy' | 'none' = hasActivityLogs ? 'activities' : 'none';
+  if (clarifier1Runs === 0 && legacyReading?.clarifier_desludging?.clarifier1Runs) {
+    const leg1 = nonNegNum(legacyReading.clarifier_desludging.clarifier1Runs);
+    if (leg1 > 0) {
+      clarifier1Runs = leg1;
+      if (source === 'none') source = 'legacy';
+    }
+  }
+  if (clarifier2Runs === 0 && legacyReading?.clarifier_desludging?.clarifier2Runs) {
+    const leg2 = nonNegNum(legacyReading.clarifier_desludging.clarifier2Runs);
+    if (leg2 > 0) {
+      clarifier2Runs = leg2;
+      if (source === 'none') source = 'legacy';
+    }
+  }
+
+  return {
+    floc1Runs,
+    floc2Runs,
+    floc3Runs,
+    clarifier1Runs,
+    clarifier2Runs,
+    totalRuns: floc1Runs + floc2Runs + floc3Runs + clarifier1Runs + clarifier2Runs,
+    source,
+  };
 }
 
 function round3(n: number): number {
@@ -1398,7 +1472,7 @@ export function buildPaviaAssetHealth(params: {
 }): PaviaAssetHealth {
   const { readings, activities, today } = params;
   const paviaActs = activities
-    .filter((a) => !a.is_sample && isPaviaPlantSite(a.site_or_well))
+    .filter((a) => !a.is_sample && (isPaviaPlantSite(a.site_or_well) || isDesludgingSite(a.site_or_well)))
     .slice()
     .sort((a, b) => a.activity_date.localeCompare(b.activity_date));
 
@@ -1458,8 +1532,35 @@ export function buildPaviaAssetHealth(params: {
     };
   });
 
+  let floc1Runs = 0;
+  let floc2Runs = 0;
+  let floc3Runs = 0;
   let clarifier1Runs = 0;
   let clarifier2Runs = 0;
+  let desludgeWaterLossM3 = 0;
+  const c1ActivityDates = new Set<string>();
+  const c2ActivityDates = new Set<string>();
+
+  for (const a of paviaActs) {
+    if (a.activity_type !== DESLUDGING_ACTIVITY_TYPE) continue;
+    const summary = extractDesludgingSummary(a.details ?? {}, a.site_or_well);
+    if (summary.waterLossM3 !== null) {
+      desludgeWaterLossM3 += summary.waterLossM3;
+    }
+    for (const unit of summary.units) {
+      if (unit === 'Pavia Plant Floc Tank 1') floc1Runs += summary.runsPerUnit;
+      else if (unit === 'Pavia Plant Floc Tank 2') floc2Runs += summary.runsPerUnit;
+      else if (unit === 'Pavia Plant Floc Tank 3') floc3Runs += summary.runsPerUnit;
+      else if (unit === 'Pavia Plant Clarifier 1') {
+        clarifier1Runs += summary.runsPerUnit;
+        c1ActivityDates.add(a.activity_date);
+      } else if (unit === 'Pavia Plant Clarifier 2') {
+        clarifier2Runs += summary.runsPerUnit;
+        c2ActivityDates.add(a.activity_date);
+      }
+    }
+  }
+
   let latestTankLevels: PaviaProductTankLevels | null = null;
   let latestTankDate: string | null = null;
   const preMmfPumpCounts = { main: 0, spare: 0, both: 0, latest: null as PumpDutyMode };
@@ -1468,8 +1569,12 @@ export function buildPaviaAssetHealth(params: {
   const sortedReadings = readings.slice().sort((a, b) => a.reading_date.localeCompare(b.reading_date));
   for (const r of sortedReadings) {
     if (r.clarifier_desludging) {
-      clarifier1Runs += nonNegNum(r.clarifier_desludging.clarifier1Runs);
-      clarifier2Runs += nonNegNum(r.clarifier_desludging.clarifier2Runs);
+      if (!c1ActivityDates.has(r.reading_date)) {
+        clarifier1Runs += nonNegNum(r.clarifier_desludging.clarifier1Runs);
+      }
+      if (!c2ActivityDates.has(r.reading_date)) {
+        clarifier2Runs += nonNegNum(r.clarifier_desludging.clarifier2Runs);
+      }
     }
     const tl = r.product_tank_levels;
     if (
@@ -1494,8 +1599,12 @@ export function buildPaviaAssetHealth(params: {
   return {
     mmfUnits,
     bfHousings,
+    floc1Runs,
+    floc2Runs,
+    floc3Runs,
     clarifier1Runs,
     clarifier2Runs,
+    desludgeWaterLossM3: round3(desludgeWaterLossM3),
     latestTankLevels,
     latestTankDate,
     preMmfPumpCounts,

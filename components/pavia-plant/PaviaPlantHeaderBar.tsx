@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { BAG_FILTER_ACTIVITY_TYPE } from '@/lib/bag-filter';
 import { CHEMICAL_DOSING_ACTIVITY_TYPE } from '@/lib/chemical-dosing';
 import { CHLORINE_REFILL_ACTIVITY_TYPE } from '@/lib/chlorine-refill';
+import { DESLUDGING_ACTIVITY_TYPE } from '@/lib/desludging';
 import { formatShortDateRange } from '@/lib/date';
 import { STOCK_TRANSFER_ACTIVITY_TYPE } from '@/lib/stock-transfer';
 import { shiftMonth } from '@/lib/water-loss-tabulation';
@@ -15,6 +16,7 @@ const QUICK_LOG_ACTIONS = [
   { activityType: CHLORINE_REFILL_ACTIVITY_TYPE, label: '+ Chlorine' },
   { activityType: STOCK_TRANSFER_ACTIVITY_TYPE, label: '+ Transfer Stock' },
   { activityType: 'backwash', label: '+ MMF Backwash' },
+  { activityType: DESLUDGING_ACTIVITY_TYPE, label: '+ Desludging' },
   { activityType: BAG_FILTER_ACTIVITY_TYPE, label: '+ 5 µm Bag Filter / Wash' },
   { activityType: 'water_sampling', label: '+ Water Sample' },
   { activityType: 'genset_fuel_refill', label: '+ Genset Fuel' },

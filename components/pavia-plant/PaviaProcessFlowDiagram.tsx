@@ -89,6 +89,9 @@ export default function PaviaProcessFlowDiagram({
     if (stageId === 'intake_dosing' && waterTotals) {
       return `Intake: ${fmtVol(waterTotals.intakeRawM3)} m³ · PAC ${fmtVol(waterTotals.pacKg)} kg · Poly ${fmtVol(waterTotals.polymerKg)} kg`;
     }
+    if (stageId === 'flocculation' && assetHealth) {
+      return `Desludge: F1 ${assetHealth.floc1Runs}× · F2 ${assetHealth.floc2Runs}× · F3 ${assetHealth.floc3Runs}×`;
+    }
     if (stageId === 'clarification' && assetHealth) {
       return `Desludge: C1 ${assetHealth.clarifier1Runs}× · C2 ${assetHealth.clarifier2Runs}×`;
     }
@@ -137,7 +140,13 @@ export default function PaviaProcessFlowDiagram({
 
   function renderUnitPill(unit: PaviaPfdUnitItem) {
     let tag: string | null = unit.detail ?? null;
-    if (unit.siteName === 'Pavia Plant Clarifier 1' && assetHealth) {
+    if (unit.siteName === 'Pavia Plant Floc Tank 1' && assetHealth) {
+      tag = `${assetHealth.floc1Runs} desludge`;
+    } else if (unit.siteName === 'Pavia Plant Floc Tank 2' && assetHealth) {
+      tag = `${assetHealth.floc2Runs} desludge`;
+    } else if (unit.siteName === 'Pavia Plant Floc Tank 3' && assetHealth) {
+      tag = `${assetHealth.floc3Runs} desludge`;
+    } else if (unit.siteName === 'Pavia Plant Clarifier 1' && assetHealth) {
       tag = `${assetHealth.clarifier1Runs} desludge`;
     } else if (unit.siteName === 'Pavia Plant Clarifier 2' && assetHealth) {
       tag = `${assetHealth.clarifier2Runs} desludge`;

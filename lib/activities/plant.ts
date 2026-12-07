@@ -57,6 +57,13 @@ import {
   validatePumpVfdFrequencies,
 } from '../pump-vfd.ts';
 import {
+  DESLUDGING_ACTIVITY_TYPE,
+  buildDesludgingPayload,
+  extractDesludgingSummary,
+  formatDesludgingUnitsShort,
+  validateDesludging,
+} from '../desludging.ts';
+import {
   buildGensetMonitoringPayload,
   evaluateGensetHealth,
   formatGensetRunModeShort,
@@ -257,6 +264,27 @@ const BACKWASH_SPECS: readonly ActivityFieldSpec[] = [
       return formatted;
     },
   },
+];
+
+const DESLUDGING_SPECS: readonly ActivityFieldSpec[] = [
+  {
+    key: 'units',
+    label: 'Units Desludged',
+    format: (val) => {
+      if (!Array.isArray(val) || val.length === 0) return null;
+      return formatDesludgingUnitsShort(val) || null;
+    },
+  },
+  {
+    key: 'runsCount',
+    label: 'Desludge Runs / Cycles',
+    format: (val) => {
+      const s = scalarStr(val);
+      return s ? `${s} run(s)` : null;
+    },
+  },
+  { key: 'dischargeClarity', label: 'Discharge Clarity' },
+  { key: 'waterLossM3', label: 'Est. Water Loss (m³)', format: withUnit('m³') },
 ];
 
 const THERMAL_SCANNING_SPECS: readonly ActivityFieldSpec[] = [
@@ -744,6 +772,31 @@ export const PLANT_ACTIVITY_PLUGINS: readonly ActivityPlugin[] = [
     },
     parameterSpecs: BACKWASH_SPECS,
     parameterConfig: { skipKeys: new Set(['backwashFlowUnit']) },
+  },
+  {
+    id: DESLUDGING_ACTIVITY_TYPE,
+    label: 'Desludging (Clarifier & Floc Tank)',
+    shortLabel: 'Desludging',
+    category: 'plant',
+    color: '#0e7490',
+    formColumn: { column_id: null, others_specify: 'W.M' },
+    skipDefaultAccountTelemetry: true,
+    validate: ({ details, siteOrWell }) => validateDesludging(details.desludging, siteOrWell),
+    buildDetails: (f) => buildDesludgingPayload(f.desludging),
+    formatTelemetry: (act) => {
+      const d = act.details ?? {};
+      const summary = extractDesludgingSummary(d, act.site_or_well);
+      const parts: string[] = [];
+      const shortUnits = formatDesludgingUnitsShort(summary.units);
+      if (shortUnits) parts.push(shortUnits);
+      const { prim, str } = createDetailReaders(d);
+      const rawRuns = prim('runsCount');
+      if (rawRuns !== null) parts.push(`${rawRuns} run(s)`);
+      if (str('dischargeClarity')) parts.push(`Clarity: ${str('dischargeClarity')}`);
+      if (summary.waterLossM3 !== null) parts.push(`Loss: ${summary.waterLossM3} m³`);
+      return parts;
+    },
+    parameterSpecs: DESLUDGING_SPECS,
   },
   {
     id: 'thermal_scanning',

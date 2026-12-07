@@ -70,6 +70,13 @@ import {
   defaultMicronForSite,
   INITIAL_BAG_FILTER_STATE,
 } from '@/lib/bag-filter';
+import {
+  DESLUDGING_ACTIVITY_TYPE,
+  extractDesludgingUnitsFromText,
+  INITIAL_DESLUDGING_STATE,
+  isDesludgingSite,
+  normalizeDesludgingUnit,
+} from '@/lib/desludging';
 import type { ActivityPhotoEntry } from '@/components/ActivityMediaCapture';
 
 export const MAX_ACTIVITY_PHOTOS = 4;
@@ -314,6 +321,16 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
   const handleSiteOrWellChange = useCallback(
     (nextSite: string) => {
       setSiteOrWell(nextSite);
+      if (activityType === DESLUDGING_ACTIVITY_TYPE) {
+        const unitFromSite = normalizeDesludgingUnit(nextSite);
+        if (unitFromSite) {
+          setDetails((prev) =>
+            prev.desludging.units.length === 0
+              ? { ...prev, desludging: { ...prev.desludging, units: [unitFromSite] } }
+              : prev,
+          );
+        }
+      }
       if (activityType === 'pump_monitoring') {
         const allowed = new Set(resolvePumpVfdConfig(nextSite).fields.map((f) => f.key));
         setDetails((prev) => {
@@ -335,6 +352,10 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
   const handleActivityTypeChange = useCallback(
     (nextType: string) => {
       setActivityType(nextType);
+      if (!p.editingActivity && nextType === DESLUDGING_ACTIVITY_TYPE) {
+        setSiteOrWell((prev) => (isDesludgingSite(prev) ? prev : paviaPlantSiteName));
+        return;
+      }
       if (!p.editingActivity && nextType !== CHEMICAL_DOSING_ACTIVITY_TYPE) {
         const nextCatalog = filterLocationsForActivity(locationCatalog, nextType, {
           areaCodeFilter: detectedAccountArea?.code ?? null,
@@ -348,7 +369,7 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
         });
       }
     },
-    [p.editingActivity, locationCatalog, detectedAccountArea, legacyAllowedSites],
+    [p.editingActivity, locationCatalog, detectedAccountArea, legacyAllowedSites, paviaPlantSiteName],
   );
 
   useEffect(() => {
@@ -516,7 +537,8 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
 
     const pmMapped = props.linkedPmTask ? resolveActivityTypeFromPm(props.linkedPmTask, props.pmActivityTypes) : undefined;
     const initAct = props.linkedJobOrder?.activity_type || pmMapped || props.initialActivityType || 'pump_monitoring';
-    setActivityType(ACTIVITY_TYPES.some((a) => a.id === initAct) ? initAct : 'pump_monitoring');
+    const resolvedInitAct = ACTIVITY_TYPES.some((a) => a.id === initAct) ? initAct : 'pump_monitoring';
+    setActivityType(resolvedInitAct);
 
     const pmDefaults = props.linkedPmTask ? getDefaultPmPerformers(props.linkedPmTask, props.operatorId) : [];
     const defaultLead = props.initialLeadOperatorId ?? props.linkedJobOrder?.assigned_operator_ids?.[0] ?? pmDefaults[0] ?? props.operatorId ?? '';
@@ -551,7 +573,21 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
     } else if (props.linkedPmTask) {
       const initCatalog = buildSavedLocationCatalog(props.pmLocations ?? [], props.areas);
       const pmLocs = (props.linkedPmTask.locations ?? []).map((x) => x.trim()).filter(Boolean);
-      if (pmLocs.length === 1 && !props.linkedPmTask.asset) {
+      if (resolvedInitAct === DESLUDGING_ACTIVITY_TYPE) {
+        const singleLoc = pmLocs.length === 1 ? resolveSavedLocation(initCatalog, pmLocs[0]) : undefined;
+        initialSite = singleLoc && isDesludgingSite(singleLoc.name) ? singleLoc.name : paviaPlantSiteName;
+        const pmUnits = extractDesludgingUnitsFromText(
+          props.linkedPmTask.title,
+          props.linkedPmTask.asset,
+          ...pmLocs,
+        );
+        if (pmUnits.length > 0) {
+          setDetails({
+            ...INITIAL_ACTIVITY_DETAIL_FIELDS,
+            desludging: { ...INITIAL_DESLUDGING_STATE, units: pmUnits },
+          });
+        }
+      } else if (pmLocs.length === 1 && !props.linkedPmTask.asset) {
         const matched = resolveSavedLocation(initCatalog, pmLocs[0]);
         if (matched) {
           initialSite = matched.name;
@@ -565,6 +601,8 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
       }
     } else if (props.initialSiteOrWell) {
       initialSite = props.initialSiteOrWell;
+    } else if (resolvedInitAct === DESLUDGING_ACTIVITY_TYPE) {
+      initialSite = paviaPlantSiteName;
     }
     setSiteOrWell(initialSite);
     setSelectedGensetId('');
@@ -628,7 +666,7 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
         setDraftRestoredAt(draft.savedAt);
       });
     }
-  }, [p.open, p.editingActivity?.id, p.linkedPmTask?.id, p.linkedJobOrder?.id, p.initialActivityType, p.initialSiteOrWell, p.initialLeadOperatorId, freshSeq, draftKey, revokeAllObjectUrls, trackObjectUrl]);
+  }, [p.open, p.editingActivity?.id, p.linkedPmTask?.id, p.linkedJobOrder?.id, p.initialActivityType, p.initialSiteOrWell, p.initialLeadOperatorId, paviaPlantSiteName, freshSeq, draftKey, revokeAllObjectUrls, trackObjectUrl]);
 
   // Sync shift & area when Lead Operator changes
   useEffect(() => {
@@ -884,7 +922,10 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
       return;
     }
     const siteCheck = validateSingleSavedLocation(siteOrWell, locationCatalog, {
-      legacyAllowed: isPaviaOnlyActivity ? [...legacyAllowedSites, paviaPlantSiteName] : legacyAllowedSites,
+      legacyAllowed:
+        isPaviaOnlyActivity || activityType === DESLUDGING_ACTIVITY_TYPE
+          ? [...legacyAllowedSites, paviaPlantSiteName]
+          : legacyAllowedSites,
       canManage: canManagePmLocations,
     });
     if (!siteCheck.ok) {

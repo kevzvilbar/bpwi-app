@@ -84,6 +84,14 @@ describe('resolveActivityTypeFromPm', () => {
     assert.equal(resolveActivityTypeFromPm({ activity_type: 'THERM', title: 'Thermal Scanning' }), 'thermal_scanning');
     assert.equal(resolveActivityTypeFromPm({ activity_type: 'LEVEL', title: 'SWL & PWL' }), 'water_level_monitoring');
     assert.equal(resolveActivityTypeFromPm({ activity_type: 'GENSET', title: 'Genset PMS' }), 'genset_monitoring');
+    assert.equal(
+      resolveActivityTypeFromPm({ activity_type: 'DESLUDG', title: 'Clarifier Desludging' }),
+      'desludging',
+    );
+    assert.equal(
+      resolveActivityTypeFromPm({ activity_type: 'TANK', title: 'Desludging of Floc Tank 1, 2 and 3' }),
+      'desludging',
+    );
   });
 });
 

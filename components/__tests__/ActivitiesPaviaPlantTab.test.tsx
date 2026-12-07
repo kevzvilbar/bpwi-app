@@ -85,6 +85,18 @@ const ACTIVITIES: PaviaPlantActivityRow[] = [
     details: { fuelType: 'Diesel', litersAdded: 10 },
     is_sample: false,
   },
+  {
+    id: 'act-desludge',
+    activity_date: '2026-12-02',
+    activity_type: 'desludging',
+    status: 'submitted',
+    site_or_well: 'Pavia Plant',
+    details: {
+      units: ['Pavia Plant Floc Tank 1', 'Pavia Plant Floc Tank 2', 'Pavia Plant Clarifier 2'],
+      runsCount: 2,
+    },
+    is_sample: false,
+  },
 ];
 
 const CONFIG: PaviaPlantConfigRow = {
@@ -377,7 +389,24 @@ describe('ActivitiesPaviaPlantTab', () => {
 
     const pfd = await screen.findByRole('region', { name: 'Pavia Plant Process Flow Diagram' });
     expect(within(pfd).getByText(/Belcy Bldg\./i)).toBeInTheDocument();
+    expect(within(pfd).getByText('Desludge: F1 2× · F2 2× · F3 0×')).toBeInTheDocument();
+    expect(within(pfd).getByText('Desludge: C1 1× · C2 2×')).toBeInTheDocument();
     expect(screen.getAllByText(/Intake Main 8"/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/MMF Drain Meter/i).length).toBeGreaterThan(0);
+  });
+
+  it('shows read-only synced Desludging summary inside Daily Reading Modal without duplicate Clarifier run inputs', async () => {
+    const user = userEvent.setup();
+    render(<ActivitiesPaviaPlantTab {...baseProps} anchorDate="2026-12-02" today="2026-12-02" />);
+
+    await screen.findByText('Clarifier / Settling Loss');
+    await user.click(screen.getByRole('button', { name: '+ Log Daily Meters' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Expand' }));
+
+    expect(within(dialog).getByText(/Desludging \(2026-12-02\):/i)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Floc 1–3: 2× \/ 2× \/ 0×/i)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Synced from Desludging logs/i)).toBeInTheDocument();
+    expect(within(dialog).queryByLabelText('Clarifier 1 Desludge Runs')).not.toBeInTheDocument();
   });
 });

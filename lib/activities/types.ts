@@ -10,6 +10,7 @@ import type { StockTransferFormState } from '../stock-transfer.ts';
 import type { GensetMonitoringFormState } from '../genset-monitoring.ts';
 import type { BackwashFlowUnit, BackwashVolumeMode } from '../backwash-volume.ts';
 import type { ProductionMeterFormState } from '../production-meter-reading.ts';
+import type { DesludgingFormState } from '../desludging.ts';
 
 export const GPS_INTERNAL_DETAIL_KEYS: ReadonlySet<string> = new Set(['gpsSource', 'gpsAccuracyM']);
 
@@ -218,6 +219,9 @@ export interface ActivityDetailFieldsState {
 
   // 16. NWRB Production / Flow Meter Reading
   productionMeter: ProductionMeterFormState;
+
+  // 17. Clarifier & Flocculation Tank Desludging (Pavia Plant)
+  desludging: DesludgingFormState;
 }
 
 export type ActivityPrintMode =

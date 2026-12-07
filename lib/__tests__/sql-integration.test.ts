@@ -6269,6 +6269,135 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
     await db.query(`delete from nwrb_permittee_profiles where id = $1`, [foreignProf]);
     await db.query(`delete from organizations where id = $1`, [profOrgId]);
 
+    // 27l. Migration 065: Desludging site validation and two-way PMS task auto-sync
+    const sql65 = fs.readFileSync(
+      path.join(MIGRATIONS_DIR, '065_desludging_activity_and_pm_sync.sql'),
+      'utf8',
+    );
+    await setAuthUid(db, null);
+    await db.exec(sql65);
+
+    const subOpLookup = await db.query<{ operator_id: string | null }>(
+      `select operator_id from user_profiles where id = $1`,
+      [subUserId],
+    );
+    const subOpId065 = subOpLookup.rows[0]?.operator_id;
+    assert.ok(subOpId065, 'subUserId must have an operator_id for PM sync verification');
+
+    // Site validation rejects desludging outside Pavia Plant / Floc Tanks / Clarifiers
+    await assert.rejects(
+      () =>
+        runAs(subUserId, () =>
+          db.query(
+            `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, is_sample)
+             values ($1, $2, 'desludging', $3, 'BAR Well 1', false)`,
+            [orgId, subUserId, manilaTodaySql],
+          ),
+        ),
+      /Desludging can only be logged at Pavia Plant/i,
+    );
+
+    // Seed 4 open PMS desludging tasks scheduled today for verification
+    await setAuthUid(db, null);
+    const pmFloc1Id = (
+      await db.query<{ id: string }>(
+        `insert into pm_tasks (organization_id, activity_type, title, locations, scheduled_date, status, assigned_operator_ids)
+         values ($1, 'DESLUDG', 'Desludging of Floc Tank 1', array['Pavia Plant Floc Tank 1'], $2, 'planned', array[$3::uuid])
+         returning id`,
+        [orgId, manilaTodaySql, subOpId065],
+      )
+    ).rows[0].id;
+    const pmClarAnyId = (
+      await db.query<{ id: string }>(
+        `insert into pm_tasks (organization_id, activity_type, title, locations, scheduled_date, status, assigned_operator_ids)
+         values ($1, 'TANK', 'Clarifier Desludging', array['Pavia Plant'], $2, 'planned', array[$3::uuid])
+         returning id`,
+        [orgId, manilaTodaySql, subOpId065],
+      )
+    ).rows[0].id;
+    const pmFloc2Id = (
+      await db.query<{ id: string }>(
+        `insert into pm_tasks (organization_id, activity_type, title, locations, scheduled_date, status, assigned_operator_ids)
+         values ($1, 'DESLUDG', 'Desludging of Floc Tank 2', array['Pavia Plant Floc Tank 2'], $2, 'planned', array[$3::uuid])
+         returning id`,
+        [orgId, manilaTodaySql, subOpId065],
+      )
+    ).rows[0].id;
+    const pmFlocAllId = (
+      await db.query<{ id: string }>(
+        `insert into pm_tasks (organization_id, activity_type, title, locations, scheduled_date, status, assigned_operator_ids)
+         values ($1, 'DESLUDG', 'Desludging of Floc Tank 1, 2 and 3', array['Pavia Plant'], $2, 'planned', array[$3::uuid])
+         returning id`,
+        [orgId, manilaTodaySql, subOpId065],
+      )
+    ).rows[0].id;
+
+    // Operator logs Desludging for Floc Tank 1 + Clarifier 1 -> closes Floc Tank 1 & Clarifier Desludging only
+    const disludgeAct1Id = await runAs(
+      subUserId,
+      async () =>
+        (
+          await db.query<{ id: string }>(
+            `insert into daily_activities (
+               organization_id, logged_by, lead_operator_id, activity_type, activity_date, site_or_well, details, notes, is_sample
+             ) values (
+               $1, $2, $3, 'desludging', $4, 'Pavia Plant',
+               '{"units":["Pavia Plant Floc Tank 1","Pavia Plant Clarifier 1"],"runsCount":2,"dischargeClarity":"Turbid"}'::jsonb,
+               'Morning desludge',
+               false
+             ) returning id`,
+            [orgId, subUserId, subOpId065, manilaTodaySql],
+          )
+        ).rows[0].id,
+      true,
+    );
+
+    await setAuthUid(db, null);
+    const pmAfterFirst = await db.query<{ id: string; status: string; completed_by_operator_ids: string[] }>(
+      `select id, status, completed_by_operator_ids
+         from pm_tasks
+        where id in ($1, $2, $3, $4)`,
+      [pmFloc1Id, pmClarAnyId, pmFloc2Id, pmFlocAllId],
+    );
+    const pmStatusById = new Map(pmAfterFirst.rows.map((r) => [r.id, r]));
+    assert.equal(pmStatusById.get(pmFloc1Id)?.status, 'done');
+    assert.equal(pmStatusById.get(pmClarAnyId)?.status, 'done');
+    assert.deepEqual(pmStatusById.get(pmFloc1Id)?.completed_by_operator_ids, [subOpId065]);
+    assert.equal(pmStatusById.get(pmFloc2Id)?.status, 'planned');
+    assert.equal(pmStatusById.get(pmFlocAllId)?.status, 'planned');
+
+    // Operator logs Floc Tanks 2 & 3 -> completes cumulative Floc Tank 1, 2 and 3 task + Floc Tank 2 task
+    const disludgeAct2Id = await runAs(
+      subUserId,
+      async () =>
+        (
+          await db.query<{ id: string }>(
+            `insert into daily_activities (
+               organization_id, logged_by, lead_operator_id, activity_type, activity_date, site_or_well, details, is_sample
+             ) values (
+               $1, $2, $3, 'desludging', $4, 'Pavia Plant',
+               '{"units":["Pavia Plant Floc Tank 2","Pavia Plant Floc Tank 3"],"runsCount":1}'::jsonb,
+               false
+             ) returning id`,
+            [orgId, subUserId, subOpId065, manilaTodaySql],
+          )
+        ).rows[0].id,
+      true,
+    );
+
+    await setAuthUid(db, null);
+    const pmAfterSecond = await db.query<{ id: string; status: string }>(
+      `select id, status from pm_tasks where id in ($1, $2)`,
+      [pmFloc2Id, pmFlocAllId],
+    );
+    for (const row of pmAfterSecond.rows) {
+      assert.equal(row.status, 'done');
+    }
+
+    await db.query(`delete from daily_activities where id in ($1, $2)`, [disludgeAct1Id, disludgeAct2Id]);
+    await db.query(`delete from pm_tasks where id in ($1, $2, $3, $4)`, [pmFloc1Id, pmClarAnyId, pmFloc2Id, pmFlocAllId]);
+    await db.exec(sql65);
+
     // 28. End-state catalog audit: RLS, policies, and SECURITY DEFINER search_path
     const definerFns = await db.query<{ name: string; proconfig: string[] | null }>(
       `select p.proname::text as name, p.proconfig

@@ -370,6 +370,12 @@ export function filterLocationsForActivity<T extends SiteCatalogEntry>(
     if (activityType === 'backwash') {
       return meta.siteType === 'plant';
     }
+    if (activityType === 'desludging') {
+      return (
+        norm(entry.name) === 'pavia plant' ||
+        /^pavia plant (floc tank [123]|clarifier [12])$/.test(norm(entry.name))
+      );
+    }
     if (activityType === 'bag_filter_replacement') {
       if (isWakeboardPlantSite(entry.name) || isWakeboardSubAsset(entry.name)) return false;
       return norm(entry.name) === 'pavia plant' || meta.siteType === 'well';
@@ -481,8 +487,8 @@ export function defaultSiteTypeForActivity(activityType: string): SiteType {
   if (!activityType) return 'other';
   if (WELL_ONLY_ACTIVITIES.has(activityType) || activityType === 'bag_filter_replacement') return 'well';
   if (activityType === 'flushing' || CUSTOMER_ZONE_ACTIVITIES.has(activityType)) return 'zone';
-  if (activityType === 'tank_cleaning' || activityType === 'tank_opening') return 'tank';
-  if (activityType === 'backwash' || activityType === 'chemical_dosing') return 'plant';
+  if (activityType === 'tank_opening' || activityType === 'tank_cleaning') return 'tank';
+  if (activityType === 'backwash' || activityType === 'chemical_dosing' || activityType === 'desludging') return 'plant';
   if (activityType === 'meter_check_bulk') return 'bulk_meter';
   if (CHLORINE_AND_TRANSFER_ACTIVITIES.has(activityType) || FACILITY_POWER_ACTIVITIES.has(activityType)) return 'well';
   return 'other';
@@ -548,6 +554,7 @@ export function getActivityLocationScopeLabel(activityType: string): string | nu
   if (activityType === 'tank_cleaning') return 'Tanks & Sedimentation';
   if (activityType === 'tank_opening') return 'Tanks & Tank Sites';
   if (activityType === 'backwash') return 'Treatment Plants';
+  if (activityType === 'desludging') return 'Pavia Plant · Floc Tanks 1–3 & Clarifiers 1–2';
   if (activityType === 'chemical_dosing') return 'Pavia Plant only';
   if (activityType === 'bag_filter_replacement') return 'Pavia Plant & Wells';
   if (CHLORINE_AND_TRANSFER_ACTIVITIES.has(activityType)) return 'Plants, Pumphouses, Wells, Tanks & Yards';

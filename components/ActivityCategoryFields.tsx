@@ -14,7 +14,9 @@ import BagFilterFields from '@/components/BagFilterFields';
 import StockTransferFields from '@/components/StockTransferFields';
 import GensetMonitoringFields from '@/components/GensetMonitoringFields';
 import ProductionMeterFields from '@/components/ProductionMeterFields';
+import DesludgingFields from '@/components/DesludgingFields';
 import { CHEMICAL_DOSING_ACTIVITY_TYPE } from '@/lib/chemical-dosing';
+import { DESLUDGING_ACTIVITY_TYPE } from '@/lib/desludging';
 import { BAG_FILTER_ACTIVITY_TYPE } from '@/lib/bag-filter';
 import { STOCK_TRANSFER_ACTIVITY_TYPE } from '@/lib/stock-transfer';
 import { PRODUCTION_METER_ACTIVITY_TYPE } from '@/lib/production-meter-reading';
@@ -128,6 +130,7 @@ const ACTIVITY_FIELD_RENDERERS: Record<string, FieldRenderer> = {
   ),
   water_sampling: (p) => <WaterSamplingFields fields={p.fields} setFields={p.setFields} />,
   backwash: (p) => <BackwashFields fields={p.fields} setFields={p.setFields} siteOrWell={p.siteOrWell} />,
+  [DESLUDGING_ACTIVITY_TYPE]: (p) => <DesludgingFields fields={p.fields} setFields={p.setFields} />,
   thermal_scanning: (p) => <ThermalScanningFields fields={p.fields} setFields={p.setFields} />,
   water_level_monitoring: (p) => <WaterLevelFields fields={p.fields} setFields={p.setFields} />,
   well_pull_out: (p) => (

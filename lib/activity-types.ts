@@ -47,6 +47,9 @@ const PM_CODE_TO_ACTIVITY: Record<string, string> = {
   BACKWASH: 'backwash',
   MMF: 'backwash',
   GENSET: 'genset_monitoring',
+  DESLUDG: 'desludging',
+  DESLUDGE: 'desludging',
+  DESLUDGING: 'desludging',
   PUMP: 'pump_monitoring',
   CHLOR: 'water_sampling',
   CHLREF: 'chlorine_refill',
@@ -76,8 +79,10 @@ export function resolveActivityTypeFromPm(
   const customMeta = pmActivityTypes?.find((a) => a.code === rawCode || a.code.toUpperCase() === upperCode);
   const combined = `${pm.title ?? ''} ${customMeta?.label ?? ''} ${customMeta?.short_label ?? ''} ${rawCode}`.toLowerCase();
 
-  // Checked before the code map: a refill task filed under the CHLOR code is not a water sampling task.
+  // Checked before the code map: a refill task filed under the CHLOR code is not a water sampling task,
+  // and desludging tasks filed under TANK or custom codes must route to the dedicated desludging workflow.
   if (CHLORINE_REFILL_PATTERN.test(combined)) return 'chlorine_refill';
+  if (/desludg/.test(combined)) return 'desludging';
   if (upperCode && PM_CODE_TO_ACTIVITY[upperCode]) return PM_CODE_TO_ACTIVITY[upperCode];
 
   if (/production\s*meter|flow\s*meter|\bnwbr\b|extraction/.test(combined)) return 'production_meter_reading';

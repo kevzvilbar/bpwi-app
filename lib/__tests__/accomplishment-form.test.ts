@@ -314,5 +314,26 @@ describe('BPEMS-F-002 accomplishment form mapping', () => {
     assert.equal(combined[0].others_specify, 'PLANT METERS');
     assert.equal(combined[1].others_specify, 'W.M');
     assert.equal(combined[2].source_activity_id, 'act-9am');
+
+    // When a dedicated `desludging` activity exists on the same date, suppress the legacy
+    // clarifier_desludging snapshot row so Accomplishment Reports do not double-count.
+    const disludgeAct: DailyActivityRow = {
+      ...morningAct,
+      id: 'act-desludge',
+      activity_type: 'desludging',
+      details: {
+        units: ['Pavia Plant Floc Tank 1', 'Pavia Plant Clarifier 1'],
+        runsCount: 2,
+      },
+    };
+    const deduped = buildEmployeeAccomplishmentEntries(
+      [disludgeAct],
+      'op-jp',
+      new Map([['area-pl', 'PL']]),
+      [withDesludge],
+    );
+    assert.equal(deduped.length, 2);
+    assert.equal(deduped[0].others_specify, 'PLANT METERS');
+    assert.equal(deduped[1].source_activity_id, 'act-desludge');
   });
 });

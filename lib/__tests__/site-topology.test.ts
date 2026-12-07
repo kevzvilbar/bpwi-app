@@ -137,6 +137,14 @@ describe('BPWI service areas & site topology helpers', () => {
     assert.equal(prodMeterSites.includes('DHP Tank 1'), false);
     assert.equal(prodMeterSites.includes('BAR Phase 1'), false);
 
+    // Desludging: Pavia Plant, Floc Tanks 1-3, Clarifiers 1-2 only
+    const desludgeSites = names('desludging');
+    assert.ok(desludgeSites.includes('Pavia Plant'));
+    assert.ok(desludgeSites.includes('Pavia Plant Floc Tank 1'));
+    assert.ok(desludgeSites.includes('Pavia Plant Clarifier 1'));
+    assert.equal(desludgeSites.includes('Wakeboard Plant'), false);
+    assert.equal(desludgeSites.includes('BAR Well 1'), false);
+
     // Well pull-out: active wells ONLY (no tanks, zones, Wakeboard Channel, or plants)
     assert.equal(pullOut.includes('LEG Tank 1'), false);
     assert.equal(pullOut.includes('BAR Phase 1'), false);

@@ -17,11 +17,13 @@ import {
   computeMeterDelta,
   getActiveCustomMeters,
   resolvePaviaMeterLabel,
+  summarizePaviaDesludgingForDate,
   type PaviaActivePumps,
   type PaviaClarifierDesludging,
   type PaviaDailyReadingRow,
   type PaviaMeterKey,
   type PaviaMeterResetFlags,
+  type PaviaPlantActivityRow,
   type PaviaPlantConfigRow,
   type PaviaProductTankLevels,
   type PumpDutyMode,
@@ -37,6 +39,7 @@ interface PaviaDailyReadingModalProps {
   today: string;
   initialDate: string;
   existingReadings: readonly PaviaDailyReadingRow[];
+  activities?: readonly PaviaPlantActivityRow[];
   plantConfig?: Partial<PaviaPlantConfigRow> | null;
   onClose: () => void;
   onSaved: (row: PaviaDailyReadingRow, opts?: { offline?: boolean }) => void;
@@ -90,6 +93,7 @@ export default function PaviaDailyReadingModal({
   today,
   initialDate,
   existingReadings,
+  activities = [],
   plantConfig,
   onClose,
   onSaved,
@@ -110,8 +114,6 @@ export default function PaviaDailyReadingModal({
   const [tank4, setTank4] = useState('');
   const [preMmfPump, setPreMmfPump] = useState<PumpDutyMode>(null);
   const [distPump, setDistPump] = useState<PumpDutyMode>(null);
-  const [clarifier1Runs, setClarifier1Runs] = useState('');
-  const [clarifier2Runs, setClarifier2Runs] = useState('');
 
   const [photos, setPhotos] = useState<MeterPhotoEntry[]>([]);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
@@ -132,6 +134,11 @@ export default function PaviaDailyReadingModal({
         .filter((r) => r.reading_date < readingDate)
         .sort((a, b) => b.reading_date.localeCompare(a.reading_date))[0] ?? null,
     [existingReadings, readingDate],
+  );
+
+  const dayDesludging = useMemo(
+    () => summarizePaviaDesludgingForDate(readingDate, activities, existingForDate),
+    [readingDate, activities, existingForDate],
   );
 
   useEffect(() => {
@@ -187,16 +194,6 @@ export default function PaviaDailyReadingModal({
       setTank4(tl.tank4Pct != null ? String(tl.tank4Pct) : '');
       setPreMmfPump(existingForDate.active_pumps?.preMmfBooster ?? null);
       setDistPump(existingForDate.active_pumps?.distBooster ?? null);
-      setClarifier1Runs(
-        existingForDate.clarifier_desludging?.clarifier1Runs != null
-          ? String(existingForDate.clarifier_desludging.clarifier1Runs)
-          : '',
-      );
-      setClarifier2Runs(
-        existingForDate.clarifier_desludging?.clarifier2Runs != null
-          ? String(existingForDate.clarifier_desludging.clarifier2Runs)
-          : '',
-      );
       setSnapshotOpen(
         Boolean(
           tl.tank1Pct != null ||
@@ -204,9 +201,7 @@ export default function PaviaDailyReadingModal({
             tl.tank3Pct != null ||
             tl.tank4Pct != null ||
             existingForDate.active_pumps?.preMmfBooster ||
-            existingForDate.active_pumps?.distBooster ||
-            existingForDate.clarifier_desludging?.clarifier1Runs != null ||
-            existingForDate.clarifier_desludging?.clarifier2Runs != null,
+            existingForDate.active_pumps?.distBooster,
         ),
       );
       setPhotos(
@@ -229,8 +224,6 @@ export default function PaviaDailyReadingModal({
       setTank4('');
       setPreMmfPump(null);
       setDistPump(null);
-      setClarifier1Runs('');
-      setClarifier2Runs('');
       setSnapshotOpen(false);
       setPhotos([]);
       setNotes('');
@@ -293,13 +286,6 @@ export default function PaviaDailyReadingModal({
     if (!t) return null;
     const n = Number(t);
     return Number.isFinite(n) && n >= 0 && n <= 100 ? Math.round(n * 10) / 10 : null;
-  };
-
-  const optInt = (raw: string): number | null => {
-    const t = raw.trim();
-    if (!t) return null;
-    const n = Number(t);
-    return Number.isSafeInteger(n) && n >= 0 ? n : null;
   };
 
   async function handleSubmit(e: React.FormEvent) {
@@ -379,10 +365,8 @@ export default function PaviaDailyReadingModal({
       preMmfBooster: preMmfPump,
       distBooster: distPump,
     };
-    const clarifierDesludge: PaviaClarifierDesludging = {
-      clarifier1Runs: optInt(clarifier1Runs),
-      clarifier2Runs: optInt(clarifier2Runs),
-    };
+    // Desludging is logged exclusively via the `desludging` field activity; preserve any historical snapshot on edit.
+    const clarifierDesludge: PaviaClarifierDesludging = existingForDate?.clarifier_desludging ?? {};
 
     const fullPayload = {
       organization_id: orgId,
@@ -902,12 +886,36 @@ export default function PaviaDailyReadingModal({
                     <option value="both">Both Running</option>
                   </select>
                 </FormField>
-                <FormField label="Clarifier 1 Desludge Runs">
-                  <input type="number" min="0" step="1" className="input" value={clarifier1Runs} onChange={(e) => setClarifier1Runs(e.target.value)} placeholder="e.g. 2" />
-                </FormField>
-                <FormField label="Clarifier 2 Desludge Runs">
-                  <input type="number" min="0" step="1" className="input" value={clarifier2Runs} onChange={(e) => setClarifier2Runs(e.target.value)} placeholder="e.g. 2" />
-                </FormField>
+              </div>
+              <div
+                className="text-secondary-xs"
+                style={{
+                  padding: '8px 10px',
+                  borderRadius: 6,
+                  border: '1px solid var(--border-subtle)',
+                  background: 'var(--bg-subtle)',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: 6,
+                }}
+              >
+                <span>
+                  <strong>Desludging ({readingDate}):</strong>{' '}
+                  Floc 1–3: {dayDesludging.floc1Runs}× / {dayDesludging.floc2Runs}× / {dayDesludging.floc3Runs}× ·{' '}
+                  Clarifier 1–2: {dayDesludging.clarifier1Runs}× / {dayDesludging.clarifier2Runs}×
+                </span>
+                <Badge
+                  tone={dayDesludging.source === 'activities' ? 'ok' : dayDesludging.source === 'legacy' ? 'info' : 'neutral'}
+                  size="sm"
+                >
+                  {dayDesludging.source === 'activities'
+                    ? 'Synced from Desludging logs'
+                    : dayDesludging.source === 'legacy'
+                      ? 'Historical snapshot'
+                      : 'Log via + Desludging'}
+                </Badge>
               </div>
             </div>
           )}

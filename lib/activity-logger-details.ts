@@ -73,6 +73,11 @@ import {
   hydrateProductionMeterDetails,
   type ProductionMeterFormState,
 } from './production-meter-reading.ts';
+import {
+  INITIAL_DESLUDGING_STATE,
+  hydrateDesludgingDetails,
+  type DesludgingFormState,
+} from './desludging.ts';
 
 export type {
   ActivityDetailFieldsState,
@@ -82,6 +87,7 @@ export type {
   BlowOffItem,
   ChemicalDosingFormState,
   ChlorineRefillFormState,
+  DesludgingFormState,
   FlushingMeterStatus,
   FuelActivitiesFormState,
   GensetMonitoringFormState,
@@ -98,6 +104,7 @@ export {
   INITIAL_BAG_FILTER_STATE,
   INITIAL_CHEMICAL_DOSING_STATE,
   INITIAL_CHLORINE_REFILL_STATE,
+  INITIAL_DESLUDGING_STATE,
   INITIAL_FUEL_ACTIVITIES_STATE,
   INITIAL_GENSET_MONITORING_STATE,
   INITIAL_LEAK_LOSS_STATE,
@@ -192,6 +199,7 @@ export const INITIAL_ACTIVITY_DETAIL_FIELDS: ActivityDetailFieldsState = {
   bagFilter: INITIAL_BAG_FILTER_STATE,
   stockTransfer: INITIAL_STOCK_TRANSFER_STATE,
   productionMeter: INITIAL_PRODUCTION_METER_STATE,
+  desludging: INITIAL_DESLUDGING_STATE,
 };
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
@@ -209,6 +217,7 @@ export function mergeActivityDetailDefaults(
   const rawFuel = isRecord(src.fuel) ? src.fuel : undefined;
   const rawBf = isRecord(src.bagFilter) ? src.bagFilter : undefined;
   const rawXfer = isRecord(src.stockTransfer) ? src.stockTransfer : undefined;
+  const rawDesludge = isRecord(src.desludging) ? src.desludging : undefined;
   return {
     ...INITIAL_ACTIVITY_DETAIL_FIELDS,
     ...src,
@@ -260,6 +269,11 @@ export function mergeActivityDetailDefaults(
     productionMeter: {
       ...INITIAL_PRODUCTION_METER_STATE,
       ...(isRecord(src.productionMeter) ? src.productionMeter : {}),
+    },
+    desludging: {
+      ...INITIAL_DESLUDGING_STATE,
+      ...(rawDesludge ?? {}),
+      units: Array.isArray(rawDesludge?.units) ? rawDesludge.units : [],
     },
     blowOffs:
       Array.isArray(src.blowOffs) && src.blowOffs.length > 0
@@ -409,6 +423,7 @@ export function hydrateActivityDetailFields(
   next.bagFilter = hydrateBagFilterDetails(d);
   next.stockTransfer = hydrateStockTransferDetails(d);
   next.productionMeter = hydrateProductionMeterDetails(d);
+  next.desludging = hydrateDesludgingDetails(d);
 
   return next;
 }

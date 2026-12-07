@@ -424,9 +424,51 @@ describe('pavia-plant-ops engine', () => {
     assert.equal(health.bfHousings.find((b) => b.housing === 'BF7')?.lastMode, 'mixed');
     assert.equal(health.clarifier1Runs, 2);
     assert.equal(health.clarifier2Runs, 1);
+    assert.equal(health.floc1Runs, 0);
     assert.equal(health.preMmfPumpCounts.latest, 'main');
     assert.equal(health.distPumpCounts.latest, 'spare');
     assert.equal(health.latestTankLevels?.tank1Pct, 80);
+
+    // Desludging activity logs override same-day legacy clarifier_desludging (no double-count)
+    // while preserving historical legacy counts on days without desludging activities.
+    const unifiedHealth = buildPaviaAssetHealth({
+      readings,
+      activities: [
+        ...activities,
+        {
+          id: 'desludge-same-day',
+          activity_date: '2026-12-01',
+          activity_type: 'desludging',
+          status: 'verified',
+          site_or_well: 'Pavia Plant',
+          details: {
+            units: ['Pavia Plant Floc Tank 1', 'Pavia Plant Floc Tank 2', 'Pavia Plant Clarifier 1'],
+            runsCount: 3,
+            waterLossM3: 6.5,
+          },
+          is_sample: false,
+        },
+        {
+          id: 'desludge-next-day',
+          activity_date: '2026-12-02',
+          activity_type: 'desludging',
+          status: 'submitted',
+          site_or_well: 'Pavia Plant',
+          details: {
+            units: ['Pavia Plant Floc Tank 3', 'Pavia Plant Clarifier 2'],
+            waterLossM3: 2.5,
+          },
+          is_sample: false,
+        },
+      ],
+      today: '2026-12-02',
+    });
+    assert.equal(unifiedHealth.floc1Runs, 3);
+    assert.equal(unifiedHealth.floc2Runs, 3);
+    assert.equal(unifiedHealth.floc3Runs, 1);
+    assert.equal(unifiedHealth.clarifier1Runs, 3);
+    assert.equal(unifiedHealth.clarifier2Runs, 2);
+    assert.equal(unifiedHealth.desludgeWaterLossM3, 9);
   });
 
   it('supports configurable meter labels, Belcy Bldg. 1" Commercial tap in water balance, custom meters, and renamed CSV headers', () => {

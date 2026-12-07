@@ -6,6 +6,7 @@ import { supabaseBrowser } from '@/lib/supabase/client';
 import { BAG_FILTER_ACTIVITY_TYPE } from '@/lib/bag-filter';
 import { CHEMICAL_DOSING_ACTIVITY_TYPE } from '@/lib/chemical-dosing';
 import { CHLORINE_REFILL_ACTIVITY_TYPE } from '@/lib/chlorine-refill';
+import { DESLUDGING_ACTIVITY_TYPE } from '@/lib/desludging';
 import { STOCK_TRANSFER_ACTIVITY_TYPE } from '@/lib/stock-transfer';
 import { currentManilaHHMM } from '@/lib/activity-logger-details';
 import { getErrorMessage } from '@/lib/error-utils';
@@ -79,6 +80,7 @@ const PLANT_ACTIVITY_TYPES = [
   CHEMICAL_DOSING_ACTIVITY_TYPE,
   CHLORINE_REFILL_ACTIVITY_TYPE,
   'backwash',
+  DESLUDGING_ACTIVITY_TYPE,
   BAG_FILTER_ACTIVITY_TYPE,
   'water_sampling',
   'genset_fuel_refill',
@@ -523,6 +525,7 @@ export default function ActivitiesPaviaPlantTab({
         today={today}
         initialDate={readingModalDate}
         existingReadings={allExistingReadings}
+        activities={activities}
         plantConfig={plantConfig}
         onClose={() => setReadingModalOpen(false)}
         onSaved={handleReadingSaved}
