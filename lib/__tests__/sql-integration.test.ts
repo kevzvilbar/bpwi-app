@@ -5927,6 +5927,188 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
     assert.equal(syncedReading.data_source, 'activity_log');
     assert.equal(syncedReading.activity_id, meterActId);
 
+    // 27i-b. Migration 063: NWRB monthly reading integrity guard.
+    // State here: well4 has a SUBMITTED Q2 (Apr-Jun) submission and a June 15 meter replacement.
+    const readingRow = async (month: number) => {
+      await setAuthUid(db, null);
+      return (
+        await db.query<{
+          initial_m3: string | null;
+          final_m3: string | null;
+          consumption_m3: string | null;
+          logged_by: string | null;
+          verified_by: string | null;
+          verified_at: string | null;
+        }>(
+          `select initial_m3::text, final_m3::text, consumption_m3::text, logged_by, verified_by, verified_at::text
+             from nwrb_monthly_readings
+            where source_id = $1 and reading_year = 2026 and reading_month = $2`,
+          [well4SourceId, month],
+        )
+      ).rows[0];
+    };
+
+    // (a) An operator cannot forge verification, spoof logged_by, or store consumption that contradicts the dials.
+    await runAs(
+      subUserId,
+      () =>
+        db.query(
+          `insert into nwrb_monthly_readings (
+             organization_id, source_id, reading_year, reading_month, initial_m3, final_m3, consumption_m3,
+             data_source, logged_by, verified_by, verified_at
+           ) values ($1, $2, 2026, 8, 100, 160, 999, 'manual', $3, $4, now())`,
+          [orgId, well4SourceId, mgr1Id, adminId],
+        ),
+      true,
+    );
+    const augInserted = await readingRow(8);
+    assert.equal(augInserted.verified_by, null, 'client-supplied verified_by must be ignored on insert');
+    assert.equal(augInserted.verified_at, null);
+    assert.equal(augInserted.logged_by, subUserId, 'logged_by must be the caller');
+    assert.equal(Number(augInserted.consumption_m3), 60, 'consumption must be derived from final - initial');
+
+    // (b) A manager verifies: the stamp is the caller, not the value the client sent.
+    await runAs(
+      mgr1Id,
+      () =>
+        db.query(
+          `update nwrb_monthly_readings set verified_by = $3, verified_at = '2000-01-01'
+            where source_id = $1 and reading_year = 2026 and reading_month = $2`,
+          [well4SourceId, 8, adminId],
+        ),
+      true,
+    );
+    const augVerified = await readingRow(8);
+    assert.equal(augVerified.verified_by, mgr1Id);
+    assert.ok(augVerified.verified_at && !augVerified.verified_at.startsWith('2000-01-01'));
+
+    // (c) An operator cannot un-verify or re-stamp ...
+    await runAs(
+      subUserId,
+      () =>
+        db.query(
+          `update nwrb_monthly_readings set verified_by = null, verified_at = null
+            where source_id = $1 and reading_year = 2026 and reading_month = 8`,
+          [well4SourceId],
+        ),
+      true,
+    );
+    assert.equal((await readingRow(8)).verified_by, mgr1Id);
+
+    // ... and editing the values clears the verification and re-derives consumption.
+    await runAs(
+      subUserId,
+      () =>
+        db.query(
+          `update nwrb_monthly_readings set final_m3 = 170
+            where source_id = $1 and reading_year = 2026 and reading_month = 8`,
+          [well4SourceId],
+        ),
+      true,
+    );
+    const augEdited = await readingRow(8);
+    assert.equal(augEdited.verified_by, null, 'editing values must clear verification');
+    assert.equal(Number(augEdited.consumption_m3), 70);
+
+    // (d) A month with a meter replacement keeps the client's split total (October here).
+    await setAuthUid(db, null);
+    await db.query(
+      `insert into nwrb_meter_replacements (organization_id, source_id, date_replaced)
+       values ($1, $2, '2026-10-10')`,
+      [orgId, well4SourceId],
+    );
+    await runAs(
+      subUserId,
+      () =>
+        db.query(
+          `insert into nwrb_monthly_readings (
+             organization_id, source_id, reading_year, reading_month, initial_m3, final_m3, consumption_m3, data_source
+           ) values ($1, $2, 2026, 10, 100, 160, 55, 'manual')`,
+          [orgId, well4SourceId],
+        ),
+      true,
+    );
+    assert.equal(Number((await readingRow(10)).consumption_m3), 55, 'meter-replacement months are not re-derived');
+
+    // (e) Locked months (Q2 is submitted): direct writes are rejected, verification is still allowed.
+    await setAuthUid(db, null);
+    // (the operator's May row from the RLS check above already exists; service role may still set a known value)
+    await db.query(
+      `update nwrb_monthly_readings set consumption_m3 = 3000
+        where source_id = $1 and reading_year = 2026 and reading_month = 5`,
+      [well4SourceId],
+    );
+    await assert.rejects(
+      () =>
+        runAs(subUserId, () =>
+          db.query(
+            `update nwrb_monthly_readings set consumption_m3 = 1
+              where source_id = $1 and reading_year = 2026 and reading_month = 5`,
+            [well4SourceId],
+          ),
+        ),
+      /locked/i,
+    );
+    await assert.rejects(
+      () =>
+        runAs(subUserId, () =>
+          db.query(
+            `insert into nwrb_monthly_readings (organization_id, source_id, reading_year, reading_month, consumption_m3, data_source)
+             values ($1, $2, 2026, 4, 10, 'manual')`,
+            [orgId, well4SourceId],
+          ),
+        ),
+      /locked/i,
+    );
+    await assert.rejects(
+      () =>
+        runAs(mgr1Id, () =>
+          db.query(
+            `delete from nwrb_monthly_readings where source_id = $1 and reading_year = 2026 and reading_month = 5`,
+            [well4SourceId],
+          ),
+        ),
+      /locked/i,
+    );
+    await runAs(
+      mgr1Id,
+      () =>
+        db.query(
+          `update nwrb_monthly_readings set verified_by = $2, verified_at = now()
+            where source_id = $1 and reading_year = 2026 and reading_month = 5`,
+          [well4SourceId, mgr1Id],
+        ),
+      true,
+    );
+    const mayLocked = await readingRow(5);
+    assert.equal(mayLocked.verified_by, mgr1Id, 'verifying a locked month is allowed');
+    assert.equal(Number(mayLocked.consumption_m3), 3000, 'locked values are unchanged');
+
+    // (f) The activity log still saves for a locked month; the sync skips the reading instead of failing.
+    await runAs(
+      subUserId,
+      () =>
+        db.query(
+          `insert into daily_activities (
+             organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample
+           ) values (
+             $1, $2, 'production_meter_reading', $3, 'BAR Well 1',
+             '{"directConsumptionM3":4000,"readingYear":2026,"readingMonth":5}'::jsonb, false
+           )`,
+          [orgId, subUserId, manilaTodaySql],
+        ),
+      true,
+    );
+    assert.equal(Number((await readingRow(5)).consumption_m3), 3000, 'activity sync must not rewrite a locked month');
+    await setAuthUid(db, null);
+    await db.query(
+      `delete from daily_activities
+        where organization_id = $1 and activity_type = 'production_meter_reading'
+          and details->>'readingMonth' = '5'`,
+      [orgId],
+    );
+    await db.query(`delete from nwrb_meter_replacements where source_id = $1 and date_replaced = '2026-10-10'`, [well4SourceId]);
+
     // Clean up temporary 061 rows & verify idempotency
     await db.query(`delete from daily_activities where id = $1`, [meterActId]);
     await db.query(`delete from nwrb_quarterly_submissions where id = $1`, [sub061Id]);
