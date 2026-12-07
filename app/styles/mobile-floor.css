@@ -37,6 +37,73 @@
     min-height: 44px !important;
   }
 
+  /* ---- roster (Schedule): the most-used phone screen ---- */
+  .mobile-roster-tab,
+  .mobile-shift-pill {
+    min-height: 44px !important;
+    height: 44px !important;
+  }
+  .mobile-day-nav-btn {
+    width: 44px !important;
+    min-width: 44px !important;
+  }
+
+  /* ---- PM Plan filter chips, form fields, dismiss buttons ---- */
+  .pm-chip-pill,
+  .alert-dismiss {
+    min-height: 44px !important;
+  }
+  .alert-dismiss {
+    min-width: 44px !important;
+  }
+  /* 16px text stops iOS Safari zooming the page when a field is focused. */
+  .input,
+  select.input,
+  textarea.input {
+    min-height: 44px !important;
+    font-size: 16px !important;
+  }
+
+  /* Tiny "×" remove buttons inside chips: keep the chip compact, grow only the hit area. */
+  .pm-chip-remove {
+    position: relative;
+  }
+  .pm-chip-remove::after {
+    content: '';
+    position: absolute;
+    inset: -16px -14px;
+  }
+
+  /* ---- checkboxes: a 13px box is not a usable target ---- */
+  .activity-list-header > input[type='checkbox'],
+  .activity-list-select input[type='checkbox'],
+  .ui-toolbar label > input[type='checkbox'] {
+    width: 22px !important;
+    height: 22px !important;
+  }
+  .activity-list-row.has-select {
+    grid-template-columns: 40px 1fr auto;
+  }
+  .activity-list-select {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+  }
+  .ui-toolbar label:has(> input[type='checkbox']) {
+    min-height: 44px;
+  }
+
+  /* ---- Monitor crew strip: keep "Matrix" on the same row, never clip the badges ---- */
+  .duty-strip-summary {
+    flex: 1 1 0;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+  .duty-strip-summary .section-eyebrow {
+    display: none;
+  }
+
   /* ---- text: 12px minimum ---- */
   .drawer-section-label,
   .drawer-badge,

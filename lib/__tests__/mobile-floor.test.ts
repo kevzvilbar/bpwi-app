@@ -26,4 +26,18 @@ describe('phone floor stylesheet', () => {
     assert.ok(css.includes('.report-sheet'));
     assert.ok(css.includes('.bpwi-printable-overlay'));
   });
+
+  it('covers the Schedule screen controls, which previously stayed at 36px / 28px', () => {
+    const css = read('app/styles/mobile-floor.css');
+    for (const sel of ['.mobile-roster-tab', '.mobile-shift-pill', '.mobile-day-nav-btn', '.pm-chip-pill']) {
+      assert.ok(css.includes(sel), `floor should mention ${sel}`);
+    }
+    // The base rule pins `height: 36px`, so min-height alone would not raise the pill.
+    assert.match(css, /\.mobile-shift-pill\s*\{[^}]*height: 44px !important/);
+  });
+
+  it('uses 16px text in form fields so iOS does not zoom on focus', () => {
+    const css = read('app/styles/mobile-floor.css');
+    assert.match(css, /\.input,\s*select\.input,\s*textarea\.input\s*\{[^}]*font-size: 16px !important/);
+  });
 });

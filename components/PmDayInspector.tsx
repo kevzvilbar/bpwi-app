@@ -216,6 +216,8 @@ export default function PmDayInspector({
                         {canEdit && (
                           <button
                             type="button"
+                            className="pm-chip-remove"
+                            aria-label={`Remove ${op.full_name}`}
                             onClick={() =>
                               onUpdateTask(t, {
                                 assigned_operator_ids: t.assigned_operator_ids.filter((x) => x !== id),

@@ -182,6 +182,7 @@ export default function PmLocationPicker({
                 </span>
                 <button
                   type="button"
+                  className="pm-chip-remove"
                   aria-label={`Remove ${loc}`}
                   onClick={() => removeLocation(loc)}
                   style={{
