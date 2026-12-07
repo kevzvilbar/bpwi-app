@@ -40,4 +40,19 @@ describe('phone floor stylesheet', () => {
     const css = read('app/styles/mobile-floor.css');
     assert.match(css, /\.input,\s*select\.input,\s*textarea\.input\s*\{[^}]*font-size: 16px !important/);
   });
+
+  it('keeps the Pavia subtitle for screen readers while hiding it visually on phones', () => {
+    const css = read('app/styles/mobile-floor.css');
+    assert.match(css, /\.pavia-page-header \.page-subtitle\s*\{[^}]*clip: rect\(0 0 0 0\)/);
+    assert.ok(read('components/pavia-plant/PaviaPlantHeaderBar.tsx').includes('className="pavia-page-header"'));
+    assert.ok(!/\.pavia-page-header \.page-subtitle\s*\{[^}]*display:\s*none/.test(css), 'display:none would hide it from screen readers');
+  });
+
+  it('fades the edge of scrolling tab and chip rows only where scroll-driven animations exist', () => {
+    const css = read('app/styles/mobile-floor.css');
+    assert.match(css, /@supports \(animation-timeline: scroll\(\)\)/);
+    assert.match(css, /\.mobile-scroll-tabs,\s*\.pm-chip-strip\s*\{/);
+    // Registered with a 0px initial value so rows that do not overflow get no fade.
+    assert.match(css, /@property --fade-r\s*\{[^}]*initial-value: 0px/);
+  });
 });

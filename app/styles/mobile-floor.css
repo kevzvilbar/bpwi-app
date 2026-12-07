@@ -173,4 +173,54 @@
   ):not(:is(.report-sheet, .rpt-sheet, .bpwi-printable-overlay) *) {
     font-size: 12px !important;
   }
+
+  /* ---- Pavia: the app bar already names the page, so the long subtitle is read by screen readers only ---- */
+  .pavia-page-header .page-subtitle {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  /* ---- Standalone links (site names etc.): make the whole row the target ---- */
+  .touch-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+
+/* Edge fade on horizontally scrolling tab/chip rows, shown only while more content is hidden on that side.
+   Progressive enhancement: browsers without scroll-driven animations just show the row as before. */
+@property --fade-l {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --fade-r {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes scroll-edge-fade {
+  0% { --fade-l: 0px; --fade-r: 28px; }
+  6% { --fade-l: 28px; --fade-r: 28px; }
+  94% { --fade-l: 28px; --fade-r: 28px; }
+  100% { --fade-l: 28px; --fade-r: 0px; }
+}
+@supports (animation-timeline: scroll()) {
+  @media screen and (max-width: 768px) {
+    .mobile-scroll-tabs,
+    .pm-chip-strip {
+      animation: scroll-edge-fade linear both;
+      animation-timeline: scroll(self inline);
+      -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent 100%);
+      mask-image: linear-gradient(to right, transparent 0, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent 100%);
+    }
+  }
 }

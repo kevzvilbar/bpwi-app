@@ -480,6 +480,7 @@ export default function InventoryManager(p: InventoryManagerProps) {
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                     <Link
                       href={siteHref(site.siteName)}
+                      className="touch-link"
                       style={{ fontSize: 15, fontWeight: 700, color: 'var(--text)', textDecoration: 'none' }}
                     >
                       {site.siteName}
