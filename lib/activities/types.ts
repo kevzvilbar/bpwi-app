@@ -9,6 +9,7 @@ import type { BagFilterFormState } from '../bag-filter.ts';
 import type { StockTransferFormState } from '../stock-transfer.ts';
 import type { GensetMonitoringFormState } from '../genset-monitoring.ts';
 import type { BackwashFlowUnit, BackwashVolumeMode } from '../backwash-volume.ts';
+import type { ProductionMeterFormState } from '../production-meter-reading.ts';
 
 export const GPS_INTERNAL_DETAIL_KEYS: ReadonlySet<string> = new Set(['gpsSource', 'gpsAccuracyM']);
 
@@ -210,6 +211,9 @@ export interface ActivityDetailFieldsState {
 
   // 15. Chemical & Stock Transfer Between Sites
   stockTransfer: StockTransferFormState;
+
+  // 16. NWRB Production / Flow Meter Reading
+  productionMeter: ProductionMeterFormState;
 }
 
 export type ActivityPrintMode =

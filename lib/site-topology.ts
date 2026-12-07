@@ -377,6 +377,9 @@ export function filterLocationsForActivity<T extends SiteCatalogEntry>(
     if (WELL_ONLY_ACTIVITIES.has(activityType)) {
       return meta.siteType === 'well';
     }
+    if (activityType === 'production_meter_reading') {
+      return meta.siteType === 'well' || meta.siteType === 'plant';
+    }
     if (activityType === 'tank_cleaning') {
       return (
         meta.siteType === 'plant' ||

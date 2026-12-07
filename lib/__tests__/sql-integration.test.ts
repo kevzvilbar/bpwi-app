@@ -5692,6 +5692,248 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
     ]);
     await db.exec(sql60);
 
+    // 27i. Migration 061: NWRB Water Extraction reporting, source seeding, server-bound signatures & activity sync
+    const sql61 = fs.readFileSync(
+      path.join(MIGRATIONS_DIR, '061_nwrb_water_extraction.sql'),
+      'utf8',
+    );
+    await setAuthUid(db, null);
+    await db.exec(sql61);
+
+    const paviaSrcRes = await db.query<{
+      id: string;
+      source_name: string;
+      source_kind: string;
+      pavia_meter_column: string | null;
+    }>(
+      `select id, source_name, source_kind, pavia_meter_column
+         from nwrb_sources
+        where organization_id = $1
+          and lower(btrim(source_name)) = 'pavia plant'`,
+      [orgId],
+    );
+    assert.equal(paviaSrcRes.rows.length, 1);
+    assert.equal(paviaSrcRes.rows[0].source_kind, 'surfacewater');
+    assert.equal(paviaSrcRes.rows[0].pavia_meter_column, 'intake_raw_m3');
+
+    const well4SrcRes = await db.query<{ id: string; source_kind: string }>(
+      `select id, source_kind
+         from nwrb_sources
+        where organization_id = $1
+          and lower(btrim(source_name)) = 'bar well 1'`,
+      [orgId],
+    );
+    assert.equal(well4SrcRes.rows.length, 1);
+    assert.equal(well4SrcRes.rows[0].source_kind, 'groundwater');
+    const well4SourceId = well4SrcRes.rows[0].id;
+
+    // Non-manager cannot call seed_nwrb_sources_from_locations
+    await assert.rejects(
+      () => runAs(subUserId, () => db.query(`select seed_nwrb_sources_from_locations($1)`, [orgId])),
+      /Only organization managers or admins/i,
+    );
+    const mgrSeedRes = await runAs(
+      mgr1Id,
+      () => db.query<{ cnt: number }>(`select seed_nwrb_sources_from_locations($1) as cnt`, [orgId]),
+      true,
+    );
+    assert.equal(mgrSeedRes.rows[0].cnt, 0);
+
+    // RLS: operator cannot mutate permittee, sources, or quarterly submissions
+    await assert.rejects(
+      () =>
+        runAs(subUserId, () =>
+          db.query(
+            `insert into nwrb_permittee_profile (organization_id, permittee_name)
+             values ($1, 'Unauthorized Inc.')
+             on conflict (organization_id) do update set permittee_name = 'Unauthorized Inc.'`,
+            [orgId],
+          ),
+        ),
+      /42501|row-level security/i,
+    );
+    await assert.rejects(
+      () =>
+        runAs(subUserId, () =>
+          db.query(
+            `insert into nwrb_sources (organization_id, source_name, source_kind)
+             values ($1, 'Rogue Well', 'groundwater')`,
+            [orgId],
+          ),
+        ),
+      /42501|row-level security/i,
+    );
+    await assert.rejects(
+      () =>
+        runAs(subUserId, () =>
+          db.query(
+            `insert into nwrb_quarterly_submissions (
+               organization_id, source_id, report_year, period_key, period_start, period_end, status
+             ) values ($1, $2, 2026, 'Q1', '2026-01-01', '2026-03-31', 'draft')`,
+            [orgId, well4SourceId],
+          ),
+        ),
+      /42501|row-level security/i,
+    );
+
+    // RLS: operator can insert & update monthly readings, but cannot delete
+    const opReadingId = await runAs(
+      subUserId,
+      async () =>
+        (
+          await db.query<{ id: string }>(
+            `insert into nwrb_monthly_readings (
+               organization_id, source_id, reading_year, reading_month, initial_m3, final_m3, consumption_m3, data_source
+             ) values ($1, $2, 2026, 5, null, null, 2995, 'manual')
+             returning id`,
+            [orgId, well4SourceId],
+          )
+        ).rows[0].id,
+      true,
+    );
+    const opDeleteRes = await runAs(
+      subUserId,
+      () => db.query(`delete from nwrb_monthly_readings where id = $1`, [opReadingId]),
+      true,
+    );
+    assert.equal(opDeleteRes.rowCount, 0, 'Operator must not be able to delete NWRB monthly readings');
+
+    // Manager can manage permittee, sources, meter replacements, and quarterly submissions with server-bound signatures
+    await runAs(
+      mgr1Id,
+      () =>
+        db.query(
+          `insert into nwrb_permittee_profile (organization_id, permittee_name)
+           values ($1, 'BALIBAGO WATERWORKS SYSTEM INC.')
+           on conflict (organization_id) do update set permittee_name = 'BALIBAGO WATERWORKS SYSTEM INC.'`,
+          [orgId],
+        ),
+      true,
+    );
+    await runAs(mgr1Id, () => db.query(`select save_my_signature($1)`, [validWebpSig]), true);
+
+    const rep061Id = await runAs(
+      mgr1Id,
+      async () =>
+        (
+          await db.query<{ id: string }>(
+            `insert into nwrb_meter_replacements (
+               organization_id, source_id, date_replaced, old_serial_no, old_final_reading_m3, new_serial_no, new_initial_reading_m3
+             ) values ($1, $2, '2026-06-15', 'OLD-01', 5120, 'NEW-02', 5)
+             returning id`,
+            [orgId, well4SourceId],
+          )
+        ).rows[0].id,
+      true,
+    );
+
+    const sub061Id = await runAs(
+      mgr1Id,
+      async () =>
+        (
+          await db.query<{ id: string }>(
+            `insert into nwrb_quarterly_submissions (
+               organization_id, source_id, report_year, period_key, period_start, period_end,
+               status, prepared_by_name, submitted_by_name,
+               prepared_signature_data, submitted_signature_data, include_digital_signatures
+             ) values (
+               $1, $2, 2026, 'Q2', '2026-04-01', '2026-06-30',
+               'submitted', 'ANDREA FAITH P. GALON', 'ENGR. HERNAN TALAVERA',
+               $3, $3, true
+             ) returning id`,
+            [orgId, well4SourceId, validPngSig],
+          )
+        ).rows[0].id,
+      true,
+    );
+
+    await setAuthUid(db, null);
+    const storedSub061 = (
+      await db.query<{
+        prepared_signature_data: string | null;
+        submitted_signature_data: string | null;
+        prepared_by: string | null;
+        submitted_by: string | null;
+      }>(
+        `select prepared_signature_data, submitted_signature_data, prepared_by, submitted_by
+           from nwrb_quarterly_submissions
+          where id = $1`,
+        [sub061Id],
+      )
+    ).rows[0];
+    assert.equal(storedSub061.prepared_signature_data, validWebpSig, 'NWRB prepared signature must bind to caller signature');
+    assert.equal(storedSub061.submitted_signature_data, validWebpSig, 'NWRB submitted signature must bind to caller signature');
+    assert.equal(storedSub061.prepared_by, mgr1Id);
+    assert.equal(storedSub061.submitted_by, mgr1Id);
+
+    // Prepared signature cannot be altered after status reaches 'submitted'
+    await assert.rejects(
+      () =>
+        runAs(mgr1Id, () =>
+          db.query(`update nwrb_quarterly_submissions set prepared_signature_data = null where id = $1`, [sub061Id]),
+        ),
+      /prepared signature cannot be modified after submission/i,
+    );
+
+    // Site validation + activity trigger auto-sync for `production_meter_reading`
+    await assert.rejects(
+      () =>
+        runAs(subUserId, () =>
+          db.query(
+            `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, is_sample)
+             values ($1, $2, 'production_meter_reading', $3, 'LEG Tank 1', false)`,
+            [orgId, subUserId, manilaTodaySql],
+          ),
+        ),
+      /requires a Well or Treatment Plant site/i,
+    );
+
+    const meterActId = await runAs(
+      subUserId,
+      async () =>
+        (
+          await db.query<{ id: string }>(
+            `insert into daily_activities (
+               organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample
+             ) values (
+               $1, $2, 'production_meter_reading', $3, 'BAR Well 1',
+               '{"initialReadingM3":1000,"finalReadingM3":2880,"directConsumptionM3":1880,"readingYear":2026,"readingMonth":7,"note":"Q3 month-1 check"}'::jsonb,
+               false
+             ) returning id`,
+            [orgId, subUserId, manilaTodaySql],
+          )
+        ).rows[0].id,
+      true,
+    );
+
+    await setAuthUid(db, null);
+    const syncedReading = (
+      await db.query<{
+        initial_m3: string | null;
+        final_m3: string | null;
+        consumption_m3: string | null;
+        data_source: string;
+        activity_id: string | null;
+      }>(
+        `select initial_m3::text, final_m3::text, consumption_m3::text, data_source, activity_id
+           from nwrb_monthly_readings
+          where source_id = $1 and reading_year = 2026 and reading_month = 7`,
+        [well4SourceId],
+      )
+    ).rows[0];
+    assert.equal(Number(syncedReading.initial_m3), 1000);
+    assert.equal(Number(syncedReading.final_m3), 2880);
+    assert.equal(Number(syncedReading.consumption_m3), 1880);
+    assert.equal(syncedReading.data_source, 'activity_log');
+    assert.equal(syncedReading.activity_id, meterActId);
+
+    // Clean up temporary 061 rows & verify idempotency
+    await db.query(`delete from daily_activities where id = $1`, [meterActId]);
+    await db.query(`delete from nwrb_quarterly_submissions where id = $1`, [sub061Id]);
+    await db.query(`delete from nwrb_meter_replacements where id = $1`, [rep061Id]);
+    await db.query(`delete from nwrb_monthly_readings where source_id = $1 and reading_year = 2026`, [well4SourceId]);
+    await db.exec(sql61);
+
     // 28. End-state catalog audit: RLS, policies, and SECURITY DEFINER search_path
     const definerFns = await db.query<{ name: string; proconfig: string[] | null }>(
       `select p.proname::text as name, p.proconfig

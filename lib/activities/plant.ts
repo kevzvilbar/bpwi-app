@@ -47,6 +47,12 @@ import {
   validateStockTransfer,
 } from '../stock-transfer.ts';
 import {
+  buildProductionMeterPayload,
+  describeProductionMeterReading,
+  PRODUCTION_METER_ACTIVITY_TYPE,
+  validateProductionMeterReading,
+} from '../production-meter-reading.ts';
+import {
   buildGensetMonitoringPayload,
   evaluateGensetHealth,
   formatGensetRunModeShort,
@@ -881,6 +887,24 @@ export const PLANT_ACTIVITY_PLUGINS: readonly ActivityPlugin[] = [
     formatParameterRowsOverride: (raw) =>
       describeStockTransfer(raw).map((r, i) => ({
         key: `stock_xfer_${i}`,
+        label: r.label,
+        value: r.value,
+      })),
+  },
+  {
+    id: PRODUCTION_METER_ACTIVITY_TYPE,
+    label: 'Production Meter Reading (NWRB)',
+    shortLabel: 'Prod Meter',
+    category: 'plant',
+    color: '#0369a1',
+    formColumn: { column_id: null, others_specify: 'NWRB METER' },
+    validate: ({ details, siteOrWell }) => validateProductionMeterReading(details.productionMeter, siteOrWell),
+    buildDetails: (f) => buildProductionMeterPayload(f.productionMeter),
+    formatTelemetry: (act) =>
+      describeProductionMeterReading(act.details ?? {}).map((r) => `${r.label}: ${r.value}`),
+    formatParameterRowsOverride: (raw) =>
+      describeProductionMeterReading(raw).map((r, i) => ({
+        key: `prod_meter_${i}`,
         label: r.label,
         value: r.value,
       })),

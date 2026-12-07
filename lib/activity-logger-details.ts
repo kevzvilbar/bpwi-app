@@ -68,6 +68,11 @@ import {
   type BackwashFlowUnit,
   type BackwashVolumeMode,
 } from './backwash-volume.ts';
+import {
+  INITIAL_PRODUCTION_METER_STATE,
+  hydrateProductionMeterDetails,
+  type ProductionMeterFormState,
+} from './production-meter-reading.ts';
 
 export type {
   ActivityDetailFieldsState,
@@ -82,6 +87,7 @@ export type {
   GensetMonitoringFormState,
   HaulingCycleItem,
   LeakVolumeLossFormState,
+  ProductionMeterFormState,
   StockTransferFormState,
   TankCleaningFormDetails,
   UsedMaterialItem,
@@ -95,6 +101,7 @@ export {
   INITIAL_FUEL_ACTIVITIES_STATE,
   INITIAL_GENSET_MONITORING_STATE,
   INITIAL_LEAK_LOSS_STATE,
+  INITIAL_PRODUCTION_METER_STATE,
   INITIAL_TANK_CLEANING_DETAILS,
   INITIAL_WELL_PULLOUT_DETAILS,
   calcDurationMinutes,
@@ -180,6 +187,7 @@ export const INITIAL_ACTIVITY_DETAIL_FIELDS: ActivityDetailFieldsState = {
   chemicalDosing: INITIAL_CHEMICAL_DOSING_STATE,
   bagFilter: INITIAL_BAG_FILTER_STATE,
   stockTransfer: INITIAL_STOCK_TRANSFER_STATE,
+  productionMeter: INITIAL_PRODUCTION_METER_STATE,
 };
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
@@ -244,6 +252,10 @@ export function mergeActivityDetailDefaults(
         Array.isArray(rawXfer?.items) && rawXfer.items.length > 0
           ? rawXfer.items
           : INITIAL_STOCK_TRANSFER_STATE.items.map((row) => ({ ...row })),
+    },
+    productionMeter: {
+      ...INITIAL_PRODUCTION_METER_STATE,
+      ...(isRecord(src.productionMeter) ? src.productionMeter : {}),
     },
     blowOffs:
       Array.isArray(src.blowOffs) && src.blowOffs.length > 0
@@ -384,6 +396,7 @@ export function hydrateActivityDetailFields(
   next.chemicalDosing = hydrateChemicalDosingDetails(d);
   next.bagFilter = hydrateBagFilterDetails(d);
   next.stockTransfer = hydrateStockTransferDetails(d);
+  next.productionMeter = hydrateProductionMeterDetails(d);
 
   return next;
 }

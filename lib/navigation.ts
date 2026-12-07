@@ -119,6 +119,7 @@ export function getDrawerSections(ctx: NavRoleContext): DrawerSection[] {
           { id: 'ref-sites', href: '/sites', matchPath: '/sites', label: 'Sites & Wells', icon: 'sites' },
           { id: 'ref-standby', href: '/call-sheet', matchPath: '/call-sheet', label: 'Standby Call Sheet', icon: 'standby' },
           { id: 'ref-inventory', href: '/inventory', matchPath: '/inventory', label: 'Consumables Inventory', icon: 'inventory' },
+          { id: 'ref-nwrb', href: '/nwrb', matchPath: '/nwrb', label: 'NWRB Extraction', icon: 'water' },
         ],
       },
     ];
@@ -156,6 +157,7 @@ export function getDrawerSections(ctx: NavRoleContext): DrawerSection[] {
         { id: 'ops-pm', href: '/pm', matchPath: '/pm', label: 'PM Plan Calendar', icon: 'pm' },
         { id: 'ops-standby', href: '/call-sheet', matchPath: '/call-sheet', label: 'Standby Call Sheet', icon: 'standby' },
         { id: 'ops-inventory', href: '/inventory', matchPath: '/inventory', label: 'Consumables Inventory', icon: 'inventory' },
+        { id: 'ops-nwrb', href: '/nwrb', matchPath: '/nwrb', label: 'NWRB Extraction', icon: 'water' },
         {
           id: 'ops-reports',
           href: '/reports',

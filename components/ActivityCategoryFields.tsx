@@ -13,9 +13,11 @@ import ChemicalDosingFields from '@/components/ChemicalDosingFields';
 import BagFilterFields from '@/components/BagFilterFields';
 import StockTransferFields from '@/components/StockTransferFields';
 import GensetMonitoringFields from '@/components/GensetMonitoringFields';
+import ProductionMeterFields from '@/components/ProductionMeterFields';
 import { CHEMICAL_DOSING_ACTIVITY_TYPE } from '@/lib/chemical-dosing';
 import { BAG_FILTER_ACTIVITY_TYPE } from '@/lib/bag-filter';
 import { STOCK_TRANSFER_ACTIVITY_TYPE } from '@/lib/stock-transfer';
+import { PRODUCTION_METER_ACTIVITY_TYPE } from '@/lib/production-meter-reading';
 import BackwashFields from '@/components/activity-fields/BackwashFields';
 import {
   MeterFieldActivityFields,
@@ -113,6 +115,13 @@ const ACTIVITY_FIELD_RENDERERS: Record<string, FieldRenderer> = {
       setFields={p.setFields}
       siteOrWell={p.siteOrWell}
       savedSiteNames={p.savedSiteNames}
+    />
+  ),
+  [PRODUCTION_METER_ACTIVITY_TYPE]: (p) => (
+    <ProductionMeterFields
+      fields={p.fields}
+      setFields={p.setFields}
+      activityDate={p.activityDate}
     />
   ),
   water_sampling: (p) => <WaterSamplingFields fields={p.fields} setFields={p.setFields} />,

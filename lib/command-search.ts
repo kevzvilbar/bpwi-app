@@ -65,6 +65,14 @@ export function buildQuickActionCommands(ctx: {
       keywords: ['meters', 'water balance', 'chlorine', 'pac'],
     },
     {
+      id: 'act-nwrb',
+      category: 'actions',
+      title: 'NWRB Quarterly Extraction',
+      subtitle: 'Wells & plant NWRB-MED-21-Ro reports & permits',
+      href: '/nwrb',
+      keywords: ['nwrb', 'extraction', 'permit', 'quarterly', 'med-21', 'withdrawal'],
+    },
+    {
       id: 'act-pm',
       category: 'actions',
       title: 'PM Plan Calendar',

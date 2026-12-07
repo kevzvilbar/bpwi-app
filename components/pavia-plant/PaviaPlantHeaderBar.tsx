@@ -240,6 +240,9 @@ export default function PaviaPlantHeaderBar({
             >
               Print / Save PDF
             </button>
+            <Link href="/nwrb" className="btn w-full" onClick={() => setMoreOpen(false)}>
+              NWRB Quarterly Report ↗
+            </Link>
             {isCockpitPage ? (
               <Link href="/activities" className="btn w-full" onClick={() => setMoreOpen(false)}>
                 ← Activities Monitor

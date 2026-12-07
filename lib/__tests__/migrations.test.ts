@@ -480,4 +480,23 @@ describe('Supabase SQL migrations integrity', () => {
       );
     }
   });
+
+  it('creates NWRB quarterly water extraction schema, triggers, and activity sync in 061_nwrb_water_extraction.sql', () => {
+    const sql61 = fs.readFileSync(path.join(MIGRATIONS_DIR, '061_nwrb_water_extraction.sql'), 'utf8');
+    for (const required of [
+      'nwrb_permittee_profile',
+      'nwrb_sources',
+      'nwrb_monthly_readings',
+      'nwrb_meter_replacements',
+      'nwrb_quarterly_submissions',
+      'guard_nwrb_submission_signatures',
+      'seed_nwrb_sources_from_locations',
+      'sync_nwrb_reading_from_activity',
+    ]) {
+      assert.ok(
+        sql61.includes(required),
+        `061_nwrb_water_extraction.sql missing required construct: ${required}`,
+      );
+    }
+  });
 });

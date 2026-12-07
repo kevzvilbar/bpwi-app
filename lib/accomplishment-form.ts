@@ -3,6 +3,7 @@ import { describeChlorineRefill } from './chlorine-refill.ts';
 import { CHEMICAL_DOSING_ACTIVITY_TYPE, describeChemicalDosing } from './chemical-dosing.ts';
 import { BAG_FILTER_ACTIVITY_TYPE, describeBagFilter } from './bag-filter.ts';
 import { describeStockTransfer, STOCK_TRANSFER_ACTIVITY_TYPE } from './stock-transfer.ts';
+import { describeProductionMeterReading, PRODUCTION_METER_ACTIVITY_TYPE } from './production-meter-reading.ts';
 import { isEstimatedBackwashMode } from './backwash-volume.ts';
 import type { DailyActivityRow } from './activities/types.ts';
 
@@ -175,6 +176,9 @@ export function buildActivityRemarks(a: DailyActivityRow): string {
   }
   if (a.activity_type === STOCK_TRANSFER_ACTIVITY_TYPE) {
     readings.push(...describeStockTransfer(d, a.site_or_well).map((row) => `${row.label}: ${row.value}`));
+  }
+  if (a.activity_type === PRODUCTION_METER_ACTIVITY_TYPE) {
+    readings.push(...describeProductionMeterReading(d).map((row) => `${row.label}: ${row.value}`));
   }
   if (a.activity_type === 'backwash') {
     const dur = pick('backwashDurationMin');

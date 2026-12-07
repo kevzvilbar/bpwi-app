@@ -80,6 +80,7 @@ export function resolveActivityTypeFromPm(
   if (CHLORINE_REFILL_PATTERN.test(combined)) return 'chlorine_refill';
   if (upperCode && PM_CODE_TO_ACTIVITY[upperCode]) return PM_CODE_TO_ACTIVITY[upperCode];
 
+  if (/production\s*meter|flow\s*meter|\bnwbr\b|extraction/.test(combined)) return 'production_meter_reading';
   if (/mmf|backwash/.test(combined)) return 'backwash';
   if (/bag\s*filter/.test(combined)) return 'bag_filter_replacement';
   if (/chemical\s*dos|\bpac\b|polymer/.test(combined)) return 'chemical_dosing';
