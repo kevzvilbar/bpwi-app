@@ -373,17 +373,36 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
   );
 
   useEffect(() => {
-    if (!p.open || !isPaviaOnlyActivity) return;
-    if (!isPaviaPlantSite(siteOrWell)) {
-      setSiteOrWell(paviaPlantSiteName);
+    if (!p.open) return;
+    if (isPaviaOnlyActivity) {
+      if (!isPaviaPlantSite(siteOrWell)) {
+        setSiteOrWell(paviaPlantSiteName);
+      }
+      if (!areaTouched) {
+        const plArea = stationAreas.find((a) => a.code.trim().toUpperCase() === 'PL');
+        if (plArea && areaCodeId !== plArea.id) {
+          setAreaCodeId(plArea.id);
+        }
+      }
+      return;
     }
-    if (!areaTouched) {
+    if (activityType === DESLUDGING_ACTIVITY_TYPE && !p.editingActivity && !areaTouched) {
       const plArea = stationAreas.find((a) => a.code.trim().toUpperCase() === 'PL');
       if (plArea && areaCodeId !== plArea.id) {
         setAreaCodeId(plArea.id);
       }
     }
-  }, [p.open, isPaviaOnlyActivity, siteOrWell, paviaPlantSiteName, areaTouched, stationAreas, areaCodeId]);
+  }, [
+    p.open,
+    p.editingActivity,
+    isPaviaOnlyActivity,
+    activityType,
+    siteOrWell,
+    paviaPlantSiteName,
+    areaTouched,
+    stationAreas,
+    areaCodeId,
+  ]);
 
   useEffect(() => {
     if (!p.open || activityType !== BAG_FILTER_ACTIVITY_TYPE || p.editingActivity) return;

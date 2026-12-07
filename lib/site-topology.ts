@@ -498,6 +498,7 @@ export const STATION_QUICK_ACTIVITIES: Record<string, readonly string[]> = {
   PL: [
     'pump_monitoring',
     'backwash',
+    'desludging',
     'chemical_dosing',
     'bag_filter_replacement',
     'chlorine_refill',

@@ -211,23 +211,16 @@ export default function PmLocationCombobox({
   return (
     <div
       ref={containerRef}
-      style={{ display: 'grid', gap: 4 }}
+      style={{ display: 'grid', gap: 4, alignContent: 'start' }}
       onBlur={(e) => {
         if (!containerRef.current?.contains(e.relatedTarget as Node | null)) {
           setOpen(false);
         }
       }}
     >
-      <div className="row-between-wrap" style={{ gap: 6 }}>
-        <label className="field-label" htmlFor={id}>
-          Well / Pump / Site *
-        </label>
-        {scopeLabel && (
-          <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--teal)' }}>
-            {scopeLabel}
-          </span>
-        )}
-      </div>
+      <label className="field-label" htmlFor={id}>
+        Well / Pump / Site *
+      </label>
 
       <div style={{ position: 'relative' }}>
         <input
@@ -489,6 +482,12 @@ export default function PmLocationCombobox({
           </div>
         )}
       </div>
+
+      {scopeLabel && (
+        <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--teal)', lineHeight: 1.35 }}>
+          {scopeLabel}
+        </div>
+      )}
 
       {addError && (
         <div style={{ fontSize: 11.5, color: 'var(--danger)', fontWeight: 600 }}>

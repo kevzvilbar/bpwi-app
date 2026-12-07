@@ -137,7 +137,7 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
           </AlertBanner>
         )}
 
-        <div className="grid-auto-md">
+        <div className="grid-auto-md" style={{ alignItems: 'start' }}>
           <FormField
             label="Activity Type *"
             hint={
@@ -164,34 +164,6 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
                 </optgroup>
               ))}
             </select>
-            {(() => {
-              const stCode =
-                f.stationAreas.find((a) => a.id === f.areaCodeId)?.code?.toUpperCase() ?? 'DEFAULT';
-              const quickIds = STATION_QUICK_ACTIVITIES[stCode] ?? STATION_QUICK_ACTIVITIES.DEFAULT;
-              return (
-                <div className="row-wrap" style={{ gap: 4, marginTop: 4, alignItems: 'center' }}>
-                  <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                    {stCode === 'DEFAULT' ? 'Quick:' : `${stCode}:`}
-                  </span>
-                  {quickIds.map((actId) => {
-                    const def = ACTIVITY_BY_ID[actId];
-                    if (!def) return null;
-                    const active = f.activityType === actId;
-                    return (
-                      <ChipButton
-                        key={actId}
-                        size="xs"
-                        tone="accent"
-                        active={active}
-                        onClick={() => f.setActivityType(actId)}
-                      >
-                        {def.shortLabel}
-                      </ChipButton>
-                    );
-                  })}
-                </div>
-              );
-            })()}
           </FormField>
 
           <FormField label="Station / Area (from Setup)">
@@ -214,7 +186,36 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
           </FormField>
         </div>
 
-        <div className="grid-auto-sm">
+        {(() => {
+          const stCode =
+            f.stationAreas.find((a) => a.id === f.areaCodeId)?.code?.toUpperCase() ?? 'DEFAULT';
+          const quickIds = STATION_QUICK_ACTIVITIES[stCode] ?? STATION_QUICK_ACTIVITIES.DEFAULT;
+          return (
+            <div className="row-wrap" style={{ gap: 4, marginTop: -2, alignItems: 'center' }}>
+              <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                {stCode === 'DEFAULT' ? 'Quick:' : `${stCode}:`}
+              </span>
+              {quickIds.map((actId) => {
+                const def = ACTIVITY_BY_ID[actId];
+                if (!def) return null;
+                const active = f.activityType === actId;
+                return (
+                  <ChipButton
+                    key={actId}
+                    size="xs"
+                    tone="accent"
+                    active={active}
+                    onClick={() => f.setActivityType(actId)}
+                  >
+                    {def.shortLabel}
+                  </ChipButton>
+                );
+              })}
+            </div>
+          );
+        })()}
+
+        <div className="grid-auto-sm" style={{ alignItems: 'start' }}>
           {f.isPaviaOnlyActivity ? (
             <FormField
               label="Site / Well / Location *"

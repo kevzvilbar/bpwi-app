@@ -545,8 +545,8 @@
 .card-pad-sm { padding: 10px 12px; }
 .card-pad { padding: 14px; }
 .card-pad-lg { padding: 18px; }
-.field-group { display: grid; gap: 4px; }
-.field-label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; color: var(--text); }
+.field-group { display: grid; gap: 4px; align-content: start; }
+.field-label { display: grid; gap: 4px; align-content: start; font-size: 13px; font-weight: 600; color: var(--text); }
 .field-hint { font-size: 12px; font-weight: 400; color: var(--text-secondary); line-height: 1.4; }
 .field-error { font-size: 12px; font-weight: 600; color: var(--danger); line-height: 1.35; }
 .section-eyebrow { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); }
