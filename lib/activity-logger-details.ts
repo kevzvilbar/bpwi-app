@@ -121,6 +121,10 @@ export const INITIAL_ACTIVITY_DETAIL_FIELDS: ActivityDetailFieldsState = {
   flowLps: '',
   totalizerReading: '',
   chlorineResidual: '',
+  vfdSetFreqHz: '',
+  vfdRawPumpFreqHz: '',
+  vfdBoosterClarifierMmfFreqHz: '',
+  vfdDistributionPumpFreqHz: '',
   flushingMeterStatus: 'metered',
   flushingInitialRead: '',
   flushingFinalRead: '',
@@ -293,6 +297,14 @@ export function hydrateActivityDetailFields(
   if (d.flowLps != null) next.flowLps = String(d.flowLps);
   if (d.totalizerReading != null) next.totalizerReading = String(d.totalizerReading);
   if (d.chlorineResidual != null) next.chlorineResidual = String(d.chlorineResidual);
+  if (d.vfdSetFreqHz != null) next.vfdSetFreqHz = String(d.vfdSetFreqHz);
+  if (d.vfdRawPumpFreqHz != null) next.vfdRawPumpFreqHz = String(d.vfdRawPumpFreqHz);
+  if (d.vfdBoosterClarifierMmfFreqHz != null) {
+    next.vfdBoosterClarifierMmfFreqHz = String(d.vfdBoosterClarifierMmfFreqHz);
+  }
+  if (d.vfdDistributionPumpFreqHz != null) {
+    next.vfdDistributionPumpFreqHz = String(d.vfdDistributionPumpFreqHz);
+  }
   next.flushingMeterStatus = hydrateFlushingMeterStatus(d);
   if (d.flushingInitialRead != null) next.flushingInitialRead = String(d.flushingInitialRead);
   if (d.flushingFinalRead != null) next.flushingFinalRead = String(d.flushingFinalRead);

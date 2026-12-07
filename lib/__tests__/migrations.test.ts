@@ -499,4 +499,20 @@ describe('Supabase SQL migrations integrity', () => {
       );
     }
   });
+
+  it('restricts Wakeboard NWRB reporting to well sources only in 062_nwrb_wakeboard_well_only.sql', () => {
+    const sql62 = fs.readFileSync(path.join(MIGRATIONS_DIR, '062_nwrb_wakeboard_well_only.sql'), 'utf8');
+    for (const required of [
+      'seed_nwrb_sources_from_locations',
+      'validate_daily_activity_site',
+      'sync_nwrb_reading_from_activity',
+      'wakeboard plant',
+      'Wakeboard Well 1 or Wakeboard Well 2',
+    ]) {
+      assert.ok(
+        sql62.includes(required),
+        `062_nwrb_wakeboard_well_only.sql missing required construct: ${required}`,
+      );
+    }
+  });
 });

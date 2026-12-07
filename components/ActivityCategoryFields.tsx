@@ -75,7 +75,9 @@ const renderFuelActivity: FieldRenderer = (p) => (
 
 const ACTIVITY_FIELD_RENDERERS: Record<string, FieldRenderer> = {
   genset_monitoring: (p) => <GensetMonitoringFields fields={p.fields} setFields={p.setFields} />,
-  pump_monitoring: (p) => <PumpMonitoringFields fields={p.fields} setFields={p.setFields} />,
+  pump_monitoring: (p) => (
+    <PumpMonitoringFields fields={p.fields} setFields={p.setFields} siteOrWell={p.siteOrWell} />
+  ),
   flushing: (p) => <FlushingFields fields={p.fields} setFields={p.setFields} />,
   vehicle_fueling: renderFuelActivity,
   genset_fuel_refill: renderFuelActivity,

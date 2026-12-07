@@ -255,7 +255,11 @@ export default function NwrbSourceSetupModal({
       const { data, error: rpcErr } = await sb.rpc('seed_nwrb_sources_from_locations', { p_org_id: orgId });
       if (rpcErr) throw rpcErr;
       const added = typeof data === 'number' ? data : 0;
-      setStatusMsg(added > 0 ? `Added ${added} active well/plant source(s).` : 'All active wells & plants are already listed.');
+      setStatusMsg(
+        added > 0
+          ? `Added ${added} active well / Pavia Plant source(s).`
+          : 'All active wells & Pavia Plant are already listed.',
+      );
       onSaved();
     } catch (err: unknown) {
       setError(getErrorMessage(err, 'Failed to sync from Sites & Wells.'));
@@ -265,7 +269,10 @@ export default function NwrbSourceSetupModal({
   }
 
   const facilityLocations = pmLocations.filter(
-    (l) => l.is_active !== false && (l.site_type === 'well' || l.site_type === 'plant' || l.site_type === 'other' || !l.site_type),
+    (l) =>
+      l.is_active !== false &&
+      (l.name.trim().toLowerCase() !== 'wakeboard plant' || l.id === locationId) &&
+      (l.site_type === 'well' || l.site_type === 'plant' || l.site_type === 'other' || !l.site_type),
   );
 
   return (
@@ -312,7 +319,7 @@ export default function NwrbSourceSetupModal({
           />
           {tab === 'sources' && (
             <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void syncFromSites()}>
-              ↻ Sync Active Wells &amp; Plants
+              ↻ Sync Active Wells &amp; Pavia Plant
             </button>
           )}
         </div>

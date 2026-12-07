@@ -53,6 +53,10 @@ import {
   validateProductionMeterReading,
 } from '../production-meter-reading.ts';
 import {
+  parseOptionalVfdFreqHz,
+  validatePumpVfdFrequencies,
+} from '../pump-vfd.ts';
+import {
   buildGensetMonitoringPayload,
   evaluateGensetHealth,
   formatGensetRunModeShort,
@@ -162,6 +166,10 @@ const PUMP_MONITORING_SPECS: readonly ActivityFieldSpec[] = [
   { key: 'flowLps', label: 'Flow (LPS)', format: withUnit('LPS') },
   { key: 'totalizerReading', label: 'Totalizer (m³)', format: withUnit('m³') },
   { key: 'chlorineResidual', label: 'Chlorine Res. (mg/L)', format: withUnit('mg/L') },
+  { key: 'vfdSetFreqHz', label: 'Controller Set Freq. (Hz)', format: withUnit('Hz') },
+  { key: 'vfdRawPumpFreqHz', label: 'Raw Pump Set Freq. (Hz)', format: withUnit('Hz') },
+  { key: 'vfdBoosterClarifierMmfFreqHz', label: 'Booster Clarifier→MMF Set Freq. (Hz)', format: withUnit('Hz') },
+  { key: 'vfdDistributionPumpFreqHz', label: 'Distribution Pump Set Freq. (Hz)', format: withUnit('Hz') },
 ];
 
 const GENSET_LEGACY_SPECS: readonly ActivityFieldSpec[] = [
@@ -444,12 +452,27 @@ export const PLANT_ACTIVITY_PLUGINS: readonly ActivityPlugin[] = [
     color: '#0369a1',
     formColumn: { column_id: 'ps_mon', others_specify: '' },
     skipDefaultAccountTelemetry: true,
-    buildDetails: (f) => ({
-      pressurePsi: f.pressurePsi ? Number(f.pressurePsi) : null,
-      flowLps: f.flowLps ? Number(f.flowLps) : null,
-      totalizerReading: f.totalizerReading ? Number(f.totalizerReading) : null,
-      chlorineResidual: f.chlorineResidual ? Number(f.chlorineResidual) : null,
-    }),
+    validate: (ctx) => validatePumpVfdFrequencies(ctx.details),
+    buildDetails: (f) => {
+      const vfdSetFreqHz = parseOptionalVfdFreqHz(f.vfdSetFreqHz);
+      const vfdRawPumpFreqHz = parseOptionalVfdFreqHz(f.vfdRawPumpFreqHz);
+      const vfdBoosterClarifierMmfFreqHz = parseOptionalVfdFreqHz(f.vfdBoosterClarifierMmfFreqHz);
+      const vfdDistributionPumpFreqHz = parseOptionalVfdFreqHz(f.vfdDistributionPumpFreqHz);
+      return {
+        pressurePsi: f.pressurePsi ? Number(f.pressurePsi) : null,
+        flowLps: f.flowLps ? Number(f.flowLps) : null,
+        totalizerReading: f.totalizerReading ? Number(f.totalizerReading) : null,
+        chlorineResidual: f.chlorineResidual ? Number(f.chlorineResidual) : null,
+        ...(vfdSetFreqHz !== null && !Number.isNaN(vfdSetFreqHz) ? { vfdSetFreqHz } : {}),
+        ...(vfdRawPumpFreqHz !== null && !Number.isNaN(vfdRawPumpFreqHz) ? { vfdRawPumpFreqHz } : {}),
+        ...(vfdBoosterClarifierMmfFreqHz !== null && !Number.isNaN(vfdBoosterClarifierMmfFreqHz)
+          ? { vfdBoosterClarifierMmfFreqHz }
+          : {}),
+        ...(vfdDistributionPumpFreqHz !== null && !Number.isNaN(vfdDistributionPumpFreqHz)
+          ? { vfdDistributionPumpFreqHz }
+          : {}),
+      };
+    },
     formatTelemetry: (act) => {
       const { prim } = createDetailReaders(act.details ?? {});
       const parts: string[] = [];
@@ -457,6 +480,14 @@ export const PLANT_ACTIVITY_PLUGINS: readonly ActivityPlugin[] = [
       if (prim('flowLps') !== null) parts.push(`${prim('flowLps')} LPS`);
       if (prim('totalizerReading') !== null) parts.push(`Totalizer: ${prim('totalizerReading')} m³`);
       if (prim('chlorineResidual') !== null) parts.push(`Cl₂: ${prim('chlorineResidual')} mg/L`);
+      if (prim('vfdSetFreqHz') !== null) parts.push(`VFD: ${prim('vfdSetFreqHz')} Hz`);
+      if (prim('vfdRawPumpFreqHz') !== null) parts.push(`Raw VFD: ${prim('vfdRawPumpFreqHz')} Hz`);
+      if (prim('vfdBoosterClarifierMmfFreqHz') !== null) {
+        parts.push(`Booster→MMF VFD: ${prim('vfdBoosterClarifierMmfFreqHz')} Hz`);
+      }
+      if (prim('vfdDistributionPumpFreqHz') !== null) {
+        parts.push(`Dist. VFD: ${prim('vfdDistributionPumpFreqHz')} Hz`);
+      }
       return parts;
     },
     parameterSpecs: PUMP_MONITORING_SPECS,

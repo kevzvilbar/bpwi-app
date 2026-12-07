@@ -1,16 +1,31 @@
 'use client';
 
 import type { ActivityDetailFieldsState } from '@/lib/activity-logger-details';
+import {
+  PUMP_VFD_FIELD_KEYS,
+  PUMP_VFD_FIELD_SPECS,
+  resolvePumpVfdConfig,
+  type PumpVfdFieldSpec,
+} from '@/lib/pump-vfd';
 import { FieldSection, FormField } from '@/components/ui';
 
 interface PlantFieldSetProps {
   fields: ActivityDetailFieldsState;
   setFields: React.Dispatch<React.SetStateAction<ActivityDetailFieldsState>>;
+  siteOrWell?: string;
 }
 
-export function PumpMonitoringFields({ fields, setFields }: PlantFieldSetProps) {
+export function PumpMonitoringFields({ fields, setFields, siteOrWell }: PlantFieldSetProps) {
   const patch = (updates: Partial<ActivityDetailFieldsState>) =>
     setFields((prev) => ({ ...prev, ...updates }));
+
+  const vfdConfig = resolvePumpVfdConfig(siteOrWell);
+  const vfdFields: PumpVfdFieldSpec[] = [...vfdConfig.fields];
+  for (const key of PUMP_VFD_FIELD_KEYS) {
+    if (fields[key]?.trim() && !vfdFields.some((f) => f.key === key)) {
+      vfdFields.push(PUMP_VFD_FIELD_SPECS[key]);
+    }
+  }
 
   return (
     <FieldSection title="Pump House Readings" tone="info">
@@ -28,6 +43,33 @@ export function PumpMonitoringFields({ fields, setFields }: PlantFieldSetProps) 
           <input className="input" type="number" step="0.01" value={fields.chlorineResidual} onChange={(e) => patch({ chlorineResidual: e.target.value })} />
         </FormField>
       </div>
+      {vfdFields.length > 0 && (
+        <div className="stack-xs" style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--border-subtle)' }}>
+          <div className="text-secondary-xs" style={{ fontWeight: 600 }}>
+            VFD Controller Set Frequency (optional, 0–60 Hz)
+          </div>
+          <div className={vfdFields.length >= 3 ? 'grid-3' : vfdFields.length === 2 ? 'form-grid-sm' : 'form-grid-xs'} style={{ gap: 10 }}>
+            {vfdFields.map((spec) => (
+              <FormField key={spec.key} label={spec.label}>
+                <input
+                  className="input"
+                  type="number"
+                  min="0"
+                  max="60"
+                  step="0.1"
+                  placeholder="0–60"
+                  aria-label={spec.label}
+                  value={fields[spec.key]}
+                  onChange={(e) => patch({ [spec.key]: e.target.value })}
+                />
+              </FormField>
+            ))}
+          </div>
+          {vfdConfig.helperNote && (
+            <div className="text-secondary-xs">{vfdConfig.helperNote}</div>
+          )}
+        </div>
+      )}
     </FieldSection>
   );
 }

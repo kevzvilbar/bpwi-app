@@ -5934,6 +5934,95 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
     await db.query(`delete from nwrb_monthly_readings where source_id = $1 and reading_year = 2026`, [well4SourceId]);
     await db.exec(sql61);
 
+    // 27j. Migration 062: Wakeboard Plant NWRB correction (well sources only; no surfacewater source)
+    const sql62 = fs.readFileSync(
+      path.join(MIGRATIONS_DIR, '062_nwrb_wakeboard_well_only.sql'),
+      'utf8',
+    );
+    await setAuthUid(db, null);
+    await db.exec(sql62);
+
+    const wakeboardPlantSrcRes = await db.query<{ id: string }>(
+      `select id
+         from nwrb_sources
+        where organization_id = $1
+          and lower(btrim(source_name)) = 'wakeboard plant'`,
+      [orgId],
+    );
+    assert.equal(wakeboardPlantSrcRes.rows.length, 0, 'Wakeboard Plant must not be registered as an NWRB source');
+
+    const wakeboardWellsSrcRes = await db.query<{ id: string; source_name: string; source_kind: string }>(
+      `select id, source_name, source_kind
+         from nwrb_sources
+        where organization_id = $1
+          and lower(btrim(source_name)) in ('wakeboard well 1', 'wakeboard well 2', 'pavia plant')
+        order by source_name`,
+      [orgId],
+    );
+    assert.deepEqual(
+      wakeboardWellsSrcRes.rows.map((r) => [r.source_name, r.source_kind]),
+      [
+        ['Pavia Plant', 'surfacewater'],
+        ['Wakeboard Well 1', 'groundwater'],
+        ['Wakeboard Well 2', 'groundwater'],
+      ],
+    );
+
+    const reseed062 = await runAs(
+      mgr1Id,
+      () => db.query<{ cnt: number }>(`select seed_nwrb_sources_from_locations($1) as cnt`, [orgId]),
+      true,
+    );
+    assert.equal(reseed062.rows[0].cnt, 0);
+
+    // `production_meter_reading` rejects `Wakeboard Plant` directly, allows `Wakeboard Well 1`
+    await assert.rejects(
+      () =>
+        runAs(subUserId, () =>
+          db.query(
+            `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, is_sample)
+             values ($1, $2, 'production_meter_reading', $3, 'Wakeboard Plant', false)`,
+            [orgId, subUserId, manilaTodaySql],
+          ),
+        ),
+      /Wakeboard Plant uses well sources only/i,
+    );
+
+    const wbWell1Id = wakeboardWellsSrcRes.rows.find((r) => r.source_name === 'Wakeboard Well 1')!.id;
+    const wbWellActId = await runAs(
+      subUserId,
+      async () =>
+        (
+          await db.query<{ id: string }>(
+            `insert into daily_activities (
+               organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample
+             ) values (
+               $1, $2, 'production_meter_reading', $3, 'Wakeboard Well 1',
+               '{"initialReadingM3":200,"finalReadingM3":520,"directConsumptionM3":320,"readingYear":2026,"readingMonth":8}'::jsonb,
+               false
+             ) returning id`,
+            [orgId, subUserId, manilaTodaySql],
+          )
+        ).rows[0].id,
+      true,
+    );
+
+    await setAuthUid(db, null);
+    const wbSynced = (
+      await db.query<{ consumption_m3: string | null; data_source: string }>(
+        `select consumption_m3::text, data_source
+           from nwrb_monthly_readings
+          where source_id = $1 and reading_year = 2026 and reading_month = 8`,
+        [wbWell1Id],
+      )
+    ).rows[0];
+    assert.equal(Number(wbSynced.consumption_m3), 320);
+    assert.equal(wbSynced.data_source, 'activity_log');
+
+    await db.query(`delete from daily_activities where id = $1`, [wbWellActId]);
+    await db.query(`delete from nwrb_monthly_readings where source_id = $1 and reading_year = 2026`, [wbWell1Id]);
+    await db.exec(sql62);
+
     // 28. End-state catalog audit: RLS, policies, and SECURITY DEFINER search_path
     const definerFns = await db.query<{ name: string; proconfig: string[] | null }>(
       `select p.proname::text as name, p.proconfig

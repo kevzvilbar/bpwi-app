@@ -116,6 +116,21 @@ describe('activity-report-parameters', () => {
     );
 
     assert.deepEqual(
+      formatActivityParameterRows('pump_monitoring', {
+        pressurePsi: 58,
+        vfdRawPumpFreqHz: 46.5,
+        vfdBoosterClarifierMmfFreqHz: 50,
+        vfdDistributionPumpFreqHz: 48.2,
+      }),
+      [
+        { key: 'pressurePsi', label: 'Pressure (PSI)', value: '58 PSI' },
+        { key: 'vfdRawPumpFreqHz', label: 'Raw Pump Set Freq. (Hz)', value: '46.5 Hz' },
+        { key: 'vfdBoosterClarifierMmfFreqHz', label: 'Booster Clarifier→MMF Set Freq. (Hz)', value: '50 Hz' },
+        { key: 'vfdDistributionPumpFreqHz', label: 'Distribution Pump Set Freq. (Hz)', value: '48.2 Hz' },
+      ],
+    );
+
+    assert.deepEqual(
       formatActivityParameterRows('water_sampling', {
         phLevel: 7.2,
         turbidityNtu: 0.35,

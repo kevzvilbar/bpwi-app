@@ -92,8 +92,14 @@ export function validateProductionMeterReading(
   f?: Partial<ProductionMeterFormState> | null,
   siteOrWell?: string | null,
 ): string | null {
-  if (siteOrWell !== undefined && !(siteOrWell ?? '').trim()) {
-    return 'Select the Well or Treatment Plant where this production meter reading was taken.';
+  if (siteOrWell !== undefined) {
+    const trimmedSite = (siteOrWell ?? '').trim();
+    if (!trimmedSite) {
+      return 'Select the Well or Treatment Plant where this production meter reading was taken.';
+    }
+    if (/^wakeboard\s+plant$/i.test(trimmedSite)) {
+      return 'Wakeboard Plant uses well sources only — select Wakeboard Well 1 or Wakeboard Well 2.';
+    }
   }
   const s = { ...INITIAL_PRODUCTION_METER_STATE, ...(f ?? {}) };
   const fin = parseOptNonNegNum(s.finalReadingM3);
@@ -162,5 +168,6 @@ export function describeProductionMeterReading(d: Record<string, unknown>): Arra
 
 export function isNwrbMeterSite(siteName: string | null | undefined): boolean {
   if (!siteName) return false;
+  if (/^wakeboard\s+plant$/i.test(siteName.trim())) return false;
   return /\b(well|plant|wtp|filtration)\b/i.test(siteName);
 }

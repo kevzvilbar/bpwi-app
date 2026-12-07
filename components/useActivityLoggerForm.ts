@@ -30,6 +30,7 @@ import {
   type ActivityDetailFieldsState,
 } from '@/lib/activity-logger-details';
 import { validateActivityDetails } from '@/lib/activities/registry';
+import { PUMP_VFD_FIELD_KEYS, resolvePumpVfdConfig } from '@/lib/pump-vfd';
 import { compressImageFile, uploadActivityPhoto } from '@/lib/image-compress';
 import {
   buildSavedLocationCatalog,
@@ -308,6 +309,27 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
   const paviaPlantSiteName = useMemo(
     () => resolvePaviaPlantSiteName(locationCatalog.map((l) => l.name)),
     [locationCatalog],
+  );
+
+  const handleSiteOrWellChange = useCallback(
+    (nextSite: string) => {
+      setSiteOrWell(nextSite);
+      if (activityType === 'pump_monitoring') {
+        const allowed = new Set(resolvePumpVfdConfig(nextSite).fields.map((f) => f.key));
+        setDetails((prev) => {
+          let changed = false;
+          const next = { ...prev };
+          for (const key of PUMP_VFD_FIELD_KEYS) {
+            if (!allowed.has(key) && prev[key] !== '') {
+              next[key] = '';
+              changed = true;
+            }
+          }
+          return changed ? next : prev;
+        });
+      }
+    },
+    [activityType],
   );
 
   const handleActivityTypeChange = useCallback(
@@ -1077,7 +1099,7 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
 
   return {
     stationAreas, activityType, setActivityType: handleActivityTypeChange, leadOpId, setLeadOpId, crewOpIds, showAllOps, setShowAllOps,
-    shiftTypeId, setShiftTypeId, areaCodeId, setAreaCodeId, setAreaTouched, siteOrWell, setSiteOrWell,
+    shiftTypeId, setShiftTypeId, areaCodeId, setAreaCodeId, setAreaTouched, siteOrWell, setSiteOrWell: handleSiteOrWellChange,
     isGensetEvent, gensetChoices, gensetSiteMatches, effectiveGensetId, setSelectedGensetId,
     isPaviaOnlyActivity, paviaPlantSiteName,
     locationCatalog: activityLocationCatalog,

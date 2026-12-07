@@ -1488,4 +1488,71 @@ describe('ActivityLoggerModal', () => {
       genset_assigned_at: '2026-12-01T00:00:00Z',
     });
   });
+
+  it('shows site-appropriate VFD controller set frequency inputs for pump_monitoring and hides them on non-VFD sites', async () => {
+    const user = userEvent.setup();
+    const onSaved = vi.fn();
+
+    render(
+      <ActivityLoggerModal
+        {...loggerProps}
+        pmLocations={[
+          { id: 'loc-pavia', name: 'Pavia Plant', sort_order: 1, site_type: 'plant', is_active: true },
+          { id: 'loc-wb', name: 'Wakeboard Plant', sort_order: 2, site_type: 'plant', is_active: true },
+          { id: 'loc-bar1', name: 'BAR Well 1', sort_order: 10, area_code: 'BAR', site_type: 'well', is_active: true },
+          { id: 'loc-bar2', name: 'BAR Well 2', sort_order: 13, area_code: 'BAR', site_type: 'well', is_active: true },
+          { id: 'loc-dhp', name: 'DHP Entrance', sort_order: 60, area_code: 'DHP', site_type: 'pumphouse', is_active: true },
+        ]}
+        onClose={vi.fn()}
+        onSaved={onSaved}
+      />,
+    );
+
+    const pickSite = async (query: string, optionName: string) => {
+      const siteInput = screen.getByLabelText(/Well \/ Pump \/ Site \*/i);
+      await user.clear(siteInput);
+      await user.type(siteInput, query);
+      const listbox = await screen.findByRole('listbox');
+      fireEvent.mouseDown(within(listbox).getByRole('option', { name: new RegExp(optionName, 'i') }));
+    };
+
+    await user.selectOptions(screen.getByLabelText(/Activity Type \*/i), 'pump_monitoring');
+
+    // Non-VFD well hides VFD inputs
+    await pickSite('BAR Well 2', 'BAR Well 2');
+    expect(screen.queryByLabelText('Controller Set Freq. (Hz)')).not.toBeInTheDocument();
+
+    // Non-VFD DHP Entrance hides VFD inputs
+    await pickSite('DHP', 'DHP Entrance');
+    expect(screen.queryByLabelText('Controller Set Freq. (Hz)')).not.toBeInTheDocument();
+
+    // VFD well shows single Controller Set Freq. (Hz)
+    await pickSite('BAR Well 1', 'BAR Well 1');
+    expect(screen.getByLabelText('Controller Set Freq. (Hz)')).toBeInTheDocument();
+
+    // Wakeboard Plant shows Distribution Pump Set Freq. (Hz)
+    await pickSite('Wakeboard', 'Wakeboard Plant');
+    expect(screen.getByLabelText('Distribution Pump Set Freq. (Hz)')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Raw Pump Set Freq. (Hz)')).not.toBeInTheDocument();
+
+    // Pavia Plant shows all 3 VFD inputs and saves them
+    await pickSite('Pavia', 'Pavia Plant');
+    await user.type(screen.getByLabelText('Raw Pump Set Freq. (Hz)'), '45.5');
+    await user.type(screen.getByLabelText('Booster Clarifier→MMF Set Freq. (Hz)'), '50');
+    await user.type(screen.getByLabelText('Distribution Pump Set Freq. (Hz)'), '48.2');
+
+    await user.click(screen.getByRole('button', { name: 'Test attach GPS' }));
+    await user.click(screen.getByRole('button', { name: 'Submit Activity Log' }));
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+    expect(activityInsertPayloads[0]).toMatchObject({
+      activity_type: 'pump_monitoring',
+      site_or_well: 'Pavia Plant',
+      details: expect.objectContaining({
+        vfdRawPumpFreqHz: 45.5,
+        vfdBoosterClarifierMmfFreqHz: 50,
+        vfdDistributionPumpFreqHz: 48.2,
+      }),
+    });
+  });
 });

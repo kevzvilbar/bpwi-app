@@ -17,6 +17,14 @@ describe('production-meter-reading helpers', () => {
     // Missing site
     assert.ok(validateProductionMeterReading(INITIAL_PRODUCTION_METER_STATE, '')?.includes('Well or Treatment Plant'));
 
+    // Wakeboard Plant rejected (well sources only)
+    assert.ok(
+      validateProductionMeterReading(
+        { ...INITIAL_PRODUCTION_METER_STATE, finalReadingM3: '5100' },
+        'Wakeboard Plant',
+      )?.includes('Wakeboard Well 1 or Wakeboard Well 2'),
+    );
+
     // Neither final reading nor direct consumption provided
     assert.ok(
       validateProductionMeterReading(INITIAL_PRODUCTION_METER_STATE, 'Well 4 BAR')?.includes('Final Reading'),
@@ -102,6 +110,9 @@ describe('production-meter-reading helpers', () => {
     assert.ok(summary.some((item) => item.label === 'NWRB Period Month' && item.value === '2026-07'));
 
     assert.equal(isNwrbMeterSite('Well 4 BAR'), true);
+    assert.equal(isNwrbMeterSite('Wakeboard Well 1'), true);
+    assert.equal(isNwrbMeterSite('Wakeboard Well 2'), true);
+    assert.equal(isNwrbMeterSite('Wakeboard Plant'), false);
     assert.equal(isNwrbMeterSite('Pavia Plant'), true);
     assert.equal(isNwrbMeterSite('BAR Phase 1'), false);
   });

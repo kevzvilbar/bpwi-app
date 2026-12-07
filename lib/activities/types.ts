@@ -117,6 +117,10 @@ export interface ActivityDetailFieldsState {
   flowLps: string;
   totalizerReading: string;
   chlorineResidual: string;
+  vfdSetFreqHz: string;
+  vfdRawPumpFreqHz: string;
+  vfdBoosterClarifierMmfFreqHz: string;
+  vfdDistributionPumpFreqHz: string;
 
   // 3. Flushing
   flushingMeterStatus: FlushingMeterStatus;

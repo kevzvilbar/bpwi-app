@@ -378,6 +378,7 @@ export function filterLocationsForActivity<T extends SiteCatalogEntry>(
       return meta.siteType === 'well';
     }
     if (activityType === 'production_meter_reading') {
+      if (isWakeboardPlantSite(entry.name)) return false;
       return meta.siteType === 'well' || meta.siteType === 'plant';
     }
     if (activityType === 'tank_cleaning') {

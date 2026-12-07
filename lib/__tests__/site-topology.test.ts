@@ -127,6 +127,16 @@ describe('BPWI service areas & site topology helpers', () => {
     assert.equal(flushSites.includes('LEG Bulk Water Supply'), false);
     assert.equal(flushSites.includes('LEG Well 2'), false);
 
+    // NWRB Production Meter Reading: active wells & Pavia Plant only (never Wakeboard Plant directly)
+    const prodMeterSites = names('production_meter_reading');
+    assert.ok(prodMeterSites.includes('Pavia Plant'));
+    assert.ok(prodMeterSites.includes('BAR Well 1'));
+    assert.ok(prodMeterSites.includes('Wakeboard Well 1'));
+    assert.ok(prodMeterSites.includes('Wakeboard Well 2'));
+    assert.equal(prodMeterSites.includes('Wakeboard Plant'), false);
+    assert.equal(prodMeterSites.includes('DHP Tank 1'), false);
+    assert.equal(prodMeterSites.includes('BAR Phase 1'), false);
+
     // Well pull-out: active wells ONLY (no tanks, zones, Wakeboard Channel, or plants)
     assert.equal(pullOut.includes('LEG Tank 1'), false);
     assert.equal(pullOut.includes('BAR Phase 1'), false);

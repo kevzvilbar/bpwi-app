@@ -252,6 +252,28 @@ describe('activity-logger-details helpers', () => {
       chlorineResidual: 0.5,
     });
 
+    assert.deepEqual(
+      buildActivityDetailsPayload(
+        'pump_monitoring',
+        {
+          ...base,
+          vfdRawPumpFreqHz: '44.5',
+          vfdBoosterClarifierMmfFreqHz: '51',
+          vfdDistributionPumpFreqHz: '48.25',
+        },
+        SAMPLE_METER_CALC,
+      ),
+      {
+        pressurePsi: 42,
+        flowLps: 15.2,
+        totalizerReading: 9980,
+        chlorineResidual: 0.5,
+        vfdRawPumpFreqHz: 44.5,
+        vfdBoosterClarifierMmfFreqHz: 51,
+        vfdDistributionPumpFreqHz: 48.25,
+      },
+    );
+
     assert.deepEqual(buildActivityDetailsPayload('flushing', base, SAMPLE_METER_CALC), {
       flushingInitialRead: 1000,
       flushingFinalRead: 1045,
@@ -336,6 +358,18 @@ describe('activity-telemetry formatTelemetrySummary', () => {
         }),
       ),
       ['45 PSI', '14 LPS', 'Totalizer: 500 m³', 'Cl₂: 0.5 mg/L'],
+    );
+
+    assert.deepEqual(
+      formatTelemetrySummary(
+        makeActivity('pump_monitoring', {
+          pressurePsi: 58,
+          vfdRawPumpFreqHz: 44.5,
+          vfdBoosterClarifierMmfFreqHz: 51,
+          vfdDistributionPumpFreqHz: 48.25,
+        }),
+      ),
+      ['58 PSI', 'Raw VFD: 44.5 Hz', 'Booster→MMF VFD: 51 Hz', 'Dist. VFD: 48.25 Hz'],
     );
 
     assert.deepEqual(
