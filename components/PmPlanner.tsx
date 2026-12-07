@@ -47,8 +47,8 @@ export default function PmPlanner(p: PmPlannerProps) {
       {/* Top Toolbar */}
       <div className="no-print card card-pad-sm stack-sm pm-toolbar-compact" style={{ marginBottom: 8 }}>
         {/* Row 1: Date navigation + Primary CTA */}
-        <div className="row-between" style={{ gap: 6, flexWrap: 'nowrap' }}>
-          <div className="row-xs" style={{ flexWrap: 'nowrap', gap: 4, minWidth: 0 }}>
+        <div className="row-between" style={{ gap: 6, flexWrap: 'wrap' }}>
+          <div className="row-xs" style={{ flexWrap: 'nowrap', gap: 4, minWidth: 0, flex: '1 1 auto' }}>
             <button className="btn" onClick={() => pm.go(-1)} title="Previous" aria-label="Previous period">
               ‹
             </button>
@@ -308,7 +308,7 @@ export default function PmPlanner(p: PmPlannerProps) {
                   <button
                     type="button"
                     className="pm-day-date-btn"
-                    aria-label={`${d}${hol ? `, Holiday: ${hol.name}` : ''}, ${list.length} PM ${list.length === 1 ? 'task' : 'tasks'}${isToday ? ', Today' : ''}`}
+                    aria-label={`${formatDayHeading(d)}${hol ? `, Holiday: ${hol.name}` : ''}, ${list.length} PM ${list.length === 1 ? 'task' : 'tasks'}${isToday ? ', Today' : ''}`}
                     aria-pressed={isSelected}
                     onClick={(e) => {
                       e.stopPropagation();
@@ -439,10 +439,10 @@ export default function PmPlanner(p: PmPlannerProps) {
 
           <div className="pm-calendar-legend">
             <span>
-              <strong style={{ color: 'var(--primary)' }}>●</strong> Planned
+              <strong aria-hidden="true">●</strong> Planned (filled, colored by task type)
             </span>
             <span>
-              <strong style={{ color: 'var(--teal)' }}>○</strong> Completed
+              <strong aria-hidden="true">○</strong> Completed (hollow)
             </span>
             <span>
               <strong style={{ color: 'var(--danger-fg)' }}>●</strong> Holiday

@@ -129,6 +129,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP_SCRIPT }} />
       </head>
       <body>
+        <a className="skip-link" href="#main-content">Skip to content</a>
         <PwaRegister />
         <PwaInstallPrompt />
         <DialogA11y />
@@ -154,7 +155,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         )}
         {profile.hasUser && !pendingApproval && <OfflineSyncBanner userId={profile.userId} />}
         {profile.isManager && !pendingApproval && <EditAccessBanner active={profile.editGrant} next={profile.nextGrant} userId={profile.userId} />}
-        <main className="app-main">
+        <main id="main-content" tabIndex={-1} className="app-main">
           <PendingApproval pending={pendingApproval} userId={profile.userId} userName={profile.name} userEmail={profile.userEmail}>
             {children}
           </PendingApproval>

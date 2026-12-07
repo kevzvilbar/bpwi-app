@@ -1312,27 +1312,28 @@
 .topbar-role-pill.is-editor { background: var(--info-bg); color: var(--info-fg); }
 
 .topbar-pill-badge {
-  background: var(--status-pending);
+  background: var(--badge-bg, var(--status-pending));
   color: var(--badge-fg);
   border-radius: 999px;
   padding: 1px 6px;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 800;
   line-height: 1.3;
 }
 .topbar-pill-badge.is-inverted { background: var(--surface); color: var(--text); }
-.topbar-pill-badge.is-alert { background: var(--status-alert); }
+.topbar-pill-badge.is-alert { background: var(--status-alert); color: #ffffff; }
+.bottom-nav-badge.is-alert, .mobile-avatar-badge.is-alert { color: #ffffff; }
 
 .bottom-nav-link { position: relative; }
 .bottom-nav-badge {
   position: absolute;
   top: 4px;
   right: 14%;
-  background: var(--status-pending);
+  background: var(--badge-bg, var(--status-pending));
   color: var(--badge-fg);
   border-radius: 999px;
   padding: 0 5px;
-  font-size: 9.5px;
+  font-size: 11px;
   font-weight: 800;
   line-height: 1.4;
 }

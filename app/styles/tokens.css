@@ -46,7 +46,9 @@
   --status-pending: #d97706;
   --status-pending-border: #b45309;
   --status-alert: #dc2626;
+  --badge-bg: #b45309; /* white on this = 5.0:1 (was 3.2:1 on #d97706) */
   --badge-fg: #ffffff;
+  --input-border: #8c8c86; /* >= 3:1 against white and the #f6f6f4 page */
   --topbar-bg: #f6f6f4;
   --nav-rail-bg: #f1f1ee;
   --scrollbar-thumb: #94a3b8;
@@ -91,6 +93,9 @@
   --border-light: rgba(148, 163, 184, 0.10);
   --border-strong: rgba(148, 163, 184, 0.30);
   --border-specular: transparent;
+  --badge-bg: #fbbf24; /* dark text on amber: ~10:1 */
+  --badge-fg: #1c1917;
+  --input-border: rgba(148, 163, 184, 0.6);
   --text: #f1f5f9;
   --text-secondary: #9aa8ba;
   --text-muted: #94a3b8;
@@ -145,6 +150,7 @@
   --surface-glass: var(--surface);
   --surface-glass-strong: var(--surface);
   --border: #0f172a;
+  --input-border: #0f172a;
   --border-light: #334155;
   --border-strong: #0f172a;
   --border-specular: transparent;
@@ -166,6 +172,7 @@
 }
 
 [data-theme='dark'][data-contrast='high'] {
+  --input-border: var(--border);
   --surface-card: var(--surface);
   --surface-glass: var(--surface);
   --surface-glass-strong: var(--surface);

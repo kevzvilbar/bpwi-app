@@ -528,11 +528,11 @@ export default function Nav(p: {
             type="button"
             className="btn btn-sm sidebar-footer-btn"
             onClick={toggleDark}
-            title={dark ? 'Dark Mode: ON' : 'Dark Mode: OFF'}
-            aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
+            title={dark ? 'Switch to light mode' : 'Switch to dark mode'}
+            aria-label={dark ? 'Light mode' : 'Dark mode'}
           >
             <Icon name={dark ? 'sun' : 'moon'} />
-            {!sidebarCollapsed && <span>{dark ? 'Dark: ON' : 'Light Mode'}</span>}
+            {!sidebarCollapsed && <span>{dark ? 'Light mode' : 'Dark mode'}</span>}
           </button>
           {!sidebarCollapsed && (
             <button
@@ -591,7 +591,7 @@ export default function Nav(p: {
               type="button"
               className="topbar-search-btn"
               onClick={() => setPaletteOpen(true)}
-              aria-label="Open command search (Ctrl+K)"
+              aria-label="Search sites, operators and actions"
               title="Search sites, operators & actions (Ctrl+K)"
             >
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -609,7 +609,7 @@ export default function Nav(p: {
               className="btn btn-sm topbar-user-menu-btn"
               aria-haspopup="menu"
               aria-expanded={userMenuOpen}
-              aria-label="Open account menu"
+              aria-label={`${displayUserName} account menu`}
               onClick={() => setUserMenuOpen((prev) => !prev)}
             >
               <span className="topbar-user-avatar" aria-hidden="true">{userInitials}</span>
@@ -649,7 +649,7 @@ export default function Nav(p: {
                   className="ui-dropdown-item row-between"
                   onClick={toggleDark}
                 >
-                  <span>Dark Mode</span>
+                  <span>Dark mode</span>
                   <span className="text-secondary-xs font-bold">{dark ? 'ON' : 'OFF'}</span>
                 </button>
                 <button
@@ -695,7 +695,7 @@ export default function Nav(p: {
             type="button"
             className="mobile-avatar-btn"
             onClick={() => setDrawerOpen(true)}
-            aria-label="Open menu"
+            aria-label={`${userInitials}, open menu`}
             aria-expanded={drawerOpen}
             title={`${displayUserName} — Menu`}
           >

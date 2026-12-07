@@ -328,7 +328,7 @@ export default function PaviaPlantDashboard({
           const washedReadyStock = stockRunway.find((r) => r.code === 'BAG_FILTER_5UM_WASHED') ?? null;
           return (
             <StatCard
-              label="5 µm Bag Filters (BF1–12)"
+              label="5-micron Bag Filters (BF1–12)"
               value={`${totals.newBagFilters} new · ${totals.washedBagFilters} washed${
                 totals.washedReturnedBagFilters > 0 ? ` · +${totals.washedReturnedBagFilters} restocked` : ''
               }`}

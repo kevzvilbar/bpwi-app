@@ -313,7 +313,7 @@ export default function RosterMobileViews(p: {
                     type="button"
                     className={`mobile-day-pill${isSel ? ' is-selected' : ''}${isToday ? ' is-today' : ''}`}
                     aria-pressed={isSel}
-                    aria-label={formatShortMobileDate(d.date, d.dowLabel, p.today)}
+                    aria-label={`${d.dowLabel.slice(0, 2)} ${d.dayNum}, ${formatShortMobileDate(d.date, d.dowLabel, p.today)}`}
                     onClick={() => setSelectedDate(d.date)}
                   >
                     <span className="mobile-day-pill-dow">{d.dowLabel.slice(0, 2)}</span>

@@ -193,7 +193,7 @@ input:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='c
 select,
 textarea {
   border-radius: var(--radius-md);
-  border: 1px solid var(--border);
+  border: 1px solid var(--input-border, var(--border));
   background: var(--surface);
   color: var(--text);
   padding: 6px 10px;
@@ -678,4 +678,25 @@ textarea:focus-visible {
   right: 0;
   height: 3px;
   background: linear-gradient(90deg, var(--primary), var(--accent));
+}
+
+/* Skip link: first focusable element, visible only on keyboard focus. */
+.skip-link {
+  position: absolute;
+  left: 8px;
+  top: -48px;
+  z-index: 10000;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: var(--text);
+  color: var(--surface);
+  font-weight: 700;
+  text-decoration: none;
+}
+.skip-link:focus,
+.skip-link:focus-visible {
+  top: 8px;
+}
+#main-content:focus {
+  outline: none;
 }

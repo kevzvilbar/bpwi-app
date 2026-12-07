@@ -74,7 +74,7 @@ describe('Nav role-based workspaces', () => {
     await user.click(collapseBtn);
     expect(screen.getByRole('button', { name: 'Expand sidebar' })).toHaveAttribute('aria-expanded', 'false');
 
-    await user.click(screen.getByRole('button', { name: 'Open menu' }));
+    await user.click(screen.getByRole('button', { name: /open menu/i }));
     const drawer = screen.getByRole('dialog', { name: 'App menu' });
     expect(within(drawer).getByText('Field Work')).toBeInTheDocument();
     expect(within(drawer).getByText('Reference & Assets')).toBeInTheDocument();
@@ -113,7 +113,7 @@ describe('Nav role-based workspaces', () => {
     expect(within(sidebarNav).getByText('2 pending')).toBeInTheDocument();
     expect(within(sidebarNav).getByText('3 pending')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Open menu' }));
+    await user.click(screen.getByRole('button', { name: /open menu/i }));
     const drawer = screen.getByRole('dialog', { name: 'App menu' });
     expect(within(drawer).getByText('Operations Hub')).toBeInTheDocument();
     expect(within(drawer).getByRole('link', { name: 'Operations Monitor' })).toHaveAttribute('aria-current', 'page');
@@ -179,7 +179,7 @@ describe('Nav role-based workspaces', () => {
     expect(screen.getAllByText('Plant Operations').length).toBeGreaterThanOrEqual(1);
     expect(screen.queryByText('Operations & Plant Schedule')).not.toBeInTheDocument();
 
-    const accountBtn = screen.getByRole('button', { name: 'Open account menu' });
+    const accountBtn = screen.getByRole('button', { name: /account menu/i });
     await user.click(accountBtn);
     const menu = screen.getByRole('menu');
     expect(within(menu).getByText('dept head')).toBeInTheDocument();
@@ -207,7 +207,7 @@ describe('Nav role-based workspaces', () => {
 
     const banner = screen.getByRole('banner');
     expect(within(banner).getByText('Monitor')).toBeInTheDocument();
-    const avatarBtn = within(banner).getByRole('button', { name: 'Open menu' });
+    const avatarBtn = within(banner).getByRole('button', { name: /open menu/i });
     expect(within(avatarBtn).getByText('KV')).toBeInTheDocument();
     expect(within(banner).queryByRole('button', { name: /Edit app title/i })).not.toBeInTheDocument();
 
