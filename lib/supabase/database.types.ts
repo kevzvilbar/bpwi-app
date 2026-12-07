@@ -1912,6 +1912,69 @@ export type Database = {
         };
         Relationships: [];
       };
+      nwrb_permittee_profiles: {
+        Row: {
+          id: string;
+          organization_id: string;
+          profile_name: string;
+          permittee_name: string;
+          mailing_address: string;
+          contact_person: string;
+          email: string;
+          tel_nos: string;
+          mobile_nos: string;
+          fax_nos: string;
+          default_prepared_by_name: string;
+          default_prepared_by_title: string;
+          default_submitted_by_name: string;
+          default_submitted_by_title: string;
+          sort_order: number;
+          updated_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          organization_id: string;
+          profile_name: string;
+          permittee_name?: string;
+          mailing_address?: string;
+          contact_person?: string;
+          email?: string;
+          tel_nos?: string;
+          mobile_nos?: string;
+          fax_nos?: string;
+          default_prepared_by_name?: string;
+          default_prepared_by_title?: string;
+          default_submitted_by_name?: string;
+          default_submitted_by_title?: string;
+          sort_order?: number;
+          updated_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          organization_id?: string;
+          profile_name?: string;
+          permittee_name?: string;
+          mailing_address?: string;
+          contact_person?: string;
+          email?: string;
+          tel_nos?: string;
+          mobile_nos?: string;
+          fax_nos?: string;
+          default_prepared_by_name?: string;
+          default_prepared_by_title?: string;
+          default_submitted_by_name?: string;
+          default_submitted_by_title?: string;
+          sort_order?: number;
+          updated_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       nwrb_sources: {
         Row: {
           id: string;
@@ -1929,6 +1992,7 @@ export type Database = {
           latitude: string;
           longitude: string;
           permittee_override: string | null;
+          permittee_profile_id: string | null;
           meter_brand: string;
           meter_serial_no: string;
           meter_size: string;
@@ -1958,6 +2022,7 @@ export type Database = {
           latitude?: string;
           longitude?: string;
           permittee_override?: string | null;
+          permittee_profile_id?: string | null;
           meter_brand?: string;
           meter_serial_no?: string;
           meter_size?: string;
@@ -1987,6 +2052,7 @@ export type Database = {
           latitude?: string;
           longitude?: string;
           permittee_override?: string | null;
+          permittee_profile_id?: string | null;
           meter_brand?: string;
           meter_serial_no?: string;
           meter_size?: string;

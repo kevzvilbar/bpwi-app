@@ -47,6 +47,8 @@ export interface NwrbSourceRow {
   latitude: string;
   longitude: string;
   permittee_override: string | null;
+  /** Extra permittee profile (migration 064). null/undefined = the organization's default profile. */
+  permittee_profile_id?: string | null;
   meter_brand: string;
   meter_serial_no: string;
   meter_size: string;

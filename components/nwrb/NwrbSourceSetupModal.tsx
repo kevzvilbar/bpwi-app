@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { getErrorMessage } from '@/lib/error-utils';
 import type { PmLocationRow } from '@/lib/pm-locations';
+import { NWRB_DEFAULT_PROFILE_KEY, type NwrbExtraPermitteeProfile } from '@/lib/nwrb-profiles';
 import type {
   NwrbPaviaMeterColumn,
   NwrbPermitteeProfile,
@@ -19,6 +20,8 @@ export interface NwrbSourceSetupModalProps {
   orgId: string;
   userId: string;
   permittee: NwrbPermitteeProfile;
+  /** Extra permittee profiles (migration 064). */
+  profiles?: NwrbExtraPermitteeProfile[];
   sources: NwrbSourceRow[];
   pmLocations: PmLocationRow[];
   initialSourceId?: string | null;
@@ -31,6 +34,7 @@ export default function NwrbSourceSetupModal({
   orgId,
   userId,
   permittee,
+  profiles = [],
   sources,
   pmLocations,
   initialSourceId = null,
@@ -40,6 +44,13 @@ export default function NwrbSourceSetupModal({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [statusMsg, setStatusMsg] = useState('');
+
+  // Permittee profile selector: the default profile, an extra profile id, or '__new__'
+  const [profileKey, setProfileKey] = useState<string>(NWRB_DEFAULT_PROFILE_KEY);
+  const [profileName, setProfileName] = useState('');
+  const [assignedSourceIds, setAssignedSourceIds] = useState<string[]>([]);
+  const isDefaultProfile = profileKey === NWRB_DEFAULT_PROFILE_KEY;
+  const isNewProfile = profileKey === '__new__';
 
   // Permittee form state
   const [permName, setPermName] = useState(permittee.permittee_name);
@@ -76,6 +87,7 @@ export default function NwrbSourceSetupModal({
   const [latitude, setLatitude] = useState(initialSrc?.latitude ?? '');
   const [longitude, setLongitude] = useState(initialSrc?.longitude ?? '');
   const [permitteeOverride, setPermitteeOverride] = useState(initialSrc?.permittee_override ?? '');
+  const [sourceProfileId, setSourceProfileId] = useState<string>(initialSrc?.permittee_profile_id ?? '');
   const [meterBrand, setMeterBrand] = useState(initialSrc?.meter_brand ?? '');
   const [meterSerial, setMeterSerial] = useState(initialSrc?.meter_serial_no ?? '');
   const [meterSize, setMeterSize] = useState(initialSrc?.meter_size ?? '');
@@ -107,6 +119,7 @@ export default function NwrbSourceSetupModal({
       setLatitude('');
       setLongitude('');
       setPermitteeOverride('');
+      setSourceProfileId('');
       setMeterBrand('');
       setMeterSerial('');
       setMeterSize('');
@@ -131,6 +144,7 @@ export default function NwrbSourceSetupModal({
     setLatitude(src.latitude);
     setLongitude(src.longitude);
     setPermitteeOverride(src.permittee_override ?? '');
+    setSourceProfileId(src.permittee_profile_id ?? '');
     setMeterBrand(src.meter_brand);
     setMeterSerial(src.meter_serial_no);
     setMeterSize(src.meter_size);
@@ -142,7 +156,139 @@ export default function NwrbSourceSetupModal({
     setIsActive(src.is_active);
   }
 
+  function loadProfileIntoForm(nextKey: string) {
+    setProfileKey(nextKey);
+    setError('');
+    setStatusMsg('');
+    if (nextKey === NWRB_DEFAULT_PROFILE_KEY) {
+      setProfileName('');
+      setPermName(permittee.permittee_name);
+      setMailingAddr(permittee.mailing_address);
+      setContactPerson(permittee.contact_person);
+      setEmail(permittee.email);
+      setTelNos(permittee.tel_nos);
+      setMobileNos(permittee.mobile_nos);
+      setFaxNos(permittee.fax_nos);
+      setPrepName(permittee.default_prepared_by_name);
+      setPrepTitle(permittee.default_prepared_by_title);
+      setSubName(permittee.default_submitted_by_name);
+      setSubTitle(permittee.default_submitted_by_title);
+      setAssignedSourceIds([]);
+      return;
+    }
+    const prof = profiles.find((x) => x.id === nextKey) ?? null;
+    setProfileName(prof?.profile_name ?? '');
+    setPermName(prof?.permittee_name ?? '');
+    setMailingAddr(prof?.mailing_address ?? '');
+    setContactPerson(prof?.contact_person ?? '');
+    setEmail(prof?.email ?? '');
+    setTelNos(prof?.tel_nos ?? '');
+    setMobileNos(prof?.mobile_nos ?? '');
+    setFaxNos(prof?.fax_nos ?? '');
+    setPrepName(prof?.default_prepared_by_name ?? '');
+    setPrepTitle(prof?.default_prepared_by_title ?? '');
+    setSubName(prof?.default_submitted_by_name ?? '');
+    setSubTitle(prof?.default_submitted_by_title ?? '');
+    setAssignedSourceIds(prof ? sources.filter((src) => src.permittee_profile_id === prof.id).map((src) => src.id) : []);
+  }
+
+  function toggleAssigned(id: string) {
+    setAssignedSourceIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  }
+
+  async function saveExtraProfile() {
+    const label = profileName.trim();
+    if (!label) {
+      setError('Profile name is required (e.g. "Wakeboard wells").');
+      return;
+    }
+    if (profiles.some((x) => x.id !== profileKey && x.profile_name.trim().toLowerCase() === label.toLowerCase())) {
+      setError('Another permittee profile already uses that name.');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    setStatusMsg('');
+    try {
+      const sb = supabaseBrowser();
+      const row = {
+        organization_id: orgId,
+        profile_name: label,
+        permittee_name: permName.trim(),
+        mailing_address: mailingAddr.trim(),
+        contact_person: contactPerson.trim(),
+        email: email.trim(),
+        tel_nos: telNos.trim(),
+        mobile_nos: mobileNos.trim(),
+        fax_nos: faxNos.trim(),
+        default_prepared_by_name: prepName.trim(),
+        default_prepared_by_title: prepTitle.trim(),
+        default_submitted_by_name: subName.trim(),
+        default_submitted_by_title: subTitle.trim(),
+        updated_by: userId || null,
+        updated_at: new Date().toISOString(),
+      };
+      let profileId = profileKey;
+      if (isNewProfile) {
+        const { data, error: insErr } = await sb.from('nwrb_permittee_profiles').insert(row).select('id').single();
+        if (insErr) throw insErr;
+        profileId = data.id;
+      } else {
+        const { error: updErr } = await sb.from('nwrb_permittee_profiles').update(row).eq('id', profileKey);
+        if (updErr) throw updErr;
+      }
+
+      // Sources that were in this profile but are now unchecked go back to the default profile.
+      const previouslyAssigned = sources.filter((src) => src.permittee_profile_id === profileId).map((src) => src.id);
+      const toRelease = previouslyAssigned.filter((id) => !assignedSourceIds.includes(id));
+      const toAssign = assignedSourceIds.filter((id) => !previouslyAssigned.includes(id));
+      if (toRelease.length > 0) {
+        const { error: relErr } = await sb.from('nwrb_sources').update({ permittee_profile_id: null }).in('id', toRelease);
+        if (relErr) throw relErr;
+      }
+      if (toAssign.length > 0) {
+        const { error: asnErr } = await sb.from('nwrb_sources').update({ permittee_profile_id: profileId }).in('id', toAssign);
+        if (asnErr) throw asnErr;
+      }
+      setProfileKey(profileId);
+      setStatusMsg(`Saved "${label}" with ${assignedSourceIds.length} well/plant source(s).`);
+      onSaved();
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, 'Could not save permittee profile.'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function deleteExtraProfile() {
+    if (isDefaultProfile || isNewProfile) return;
+    const inUse = sources.filter((src) => src.permittee_profile_id === profileKey).length;
+    const ok = window.confirm(
+      `Delete the "${profileName.trim() || 'this'}" profile? ${inUse} source(s) will go back to the default profile.`,
+    );
+    if (!ok) return;
+    setBusy(true);
+    setError('');
+    setStatusMsg('');
+    try {
+      const sb = supabaseBrowser();
+      const { error: delErr } = await sb.from('nwrb_permittee_profiles').delete().eq('id', profileKey);
+      if (delErr) throw delErr;
+      setStatusMsg('Profile deleted. Its sources now use the default profile.');
+      loadProfileIntoForm(NWRB_DEFAULT_PROFILE_KEY);
+      onSaved();
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, 'Could not delete permittee profile.'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function savePermittee() {
+    if (!isDefaultProfile) {
+      await saveExtraProfile();
+      return;
+    }
     setBusy(true);
     setError('');
     setStatusMsg('');
@@ -213,6 +359,8 @@ export default function NwrbSourceSetupModal({
         latitude: latitude.trim(),
         longitude: longitude.trim(),
         permittee_override: permitteeOverride.trim() || null,
+        // Only sent once profiles exist, so saving keeps working before migration 064 is applied.
+        ...(profiles.length > 0 || sourceProfileId ? { permittee_profile_id: sourceProfileId || null } : {}),
         meter_brand: meterBrand.trim(),
         meter_serial_no: meterSerial.trim(),
         meter_size: meterSize.trim(),
@@ -291,7 +439,7 @@ export default function NwrbSourceSetupModal({
           </button>
           {tab === 'permittee' ? (
             <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void savePermittee()}>
-              {busy ? 'Saving…' : 'Save Permittee Profile'}
+              {busy ? 'Saving…' : isDefaultProfile ? 'Save Default Profile' : isNewProfile ? 'Create Profile' : 'Save Profile'}
             </button>
           ) : (
             <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void saveSource()}>
@@ -313,7 +461,7 @@ export default function NwrbSourceSetupModal({
               setStatusMsg('');
             }}
             items={[
-              { id: 'permittee', label: '1. Permittee & Signatories' },
+              { id: 'permittee', label: `1. Permittee Profiles${profiles.length > 0 ? ` (${profiles.length + 1})` : ''}` },
               { id: 'sources', label: `2. Permitted Sources (${sources.length})` },
             ]}
           />
@@ -337,6 +485,26 @@ export default function NwrbSourceSetupModal({
 
         {tab === 'permittee' ? (
           <div className="stack-sm">
+            <FormField label="Permittee profile">
+              <select className="input" value={profileKey} onChange={(e) => loadProfileIntoForm(e.target.value)}>
+                <option value={NWRB_DEFAULT_PROFILE_KEY}>Default profile — {permittee.permittee_name || 'not set'}</option>
+                {profiles.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.profile_name} — {x.permittee_name || 'permittee not set'}
+                  </option>
+                ))}
+                <option value="__new__">+ Add permittee profile (different grantee / address)</option>
+              </select>
+            </FormField>
+            {isDefaultProfile ? (
+              <div className="text-secondary-xs">
+                Wells that are not assigned to another profile use this default profile.
+              </div>
+            ) : (
+              <FormField label="Profile name * (label shown on the NWRB screen)">
+                <input className="input" value={profileName} onChange={(e) => setProfileName(e.target.value)} placeholder="e.g. Wakeboard wells" />
+              </FormField>
+            )}
             <FormField label="Permittee / Grantee">
               <input className="input" value={permName} onChange={(e) => setPermName(e.target.value)} placeholder="e.g. BP Waterworks, Inc." />
             </FormField>
@@ -363,7 +531,12 @@ export default function NwrbSourceSetupModal({
               </FormField>
             </div>
             <div className="field-subpanel stack-xs">
-              <strong className="text-sm">Default Signatories (Prepared by / Submitted by)</strong>
+              <strong className="text-sm">
+                {isDefaultProfile ? 'Default Signatories (Prepared by / Submitted by)' : 'Signatories for this profile (Prepared by / Submitted by)'}
+              </strong>
+              {!isDefaultProfile && (
+                <div className="text-secondary-xs">Leave a field blank to use the default profile&apos;s signatory.</div>
+              )}
               <div className="form-grid-sm">
                 <FormField label="Prepared by (Printed Name)">
                   <input className="input" value={prepName} onChange={(e) => setPrepName(e.target.value)} placeholder="e.g. ANDREA FAITH P. GALON" />
@@ -379,6 +552,63 @@ export default function NwrbSourceSetupModal({
                 </FormField>
               </div>
             </div>
+
+            {isDefaultProfile ? (
+              profiles.length > 0 && (
+                <div className="field-subpanel stack-xs">
+                  <strong className="text-sm">Wells &amp; plants using the default profile</strong>
+                  <div className="text-secondary-xs">
+                    {sources
+                      .filter((src) => !src.permittee_profile_id || !profiles.some((x) => x.id === src.permittee_profile_id))
+                      .map((src) => src.source_name)
+                      .join(', ') || 'None — every source is assigned to another profile.'}
+                  </div>
+                </div>
+              )
+            ) : (
+              <div className="field-subpanel stack-xs">
+                <strong className="text-sm">Wells &amp; plants under this profile ({assignedSourceIds.length})</strong>
+                <div className="text-secondary-xs">
+                  Checked sources print this profile&apos;s permittee, address and signatories. Unchecked sources keep their
+                  current profile.
+                </div>
+                <div className="stack-xs" style={{ maxHeight: 220, overflowY: 'auto' }}>
+                  {sources.length === 0 && <div className="text-secondary-xs">No sources yet. Add them in tab 2.</div>}
+                  {sources.map((src) => {
+                    const otherProfile =
+                      src.permittee_profile_id && src.permittee_profile_id !== profileKey
+                        ? profiles.find((x) => x.id === src.permittee_profile_id)
+                        : null;
+                    return (
+                      <label key={src.id} className="row-xs" style={{ gap: 8, cursor: 'pointer', fontSize: 13 }}>
+                        <input
+                          type="checkbox"
+                          checked={assignedSourceIds.includes(src.id)}
+                          onChange={() => toggleAssigned(src.id)}
+                        />
+                        <span>
+                          {src.source_name}
+                          {!src.is_active ? ' (Inactive)' : ''}
+                          {otherProfile && !assignedSourceIds.includes(src.id) ? (
+                            <span className="text-secondary-xs"> · currently in “{otherProfile.profile_name}”</span>
+                          ) : null}
+                          {otherProfile && assignedSourceIds.includes(src.id) ? (
+                            <span className="text-secondary-xs"> · will move from “{otherProfile.profile_name}”</span>
+                          ) : null}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+                {!isNewProfile && (
+                  <div>
+                    <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void deleteExtraProfile()}>
+                      Delete this profile
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         ) : (
           <div className="stack-sm">
@@ -503,8 +733,20 @@ export default function NwrbSourceSetupModal({
                   <option value="distribution_m3">Distribution Mother Meter (distribution_m3)</option>
                 </select>
               </FormField>
-              <FormField label="Permittee Override (if different from org)">
-                <input className="input" value={permitteeOverride} onChange={(e) => setPermitteeOverride(e.target.value)} placeholder="Leave blank to use org permittee" />
+              {profiles.length > 0 || sourceProfileId ? (
+                <FormField label="Permittee profile">
+                  <select className="input" value={sourceProfileId} onChange={(e) => setSourceProfileId(e.target.value)}>
+                    <option value="">Default profile — {permittee.permittee_name || 'not set'}</option>
+                    {profiles.map((x) => (
+                      <option key={x.id} value={x.id}>
+                        {x.profile_name} — {x.permittee_name || 'permittee not set'}
+                      </option>
+                    ))}
+                  </select>
+                </FormField>
+              ) : null}
+              <FormField label="Permittee name override (optional, this source only)">
+                <input className="input" value={permitteeOverride} onChange={(e) => setPermitteeOverride(e.target.value)} placeholder="Leave blank to use the profile's permittee name" />
               </FormField>
             </div>
 

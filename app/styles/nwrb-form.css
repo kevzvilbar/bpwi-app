@@ -284,3 +284,11 @@
     max-width: none;
   }
 }
+
+/* Group header rows on the NWRB compliance matrix (one per permittee profile). */
+.nwrb-profile-group-row td {
+  background: var(--surface-muted);
+  border-top: 2px solid var(--border-strong);
+  padding: 6px 10px;
+  font-size: 12px;
+}

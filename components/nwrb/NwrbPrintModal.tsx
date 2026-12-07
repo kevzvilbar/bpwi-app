@@ -11,6 +11,7 @@ import {
   type NwrbResolvedPeriod,
   type NwrbSourceRow,
 } from '@/lib/nwrb-extraction';
+import { orderSourcesByProfile, resolveSourcePermittee, type NwrbExtraPermitteeProfile } from '@/lib/nwrb-profiles';
 import PrintableDocumentShell from '@/components/PrintableDocumentShell';
 import NwrbFormSheet from '@/components/nwrb/NwrbFormSheet';
 
@@ -18,6 +19,7 @@ export interface NwrbPrintModalProps {
   open: boolean;
   onClose: () => void;
   permittee: NwrbPermitteeProfile;
+  profiles?: NwrbExtraPermitteeProfile[];
   sources: NwrbSourceRow[];
   initialSelectedIds: string[];
   period: NwrbResolvedPeriod;
@@ -32,6 +34,7 @@ export default function NwrbPrintModal({
   open,
   onClose,
   permittee,
+  profiles = [],
   sources,
   initialSelectedIds,
   period,
@@ -47,7 +50,12 @@ export default function NwrbPrintModal({
 
   if (!open) return null;
 
-  const selectedSources = sources.filter((s) => selectedIds.includes(s.id));
+  // Print order follows the profile groups: default profile first, then extra profiles.
+  const selectedSources = orderSourcesByProfile(
+    sources.filter((s) => selectedIds.includes(s.id)),
+    permittee,
+    profiles,
+  );
   const subBySourceId = new Map(
     submissions
       .filter((s) => s.report_year === period.year && s.period_key === period.periodKey)
@@ -119,7 +127,7 @@ export default function NwrbPrintModal({
 
         {sources.length > 1 && (
           <div className="row-wrap" style={{ gap: 6 }}>
-            {sources.map((src) => {
+            {orderSourcesByProfile(sources, permittee, profiles).map((src) => {
               const checked = selectedIds.includes(src.id);
               return (
                 <label
@@ -171,20 +179,21 @@ export default function NwrbPrintModal({
               )
               .sort((a, b) => b.date_replaced.localeCompare(a.date_replaced));
 
+            const srcPermittee = resolveSourcePermittee(src, permittee, profiles);
             return (
               <div
                 key={src.id}
                 className={selectedSources.length > 1 ? 'bpems-bulk-page' : undefined}
               >
                 <NwrbFormSheet
-                  permittee={permittee}
+                  permittee={srcPermittee}
                   source={src}
                   period={period}
                   monthRows={monthRows}
-                  preparedByName={sub?.prepared_by_name || permittee.default_prepared_by_name}
-                  preparedByTitle={sub?.prepared_by_title || permittee.default_prepared_by_title}
-                  submittedByName={sub?.submitted_by_name || permittee.default_submitted_by_name}
-                  submittedByTitle={sub?.submitted_by_title || permittee.default_submitted_by_title}
+                  preparedByName={sub?.prepared_by_name || srcPermittee.default_prepared_by_name}
+                  preparedByTitle={sub?.prepared_by_title || srcPermittee.default_prepared_by_title}
+                  submittedByName={sub?.submitted_by_name || srcPermittee.default_submitted_by_name}
+                  submittedByTitle={sub?.submitted_by_title || srcPermittee.default_submitted_by_title}
                   preparedSignatureData={sub?.prepared_signature_data ?? currentUserSignature}
                   submittedSignatureData={sub?.submitted_signature_data ?? currentUserSignature}
                   includeDigitalSignatures={includeDigitalSigs || Boolean(sub?.include_digital_signatures)}

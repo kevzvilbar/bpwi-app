@@ -500,6 +500,20 @@ describe('Supabase SQL migrations integrity', () => {
     }
   });
 
+  it('adds NWRB permittee profiles, source assignment and a cross-org guard in 064_nwrb_permittee_profiles.sql', () => {
+    const sql64 = fs.readFileSync(path.join(MIGRATIONS_DIR, '064_nwrb_permittee_profiles.sql'), 'utf8');
+    for (const required of [
+      'nwrb_permittee_profiles',
+      'enable row level security',
+      'permittee_profile_id',
+      'on delete set null',
+      'guard_nwrb_source_profile_org',
+      'set search_path = public',
+    ]) {
+      assert.ok(sql64.includes(required), `064_nwrb_permittee_profiles.sql missing required construct: ${required}`);
+    }
+  });
+
   it('restricts Wakeboard NWRB reporting to well sources only in 062_nwrb_wakeboard_well_only.sql', () => {
     const sql62 = fs.readFileSync(path.join(MIGRATIONS_DIR, '062_nwrb_wakeboard_well_only.sql'), 'utf8');
     for (const required of [

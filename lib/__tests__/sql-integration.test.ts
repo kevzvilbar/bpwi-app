@@ -6205,6 +6205,70 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
     await db.query(`delete from nwrb_monthly_readings where source_id = $1 and reading_year = 2026`, [wbWell1Id]);
     await db.exec(sql62);
 
+    // 27k. Migration 064: NWRB permittee profiles (well groups)
+    const profA = (
+      await runAs(mgr1Id, () =>
+        db.query<{ id: string }>(
+          `insert into nwrb_permittee_profiles (organization_id, profile_name, permittee_name, mailing_address)
+           values ($1, 'Wakeboard wells', 'Wakeboard Water Co.', 'Wakeboard Rd.') returning id`,
+          [orgId],
+        ),
+        true,
+      )
+    ).rows[0].id;
+    await assert.rejects(
+      () =>
+        runAs(mgr1Id, () =>
+          db.query(
+            `insert into nwrb_permittee_profiles (organization_id, profile_name) values ($1, '  WAKEBOARD wells ')`,
+            [orgId],
+          ),
+        ),
+      /duplicate|unique/i,
+    );
+    await assert.rejects(
+      () =>
+        runAs(subUserId, () =>
+          db.query(`insert into nwrb_permittee_profiles (organization_id, profile_name) values ($1, 'Rogue')`, [orgId]),
+        ),
+      /42501|row-level security/i,
+    );
+    const profSrcId = (
+      await db.query<{ id: string }>(
+        `insert into nwrb_sources (organization_id, source_name, source_kind) values ($1, 'Profile Test Well', 'groundwater') returning id`,
+        [orgId],
+      )
+    ).rows[0].id;
+    await runAs(mgr1Id, () =>
+      db.query(`update nwrb_sources set permittee_profile_id = $2 where id = $1`, [profSrcId, profA]),
+      true,
+    );
+    // another organization's profile cannot be attached
+    const profOrgId = (
+      await db.query<{ id: string }>(`insert into organizations (name) values ('Profile Foreign Org') returning id`)
+    ).rows[0].id;
+    const foreignProf = (
+      await db.query<{ id: string }>(
+        `insert into nwrb_permittee_profiles (organization_id, profile_name) values ($1, 'Foreign') returning id`,
+        [profOrgId],
+      )
+    ).rows[0].id;
+    await assert.rejects(
+      () =>
+        db.query(`update nwrb_sources set permittee_profile_id = $2 where id = $1`, [profSrcId, foreignProf]),
+      /does not belong to this organization/i,
+    );
+    // deleting a profile returns its sources to the default profile (NULL)
+    await runAs(mgr1Id, () => db.query(`delete from nwrb_permittee_profiles where id = $1`, [profA]), true);
+    const afterDel = await db.query<{ permittee_profile_id: string | null }>(
+      `select permittee_profile_id from nwrb_sources where id = $1`,
+      [profSrcId],
+    );
+    assert.equal(afterDel.rows[0].permittee_profile_id, null);
+    await db.query(`delete from nwrb_sources where id = $1`, [profSrcId]);
+    await db.query(`delete from nwrb_permittee_profiles where id = $1`, [foreignProf]);
+    await db.query(`delete from organizations where id = $1`, [profOrgId]);
+
     // 28. End-state catalog audit: RLS, policies, and SECURITY DEFINER search_path
     const definerFns = await db.query<{ name: string; proconfig: string[] | null }>(
       `select p.proname::text as name, p.proconfig

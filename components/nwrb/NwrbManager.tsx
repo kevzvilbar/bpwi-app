@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo, useState } from 'react';
+import { Fragment, useCallback, useMemo, useState } from 'react';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { getErrorMessage } from '@/lib/error-utils';
 import type { PmLocationRow } from '@/lib/pm-locations';
@@ -24,6 +24,16 @@ import {
   type NwrbSubmissionStatus,
   type PaviaDailySnapshotForNwrb,
 } from '@/lib/nwrb-extraction';
+import {
+  NWRB_EXTRA_PROFILE_COLUMNS,
+  NWRB_SOURCE_COLUMNS,
+  NWRB_SOURCE_COLUMNS_LEGACY,
+  groupSourcesByProfile,
+  isMissingNwrbProfileSchemaError,
+  orderSourcesByProfile,
+  resolveSourcePermittee,
+  type NwrbExtraPermitteeProfile,
+} from '@/lib/nwrb-profiles';
 import { AlertBanner, Badge, EmptyState, PageHeader, SegmentedTabs, StatCard } from '@/components/ui';
 import NwrbSourceSetupModal from '@/components/nwrb/NwrbSourceSetupModal';
 import NwrbBatchReadingModal from '@/components/nwrb/NwrbBatchReadingModal';
@@ -43,6 +53,7 @@ export interface NwrbManagerProps {
   initialError?: string;
   pmLocations: PmLocationRow[];
   initialPermittee: NwrbPermitteeProfile;
+  initialProfiles: NwrbExtraPermitteeProfile[];
   initialSources: NwrbSourceRow[];
   initialReadings: NwrbMonthlyReadingRow[];
   initialReplacements: NwrbMeterReplacementRow[];
@@ -70,6 +81,7 @@ export default function NwrbManager(p: NwrbManagerProps) {
   const [kindFilter, setKindFilter] = useState<'all' | 'groundwater' | 'surfacewater'>('all');
 
   const [permittee, setPermittee] = useState<NwrbPermitteeProfile>(p.initialPermittee);
+  const [profiles, setProfiles] = useState<NwrbExtraPermitteeProfile[]>(p.initialProfiles);
   const [sources, setSources] = useState<NwrbSourceRow[]>(p.initialSources);
   const [readings, setReadings] = useState<NwrbMonthlyReadingRow[]>(p.initialReadings);
   const [replacements, setReplacements] = useState<NwrbMeterReplacementRow[]>(p.initialReplacements);
@@ -99,7 +111,7 @@ export default function NwrbManager(p: NwrbManagerProps) {
     setErrMsg('');
     try {
       const sb = supabaseBrowser();
-      const [permRes, srcRes, readRes, repRes, subRes, paviaRes] = await Promise.all([
+      const [permRes, srcResNew, readRes, repRes, subRes, paviaRes, profilesRes] = await Promise.all([
         sb
           .from('nwrb_permittee_profile')
           .select('organization_id, permittee_name, mailing_address, contact_person, email, tel_nos, mobile_nos, fax_nos, default_prepared_by_name, default_prepared_by_title, default_submitted_by_name, default_submitted_by_title, updated_at')
@@ -107,7 +119,7 @@ export default function NwrbManager(p: NwrbManagerProps) {
           .maybeSingle(),
         sb
           .from('nwrb_sources')
-          .select('id, organization_id, location_id, source_name, source_kind, permit_type, permit_no, purpose, granted_lps, date_issued, source_location, nwrb_tag_no, latitude, longitude, permittee_override, meter_brand, meter_serial_no, meter_size, is_meter_tested, test_result, date_tested, testing_lab, pavia_meter_column, is_active, sort_order')
+          .select(NWRB_SOURCE_COLUMNS)
           .eq('organization_id', p.orgId)
           .order('sort_order')
           .order('source_name'),
@@ -133,7 +145,22 @@ export default function NwrbManager(p: NwrbManagerProps) {
           .gte('reading_date', `${targetYear - 1}-12-01`)
           .lte('reading_date', `${targetYear}-12-31`)
           .order('reading_date'),
+        sb
+          .from('nwrb_permittee_profiles')
+          .select(NWRB_EXTRA_PROFILE_COLUMNS)
+          .eq('organization_id', p.orgId)
+          .order('sort_order')
+          .order('profile_name'),
       ]);
+      // Before migration 064 the profile column does not exist: fall back to the legacy column list.
+      const srcRes = isMissingNwrbProfileSchemaError(srcResNew.error)
+        ? await sb
+            .from('nwrb_sources')
+            .select(NWRB_SOURCE_COLUMNS_LEGACY)
+            .eq('organization_id', p.orgId)
+            .order('sort_order')
+            .order('source_name')
+        : srcResNew;
 
       if (srcRes.error && isMissingNwrbSchemaError(srcRes.error)) {
         setSchemaMissing(true);
@@ -143,7 +170,8 @@ export default function NwrbManager(p: NwrbManagerProps) {
       if (firstErr) throw firstErr;
 
       if (permRes.data) setPermittee(permRes.data as NwrbPermitteeProfile);
-      setSources((srcRes.data ?? []) as NwrbSourceRow[]);
+      setSources((srcRes.data ?? []) as unknown as NwrbSourceRow[]);
+      setProfiles(profilesRes.error ? [] : ((profilesRes.data ?? []) as unknown as NwrbExtraPermitteeProfile[]));
       setReadings((readRes.data ?? []) as NwrbMonthlyReadingRow[]);
       setReplacements((repRes.data ?? []) as NwrbMeterReplacementRow[]);
       setSubmissions((subRes.data ?? []) as NwrbQuarterlySubmissionRow[]);
@@ -159,13 +187,26 @@ export default function NwrbManager(p: NwrbManagerProps) {
 
   const activeSources = useMemo(
     () =>
-      sources.filter((s) => {
-        if (!s.is_active) return false;
-        if (kindFilter !== 'all' && s.source_kind !== kindFilter) return false;
-        return true;
-      }),
-    [kindFilter, sources],
+      orderSourcesByProfile(
+        sources.filter((s) => {
+          if (!s.is_active) return false;
+          if (kindFilter !== 'all' && s.source_kind !== kindFilter) return false;
+          return true;
+        }),
+        permittee,
+        profiles,
+      ),
+    [kindFilter, permittee, profiles, sources],
   );
+
+  const profileLabelBySourceId = useMemo(() => {
+    const labels = new Map<string, string>();
+    for (const g of groupSourcesByProfile(activeSources, permittee, profiles)) {
+      for (const s of g.sources) labels.set(s.id, g.label);
+    }
+    return labels;
+  }, [activeSources, permittee, profiles]);
+  const showProfileHeaders = profiles.length > 0 && new Set(profileLabelBySourceId.values()).size > 1;
 
   const priorDecBySourceId = useMemo(() => {
     const map = new Map<string, number | null>();
@@ -310,6 +351,7 @@ export default function NwrbManager(p: NwrbManagerProps) {
         (s) => s.source_id === source.id && s.report_year === year && s.period_key === periodKey,
       );
       const stampSig = Boolean(p.userSignatureData) ? p.userSignatureData : null;
+      const srcPermittee = resolveSourcePermittee(source, permittee, profiles);
       const { error: upErr } = await sb.from('nwrb_quarterly_submissions').upsert(
         {
           organization_id: p.orgId,
@@ -321,13 +363,13 @@ export default function NwrbManager(p: NwrbManagerProps) {
           status: nextStatus,
           submitted_date: nextStatus === 'submitted' ? p.today : null,
           prepared_by: nextStatus === 'prepared' ? (p.userId || null) : existing?.prepared_by ?? null,
-          prepared_by_name: existing?.prepared_by_name || permittee.default_prepared_by_name || p.userName,
-          prepared_by_title: existing?.prepared_by_title || permittee.default_prepared_by_title || p.userJobTitle,
+          prepared_by_name: existing?.prepared_by_name || srcPermittee.default_prepared_by_name || p.userName,
+          prepared_by_title: existing?.prepared_by_title || srcPermittee.default_prepared_by_title || p.userJobTitle,
           prepared_signature_data:
             nextStatus === 'prepared' ? stampSig : existing?.prepared_signature_data ?? null,
           submitted_by: nextStatus === 'submitted' ? (p.userId || null) : null,
-          submitted_by_name: existing?.submitted_by_name || permittee.default_submitted_by_name || p.userName,
-          submitted_by_title: existing?.submitted_by_title || permittee.default_submitted_by_title || p.userJobTitle,
+          submitted_by_name: existing?.submitted_by_name || srcPermittee.default_submitted_by_name || p.userName,
+          submitted_by_title: existing?.submitted_by_title || srcPermittee.default_submitted_by_title || p.userJobTitle,
           submitted_signature_data: nextStatus === 'submitted' ? stampSig : null,
           include_digital_signatures: Boolean(stampSig),
           updated_at: new Date().toISOString(),
@@ -544,9 +586,11 @@ export default function NwrbManager(p: NwrbManagerProps) {
           label="Permittee / Water Utility"
           value={permittee.permittee_name || 'Not Set'}
           subtitle={
-            permittee.default_submitted_by_name
-              ? `Submitted by: ${permittee.default_submitted_by_name}`
-              : 'Configure permittee in Permits & Setup'
+            profiles.length > 0
+              ? `+ ${profiles.length} more permittee profile${profiles.length === 1 ? '' : 's'} (see groups below)`
+              : permittee.default_submitted_by_name
+                ? `Submitted by: ${permittee.default_submitted_by_name}`
+                : 'Configure permittee in Permits & Setup'
           }
         />
       </div>
@@ -589,7 +633,13 @@ export default function NwrbManager(p: NwrbManagerProps) {
                 </tr>
               </thead>
               <tbody>
-                {rowsBySource.map(({ source, periodRows, totalM3, filledCount, expectedCount, grantedMaxM3, utilPct, submission }) => {
+                {rowsBySource.map(({ source, periodRows, totalM3, filledCount, expectedCount, grantedMaxM3, utilPct, submission }, rowIdx) => {
+                  const groupLabel = profileLabelBySourceId.get(source.id) ?? '';
+                  const prevSource = rowIdx > 0 ? rowsBySource[rowIdx - 1].source : null;
+                  const startsGroup =
+                    showProfileHeaders &&
+                    (!prevSource || profileLabelBySourceId.get(prevSource.id) !== groupLabel);
+                  const matrixColSpan = 1 + (periodKey !== 'YTD' && periodKey !== 'CUSTOM' ? period.includedMonths.length : 1) + 4;
                   const statusTone =
                     submission?.status === 'submitted'
                       ? 'ok'
@@ -604,7 +654,18 @@ export default function NwrbManager(p: NwrbManagerProps) {
                         : 'Draft';
 
                   return (
-                    <tr key={source.id}>
+                    <Fragment key={source.id}>
+                    {startsGroup && (
+                      <tr className="nwrb-profile-group-row">
+                        <td colSpan={matrixColSpan}>
+                          <strong>{groupLabel}</strong>
+                          <span className="text-secondary-xs">
+                            {' '}· {resolveSourcePermittee(source, permittee, profiles).permittee_name || 'Permittee not set'}
+                          </span>
+                        </td>
+                      </tr>
+                    )}
+                    <tr>
                       <td>
                         <div className="font-bold">{source.source_name}</div>
                         <div className="text-secondary-xs">
@@ -710,6 +771,7 @@ export default function NwrbManager(p: NwrbManagerProps) {
                         </div>
                       </td>
                     </tr>
+                    </Fragment>
                   );
                 })}
               </tbody>
@@ -725,6 +787,7 @@ export default function NwrbManager(p: NwrbManagerProps) {
           orgId={p.orgId}
           userId={p.userId}
           permittee={permittee}
+          profiles={profiles}
           sources={sources}
           pmLocations={p.pmLocations}
           initialSourceId={setupSourceId}
@@ -767,6 +830,7 @@ export default function NwrbManager(p: NwrbManagerProps) {
           open={Boolean(printIds)}
           onClose={() => setPrintIds(null)}
           permittee={permittee}
+          profiles={profiles}
           sources={sources}
           initialSelectedIds={printIds}
           period={period}

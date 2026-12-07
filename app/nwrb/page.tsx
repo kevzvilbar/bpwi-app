@@ -1,4 +1,11 @@
 import { redirect } from 'next/navigation';
+import {
+  NWRB_EXTRA_PROFILE_COLUMNS,
+  NWRB_SOURCE_COLUMNS,
+  NWRB_SOURCE_COLUMNS_LEGACY,
+  isMissingNwrbProfileSchemaError,
+  type NwrbExtraPermitteeProfile,
+} from '@/lib/nwrb-profiles';
 import { getProfile } from '@/lib/profile';
 import { manilaToday } from '@/lib/date';
 import { fetchPmLocations, isMissingPmLocationsTableError, type PmLocationRow } from '@/lib/pm-locations';
@@ -39,7 +46,7 @@ export default async function NwrbPage() {
     default_submitted_by_title: '',
   };
 
-  const [locRes, permRes, srcRes, readRes, repRes, subRes, paviaRes] = await Promise.all([
+  const [locRes, permRes, srcResNew, readRes, repRes, subRes, paviaRes, profilesRes] = await Promise.all([
     fetchPmLocations(p.sb, { includeOrganizationId: true }),
     p.sb
       .from('nwrb_permittee_profile')
@@ -48,7 +55,7 @@ export default async function NwrbPage() {
       .maybeSingle(),
     p.sb
       .from('nwrb_sources')
-      .select('id, organization_id, location_id, source_name, source_kind, permit_type, permit_no, purpose, granted_lps, date_issued, source_location, nwrb_tag_no, latitude, longitude, permittee_override, meter_brand, meter_serial_no, meter_size, is_meter_tested, test_result, date_tested, testing_lab, pavia_meter_column, is_active, sort_order')
+      .select(NWRB_SOURCE_COLUMNS)
       .eq('organization_id', p.orgId)
       .order('sort_order')
       .order('source_name'),
@@ -74,7 +81,24 @@ export default async function NwrbPage() {
       .gte('reading_date', `${currentYear - 1}-12-01`)
       .lte('reading_date', `${currentYear}-12-31`)
       .order('reading_date'),
+    p.sb
+      .from('nwrb_permittee_profiles')
+      .select(NWRB_EXTRA_PROFILE_COLUMNS)
+      .eq('organization_id', p.orgId)
+      .order('sort_order')
+      .order('profile_name'),
   ]);
+
+  // Before migration 064 is applied the profile column does not exist: fall back to the legacy column list.
+  const srcRes = isMissingNwrbProfileSchemaError(srcResNew.error)
+    ? await p.sb
+        .from('nwrb_sources')
+        .select(NWRB_SOURCE_COLUMNS_LEGACY)
+        .eq('organization_id', p.orgId)
+        .order('sort_order')
+        .order('source_name')
+    : srcResNew;
+  const profiles = profilesRes.error ? [] : ((profilesRes.data ?? []) as unknown as NwrbExtraPermitteeProfile[]);
 
   const pmLocationsReady = !locRes.error || !isMissingPmLocationsTableError(locRes.error);
   const pmLocations: PmLocationRow[] =
@@ -113,7 +137,8 @@ export default async function NwrbPage() {
       initialError={loadErrors.join(' · ')}
       pmLocations={pmLocations}
       initialPermittee={(permRes.data as NwrbPermitteeProfile | null) ?? emptyPermittee}
-      initialSources={schemaMissing ? [] : ((srcRes.data ?? []) as NwrbSourceRow[])}
+      initialSources={schemaMissing ? [] : ((srcRes.data ?? []) as unknown as NwrbSourceRow[])}
+      initialProfiles={schemaMissing ? [] : profiles}
       initialReadings={schemaMissing ? [] : ((readRes.data ?? []) as NwrbMonthlyReadingRow[])}
       initialReplacements={schemaMissing ? [] : ((repRes.data ?? []) as NwrbMeterReplacementRow[])}
       initialSubmissions={schemaMissing ? [] : ((subRes.data ?? []) as NwrbQuarterlySubmissionRow[])}
