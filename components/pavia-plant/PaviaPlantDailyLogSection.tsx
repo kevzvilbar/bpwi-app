@@ -104,6 +104,7 @@ export default function PaviaPlantDailyLogSection({
     { key: 'cl-liq', group: 'chem', name: 'Cl₂ liquid', unit: 'L', kind: 'qty', value: (d) => d.chlorineLiqL },
     { key: 'bags-new', group: 'chem', name: 'Bags new', unit: 'pcs', kind: 'count', value: (d) => d.newBagFilters },
     { key: 'bags-washed', group: 'chem', name: 'Bags washed', unit: 'pcs', kind: 'count', value: (d) => d.washedBagFilters },
+    { key: 'bags-restocked', group: 'chem', name: 'Bags restocked', unit: 'pcs', kind: 'count', value: (d) => d.washedReturnedBagFilters ?? 0 },
     ...(canManageCosts
       ? ([
           { key: 'c-chem', group: 'cost', name: 'Chemicals', unit: '₱', kind: 'php', value: (d) => d.totalChemCostPhp },
@@ -196,6 +197,7 @@ export default function PaviaPlantDailyLogSection({
                   <div className="text-secondary-xs tabular-nums">
                     BW: {fmtNum(d.backwashM3, 1)} m³ · PAC: {fmtNum(d.pacKg, 1)} kg · Poly:{' '}
                     {fmtNum(d.polymerKg, 1)} kg · 5 µm Bags: {d.newBagFilters} new / {d.washedBagFilters} washed
+                    {(d.washedReturnedBagFilters ?? 0) > 0 ? ` / +${d.washedReturnedBagFilters} restocked` : ''}
                   </div>
                   {canManageCosts && (
                     <div className="text-xs font-bold tabular-nums">

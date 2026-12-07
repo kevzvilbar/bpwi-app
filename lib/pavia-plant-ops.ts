@@ -241,6 +241,7 @@ export interface PaviaDayMetrics {
   backwashRuns: number;
   newBagFilters: number;
   washedBagFilters: number;
+  washedReturnedBagFilters: number;
   discardedBagFilters: number;
   // Water quality & Genset (#3 & #4)
   rawTurbidityNtu: number | null;
@@ -293,6 +294,7 @@ export interface PaviaPeriodTotals {
   backwashRuns: number;
   newBagFilters: number;
   washedBagFilters: number;
+  washedReturnedBagFilters: number;
   discardedBagFilters: number;
   avgRawTurbidityNtu: number | null;
   avgProductTurbidityNtu: number | null;
@@ -606,6 +608,7 @@ function extractActivitySignals(act: PaviaPlantActivityRow) {
     backwashRuns: 0,
     newBagFilters: 0,
     washedBagFilters: 0,
+    washedReturnedBagFilters: 0,
     discardedBagFilters: 0,
     rawTurbiditySamples: [] as number[],
     productTurbiditySamples: [] as number[],
@@ -654,6 +657,7 @@ function extractActivitySignals(act: PaviaPlantActivityRow) {
     const counts = extractBagFilterCounts(d);
     out.newBagFilters = counts.newCount;
     out.washedBagFilters = counts.washedCount;
+    out.washedReturnedBagFilters = counts.washedReturnedCount;
     out.discardedBagFilters = counts.discardedCount;
   } else if (act.activity_type === 'water_sampling') {
     const turb = optNonNegNum(d.turbidityNtu);
@@ -741,6 +745,7 @@ export function buildPaviaPlantSummary(params: {
       backwashRuns: number;
       newBagFilters: number;
       washedBagFilters: number;
+      washedReturnedBagFilters: number;
       discardedBagFilters: number;
       rawTurbiditySamples: number[];
       productTurbiditySamples: number[];
@@ -765,6 +770,7 @@ export function buildPaviaPlantSummary(params: {
       backwashRuns: 0,
       newBagFilters: 0,
       washedBagFilters: 0,
+      washedReturnedBagFilters: 0,
       discardedBagFilters: 0,
       rawTurbiditySamples: [],
       productTurbiditySamples: [],
@@ -782,6 +788,7 @@ export function buildPaviaPlantSummary(params: {
     agg.backwashRuns += ext.backwashRuns;
     agg.newBagFilters += ext.newBagFilters;
     agg.washedBagFilters += ext.washedBagFilters;
+    agg.washedReturnedBagFilters += ext.washedReturnedBagFilters;
     agg.discardedBagFilters += ext.discardedBagFilters;
     agg.rawTurbiditySamples.push(...ext.rawTurbiditySamples);
     agg.productTurbiditySamples.push(...ext.productTurbiditySamples);
@@ -814,6 +821,7 @@ export function buildPaviaPlantSummary(params: {
       backwashRuns: 0,
       newBagFilters: 0,
       washedBagFilters: 0,
+      washedReturnedBagFilters: 0,
       discardedBagFilters: 0,
       rawTurbiditySamples: [],
       productTurbiditySamples: [],
@@ -991,6 +999,7 @@ export function buildPaviaPlantSummary(params: {
       backwashRuns: act.backwashRuns,
       newBagFilters: act.newBagFilters,
       washedBagFilters: act.washedBagFilters,
+      washedReturnedBagFilters: act.washedReturnedBagFilters,
       discardedBagFilters: act.discardedBagFilters,
       rawTurbidityNtu: avgOrNull(act.rawTurbiditySamples, 2),
       productTurbidityNtu:
@@ -1043,6 +1052,7 @@ export function buildPaviaPlantSummary(params: {
     backwashRuns: 0,
     newBagFilters: 0,
     washedBagFilters: 0,
+    washedReturnedBagFilters: 0,
     discardedBagFilters: 0,
     avgRawTurbidityNtu: null,
     avgProductTurbidityNtu: null,
@@ -1109,6 +1119,7 @@ export function buildPaviaPlantSummary(params: {
     totals.backwashRuns += day.backwashRuns;
     totals.newBagFilters += day.newBagFilters;
     totals.washedBagFilters += day.washedBagFilters;
+    totals.washedReturnedBagFilters += day.washedReturnedBagFilters;
     totals.discardedBagFilters += day.discardedBagFilters;
 
     if (day.rawTurbidityNtu !== null) rawTurbs.push(day.rawTurbidityNtu);
@@ -1182,7 +1193,8 @@ const PAVIA_RUNWAY_CODES = [
   { code: 'PAC', label: 'Poly Aluminum Chloride (PAC)', defaultUnit: 'kg' },
   { code: 'POLYMER_CATIONIC', label: 'Polymer (Cationic)', defaultUnit: 'kg' },
   { code: 'CHLORINE_GRAN', label: 'Chlorine (Granules)', defaultUnit: 'kg' },
-  { code: 'BAG_FILTER_5UM', label: 'Bag Filter — 5 µm', defaultUnit: 'pcs' },
+  { code: 'BAG_FILTER_5UM', label: 'Bag Filter — 5 µm (New)', defaultUnit: 'pcs' },
+  { code: 'BAG_FILTER_5UM_WASHED', label: 'Bag Filter — 5 µm (Washed Ready)', defaultUnit: 'pcs' },
 ] as const;
 
 /**
@@ -1202,16 +1214,36 @@ export function buildPaviaStockRunway(params: {
     paviaBalByItem.set(b.item_id, (paviaBalByItem.get(b.item_id) ?? 0) + Number(b.balance ?? 0));
   }
 
-  const windowDays = Math.max(1, summary.compliance.loggedDays || summary.days.filter((d) => d.pacKg > 0 || d.polymerKg > 0 || d.newBagFilters > 0).length || 1);
+  const windowDays = Math.max(
+    1,
+    summary.compliance.loggedDays ||
+      summary.days.filter(
+        (d) =>
+          d.pacKg > 0 ||
+          d.polymerKg > 0 ||
+          d.newBagFilters > 0 ||
+          d.washedBagFilters > 0 ||
+          d.washedReturnedBagFilters > 0,
+      ).length ||
+      1,
+  );
 
   const burnTotals: Record<string, number> = {
     PAC: summary.totals.pacKg,
     POLYMER_CATIONIC: summary.totals.polymerKg,
     CHLORINE_GRAN: summary.totals.chlorineGranKg,
     BAG_FILTER_5UM: summary.totals.newBagFilters,
+    BAG_FILTER_5UM_WASHED: summary.totals.washedBagFilters,
   };
 
-  return PAVIA_RUNWAY_CODES.map((spec) => {
+  const hasWashedSkuOrActivity =
+    itemByCode.has('BAG_FILTER_5UM_WASHED') ||
+    summary.totals.washedBagFilters > 0 ||
+    summary.totals.washedReturnedBagFilters > 0;
+
+  return PAVIA_RUNWAY_CODES.filter((spec) =>
+    spec.code !== 'BAG_FILTER_5UM_WASHED' || hasWashedSkuOrActivity,
+  ).map((spec) => {
     const item = itemByCode.get(spec.code);
     const currentBalance = item ? round3(paviaBalByItem.get(item.id) ?? 0) : 0;
     const lowThreshold = Number(item?.low_stock_threshold ?? 0);
@@ -1331,6 +1363,17 @@ export function evaluatePaviaPlantAlerts(params: {
   }
 
   for (const item of stockRunway) {
+    if (item.code === 'BAG_FILTER_5UM_WASHED') {
+      if (summary.totals.washedBagFilters > 0 && (item.status === 'out' || item.status === 'critical')) {
+        alerts.push({
+          id: `stock-${item.code}`,
+          tone: 'warn',
+          title: `${item.label} ${item.status === 'out' ? 'out of stock' : `low (${item.daysRemaining ?? '<3'} days left)`}`,
+          detail: `Pavia Plant washed 5 µm balance: ${item.currentBalance} ${item.unit}. Wash dirty filters to replenish ready stock.`,
+        });
+      }
+      continue;
+    }
     if (item.status === 'out' || item.status === 'critical') {
       alerts.push({
         id: `stock-${item.code}`,
@@ -1494,6 +1537,7 @@ export function buildPaviaPlantCsv(
     'Chlorine Liq (L)',
     'New Bag Filters (pcs)',
     'Washed Bag Filters (pcs)',
+    'Washed Filters Restocked (pcs)',
     'Specific Energy (kWh/m3 Dist)',
   ];
   const costHeaders = opts.includeCosts
@@ -1536,6 +1580,7 @@ export function buildPaviaPlantCsv(
       day.chlorineLiqL.toFixed(2),
       String(day.newBagFilters),
       String(day.washedBagFilters),
+      String(day.washedReturnedBagFilters),
       fmt(day.specificEnergyDistKwhPerM3, 3),
     ];
     const costRow = opts.includeCosts

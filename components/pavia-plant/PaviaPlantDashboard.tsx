@@ -127,6 +127,7 @@ export default function PaviaPlantDashboard({
       d.backwashM3 > 0 ||
       d.newBagFilters > 0 ||
       d.washedBagFilters > 0 ||
+      d.washedReturnedBagFilters > 0 ||
       d.gensetDieselL > 0 ||
       d.rawTurbidityNtu !== null ||
       d.productTurbidityNtu !== null,
@@ -323,11 +324,24 @@ export default function PaviaPlantDashboard({
           }
           sparkline={<Sparkline points={chemSeries} label={chemLabel} unit={chemUnit} tone="warn" />}
         />
-        <StatCard
-          label="5 µm Bag Filters (BF1–12)"
-          value={`${totals.newBagFilters} new · ${totals.washedBagFilters} washed`}
-          subtitle="New deducts stock · Washed = 0 stock reuse"
-        />
+        {(() => {
+          const washedReadyStock = stockRunway.find((r) => r.code === 'BAG_FILTER_5UM_WASHED') ?? null;
+          return (
+            <StatCard
+              label="5 µm Bag Filters (BF1–12)"
+              value={`${totals.newBagFilters} new · ${totals.washedBagFilters} washed${
+                totals.washedReturnedBagFilters > 0 ? ` · +${totals.washedReturnedBagFilters} restocked` : ''
+              }`}
+              subtitle={
+                washedReadyStock
+                  ? canManageCosts
+                    ? `Ready washed stock: ${washedReadyStock.currentBalance} ${washedReadyStock.unit} · Washed = ₱0`
+                    : `Ready washed stock: ${washedReadyStock.currentBalance} ${washedReadyStock.unit} · Recycled ready stock`
+                  : 'New & washed draw from separate stocks'
+              }
+            />
+          );
+        })()}
       </div>
 
       {/* Heads & Admin Only: Production Cost KPI Cards */}

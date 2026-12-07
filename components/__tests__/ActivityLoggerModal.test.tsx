@@ -1266,9 +1266,53 @@ describe('ActivityLoggerModal', () => {
       details: expect.objectContaining({
         micronRating: '5',
         consumableCode: 'BAG_FILTER_5UM',
+        washedConsumableCode: 'BAG_FILTER_5UM_WASHED',
         newCount: 2,
         washedCount: 3,
+        washedReturnedCount: 0,
         housings: ['BF1', 'BF2'],
+      }),
+    });
+  });
+
+  it('allows logging a washing-only Bag Filter restock at Pavia Plant with no housings selected', async () => {
+    const user = userEvent.setup();
+    const onSaved = vi.fn();
+    activityInsertSingleMock.mockResolvedValue({
+      data: makeSavedRow({ activity_type: 'bag_filter_replacement', site_or_well: 'Pavia Plant' }),
+      error: null,
+    });
+
+    render(
+      <ActivityLoggerModal
+        {...loggerProps}
+        pmLocations={[...SAVED_PM_LOCATIONS, { id: 'loc-pavia', name: 'Pavia Plant', sort_order: 2 }]}
+        onClose={vi.fn()}
+        onSaved={onSaved}
+      />,
+    );
+
+    await user.selectOptions(screen.getByLabelText(/Activity Type \*/i), 'bag_filter_replacement');
+    const siteInput = screen.getByLabelText(/Well \/ Pump \/ Site \*/i);
+    await user.type(siteInput, 'Pavia');
+    const listbox = await screen.findByRole('listbox');
+    fireEvent.mouseDown(within(listbox).getByRole('option', { name: /Pavia Plant/i }));
+
+    await user.type(screen.getByLabelText('Dirty bag filters washed and restocked qty'), '6');
+    await user.click(screen.getByRole('button', { name: 'Test attach GPS' }));
+    await user.click(screen.getByRole('button', { name: 'Submit Activity Log' }));
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+    expect(activityInsertPayloads[0]).toMatchObject({
+      activity_type: 'bag_filter_replacement',
+      site_or_well: 'Pavia Plant',
+      details: expect.objectContaining({
+        micronRating: '5',
+        consumableCode: 'BAG_FILTER_5UM',
+        washedConsumableCode: 'BAG_FILTER_5UM_WASHED',
+        newCount: 0,
+        washedCount: 0,
+        washedReturnedCount: 6,
       }),
     });
   });

@@ -15,7 +15,7 @@ const QUICK_LOG_ACTIONS = [
   { activityType: CHLORINE_REFILL_ACTIVITY_TYPE, label: '+ Chlorine' },
   { activityType: STOCK_TRANSFER_ACTIVITY_TYPE, label: '+ Transfer Stock' },
   { activityType: 'backwash', label: '+ MMF Backwash' },
-  { activityType: BAG_FILTER_ACTIVITY_TYPE, label: '+ 5 µm Bag Filter' },
+  { activityType: BAG_FILTER_ACTIVITY_TYPE, label: '+ 5 µm Bag Filter / Wash' },
   { activityType: 'water_sampling', label: '+ Water Sample' },
   { activityType: 'genset_fuel_refill', label: '+ Genset Fuel' },
 ] as const;

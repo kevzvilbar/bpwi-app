@@ -181,7 +181,7 @@ export const MOVEMENT_TYPE_LABELS: Record<ConsumableMovementType, string> = {
   transfer_in: 'Transfer In',
   transfer_out: 'Transfer Out',
   activity_usage: 'Auto · Activity Log',
-  activity_delivery: 'Auto · Delivery Log',
+  activity_delivery: 'Auto · Activity Restock',
 };
 
 export function normalizeInventorySiteKey(raw: string): string {

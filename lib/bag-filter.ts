@@ -4,8 +4,10 @@
  * Supports:
  * - Pavia Plant (`5 µm` default, BF1–BF12 housings grouped by MMF 1–4)
  * - Deep Wells (`50 µm`, `100 µm`, `150 µm`)
- * - New vs Washed/Recycled tracking: ONLY `newCount` deducts inventory stock & adds cost;
- *   `washedCount` records 0 stock deduction and ₱0 cost so recycled filters are never double-charged.
+ * - New vs Washed/Recycled vs Dirty Washed & Restocked tracking:
+ *   - `newCount` deducts new stock (`BAG_FILTER_<M>UM`) & adds unit cost.
+ *   - `washedCount` deducts ready washed stock (`BAG_FILTER_<M>UM_WASHED`) & adds ₱0 cost so recycled filters are never double-charged.
+ *   - `washedReturnedCount` adds cleaned filters back into ready washed stock (`BAG_FILTER_<M>UM_WASHED`) & adds ₱0 cost.
  *
  * Intentionally free of `@/` path-alias imports so `node --test` executes it directly.
  */
@@ -46,10 +48,18 @@ export const BAG_FILTER_CODE_BY_MICRON: Record<BagFilterMicron, string> = {
   '150': 'BAG_FILTER_150UM',
 };
 
+export const BAG_FILTER_WASHED_CODE_BY_MICRON: Record<BagFilterMicron, string> = {
+  '5': 'BAG_FILTER_5UM_WASHED',
+  '50': 'BAG_FILTER_50UM_WASHED',
+  '100': 'BAG_FILTER_100UM_WASHED',
+  '150': 'BAG_FILTER_150UM_WASHED',
+};
+
 export interface BagFilterFormState {
   micronRating: BagFilterMicron;
   newCount: string;
   washedCount: string;
+  washedReturnedCount: string;
   discardedCount: string;
   housings: string[];
   housingNote: string;
@@ -59,6 +69,7 @@ export const INITIAL_BAG_FILTER_STATE: BagFilterFormState = {
   micronRating: '5',
   newCount: '',
   washedCount: '',
+  washedReturnedCount: '',
   discardedCount: '',
   housings: [],
   housingNote: '',
@@ -75,6 +86,10 @@ export function normalizeBagFilterMicron(raw: unknown): BagFilterMicron | null {
 
 export function bagFilterConsumableCode(micron: BagFilterMicron): string {
   return BAG_FILTER_CODE_BY_MICRON[micron];
+}
+
+export function bagFilterWashedConsumableCode(micron: BagFilterMicron): string {
+  return BAG_FILTER_WASHED_CODE_BY_MICRON[micron];
 }
 
 export function formatBagFilterMicronLabel(micron: BagFilterMicron): string {
@@ -130,6 +145,12 @@ export function hydrateBagFilterDetails(d: Record<string, unknown>): BagFilterFo
   if (washedVal !== null && washedVal > 0) next.washedCount = String(washedVal);
   else if (washedVal === 0 && typeof d.washedCount === 'string' && d.washedCount.trim() === '0') next.washedCount = '0';
 
+  const washedRetVal = parseNonNegIntOrNull(d.washedReturnedCount);
+  if (washedRetVal !== null && washedRetVal > 0) next.washedReturnedCount = String(washedRetVal);
+  else if (washedRetVal === 0 && typeof d.washedReturnedCount === 'string' && d.washedReturnedCount.trim() === '0') {
+    next.washedReturnedCount = '0';
+  }
+
   const discVal = parseNonNegIntOrNull(d.discardedCount);
   if (discVal !== null && discVal > 0) next.discardedCount = String(discVal);
 
@@ -152,6 +173,7 @@ export function buildBagFilterPayload(f?: Partial<BagFilterFormState> | null): R
   const state = resolveBagFilterState(f);
   const newParsed = parseIntFieldState(state.newCount);
   const washedParsed = parseIntFieldState(state.washedCount);
+  const washedReturnedParsed = parseIntFieldState(state.washedReturnedCount);
   const discardedParsed = parseIntFieldState(state.discardedCount);
   const micron = normalizeBagFilterMicron(state.micronRating) ?? '5';
   const housings = cleanHousings(state.housings);
@@ -160,8 +182,10 @@ export function buildBagFilterPayload(f?: Partial<BagFilterFormState> | null): R
   return {
     micronRating: micron,
     consumableCode: bagFilterConsumableCode(micron),
+    washedConsumableCode: bagFilterWashedConsumableCode(micron),
     newCount: newParsed.valid ? newParsed.value : 0,
     washedCount: washedParsed.valid ? washedParsed.value : 0,
+    washedReturnedCount: washedReturnedParsed.valid ? washedReturnedParsed.value : 0,
     discardedCount: discardedParsed.valid && discardedParsed.present ? discardedParsed.value : null,
     housings: housings.length > 0 ? housings : null,
     housingNote,
@@ -188,12 +212,16 @@ export function validateBagFilter(
   if (!washedParsed.valid) {
     return 'Washed / recycled bag filter count must be a whole number (0 or more).';
   }
+  const washedReturnedParsed = parseIntFieldState(state.washedReturnedCount);
+  if (!washedReturnedParsed.valid) {
+    return 'Washed & restocked bag filter count must be a whole number (0 or more).';
+  }
   const discardedParsed = parseIntFieldState(state.discardedCount);
   if (!discardedParsed.valid) {
     return 'Retired / damaged bag filter count must be a whole number (0 or more).';
   }
-  if (newParsed.value + washedParsed.value <= 0) {
-    return 'Enter at least 1 New or Washed/Recycled bag filter installed.';
+  if (newParsed.value + washedParsed.value + washedReturnedParsed.value <= 0) {
+    return 'Enter at least 1 New, Washed/Recycled installed, or Washed & restocked bag filter.';
   }
   return null;
 }
@@ -202,6 +230,7 @@ export function extractBagFilterCounts(d: Record<string, unknown>): {
   micron: BagFilterMicron;
   newCount: number;
   washedCount: number;
+  washedReturnedCount: number;
   discardedCount: number;
   housings: string[];
   housingNote: string;
@@ -209,22 +238,27 @@ export function extractBagFilterCounts(d: Record<string, unknown>): {
   const micron = normalizeBagFilterMicron(d.micronRating) ?? '5';
   const newCount = parseNonNegIntOrNull(d.newCount) ?? 0;
   const washedCount = parseNonNegIntOrNull(d.washedCount) ?? 0;
+  const washedReturnedCount = parseNonNegIntOrNull(d.washedReturnedCount) ?? 0;
   const discardedCount = parseNonNegIntOrNull(d.discardedCount) ?? 0;
   const housings = cleanHousings(d.housings);
   const housingNote = typeof d.housingNote === 'string' ? d.housingNote.trim() : '';
-  return { micron, newCount, washedCount, discardedCount, housings, housingNote };
+  return { micron, newCount, washedCount, washedReturnedCount, discardedCount, housings, housingNote };
 }
 
 export function describeBagFilter(d: Record<string, unknown>): Array<{ label: string; value: string }> {
-  const { micron, newCount, washedCount, discardedCount, housings, housingNote } = extractBagFilterCounts(d);
+  const { micron, newCount, washedCount, washedReturnedCount, discardedCount, housings, housingNote } =
+    extractBagFilterCounts(d);
   const out: Array<{ label: string; value: string }> = [
     { label: 'Micron Rating', value: `${micron} µm` },
   ];
   if (newCount > 0) {
-    out.push({ label: 'New Installed', value: `${newCount} pcs (stock deducted)` });
+    out.push({ label: 'New Installed', value: `${newCount} pcs (new stock -${newCount})` });
   }
   if (washedCount > 0) {
-    out.push({ label: 'Washed / Recycled', value: `${washedCount} pcs (0 stock / ₱0)` });
+    out.push({ label: 'Washed Installed', value: `${washedCount} pcs (washed stock -${washedCount} · ₱0)` });
+  }
+  if (washedReturnedCount > 0) {
+    out.push({ label: 'Washed & Restocked', value: `${washedReturnedCount} pcs (washed stock +${washedReturnedCount})` });
   }
   if (discardedCount > 0) {
     out.push({ label: 'Retired / Damaged', value: `${discardedCount} pcs` });

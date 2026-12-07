@@ -142,7 +142,7 @@ describe('pavia-plant-ops engine', () => {
         activity_date: '2026-12-01',
         activity_type: 'bag_filter_replacement',
         site_or_well: 'Pavia Plant',
-        details: { micronRating: '5', newCount: 2, washedCount: 4 },
+        details: { micronRating: '5', newCount: 2, washedCount: 4, washedReturnedCount: 5 },
         is_sample: false,
       },
       // Sample & non-Pavia rows MUST be ignored!
@@ -202,6 +202,8 @@ describe('pavia-plant-ops engine', () => {
     assert.equal(day1.recoveryPct, 88); // 440 / 500 = 88%
     assert.equal(day1.newBagFilters, 2);
     assert.equal(day1.washedBagFilters, 4);
+    assert.equal(day1.washedReturnedBagFilters, 5);
+    assert.equal(summary.totals.washedReturnedBagFilters, 5);
 
     // Production cost = Chem (1000 + 400 + 450 = 1850) + Power (2000) = 3850
     // New Bag Filter cost = 600 (washed = 0); All-In = 4450
@@ -224,6 +226,7 @@ describe('pavia-plant-ops engine', () => {
     assert.doesNotMatch(opCsv, /Production Cost|PHP|Unit Cost/i);
     const mgrCsv = buildPaviaPlantCsv(summary, { includeCosts: true });
     assert.match(mgrCsv, /Production Cost Chem\+Energy \(PHP\)/);
+    assert.match(mgrCsv, /Washed Filters Restocked \(pcs\)/);
     assert.match(mgrCsv, /3850\.00/);
   });
 
@@ -376,16 +379,19 @@ describe('pavia-plant-ops engine', () => {
         { id: 'i-poly', code: 'POLYMER_CATIONIC', unit: 'kg', low_stock_threshold: 10 },
         { id: 'i-cl', code: 'CHLORINE_GRAN', unit: 'kg', low_stock_threshold: 25 },
         { id: 'i-bf', code: 'BAG_FILTER_5UM', unit: 'pcs', low_stock_threshold: 10 },
+        { id: 'i-bfw', code: 'BAG_FILTER_5UM_WASHED', unit: 'pcs', low_stock_threshold: 6 },
       ],
       balances: [
         { site_name: 'Pavia Plant', item_id: 'i-pac', balance: 75 },
         { site_name: 'Pavia Plant', item_id: 'i-bf', balance: 0 },
+        { site_name: 'Pavia Plant', item_id: 'i-bfw', balance: 0 },
         { site_name: 'Well 4', item_id: 'i-pac', balance: 999 },
       ],
     });
     assert.equal(stockRunway.find((r) => r.code === 'PAC')?.status, 'critical');
     assert.equal(stockRunway.find((r) => r.code === 'PAC')?.daysRemaining, 1.5);
     assert.equal(stockRunway.find((r) => r.code === 'BAG_FILTER_5UM')?.status, 'out');
+    assert.equal(stockRunway.find((r) => r.code === 'BAG_FILTER_5UM_WASHED')?.status, 'out');
 
     const alerts = evaluatePaviaPlantAlerts({
       summary: opSummary,
@@ -402,6 +408,10 @@ describe('pavia-plant-ops engine', () => {
     assert.ok(alertIds.includes('high-turbidity'));
     assert.ok(alertIds.includes('stock-PAC'));
     assert.ok(alertIds.includes('stock-BAG_FILTER_5UM'));
+    const washedAlert = alerts.find((a) => a.id === 'stock-BAG_FILTER_5UM_WASHED');
+    assert.ok(washedAlert);
+    assert.equal(washedAlert.tone, 'warn');
+    assert.match(washedAlert.detail, /Wash dirty filters to replenish/i);
     assert.equal(alerts.some((a) => `${a.title} ${a.detail}`.includes('₱')), false);
 
     const health = buildPaviaAssetHealth({

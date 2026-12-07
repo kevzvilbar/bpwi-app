@@ -18,7 +18,11 @@ export type StockTransferItemCode =
   | 'BAG_FILTER_5UM'
   | 'BAG_FILTER_50UM'
   | 'BAG_FILTER_100UM'
-  | 'BAG_FILTER_150UM';
+  | 'BAG_FILTER_150UM'
+  | 'BAG_FILTER_5UM_WASHED'
+  | 'BAG_FILTER_50UM_WASHED'
+  | 'BAG_FILTER_100UM_WASHED'
+  | 'BAG_FILTER_150UM_WASHED';
 
 export interface TransferPackPreset {
   id: string;
@@ -114,6 +118,34 @@ export const STOCK_TRANSFER_ITEMS: readonly StockTransferItemSpec[] = [
     code: 'BAG_FILTER_150UM',
     label: 'Bag Filter — 150 µm (Well)',
     shortLabel: 'Bag Filter 150 µm',
+    baseUnit: 'pcs',
+    packOptions: [{ id: 'pcs', label: 'Pieces (pcs)', shortLabel: 'pc', factor: 1 }],
+  },
+  {
+    code: 'BAG_FILTER_5UM_WASHED',
+    label: 'Bag Filter — 5 µm (Washed)',
+    shortLabel: 'Washed Bag 5 µm',
+    baseUnit: 'pcs',
+    packOptions: [{ id: 'pcs', label: 'Pieces (pcs)', shortLabel: 'pc', factor: 1 }],
+  },
+  {
+    code: 'BAG_FILTER_50UM_WASHED',
+    label: 'Bag Filter — 50 µm (Washed)',
+    shortLabel: 'Washed Bag 50 µm',
+    baseUnit: 'pcs',
+    packOptions: [{ id: 'pcs', label: 'Pieces (pcs)', shortLabel: 'pc', factor: 1 }],
+  },
+  {
+    code: 'BAG_FILTER_100UM_WASHED',
+    label: 'Bag Filter — 100 µm (Washed)',
+    shortLabel: 'Washed Bag 100 µm',
+    baseUnit: 'pcs',
+    packOptions: [{ id: 'pcs', label: 'Pieces (pcs)', shortLabel: 'pc', factor: 1 }],
+  },
+  {
+    code: 'BAG_FILTER_150UM_WASHED',
+    label: 'Bag Filter — 150 µm (Washed)',
+    shortLabel: 'Washed Bag 150 µm',
     baseUnit: 'pcs',
     packOptions: [{ id: 'pcs', label: 'Pieces (pcs)', shortLabel: 'pc', factor: 1 }],
   },

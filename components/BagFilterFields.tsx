@@ -47,6 +47,7 @@ export default function BagFilterFields({ fields, setFields, siteOrWell }: BagFi
 
   const newQty = posWholeNum(bf.newCount);
   const washedQty = posWholeNum(bf.washedCount);
+  const washedReturnedQty = posWholeNum(bf.washedReturnedCount);
 
   return (
     <FieldSection
@@ -55,9 +56,10 @@ export default function BagFilterFields({ fields, setFields, siteOrWell }: BagFi
       badge={<Badge tone="info" size="sm">{bf.micronRating} µm</Badge>}
     >
       <div className="text-secondary-xs">
-        Pavia Plant uses <strong>5 µm</strong> (BF1–BF12); Deep Wells use <strong>50 / 100 / 150 µm</strong>. Only{' '}
-        <strong>New</strong> filters deduct site inventory and cost — <strong>Washed / Recycled</strong> filters deduct{' '}
-        <strong>0 stock</strong> and add <strong>₱0</strong> cost.
+        Pavia Plant uses <strong>5 µm</strong> (BF1–BF12); Deep Wells use <strong>50 / 100 / 150 µm</strong>.{' '}
+        <strong>New</strong> deducts new stock and adds cost; <strong>Washed Installed</strong> deducts ready washed stock at{' '}
+        <strong>₱0</strong>; <strong>Dirty Filters Washed &amp; Restocked</strong> adds cleaned bags back into ready washed stock at{' '}
+        <strong>₱0</strong> (can be logged on its own).
       </div>
 
       <FormField label="Bag Filter Micron Rating *">
@@ -79,7 +81,7 @@ export default function BagFilterFields({ fields, setFields, siteOrWell }: BagFi
         <div className="field-subpanel">
           <div className="row-between-wrap">
             <strong className="text-sm">New Bag Filters Installed</strong>
-            {newQty !== null && <Badge tone="warn" size="sm">-{newQty} pcs stock</Badge>}
+            {newQty !== null && <Badge tone="warn" size="sm">-{newQty} pcs new stock</Badge>}
           </div>
           <FormField label="New qty (pcs)">
             <input
@@ -89,7 +91,7 @@ export default function BagFilterFields({ fields, setFields, siteOrWell }: BagFi
               inputMode="numeric"
               min="0"
               step="1"
-              placeholder="e.g. 2 (or 0 if washed only)"
+              placeholder="e.g. 2 (or 0 if washed / washing only)"
               value={bf.newCount}
               onChange={(e) => patch({ newCount: e.target.value })}
             />
@@ -99,7 +101,7 @@ export default function BagFilterFields({ fields, setFields, siteOrWell }: BagFi
         <div className="field-subpanel">
           <div className="row-between-wrap">
             <strong className="text-sm">Washed / Recycled Installed</strong>
-            {washedQty !== null && <Badge tone="ok" size="sm">{washedQty} pcs · 0 stock / ₱0</Badge>}
+            {washedQty !== null && <Badge tone="info" size="sm">-{washedQty} pcs washed · ₱0</Badge>}
           </div>
           <FormField label="Washed / recycled qty (pcs)">
             <input
@@ -118,35 +120,57 @@ export default function BagFilterFields({ fields, setFields, siteOrWell }: BagFi
       </div>
 
       <div className="form-grid-sm">
-        <FormField label="Retired / Damaged Bags (optional)">
-          <input
-            className="input"
-            aria-label="Retired bag filters qty"
-            type="number"
-            inputMode="numeric"
-            min="0"
-            step="1"
-            placeholder="e.g. 1"
-            value={bf.discardedCount}
-            onChange={(e) => patch({ discardedCount: e.target.value })}
-          />
-        </FormField>
-        <FormField label={isPavia ? 'Housing / Wash Note (optional)' : 'Well Housing / Unit Tag (optional)'}>
-          <input
-            className="input"
-            aria-label="Filter housing note"
-            type="text"
-            placeholder={isPavia ? 'e.g. High DP on MMF 3, washed standby set' : 'e.g. Housing A & B'}
-            value={bf.housingNote}
-            onChange={(e) => patch({ housingNote: e.target.value })}
-          />
-        </FormField>
+        <div className="field-subpanel">
+          <div className="row-between-wrap">
+            <strong className="text-sm">Dirty Filters Washed &amp; Restocked</strong>
+            {washedReturnedQty !== null && <Badge tone="ok" size="sm">+{washedReturnedQty} pcs washed stock</Badge>}
+          </div>
+          <FormField label="Washed & returned to stock (pcs)">
+            <input
+              className="input"
+              aria-label="Dirty bag filters washed and restocked qty"
+              type="number"
+              inputMode="numeric"
+              min="0"
+              step="1"
+              placeholder="e.g. 6 (restocks ready washed)"
+              value={bf.washedReturnedCount}
+              onChange={(e) => patch({ washedReturnedCount: e.target.value })}
+            />
+          </FormField>
+        </div>
+
+        <div className="field-subpanel">
+          <FormField label="Retired / Damaged Bags (optional)">
+            <input
+              className="input"
+              aria-label="Retired bag filters qty"
+              type="number"
+              inputMode="numeric"
+              min="0"
+              step="1"
+              placeholder="e.g. 1"
+              value={bf.discardedCount}
+              onChange={(e) => patch({ discardedCount: e.target.value })}
+            />
+          </FormField>
+          <FormField label={isPavia ? 'Housing / Wash Note (optional)' : 'Well Housing / Unit Tag (optional)'}>
+            <input
+              className="input"
+              aria-label="Filter housing note"
+              type="text"
+              placeholder={isPavia ? 'e.g. High DP on MMF 3, washed standby set' : 'e.g. Housing A & B'}
+              value={bf.housingNote}
+              onChange={(e) => patch({ housingNote: e.target.value })}
+            />
+          </FormField>
+        </div>
       </div>
 
       {isPavia && (
         <div className="stack-xs">
           <span className="text-xs font-bold">
-            Pavia Plant Filter Housings Replaced ({(bf.housings ?? []).length} selected — partial replacement allowed)
+            Pavia Plant Filter Housings Replaced ({(bf.housings ?? []).length} selected — optional if washing only)
           </span>
           <div className="stack-xs">
             {PAVIA_BAG_FILTER_HOUSING_GROUPS.map((grp) => (

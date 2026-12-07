@@ -65,7 +65,8 @@ export default function PrintablePaviaPlantReport({
       d.chlorineLiqL > 0 ||
       d.backwashM3 > 0 ||
       d.newBagFilters > 0 ||
-      d.washedBagFilters > 0,
+      d.washedBagFilters > 0 ||
+      d.washedReturnedBagFilters > 0,
   );
 
   const fmt = (n: number | null | undefined, dec = 1) =>
@@ -131,6 +132,7 @@ export default function PrintablePaviaPlantReport({
         </div>
         <div>
           <strong>Bag Filters (5 µm):</strong> {totals.newBagFilters} New / {totals.washedBagFilters} Washed
+          {totals.washedReturnedBagFilters > 0 ? ` / +${totals.washedReturnedBagFilters} Restocked` : ''}
         </div>
         <div>
           <strong>Compliance:</strong> {compliance.loggedDays}/{compliance.expectedDays} days logged

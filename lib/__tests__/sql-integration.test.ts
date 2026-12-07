@@ -2154,6 +2154,10 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
         { code: 'BAG_FILTER_50UM', unit: 'pcs' },
         { code: 'BAG_FILTER_100UM', unit: 'pcs' },
         { code: 'BAG_FILTER_150UM', unit: 'pcs' },
+        { code: 'BAG_FILTER_5UM_WASHED', unit: 'pcs' },
+        { code: 'BAG_FILTER_50UM_WASHED', unit: 'pcs' },
+        { code: 'BAG_FILTER_100UM_WASHED', unit: 'pcs' },
+        { code: 'BAG_FILTER_150UM_WASHED', unit: 'pcs' },
       ],
     );
     const itemByCode = new Map(starterItemsRes.rows.map((r) => [r.code, r.id]));
@@ -3352,6 +3356,10 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
         ['BAG_FILTER_50UM', 'pcs', 0],
         ['BAG_FILTER_100UM', 'pcs', 0],
         ['BAG_FILTER_150UM', 'pcs', 0],
+        ['BAG_FILTER_5UM_WASHED', 'pcs', 0],
+        ['BAG_FILTER_50UM_WASHED', 'pcs', 0],
+        ['BAG_FILTER_100UM_WASHED', 'pcs', 0],
+        ['BAG_FILTER_150UM_WASHED', 'pcs', 0],
       ],
     );
 
@@ -5524,6 +5532,165 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
     ]);
     await setAuthUid(db, null);
     await db.exec(sql59);
+
+    // 27h. Migration 060: Washed bag filter ready-stock SKUs, washing restocks, and transfers
+    const sql60 = fs.readFileSync(
+      path.join(MIGRATIONS_DIR, '060_washed_bag_filter_inventory.sql'),
+      'utf8',
+    );
+    await setAuthUid(db, null);
+    await db.exec(sql60);
+
+    const washedSkusRes = await db.query<{ code: string; unit: string; unit_cost: string }>(
+      `select code, unit, unit_cost::text
+         from consumable_items
+        where organization_id = $1
+          and code like 'BAG_FILTER_%_WASHED'
+        order by sort_order`,
+      [orgId],
+    );
+    assert.deepEqual(
+      washedSkusRes.rows.map((r) => [r.code, r.unit, Number(r.unit_cost)]),
+      [
+        ['BAG_FILTER_5UM_WASHED', 'pcs', 0],
+        ['BAG_FILTER_50UM_WASHED', 'pcs', 0],
+        ['BAG_FILTER_100UM_WASHED', 'pcs', 0],
+        ['BAG_FILTER_150UM_WASHED', 'pcs', 0],
+      ],
+    );
+
+    // 1. Washing-only log at Pavia Plant (+6 washed 5 um restocked; 0 new deducted)
+    const washOnlyActId = await runAs(
+      subUserId,
+      async () =>
+        (
+          await db.query<{ id: string }>(
+            `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
+             values ($1, $2, 'bag_filter_replacement', $3, 'Pavia Plant',
+               '{"micronRating":"5","newCount":0,"washedCount":0,"washedReturnedCount":6}'::jsonb, false)
+             returning id`,
+            [orgId, subUserId, manilaTodaySql],
+          )
+        ).rows[0].id,
+      true,
+    );
+    await setAuthUid(db, null);
+    const washOnlyMovs = await db.query<{
+      code: string;
+      site_name: string;
+      movement_type: string;
+      quantity_delta: string;
+    }>(
+      `select ci.code, cm.site_name, cm.movement_type, cm.quantity_delta::text
+         from consumable_movements cm
+         join consumable_items ci on ci.id = cm.item_id
+        where cm.activity_id = $1
+        order by ci.code`,
+      [washOnlyActId],
+    );
+    assert.deepEqual(
+      washOnlyMovs.rows.map((r) => [r.code, r.site_name, r.movement_type, Number(r.quantity_delta)]),
+      [['BAG_FILTER_5UM_WASHED', 'Pavia Plant', 'activity_delivery', 6]],
+    );
+
+    // 2. Combined replacement + washing log at Pavia Plant (-2 new, -3 washed, +4 washed restocked)
+    const comboBfActId = await runAs(
+      subUserId,
+      async () =>
+        (
+          await db.query<{ id: string }>(
+            `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
+             values ($1, $2, 'bag_filter_replacement', $3, 'Pavia Plant',
+               '{"micronRating":"5","newCount":2,"washedCount":3,"washedReturnedCount":4,"housings":["BF1","BF2"]}'::jsonb, false)
+             returning id`,
+            [orgId, subUserId, manilaTodaySql],
+          )
+        ).rows[0].id,
+      true,
+    );
+    await setAuthUid(db, null);
+    const comboBfMovs = await db.query<{
+      code: string;
+      site_name: string;
+      movement_type: string;
+      quantity_delta: string;
+    }>(
+      `select ci.code, cm.site_name, cm.movement_type, cm.quantity_delta::text
+         from consumable_movements cm
+         join consumable_items ci on ci.id = cm.item_id
+        where cm.activity_id = $1
+        order by ci.code, cm.movement_type desc`,
+      [comboBfActId],
+    );
+    assert.deepEqual(
+      comboBfMovs.rows.map((r) => [r.code, r.site_name, r.movement_type, Number(r.quantity_delta)]),
+      [
+        ['BAG_FILTER_5UM', 'Pavia Plant', 'activity_usage', -2],
+        ['BAG_FILTER_5UM_WASHED', 'Pavia Plant', 'activity_usage', -3],
+        ['BAG_FILTER_5UM_WASHED', 'Pavia Plant', 'activity_delivery', 4],
+      ],
+    );
+
+    // 3. Stock transfer of washed filters (Pavia Plant has net 6 - 3 + 4 = 7 ready washed -> transfer 2 to Wakeboard Plant)
+    const washedXferActId = await runAs(
+      subUserId,
+      async () =>
+        (
+          await db.query<{ id: string }>(
+            `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
+             values ($1, $2, 'stock_transfer', $3, 'Pavia Plant',
+               '{"destinationSite":"Wakeboard Plant","items":[{"itemCode":"BAG_FILTER_5UM_WASHED","quantity":2,"packUnit":"pcs"}]}'::jsonb,
+               false)
+             returning id`,
+            [orgId, subUserId, manilaTodaySql],
+          )
+        ).rows[0].id,
+      true,
+    );
+    await setAuthUid(db, null);
+    const washedXferMovs = await db.query<{
+      code: string;
+      site_name: string;
+      movement_type: string;
+      quantity_delta: string;
+    }>(
+      `select ci.code, cm.site_name, cm.movement_type, cm.quantity_delta::text
+         from consumable_movements cm
+         join consumable_items ci on ci.id = cm.item_id
+        where cm.activity_id = $1
+        order by cm.quantity_delta`,
+      [washedXferActId],
+    );
+    assert.deepEqual(
+      washedXferMovs.rows.map((r) => [r.code, r.site_name, r.movement_type, Number(r.quantity_delta)]),
+      [
+        ['BAG_FILTER_5UM_WASHED', 'Pavia Plant', 'transfer_out', -2],
+        ['BAG_FILTER_5UM_WASHED', 'Wakeboard Plant', 'transfer_in', 2],
+      ],
+    );
+
+    // 4. All-zero replacement + wash submission is rejected
+    await assert.rejects(
+      () =>
+        runAs(subUserId, () =>
+          db.query(
+            `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
+             values ($1, $2, 'bag_filter_replacement', $3, 'Pavia Plant',
+               '{"micronRating":"5","newCount":0,"washedCount":0,"washedReturnedCount":0}'::jsonb, false)`,
+            [orgId, subUserId, manilaTodaySql],
+          ),
+        ),
+      /requires at least 1/i,
+    );
+
+    // Clean up temporary rows and assert 060 migration idempotency
+    await setAuthUid(db, null);
+    await db.query(`delete from daily_activities where id in ($1, $2, $3)`, [
+      washOnlyActId,
+      comboBfActId,
+      washedXferActId,
+    ]);
+    await db.exec(sql60);
 
     // 28. End-state catalog audit: RLS, policies, and SECURITY DEFINER search_path
     const definerFns = await db.query<{ name: string; proconfig: string[] | null }>(

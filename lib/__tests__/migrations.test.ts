@@ -462,4 +462,22 @@ describe('Supabase SQL migrations integrity', () => {
       );
     }
   });
+
+  it('wires washed bag filter ready stock and restocking in 060_washed_bag_filter_inventory.sql', () => {
+    const sql60 = fs.readFileSync(path.join(MIGRATIONS_DIR, '060_washed_bag_filter_inventory.sql'), 'utf8');
+    for (const required of [
+      'BAG_FILTER_5UM_WASHED',
+      'BAG_FILTER_50UM_WASHED',
+      'BAG_FILTER_100UM_WASHED',
+      'BAG_FILTER_150UM_WASHED',
+      'washedReturnedCount',
+      'sync_consumable_bag_filter',
+      'sync_consumable_stock_transfer',
+    ]) {
+      assert.ok(
+        sql60.includes(required),
+        `060_washed_bag_filter_inventory.sql missing required construct: ${required}`,
+      );
+    }
+  });
 });
