@@ -1644,10 +1644,19 @@
   }
   .pavia-log-cta-wrap > .btn {
     width: 100%;
-    min-height: 46px;
+    min-height: 48px;
+    border-radius: 14px;
     justify-content: center;
-    box-shadow: var(--shadow-lg);
+    background: var(--primary);
+    color: var(--primary-fg);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow: 0 10px 24px rgba(11, 42, 69, 0.28), 0 2px 6px rgba(11, 42, 69, 0.14);
     font-weight: 700;
+    letter-spacing: 0.01em;
+    transition: transform 0.12s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .pavia-log-cta-wrap > .btn:active:not(:disabled) {
+    transform: scale(0.985);
   }
   .activity-bulk-bar {
     position: sticky;
@@ -2827,5 +2836,278 @@
   font-size: 13px;
   font-weight: 700;
   pointer-events: none;
+}
+
+/* ================================================================
+   Pavia Navy CTA & NWRB Extraction Responsive Dashboard UI
+   ================================================================ */
+.pavia-log-cta-btn {
+  background: var(--primary);
+  color: var(--primary-fg);
+  border-color: var(--primary);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.pavia-log-cta-btn:hover:not(:disabled) {
+  background: var(--primary-hover);
+  color: var(--primary-fg);
+  border-color: var(--primary-hover);
+}
+
+.nwrb-shell {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 12px 16px 56px;
+}
+
+.nwrb-header-card {
+  border-radius: var(--radius-lg);
+}
+
+.nwrb-filter-card {
+  display: grid;
+  gap: 10px;
+}
+
+.nwrb-filter-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.nwrb-year-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+  flex-shrink: 0;
+}
+
+.nwrb-year-select {
+  width: auto;
+  min-width: 94px;
+  min-height: 36px;
+  padding: 5px 10px;
+  font-weight: 700;
+}
+
+.nwrb-segmented-track {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border-light);
+  border-radius: 11px;
+  max-width: 100%;
+}
+
+.nwrb-seg-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 6px 11px;
+  min-height: 32px;
+  border-radius: 8px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.nwrb-seg-btn:hover:not([aria-selected='true']) {
+  color: var(--text);
+}
+
+.nwrb-seg-btn[aria-selected='true'] {
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 700;
+  box-shadow: var(--shadow-xs);
+}
+
+.nwrb-period-rail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.nwrb-period-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 12px;
+  min-height: 34px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.nwrb-period-pill:hover:not([aria-selected='true']) {
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+
+.nwrb-period-pill[aria-selected='true'] {
+  background: var(--primary);
+  color: var(--primary-fg);
+  border-color: var(--primary);
+  font-weight: 700;
+  box-shadow: 0 2px 6px rgba(11, 42, 69, 0.18);
+}
+
+.nwrb-custom-dates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.nwrb-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.nwrb-kpi-grid > * {
+  min-width: 0;
+}
+
+.nwrb-desktop-table {
+  display: block;
+}
+
+.nwrb-mobile-cards {
+  display: none;
+}
+
+.nwrb-mobile-group-hdr {
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border-light);
+  font-size: 12.5px;
+}
+
+.nwrb-source-card {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--radius-lg);
+}
+
+.nwrb-month-mini-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.nwrb-month-mini-cell {
+  background: var(--surface-muted);
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+  padding: 6px 8px;
+  display: grid;
+  gap: 2px;
+}
+
+.nwrb-source-totals-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border-light);
+}
+
+.nwrb-source-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+@media (max-width: 768px) {
+  .nwrb-shell {
+    padding: 10px 12px 92px;
+  }
+
+  .nwrb-filter-top {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+
+  .nwrb-segmented-track {
+    flex: 1 1 auto;
+    min-width: 0;
+    justify-content: space-between;
+  }
+
+  .nwrb-seg-btn {
+    flex: 1 1 0;
+    min-height: 36px;
+    padding: 6px 8px;
+    font-size: 12px;
+  }
+
+  .nwrb-period-rail {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .nwrb-period-rail::-webkit-scrollbar {
+    display: none;
+  }
+
+  .nwrb-period-pill {
+    min-height: 38px;
+    padding: 7px 12px;
+  }
+
+  .nwrb-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .nwrb-kpi-grid .stat-card {
+    padding: 10px 12px;
+  }
+
+  .nwrb-kpi-grid .stat-value {
+    font-size: 18px;
+    line-height: 1.2;
+    word-break: break-word;
+  }
+
+  .nwrb-desktop-table {
+    display: none;
+  }
+
+  .nwrb-mobile-cards {
+    display: grid;
+    gap: 10px;
+  }
+
+  .nwrb-source-card-actions > .btn {
+    flex: 1 1 auto;
+    min-height: 40px;
+    justify-content: center;
+  }
 }
 

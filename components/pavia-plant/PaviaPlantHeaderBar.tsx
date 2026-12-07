@@ -60,7 +60,6 @@ export default function PaviaPlantHeaderBar({
   canManageCosts,
   showQuickLog,
   isCockpitPage,
-  readingDue = true,
   onLogDailyMeters,
   onOpenConfig,
   onOpenRates,
@@ -87,7 +86,7 @@ export default function PaviaPlantHeaderBar({
               <span className="pavia-log-cta-wrap">
                 <button
                   type="button"
-                  className={readingDue ? 'btn btn-primary btn-sm' : 'btn btn-sm'}
+                  className="btn btn-primary btn-sm pavia-log-cta-btn"
                   disabled={schemaMissing}
                   onClick={onLogDailyMeters}
                 >

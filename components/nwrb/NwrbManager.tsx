@@ -34,7 +34,7 @@ import {
   resolveSourcePermittee,
   type NwrbExtraPermitteeProfile,
 } from '@/lib/nwrb-profiles';
-import { AlertBanner, Badge, EmptyState, PageHeader, SegmentedTabs, StatCard } from '@/components/ui';
+import { AlertBanner, Badge, EmptyState, PageHeader, SlideOver, StatCard } from '@/components/ui';
 import NwrbSourceSetupModal from '@/components/nwrb/NwrbSourceSetupModal';
 import NwrbBatchReadingModal from '@/components/nwrb/NwrbBatchReadingModal';
 import NwrbMeterReplacementModal from '@/components/nwrb/NwrbMeterReplacementModal';
@@ -61,13 +61,13 @@ export interface NwrbManagerProps {
   initialPaviaDailyReadings: PaviaDailySnapshotForNwrb[];
 }
 
-const QUARTER_OPTIONS: Array<{ key: NwrbPeriodKey; label: string }> = [
-  { key: 'Q1', label: 'Q1 (Jan–Mar)' },
-  { key: 'Q2', label: 'Q2 (Apr–Jun)' },
-  { key: 'Q3', label: 'Q3 (Jul–Sep)' },
-  { key: 'Q4', label: 'Q4 (Oct–Dec)' },
-  { key: 'YTD', label: 'Full Year' },
-  { key: 'CUSTOM', label: 'Custom Range' },
+const QUARTER_OPTIONS: Array<{ key: NwrbPeriodKey; label: string; shortLabel: string }> = [
+  { key: 'Q1', label: 'Q1 (Jan–Mar)', shortLabel: 'Q1 · Jan–Mar' },
+  { key: 'Q2', label: 'Q2 (Apr–Jun)', shortLabel: 'Q2 · Apr–Jun' },
+  { key: 'Q3', label: 'Q3 (Jul–Sep)', shortLabel: 'Q3 · Jul–Sep' },
+  { key: 'Q4', label: 'Q4 (Oct–Dec)', shortLabel: 'Q4 · Oct–Dec' },
+  { key: 'YTD', label: 'Full Year', shortLabel: 'Full Year' },
+  { key: 'CUSTOM', label: 'Custom Range', shortLabel: 'Custom' },
 ];
 
 export default function NwrbManager(p: NwrbManagerProps) {
@@ -100,6 +100,7 @@ export default function NwrbManager(p: NwrbManagerProps) {
   const [swapOpen, setSwapOpen] = useState<boolean>(false);
   const [swapSourceId, setSwapSourceId] = useState<string | null>(null);
   const [printIds, setPrintIds] = useState<string[] | null>(null);
+  const [moreOpen, setMoreOpen] = useState<boolean>(false);
 
   const period = useMemo(
     () => resolveNwrbPeriod(year, periodKey, customStart, customEnd),
@@ -405,67 +406,155 @@ export default function NwrbManager(p: NwrbManagerProps) {
   }
 
   return (
-    <div style={{ maxWidth: 1400, margin: '0 auto', padding: '12px 16px 48px' }} className="stack-md">
-      <PageHeader
-        title="NWRB Water Extraction Reports"
-        subtitle="NWRB-MED-21-Ro (MED FORM 2014) · Quarterly Groundwater & Surfacewater Withdrawal for Wells & Plants"
-        actions={
-          <div className="row-wrap" style={{ gap: 6 }}>
-            {p.canLogReadings && !schemaMissing && activeSources.length > 0 && (
+    <div className="nwrb-shell stack-md">
+      <div className="card card-pad stack-sm nwrb-header-card">
+        <PageHeader
+          title="NWRB Water Extraction Reports"
+          subtitle="NWRB-MED-21-Ro (MED FORM 2014) · Quarterly Groundwater & Surfacewater Withdrawal"
+          actions={
+            <>
               <button
                 type="button"
-                className="btn btn-sm btn-primary"
+                className="btn btn-sm mobile-only-block"
+                aria-haspopup="dialog"
+                aria-expanded={moreOpen}
+                onClick={() => setMoreOpen(true)}
+              >
+                More
+              </button>
+              <div className="row-wrap desktop-only-flex" style={{ gap: 6 }}>
+                {p.canLogReadings && !schemaMissing && activeSources.length > 0 && (
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-primary pavia-log-cta-btn"
+                    onClick={() => {
+                      setBatchSourceId(null);
+                      setBatchOpen(true);
+                    }}
+                  >
+                    + Enter Month Readings
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={schemaMissing || rowsBySource.length === 0}
+                  onClick={() => setPrintIds(rowsBySource.map((r) => r.source.id))}
+                >
+                  Bulk Print Quarter (PDF)
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={schemaMissing || rowsBySource.length === 0}
+                  onClick={handleExportCsv}
+                >
+                  Export CSV
+                </button>
+                {p.canManage && !schemaMissing && (
+                  <>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => {
+                        setSwapSourceId(null);
+                        setSwapOpen(true);
+                      }}
+                    >
+                      Meter Swap Log
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => {
+                        setSetupSourceId(null);
+                        setSetupOpen(true);
+                      }}
+                    >
+                      Permits &amp; Setup
+                    </button>
+                  </>
+                )}
+              </div>
+            </>
+          }
+        />
+
+        {p.canLogReadings && !schemaMissing && activeSources.length > 0 && (
+          <div className="mobile-only-block">
+            <button
+              type="button"
+              className="btn btn-primary w-full pavia-log-cta-btn"
+              style={{ minHeight: 44 }}
+              onClick={() => {
+                setBatchSourceId(null);
+                setBatchOpen(true);
+              }}
+            >
+              + Enter Month Readings
+            </button>
+          </div>
+        )}
+      </div>
+
+      <SlideOver
+        open={moreOpen}
+        onClose={() => setMoreOpen(false)}
+        title="NWRB Tools & Actions"
+        titleId="nwrb-more-sheet-title"
+        size="sm"
+      >
+        <div className="stack-xs">
+          <button
+            type="button"
+            className="btn w-full"
+            disabled={schemaMissing || rowsBySource.length === 0}
+            onClick={() => {
+              setMoreOpen(false);
+              setPrintIds(rowsBySource.map((r) => r.source.id));
+            }}
+          >
+            Bulk Print Quarter (PDF)
+          </button>
+          <button
+            type="button"
+            className="btn w-full"
+            disabled={schemaMissing || rowsBySource.length === 0}
+            onClick={() => {
+              setMoreOpen(false);
+              handleExportCsv();
+            }}
+          >
+            Export CSV
+          </button>
+          {p.canManage && !schemaMissing && (
+            <>
+              <button
+                type="button"
+                className="btn w-full"
                 onClick={() => {
-                  setBatchSourceId(null);
-                  setBatchOpen(true);
+                  setMoreOpen(false);
+                  setSwapSourceId(null);
+                  setSwapOpen(true);
                 }}
               >
-                + Enter Month Readings
+                Meter Swap Log
               </button>
-            )}
-            <button
-              type="button"
-              className="btn btn-sm"
-              disabled={schemaMissing || rowsBySource.length === 0}
-              onClick={() => setPrintIds(rowsBySource.map((r) => r.source.id))}
-            >
-              Bulk Print Quarter (PDF)
-            </button>
-            <button
-              type="button"
-              className="btn btn-sm"
-              disabled={schemaMissing || rowsBySource.length === 0}
-              onClick={handleExportCsv}
-            >
-              Export CSV
-            </button>
-            {p.canManage && !schemaMissing && (
-              <>
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => {
-                    setSwapSourceId(null);
-                    setSwapOpen(true);
-                  }}
-                >
-                  Meter Swap Log
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => {
-                    setSetupSourceId(null);
-                    setSetupOpen(true);
-                  }}
-                >
-                  Permits &amp; Setup
-                </button>
-              </>
-            )}
-          </div>
-        }
-      />
+              <button
+                type="button"
+                className="btn w-full"
+                onClick={() => {
+                  setMoreOpen(false);
+                  setSetupSourceId(null);
+                  setSetupOpen(true);
+                }}
+              >
+                Permits &amp; Setup
+              </button>
+            </>
+          )}
+        </div>
+      </SlideOver>
 
       {schemaMissing && (
         <AlertBanner tone="warn">
@@ -494,12 +583,12 @@ export default function NwrbManager(p: NwrbManagerProps) {
       )}
 
       {/* Filter Bar */}
-      <div className="card card-pad-sm row-between-wrap" style={{ gap: 10 }}>
-        <div className="row-wrap" style={{ gap: 8, alignItems: 'center' }}>
-          <label className="row-xs" style={{ gap: 6, fontSize: 13, fontWeight: 600 }}>
+      <div className="card card-pad-sm nwrb-filter-card">
+        <div className="nwrb-filter-top">
+          <label className="nwrb-year-label">
             <span>Year</span>
             <select
-              className="input"
+              className="input nwrb-year-select"
               aria-label="NWRB reporting year"
               value={String(year)}
               onChange={(e) => {
@@ -516,56 +605,65 @@ export default function NwrbManager(p: NwrbManagerProps) {
             </select>
           </label>
 
-          <SegmentedTabs
-            ariaLabel="NWRB reporting period"
-            size="sm"
-            value={periodKey}
-            onChange={(val) => setPeriodKey(val)}
-            items={QUARTER_OPTIONS.map((q) => ({ id: q.key, label: q.label }))}
-          />
-
-          {periodKey === 'CUSTOM' && (
-            <div className="row-xs" style={{ gap: 6 }}>
-              <input
-                className="input"
-                type="date"
-                aria-label="Period start"
-                value={customStart}
-                onChange={(e) => setCustomStart(e.target.value)}
-              />
-              <span>to</span>
-              <input
-                className="input"
-                type="date"
-                aria-label="Period end"
-                value={customEnd}
-                onChange={(e) => setCustomEnd(e.target.value)}
-              />
-            </div>
-          )}
+          <div role="tablist" aria-label="Filter source kind" className="nwrb-segmented-track">
+            {(
+              [
+                { id: 'all', label: `All (${sources.filter((s) => s.is_active).length})` },
+                { id: 'groundwater', label: 'Wells' },
+                { id: 'surfacewater', label: 'Plant' },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                role="tab"
+                aria-selected={kindFilter === opt.id}
+                className="nwrb-seg-btn"
+                onClick={() => setKindFilter(opt.id)}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
         </div>
 
-        <SegmentedTabs
-          ariaLabel="Filter source kind"
-          size="sm"
-          value={kindFilter}
-          onChange={setKindFilter}
-          items={[
-            { id: 'all', label: `All Sources (${sources.filter((s) => s.is_active).length})` },
-            { id: 'groundwater', label: 'Wells (Groundwater)' },
-            { id: 'surfacewater', label: 'Plants (Surfacewater)' },
-          ]}
-        />
+        <div role="tablist" aria-label="NWRB reporting period" className="nwrb-period-rail">
+          {QUARTER_OPTIONS.map((q) => (
+            <button
+              key={q.key}
+              type="button"
+              role="tab"
+              aria-selected={periodKey === q.key}
+              className="nwrb-period-pill"
+              onClick={() => setPeriodKey(q.key)}
+            >
+              {q.shortLabel}
+            </button>
+          ))}
+        </div>
+
+        {periodKey === 'CUSTOM' && (
+          <div className="nwrb-custom-dates">
+            <input
+              className="input"
+              type="date"
+              aria-label="Period start"
+              value={customStart}
+              onChange={(e) => setCustomStart(e.target.value)}
+            />
+            <input
+              className="input"
+              type="date"
+              aria-label="Period end"
+              value={customEnd}
+              onChange={(e) => setCustomEnd(e.target.value)}
+            />
+          </div>
+        )}
       </div>
 
       {/* KPI Strip */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))',
-          gap: 10,
-        }}
-      >
+      <div className="nwrb-kpi-grid">
         <StatCard
           label="Period Extracted"
           value={`${formatNwrbNumber(kpis.totalExtracted, 2) || '0.00'} m³`}
@@ -611,173 +709,317 @@ export default function NwrbManager(p: NwrbManagerProps) {
           />
         </div>
       ) : (
-        <div className="card card-pad-sm stack-sm">
-          <div className="responsive-table-wrap">
-            <table className="ui-datatable" style={{ width: '100%' }}>
-              <thead>
-                <tr>
-                  <th>Source &amp; Permit</th>
-                  {periodKey !== 'YTD' && periodKey !== 'CUSTOM' ? (
-                    period.includedMonths.map((m) => (
-                      <th key={m} style={{ textAlign: 'right' }}>
-                        {['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m - 1]} (m³)
-                      </th>
-                    ))
-                  ) : (
-                    <th style={{ textAlign: 'right' }}>Months Logged</th>
-                  )}
-                  <th style={{ textAlign: 'right' }}>Period Total (m³)</th>
-                  <th style={{ textAlign: 'right' }}>Granted Limit</th>
-                  <th>Status</th>
-                  <th style={{ textAlign: 'right' }}>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rowsBySource.map(({ source, periodRows, totalM3, filledCount, expectedCount, grantedMaxM3, utilPct, submission }, rowIdx) => {
-                  const groupLabel = profileLabelBySourceId.get(source.id) ?? '';
-                  const prevSource = rowIdx > 0 ? rowsBySource[rowIdx - 1].source : null;
-                  const startsGroup =
-                    showProfileHeaders &&
-                    (!prevSource || profileLabelBySourceId.get(prevSource.id) !== groupLabel);
-                  const matrixColSpan = 1 + (periodKey !== 'YTD' && periodKey !== 'CUSTOM' ? period.includedMonths.length : 1) + 4;
-                  const statusTone =
-                    submission?.status === 'submitted'
-                      ? 'ok'
-                      : submission?.status === 'prepared'
-                        ? 'info'
-                        : 'neutral';
-                  const statusLabel =
-                    submission?.status === 'submitted'
-                      ? 'Submitted'
-                      : submission?.status === 'prepared'
-                        ? 'Prepared'
-                        : 'Draft';
+        <>
+          <div className="card card-pad-sm stack-sm nwrb-desktop-table">
+            <div className="responsive-table-wrap">
+              <table className="ui-datatable" style={{ width: '100%' }}>
+                <thead>
+                  <tr>
+                    <th>Source &amp; Permit</th>
+                    {periodKey !== 'YTD' && periodKey !== 'CUSTOM' ? (
+                      period.includedMonths.map((m) => (
+                        <th key={m} style={{ textAlign: 'right' }}>
+                          {['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m - 1]} (m³)
+                        </th>
+                      ))
+                    ) : (
+                      <th style={{ textAlign: 'right' }}>Months Logged</th>
+                    )}
+                    <th style={{ textAlign: 'right' }}>Period Total (m³)</th>
+                    <th style={{ textAlign: 'right' }}>Granted Limit</th>
+                    <th>Status</th>
+                    <th style={{ textAlign: 'right' }}>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rowsBySource.map(({ source, periodRows, totalM3, filledCount, expectedCount, grantedMaxM3, utilPct, submission }, rowIdx) => {
+                    const groupLabel = profileLabelBySourceId.get(source.id) ?? '';
+                    const prevSource = rowIdx > 0 ? rowsBySource[rowIdx - 1].source : null;
+                    const startsGroup =
+                      showProfileHeaders &&
+                      (!prevSource || profileLabelBySourceId.get(prevSource.id) !== groupLabel);
+                    const matrixColSpan = 1 + (periodKey !== 'YTD' && periodKey !== 'CUSTOM' ? period.includedMonths.length : 1) + 4;
+                    const statusTone =
+                      submission?.status === 'submitted'
+                        ? 'ok'
+                        : submission?.status === 'prepared'
+                          ? 'info'
+                          : 'neutral';
+                    const statusLabel =
+                      submission?.status === 'submitted'
+                        ? 'Submitted'
+                        : submission?.status === 'prepared'
+                          ? 'Prepared'
+                          : 'Draft';
 
-                  return (
-                    <Fragment key={source.id}>
-                    {startsGroup && (
-                      <tr className="nwrb-profile-group-row">
-                        <td colSpan={matrixColSpan}>
-                          <strong>{groupLabel}</strong>
-                          <span className="text-secondary-xs">
-                            {' '}· {resolveSourcePermittee(source, permittee, profiles).permittee_name || 'Permittee not set'}
-                          </span>
+                    return (
+                      <Fragment key={source.id}>
+                      {startsGroup && (
+                        <tr className="nwrb-profile-group-row">
+                          <td colSpan={matrixColSpan}>
+                            <strong>{groupLabel}</strong>
+                            <span className="text-secondary-xs">
+                              {' '}· {resolveSourcePermittee(source, permittee, profiles).permittee_name || 'Permittee not set'}
+                            </span>
+                          </td>
+                        </tr>
+                      )}
+                      <tr>
+                        <td>
+                          <div className="font-bold">{source.source_name}</div>
+                          <div className="text-secondary-xs">
+                            {source.source_kind === 'surfacewater' ? 'Surfacewater' : 'Groundwater'} ·{' '}
+                            {source.permit_no ? `WP ${source.permit_no}` : 'Permit not set'}
+                            {source.granted_lps !== null ? ` · ${source.granted_lps} lps` : ''}
+                          </div>
+                        </td>
+
+                        {periodKey !== 'YTD' && periodKey !== 'CUSTOM' ? (
+                          periodRows.map((mr) => (
+                            <td key={mr.monthNumber} className="tabular-nums" style={{ textAlign: 'right' }}>
+                              {mr.consumptionM3 !== null ? formatNwrbNumber(mr.consumptionM3, 2) : '—'}
+                            </td>
+                          ))
+                        ) : (
+                          <td className="tabular-nums" style={{ textAlign: 'right' }}>
+                            {filledCount} / {expectedCount}
+                          </td>
+                        )}
+
+                        <td className="tabular-nums font-bold" style={{ textAlign: 'right' }}>
+                          {formatNwrbNumber(totalM3, 2) || '0.00'}
+                        </td>
+
+                        <td className="tabular-nums" style={{ textAlign: 'right' }}>
+                          {grantedMaxM3 !== null ? (
+                            <div>
+                              <Badge tone={utilPct !== null && utilPct > 100 ? 'danger' : 'ok'} size="sm">
+                                {utilPct}% of {formatNwrbNumber(grantedMaxM3, 0)} m³
+                              </Badge>
+                            </div>
+                          ) : (
+                            <span className="text-muted-xs">Set LPS</span>
+                          )}
+                        </td>
+
+                        <td>
+                          <Badge tone={statusTone} size="sm">{statusLabel}</Badge>
+                        </td>
+
+                        <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                          <div className="row-xs" style={{ gap: 4, justifyContent: 'flex-end' }}>
+                            <button
+                              type="button"
+                              className="btn btn-xs btn-primary"
+                              onClick={() => setPrintIds([source.id])}
+                            >
+                              Form / Print
+                            </button>
+                            {p.canLogReadings && (
+                              <button
+                                type="button"
+                                className="btn btn-xs"
+                                onClick={() => {
+                                  setBatchSourceId(source.id);
+                                  setBatchOpen(true);
+                                }}
+                              >
+                                Readings
+                              </button>
+                            )}
+                            {source.pavia_meter_column && p.canLogReadings && (
+                              <button
+                                type="button"
+                                className="btn btn-xs"
+                                disabled={busy}
+                                onClick={() => void syncPaviaFromDaily(source)}
+                                title={`Pull month-end ${source.pavia_meter_column} from Pavia Daily Readings`}
+                              >
+                                Sync Pavia
+                              </button>
+                            )}
+                            {p.canManage && (
+                              <>
+                                {submission?.status !== 'submitted' ? (
+                                  <button
+                                    type="button"
+                                    className="btn btn-xs"
+                                    disabled={busy}
+                                    onClick={() =>
+                                      void updateSubmissionStatus(
+                                        source,
+                                        submission?.status === 'prepared' ? 'submitted' : 'prepared',
+                                      )
+                                    }
+                                  >
+                                    {submission?.status === 'prepared' ? 'Mark Submitted' : 'Mark Prepared'}
+                                  </button>
+                                ) : null}
+                                <button
+                                  type="button"
+                                  className="btn btn-xs"
+                                  onClick={() => {
+                                    setSetupSourceId(source.id);
+                                    setSetupOpen(true);
+                                  }}
+                                >
+                                  Config
+                                </button>
+                              </>
+                            )}
+                          </div>
                         </td>
                       </tr>
-                    )}
-                    <tr>
-                      <td>
-                        <div className="font-bold">{source.source_name}</div>
+                      </Fragment>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div className="nwrb-mobile-cards" aria-label="NWRB sources mobile list">
+            {rowsBySource.map(({ source, periodRows, totalM3, filledCount, expectedCount, grantedMaxM3, utilPct, submission }, rowIdx) => {
+              const groupLabel = profileLabelBySourceId.get(source.id) ?? '';
+              const prevSource = rowIdx > 0 ? rowsBySource[rowIdx - 1].source : null;
+              const startsGroup =
+                showProfileHeaders &&
+                (!prevSource || profileLabelBySourceId.get(prevSource.id) !== groupLabel);
+              const statusTone =
+                submission?.status === 'submitted'
+                  ? 'ok'
+                  : submission?.status === 'prepared'
+                    ? 'info'
+                    : 'neutral';
+              const statusLabel =
+                submission?.status === 'submitted'
+                  ? 'Submitted'
+                  : submission?.status === 'prepared'
+                    ? 'Prepared'
+                    : 'Draft';
+
+              return (
+                <Fragment key={source.id}>
+                  {startsGroup && (
+                    <div className="nwrb-mobile-group-hdr">
+                      <strong>{groupLabel}</strong>
+                      <span className="text-secondary-xs">
+                        {' '}· {resolveSourcePermittee(source, permittee, profiles).permittee_name || 'Permittee not set'}
+                      </span>
+                    </div>
+                  )}
+                  <div className="card nwrb-source-card">
+                    <div className="row-between-wrap" style={{ gap: 8, alignItems: 'flex-start' }}>
+                      <div style={{ minWidth: 0, flex: '1 1 auto' }}>
+                        <div className="font-bold" style={{ fontSize: 15 }}>{source.source_name}</div>
                         <div className="text-secondary-xs">
                           {source.source_kind === 'surfacewater' ? 'Surfacewater' : 'Groundwater'} ·{' '}
                           {source.permit_no ? `WP ${source.permit_no}` : 'Permit not set'}
                           {source.granted_lps !== null ? ` · ${source.granted_lps} lps` : ''}
                         </div>
-                      </td>
+                      </div>
+                      <Badge tone={statusTone} size="sm">{statusLabel}</Badge>
+                    </div>
 
-                      {periodKey !== 'YTD' && periodKey !== 'CUSTOM' ? (
-                        periodRows.map((mr) => (
-                          <td key={mr.monthNumber} className="tabular-nums" style={{ textAlign: 'right' }}>
-                            {mr.consumptionM3 !== null ? formatNwrbNumber(mr.consumptionM3, 2) : '—'}
-                          </td>
-                        ))
-                      ) : (
-                        <td className="tabular-nums" style={{ textAlign: 'right' }}>
-                          {filledCount} / {expectedCount}
-                        </td>
-                      )}
-
-                      <td className="tabular-nums font-bold" style={{ textAlign: 'right' }}>
-                        {formatNwrbNumber(totalM3, 2) || '0.00'}
-                      </td>
-
-                      <td className="tabular-nums" style={{ textAlign: 'right' }}>
-                        {grantedMaxM3 !== null ? (
-                          <div>
-                            <Badge tone={utilPct !== null && utilPct > 100 ? 'danger' : 'ok'} size="sm">
-                              {utilPct}% of {formatNwrbNumber(grantedMaxM3, 0)} m³
-                            </Badge>
+                    {periodKey !== 'YTD' && periodKey !== 'CUSTOM' ? (
+                      <div className="nwrb-month-mini-grid">
+                        {periodRows.map((mr) => (
+                          <div key={mr.monthNumber} className="nwrb-month-mini-cell">
+                            <span className="text-muted-xs" style={{ fontWeight: 700 }}>
+                              {['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][mr.monthNumber - 1]}
+                            </span>
+                            <span className="tabular-nums font-bold" style={{ fontSize: 13 }}>
+                              {mr.consumptionM3 !== null ? `${formatNwrbNumber(mr.consumptionM3, 2)} m³` : '—'}
+                            </span>
                           </div>
-                        ) : (
-                          <span className="text-muted-xs">Set LPS</span>
-                        )}
-                      </td>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="text-secondary-xs">
+                        Months logged: <strong className="tabular-nums">{filledCount} / {expectedCount}</strong>
+                      </div>
+                    )}
 
-                      <td>
-                        <Badge tone={statusTone} size="sm">{statusLabel}</Badge>
-                      </td>
+                    <div className="nwrb-source-totals-row">
+                      <div>
+                        <span className="text-secondary-xs">Period Total </span>
+                        <strong className="tabular-nums" style={{ fontSize: 14 }}>
+                          {formatNwrbNumber(totalM3, 2) || '0.00'} m³
+                        </strong>
+                      </div>
+                      {grantedMaxM3 !== null ? (
+                        <Badge tone={utilPct !== null && utilPct > 100 ? 'danger' : 'ok'} size="sm">
+                          {utilPct}% of {formatNwrbNumber(grantedMaxM3, 0)} m³
+                        </Badge>
+                      ) : (
+                        <span className="text-muted-xs">Set granted LPS</span>
+                      )}
+                    </div>
 
-                      <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                        <div className="row-xs" style={{ gap: 4, justifyContent: 'flex-end' }}>
-                          <button
-                            type="button"
-                            className="btn btn-xs btn-primary"
-                            onClick={() => setPrintIds([source.id])}
-                          >
-                            Form / Print
-                          </button>
-                          {p.canLogReadings && (
-                            <button
-                              type="button"
-                              className="btn btn-xs"
-                              onClick={() => {
-                                setBatchSourceId(source.id);
-                                setBatchOpen(true);
-                              }}
-                            >
-                              Readings
-                            </button>
-                          )}
-                          {source.pavia_meter_column && p.canLogReadings && (
-                            <button
-                              type="button"
-                              className="btn btn-xs"
-                              disabled={busy}
-                              onClick={() => void syncPaviaFromDaily(source)}
-                              title={`Pull month-end ${source.pavia_meter_column} from Pavia Daily Readings`}
-                            >
-                              Sync Pavia
-                            </button>
-                          )}
-                          {p.canManage && (
-                            <>
-                              {submission?.status !== 'submitted' ? (
-                                <button
-                                  type="button"
-                                  className="btn btn-xs"
-                                  disabled={busy}
-                                  onClick={() =>
-                                    void updateSubmissionStatus(
-                                      source,
-                                      submission?.status === 'prepared' ? 'submitted' : 'prepared',
-                                    )
-                                  }
-                                >
-                                  {submission?.status === 'prepared' ? 'Mark Submitted' : 'Mark Prepared'}
-                                </button>
-                              ) : null}
-                              <button
-                                type="button"
-                                className="btn btn-xs"
-                                onClick={() => {
-                                  setSetupSourceId(source.id);
-                                  setSetupOpen(true);
-                                }}
-                              >
-                                Config
-                              </button>
-                            </>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                    </Fragment>
-                  );
-                })}
-              </tbody>
-            </table>
+                    <div className="nwrb-source-card-actions">
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-primary pavia-log-cta-btn"
+                        onClick={() => setPrintIds([source.id])}
+                      >
+                        Form / Print
+                      </button>
+                      {p.canLogReadings && (
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() => {
+                            setBatchSourceId(source.id);
+                            setBatchOpen(true);
+                          }}
+                        >
+                          Readings
+                        </button>
+                      )}
+                      {source.pavia_meter_column && p.canLogReadings && (
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          disabled={busy}
+                          onClick={() => void syncPaviaFromDaily(source)}
+                        >
+                          Sync Pavia
+                        </button>
+                      )}
+                      {p.canManage && submission?.status !== 'submitted' && (
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          disabled={busy}
+                          onClick={() =>
+                            void updateSubmissionStatus(
+                              source,
+                              submission?.status === 'prepared' ? 'submitted' : 'prepared',
+                            )
+                          }
+                        >
+                          {submission?.status === 'prepared' ? 'Submitted' : 'Prepared'}
+                        </button>
+                      )}
+                      {p.canManage && (
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() => {
+                            setSetupSourceId(source.id);
+                            setSetupOpen(true);
+                          }}
+                        >
+                          Config
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </Fragment>
+              );
+            })}
           </div>
-        </div>
+        </>
       )}
 
       {setupOpen && (

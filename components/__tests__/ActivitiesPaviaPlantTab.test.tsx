@@ -409,4 +409,11 @@ describe('ActivitiesPaviaPlantTab', () => {
     expect(within(dialog).getByText(/Synced from Desludging logs/i)).toBeInTheDocument();
     expect(within(dialog).queryByLabelText('Clarifier 1 Desludge Runs')).not.toBeInTheDocument();
   });
+
+  it('keeps the brand navy btn-primary styling on + Log Daily Meters even when today reading is already logged', async () => {
+    render(<ActivitiesPaviaPlantTab {...baseProps} anchorDate="2026-12-01" today="2026-12-01" />);
+
+    const cta = await screen.findByRole('button', { name: '+ Log Daily Meters' });
+    expect(cta).toHaveClass('btn', 'btn-primary', 'pavia-log-cta-btn');
+  });
 });
