@@ -6466,6 +6466,22 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
       }
     }
 
+    // 66: admin-only setup_health() probe reports every probed object as present after all migrations run,
+    // and is not callable by non-admins.
+    const health66 = await runAs(adminId, async () => {
+      const r = await db.query<{ h: { checks: Array<{ migration: number; object: string; ok: boolean }> } }>(
+        `select setup_health() as h`,
+      );
+      return r.rows[0].h;
+    });
+    assert.ok(health66.checks.length >= 10, 'setup_health() should probe objects from several migrations');
+    assert.deepEqual(
+      health66.checks.filter((c) => !c.ok),
+      [],
+      'every setup_health() probe must pass once all migrations are applied (fix the probe name if an object was renamed)',
+    );
+    await assert.rejects(() => runAs(mgr1Id, () => db.query(`select setup_health()`)), /Only admins/i);
+
     for (const tbl of publicTables.rows) {
       const count = (policiesByTable.get(tbl.tablename) ?? []).length;
       if (SERVICE_ROLE_ONLY_TABLES.has(tbl.tablename)) {

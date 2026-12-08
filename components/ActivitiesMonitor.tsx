@@ -24,6 +24,7 @@ import { AlertBanner, Badge, DatePickerButton, EmptyState, PageHeader, Segmented
 import type { SparklinePoint } from '@/lib/sparklines';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import SampleCleanupHealth from '@/components/SampleCleanupHealth';
+import SetupHealthBanner from '@/components/SetupHealthBanner';
 import { enqueueOfflineActivity } from '@/lib/offline-queue';
 import { USER_SIGNATURE_UPDATED_EVENT } from '@/components/SignaturePadModal';
 import { isMissingSignatureSchemaError } from '@/lib/signature-utils';
@@ -707,6 +708,7 @@ export default function ActivitiesMonitor(p: {
         />
       </div>
 
+      {p.isAdmin && <SetupHealthBanner />}
       {p.isAdmin && <SampleCleanupHealth />}
       {p.schemaWarning && <AlertBanner tone="warn"><b>Setup Notice:</b> {p.schemaWarning}</AlertBanner>}
       {!paviaTodayDone && !paviaReminderDismissed && tab !== 'pavia-plant' && (p.canLogActivity || p.canVerifyActivity) && (

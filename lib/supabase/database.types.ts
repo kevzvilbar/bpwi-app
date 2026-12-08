@@ -2324,6 +2324,10 @@ export type Database = {
         Args: Record<PropertyKey, never>;
         Returns: Json;
       };
+      setup_health: {
+        Args: Record<PropertyKey, never>;
+        Returns: Json;
+      };
       get_consumable_site_balances: {
         Args: Record<PropertyKey, never>;
         Returns: Array<{
