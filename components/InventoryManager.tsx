@@ -434,6 +434,7 @@ export default function InventoryManager(p: InventoryManagerProps) {
       {tab === 'sites' && (
         <>
           <Toolbar>
+            <div className="mobile-scroll-tabs" style={{ maxWidth: '100%' }}>
             <SegmentedTabs
               ariaLabel="Filter category"
               size="sm"
@@ -447,6 +448,7 @@ export default function InventoryManager(p: InventoryManagerProps) {
                 { id: 'other', label: 'Other' },
               ]}
             />
+            </div>
             <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, cursor: 'pointer' }}>
               <input type="checkbox" checked={lowOnly} onChange={(e) => setLowOnly(e.target.checked)} />
               Low / Out only

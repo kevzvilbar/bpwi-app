@@ -241,6 +241,18 @@ export default function PaviaPlantHeaderBar({
             >
               Print / Save PDF
             </button>
+            {!customRange && (
+              <button
+                type="button"
+                className="btn w-full"
+                onClick={() => {
+                  setMoreOpen(false);
+                  onSetCustomRange(true);
+                }}
+              >
+                Custom date range
+              </button>
+            )}
             <Link href="/nwrb" className="btn w-full" onClick={() => setMoreOpen(false)}>
               NWRB Quarterly Report ↗
             </Link>
@@ -306,7 +318,7 @@ export default function PaviaPlantHeaderBar({
             />
           </div>
         ) : (
-          <button type="button" className="btn btn-sm" onClick={() => onSetCustomRange(true)}>
+          <button type="button" className="btn btn-sm desktop-only" onClick={() => onSetCustomRange(true)}>
             Custom range ({formatShortDateRange(fromDate, toDate)})
           </button>
         )}

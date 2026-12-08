@@ -207,6 +207,7 @@ export default function SiteDirectoryView({ entries, today }: SiteDirectoryViewP
       />
 
       <Toolbar>
+        <div className="mobile-scroll-tabs" style={{ maxWidth: '100%' }}>
         <SegmentedTabs
           ariaLabel="Filter sites"
           size="sm"
@@ -220,6 +221,7 @@ export default function SiteDirectoryView({ entries, today }: SiteDirectoryViewP
             { id: 'pm', label: `Open PMs (${openPmSites})` },
           ]}
         />
+        </div>
         {inactiveCount > 0 && (
           <button
             type="button"

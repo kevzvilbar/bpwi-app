@@ -556,7 +556,7 @@ export default function MobileView(p: {
           {(p.canLogActivity || p.canLogSampleActivity) && p.orgId && (
             <button
               type="button"
-              className="btn btn-primary btn-sm font-bold"
+              className={`btn btn-primary btn-sm font-bold${tab === 'tasks' && nextUpTask && taskFilter !== 'done' ? ' covered-by-next-task' : ''}`}
               onClick={() => { setLinkedPmForLog(null); setLoggerOpen(true); }}
             >
               {p.canLogActivity ? (
@@ -764,6 +764,7 @@ export default function MobileView(p: {
           <div className="mobile-only-block stack-sm">
             <SegmentedTabs
               ariaLabel="Filter PM tasks"
+              className="task-filter-pills"
               fullWidth
               size="sm"
               value={taskFilter}

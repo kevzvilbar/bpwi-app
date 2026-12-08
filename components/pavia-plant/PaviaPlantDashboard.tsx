@@ -83,6 +83,7 @@ export default function PaviaPlantDashboard({
 }: PaviaPlantDashboardProps) {
   const { totals, compliance, days } = summary;
   const [missingOpen, setMissingOpen] = useState(false);
+  const [alertsExpanded, setAlertsExpanded] = useState(false);
   const [costsOpen, setCostsOpen] = useState(true);
   const [processOpen, setProcessOpen] = useState(true);
   const [chartsOpen, setChartsOpen] = useState(true);
@@ -172,12 +173,31 @@ export default function PaviaPlantDashboard({
     <div className="stack-md">
       {/* Operational Anomaly Alerts (non-cost, visible to all roles) */}
       {alerts.length > 0 && (
-        <div className="stack-xs">
-          {alerts.map((al) => (
-            <AlertBanner key={al.id} tone={al.tone}>
-              <strong>{al.title}:</strong> {al.detail}
-            </AlertBanner>
-          ))}
+        <div className="stack-xs pavia-alert-stack" data-expanded={alertsExpanded ? 'true' : 'false'}>
+          {alerts.map((al) => {
+            // Phone: the compliance card below already says "Reading Due", so that alert is
+            // desktop-only; of the rest only the first stays visible until expanded.
+            const phoneRank = alerts.filter((a) => a.id !== 'reading-due').indexOf(al);
+            const cls =
+              al.id === 'reading-due' ? 'desktop-only' : phoneRank > 0 ? 'pavia-alert-extra' : undefined;
+            return (
+              <AlertBanner key={al.id} tone={al.tone} className={cls}>
+                <strong>{al.title}:</strong> {al.detail}
+              </AlertBanner>
+            );
+          })}
+          {alerts.filter((a) => a.id !== 'reading-due').length > 1 && (
+            <button
+              type="button"
+              className="btn btn-sm pavia-alert-toggle"
+              aria-expanded={alertsExpanded}
+              onClick={() => setAlertsExpanded((v) => !v)}
+            >
+              {alertsExpanded
+                ? 'Show fewer alerts'
+                : `Show ${alerts.filter((a) => a.id !== 'reading-due').length - 1} more alert${alerts.filter((a) => a.id !== 'reading-due').length - 1 === 1 ? '' : 's'}`}
+            </button>
+          )}
         </div>
       )}
 

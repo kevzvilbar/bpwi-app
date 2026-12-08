@@ -269,3 +269,56 @@
     border: 0;
   }
 }
+
+/* ---- UI priority pass: Pavia alerts, sticky CTA clearance, Today hierarchy ---- */
+@media screen and (max-width: 1024px) {
+  /* Room for the fixed "+ Log Daily Meters" bar (48px) + bottom nav (80px) + gap. */
+  .pavia-plant-shell {
+    padding-bottom: calc(148px + env(safe-area-inset-bottom)) !important;
+  }
+  .pavia-alert-stack:not([data-expanded='true']) .pavia-alert-extra {
+    display: none;
+  }
+  .pavia-alert-toggle {
+    justify-self: start;
+  }
+  /* Next-task card already carries the primary Log action. */
+  .covered-by-next-task {
+    display: none !important;
+  }
+  /* Today status filter reads as secondary chips under the main tab row. */
+  .task-filter-pills {
+    border-bottom: none !important;
+    gap: 6px !important;
+  }
+  .task-filter-pills .segmented-tab {
+    border: 1px solid var(--border-light) !important;
+    border-radius: 999px !important;
+    min-height: 44px !important;
+    margin-bottom: 0 !important;
+    font-size: 13px !important;
+  }
+  .task-filter-pills .segmented-tab[aria-selected='true'] {
+    background: var(--primary) !important;
+    color: var(--primary-fg) !important;
+    border-color: var(--primary) !important;
+  }
+}
+@media screen and (min-width: 1025px) {
+  .pavia-alert-toggle {
+    display: none;
+  }
+}
+
+/* Scrollable tab rows inside a toolbar must be capped to the card, never grow the page. */
+.ui-toolbar > .mobile-scroll-tabs {
+  flex: 1 1 100%;
+  min-width: 0;
+  max-width: 100%;
+  /* Scrolling content must not widen the card's intrinsic size (grid parents size to it). */
+  contain: inline-size;
+}
+.ui-toolbar:has(> .mobile-scroll-tabs) {
+  min-width: 0;
+  max-width: 100%;
+}
