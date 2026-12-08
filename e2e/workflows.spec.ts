@@ -1,4 +1,5 @@
 import { expect, test, type ConsoleMessage, type Page } from '@playwright/test';
+import { resolveMutationGuard } from '../lib/e2e-guard';
 
 interface ManifestIcon {
   src: string;
@@ -15,7 +16,9 @@ interface WebAppManifest {
 const SAMPLE_PNG_BASE64 =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
 
-const allowMutations = process.env.E2E_ALLOW_MUTATIONS === 'true';
+// Mutations also require E2E_STAGING_PROJECT_REF to match NEXT_PUBLIC_SUPABASE_URL (see lib/e2e-guard.ts).
+const mutationGuard = resolveMutationGuard(process.env);
+const allowMutations = mutationGuard.allowed;
 const operatorEmail = process.env.E2E_OPERATOR_EMAIL ?? '';
 const operatorPassword = process.env.E2E_OPERATOR_PASSWORD ?? '';
 const managerEmail = process.env.E2E_MANAGER_EMAIL ?? '';
@@ -98,7 +101,7 @@ test.describe('BPWI Workflow & PWA Integrity E2E', () => {
   test('operator logs activity + photo offline on /field, reconnects to sync, and admin verifies and holds evidence on /activities', async ({ browser }) => {
     test.skip(
       !hasOfflineWorkflowEnv,
-      'Set E2E_ALLOW_MUTATIONS=true, E2E_OPERATOR_EMAIL/PASSWORD, and E2E_ADMIN_EMAIL/PASSWORD to run authenticated offline workflow tests',
+      `Mutation E2E skipped (${mutationGuard.reason || 'credentials missing'}). Set E2E_ALLOW_MUTATIONS=true, E2E_STAGING_PROJECT_REF, E2E_OPERATOR_EMAIL/PASSWORD, and E2E_ADMIN_EMAIL/PASSWORD to run authenticated offline workflow tests`,
     );
 
     const tag = `E2E-${Date.now()}`;
@@ -184,7 +187,7 @@ test.describe('BPWI Workflow & PWA Integrity E2E', () => {
   test('department head proposes a roster change on / and admin reviews and rejects cleanup proposal on /requests', async ({ browser }) => {
     test.skip(
       !hasProposalWorkflowEnv,
-      'Set E2E_ALLOW_MUTATIONS=true, E2E_MANAGER_EMAIL/PASSWORD, and E2E_ADMIN_EMAIL/PASSWORD to run proposal/approval workflow tests',
+      `Mutation E2E skipped (${mutationGuard.reason || 'credentials missing'}). Set E2E_ALLOW_MUTATIONS=true, E2E_STAGING_PROJECT_REF, E2E_MANAGER_EMAIL/PASSWORD, and E2E_ADMIN_EMAIL/PASSWORD to run proposal/approval workflow tests`,
     );
 
     const tag = `E2E-REQ-${Date.now()}`;
@@ -248,7 +251,7 @@ test.describe('BPWI Workflow & PWA Integrity E2E', () => {
   test('Pavia Plant daily reading flows into Employee Accomplishment Report and PM planner filters sites by activity', async ({ browser }) => {
     test.skip(
       !hasOfflineWorkflowEnv,
-      'Set E2E_ALLOW_MUTATIONS=true, E2E_OPERATOR_EMAIL/PASSWORD, and E2E_ADMIN_EMAIL/PASSWORD to run Pavia Plant & PM E2E workflow',
+      `Mutation E2E skipped (${mutationGuard.reason || 'credentials missing'}). Set E2E_ALLOW_MUTATIONS=true, E2E_STAGING_PROJECT_REF, E2E_OPERATOR_EMAIL/PASSWORD, and E2E_ADMIN_EMAIL/PASSWORD to run Pavia Plant & PM E2E workflow`,
     );
 
     const adminContext = await browser.newContext();

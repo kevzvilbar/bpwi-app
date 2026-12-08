@@ -86,6 +86,8 @@ npm.cmd run test:ui      # Vitest + Testing Library component/UI tests (jsdom)
 
 ## 5. Known Tech Debt & Recommended Next Steps
 
+0. **Enable staging E2E in CI:** the authenticated workflow tests skip unless a dedicated staging Supabase project is configured. Follow [`docs/STAGING_E2E.md`](docs/STAGING_E2E.md), then set the repository variable `STAGING_E2E_ENABLED=true`; the `e2e-staging` job then runs them on every push to `main` and fails if any is skipped.
+
 1. **Inline `style={{ ... }}` consolidation:** Roughly ~2,520 inline style props remain across `app/` and `components/`. Gradually migrate shared layout/card styles into [`app/styles/primitives.css`](app/styles/primitives.css), [`app/styles/shell-and-ui.css`](app/styles/shell-and-ui.css), and [`app/styles/roster-and-responsive.css`](app/styles/roster-and-responsive.css).
 2. **Remaining native `<input type="date">` controls:** `ActivitiesMonitor.tsx` uses the unified [`DatePickerButton`](components/ui/DatePickerButton.tsx), while secondary dialogs/tabs (e.g., [`ActivitiesWaterLossTab.tsx`](components/ActivitiesWaterLossTab.tsx), [`PaviaPlantHeaderBar.tsx`](components/pavia/PaviaPlantHeaderBar.tsx), [`AccomplishmentReports.tsx`](components/AccomplishmentReports.tsx), [`InventoryModals.tsx`](components/InventoryModals.tsx)) still use browser-locale native date inputs (`MM/DD/YYYY` in `en-US` browsers). Swapping those to `DatePickerButton` would complete 100% visual date consistency.
 3. **Live browser & visual spot-checks:** Periodically verify dark/light contrast, mobile viewport heights (`390×844`), and live MapLibre vector tile rendering in Chromium after CSS edits, as Vitest runs in `jsdom` without WebGL.
