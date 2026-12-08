@@ -1,11 +1,5 @@
-import { mapActivityToFormColumnFromRegistry } from './activities/registry.ts';
-import { describeChlorineRefill } from './chlorine-refill.ts';
-import { CHEMICAL_DOSING_ACTIVITY_TYPE, describeChemicalDosing } from './chemical-dosing.ts';
-import { BAG_FILTER_ACTIVITY_TYPE, describeBagFilter } from './bag-filter.ts';
-import { describeStockTransfer, STOCK_TRANSFER_ACTIVITY_TYPE } from './stock-transfer.ts';
-import { describeProductionMeterReading, PRODUCTION_METER_ACTIVITY_TYPE } from './production-meter-reading.ts';
+import { formatTelemetryFromRegistry, mapActivityToFormColumnFromRegistry } from './activities/registry.ts';
 import { DESLUDGING_ACTIVITY_TYPE } from './desludging.ts';
-import { isEstimatedBackwashMode } from './backwash-volume.ts';
 import type { DailyActivityRow } from './activities/types.ts';
 
 export interface FormColumnDef {
@@ -144,8 +138,15 @@ export function parseLocationParts(blockLot: string | null | undefined): {
   };
 }
 
+function escapeRegExp(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 /**
  * Builds a concise REMARKS line from a `DailyActivityRow`'s site, readings (`details`), and `notes`.
+ * Uses `formatTelemetryFromRegistry(a)` as the single source of truth across all 37 activity types
+ * so logged details shown in ActivityDetailPanel are reflected in BPEMS-F-002 remarks, while
+ * keeping deduplicated fallbacks for legacy snake_case / generic detail keys.
  */
 export function buildActivityRemarks(a: DailyActivityRow): string {
   const parts: string[] = [];
@@ -157,75 +158,56 @@ export function buildActivityRemarks(a: DailyActivityRow): string {
     }
     return null;
   };
+
   const readings: string[] = [];
+  const registryItems = formatTelemetryFromRegistry(a);
+  if (a.activity_type === DESLUDGING_ACTIVITY_TYPE) {
+    readings.push(registryItems.length > 0 ? `Desludging: ${registryItems.join(' · ')}` : 'Desludging');
+  } else {
+    readings.push(...registryItems);
+  }
+
+  const hasAny = (re: RegExp): boolean => readings.some((r) => re.test(r));
+
   const pressure = pick('pressure_psi', 'pressurePsi');
   const flow = pick('flow_lps', 'flowLps');
   const totalizer = pick('totalizer_m3', 'totalizerReading');
   const chlorine = pick('chlorine_mg_l', 'chlorineResidual');
-  if (pressure !== null) readings.push(`PG: ${pressure} PSI`);
-  if (flow !== null) readings.push(`Flow: ${flow} LPS`);
-  if (totalizer !== null) readings.push(`FM: ${totalizer} m³`);
-  if (chlorine !== null && a.activity_type !== 'chlorine_refill') readings.push(`Cl2: ${chlorine} mg/L`);
-  if (a.activity_type === 'chlorine_refill') {
-    readings.push(...describeChlorineRefill(d).map((row) => `${row.label}: ${row.value}`));
+  if (pressure !== null && !hasAny(/\bPSI\b/i)) readings.push(`PG: ${pressure} PSI`);
+  if (flow !== null && !hasAny(/\bLPS\b/i)) readings.push(`Flow: ${flow} LPS`);
+  if (totalizer !== null && !hasAny(/\b(Totalizer|FM):/i)) readings.push(`FM: ${totalizer} m³`);
+  if (chlorine !== null && a.activity_type !== 'chlorine_refill' && !hasAny(/Cl[2₂]:/i)) {
+    readings.push(`Cl2: ${chlorine} mg/L`);
   }
-  if (a.activity_type === CHEMICAL_DOSING_ACTIVITY_TYPE) {
-    readings.push(...describeChemicalDosing(d).map((row) => `${row.label}: ${row.value}`));
-  }
-  if (a.activity_type === BAG_FILTER_ACTIVITY_TYPE) {
-    readings.push(...describeBagFilter(d).map((row) => `${row.label}: ${row.value}`));
-  }
-  if (a.activity_type === STOCK_TRANSFER_ACTIVITY_TYPE) {
-    readings.push(...describeStockTransfer(d, a.site_or_well).map((row) => `${row.label}: ${row.value}`));
-  }
-  if (a.activity_type === PRODUCTION_METER_ACTIVITY_TYPE) {
-    readings.push(...describeProductionMeterReading(d).map((row) => `${row.label}: ${row.value}`));
-  }
-  if (a.activity_type === 'backwash') {
-    const dur = pick('backwashDurationMin');
-    const pIn = pick('backwashPressureInPsi');
-    const pOut = pick('backwashPressureOutPsi');
-    const clarity = pick('waterClarity');
-    const tStart = pick('productTurbidityStartNtu');
-    const tEnd = pick('productTurbidityEndNtu');
-    const bwBefore = pick('backwashMeterBefore');
-    const bwAfter = pick('backwashMeterAfter');
-    const bwVol = pick('backwashVolumeM3');
-    if (dur !== null) readings.push(`Duration: ${dur} mins`);
-    if (pIn !== null || pOut !== null) readings.push(`Before BW: ${pIn ?? '—'}/${pOut ?? '—'} PSI`);
-    if (clarity !== null) readings.push(`Discharge Clarity: ${clarity}`);
-    if (tStart !== null || tEnd !== null) readings.push(`Product Turb: ${tStart ?? '—'}→${tEnd ?? '—'} NTU`);
-    if (bwBefore !== null && bwAfter !== null) readings.push(`FM: ${bwBefore}→${bwAfter} m³`);
-    if (bwVol !== null && Number.isFinite(Number(bwVol))) {
-      readings.push(
-        `${isEstimatedBackwashMode(typeof d.backwashVolumeMode === 'string' ? d.backwashVolumeMode : null) ? 'Est. Water Used' : 'Water Used'}: ${Number(bwVol).toFixed(2)} m³`,
-      );
-    }
-  }
+
   const turbidity = pick('turbidityNtu');
   const ph = pick('phLevel');
-  if (turbidity !== null) readings.push(`Turbidity: ${turbidity} NTU`);
-  if (ph !== null) readings.push(`pH: ${ph}`);
+  if (turbidity !== null && !hasAny(/\bTurb(?:idity)?:/i)) readings.push(`Turbidity: ${turbidity} NTU`);
+  if (ph !== null && !hasAny(/\bpH:/i)) readings.push(`pH: ${ph}`);
+
   const swl = pick('swlMeters');
   const pwl = pick('pwlMeters');
   const drawdown = pick('drawdownMeters');
-  if (swl !== null) readings.push(`SWL: ${swl} m`);
-  if (pwl !== null) readings.push(`PWL: ${pwl} m`);
-  if (drawdown !== null) readings.push(`Drawdown: ${drawdown} m`);
+  if (swl !== null && !hasAny(/\bSWL/i)) readings.push(`SWL: ${swl} m`);
+  if (pwl !== null && !hasAny(/\bPWL/i)) readings.push(`PWL: ${pwl} m`);
+  if (drawdown !== null && !hasAny(/\bDrawdown/i)) readings.push(`Drawdown: ${drawdown} m`);
+
   if (d.pipe_scope) readings.push(String(d.pipe_scope));
-  const pipeSize = pick('pipe_size', 'pipeSize');
-  if (pipeSize !== null) readings.push(`Ø${pipeSize}`);
-  const leakType = pick('leakType');
-  if (leakType !== null) readings.push(String(leakType));
-  const fmBefore = pick('fm_before', 'flushingInitialRead');
-  const fmAfter = pick('fm_after', 'flushingFinalRead');
-  if (fmBefore !== null) readings.push(`FM Before: ${fmBefore}`);
-  if (fmAfter !== null) readings.push(`FM After: ${fmAfter}`);
-  const reconnRead = pick('reconnectionReading');
-  const disconnRead = pick('disconnectionReading');
-  if (reconnRead !== null) readings.push(`Reading Upon Reconnection: ${reconnRead} m³`);
-  if (disconnRead !== null) readings.push(`Reading Upon Disconnection: ${disconnRead} m³`);
-  if (d.verdict) readings.push(`${d.verdict}${d.recommendation ? ` (${d.recommendation})` : ''}`);
+  const legacyPipeSize = pick('pipe_size');
+  if (legacyPipeSize !== null && !hasAny(/\bPipe:/i)) readings.push(`Ø${legacyPipeSize}`);
+
+  const fmBefore = pick('fm_before');
+  const fmAfter = pick('fm_after');
+  if (fmBefore !== null && !hasAny(/\b(Main Read|FM Before):/i)) readings.push(`FM Before: ${fmBefore}`);
+  if (fmAfter !== null && !hasAny(/\b(Main Read|FM After):/i)) readings.push(`FM After: ${fmAfter}`);
+
+  if (d.verdict) {
+    const verdictStr = String(d.verdict);
+    if (!hasAny(new RegExp(escapeRegExp(verdictStr), 'i'))) {
+      readings.push(`${verdictStr}${d.recommendation ? ` (${d.recommendation})` : ''}`);
+    }
+  }
+
   if (readings.length) parts.push(readings.join(' · '));
   if (a.notes) parts.push(a.notes);
   return parts.join(' — ');

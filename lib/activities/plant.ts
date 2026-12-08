@@ -760,6 +760,11 @@ export const PLANT_ACTIVITY_PLUGINS: readonly ActivityPlugin[] = [
       } else if (turbEnd !== null) {
         parts.push(`Product Turb (End): ${turbEnd} NTU`);
       }
+      const bwBefore = prim('backwashMeterBefore');
+      const bwAfter = prim('backwashMeterAfter');
+      if (bwBefore !== null && bwAfter !== null) {
+        parts.push(`FM: ${bwBefore} → ${bwAfter} m³`);
+      }
       const volM3 = prim('backwashVolumeM3');
       if (volM3 !== null && Number.isFinite(Number(volM3))) {
         parts.push(
@@ -897,8 +902,9 @@ export const PLANT_ACTIVITY_PLUGINS: readonly ActivityPlugin[] = [
       samplePoint: f.samplePoint.trim() || null,
     }),
     formatTelemetry: (act) => {
-      const { prim } = createDetailReaders(act.details ?? {});
+      const { str, prim } = createDetailReaders(act.details ?? {});
       const parts: string[] = [];
+      if (str('samplePoint')) parts.push(`Sample Point: ${str('samplePoint')}`);
       if (prim('chlorineResidual') !== null) parts.push(`Cl₂: ${prim('chlorineResidual')} mg/L`);
       if (prim('turbidityNtu') !== null) parts.push(`Turb: ${prim('turbidityNtu')} NTU`);
       if (prim('phLevel') !== null) parts.push(`pH: ${prim('phLevel')}`);

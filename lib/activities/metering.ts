@@ -4,6 +4,7 @@ import {
   type ActivityDetailFieldsState,
   type ActivityFieldSpec,
   type ActivityPlugin,
+  type DailyActivityRow,
 } from './types.ts';
 
 export function isMeterFieldActivity(activityType: string): boolean {
@@ -118,6 +119,31 @@ function buildMeterServiceDetails(kind: 'reconnection' | 'disconnection', f: Act
   };
 }
 
+function formatMeterFieldTelemetry(act: DailyActivityRow): string[] {
+  const { str, prim } = createDetailReaders(act.details ?? {});
+  const parts: string[] = [];
+  const oldId = [str('oldMeterBrand'), str('oldMeterSerial')].filter(Boolean).join(' ');
+  const oldRead = prim('oldMeterReading');
+  if (oldId && oldRead !== null) parts.push(`Old: ${oldId} (${oldRead} m³)`);
+  else if (oldId) parts.push(`Old: ${oldId}`);
+  else if (oldRead !== null) parts.push(`Old Read: ${oldRead} m³`);
+
+  const newId = [str('newMeterBrand'), str('newMeterSerial')].filter(Boolean).join(' ');
+  const newRead = prim('newMeterReading');
+  if (newId && newRead !== null) parts.push(`New: ${newId} (${newRead} m³)`);
+  else if (newId) parts.push(`New: ${newId}`);
+  else if (newRead !== null) parts.push(`New Read: ${newRead} m³`);
+
+  const running = str('isMeterRunning');
+  if (running === 'No') {
+    parts.push('Meter Running: No');
+  } else if (running === 'Yes' && (act.activity_type === 'meter_check_bulk' || act.activity_type === 'meter_check_indiv')) {
+    parts.push('Meter Running: Yes');
+  }
+  if (str('needsDeclogging') === 'Yes') parts.push('Needs Declogging: Yes');
+  return parts;
+}
+
 export const METERING_ACTIVITY_PLUGINS: readonly ActivityPlugin[] = [
   {
     id: 'meter_inst',
@@ -127,6 +153,7 @@ export const METERING_ACTIVITY_PLUGINS: readonly ActivityPlugin[] = [
     color: '#16a34a',
     formColumn: { column_id: 'meter_installation', others_specify: '' },
     buildDetails: buildMeterFieldDetails,
+    formatTelemetry: formatMeterFieldTelemetry,
     parameterSpecs: METER_FIELD_SPECS,
   },
   {
@@ -137,6 +164,7 @@ export const METERING_ACTIVITY_PLUGINS: readonly ActivityPlugin[] = [
     color: '#15803d',
     formColumn: { column_id: 'meter_installation', others_specify: '' },
     buildDetails: buildMeterFieldDetails,
+    formatTelemetry: formatMeterFieldTelemetry,
     parameterSpecs: METER_FIELD_SPECS,
   },
   {
@@ -147,6 +175,7 @@ export const METERING_ACTIVITY_PLUGINS: readonly ActivityPlugin[] = [
     color: '#15803d',
     formColumn: { column_id: null, others_specify: 'METER RELOC' },
     buildDetails: buildMeterFieldDetails,
+    formatTelemetry: formatMeterFieldTelemetry,
     parameterSpecs: METER_FIELD_SPECS,
   },
   {
@@ -179,8 +208,12 @@ export const METERING_ACTIVITY_PLUGINS: readonly ActivityPlugin[] = [
       const parts: string[] = [];
       if (str('accountNumber')) parts.push(`Acct: ${str('accountNumber')}`);
       if (str('accountName')) parts.push(str('accountName'));
+      const meterId = [str('meterBrand'), str('meterSerialNumber')].filter(Boolean).join(' ');
+      if (meterId) parts.push(`Meter: ${meterId}`);
       if (prim('avgErr') !== null) {
         parts.push(`Avg Err: ${prim('avgErr')}% (${str('verdict')} · ${str('recommendation')})`);
+      } else if (str('verdict')) {
+        parts.push(`${str('verdict')}${str('recommendation') ? ` (${str('recommendation')})` : ''}`);
       }
       return parts;
     },
@@ -194,6 +227,7 @@ export const METERING_ACTIVITY_PLUGINS: readonly ActivityPlugin[] = [
     color: '#6d28d9',
     formColumn: { column_id: 'meter_test', others_specify: '' },
     buildDetails: buildMeterFieldDetails,
+    formatTelemetry: formatMeterFieldTelemetry,
     parameterSpecs: METER_FIELD_SPECS,
   },
   {
@@ -204,6 +238,7 @@ export const METERING_ACTIVITY_PLUGINS: readonly ActivityPlugin[] = [
     color: '#7e22ce',
     formColumn: { column_id: 'meter_test', others_specify: '' },
     buildDetails: buildMeterFieldDetails,
+    formatTelemetry: formatMeterFieldTelemetry,
     parameterSpecs: METER_FIELD_SPECS,
   },
   {

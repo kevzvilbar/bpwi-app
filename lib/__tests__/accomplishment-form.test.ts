@@ -336,4 +336,361 @@ describe('BPEMS-F-002 accomplishment form mapping', () => {
     assert.equal(deduped[0].others_specify, 'PLANT METERS');
     assert.equal(deduped[1].source_activity_id, 'act-desludge');
   });
+
+  it('reflects desludging details (including exact Pic 1 case) and VFD pump frequencies in BPEMS-F-002 remarks', () => {
+    const desludgeRemarks = buildActivityRemarks({
+      activity_type: 'desludging',
+      site_or_well: 'Pavia Plant',
+      details: {
+        units: ['Pavia Plant Clarifier 1', 'Pavia Plant Clarifier 2'],
+        runsCount: 1,
+        dischargeClarity: 'Turbid',
+      },
+      notes: null,
+    } as never);
+    assert.equal(
+      desludgeRemarks,
+      'Pavia Plant — Desludging: Clarifier 1, Clarifier 2 · 1 run(s) · Clarity: Turbid',
+    );
+
+    const desludgeWithLossRemarks = buildActivityRemarks({
+      activity_type: 'desludging',
+      site_or_well: 'Pavia Plant',
+      details: {
+        units: ['Pavia Plant Floc Tank 1', 'Pavia Plant Floc Tank 2'],
+        runsCount: 2,
+        dischargeClarity: 'Heavy Sludge',
+        waterLossM3: 3.25,
+      },
+      notes: 'Flocculator valve checked',
+    } as never);
+    assert.equal(
+      desludgeWithLossRemarks,
+      'Pavia Plant — Desludging: Floc Tank 1, Floc Tank 2 · 2 run(s) · Clarity: Heavy Sludge · Loss: 3.25 m³ — Flocculator valve checked',
+    );
+
+    const paviaPumpRemarks = buildActivityRemarks({
+      activity_type: 'pump_monitoring',
+      site_or_well: 'Pavia Plant',
+      details: {
+        pressurePsi: 58,
+        flowLps: 18.5,
+        totalizerReading: 12340,
+        chlorineResidual: 0.9,
+        vfdRawPumpFreqHz: 46.5,
+        vfdBoosterClarifierMmfFreqHz: 50,
+        vfdDistributionPumpFreqHz: 48.2,
+      },
+      notes: null,
+    } as never);
+    assert.equal(
+      paviaPumpRemarks,
+      'Pavia Plant — 58 PSI · 18.5 LPS · Totalizer: 12340 m³ · Cl₂: 0.9 mg/L · Raw VFD: 46.5 Hz · Booster→MMF VFD: 50 Hz · Dist. VFD: 48.2 Hz',
+    );
+
+    const singleVfdPumpRemarks = buildActivityRemarks({
+      activity_type: 'pump_monitoring',
+      site_or_well: 'BAR Well 3',
+      details: {
+        pressurePsi: 42,
+        vfdSetFreqHz: 49.5,
+      },
+      notes: null,
+    } as never);
+    assert.equal(singleVfdPumpRemarks, 'BAR Well 3 — 42 PSI · VFD: 49.5 Hz');
+  });
+
+  it('reflects plant, fuel, network, and metering telemetry details in BPEMS-F-002 remarks without dropping fields', () => {
+    const bwRemarks = buildActivityRemarks({
+      activity_type: 'backwash',
+      site_or_well: 'Pavia Plant',
+      details: {
+        filterUnit: 'MMF-1',
+        backwashDurationMin: 28,
+        backwashPressureInPsi: 35,
+        backwashPressureOutPsi: 22,
+        waterClarity: 'Clear',
+        productTurbidityStartNtu: 1.5,
+        productTurbidityEndNtu: 0.3,
+        backwashVolumeMode: 'metered',
+        backwashMeterBefore: 1050.2,
+        backwashMeterAfter: 1068.7,
+        backwashVolumeM3: 18.5,
+      },
+      notes: null,
+    } as never);
+    assert.equal(
+      bwRemarks,
+      'Pavia Plant — Unit: MMF-1 · 28 mins · Pressure (Before Backwash): 35 in / 22 out PSI · Clarity: Clear · Product Turb: 1.5 → 0.3 NTU · FM: 1050.2 → 1068.7 m³ · Water Used: 18.50 m³',
+    );
+
+    const wqRemarks = buildActivityRemarks({
+      activity_type: 'water_sampling',
+      site_or_well: 'Pavia Plant',
+      details: {
+        samplePoint: 'Post-BF Product Line',
+        chlorineResidual: 1.2,
+        turbidityNtu: 0.48,
+        phLevel: 7.3,
+      },
+      notes: null,
+    } as never);
+    assert.equal(
+      wqRemarks,
+      'Pavia Plant — Sample Point: Post-BF Product Line · Cl₂: 1.2 mg/L · Turb: 0.48 NTU · pH: 7.3',
+    );
+
+    const gensetRemarks = buildActivityRemarks({
+      activity_type: 'genset_monitoring',
+      site_or_well: 'Pavia Plant',
+      details: {
+        gensetInitialFuel: 120,
+        gensetFinalFuel: 95,
+        runningHours: 2.5,
+        gensetCause: 'Routine',
+      },
+      notes: null,
+    } as never);
+    assert.equal(gensetRemarks, 'Pavia Plant — Fuel: 120 → 95 · Run: 2.5h · Cause: Routine');
+
+    const refillRemarks = buildActivityRemarks({
+      activity_type: 'genset_fuel_refill',
+      site_or_well: 'Well 1 PRR',
+      details: {
+        fuelType: 'Diesel',
+        litersAdded: 40,
+        fuelBefore: 30,
+        fuelAfter: 70,
+        fuelSource: 'Stock Drum / Container',
+        hourMeterReading: 128.4,
+      },
+      notes: null,
+    } as never);
+    assert.equal(
+      refillRemarks,
+      'Well 1 PRR — Refilled: +40 L Diesel · Level: 30 → 70 · Source: Stock Drum / Container · Hour Meter: 128.4h',
+    );
+
+    const purchRemarks = buildActivityRemarks({
+      activity_type: 'genset_fuel_purchase',
+      site_or_well: 'Main Office',
+      details: {
+        fuelType: 'Diesel',
+        litersPurchased: 200,
+        containerDescription: '1 drum',
+        supplierStation: 'Petron',
+        receiptNumber: 'OR-889',
+        totalCostPhp: 11200,
+      },
+      notes: null,
+    } as never);
+    assert.equal(
+      purchRemarks,
+      'Main Office — +200 L Diesel · Containers: 1 drum · Petron · OR #OR-889 · Php 11200',
+    );
+
+    const distRemarks = buildActivityRemarks({
+      activity_type: 'genset_fuel_distribution',
+      site_or_well: 'Pavia Plant',
+      details: {
+        fuelType: 'Diesel',
+        vehicleType: 'Service Pickup',
+        plateNumber: 'ABC-123',
+        fuelDistributions: [
+          { destinationSite: 'Well 1 PRR', liters: '50', containerNote: '' },
+          { destinationSite: 'Well 2 BAR', liters: '40', containerNote: '' },
+        ],
+      },
+      notes: null,
+    } as never);
+    assert.equal(
+      distRemarks,
+      'Pavia Plant — Total Distributed: 90 L Diesel (2 site(s)) · Well 1 PRR: 50L, Well 2 BAR: 40L · Transport: Service Pickup (ABC-123)',
+    );
+
+    const vehFuelRemarks = buildActivityRemarks({
+      activity_type: 'vehicle_fueling',
+      site_or_well: 'Motorpool',
+      details: {
+        vehicleType: 'Service L300',
+        plateNumber: 'XYZ-456',
+        fuelType: 'Diesel',
+        litersAdded: 35,
+        odometerKm: 45120,
+        supplierStation: 'Shell',
+        receiptNumber: '4521',
+        totalCostPhp: 1960,
+      },
+      notes: null,
+    } as never);
+    assert.equal(
+      vehFuelRemarks,
+      'Motorpool — Service L300 (XYZ-456) · +35 L Diesel · Odometer: 45120 km · Shell · OR #4521 · Php 1960',
+    );
+
+    const thermRemarks = buildActivityRemarks({
+      activity_type: 'thermal_scanning',
+      site_or_well: 'Pavia Plant',
+      details: {
+        scannedEquipment: 'Main MCC Panel',
+        maxTempC: 54.2,
+        hotspotFound: 'No',
+      },
+      notes: null,
+    } as never);
+    assert.equal(thermRemarks, 'Pavia Plant — Equip: Main MCC Panel · Max: 54.2°C · Hotspot: No');
+
+    const tankCleanRemarks = buildActivityRemarks({
+      activity_type: 'tank_cleaning',
+      site_or_well: 'Pavia Plant',
+      activity_date: '2026-12-08',
+      details: {
+        tankId: 'Clearwell 1',
+        tankType: 'Ground Reservoir',
+        tankCapacity: '500',
+        tankCapacityUnit: 'm³',
+        totalDowntime: '4 hrs',
+        chlorinePost: '0.8',
+        turbidityPost: '0.4',
+        phPost: '7.2',
+      },
+      notes: null,
+    } as never);
+    assert.match(tankCleanRemarks, /Tank: Clearwell 1 · Ground Reservoir \(500 m³\)/);
+    assert.match(tankCleanRemarks, /Downtime: 4 hrs/);
+    assert.match(tankCleanRemarks, /Post Cl₂: 0\.8 mg\/L/);
+
+    const pulloutRemarks = buildActivityRemarks({
+      activity_type: 'well_pull_out',
+      site_or_well: 'Well 2 BAR',
+      details: {
+        reasonOfPullout: 'Low discharge',
+        pulledPumpBrand: 'Grundfos',
+        pulledPumpModel: 'SP-30',
+        installPumpBrand: 'Franklin',
+        installPumpModel: '30GPM',
+        installPumpStatus: 'Brand New',
+        pumpSettingM: '60',
+        swlMeters: '15',
+        pwlMeters: '28',
+        operationDuration: '5h',
+      },
+      notes: null,
+    } as never);
+    assert.equal(
+      pulloutRemarks,
+      'Well 2 BAR — Reason: Low discharge · Pulled: Grundfos SP-30 · Installed: Franklin 30GPM (Brand New) · Setting: 60m · SWL/PWL: 15m/28m · Duration: 5h',
+    );
+
+    const tankeringRemarks = buildActivityRemarks({
+      activity_type: 'tankering',
+      site_or_well: 'BAR Phase 3',
+      details: {
+        plateNumber: 'TRK-901',
+        haulingCycles: [{ volumeM3: '10' }, { volumeM3: '12' }],
+      },
+      notes: null,
+    } as never);
+    assert.equal(tankeringRemarks, 'BAR Phase 3 — 2 trip(s) · 22 m³ · Plate: TRK-901');
+
+    const leakRemarks = buildActivityRemarks({
+      activity_type: 'leak_repair',
+      site_or_well: 'PRR Phase 1',
+      details: {
+        pipeSize: '50 mm uPVC',
+        leakType: 'Service Pipe Joint',
+        usedMaterials: [{ item: 'Compression Coupling', qty: '1', unit: 'pc' }],
+        leakLoss: {
+          openingShape: 'circular',
+          diameterMm: 13,
+          pressurePsi: 30,
+          dischargeCoeff: 0.6,
+          durationMinutes: 60,
+          faultAttribution: 'natural_nrw',
+        },
+      },
+      notes: null,
+    } as never);
+    assert.match(leakRemarks, /Pipe: 50 mm uPVC/);
+    assert.match(leakRemarks, /Cause: Service Pipe Joint/);
+    assert.match(leakRemarks, /Est\. Water Loss:/);
+    assert.match(leakRemarks, /Materials: Compression Coupling \(1 pc\)/);
+
+    const flushingUnmeteredRemarks = buildActivityRemarks({
+      activity_type: 'flushing',
+      site_or_well: 'BAR Phase 2',
+      details: {
+        flushingMeterStatus: 'no_meter',
+        blowOffs: [
+          { name: 'BO-1', diameterMm: 50, pressurePsi: 20, dischargeCoeff: 0.6, durationMinutes: 10 },
+          { name: 'BO-2', diameterMm: 50, pressurePsi: 20, dischargeCoeff: 0.6, durationMinutes: 10 },
+        ],
+      },
+      notes: null,
+    } as never);
+    assert.match(flushingUnmeteredRemarks, /^BAR Phase 2 — Meter: No Existing Mother Meter · Est\. Flushing Vol: \d+\.\d{2} m³ \(2 pts\) · 2 blow-off point\(s\)$/);
+
+    const lowPressureRemarks = buildActivityRemarks({
+      activity_type: 'low_pressure',
+      site_or_well: 'BAR Phase 1',
+      details: {
+        accountNumber: '001002003004',
+        accountName: 'Maria Clara',
+        pressurePsi: 8,
+      },
+      notes: null,
+    } as never);
+    assert.equal(lowPressureRemarks, 'BAR Phase 1 — Acct: 001002003004 · Maria Clara · Observed Pressure: 8 PSI');
+
+    const meterReplRemarks = buildActivityRemarks({
+      activity_type: 'meter_replacement',
+      site_or_well: 'BAR Phase 2',
+      details: {
+        accountNumber: '001002004012',
+        accountName: 'Juan Dela Cruz',
+        oldMeterSerial: 'OLD-11',
+        oldMeterReading: 512.4,
+        newMeterSerial: 'NEW-22',
+        newMeterReading: 0,
+        isMeterRunning: 'No',
+        needsDeclogging: 'Yes',
+      },
+      notes: null,
+    } as never);
+    assert.equal(
+      meterReplRemarks,
+      'BAR Phase 2 — Acct: 001002004012 · Juan Dela Cruz · Old: OLD-11 (512.4 m³) · New: NEW-22 (0 m³) · Meter Running: No · Needs Declogging: Yes',
+    );
+
+    const meterCheckRemarks = buildActivityRemarks({
+      activity_type: 'meter_check_indiv',
+      site_or_well: 'PRR Phase 2',
+      details: {
+        accountNumber: '002001001005',
+        isMeterRunning: 'Yes',
+        needsDeclogging: 'No',
+      },
+      notes: null,
+    } as never);
+    assert.equal(meterCheckRemarks, 'PRR Phase 2 — Acct: 002001001005 · Meter Running: Yes');
+
+    const meterTestRemarks = buildActivityRemarks({
+      activity_type: 'meter_test',
+      site_or_well: 'Meter Shop',
+      details: {
+        accountNumber: '123456001002',
+        accountName: 'Sample Customer',
+        meterBrand: 'Ever',
+        meterSerialNumber: 'SN-7788',
+        avgErr: 1.5,
+        verdict: 'Passed',
+        recommendation: 'Retain',
+      },
+      notes: null,
+    } as never);
+    assert.equal(
+      meterTestRemarks,
+      'Meter Shop — Acct: 123456001002 · Sample Customer · Meter: Ever SN-7788 · Avg Err: 1.5% (Passed · Retain)',
+    );
+  });
 });
