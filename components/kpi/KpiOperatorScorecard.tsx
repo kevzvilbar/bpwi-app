@@ -77,40 +77,36 @@ export default function KpiOperatorScorecard({ periodDays, operatorRows }: KpiOp
           </tbody>
         </table>
       </div>
-      <div className="responsive-cards" style={{ padding: 12 }}>
+      <div className="responsive-cards kpi-leader-cards" style={{ padding: 10 }}>
         {operatorRows.length === 0 ? (
           <div className="text-center text-secondary-sm" style={{ padding: 16 }}>
             No operator KPI data found for this {periodDays}-day window.
           </div>
         ) : (
           operatorRows.map((r) => (
-            <div
-              key={r.op.id}
-              className="card"
-              style={{ padding: 10, display: 'grid', gap: 6, background: 'var(--surface-muted)' }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start', gap: 8 }}>
-                <div>
-                  <div className="font-bold" style={{ fontSize: 13.5 }}>{r.op.full_name}</div>
-                  {r.op.position && <div className="text-secondary-xs">{r.op.position}</div>}
+            <div key={r.op.id} className="card kpi-leader-card">
+              <div className="kpi-leader-head">
+                <div style={{ minWidth: 0 }}>
+                  <div className="font-bold truncate" style={{ fontSize: 13.5 }}>{r.op.full_name}</div>
+                  {r.op.position && <div className="text-secondary-xs truncate">{r.op.position}</div>}
                 </div>
-                <div className="tabular-nums text-right" style={{ fontSize: 12.5 }}>
+                <div className="tabular-nums text-right" style={{ fontSize: 12.5, flexShrink: 0 }} title="Activities logged (verified)">
                   <span className="font-bold">{r.actCount}</span>{' '}
                   <span className="text-secondary-xs">({r.verifiedActs} ✓)</span>
                 </div>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(125px, 1fr))', gap: 6, fontSize: 12 }}>
-                <div>
-                  <div className="text-secondary-xs">Duty Days / Hrs</div>
-                  <div className="font-bold tabular-nums">{r.dutyDays}d / {r.dutyHours}h</div>
+              <div className="kpi-leader-metrics">
+                <div title="Duty days / hours">
+                  <div className="text-secondary-xs">Duty</div>
+                  <div className="font-bold tabular-nums">{r.dutyDays}d · {r.dutyHours}h</div>
                 </div>
-                <div>
-                  <div className="text-secondary-xs">PM Done / Compliance</div>
+                <div title="PM tasks done / assigned, and compliance">
+                  <div className="text-secondary-xs">PM done</div>
                   <div className="font-bold tabular-nums">
                     {r.donePms}/{r.assignedPms}
                     {r.pmCompliance !== null && (
                       <span style={{ marginLeft: 4, fontSize: 11, color: r.pmCompliance >= 80 ? 'var(--ok-fg)' : 'var(--warn-fg)' }}>
-                        ({r.pmCompliance}%)
+                        {r.pmCompliance}%
                       </span>
                     )}
                     {r.substituteDonePms > 0 && (
@@ -118,21 +114,24 @@ export default function KpiOperatorScorecard({ periodDays, operatorRows }: KpiOp
                     )}
                   </div>
                 </div>
-                <div>
-                  <div className="text-secondary-xs">JOs Closed</div>
+                <div title="Job orders closed / assigned">
+                  <div className="text-secondary-xs">JOs</div>
                   <div className="font-bold tabular-nums">{r.doneJos}/{r.assignedJos}</div>
                 </div>
-                <div>
-                  <div className="text-secondary-xs">Avg JO TAT / On-Time</div>
-                  <div className="font-bold tabular-nums">
-                    {r.avgTatHours !== null ? `${r.avgTatHours}h` : '—'}
-                    {r.onTimePct !== null && (
-                      <span style={{ marginLeft: 4, fontSize: 11, color: r.onTimePct >= 80 ? 'var(--ok-fg)' : 'var(--danger)' }}>
-                        ({r.onTimePct}%)
-                      </span>
-                    )}
+                {/* Turnaround only appears once a job order has actually been closed, instead of a row of dashes. */}
+                {(r.avgTatHours !== null || r.onTimePct !== null) && (
+                  <div title="Average job order turnaround / on-time rate">
+                    <div className="text-secondary-xs">JO TAT</div>
+                    <div className="font-bold tabular-nums">
+                      {r.avgTatHours !== null ? `${r.avgTatHours}h` : '—'}
+                      {r.onTimePct !== null && (
+                        <span style={{ marginLeft: 4, fontSize: 11, color: r.onTimePct >= 80 ? 'var(--ok-fg)' : 'var(--danger)' }}>
+                          {r.onTimePct}%
+                        </span>
+                      )}
+                    </div>
                   </div>
-                </div>
+                )}
               </div>
             </div>
           ))

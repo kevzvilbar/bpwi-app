@@ -708,7 +708,7 @@ export default function ActivitiesMonitor(p: {
         />
       </div>
 
-      {p.isAdmin && <SetupHealthBanner />}
+      {p.isAdmin && tab === 'monitor' && <SetupHealthBanner />}
       {p.isAdmin && <SampleCleanupHealth />}
       {p.schemaWarning && <AlertBanner tone="warn"><b>Setup Notice:</b> {p.schemaWarning}</AlertBanner>}
       {!paviaTodayDone && !paviaReminderDismissed && tab !== 'pavia-plant' && (p.canLogActivity || p.canVerifyActivity) && (

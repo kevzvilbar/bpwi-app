@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { AlertBanner, SegmentedTabs } from '@/components/ui';
+import { AlertBanner, SegmentedTabs, StatStrip } from '@/components/ui';
+import { formatShortDayDate } from '@/lib/date';
 import {
   useActivitiesKpiData,
   type KpiArea,
@@ -68,7 +69,7 @@ export default function ActivitiesKpiTab(p: {
         <div>
           <strong style={{ fontSize: 15 }}>Performance &amp; Telemetry Scorecards</strong>
           <div className="text-secondary-sm">
-            Window: <b>{kpi.startDate}</b> to <b>{p.anchorDate}</b>
+            Window: <b>{formatShortDayDate(kpi.startDate)}</b> to <b>{formatShortDayDate(p.anchorDate)}</b>
             {kpi.loading && <span className="font-bold" style={{ marginLeft: 8, color: 'var(--accent)' }}>Loading window…</span>}
           </div>
         </div>
@@ -91,28 +92,29 @@ export default function ActivitiesKpiTab(p: {
         <div className="card card-pad-lg text-center text-secondary-sm">Loading {periodDays}-day KPI metrics…</div>
       )}
 
-      <div className="grid-auto-md">
-        <div className="card kpi-stat-card">
-          <span className="stat-label">Activities Logged</span>
-          <strong className="kpi-stat-value" style={{ color: 'var(--accent)' }}>{kpi.summary.totalActs}</strong>
-          <span className="stat-sub">{kpi.summary.verified} verified ({kpi.summary.verifiedRate}%)</span>
-        </div>
-        <div className="card kpi-stat-card">
-          <span className="stat-label">PM Compliance</span>
-          <strong className="kpi-stat-value" style={{ color: 'var(--teal)' }}>{kpi.summary.pmsDone}/{kpi.summary.pmsTotal}</strong>
-          <span className="stat-sub">
-            {kpi.summary.pmsTotal > 0 ? Math.round((kpi.summary.pmsDone / kpi.summary.pmsTotal) * 100) : 100}% closed in window
-          </span>
-        </div>
-        <div className="card kpi-stat-card">
-          <span className="stat-label">Job Orders Closed</span>
-          <strong className="kpi-stat-value" style={{ color: 'var(--violet)' }}>{kpi.summary.josDone}</strong>
-          <span className="stat-sub">
-            Avg TAT: {kpi.summary.avgJoTat !== null ? `${kpi.summary.avgJoTat} hrs` : '—'}
-            {kpi.summary.joSlaCompliancePct !== null ? ` · ${kpi.summary.joSlaCompliancePct}% within SLA` : ''}
-          </span>
-        </div>
-      </div>
+      <StatStrip
+        ariaLabel="Performance summary"
+        className="kpi-summary-strip"
+        items={[
+          {
+            label: 'Activities logged',
+            value: kpi.summary.totalActs,
+            detail: `${kpi.summary.verified} verified (${kpi.summary.verifiedRate}%)`,
+          },
+          {
+            label: 'PM compliance',
+            value: `${kpi.summary.pmsDone}/${kpi.summary.pmsTotal}`,
+            detail: `${kpi.summary.pmsTotal > 0 ? Math.round((kpi.summary.pmsDone / kpi.summary.pmsTotal) * 100) : 100}% closed`,
+          },
+          {
+            label: 'Job orders closed',
+            value: kpi.summary.josDone,
+            detail: `Avg TAT ${kpi.summary.avgJoTat !== null ? `${kpi.summary.avgJoTat} hrs` : '—'}${
+              kpi.summary.joSlaCompliancePct !== null ? ` · ${kpi.summary.joSlaCompliancePct}% in SLA` : ''
+            }`,
+          },
+        ]}
+      />
 
       <div className="grid-auto-md">
         <BreakdownCard title="Activities by Operational Category" barColor="var(--accent)" items={kpi.categoryCounts} />

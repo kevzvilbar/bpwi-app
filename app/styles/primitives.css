@@ -1745,8 +1745,9 @@
   .bf-housing-tile .badge-sm {
     font-size: 12px;
   }
+  /* Floating CTA is ~48px tall and sits above the 80px bottom nav: reserve that room so the last card is never covered. */
   .pavia-plant-shell {
-    padding-bottom: 68px;
+    padding-bottom: calc(80px + 48px + 16px + env(safe-area-inset-bottom));
   }
   .pavia-log-cta-wrap {
     position: fixed;
@@ -3224,3 +3225,32 @@
   }
 }
 
+
+/* Mobile leaderboard cards: name + activity count on one line, then up to four short metrics in one row. */
+.kpi-leader-card {
+  padding: 8px 10px;
+  display: grid;
+  gap: 6px;
+  background: var(--surface-muted);
+}
+.kpi-leader-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+.kpi-leader-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
+  gap: 4px 10px;
+  font-size: 12px;
+}
+.kpi-leader-metrics > div {
+  min-width: 0;
+}
+
+/* Three summary items: let the last one use the full row instead of leaving an empty cell. */
+.kpi-summary-strip .stat-strip-item:nth-child(3):last-child {
+  grid-column: 1 / -1;
+  border-right: none;
+}
