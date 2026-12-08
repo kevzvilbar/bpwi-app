@@ -250,8 +250,9 @@
     height: 18px;
     padding: 0 5px;
     border-radius: 999px;
-    background: var(--accent);
-    color: #ffffff;
+    /* Shared badge tokens: white on --accent was 2.1:1 in dark mode. */
+    background: var(--badge-bg, var(--accent));
+    color: var(--badge-fg, #ffffff);
     border: 2px solid var(--surface);
     font-size: 10px;
     font-weight: 700;
@@ -369,12 +370,15 @@ html:not([data-contrast='high']) .app-sidebar .sidebar-brand .topbar-subtitle {
   overflow-y: auto;
   padding: 10px;
   display: grid;
+  /* minmax(0, 1fr): an auto column grows to the widest nowrap child and pushes badges past the rail. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
   align-content: start;
 }
 
 .sidebar-section {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 4px;
 }
 
@@ -389,6 +393,7 @@ html:not([data-contrast='high']) .app-sidebar .sidebar-brand .topbar-subtitle {
 
 .sidebar-nav-list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 2px;
 }
 
@@ -789,4 +794,14 @@ html:not([data-contrast='high']) .app-sidebar .sidebar-brand .topbar-subtitle {
 .schedule-table.is-compact thead th {
   padding-top: 3px !important;
   padding-bottom: 3px !important;
+}
+
+/* Decorative text drawn by CSS so it is not part of the control's visible text: name-in-label checks (WCAG 2.5.3)
+   compare the DOM text with the accessible name, and aria-hidden text still counts as visible to them. */
+.topbar-user-avatar::before,
+.mobile-avatar-initials::before {
+  content: attr(data-initials);
+}
+.cmdk-kbd::before {
+  content: attr(data-hint);
 }

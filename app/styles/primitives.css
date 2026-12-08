@@ -1501,9 +1501,20 @@
     padding: 8px 10px 28px !important;
     gap: 8px !important;
   }
-  .activities-monitor-header .page-title,
   .activities-monitor-header .page-subtitle {
     display: none;
+  }
+  /* Visually hidden, not display:none: the page keeps its h1 for screen readers. */
+  .activities-monitor-header .page-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
   }
   .activities-monitor-header .ui-page-header {
     gap: 6px;

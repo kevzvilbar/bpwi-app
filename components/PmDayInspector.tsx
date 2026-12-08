@@ -64,7 +64,7 @@ export default function PmDayInspector({
       }}
     >
       <div>
-        <h3 style={{ margin: 0, fontSize: 15, color: 'var(--text)' }}>{heading}</h3>
+        <h2 style={{ margin: 0, fontSize: 15, color: 'var(--text)' }}>{heading}</h2>
         <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
           {dayTasks.length} PM {dayTasks.length === 1 ? 'task' : 'tasks'} · {dayRel}
         </div>

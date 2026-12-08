@@ -104,6 +104,36 @@
     display: none;
   }
 
+  /* Day-nav arrows are 44px wide now (above), so their grid columns must be too: at 28px the buttons overflowed
+     the row and the right arrow ended past the screen edge. */
+  .mobile-day-strip-row {
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+  }
+
+  /* PM Plan: with the filter row open, selects take their own line instead of pushing past the screen edge. */
+  .pm-toolbar-actions {
+    max-width: 100%;
+  }
+  .pm-toolbar-actions > .row-wrap {
+    flex: 1 1 100%;
+  }
+  .pm-toolbar-actions select {
+    flex: 1 1 140px;
+  }
+  /* .stack-xs is a one-column grid whose auto column grows to a nowrap child: a long "Next:" task name widened the
+     whole summary to 610px on a 390px screen. */
+  .pm-summary-strip {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pm-next-line {
+    min-width: 0;
+  }
+
+  /* Log form: two 150px columns truncated names ("Demo Santos (", "Type letter or sel"); one column below 440px. */
+  .modal-sheet .form-grid-sm {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  }
+
   /* ---- text: 12px minimum ---- */
   .drawer-section-label,
   .drawer-badge,
@@ -222,5 +252,20 @@
       -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent 100%);
       mask-image: linear-gradient(to right, transparent 0, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent 100%);
     }
+  }
+}
+
+/* PM Plan month title: visible on desktop, kept for screen readers on tablet/phone (was display:none, leaving no h1). */
+@media screen and (max-width: 1024px) {
+  .pm-month-heading {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
   }
 }

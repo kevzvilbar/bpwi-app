@@ -317,6 +317,8 @@ export default function RosterMobileViews(p: {
                     onClick={() => setSelectedDate(d.date)}
                   >
                     <span className="mobile-day-pill-dow">{d.dowLabel.slice(0, 2)}</span>
+                    {/* Whitespace keeps the visible text "Su 6" (not "Su6") for name-in-label checks. */}
+                    {' '}
                     <span className="mobile-day-pill-num">{d.dayNum}</span>
                   </button>
                 );

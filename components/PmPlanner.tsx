@@ -59,7 +59,7 @@ export default function PmPlanner(p: PmPlannerProps) {
             <button className="btn desktop-only" onClick={pm.goToday}>
               {pm.isPending ? 'Loading…' : 'Today'}
             </button>
-            <h1 className="page-title desktop-only" style={{ fontSize: 16, margin: '0 4px' }}>
+            <h1 className="page-title pm-month-heading" style={{ fontSize: 16, margin: '0 4px' }}>
               {pm.monthLabel}
             </h1>
           </div>
@@ -72,7 +72,7 @@ export default function PmPlanner(p: PmPlannerProps) {
         </div>
 
         {/* Row 2: View Toggle + Compact Actions / Filters */}
-        <div className="row-between" style={{ gap: 6, flexWrap: 'nowrap' }}>
+        <div className="row-between pm-toolbar-row2" style={{ gap: 6, flexWrap: 'wrap' }}>
           <div className="segmented-tabs segmented-tabs-sm" role="tablist" aria-label="Calendar view">
             {(['month', 'week'] as const).map((v) => (
               <button
@@ -88,7 +88,7 @@ export default function PmPlanner(p: PmPlannerProps) {
             ))}
           </div>
 
-          <div className="row-xs" style={{ flexWrap: 'nowrap', gap: 6, flexShrink: 0 }}>
+          <div className="row-xs pm-toolbar-actions" style={{ flexWrap: 'wrap', gap: 6, minWidth: 0 }}>
             <button
               className="btn mobile-only-block"
               onClick={() => pm.setFiltersOpen((o) => !o)}
@@ -215,7 +215,7 @@ export default function PmPlanner(p: PmPlannerProps) {
         </div>
 
         {/* Row 4: Completion Progress & Summary Strip */}
-        <div className="stack-xs">
+        <div className="stack-xs pm-summary-strip">
           <div className="pm-progress-track" aria-hidden="true">
             <div className="pm-progress-fill" style={{ width: `${completionPct}%` }} />
           </div>
@@ -229,7 +229,7 @@ export default function PmPlanner(p: PmPlannerProps) {
               </span>
             </div>
             {pm.nextTask && (
-              <span className="truncate" style={{ maxWidth: '100%' }}>
+              <span className="truncate pm-next-line" style={{ maxWidth: '100%' }}>
                 <strong style={{ color: 'var(--accent)' }}>Next:</strong> <b>{formatShortDay(pm.nextTask.scheduled_date)}</b>{' '}
                 {PRESETS[pm.nextTask.activity_type]?.short ?? pm.nextTask.title}
                 {pm.nextTask.locations.length ? ` · ${pm.nextTask.locations[0]}` : ''}
@@ -308,7 +308,7 @@ export default function PmPlanner(p: PmPlannerProps) {
                   <button
                     type="button"
                     className="pm-day-date-btn"
-                    aria-label={`${formatDayHeading(d)}${hol ? `, Holiday: ${hol.name}` : ''}, ${list.length} PM ${list.length === 1 ? 'task' : 'tasks'}${isToday ? ', Today' : ''}`}
+                    aria-label={`${dayNum === 1 ? `${MONTHS_FULL[+d.slice(5, 7) - 1].slice(0, 3)} 1, ` : ''}${formatDayHeading(d)}${hol ? `, Holiday: ${hol.name}` : ''}, ${list.length} PM ${list.length === 1 ? 'task' : 'tasks'}${isToday ? ', Today' : ''}`}
                     aria-pressed={isSelected}
                     onClick={(e) => {
                       e.stopPropagation();
@@ -445,7 +445,19 @@ export default function PmPlanner(p: PmPlannerProps) {
               <strong aria-hidden="true">○</strong> Completed (hollow)
             </span>
             <span>
-              <strong style={{ color: 'var(--danger-fg)' }}>●</strong> Holiday
+              <span
+                aria-hidden="true"
+                style={{
+                  display: 'inline-block',
+                  width: 14,
+                  height: 14,
+                  borderRadius: 999,
+                  verticalAlign: '-2px',
+                  background: 'var(--danger-bg)',
+                  border: '1px solid var(--danger-fg)',
+                }}
+              />{' '}
+              Holiday (shaded date)
             </span>
           </div>
         </div>

@@ -55,4 +55,26 @@ describe('phone floor stylesheet', () => {
     // Registered with a 0px initial value so rows that do not overflow get no fade.
     assert.match(css, /@property --fade-r\s*\{[^}]*initial-value: 0px/);
   });
+
+  it('keeps the day-nav grid columns in step with the 44px arrow buttons', () => {
+    const css = read('app/styles/mobile-floor.css');
+    assert.match(css, /\.mobile-day-nav-btn\s*\{[^}]*width: 44px !important/);
+    assert.match(css, /\.mobile-day-strip-row\s*\{[^}]*grid-template-columns: 44px minmax\(0, 1fr\) 44px/);
+  });
+
+  it('keeps an h1 for screen readers on tablet/phone instead of display:none', () => {
+    const floor = read('app/styles/mobile-floor.css');
+    assert.match(floor, /\.pm-month-heading\s*\{[^}]*clip: rect\(0, 0, 0, 0\)/);
+    assert.ok(!read('components/PmPlanner.tsx').includes('page-title desktop-only'), 'PM h1 must not be desktop-only');
+    const prim = read('app/styles/primitives.css');
+    assert.ok(!/\.activities-monitor-header \.page-title,\s*\.activities-monitor-header \.page-subtitle\s*\{\s*display: none/.test(prim));
+  });
+
+  it('gives sidebar grids a minmax(0, 1fr) column so a nowrap badge cannot widen the rail', () => {
+    const css = read('app/styles/shell-and-ui.css');
+    for (const sel of ['.sidebar-nav', '.sidebar-section', '.sidebar-nav-list']) {
+      const re = new RegExp(`\\${sel.replace('.', '.')}\\s*\\{[^}]*grid-template-columns: minmax\\(0, 1fr\\)`);
+      assert.match(css, re, `${sel} needs grid-template-columns: minmax(0, 1fr)`);
+    }
+  });
 });

@@ -529,10 +529,11 @@ export default function Nav(p: {
             className="btn btn-sm sidebar-footer-btn"
             onClick={toggleDark}
             title={dark ? 'Switch to light mode' : 'Switch to dark mode'}
-            aria-label={dark ? 'Light mode' : 'Dark mode'}
+            aria-pressed={dark}
+            aria-label={sidebarCollapsed ? `Dark mode: ${dark ? 'ON' : 'OFF'}` : undefined}
           >
             <Icon name={dark ? 'sun' : 'moon'} />
-            {!sidebarCollapsed && <span>{dark ? 'Light mode' : 'Dark mode'}</span>}
+            {!sidebarCollapsed && <span>Dark mode: {dark ? 'ON' : 'OFF'}</span>}
           </button>
           {!sidebarCollapsed && (
             <button
@@ -540,7 +541,7 @@ export default function Nav(p: {
               className="btn btn-sm sidebar-footer-btn"
               onClick={toggleContrast}
             >
-              <span>High Contrast: {highContrast ? 'ON' : 'OFF'}</span>
+              <span>High contrast: {highContrast ? 'ON' : 'OFF'}</span>
             </button>
           )}
           <button
@@ -599,7 +600,7 @@ export default function Nav(p: {
                 <line x1="21" y1="21" x2="16.65" y2="16.65" />
               </svg>
               <span className="desktop-only">Search</span>
-              <span className="desktop-only cmdk-kbd">Ctrl K</span>
+              <span className="desktop-only cmdk-kbd" aria-hidden="true" data-hint="Ctrl K" />
             </button>
           )}
           <NotificationBell hasUser={Boolean(p.hasUser)} />
@@ -612,7 +613,7 @@ export default function Nav(p: {
               aria-label={`${displayUserName} account menu`}
               onClick={() => setUserMenuOpen((prev) => !prev)}
             >
-              <span className="topbar-user-avatar" aria-hidden="true">{userInitials}</span>
+              <span className="topbar-user-avatar" aria-hidden="true" data-initials={userInitials} />
               <span className="topbar-user-menu-name truncate">{displayUserName}</span>
               <span aria-hidden="true" style={{ fontSize: 10, color: 'var(--text-secondary)' }}>▾</span>
             </button>
@@ -658,7 +659,7 @@ export default function Nav(p: {
                   className="ui-dropdown-item row-between"
                   onClick={toggleContrast}
                 >
-                  <span>High Contrast</span>
+                  <span>High contrast</span>
                   <span className="text-secondary-xs font-bold">{highContrast ? 'ON' : 'OFF'}</span>
                 </button>
                 {!isStandalone && (
@@ -695,11 +696,11 @@ export default function Nav(p: {
             type="button"
             className="mobile-avatar-btn"
             onClick={() => setDrawerOpen(true)}
-            aria-label={`${userInitials}, open menu`}
+            aria-label={`${userInitials}, open menu${hasPendingMenuAlerts ? `, ${menuAlertTotal} pending` : ''}`}
             aria-expanded={drawerOpen}
             title={`${displayUserName} — Menu`}
           >
-            <span aria-hidden="true">{userInitials}</span>
+            <span aria-hidden="true" className="mobile-avatar-initials" data-initials={userInitials} />
             {hasPendingMenuAlerts && (
               <span
                 className={`mobile-avatar-badge${
@@ -833,11 +834,11 @@ export default function Nav(p: {
                 </button>
               )}
               <button className="btn row-between" onClick={toggleDark}>
-                <span>Dark Mode</span>
+                <span>Dark mode</span>
                 <b>{dark ? 'ON' : 'OFF'}</b>
               </button>
               <button className="btn row-between" onClick={toggleContrast}>
-                <span>High Contrast</span>
+                <span>High contrast</span>
                 <b>{highContrast ? 'ON' : 'OFF'}</b>
               </button>
               {!isStandalone && (

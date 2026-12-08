@@ -208,7 +208,9 @@ describe('Nav role-based workspaces', () => {
     const banner = screen.getByRole('banner');
     expect(within(banner).getByText('Monitor')).toBeInTheDocument();
     const avatarBtn = within(banner).getByRole('button', { name: /open menu/i });
-    expect(within(avatarBtn).getByText('KV')).toBeInTheDocument();
+    // Initials are drawn from data-initials by CSS so they are not part of the button's visible text (name-in-label).
+    expect(avatarBtn.querySelector('[data-initials="KV"]')).not.toBeNull();
+    expect(avatarBtn).toHaveAccessibleName(/^KV, open menu, 2 pending$/);
     expect(within(banner).queryByRole('button', { name: /Edit app title/i })).not.toBeInTheDocument();
 
     await user.click(avatarBtn);
