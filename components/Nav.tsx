@@ -235,8 +235,8 @@ export default function Nav(p: {
   const [appTitle, setAppTitle] = useState(p.appTitle);
   const [orgName, setOrgName] = useState(p.orgName);
   const displayAppTitle = normalizeAppTitleDisplay(appTitle);
-  const routePageLabel = getRoutePageLabel(path);
-  const mobilePageLabel = getMobileHeaderLabel(path);
+  const routePageLabel = getRoutePageLabel(path, workspaceMode);
+  const mobilePageLabel = getMobileHeaderLabel(path, workspaceMode);
   const displayUserName = p.userName || 'BPWI User';
   const userInitials = displayUserName
     .split(/\s+/)
@@ -274,8 +274,8 @@ export default function Nav(p: {
   }, []);
 
   useEffect(() => {
-    document.title = getDocumentTitle(path, orgName, appTitle);
-  }, [path, appTitle, orgName]);
+    document.title = getDocumentTitle(path, orgName, appTitle, workspaceMode);
+  }, [path, appTitle, orgName, workspaceMode]);
 
   useEffect(() => {
     const savedTheme = localStorage.getItem('bpwi-theme');

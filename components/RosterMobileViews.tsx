@@ -83,7 +83,6 @@ export default function RosterMobileViews(p: {
 }) {
   const [view, setView] = useState<MobileViewMode>('day');
   const [legendOpen, setLegendOpen] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
   const [selectedDate, setSelectedDate] = useState(() =>
     p.today.startsWith(p.month) ? p.today : `${p.month}-01`,
   );
@@ -222,20 +221,6 @@ export default function RosterMobileViews(p: {
               Today
             </button>
           )}
-          {p.onSearchChange && (
-            <button
-              type="button"
-              className="btn mobile-roster-icon-btn"
-              aria-label="Filter operators in mobile roster"
-              aria-expanded={searchOpen || Boolean(p.search)}
-              onClick={() => setSearchOpen((v) => !v)}
-            >
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <circle cx="11" cy="11" r="8" />
-                <line x1="21" y1="21" x2="16.65" y2="16.65" />
-              </svg>
-            </button>
-          )}
           <button
             type="button"
             className="btn mobile-roster-icon-btn"
@@ -263,7 +248,7 @@ export default function RosterMobileViews(p: {
         </div>
       </div>
 
-      {p.onSearchChange && (searchOpen || Boolean(p.search)) && (
+      {p.onSearchChange && Boolean(p.search) && (
         <input
           type="search"
           className="input"
@@ -387,7 +372,8 @@ export default function RosterMobileViews(p: {
           </div>
 
           <div className="card mobile-roster-list">
-            {p.operators.map((op) => {
+            {/* Your own row is the hero card above, so it is not repeated in the list. */}
+            {p.operators.filter((op) => !myOp || op.id !== myOp.id).map((op) => {
               const k = cellKey(op.id, activeDate);
               const r = p.cell.get(k);
               const s = r?.shift_type_id ? p.shiftBy.get(r.shift_type_id) : undefined;

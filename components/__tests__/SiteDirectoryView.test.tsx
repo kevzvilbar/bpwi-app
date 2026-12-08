@@ -91,4 +91,20 @@ describe('SiteDirectoryView', () => {
     expect(screen.getByRole('link', { name: /Pavia Plant/i })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /BAR Well 1/i })).not.toBeInTheDocument();
   });
+
+  it('hides the Facilities tab when it would be identical to All (no zones)', () => {
+    const entries = summarizeSiteDirectory({
+      today: '2026-12-06',
+      catalogSites: [
+        { id: 'bar1', name: 'BAR Well 1', area_code: 'BAR', site_type: 'well', network_group: 'bar_pr2_prr_dhp', sort_order: 10 },
+        { id: 'legt1', name: 'LEG Tank 1', area_code: 'LEG', site_type: 'tank', network_group: 'leganes', sort_order: 71 },
+      ],
+      activities: [],
+      siteInventories: [],
+      pmTasks: [],
+    });
+    render(<SiteDirectoryView entries={entries} today="2026-12-06" />);
+    expect(screen.getByRole('tab', { name: /All \(2\)/ })).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: /Facilities/ })).not.toBeInTheDocument();
+  });
 });

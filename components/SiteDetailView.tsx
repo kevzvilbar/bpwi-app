@@ -418,7 +418,7 @@ export default function SiteDetailView({
                 Plant Ops Dashboard
               </Link>
             )}
-            <Link href="/activities" className="btn btn-sm">Activities</Link>
+            <Link href="/activities" className="btn btn-sm">Operations Monitor</Link>
             <Link href="/inventory" className="btn btn-sm">Inventory</Link>
           </div>
         }

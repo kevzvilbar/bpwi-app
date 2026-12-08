@@ -74,6 +74,8 @@ export interface ActivitiesPaviaPlantTabProps {
   onPmLocationAdded?: (row: PmLocationRow) => void;
   isCockpitPage?: boolean;
   onTodayReadingSaved?: () => void;
+  /** Open today's daily-meters modal as soon as the tab mounts (used by the "meter due" banner). */
+  openReadingOnMount?: boolean;
 }
 
 const PLANT_ACTIVITY_TYPES = [
@@ -143,6 +145,7 @@ export default function ActivitiesPaviaPlantTab({
   onPmLocationAdded,
   isCockpitPage = false,
   onTodayReadingSaved,
+  openReadingOnMount = false,
 }: ActivitiesPaviaPlantTabProps) {
   const initialMonth = /^\d{4}-\d{2}/.test(anchorDate) ? anchorDate.slice(0, 7) : today.slice(0, 7);
   const initialRange = monthToDateRange(initialMonth);
@@ -394,6 +397,15 @@ export default function ActivitiesPaviaPlantTab({
         .reverse(),
     [summary.days],
   );
+
+  useEffect(() => {
+    if (openReadingOnMount && canLogReadings) {
+      setReadingModalDate(today);
+      setReadingModalOpen(true);
+    }
+    // Only on mount: the flag is a one-shot request from the banner.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   function openReadingModal(targetDate: string) {
     setReadingModalDate(targetDate);

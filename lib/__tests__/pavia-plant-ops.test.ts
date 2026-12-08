@@ -406,8 +406,16 @@ describe('pavia-plant-ops engine', () => {
     assert.ok(alertIds.includes('clarifier-loss'));
     assert.ok(alertIds.includes('high-specific-energy'));
     assert.ok(alertIds.includes('high-turbidity'));
-    assert.ok(alertIds.includes('stock-PAC'));
-    assert.ok(alertIds.includes('stock-BAG_FILTER_5UM'));
+    // Stock alerts are grouped by severity: one "out" alert and one "low" alert.
+    const outAlert = alerts.find((a) => a.id === 'stock-out');
+    const lowAlert = alerts.find((a) => a.id === 'stock-low');
+    assert.ok(outAlert && lowAlert);
+    assert.equal(outAlert.tone, 'danger');
+    assert.match(outAlert.title, /Out of stock \(\d+\):/);
+    assert.match(outAlert.title, /5 µm/i);
+    assert.equal(lowAlert.tone, 'warn');
+    assert.match(lowAlert.title, /Running low \(1\):.*PAC.*1\.5 days left/);
+    assert.equal(alerts.filter((a) => a.id.startsWith('stock-') && !a.id.includes('WASHED')).length, 2);
     const washedAlert = alerts.find((a) => a.id === 'stock-BAG_FILTER_5UM_WASHED');
     assert.ok(washedAlert);
     assert.equal(washedAlert.tone, 'warn');

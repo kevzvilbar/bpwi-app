@@ -1436,6 +1436,9 @@ export function evaluatePaviaPlantAlerts(params: {
     }
   }
 
+  // One alert per severity instead of one per item, so a phone does not open on a wall of near-identical rows.
+  const outItems: PaviaStockRunwayItem[] = [];
+  const lowItems: PaviaStockRunwayItem[] = [];
   for (const item of stockRunway) {
     if (item.code === 'BAG_FILTER_5UM_WASHED') {
       if (summary.totals.washedBagFilters > 0 && (item.status === 'out' || item.status === 'critical')) {
@@ -1448,14 +1451,26 @@ export function evaluatePaviaPlantAlerts(params: {
       }
       continue;
     }
-    if (item.status === 'out' || item.status === 'critical') {
-      alerts.push({
-        id: `stock-${item.code}`,
-        tone: item.status === 'out' ? 'danger' : 'warn',
-        title: `${item.label} ${item.status === 'out' ? 'out of stock' : `low (${item.daysRemaining ?? '<3'} days left)`}`,
-        detail: `Pavia Plant balance: ${item.currentBalance} ${item.unit}. Schedule delivery soon.`,
-      });
-    }
+    if (item.status === 'out') outItems.push(item);
+    else if (item.status === 'critical') lowItems.push(item);
+  }
+  const balanceText = (items: readonly PaviaStockRunwayItem[]) =>
+    items.map((i) => `${i.label} ${i.currentBalance} ${i.unit}`).join(' · ');
+  if (outItems.length > 0) {
+    alerts.push({
+      id: 'stock-out',
+      tone: 'danger',
+      title: `Out of stock (${outItems.length}): ${outItems.map((i) => i.label).join(', ')}`,
+      detail: `Pavia Plant balances: ${balanceText(outItems)}. Schedule delivery soon.`,
+    });
+  }
+  if (lowItems.length > 0) {
+    alerts.push({
+      id: 'stock-low',
+      tone: 'warn',
+      title: `Running low (${lowItems.length}): ${lowItems.map((i) => `${i.label} (${i.daysRemaining ?? '<3'} days left)`).join(', ')}`,
+      detail: `Pavia Plant balances: ${balanceText(lowItems)}. Schedule delivery soon.`,
+    });
   }
 
   return alerts;

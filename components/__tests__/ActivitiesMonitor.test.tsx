@@ -1,3 +1,4 @@
+import type React from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -162,7 +163,7 @@ const BASE_ACTIVITIES: DailyActivityRow[] = [
   },
 ];
 
-function renderMonitor() {
+function renderMonitor(overrides: Partial<React.ComponentProps<typeof ActivitiesMonitor>> = {}) {
   return render(
     <ActivitiesMonitor
       date="2026-12-05"
@@ -188,6 +189,7 @@ function renderMonitor() {
       handovers={[]}
       paviaTodayReadingLogged={true}
       schemaWarning=""
+      {...overrides}
     />,
   );
 }
@@ -322,5 +324,14 @@ describe('ActivitiesMonitor Stage 1 & Stage 2 upgrades', () => {
     });
     expect(updatePayloads[0].ids).toEqual(['act-1']);
     expect(updatePayloads[0].payload.status).toBe('verified');
+  });
+
+  it('shows "meter due" once: the banner carries the alarm, the KPI stays calm, and the page is named Operations Monitor', () => {
+    renderMonitor({ paviaTodayReadingLogged: false, canLogActivity: true });
+    expect(screen.getByRole('heading', { level: 1, name: 'Operations Monitor' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Log/ })).toBeInTheDocument();
+    const summary = screen.getByRole('region', { name: 'Today operations summary' });
+    expect(within(summary).getByText('Not yet')).toBeInTheDocument();
+    expect(within(summary).queryByText('Due')).not.toBeInTheDocument();
   });
 });

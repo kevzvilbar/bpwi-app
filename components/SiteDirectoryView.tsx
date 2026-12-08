@@ -189,6 +189,8 @@ export default function SiteDirectoryView({ entries, today }: SiteDirectoryViewP
   const grouped = useMemo(() => groupSiteDirectory(filtered), [filtered]);
   const facilitiesCount = entries.filter((e) => e.siteType !== 'zone').length;
   const zonesCount = entries.filter((e) => e.siteType === 'zone').length;
+  // "Facilities" is identical to "All" whenever there are no zones, so the tab is hidden then.
+  const hideFacilitiesTab = facilitiesCount === entries.length;
   const alertSites = entries.filter(hasAlertOnEntry).length;
   const openPmSites = entries.filter((e) => e.openPmCount > 0).length;
 
@@ -208,11 +210,11 @@ export default function SiteDirectoryView({ entries, today }: SiteDirectoryViewP
         <SegmentedTabs
           ariaLabel="Filter sites"
           size="sm"
-          value={filterMode}
+          value={filterMode === 'facilities' && hideFacilitiesTab ? 'all' : filterMode}
           onChange={setFilterMode}
           items={[
             { id: 'all', label: `All (${entries.length})` },
-            { id: 'facilities', label: `Facilities (${facilitiesCount})` },
+            ...(hideFacilitiesTab ? [] : [{ id: 'facilities' as const, label: `Facilities (${facilitiesCount})` }]),
             { id: 'zones', label: `Zones (${zonesCount})` },
             { id: 'alerts', label: `Stock Alerts (${alertSites})` },
             { id: 'pm', label: `Open PMs (${openPmSites})` },

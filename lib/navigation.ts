@@ -105,7 +105,7 @@ export function getDrawerSections(ctx: NavRoleContext): DrawerSection[] {
         title: 'Field Work',
         items: [
           { id: 'field-tasks', href: '/field', matchPath: '/field', label: "Today's Tasks & Shift", icon: 'tasks' },
-          { id: 'field-logs', href: '/activities', matchPath: '/activities', label: 'Activity Logs', icon: 'activity' },
+          { id: 'field-logs', href: '/activities', matchPath: '/activities', label: 'My Activities', icon: 'activity' },
           { id: 'field-pavia', href: '/pavia-plant', matchPath: '/pavia-plant', label: 'Pavia Plant Ops', icon: 'water' },
           { id: 'field-report', href: '/reports', matchPath: '/reports', label: 'My Accomplishment Report', icon: 'reports' },
         ],

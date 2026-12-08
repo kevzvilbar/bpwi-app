@@ -43,7 +43,7 @@ export function buildQuickActionCommands(ctx: {
     {
       id: 'act-monitor',
       category: 'actions',
-      title: isField ? 'My Field Activities' : 'Operations Monitor',
+      title: isField ? 'My Activities' : 'Operations Monitor',
       subtitle: 'Live duty feed & activity verification',
       href: '/activities',
       keywords: ['feed', 'logs', 'verify'],

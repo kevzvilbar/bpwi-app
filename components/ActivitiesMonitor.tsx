@@ -173,6 +173,7 @@ export default function ActivitiesMonitor(p: {
   const [pendingDeleteAct, setPendingDeleteAct] = useState<DailyActivityRow | null>(null);
   const [deletingAct, setDeletingAct] = useState(false);
   const [paviaReminderDismissed, setPaviaReminderDismissed] = useState(false);
+  const [openPaviaLogOnMount, setOpenPaviaLogOnMount] = useState(false);
   const [banner, setBanner] = useState<{ tone: 'ok' | 'danger'; text: string } | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [focusedRowIdx, setFocusedRowIdx] = useState<number>(-1);
@@ -676,7 +677,7 @@ export default function ActivitiesMonitor(p: {
       <div className="stack-xs mobile-toolbar-compact activities-monitor-header">
         <PageHeader
           className="mb-0"
-          title={p.canVerifyActivity ? 'Operations Monitor & Analytics' : 'My Field Activities'}
+          title={p.canVerifyActivity ? 'Operations Monitor' : 'My Activities'}
           subtitle={
             p.canVerifyActivity
               ? 'Live duty feed, routes, job orders, shift handovers, KPIs & water loss'
@@ -716,8 +717,15 @@ export default function ActivitiesMonitor(p: {
               <strong className="mobile-inline-only">Pavia meter due ({formatShortDayDate(p.today)}) </strong>
               <span className="desktop-only">Not logged today yet.</span>
             </span>
-            <button type="button" className="btn btn-primary btn-sm" onClick={() => handleTabChange('pavia-plant')}>
-              Open<span className="desktop-only"> Pavia Plant</span>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => {
+                setOpenPaviaLogOnMount(true);
+                handleTabChange('pavia-plant');
+              }}
+            >
+              Log<span className="desktop-only"> meters</span>
             </button>
           </div>
         </AlertBanner>
@@ -759,8 +767,9 @@ export default function ActivitiesMonitor(p: {
         </div>
         <div className="today-summary-cell">
           <span className="today-summary-label">Plant Meter</span>
-          <span className="today-summary-value">{paviaTodayDone ? 'Logged' : 'Due'}</span>
-          <span className={`today-summary-sub ${paviaTodayDone ? 'tone-ok' : 'tone-warn'}`}>
+          {/* Calm status only: the "due" alarm lives in the banner above, so it is not repeated here. */}
+          <span className="today-summary-value">{paviaTodayDone ? 'Logged' : 'Not yet'}</span>
+          <span className={`today-summary-sub ${paviaTodayDone ? 'tone-ok' : ''}`}>
             {formatShortDayDate(p.date)}
           </span>
           {p.trends?.plantDistDaily && (
@@ -1119,6 +1128,7 @@ export default function ActivitiesMonitor(p: {
 
       {tab === 'pavia-plant' && (
         <ActivitiesPaviaPlantTab
+          openReadingOnMount={openPaviaLogOnMount}
           anchorDate={p.date}
           today={p.today}
           orgId={p.orgId}

@@ -5,7 +5,8 @@ import { getDocumentTitle, getMobileHeaderLabel } from '../nav-title.ts';
 describe('getDocumentTitle & getMobileHeaderLabel', () => {
   it('returns route-specific browser tab titles for sub-routes', () => {
     assert.equal(getDocumentTitle('/pm', 'BP Waterworks, Inc.', 'Ops'), 'PM Plan · BP Waterworks, Inc.');
-    assert.equal(getDocumentTitle('/activities', 'BPWI', 'Ops'), 'Activities · BPWI');
+    assert.equal(getDocumentTitle('/activities', 'BPWI', 'Ops'), 'Operations Monitor · BPWI');
+    assert.equal(getDocumentTitle('/activities', 'BPWI', 'Ops', 'field'), 'My Activities · BPWI');
     assert.equal(getDocumentTitle('/pavia-plant', 'BPWI', 'Ops'), 'Pavia Plant · BPWI');
     assert.equal(getDocumentTitle('/field', 'BPWI', 'Ops'), 'Tasks · BPWI');
     assert.equal(getDocumentTitle('/mobile', 'BPWI', 'Ops'), 'Tasks · BPWI');
@@ -16,6 +17,8 @@ describe('getDocumentTitle & getMobileHeaderLabel', () => {
     assert.equal(getMobileHeaderLabel('/'), 'Schedule');
     assert.equal(getMobileHeaderLabel('/field'), 'Today');
     assert.equal(getMobileHeaderLabel('/activities'), 'Monitor');
+    assert.equal(getMobileHeaderLabel('/activities', 'field'), 'My Activities');
+    assert.equal(getMobileHeaderLabel('/pm', 'field'), 'PM Plan');
     assert.equal(getMobileHeaderLabel('/pavia-plant'), 'Pavia Plant');
     assert.equal(getMobileHeaderLabel('/operators'), 'Setup');
   });
