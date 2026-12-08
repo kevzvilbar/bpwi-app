@@ -1,6 +1,6 @@
 import type { Viewport } from 'next';
 import { headers } from 'next/headers';
-import { JetBrains_Mono, Outfit, Plus_Jakarta_Sans } from 'next/font/google';
+import localFont from 'next/font/local';
 import './globals.css';
 import Nav from '@/components/Nav';
 import PwaRegister from '@/components/PwaRegister';
@@ -29,23 +29,25 @@ export const metadata = {
   },
 };
 
-const plusJakartaSans = Plus_Jakarta_Sans({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700', '800'],
+// Self-hosted variable fonts (Latin subset) from the @fontsource-variable packages, so builds and CI never depend on
+// fonts.googleapis.com and the PWA's offline shell can cache the same-origin woff2 files.
+const plusJakartaSans = localFont({
+  src: '../node_modules/@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2',
+  weight: '200 800',
   variable: '--font-sans',
   display: 'swap',
 });
 
-const outfit = Outfit({
-  subsets: ['latin'],
-  weight: ['500', '600', '700', '800'],
+const outfit = localFont({
+  src: '../node_modules/@fontsource-variable/outfit/files/outfit-latin-wght-normal.woff2',
+  weight: '100 900',
   variable: '--font-display',
   display: 'swap',
 });
 
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ['latin'],
-  weight: ['500', '600', '700'],
+const jetbrainsMono = localFont({
+  src: '../node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2',
+  weight: '100 800',
   variable: '--font-mono',
   display: 'swap',
 });

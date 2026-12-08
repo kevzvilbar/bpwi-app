@@ -6,13 +6,14 @@ import { useSearchParams } from 'next/navigation';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { getSupabaseEnv } from '@/lib/supabase/env';
 import { getErrorMessage } from '@/lib/error-utils';
+import { isPublicSignupEnabled } from '@/lib/signup-policy';
 import { AlertBanner, SegmentedTabs } from '@/components/ui';
 
 function LoginForm() {
   const params = useSearchParams();
   const urlError = params.get('error');
   const { isConfigured } = getSupabaseEnv();
-  const publicSignupEnabled = process.env.NEXT_PUBLIC_ALLOW_PUBLIC_SIGNUP !== 'false';
+  const publicSignupEnabled = isPublicSignupEnabled(process.env.NEXT_PUBLIC_ALLOW_PUBLIC_SIGNUP);
 
   const [mode, setMode] = useState<'signin' | 'signup' | 'forgot' | 'reset'>('signin');
   const [fullName, setFullName] = useState('');

@@ -20,7 +20,11 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run test:ui
-      - run: npm run build
+      - name: Build
+        run: npm run build
+        env:
+          # Sign-up is closed by default; the e2e smoke suite exercises the sign-up form, so opt in for CI builds only.
+          NEXT_PUBLIC_ALLOW_PUBLIC_SIGNUP: 'true'
       - name: Cache Playwright browsers
         uses: actions/cache@v4
         with:
@@ -30,6 +34,22 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Run E2E tests
         run: npm run test:e2e
+
+  # Make a skipped staging E2E run loud: without it the offline-sync and proposal/approval workflows (the
+  # highest-risk flows) are silently untested. Remove this job once STAGING_E2E_ENABLED=true is set.
+  e2e-staging-disabled-notice:
+    needs: build
+    if: vars.STAGING_E2E_ENABLED != 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Warn that authenticated workflow tests did not run
+        run: |
+          echo "::warning title=Staging E2E disabled::Offline-sync and proposal/approval workflow tests were NOT run. Follow docs/STAGING_E2E.md and set repository variable STAGING_E2E_ENABLED=true."
+          {
+            echo "### :warning: Staging E2E did not run"
+            echo "The authenticated offline-sync and proposal/approval workflows are untested in this run."
+            echo "Enable them by following \`docs/STAGING_E2E.md\` and setting \`STAGING_E2E_ENABLED=true\`."
+          } >> "$GITHUB_STEP_SUMMARY"
 
   # Authenticated offline-sync, proposal/approval and Pavia/PM workflows against the dedicated staging
   # Supabase project. Opt-in: set the repository variable STAGING_E2E_ENABLED=true after following
@@ -89,7 +109,11 @@ jobs:
         run: |
           supabase link --project-ref "$E2E_STAGING_PROJECT_REF" --password "$STAGING_DB_PASSWORD"
           supabase db push --password "$STAGING_DB_PASSWORD"
-      - run: npm run build
+      - name: Build
+        run: npm run build
+        env:
+          # Sign-up is closed by default; the e2e smoke suite exercises the sign-up form, so opt in for CI builds only.
+          NEXT_PUBLIC_ALLOW_PUBLIC_SIGNUP: 'true'
       - name: Cache Playwright browsers
         uses: actions/cache@v4
         with:

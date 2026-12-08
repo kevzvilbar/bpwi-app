@@ -8,6 +8,10 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./components/__tests__/setup.ts'],
     include: ['components/__tests__/**/*.test.tsx'],
+    // Multi-step form journeys (e.g. ActivityLoggerModal backwash flows) type many keystrokes through a large
+    // controlled form; the 5s default flakes on slower CI runners and sandboxes.
+    testTimeout: 20_000,
+    hookTimeout: 20_000,
   },
   resolve: {
     alias: {

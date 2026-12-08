@@ -1,6 +1,6 @@
 # Engineering Handover — BPWI Monitoring (`bpwi-app`)
 
-**Last updated:** 6 December 2026  
+**Last updated:** 8 December 2026  
 **Product:** **Plant Operations** (`BP Waterworks, Inc.`)  
 **Stack:** Next.js 16 (App Router, React 19, strict TypeScript), Supabase (PostgreSQL, Auth, Storage, Realtime), MapLibre GL (`maplibre-gl`), Vercel
 
@@ -22,6 +22,8 @@ This document is the day-one operational handover for incoming maintainers. It c
   - `SUPABASE_SECRET_KEY` (required for `/api/routes/compute` shared cache/rate-limit RPCs and `/api/activities/purge-photos`)
   - `CRON_SECRET` (guards daily scheduled photo & telemetry PII purges)
   - Optional: `OSRM_BASE_URL` (self-hosted OSRM router; otherwise Haversine legs are used unless `ALLOW_PUBLIC_OSRM_FALLBACK=true`), custom `NEXT_PUBLIC_MAP_STREET_TILE_URL` / `_SATELLITE_TILE_URL`.
+- **Sign-up is invite-only by default.** The self sign-up form appears only when `NEXT_PUBLIC_ALLOW_PUBLIC_SIGNUP=true` at **build time** ([`lib/signup-policy.ts`](lib/signup-policy.ts)). The UI flag only hides the form; the server-side control is Supabase Authentication → *Allow new users to sign up*. Keep the two in agreement.
+- **Fonts are self-hosted** (`next/font/local` + `@fontsource-variable/*` in `app/layout.tsx`), so builds do not need network access to Google Fonts.
 - **Scheduled jobs:**
   - Hourly `pg_cron` (where enabled): `purge_expired_sample_records()` deletes 24h `is_sample = true` records and queues `sample-*` photo paths in `sample_photo_cleanup`.
   - Daily Vercel Cron (`GET /api/activities/purge-photos` with `Authorization: Bearer $CRON_SECRET`): deletes expired private Storage photos, drains `sample_photo_cleanup`, and executes `purge_expired_telemetry_pii(365)` & `purge_expired_route_compute_state()`.
@@ -80,7 +82,7 @@ npm.cmd test             # Node unit tests + full PGlite SQL migration & RLS aud
 npm.cmd run test:ui      # Vitest + Testing Library component/UI tests (jsdom)
 ```
 
-- As of 6 Dec 2026: `typecheck` passed (0 errors), `lint` passed (0 errors, 9 pre-existing warnings), `npm.cmd test` passed (**397 / 397** across **116** suites), and `npx.cmd vitest run --maxWorkers=4` (`test:ui`) passed (**148 / 148** across **31** files).
+- As of 8 Dec 2026 (re-verified from a clean `npm ci`): `typecheck` passed (0 errors), `lint` passed (0 errors, 9 pre-existing warnings), `npm test` passed (**478 / 478** across **130** suites), `npm audit --omit=dev` found 0 vulnerabilities, and `npx vitest run` (`test:ui`) covers **172** tests across **35** files. Re-run these and update this line whenever the counts change.
 
 ---
 
@@ -88,7 +90,7 @@ npm.cmd run test:ui      # Vitest + Testing Library component/UI tests (jsdom)
 
 0. **Enable staging E2E in CI:** the authenticated workflow tests skip unless a dedicated staging Supabase project is configured. Follow [`docs/STAGING_E2E.md`](docs/STAGING_E2E.md), then set the repository variable `STAGING_E2E_ENABLED=true`; the `e2e-staging` job then runs them on every push to `main` and fails if any is skipped.
 
-1. **Inline `style={{ ... }}` consolidation:** Roughly ~2,520 inline style props remain across `app/` and `components/`. Gradually migrate shared layout/card styles into [`app/styles/primitives.css`](app/styles/primitives.css), [`app/styles/shell-and-ui.css`](app/styles/shell-and-ui.css), and [`app/styles/roster-and-responsive.css`](app/styles/roster-and-responsive.css).
+1. **Inline `style={{ ... }}` consolidation:** ~2,650 inline style props remain across `app/` and `components/` (the count has been growing, not shrinking). Besides tidiness this is what forces `style-src 'unsafe-inline'` in [`lib/csp.ts`](lib/csp.ts); retiring inline styles is the prerequisite for a stricter CSP. Migrate shared layout/card styles into [`app/styles/primitives.css`](app/styles/primitives.css), [`app/styles/shell-and-ui.css`](app/styles/shell-and-ui.css), and [`app/styles/roster-and-responsive.css`](app/styles/roster-and-responsive.css), and track the count in each PR.
 2. **Remaining native `<input type="date">` controls:** `ActivitiesMonitor.tsx` uses the unified [`DatePickerButton`](components/ui/DatePickerButton.tsx), while secondary dialogs/tabs (e.g., [`ActivitiesWaterLossTab.tsx`](components/ActivitiesWaterLossTab.tsx), [`PaviaPlantHeaderBar.tsx`](components/pavia/PaviaPlantHeaderBar.tsx), [`AccomplishmentReports.tsx`](components/AccomplishmentReports.tsx), [`InventoryModals.tsx`](components/InventoryModals.tsx)) still use browser-locale native date inputs (`MM/DD/YYYY` in `en-US` browsers). Swapping those to `DatePickerButton` would complete 100% visual date consistency.
 3. **Live browser & visual spot-checks:** Periodically verify dark/light contrast, mobile viewport heights (`390×844`), and live MapLibre vector tile rendering in Chromium after CSS edits, as Vitest runs in `jsdom` without WebGL.
 4. **ESLint warnings cleanup:** Clear the 9 pre-existing warnings (`@next/next/no-location-assign-relative-destination` on full-reload sign-out/login redirects and `@next/next/no-img-element` on activity evidence photos).
