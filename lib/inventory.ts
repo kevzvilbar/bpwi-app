@@ -157,9 +157,21 @@ export interface InventoryStats {
   sitesWithStock: number;
   totalSites: number;
   activeItems: number;
+  /** Item balances (site x consumable) that are low. */
   lowCount: number;
+  /** Item balances (site x consumable) that are out. */
   outCount: number;
   discrepancyCount: number;
+  /** Sites with at least one low or out item. This is the one "needs restock" meaning used app-wide. */
+  restockSiteCount: number;
+}
+
+/**
+ * The single definition of "needs restock": a site has at least one low or out item.
+ * Discrepancies are data-quality problems, not stock levels, so they are counted separately.
+ */
+export function needsRestock(lowCount: number, outCount: number): boolean {
+  return lowCount + outCount > 0;
 }
 
 export const CONSUMABLE_CATEGORY_LABELS: Record<ConsumableCategory, string> = {
@@ -315,6 +327,7 @@ function assembleInventorySummaries(params: {
       lowCount,
       outCount,
       discrepancyCount,
+      restockSiteCount: sites.filter((s) => needsRestock(s.lowCount, s.outCount)).length,
     },
   };
 }

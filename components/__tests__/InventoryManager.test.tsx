@@ -218,6 +218,12 @@ describe('InventoryManager', () => {
     expect(screen.getByText('40 kg')).toBeInTheDocument();
     expect(screen.getByText('15 L')).toBeInTheDocument();
     expect(screen.getByText('Low')).toBeInTheDocument();
+    // Compact summary strip: one "needs restock" meaning (sites), with item-level low/out counts as detail.
+    const summary = screen.getByRole('group', { name: 'Inventory summary' });
+    expect(summary).toHaveTextContent('Needs restock');
+    expect(summary).toHaveTextContent('1 site');
+    expect(summary).toHaveTextContent('1 low · 0 out');
+    expect(screen.queryByText('Low Stock Alerts')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '+ Record Stock' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '+ Add Consumable' })).not.toBeInTheDocument();
 
@@ -541,6 +547,10 @@ describe('InventoryManager', () => {
 
     expect(screen.getByText('1 Discrepancy')).toBeInTheDocument();
     expect(screen.getByText('Discrepancy')).toBeInTheDocument();
+    // Discrepancies are counted separately from restock: this site is not "needs restock".
+    const summary = screen.getByRole('group', { name: 'Inventory summary' });
+    expect(summary).toHaveTextContent('0 sites');
+    expect(summary).toHaveTextContent('Discrepancies');
     expect(screen.getByText(/Negative balance — missing delivery or unlogged transfer/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reconcile Count' })).toBeInTheDocument();
   });

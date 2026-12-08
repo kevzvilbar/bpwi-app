@@ -579,13 +579,30 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 10px 12px;
+  padding: 6px 12px;
   border-bottom: 1px solid var(--border-light);
   background: var(--surface);
 }
 
 .mobile-roster-row:last-child {
   border-bottom: none;
+}
+
+.mobile-roster-row .text-secondary-xs {
+  line-height: 1.2;
+}
+
+/* Plain-text day coverage ("11 on duty · 1 standby"): informational, deliberately not chip-shaped. */
+.mobile-coverage-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+}
+
+.mobile-coverage-line strong {
+  color: var(--text);
+  font-weight: 700;
 }
 
 .mobile-roster-row.is-standby {

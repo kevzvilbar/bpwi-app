@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Badge, SlideOver } from '@/components/ui';
-import { formatShortDayDate } from '@/lib/date';
+import { addIsoDays, formatShortDayDate } from '@/lib/date';
 import {
   DEFAULT_STATION_CODE,
   findOffShift,
@@ -114,8 +114,18 @@ export default function RosterMobileViews(p: {
     return p.days.slice(startIdx, startIdx + 7);
   }, [p.days, selectedDayIdx]);
 
-  function stepDay(delta: number) {
-    const nextIdx = Math.min(p.days.length - 1, Math.max(0, selectedDayIdx + delta));
+  /**
+   * `crossMonth` lets the Day view's arrows continue into the neighbouring month, so that view does not need a
+   * second set of month arrows in the header. Other views keep clamping to the loaded month.
+   */
+  function stepDay(delta: number, crossMonth = false) {
+    const rawIdx = selectedDayIdx + delta;
+    if (crossMonth && p.onGoMonth && (rawIdx < 0 || rawIdx > p.days.length - 1)) {
+      setSelectedDate(addIsoDays(activeDate, delta));
+      p.onGoMonth(delta > 0 ? 1 : -1);
+      return;
+    }
+    const nextIdx = Math.min(p.days.length - 1, Math.max(0, rawIdx));
     if (p.days[nextIdx]) setSelectedDate(p.days[nextIdx].date);
   }
 
@@ -183,7 +193,7 @@ export default function RosterMobileViews(p: {
       {/* Compact Mobile Header */}
       <div className="mobile-roster-header">
         <div className="row-xs" style={{ gap: 2, minWidth: 0 }}>
-          {p.onGoMonth && (
+          {p.onGoMonth && view !== 'day' && (
             <button
               type="button"
               className="btn mobile-roster-chevron-btn"
@@ -196,7 +206,7 @@ export default function RosterMobileViews(p: {
           <span style={{ fontWeight: 700, fontSize: 15.5, color: 'var(--text)' }} className="truncate">
             {p.monthLabel || formatShortMobileDate(`${p.month}-01`, '', p.today)}
           </span>
-          {p.onGoMonth && (
+          {p.onGoMonth && view !== 'day' && (
             <button
               type="button"
               className="btn mobile-roster-chevron-btn"
@@ -221,14 +231,16 @@ export default function RosterMobileViews(p: {
               Today
             </button>
           )}
-          <button
-            type="button"
-            className="btn mobile-roster-icon-btn"
-            aria-label="Open shift legend"
-            onClick={() => setLegendOpen(true)}
-          >
-            ⓘ
-          </button>
+          {view !== 'day' && (
+            <button
+              type="button"
+              className="btn mobile-roster-icon-btn"
+              aria-label="Open shift legend"
+              onClick={() => setLegendOpen(true)}
+            >
+              ⓘ
+            </button>
+          )}
           {p.canOperate && p.onToggleEditMode && (
             <button
               type="button"
@@ -285,7 +297,7 @@ export default function RosterMobileViews(p: {
       {view === 'day' && (
         <div style={{ display: 'grid', gap: 8 }}>
           <div className="mobile-day-strip-row">
-            <button type="button" className="mobile-day-nav-btn" onClick={() => stepDay(-1)} aria-label="Previous day">
+            <button type="button" className="mobile-day-nav-btn" onClick={() => stepDay(-1, true)} aria-label="Previous day">
               ‹
             </button>
             <div className="mobile-day-strip" role="group" aria-label="Select day">
@@ -309,7 +321,7 @@ export default function RosterMobileViews(p: {
                 );
               })}
             </div>
-            <button type="button" className="mobile-day-nav-btn" onClick={() => stepDay(1)} aria-label="Next day">
+            <button type="button" className="mobile-day-nav-btn" onClick={() => stepDay(1, true)} aria-label="Next day">
               ›
             </button>
           </div>
@@ -350,11 +362,19 @@ export default function RosterMobileViews(p: {
           })()}
 
           <div className="row-between-wrap" style={{ gap: 6, alignItems: 'center', fontSize: 12, padding: '2px 2px' }}>
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-              <Badge tone="ok" size="sm">{dayCoverage.duty} On Duty</Badge>
-              <Badge tone="violet" size="sm">{dayCoverage.sb} Standby</Badge>
-              <Badge tone="neutral" size="sm">{dayCoverage.off} Off</Badge>
-              <Badge tone="danger" size="sm">{dayCoverage.leave} Leave</Badge>
+            <div className="mobile-coverage-line text-secondary-xs tabular-nums" aria-label="Coverage for the selected day">
+              <span><strong>{dayCoverage.duty}</strong> on duty</span>
+              <span><strong>{dayCoverage.sb}</strong> standby</span>
+              {dayCoverage.off > 0 && <span><strong>{dayCoverage.off}</strong> off</span>}
+              {dayCoverage.leave > 0 && <span><strong>{dayCoverage.leave}</strong> leave</span>}
+              <button
+                type="button"
+                className="btn-link"
+                aria-label="Open shift legend"
+                onClick={() => setLegendOpen(true)}
+              >
+                Legend
+              </button>
             </div>
             {p.onGoToday && (activeDate !== p.today || !p.today.startsWith(p.month)) && (
               <button

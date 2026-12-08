@@ -28,4 +28,5 @@ export {
 export { SlideOver, type SlideOverProps } from './SlideOver';
 export { Sparkline, type SparklineProps, type SparklineTone } from './Sparkline';
 export { StatCard, type StatCardProps } from './StatCard';
+export { StatStrip, type StatStripItem, type StatStripProps } from './StatStrip';
 export { Toolbar, type ToolbarProps } from './Toolbar';

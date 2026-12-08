@@ -147,6 +147,8 @@ describe('consumables inventory helpers', () => {
     assert.equal(res.stats.activeItems, 2);
     assert.equal(res.stats.lowCount, 1);
     assert.equal(res.stats.outCount, 1);
+    // One restock meaning: sites with any low or out item (here the low site and the out site are different).
+    assert.equal(res.stats.restockSiteCount, 2);
 
     const well4 = res.sites.find((s) => s.siteName === 'Well 4 BAR');
     assert.ok(well4);

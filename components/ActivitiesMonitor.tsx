@@ -927,21 +927,16 @@ export default function ActivitiesMonitor(p: {
 
           {filteredActivities.length === 0 ? (
             <EmptyState
-              minHeight={140}
-              title={`No field activities for ${formatShortDayDate(p.date)}`}
-              description={
+              compact
+              title={
                 hasActiveFilters
-                  ? 'No logged activities match the active station, type, operator, or status filters.'
-                  : 'No field activity logs have been recorded for this date yet.'
+                  ? `No activities for ${formatShortDayDate(p.date)} match the active filters.`
+                  : `No field activities for ${formatShortDayDate(p.date)}.`
               }
               action={
                 hasActiveFilters ? (
-                  <button type="button" className="btn btn-sm" onClick={resetFilters}>
-                    Reset Filters
-                  </button>
-                ) : (p.canLogActivity || p.canLogSampleActivity) ? (
-                  <button type="button" className="btn btn-primary btn-sm" onClick={() => openNewLogger()}>
-                    {p.canLogActivity ? '+ Log Activity' : '+ Log Sample'}
+                  <button type="button" className="btn-link" onClick={resetFilters}>
+                    Reset filters
                   </button>
                 ) : undefined
               }

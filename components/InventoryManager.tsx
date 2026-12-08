@@ -13,7 +13,7 @@ import {
   EmptyState,
   PageHeader,
   SegmentedTabs,
-  StatCard,
+  StatStrip,
   Toolbar,
   type BadgeTone,
 } from '@/components/ui';
@@ -397,12 +397,38 @@ export default function InventoryManager(p: InventoryManagerProps) {
         </AlertBanner>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10, marginBottom: 14 }}>
-        <StatCard label="Sites with Stock" value={`${stats.sitesWithStock} / ${stats.totalSites}`} subtitle="Wells & pump stations" />
-        <StatCard label="Active Consumables" value={stats.activeItems} subtitle="Chlorine, fuel & custom" />
-        <StatCard label="Low Stock Alerts" value={stats.lowCount} subtitleTone={stats.lowCount > 0 ? 'warn' : stats.activeItems > 0 ? 'ok' : undefined} subtitle={stats.lowCount > 0 ? 'Needs restock' : stats.activeItems > 0 ? 'All sufficient' : 'No stock data yet'} />
-        <StatCard label="Out of Stock" value={stats.outCount} subtitleTone={stats.outCount > 0 ? 'danger' : stats.activeItems > 0 ? 'ok' : undefined} subtitle={stats.outCount > 0 ? 'Depleted / 0 left' : stats.activeItems > 0 ? 'None empty' : 'No stock data yet'} />
-      </div>
+      <StatStrip
+        ariaLabel="Inventory summary"
+        className="mb-12"
+        items={[
+          {
+            label: 'Needs restock',
+            value: stats.activeItems === 0 ? '—' : `${stats.restockSiteCount} ${stats.restockSiteCount === 1 ? 'site' : 'sites'}`,
+            detail: stats.activeItems === 0 ? 'No stock data yet' : stats.restockSiteCount === 0 ? 'All sufficient' : `${stats.lowCount} low · ${stats.outCount} out`,
+            tone: stats.restockSiteCount > 0 ? (stats.outCount > 0 ? 'danger' : 'warn') : stats.activeItems > 0 ? 'ok' : 'default',
+            title: 'Sites with at least one low or out-of-stock item. The low and out counts are item balances across those sites.',
+          },
+          {
+            label: 'Sites with stock',
+            value: `${stats.sitesWithStock} / ${stats.totalSites}`,
+            detail: 'wells & pump stations',
+          },
+          {
+            label: 'Active consumables',
+            value: stats.activeItems,
+            detail: 'chlorine, fuel & custom',
+          },
+          ...(stats.discrepancyCount > 0
+            ? [{
+                label: 'Discrepancies',
+                value: stats.discrepancyCount,
+                detail: 'negative balance',
+                tone: 'danger' as const,
+                title: 'Balances below zero. Counted separately from restock because they are data problems, not stock levels.',
+              }]
+            : []),
+        ]}
+      />
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
         <div className="mobile-scroll-tabs" style={{ maxWidth: '100%' }}>

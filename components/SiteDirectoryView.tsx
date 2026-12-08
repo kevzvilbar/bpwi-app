@@ -8,6 +8,8 @@ import {
   siteHref,
   type SiteDirectoryEntry,
 } from '@/lib/site-detail';
+import { needsRestock } from '@/lib/inventory';
+import { summarizeSiteStatus } from '@/lib/site-status';
 import { formatSiteTypeBadge } from '@/lib/site-topology';
 import { Badge, EmptyState, PageHeader, SegmentedTabs, Toolbar } from '@/components/ui';
 
@@ -16,7 +18,7 @@ export interface SiteDirectoryViewProps {
   today: string;
 }
 
-type SiteFilterMode = 'all' | 'facilities' | 'zones' | 'alerts' | 'pm';
+type SiteFilterMode = 'all' | 'facilities' | 'zones' | 'restock' | 'discrepancy' | 'pm';
 
 function compactChildChipLabel(child: SiteDirectoryEntry, parentName: string): string {
   const escaped = parentName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -80,8 +82,9 @@ function summarizeDirectoryChildChips(
   return out;
 }
 
-function hasAlertOnEntry(e: SiteDirectoryEntry): boolean {
-  return e.lowStockCount + e.outStockCount + e.discrepancyCount > 0;
+/** Same meaning as the Inventory page: at least one low or out item. Discrepancies are filtered separately. */
+function needsRestockEntry(e: SiteDirectoryEntry): boolean {
+  return needsRestock(e.lowStockCount, e.outStockCount);
 }
 
 function matchesSearchEntry(e: SiteDirectoryEntry, q: string): boolean {
@@ -94,6 +97,13 @@ function matchesSearchEntry(e: SiteDirectoryEntry, q: string): boolean {
 }
 
 function SiteFacilityCard({ entry }: { entry: SiteDirectoryEntry }) {
+  const status = summarizeSiteStatus({
+    discrepancy: entry.discrepancyCount,
+    out: entry.outStockCount,
+    low: entry.lowStockCount,
+    overduePm: entry.overduePmCount,
+    openPm: entry.openPmCount,
+  });
   const typeBadge = formatSiteTypeBadge({
     name: entry.siteName,
     area_code: entry.serviceAreaCode,
@@ -138,22 +148,15 @@ function SiteFacilityCard({ entry }: { entry: SiteDirectoryEntry }) {
         </div>
       )}
 
-      <div className="row-wrap" style={{ gap: 6 }}>
-        {entry.discrepancyCount > 0 && (
-          <Badge size="sm" tone="danger">{entry.discrepancyCount} discrepancy</Badge>
-        )}
-        {entry.outStockCount > 0 && <Badge size="sm" tone="danger">{entry.outStockCount} out</Badge>}
-        {entry.lowStockCount > 0 && <Badge size="sm" tone="warn">{entry.lowStockCount} low stock</Badge>}
-        {entry.overduePmCount > 0 && (
-          <Badge size="sm" tone="danger">{entry.overduePmCount} PM overdue</Badge>
-        )}
-        {entry.openPmCount > 0 && entry.overduePmCount === 0 && (
-          <Badge size="sm" tone="info">{entry.openPmCount} PM open</Badge>
-        )}
-      </div>
+      {status.worst && (
+        <div className="row-wrap" style={{ gap: 6 }}>
+          <Badge size="sm" tone={status.worst.tone}>{status.worst.label}</Badge>
+        </div>
+      )}
 
       <div className="row-between text-secondary-xs tabular-nums" style={{ marginTop: 'auto', paddingTop: 4 }}>
         <span>
+          {status.details.length > 0 ? `${status.details.join(' · ')} · ` : ''}
           {entry.activityCount} log{entry.activityCount === 1 ? '' : 's'} · {entry.stockCount} stock
           {entry.photoCount > 0 ? ` · ${entry.photoCount} photo${entry.photoCount === 1 ? '' : 's'}` : ''}
         </span>
@@ -173,25 +176,33 @@ export default function SiteDirectoryView({ entries, today }: SiteDirectoryViewP
     [entries],
   );
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return entries.filter((e) => {
-      if (!showInactive && !e.isActive) return false;
-      if (filterMode === 'facilities' && e.siteType === 'zone') return false;
-      if (filterMode === 'zones' && e.siteType !== 'zone') return false;
-      if (filterMode === 'alerts' && !hasAlertOnEntry(e)) return false;
-      if (filterMode === 'pm' && e.openPmCount === 0) return false;
-      if (q && !matchesSearchEntry(e, q)) return false;
-      return true;
-    });
-  }, [entries, search, filterMode, showInactive]);
-
-  const grouped = useMemo(() => groupSiteDirectory(filtered), [filtered]);
   const facilitiesCount = entries.filter((e) => e.siteType !== 'zone').length;
   const zonesCount = entries.filter((e) => e.siteType === 'zone').length;
   // "Facilities" is identical to "All" whenever there are no zones, so the tab is hidden then.
   const hideFacilitiesTab = facilitiesCount === entries.length;
-  const alertSites = entries.filter(hasAlertOnEntry).length;
+  const restockSites = entries.filter(needsRestockEntry).length;
+  const discrepancySites = entries.filter((e) => e.discrepancyCount > 0).length;
+  // A hidden tab must not keep filtering the list.
+  const effectiveMode: SiteFilterMode =
+    (filterMode === 'facilities' && hideFacilitiesTab) || (filterMode === 'discrepancy' && discrepancySites === 0)
+      ? 'all'
+      : filterMode;
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return entries.filter((e) => {
+      if (!showInactive && !e.isActive) return false;
+      if (effectiveMode === 'facilities' && e.siteType === 'zone') return false;
+      if (effectiveMode === 'zones' && e.siteType !== 'zone') return false;
+      if (effectiveMode === 'restock' && !needsRestockEntry(e)) return false;
+      if (effectiveMode === 'discrepancy' && e.discrepancyCount === 0) return false;
+      if (effectiveMode === 'pm' && e.openPmCount === 0) return false;
+      if (q && !matchesSearchEntry(e, q)) return false;
+      return true;
+    });
+  }, [entries, search, effectiveMode, showInactive]);
+
+  const grouped = useMemo(() => groupSiteDirectory(filtered), [filtered]);
   const openPmSites = entries.filter((e) => e.openPmCount > 0).length;
 
   return (
@@ -211,13 +222,14 @@ export default function SiteDirectoryView({ entries, today }: SiteDirectoryViewP
         <SegmentedTabs
           ariaLabel="Filter sites"
           size="sm"
-          value={filterMode === 'facilities' && hideFacilitiesTab ? 'all' : filterMode}
+          value={effectiveMode}
           onChange={setFilterMode}
           items={[
             { id: 'all', label: `All (${entries.length})` },
             ...(hideFacilitiesTab ? [] : [{ id: 'facilities' as const, label: `Facilities (${facilitiesCount})` }]),
             { id: 'zones', label: `Zones (${zonesCount})` },
-            { id: 'alerts', label: `Stock Alerts (${alertSites})` },
+            { id: 'restock', label: `Needs Restock (${restockSites})` },
+            ...(discrepancySites > 0 ? [{ id: 'discrepancy' as const, label: `Discrepancies (${discrepancySites})` }] : []),
             { id: 'pm', label: `Open PMs (${openPmSites})` },
           ]}
         />
