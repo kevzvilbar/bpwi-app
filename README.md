@@ -106,7 +106,12 @@ npm run test:ui     # Vitest + React Testing Library UI component tests
 npm run build       # Production Next.js build
 npm run test:e2e    # Playwright smoke & PWA checks (builds + starts on :3100)
 ```
-To include the authenticated offline-sync and proposal/approval workflow tests in [`e2e/workflows.spec.ts`](e2e/workflows.spec.ts) against a staging Supabase environment, also set `E2E_ALLOW_MUTATIONS=true`, `E2E_OPERATOR_EMAIL`/`PASSWORD`, `E2E_MANAGER_EMAIL`/`PASSWORD`, and `E2E_ADMIN_EMAIL`/`PASSWORD`.
+The authenticated offline-sync and proposal/approval workflows in [`e2e/workflows.spec.ts`](e2e/workflows.spec.ts) run in the dedicated `staging-mutation-e2e` CI job after pushes to `main` or a manual dispatch from `main`. This job uses the GitHub Actions `staging` environment and does not run for pull requests. Configure these secrets on that environment before enabling it:
+
+- `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, and `SUPABASE_SECRET_KEY` for the dedicated staging Supabase project.
+- `E2E_OPERATOR_EMAIL` / `E2E_OPERATOR_PASSWORD`, `E2E_MANAGER_EMAIL` / `E2E_MANAGER_PASSWORD`, and `E2E_ADMIN_EMAIL` / `E2E_ADMIN_PASSWORD` for active staging accounts in the same organization with the corresponding roles.
+
+The CI job sets `E2E_ALLOW_MUTATIONS=true` and fails its preflight if any required secret is missing, preventing a green run where the mutation tests were silently skipped. Keep this Supabase project and its accounts isolated from production; the workflows create and clean up test records.
 
 ## Documentation
 - [System & Security Architecture (`docs/ARCHITECTURE.md`)](docs/ARCHITECTURE.md) — App Router layout, defense-in-depth Postgres/CSP architecture, RBAC role matrix, and operations/DR runbook.
