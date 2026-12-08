@@ -291,7 +291,8 @@ describe('Supabase SQL migrations integrity', () => {
 
     const rootReadme = fs.readFileSync(path.resolve(process.cwd(), 'README.md'), 'utf8');
     const migrationsReadme = fs.readFileSync(path.join(MIGRATIONS_DIR, 'README.md'), 'utf8');
-    assert.match(rootReadme, /059_server_bound_signatures_and_private_table\.sql/);
+    // Newest-filename drift is covered by 'Migration documentation stays in sync' below.
+    assert.ok(rootReadme.length > 0);
     assert.match(migrationsReadme, /\b042\b/);
     assert.match(migrationsReadme, /\b043\b/);
     assert.match(migrationsReadme, /\b044\b/);
@@ -544,5 +545,80 @@ describe('Supabase SQL migrations integrity', () => {
         `065_desludging_activity_and_pm_sync.sql missing required construct: ${required}`,
       );
     }
+  });
+});
+
+describe('Migration documentation stays in sync with supabase/migrations', () => {
+  const sqlFiles = fs
+    .readdirSync(MIGRATIONS_DIR)
+    .filter((f) => f.endsWith('.sql'))
+    .sort();
+  const latestFile = sqlFiles[sqlFiles.length - 1];
+  const latestNum = latestFile.slice(0, 3);
+
+  const ROOT = process.cwd();
+  const DOCS = {
+    'README.md': fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8'),
+    'HANDOVER.md': fs.readFileSync(path.join(ROOT, 'HANDOVER.md'), 'utf8'),
+    'supabase/migrations/README.md': fs.readFileSync(path.join(MIGRATIONS_DIR, 'README.md'), 'utf8'),
+  } as const;
+
+  it('every `001`–`NNN` range in the docs ends at the newest migration on disk', () => {
+    for (const [name, text] of Object.entries(DOCS)) {
+      // Matches `001`–`065` (en dash, em dash or hyphen); the literal `NNN` placeholder is ignored.
+      // Index bullets such as "- `001`–`006`: Core schema" are legitimate sub-ranges, so skip them.
+      const prose = text
+        .split('\n')
+        .filter((line) => !/^\s*-\s*`001`/.test(line))
+        .join('\n');
+      const ranges = [...prose.matchAll(/`001`\s*[–—-]\s*`(\d{3})`/g)];
+      for (const m of ranges) {
+        assert.equal(
+          m[1],
+          latestNum,
+          `${name} documents migrations 001–${m[1]} but the newest file is ${latestFile}. Update the range.`,
+        );
+      }
+    }
+    assert.ok(
+      /`001`\s*[–—-]\s*`\d{3}`/.test(DOCS['supabase/migrations/README.md']),
+      'supabase/migrations/README.md must state the 001–NNN range',
+    );
+  });
+
+  it('every NNN_name.sql filename cited in the docs exists, and the newest migration is cited in each doc', () => {
+    for (const [name, text] of Object.entries(DOCS)) {
+      for (const m of text.matchAll(/`(\d{3}_[a-z0-9_]+\.sql)`/gi)) {
+        assert.ok(
+          sqlFiles.includes(m[1]) || m[1] === 'NNN_name.sql',
+          `${name} cites ${m[1]}, which does not exist in supabase/migrations/`,
+        );
+      }
+    }
+    assert.ok(
+      DOCS['README.md'].includes(latestFile),
+      `README.md must cite the newest migration ${latestFile} in its setup instructions`,
+    );
+    assert.ok(
+      DOCS['HANDOVER.md'].includes(`supabase/migrations/${latestFile}`),
+      `HANDOVER.md "Latest database migration" must link to ${latestFile}`,
+    );
+    assert.ok(
+      DOCS['supabase/migrations/README.md'].includes(latestFile),
+      `supabase/migrations/README.md Option B must end at ${latestFile}`,
+    );
+  });
+
+  it('the migration index describes the newest migration', () => {
+    assert.match(
+      DOCS['supabase/migrations/README.md'],
+      new RegExp(`^- \`${latestNum}\`[:–—-]`, 'm'),
+      `supabase/migrations/README.md "Migration Index" has no entry for ${latestNum}`,
+    );
+  });
+
+  it('ARCHITECTURE.md does not claim public OSRM is used by default (code defaults it OFF)', () => {
+    const arch = fs.readFileSync(path.join(ROOT, 'docs', 'ARCHITECTURE.md'), 'utf8');
+    assert.doesNotMatch(arch, /public OSRM servers are used by default/i);
   });
 });
