@@ -6482,6 +6482,40 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
     );
     await assert.rejects(() => runAs(mgr1Id, () => db.query(`select setup_health()`)), /Only admins/i);
 
+    // 67: operators read only unassigned / own-assigned / self-created job orders (013 intent, lost in 034/042)
+    const sql67 = fs.readFileSync(path.join(MIGRATIONS_DIR, '067_restore_job_order_read_scope.sql'), 'utf8');
+    await db.exec(sql67); // idempotent re-run
+    await setAuthUid(db, null);
+    await db.query(
+      `insert into job_orders (organization_id, jo_number, title, assigned_operator_ids, created_by)
+       values ($1, 'AUTO', 'JO067 unassigned', '{}'::uuid[], $2),
+              ($1, 'AUTO', 'JO067 mine', array[$3]::uuid[], $2),
+              ($1, 'AUTO', 'JO067 other operator', array[$4]::uuid[], $2)`,
+      [orgId, adminId, opId, subOpId],
+    );
+    const visibleJo067 = async (uid: string) =>
+      runAs(uid, async () => {
+        const r = await db.query<{ title: string }>(
+          `select title from job_orders where title like 'JO067 %' order by title`,
+        );
+        return r.rows.map((x) => x.title);
+      });
+    assert.deepEqual(
+      await visibleJo067(assignedUserId),
+      ['JO067 mine', 'JO067 unassigned'],
+      'linked operator sees unassigned and own-assigned job orders only',
+    );
+    assert.deepEqual(
+      await visibleJo067(unlinkedOpUserId),
+      ['JO067 unassigned'],
+      'operator without a linked operator record sees unassigned job orders only',
+    );
+    assert.deepEqual(
+      await visibleJo067(adminId),
+      ['JO067 mine', 'JO067 other operator', 'JO067 unassigned'],
+      'admin still reads every job order',
+    );
+
     for (const tbl of publicTables.rows) {
       const count = (policiesByTable.get(tbl.tablename) ?? []).length;
       if (SERVICE_ROLE_ONLY_TABLES.has(tbl.tablename)) {

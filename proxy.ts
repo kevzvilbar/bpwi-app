@@ -1,6 +1,6 @@
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
-import { buildCspHeader, generateCspNonce } from '@/lib/csp';
+import { buildCspHeader, generateCspNonce, reportingEndpointsHeader } from '@/lib/csp';
 import { getSupabaseEnv } from '@/lib/supabase/env';
 import { shouldBypassSessionAuth } from '@/lib/middleware-rules';
 
@@ -32,6 +32,8 @@ export async function proxy(req: NextRequest) {
 
   const withCsp = <T extends NextResponse>(response: T): T => {
     response.headers.set(cspHeaderName, csp);
+    const reportingEndpoints = reportingEndpointsHeader();
+    if (reportingEndpoints) response.headers.set('Reporting-Endpoints', reportingEndpoints);
     return response;
   };
   const nextWithCsp = () => withCsp(NextResponse.next({ request: { headers: requestHeaders } }));

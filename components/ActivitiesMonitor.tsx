@@ -27,7 +27,10 @@ import SampleCleanupHealth from '@/components/SampleCleanupHealth';
 import SetupHealthBanner from '@/components/SetupHealthBanner';
 import { enqueueOfflineActivity } from '@/lib/offline-queue';
 import { USER_SIGNATURE_UPDATED_EVENT } from '@/components/SignaturePadModal';
-import { isMissingSignatureSchemaError } from '@/lib/signature-utils';
+import {
+  updateActivitiesVerification,
+  updateActivityVerification as updateActivityVerificationRow,
+} from '@/lib/activity-verification-api';
 
 const ActivityLoggerModal = dynamic(() => import('@/components/ActivityLoggerModal'), { ssr: false });
 const PrintableActivityReport = dynamic(() => import('@/components/PrintableActivityReport'), { ssr: false });
@@ -355,28 +358,11 @@ export default function ActivitiesMonitor(p: {
         verified_at: new Date().toISOString(),
         review_note: note?.trim() || null,
       };
-      let { data, error } = await supabaseBrowser()
-        .from('daily_activities')
-        .update({ ...basePatch, verified_signature_data: stampedSig })
-        .eq('id', act.id)
-        .select(DAILY_ACTIVITY_LIST_COLUMNS)
-        .single();
-      if (error && isMissingSignatureSchemaError(error)) {
-        ({ data, error } = await supabaseBrowser()
-          .from('daily_activities')
-          .update(basePatch)
-          .eq('id', act.id)
-          .select(DAILY_ACTIVITY_LIST_COLUMNS)
-          .single());
-      }
-      if (error) {
-        showError(`Could not update verification: ${error.message}`);
+      const { data: nextRow, error } = await updateActivityVerificationRow(supabaseBrowser(), act.id, basePatch, stampedSig);
+      if (error || !nextRow) {
+        showError(`Could not update verification: ${error?.message ?? 'no row returned'}`);
         return;
       }
-      const nextRow: DailyActivityRow = {
-        ...(data as unknown as DailyActivityRow),
-        verified_signature_data: stampedSig,
-      };
       setActivities((prev) => prev.map((x) => (x.id === act.id ? nextRow : x)));
       setSelectedIds((prev) => prev.filter((id) => id !== act.id));
       setFlaggingId(null);
@@ -411,28 +397,12 @@ export default function ActivitiesMonitor(p: {
         verified_at: new Date().toISOString(),
         review_note: null,
       };
-      let { data, error } = await supabaseBrowser()
-        .from('daily_activities')
-        .update({ ...basePatch, verified_signature_data: stampedSig })
-        .in('id', ids)
-        .select(DAILY_ACTIVITY_LIST_COLUMNS);
-      if (error && isMissingSignatureSchemaError(error)) {
-        ({ data, error } = await supabaseBrowser()
-          .from('daily_activities')
-          .update(basePatch)
-          .in('id', ids)
-          .select(DAILY_ACTIVITY_LIST_COLUMNS));
-      }
+      const { data: updatedRows, error } = await updateActivitiesVerification(supabaseBrowser(), ids, basePatch, stampedSig);
       if (error) {
         showError(`Could not verify selected logs: ${error.message}`);
         return;
       }
-      const updatedMap = new Map(
-        ((data ?? []) as unknown as DailyActivityRow[]).map((r) => [
-          r.id,
-          { ...r, verified_signature_data: stampedSig },
-        ]),
-      );
+      const updatedMap = new Map(updatedRows.map((r) => [r.id, r]));
       setActivities((prev) => prev.map((x) => updatedMap.get(x.id) ?? x));
       setSelectedIds([]);
       pushVerifyUndoToast(
@@ -469,30 +439,12 @@ export default function ActivitiesMonitor(p: {
         verified_at: snap.verified_at,
         review_note: snap.review_note,
       };
-      let { data, error } = await supabaseBrowser()
-        .from('daily_activities')
-        .update({ ...basePatch, verified_signature_data: priorSig })
-        .eq('id', snap.id)
-        .select(DAILY_ACTIVITY_LIST_COLUMNS)
-        .single();
-      if (error && isMissingSignatureSchemaError(error)) {
-        ({ data, error } = await supabaseBrowser()
-          .from('daily_activities')
-          .update(basePatch)
-          .eq('id', snap.id)
-          .select(DAILY_ACTIVITY_LIST_COLUMNS)
-          .single());
-      }
+      const { data: restoredRow, error } = await updateActivityVerificationRow(supabaseBrowser(), snap.id, basePatch, priorSig);
       if (error) {
         showError(`Could not undo verification: ${error.message}`);
         return;
       }
-      if (data) {
-        restored.push({
-          ...(data as unknown as DailyActivityRow),
-          verified_signature_data: priorSig,
-        });
-      }
+      if (restoredRow) restored.push(restoredRow);
     }
     const restoredMap = new Map(restored.map((r) => [r.id, r]));
     setActivities((prev) => prev.map((x) => restoredMap.get(x.id) ?? x));

@@ -72,6 +72,17 @@ export function buildCspHeader(opts: {
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
-    ...(reportUri ? [`report-uri ${reportUri}`] : []),
+    // `report-uri` is deprecated but still the only one older browsers honour; `report-to` (paired with the
+    // Reporting-Endpoints header from reportingEndpointsHeader) is what current Chromium/Firefox use.
+    ...(reportUri ? [`report-uri ${reportUri}`, `report-to ${CSP_REPORT_GROUP}`] : []),
   ].join('; ');
+}
+
+/** Reporting API endpoint group named by the `report-to` CSP directive. */
+export const CSP_REPORT_GROUP = 'csp-endpoint';
+
+/** Value for the `Reporting-Endpoints` response header, or undefined when CSP reporting is disabled. */
+export function reportingEndpointsHeader(reportUri: string | undefined = '/api/csp-report'): string | undefined {
+  const uri = reportUri.trim();
+  return uri ? `${CSP_REPORT_GROUP}="${uri}"` : undefined;
 }

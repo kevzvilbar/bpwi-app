@@ -1,6 +1,6 @@
 # Supabase Migrations (`bpwi-app`)
 
-Migrations in this folder are strictly numbered (`001`–`066`) and verified by `npm test` (`lib/__tests__/migrations.test.ts`), which checks:
+Migrations in this folder are strictly numbered (`001`–`067`) and verified by `npm test` (`lib/__tests__/migrations.test.ts`), which checks:
 - Sequential numbering with no gaps or duplicates.
 - Documentation drift: every `001`–`NNN` range and "latest migration" reference in this file, the root `README.md`, and `HANDOVER.md` matches the newest file on disk, and every `NNN_name.sql` filename they cite exists. When you add a migration, update those references in the same PR.
 - Every newly created table enables Row Level Security (`ENABLE ROW LEVEL SECURITY`).
@@ -14,7 +14,7 @@ supabase db push
 ```
 
 ### Option B — Supabase SQL Editor (Manual Fallback)
-Run each file in ascending numeric order (`001_init.sql` → `066_setup_health.sql`). All migrations are written idempotently (`IF NOT EXISTS`, `CREATE OR REPLACE`, `DROP POLICY IF EXISTS`).
+Run each file in ascending numeric order (`001_init.sql` → `067_restore_job_order_read_scope.sql`). All migrations are written idempotently (`IF NOT EXISTS`, `CREATE OR REPLACE`, `DROP POLICY IF EXISTS`).
 
 ## Optional Local Seeds
 Org-chart structural templates do not commit employee names in migrations. To assign local directory names outside version control, copy `supabase/seeds/org_chart.example.sql` to `supabase/seeds/org_chart.local.sql` (gitignored) or assign holders in `/org-chart`.
@@ -77,3 +77,4 @@ Org-chart structural templates do not commit employee names in migrations. To as
 - `064`: NWRB multiple permittee profiles — extra named profiles in `nwrb_permittee_profiles` (own grantee, address, contact and Prepared by / Submitted by signatories; blank signatories fall back to the default `nwrb_permittee_profile`), `nwrb_sources.permittee_profile_id` (NULL = default profile, `on delete set null`), and `guard_nwrb_source_profile_org()` to block cross-organization links. The per-source `permittee_override` stays as an optional name-only override.
 - `065`: Add `desludging` (Clarifier & Flocculation Tank Desludging) site validation in `validate_daily_activity_site()` (Pavia Plant / Floc Tanks 1–3 / Clarifiers 1–2) and automatic two-way PMS completion via `sync_desludging_pm_tasks()` (`trg_daily_activities_sync_desludging_pm`) for matching open `pm_tasks` on that date.
 - `066`: Admin-only `setup_health()` probe (read-only, names and booleans only) that checks representative objects from migrations `053`–`065` so the app can warn "migration NNN not applied" instead of failing silently; surfaced by `GET /api/admin/setup-health` and the admin `SetupHealthBanner` on `/activities`. Add a probe row (re-create the function) when a later migration adds an app-critical table, function, or column.
+- `067`: Restores per-operator read scope on `job_orders`. `013` limited operators to unassigned, own-assigned or self-created rows, but `034` re-created the read policy without that clause and `042` built on it, so any operator could read every job order (including customer account numbers/names). `067` keeps the viewer exclusion (`042`) and sample-log rules (`034`) and re-adds the assignment scope; covered by a PGlite RLS assertion in `lib/__tests__/sql-integration.test.ts`. **Behavior change:** operators no longer see job orders assigned only to other operators.

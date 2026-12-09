@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { extractCspReports } from '@/lib/csp-report';
 
 const MAX_REPORT_BYTES = 16 * 1024;
 const REPORT_WINDOW_MS = 60_000;
@@ -49,7 +50,7 @@ function stripQuery(value: unknown): string | undefined {
 }
 
 /**
- * Receives browser `report-uri` CSP violation reports, checks origin host + per-IP throttling,
+ * Receives browser CSP violation reports (legacy `report-uri` and Reporting API `report-to` batches), checks origin host + per-IP throttling,
  * and logs sanitized directive diagnostics without query strings or PII.
  */
 export async function POST(req: Request) {
@@ -80,42 +81,36 @@ export async function POST(req: Request) {
     return new NextResponse(null, { status: 400 });
   }
 
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+  const reports = extractCspReports(parsed);
+  if (!reports) {
     return new NextResponse(null, { status: 400 });
   }
 
-  const rec = parsed as Record<string, unknown>;
-  const report =
-    rec['csp-report'] && typeof rec['csp-report'] === 'object' && !Array.isArray(rec['csp-report'])
-      ? (rec['csp-report'] as Record<string, unknown>)
-      : rec;
+  const reqHost = (
+    req.headers.get('x-forwarded-host') ||
+    req.headers.get('host') ||
+    new URL(req.url).host
+  ).toLowerCase();
 
-  const docUri = stripQuery(report['document-uri']);
-  if (docUri) {
-    try {
-      const docHost = new URL(docUri).host.toLowerCase();
-      const reqHost = (
-        req.headers.get('x-forwarded-host') ||
-        req.headers.get('host') ||
-        new URL(req.url).host
-      ).toLowerCase();
-      if (reqHost && docHost !== reqHost) {
-        return new NextResponse(null, { status: 204 });
+  for (const report of reports) {
+    const docUri = stripQuery(report.documentUri);
+    if (docUri) {
+      try {
+        const docHost = new URL(docUri).host.toLowerCase();
+        if (reqHost && docHost !== reqHost) continue;
+      } catch {
+        continue;
       }
-    } catch {
-      return new NextResponse(null, { status: 204 });
     }
-  }
 
-  console.warn('[csp-violation]', {
-    documentUri: docUri,
-    violatedDirective:
-      typeof report['violated-directive'] === 'string'
-        ? report['violated-directive'].slice(0, 120)
-        : undefined,
-    blockedUri: stripQuery(report['blocked-uri']),
-    disposition: typeof report.disposition === 'string' ? report.disposition.slice(0, 32) : undefined,
-  });
+    console.warn('[csp-violation]', {
+      documentUri: docUri,
+      violatedDirective:
+        typeof report.violatedDirective === 'string' ? report.violatedDirective.slice(0, 120) : undefined,
+      blockedUri: stripQuery(report.blockedUri),
+      disposition: typeof report.disposition === 'string' ? report.disposition.slice(0, 32) : undefined,
+    });
+  }
 
   return new NextResponse(null, { status: 204 });
 }
