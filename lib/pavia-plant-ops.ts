@@ -369,7 +369,7 @@ export interface PaviaMmfUnitHealth {
 
 export interface PaviaBfHousingHealth {
   housing: string;
-  mmfGroup: 'MMF 3' | 'MMF 4' | 'MMF 1' | 'MMF 2';
+  mmfGroup: 'MMF 1' | 'MMF 2' | 'MMF 3' | 'MMF 4';
   lastChangedDate: string | null;
   daysSinceChange: number | null;
   lastMode: 'new' | 'washed' | 'mixed' | 'unlogged';
@@ -1520,10 +1520,10 @@ export function buildPaviaAssetHealth(params: {
   });
 
   const groupForHousing = (h: string): PaviaBfHousingHealth['mmfGroup'] => {
-    if (h === 'BF1' || h === 'BF2' || h === 'BF3') return 'MMF 3';
-    if (h === 'BF4' || h === 'BF5' || h === 'BF6') return 'MMF 4';
-    if (h === 'BF7' || h === 'BF8' || h === 'BF9') return 'MMF 1';
-    return 'MMF 2';
+    if (h === 'BF1' || h === 'BF2' || h === 'BF3') return 'MMF 1';
+    if (h === 'BF4' || h === 'BF5' || h === 'BF6') return 'MMF 2';
+    if (h === 'BF7' || h === 'BF8' || h === 'BF9') return 'MMF 3';
+    return 'MMF 4';
   };
 
   const bfActs = paviaActs.filter((a) => a.activity_type === BAG_FILTER_ACTIVITY_TYPE);

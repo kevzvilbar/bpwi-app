@@ -223,10 +223,10 @@ describe('SiteDetailView', () => {
     expect(within(pfd).getByText('Floc Tank 3')).toBeInTheDocument();
     expect(within(pfd).getByText('Clarifier 1')).toBeInTheDocument();
     expect(within(pfd).getByText('Settling Tank 2')).toBeInTheDocument();
-    expect(within(pfd).getByText('MMF 3 · BF1–BF3')).toBeInTheDocument();
-    expect(within(pfd).getByText('MMF 4 · BF4–BF6')).toBeInTheDocument();
-    expect(within(pfd).getByText('MMF 1 · BF7–BF9')).toBeInTheDocument();
-    expect(within(pfd).getByText('MMF 2 · BF10–BF12')).toBeInTheDocument();
+    expect(within(pfd).getByText('MMF 1 · BF1–BF3')).toBeInTheDocument();
+    expect(within(pfd).getByText('MMF 2 · BF4–BF6')).toBeInTheDocument();
+    expect(within(pfd).getByText('MMF 3 · BF7–BF9')).toBeInTheDocument();
+    expect(within(pfd).getByText('MMF 4 · BF10–BF12')).toBeInTheDocument();
     expect(within(pfd).getByText('Product Tank 4')).toBeInTheDocument();
     expect(within(pfd).getByText('Cl2 Dosing Pump')).toBeInTheDocument();
     expect(screen.queryByText(/₱/)).not.toBeInTheDocument();

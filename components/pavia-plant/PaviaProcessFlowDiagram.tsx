@@ -216,7 +216,7 @@ export default function PaviaProcessFlowDiagram({
             <Badge size="sm" tone="info">8-Stage Treatment Train</Badge>
           </div>
           <div className="text-secondary-xs">
-            Raw Intake &amp; PAC/Polymer → 3 Floc Tanks → 2 Clarifiers → 2 Settling Tanks → Pre-MMF Boosters → MMF 3/4/1/2 + BF1–12 → 4 Product Tanks → Distribution &amp; Cl₂
+            Raw Intake &amp; PAC/Polymer → 3 Floc Tanks → 2 Clarifiers → 2 Settling Tanks → Pre-MMF Boosters → MMF 1/2/3/4 + BF1–12 → 4 Product Tanks → Distribution &amp; Cl₂
           </div>
         </div>
         {showOpsDashboardLink && (

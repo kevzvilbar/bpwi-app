@@ -47,10 +47,10 @@ describe('Pavia Plant Process Flow Diagram (Sheet No. 1) definitions', () => {
     assert.deepEqual(
       PAVIA_PFD_FILTRATION_TRAINS.map((t) => ({ mmf: t.mmfUnit, housings: t.housings })),
       [
-        { mmf: 'MMF 3', housings: ['BF1', 'BF2', 'BF3'] },
-        { mmf: 'MMF 4', housings: ['BF4', 'BF5', 'BF6'] },
-        { mmf: 'MMF 1', housings: ['BF7', 'BF8', 'BF9'] },
-        { mmf: 'MMF 2', housings: ['BF10', 'BF11', 'BF12'] },
+        { mmf: 'MMF 1', housings: ['BF1', 'BF2', 'BF3'] },
+        { mmf: 'MMF 2', housings: ['BF4', 'BF5', 'BF6'] },
+        { mmf: 'MMF 3', housings: ['BF7', 'BF8', 'BF9'] },
+        { mmf: 'MMF 4', housings: ['BF10', 'BF11', 'BF12'] },
       ],
     );
 

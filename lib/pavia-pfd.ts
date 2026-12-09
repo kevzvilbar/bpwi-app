@@ -33,8 +33,8 @@ export interface PaviaPfdStageDef {
 }
 
 export interface PaviaPfdFiltrationTrainDef {
-  mmfUnit: 'MMF 3' | 'MMF 4' | 'MMF 1' | 'MMF 2';
-  housings: readonly [string, string, string];
+  mmfUnit: 'MMF 1' | 'MMF 2' | 'MMF 3' | 'MMF 4';
+  housings: readonly string[];
   housingRangeLabel: string;
   hasBackwashDrain: true;
 }
@@ -54,10 +54,10 @@ export const PAVIA_PLANT_CHILD_SITE_NAMES = [
 ] as const;
 
 export const PAVIA_PFD_FILTRATION_TRAINS: readonly PaviaPfdFiltrationTrainDef[] = [
-  { mmfUnit: 'MMF 3', housings: ['BF1', 'BF2', 'BF3'], housingRangeLabel: 'BF1–BF3', hasBackwashDrain: true },
-  { mmfUnit: 'MMF 4', housings: ['BF4', 'BF5', 'BF6'], housingRangeLabel: 'BF4–BF6', hasBackwashDrain: true },
-  { mmfUnit: 'MMF 1', housings: ['BF7', 'BF8', 'BF9'], housingRangeLabel: 'BF7–BF9', hasBackwashDrain: true },
-  { mmfUnit: 'MMF 2', housings: ['BF10', 'BF11', 'BF12'], housingRangeLabel: 'BF10–BF12', hasBackwashDrain: true },
+  { mmfUnit: 'MMF 1', housings: ['BF1', 'BF2', 'BF3'], housingRangeLabel: 'BF1–BF3', hasBackwashDrain: true },
+  { mmfUnit: 'MMF 2', housings: ['BF4', 'BF5', 'BF6'], housingRangeLabel: 'BF4–BF6', hasBackwashDrain: true },
+  { mmfUnit: 'MMF 3', housings: ['BF7', 'BF8', 'BF9'], housingRangeLabel: 'BF7–BF9', hasBackwashDrain: true },
+  { mmfUnit: 'MMF 4', housings: ['BF10', 'BF11', 'BF12'], housingRangeLabel: 'BF10–BF12', hasBackwashDrain: true },
 ] as const;
 
 export const PAVIA_PFD_PIPE_LEGEND = [
@@ -214,34 +214,34 @@ export const PAVIA_PFD_STAGES: readonly PaviaPfdStageDef[] = [
     id: 'filtration',
     step: 6,
     title: 'MMF & 5 µm Bag Filters',
-    subtitle: 'Physical order MMF 3 → 4 → 1 → 2 + Backwash + Post-BF FE',
+    subtitle: 'MMF 1 → 2 → 3 → 4 + Backwash + Post-BF FE',
     pipeIn: '8 in',
     units: [
       {
-        id: 'mmf-3',
-        label: 'MMF 3 -> BF1, BF2, BF3',
-        shortLabel: 'MMF 3 · BF1–3',
-        kind: 'filter',
-        detail: 'Backwash drain',
-      },
-      {
-        id: 'mmf-4',
-        label: 'MMF 4 -> BF4, BF5, BF6',
-        shortLabel: 'MMF 4 · BF4–6',
-        kind: 'filter',
-        detail: 'Backwash drain',
-      },
-      {
         id: 'mmf-1',
-        label: 'MMF 1 -> BF7, BF8, BF9',
-        shortLabel: 'MMF 1 · BF7–9',
+        label: 'MMF 1 -> BF1, BF2, BF3',
+        shortLabel: 'MMF 1 · BF1–3',
         kind: 'filter',
         detail: 'Backwash drain',
       },
       {
         id: 'mmf-2',
-        label: 'MMF 2 -> BF10, BF11, BF12',
-        shortLabel: 'MMF 2 · BF10–12',
+        label: 'MMF 2 -> BF4, BF5, BF6',
+        shortLabel: 'MMF 2 · BF4–6',
+        kind: 'filter',
+        detail: 'Backwash drain',
+      },
+      {
+        id: 'mmf-3',
+        label: 'MMF 3 -> BF7, BF8, BF9',
+        shortLabel: 'MMF 3 · BF7–9',
+        kind: 'filter',
+        detail: 'Backwash drain',
+      },
+      {
+        id: 'mmf-4',
+        label: 'MMF 4 -> BF10, BF11, BF12',
+        shortLabel: 'MMF 4 · BF10–12',
         kind: 'filter',
         detail: 'Backwash drain',
       },

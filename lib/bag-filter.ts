@@ -20,10 +20,10 @@ export const BAG_FILTER_MICRONS = ['5', '50', '100', '150'] as const;
 export type BagFilterMicron = (typeof BAG_FILTER_MICRONS)[number];
 
 export const PAVIA_BAG_FILTER_HOUSING_GROUPS = [
-  { unitLabel: 'MMF 3', housings: ['BF1', 'BF2', 'BF3'] },
-  { unitLabel: 'MMF 4', housings: ['BF4', 'BF5', 'BF6'] },
-  { unitLabel: 'MMF 1', housings: ['BF7', 'BF8', 'BF9'] },
-  { unitLabel: 'MMF 2', housings: ['BF10', 'BF11', 'BF12'] },
+  { unitLabel: 'MMF 1', housings: ['BF1', 'BF2', 'BF3'] },
+  { unitLabel: 'MMF 2', housings: ['BF4', 'BF5', 'BF6'] },
+  { unitLabel: 'MMF 3', housings: ['BF7', 'BF8', 'BF9'] },
+  { unitLabel: 'MMF 4', housings: ['BF10', 'BF11', 'BF12'] },
 ] as const;
 
 export const PAVIA_BAG_FILTER_HOUSINGS = [

@@ -281,7 +281,7 @@ describe('ActivitiesPaviaPlantTab', () => {
     const pfd = screen.getByRole('region', { name: 'Pavia Plant Process Flow Diagram' });
     expect(within(pfd).getByText('Floc Tank 1')).toBeInTheDocument();
     expect(within(pfd).getByText('Clarifier 1')).toBeInTheDocument();
-    expect(within(pfd).getByText('MMF 3 · BF1–BF3')).toBeInTheDocument();
+    expect(within(pfd).getByText('MMF 1 · BF1–BF3')).toBeInTheDocument();
     expect(within(pfd).getByText('Product Tank 4')).toBeInTheDocument();
     expect(screen.getByText('BF1')).toBeInTheDocument();
     expect(screen.getByText('MMF 1')).toBeInTheDocument();
