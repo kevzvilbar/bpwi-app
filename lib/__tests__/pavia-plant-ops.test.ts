@@ -632,3 +632,42 @@ describe('Pavia MMF backwash tracking by unit', () => {
   });
 });
 });
+
+describe('Pavia Plant ops: polymer logged in grams', () => {
+  it('converts a gram-only polymer log to kg for daily totals and cost (no stored polymerKg needed)', () => {
+    const summary = buildPaviaPlantSummary({
+      fromDate: '2026-12-01',
+      toDate: '2026-12-01',
+      today: '2026-12-01',
+      readings: [],
+      priorReading: null,
+      activities: [
+        {
+          id: 'a-poly-g',
+          activity_date: '2026-12-01',
+          activity_type: 'chemical_dosing',
+          site_or_well: 'Pavia Plant',
+          details: { polymerAmount: 500, polymerUnit: 'g' },
+          is_sample: false,
+        },
+      ],
+      rateHistory: [
+        {
+          id: 'rt-g',
+          effective_date: '2026-12-01',
+          power_rate_per_kwh: 0,
+          power_meter_multiplier: 1,
+          pac_cost_per_kg: 0,
+          polymer_cost_per_kg: 200,
+          chlorine_gran_cost_per_kg: 0,
+          chlorine_liq_cost_per_l: 0,
+          bag_filter_5um_cost_per_pc: 0,
+        },
+      ],
+    });
+    const day = summary.days[0];
+    assert.equal(day.polymerKg, 0.5); // 500 g, not 500 kg
+    assert.equal(day.totalChemCostPhp, 100); // 0.5 kg * 200
+  });
+});
+

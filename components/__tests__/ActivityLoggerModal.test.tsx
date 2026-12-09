@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { useState } from 'react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ActivityLoggerModal, {
@@ -1235,6 +1236,24 @@ describe('ActivityLoggerModal', () => {
       />,
     );
     expect(screen.getAllByLabelText('PAC amount').length).toBeGreaterThan(0);
+  });
+
+  it('offers grams for Polymer (Cationic) only, and previews the kg that will be deducted', async () => {
+    const user = userEvent.setup();
+    function Harness() {
+      const [fields, setFields] = useState<ActivityDetailFieldsState>({ ...INITIAL_ACTIVITY_DETAIL_FIELDS });
+      return <ChemicalDosingFields fields={fields} setFields={setFields} />;
+    }
+    render(<Harness />);
+
+    const polymerUnit = screen.getByLabelText('Polymer (Cationic) unit') as HTMLSelectElement;
+    const pacUnit = screen.getByLabelText('PAC unit') as HTMLSelectElement;
+    expect(Array.from(polymerUnit.options).map((o) => o.value)).toEqual(['sacks', 'kg', 'g']);
+    expect(Array.from(pacUnit.options).map((o) => o.value)).toEqual(['sacks', 'kg']);
+
+    await user.selectOptions(polymerUnit, 'g');
+    await user.type(screen.getByLabelText('Polymer (Cationic) amount'), '500');
+    expect(screen.getByText('Total deducted: 0.5 kg (0.02 sacks)')).toBeInTheDocument();
   });
 
   it('defaults Bag Filter micron to 5 um at Pavia Plant, selects BF housings, and logs New vs Washed counts', async () => {

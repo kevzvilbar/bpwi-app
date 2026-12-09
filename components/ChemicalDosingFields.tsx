@@ -7,6 +7,7 @@ import {
   INITIAL_CHEMICAL_DOSING_STATE,
   type ChemicalDosingFormState,
   type ChemicalDosingUnit,
+  type PolymerDosingUnit,
 } from '@/lib/chemical-dosing';
 import type { ActivityDetailFieldsState } from '@/lib/activity-logger-details';
 import { Badge, FieldSection, FormField } from '@/components/ui';
@@ -16,7 +17,7 @@ interface ChemicalDosingFieldsProps {
   setFields: React.Dispatch<React.SetStateAction<ActivityDetailFieldsState>>;
 }
 
-function previewKgSummary(amountRaw: string | null | undefined, unit: ChemicalDosingUnit): string | null {
+function previewKgSummary(amountRaw: string | null | undefined, unit: PolymerDosingUnit): string | null {
   const trimmed = (amountRaw ?? '').trim();
   if (!trimmed) return null;
   const num = Number(trimmed);
@@ -93,7 +94,7 @@ export default function ChemicalDosingFields({ fields, setFields }: ChemicalDosi
               inputMode="decimal"
               step="any"
               min="0"
-              placeholder={cd.polymerUnit === 'sacks' ? 'e.g. 1' : 'e.g. 25'}
+              placeholder={cd.polymerUnit === 'sacks' ? 'e.g. 1' : cd.polymerUnit === 'g' ? 'e.g. 500' : 'e.g. 25'}
               value={cd.polymerAmount}
               onChange={(e) => patch({ polymerAmount: e.target.value })}
             />
@@ -103,10 +104,11 @@ export default function ChemicalDosingFields({ fields, setFields }: ChemicalDosi
               className="input"
               aria-label="Polymer (Cationic) unit"
               value={cd.polymerUnit}
-              onChange={(e) => patch({ polymerUnit: e.target.value as ChemicalDosingUnit })}
+              onChange={(e) => patch({ polymerUnit: e.target.value as PolymerDosingUnit })}
             >
               <option value="sacks">Sacks / Bags (25 kg each)</option>
               <option value="kg">Kilograms (kg)</option>
+              <option value="g">Grams (g)</option>
             </select>
           </FormField>
         </div>

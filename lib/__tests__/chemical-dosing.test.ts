@@ -140,3 +140,41 @@ describe('chemical-dosing helpers (PAC & Polymer)', () => {
     });
   });
 });
+
+describe('chemical-dosing helpers: polymer in grams', () => {
+  it('converts grams to kg at 1000 g per kg without affecting kg or sacks', () => {
+    assert.equal(convertChemicalToKg(500, 'g'), 0.5);
+    assert.equal(convertChemicalToKg(1, 'g'), 0.001);
+    assert.equal(convertChemicalToKg(2500, 'g'), 2.5);
+    assert.equal(convertChemicalToKg(10, 'kg'), 10);
+    assert.equal(convertChemicalToKg(2, 'sacks'), 50);
+  });
+
+  it('stores grams in the payload together with the kg value used for inventory', () => {
+    const payload = buildChemicalDosingPayload({
+      ...INITIAL_CHEMICAL_DOSING_STATE,
+      polymerAmount: '500',
+      polymerUnit: 'g',
+    });
+    assert.equal(payload.polymerAmount, 500);
+    assert.equal(payload.polymerUnit, 'g');
+    assert.equal(payload.polymerKg, 0.5);
+    assert.equal(payload.polymerSacks, 0.02);
+  });
+
+  it('hydrates and describes a saved gram log, and accepts common spellings', () => {
+    assert.equal(hydrateChemicalDosingDetails({ polymerAmount: 500, polymerUnit: 'g' }).polymerUnit, 'g');
+    assert.equal(hydrateChemicalDosingDetails({ polymerAmount: 500, polymerUnit: 'Grams' }).polymerUnit, 'g');
+    assert.deepEqual(describeChemicalDosing({ polymerAmount: 500, polymerUnit: 'g' }), [
+      { label: 'Polymer (Cationic)', value: '0.5 kg (0.02 sacks)' },
+    ]);
+  });
+
+  it('rejects a polymer dose below 1 g because stock is tracked to 0.001 kg', () => {
+    const base = { ...INITIAL_CHEMICAL_DOSING_STATE, polymerUnit: 'g' as const };
+    assert.match(validateChemicalDosing({ ...base, polymerAmount: '0.4' }, 'Pavia Plant') ?? '', /at least 1 g/);
+    assert.equal(validateChemicalDosing({ ...base, polymerAmount: '1' }, 'Pavia Plant'), null);
+    assert.equal(validateChemicalDosing({ ...base, polymerAmount: '500' }, 'Pavia Plant'), null);
+  });
+});
+

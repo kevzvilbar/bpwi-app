@@ -10,12 +10,16 @@ export const PAC_CONSUMABLE_CODE = 'PAC';
 export const POLYMER_CONSUMABLE_CODE = 'POLYMER_CATIONIC';
 
 export type ChemicalDosingUnit = 'kg' | 'sacks';
+/** Polymer doses are often small, so polymer (but not PAC) can also be entered in grams. */
+export type PolymerDosingUnit = ChemicalDosingUnit | 'g';
+
+export const GRAMS_PER_KG = 1000;
 
 export interface ChemicalDosingFormState {
   pacAmount: string;
   pacUnit: ChemicalDosingUnit;
   polymerAmount: string;
-  polymerUnit: ChemicalDosingUnit;
+  polymerUnit: PolymerDosingUnit;
 }
 
 export const INITIAL_CHEMICAL_DOSING_STATE: ChemicalDosingFormState = {
@@ -45,7 +49,8 @@ export function roundChemQty(n: number): number {
   return Math.round(n * 1000) / 1000;
 }
 
-export function convertChemicalToKg(amount: number, unit: ChemicalDosingUnit): number {
+export function convertChemicalToKg(amount: number, unit: PolymerDosingUnit): number {
+  if (unit === 'g') return roundChemQty(amount / GRAMS_PER_KG);
   return roundChemQty(unit === 'sacks' ? amount * KG_PER_SACK : amount);
 }
 
@@ -81,11 +86,14 @@ function anyNumOrNull(raw: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-function normalizeUnit(raw: unknown): ChemicalDosingUnit | null {
+function normalizeUnit(raw: unknown): ChemicalDosingUnit | null;
+function normalizeUnit(raw: unknown, allowGrams: true): PolymerDosingUnit | null;
+function normalizeUnit(raw: unknown, allowGrams = false): PolymerDosingUnit | null {
   if (typeof raw !== 'string') return null;
   const clean = raw.trim().toLowerCase();
   if (clean === 'kg' || clean === 'kilogram' || clean === 'kilograms' || clean === 'kgs') return 'kg';
   if (clean === 'sack' || clean === 'sacks' || clean === 'bag' || clean === 'bags') return 'sacks';
+  if (allowGrams && (clean === 'g' || clean === 'gram' || clean === 'grams' || clean === 'gm')) return 'g';
   return null;
 }
 
@@ -101,7 +109,7 @@ export function hydrateChemicalDosingDetails(d: Record<string, unknown> | null |
     next.pacUnit = 'kg';
   }
 
-  const polymerUnit = normalizeUnit(d.polymerUnit);
+  const polymerUnit = normalizeUnit(d.polymerUnit, true);
   if (polymerUnit) next.polymerUnit = polymerUnit;
   if (d.polymerAmount != null && String(d.polymerAmount).trim() !== '') {
     next.polymerAmount = String(d.polymerAmount);
@@ -164,7 +172,11 @@ export function validateChemicalDosing(
   const pacVal = posNumOrNull(state.pacAmount);
   const polyVal = posNumOrNull(state.polymerAmount);
   if (pacVal === null && polyVal === null) {
-    return 'Enter a positive quantity (kg or sacks/bags) for PAC, Polymer (Cationic), or both.';
+    return 'Enter a positive quantity (kg, g or sacks/bags) for PAC, Polymer (Cationic), or both.';
+  }
+  // Inventory is tracked to 0.001 kg, so a polymer dose below 1 g would be recorded as zero.
+  if (polyVal !== null && convertChemicalToKg(polyVal, state.polymerUnit) <= 0) {
+    return 'Polymer (Cationic) quantity must be at least 1 g.';
   }
   return null;
 }
@@ -188,7 +200,7 @@ export function describeChemicalDosing(d: Record<string, unknown> | null | undef
   if (polyKg === null) {
     const rawAmt = posNumOrNull(d.polymerAmount);
     if (rawAmt !== null) {
-      polyKg = convertChemicalToKg(rawAmt, normalizeUnit(d.polymerUnit) ?? 'kg');
+      polyKg = convertChemicalToKg(rawAmt, normalizeUnit(d.polymerUnit, true) ?? 'kg');
     }
   }
   if (polyKg !== null && polyKg > 0) {

@@ -6516,6 +6516,49 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
       'admin still reads every job order',
     );
 
+    // 68: Polymer can be logged in grams. 500 g deducts 0.5 kg (not 500 kg); sacks and kg still work.
+    // Earlier steps re-run 045/049, which redefine sync_consumable_chemical_dosing(), so apply 068 explicitly.
+    const sql68 = fs.readFileSync(path.join(MIGRATIONS_DIR, '068_polymer_grams_unit.sql'), 'utf8');
+    await db.exec(sql68);
+    await db.exec(sql68); // idempotent re-run
+    const polymerKgFor = async (details: Record<string, unknown>) =>
+      runAs(subUserId, async () => {
+        const res = await db.query<{ id: string }>(
+          `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
+           values ($1, $2, 'chemical_dosing', '2026-12-03', 'Pavia Plant', $3::jsonb, false)
+           returning id`,
+          [orgId, subUserId, JSON.stringify(details)],
+        );
+        const id = res.rows[0].id;
+        const movs = await db.query<{ quantity_delta: string }>(
+          `select cm.quantity_delta::text
+           from consumable_movements cm
+           join consumable_items ci on ci.id = cm.item_id
+           where cm.activity_id = $1 and ci.code = 'POLYMER_CATIONIC'`,
+          [id],
+        );
+        await db.query(`delete from daily_activities where id = $1`, [id]);
+        return movs.rows.map((r) => Number(r.quantity_delta));
+      });
+    assert.deepEqual(await polymerKgFor({ polymerAmount: 500, polymerUnit: 'g' }), [-0.5]);
+    assert.deepEqual(await polymerKgFor({ polymerAmount: 1, polymerUnit: 'g' }), [-0.001]);
+    assert.deepEqual(await polymerKgFor({ polymerAmount: 2500, polymerUnit: 'Grams' }), [-2.5]);
+    assert.deepEqual(await polymerKgFor({ polymerAmount: 10, polymerUnit: 'kg' }), [-10]);
+    assert.deepEqual(await polymerKgFor({ polymerAmount: 2, polymerUnit: 'sacks' }), [-50]);
+    // Legacy rows with no unit are still read as kg.
+    assert.deepEqual(await polymerKgFor({ polymerAmount: 7 }), [-7]);
+
+    // An unrecognised polymer unit is rejected instead of silently being read as kg.
+    await assert.rejects(
+      () => polymerKgFor({ polymerAmount: 500, polymerUnit: 'mg' }),
+      /Unsupported polymer unit/i,
+    );
+    // A dose under 1 g would round to a zero movement, so it is rejected.
+    await assert.rejects(
+      () => polymerKgFor({ polymerAmount: 0.4, polymerUnit: 'g' }),
+      /at least 1 g/i,
+    );
+
     for (const tbl of publicTables.rows) {
       const count = (policiesByTable.get(tbl.tablename) ?? []).length;
       if (SERVICE_ROLE_ONLY_TABLES.has(tbl.tablename)) {

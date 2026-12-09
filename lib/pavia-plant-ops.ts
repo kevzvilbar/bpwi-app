@@ -708,7 +708,12 @@ function extractActivitySignals(act: PaviaPlantActivityRow) {
       const amt = posNumOrZero(d.polymerAmount);
       if (amt > 0) {
         const u = String(d.polymerUnit ?? 'kg').trim().toLowerCase();
-        poly = u === 'sack' || u === 'sacks' || u === 'bag' || u === 'bags' ? roundChemQty(amt * 25) : roundChemQty(amt);
+        poly =
+          u === 'sack' || u === 'sacks' || u === 'bag' || u === 'bags'
+            ? roundChemQty(amt * 25)
+            : u === 'g' || u === 'gram' || u === 'grams' || u === 'gm'
+              ? roundChemQty(amt / 1000)
+              : roundChemQty(amt);
       }
     }
     out.pacKg = pac;
