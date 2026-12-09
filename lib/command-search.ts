@@ -166,14 +166,32 @@ export function buildQuickActionCommands(ctx: {
   }
 
   if (ctx.isAdmin || ctx.role === 'manager' || ctx.role === 'scheduler') {
-    items.push({
-      id: 'act-org',
-      category: 'actions',
-      title: 'Org Chart',
-      subtitle: 'Reporting structure & plant seats',
-      href: '/org-chart',
-      keywords: ['team', 'hierarchy'],
-    });
+    items.push(
+      {
+        id: 'act-sites-locations',
+        category: 'actions',
+        title: 'Manage Sites & Locations',
+        subtitle: 'Canonical site topology, hierarchy, genset capacity & merges',
+        href: '/sites?tab=locations',
+        keywords: ['sites', 'locations', 'wells', 'topology', 'merge', 'pm locations'],
+      },
+      {
+        id: 'act-sites-gensets',
+        category: 'actions',
+        title: 'Manage Gensets & Assignments',
+        subtitle: 'Genset registry, site relocation, swaps & transfer history',
+        href: '/sites?tab=gensets',
+        keywords: ['gensets', 'generators', 'assignments', 'swap', 'transfer'],
+      },
+      {
+        id: 'act-org',
+        category: 'actions',
+        title: 'Org Chart',
+        subtitle: 'Reporting structure & plant seats',
+        href: '/org-chart',
+        keywords: ['team', 'hierarchy'],
+      },
+    );
   }
 
   if (ctx.isAdmin) {

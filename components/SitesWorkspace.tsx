@@ -1,0 +1,137 @@
+'use client';
+
+import { useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { formatShortDayDate } from '@/lib/date';
+import type { SiteDirectoryEntry } from '@/lib/site-detail';
+import {
+  buildSavedLocationCatalog,
+  type PmAreaWithSubSites,
+  type PmLocationRow,
+} from '@/lib/pm-locations';
+import type { GensetRow } from '@/lib/gensets';
+import { buildSitesTabHref, resolveSitesTab, type SitesTabId } from '@/lib/sites-tabs';
+import { PageHeader, SegmentedTabs } from '@/components/ui';
+import SiteDirectoryView from '@/components/SiteDirectoryView';
+import SiteLocationsManager from '@/components/SiteLocationsManager';
+import GensetsManager from '@/components/GensetsManager';
+
+export interface SitesWorkspaceProps {
+  entries: SiteDirectoryEntry[];
+  today: string;
+  orgId: string;
+  canManageAssets: boolean;
+  initialTab?: string | null;
+  pmLocations: PmLocationRow[];
+  pmLocationsTableReady: boolean;
+  areas: PmAreaWithSubSites[];
+  gensets: GensetRow[];
+  gensetsTableReady: boolean;
+}
+
+export default function SitesWorkspace({
+  entries,
+  today,
+  orgId,
+  canManageAssets,
+  initialTab,
+  pmLocations: initialPmLocations,
+  pmLocationsTableReady,
+  areas,
+  gensets: initialGensets,
+  gensetsTableReady,
+}: SitesWorkspaceProps) {
+  const router = useRouter();
+  const [activeTab, setActiveTab] = useState<SitesTabId>(() =>
+    resolveSitesTab(initialTab, canManageAssets),
+  );
+  const [pmLocations, setPmLocations] = useState<PmLocationRow[]>(initialPmLocations);
+  const [gensets, setGensets] = useState<GensetRow[]>(initialGensets);
+  const locationsDirtyRef = useRef(false);
+
+  const savedLocations = useMemo(
+    () => buildSavedLocationCatalog(pmLocations, areas),
+    [pmLocations, areas],
+  );
+
+  const handleTabChange = (nextTab: SitesTabId) => {
+    const resolved = resolveSitesTab(nextTab, canManageAssets);
+    setActiveTab(resolved);
+    if (typeof window !== 'undefined') {
+      const nextHref = buildSitesTabHref(resolved);
+      if (`${window.location.pathname}${window.location.search}` !== nextHref) {
+        window.history.replaceState(window.history.state, '', nextHref);
+      }
+    }
+    if (resolved === 'directory' && locationsDirtyRef.current) {
+      locationsDirtyRef.current = false;
+      router.refresh();
+    }
+  };
+
+  if (!canManageAssets) {
+    return <SiteDirectoryView entries={entries} today={today} />;
+  }
+
+  return (
+    <div className="card-pad w-full stack-md" style={{ maxWidth: 1280, margin: '0 auto' }}>
+      <PageHeader
+        title="Sites &amp; Wells"
+        subtitle={`Facility directory, canonical site topology & genset assignments (${formatShortDayDate(today)})`}
+        actions={
+          <Link href="/activities" className="btn btn-sm">
+            Operations Monitor
+          </Link>
+        }
+      />
+
+      <div className="mobile-scroll-tabs" style={{ maxWidth: '100%' }}>
+        <SegmentedTabs
+          ariaLabel="Sites workspace sections"
+          size="sm"
+          value={activeTab}
+          onChange={handleTabChange}
+          items={[
+            { id: 'directory', label: `Directory (${entries.length})` },
+            { id: 'locations', label: `Sites & Locations (${pmLocations.length})` },
+            { id: 'gensets', label: `Gensets & Assignments (${gensets.length})` },
+          ]}
+        />
+      </div>
+
+      {activeTab === 'directory' && (
+        <SiteDirectoryView entries={entries} today={today} embedded />
+      )}
+
+      {activeTab === 'locations' && (
+        <section aria-label="Manage Sites and Locations">
+          <SiteLocationsManager
+            orgId={orgId}
+            canEdit={canManageAssets}
+            tableReady={pmLocationsTableReady}
+            pmLocations={pmLocations}
+            setPmLocations={setPmLocations}
+            areas={areas}
+            onMutated={() => {
+              locationsDirtyRef.current = true;
+            }}
+          />
+        </section>
+      )}
+
+      {activeTab === 'gensets' && (
+        <section aria-label="Manage Gensets and Site Assignments">
+          <GensetsManager
+            orgId={orgId}
+            canEdit={canManageAssets}
+            tableReady={gensetsTableReady}
+            gensets={gensets}
+            setGensets={setGensets}
+            savedLocations={savedLocations}
+          />
+        </section>
+      )}
+    </div>
+  );
+}

@@ -16,6 +16,8 @@ import { Badge, EmptyState, PageHeader, SegmentedTabs, Toolbar } from '@/compone
 export interface SiteDirectoryViewProps {
   entries: SiteDirectoryEntry[];
   today: string;
+  /** When embedded inside SitesWorkspace, omit the outer container and PageHeader. */
+  embedded?: boolean;
 }
 
 type SiteFilterMode = 'all' | 'facilities' | 'zones' | 'restock' | 'discrepancy' | 'pm';
@@ -166,7 +168,7 @@ function SiteFacilityCard({ entry }: { entry: SiteDirectoryEntry }) {
   );
 }
 
-export default function SiteDirectoryView({ entries, today }: SiteDirectoryViewProps) {
+export default function SiteDirectoryView({ entries, today, embedded = false }: SiteDirectoryViewProps) {
   const [search, setSearch] = useState('');
   const [filterMode, setFilterMode] = useState<SiteFilterMode>('all');
   const [showInactive, setShowInactive] = useState(true);
@@ -206,16 +208,21 @@ export default function SiteDirectoryView({ entries, today }: SiteDirectoryViewP
   const openPmSites = entries.filter((e) => e.openPmCount > 0).length;
 
   return (
-    <div className="card-pad w-full stack-md" style={{ maxWidth: 1280, margin: '0 auto' }}>
-      <PageHeader
-        title="Sites &amp; Wells Directory"
-        subtitle={`Treatment plants, interconnected & standalone networks, facilities & zones (${formatShortDayDate(today)})`}
-        actions={
-          <Link href="/activities" className="btn btn-sm">
-            Operations Monitor
-          </Link>
-        }
-      />
+    <div
+      className={embedded ? 'w-full stack-md' : 'card-pad w-full stack-md'}
+      style={embedded ? undefined : { maxWidth: 1280, margin: '0 auto' }}
+    >
+      {!embedded && (
+        <PageHeader
+          title="Sites &amp; Wells Directory"
+          subtitle={`Treatment plants, interconnected & standalone networks, facilities & zones (${formatShortDayDate(today)})`}
+          actions={
+            <Link href="/activities" className="btn btn-sm">
+              Operations Monitor
+            </Link>
+          }
+        />
+      )}
 
       <Toolbar>
         <div className="mobile-scroll-tabs" style={{ maxWidth: '100%' }}>

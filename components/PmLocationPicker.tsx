@@ -149,7 +149,7 @@ export default function PmLocationPicker({
               textDecoration: 'underline',
             }}
           >
-            Manage list
+            Manage sites
           </button>
         )}
       </div>

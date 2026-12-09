@@ -1,7 +1,13 @@
 import { getProfile } from '@/lib/profile';
 import { addIsoDays, manilaToday } from '@/lib/date';
 import { buildOwnActivityOrFilter } from '@/lib/query-columns';
-import { buildSavedLocationCatalog, fetchPmLocations } from '@/lib/pm-locations';
+import {
+  buildSavedLocationCatalog,
+  fetchPmLocations,
+  isMissingPmLocationsTableError,
+  type PmLocationRow,
+} from '@/lib/pm-locations';
+import { isMissingGensetsTableError, type GensetRow } from '@/lib/gensets';
 import {
   computeInventorySummariesFromBalances,
   isMissingInventoryTableError,
@@ -9,18 +15,23 @@ import {
   type DbSiteBalanceRow,
 } from '@/lib/inventory';
 import { summarizeSiteDirectory } from '@/lib/site-detail';
-import SiteDirectoryView from '@/components/SiteDirectoryView';
+import SitesWorkspace from '@/components/SitesWorkspace';
 
 export const dynamic = 'force-dynamic';
 
-export default async function SitesPage() {
+export default async function SitesPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ tab?: string | string[] }>;
+}) {
+  const sp = searchParams ? await searchParams : {};
   const p = await getProfile();
   const today = manilaToday();
   const actFrom = addIsoDays(today, -30);
   const pmFrom = addIsoDays(today, -60);
   const ownActFilter = !p.canVerifyActivity ? buildOwnActivityOrFilter(p.user?.id, p.operatorId) : null;
 
-  const [locationsRes, areasRes, actsRes, itemsRes, balancesRes, pmRes] = await Promise.all([
+  const [locationsRes, areasRes, actsRes, itemsRes, balancesRes, pmRes, gensetsRes] = await Promise.all([
     fetchPmLocations(p.sb),
     p.sb.from('area_codes').select('id, code, name, category, sub_sites').order('code'),
     (() => {
@@ -45,10 +56,20 @@ export default async function SitesPage() {
       .neq('status', 'done')
       .gte('scheduled_date', pmFrom)
       .limit(500),
+    p.canEdit
+      ? p.sb
+          .from('gensets')
+          .select('id, control_no, brand_model, kva_rating, fuel_type, status, current_location, notes')
+          .order('control_no')
+      : Promise.resolve({ data: [] as GensetRow[], error: null }),
   ]);
 
-  const pmLocations = locationsRes.error ? [] : (locationsRes.data ?? []);
+  const pmLocationsTableReady = !isMissingPmLocationsTableError(locationsRes.error);
+  const pmLocations: PmLocationRow[] = locationsRes.error ? [] : (locationsRes.data ?? []);
   const areas = areasRes.error ? [] : (areasRes.data ?? []);
+  const gensetsTableReady = !isMissingGensetsTableError(gensetsRes.error);
+  const gensets: GensetRow[] = gensetsRes.error ? [] : ((gensetsRes.data ?? []) as GensetRow[]);
+
   const fullCatalog = buildSavedLocationCatalog(pmLocations, areas);
   const catalog = fullCatalog.map((o) => ({
     id: o.id ?? null,
@@ -82,5 +103,20 @@ export default async function SitesPage() {
     pmTasks: pmRes.error ? [] : (pmRes.data ?? []),
   });
 
-  return <SiteDirectoryView entries={entries} today={today} />;
+  const initialTab = Array.isArray(sp.tab) ? sp.tab[0] : (sp.tab ?? null);
+
+  return (
+    <SitesWorkspace
+      entries={entries}
+      today={today}
+      orgId={p.orgId}
+      canManageAssets={p.canEdit}
+      initialTab={initialTab}
+      pmLocations={pmLocations}
+      pmLocationsTableReady={pmLocationsTableReady}
+      areas={areas}
+      gensets={gensets}
+      gensetsTableReady={gensetsTableReady}
+    />
+  );
 }

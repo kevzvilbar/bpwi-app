@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import type { Database } from '@/lib/supabase/database.types';
@@ -426,17 +427,32 @@ export default function Setup(p: {
       )}
 
       {tab === 'gensets' && (
-        <GensetsManager
-          orgId={p.orgId}
-          canEdit={p.isAdmin}
-          tableReady={p.gensetsTableReady ?? true}
-          gensets={gensets}
-          setGensets={setGensets}
-          savedLocations={buildSavedLocationCatalog(
-            p.savedPmLocations ?? [],
-            areas.filter((a): a is Area & { id: string } => Boolean(a.id)),
-          )}
-        />
+        <div className="stack-sm">
+          <div className="card card-pad-sm row-between-wrap" style={{ gap: 8 }}>
+            <span className="text-secondary-xs">
+              Sites &amp; Locations topology and Genset Assignments are also managed together in <strong>Sites &amp; Wells</strong> (accessible to admins, schedulers &amp; granted managers).
+            </span>
+            <div className="row-xs" style={{ gap: 6 }}>
+              <Link href="/sites?tab=locations" className="btn btn-sm">
+                Sites &amp; Locations →
+              </Link>
+              <Link href="/sites?tab=gensets" className="btn btn-sm">
+                Open Gensets in Sites →
+              </Link>
+            </div>
+          </div>
+          <GensetsManager
+            orgId={p.orgId}
+            canEdit={p.isAdmin}
+            tableReady={p.gensetsTableReady ?? true}
+            gensets={gensets}
+            setGensets={setGensets}
+            savedLocations={buildSavedLocationCatalog(
+              p.savedPmLocations ?? [],
+              areas.filter((a): a is Area & { id: string } => Boolean(a.id)),
+            )}
+          />
+        </div>
       )}
 
       <div hidden={tab === 'heads' || tab === 'holidays' || tab === 'gensets'}>
