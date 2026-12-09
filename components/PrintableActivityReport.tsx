@@ -29,12 +29,6 @@ import LeakVolumeLossReportSheet from '@/components/LeakVolumeLossReportSheet';
 import FlushingVolumeReportSheet from '@/components/FlushingVolumeReportSheet';
 import MeterTestCertificateSheet from '@/components/print/MeterTestCertificateSheet';
 import StandardActivitySheet from '@/components/print/StandardActivitySheet';
-import PumpFrequencyTimeline from '@/components/print/PumpFrequencyTimeline';
-import { resolvePumpVfdConfig } from '@/lib/pump-vfd';
-import { addIsoDays } from '@/lib/date';
-import { buildPumpFreqTimeline, type PumpFreqSource } from '@/lib/pump-freq-timeline';
-
-const PUMP_TIMELINE_DAYS = 7;
 
 type LookupOp = { id: string; full_name: string; position: string | null };
 type LookupArea = { id: string; code: string; name: string | null };
@@ -63,7 +57,6 @@ export default function PrintableActivityReport(p: {
     prepared: string | null;
     verified: string | null;
   } | null>(null);
-  const [pumpHistory, setPumpHistory] = useState<{ id: string; rows: PumpFreqSource[] } | null>(null);
   const [fetchedVerifier, setFetchedVerifier] = useState<ActivityProfileLookup | null>(null);
   const actId = p.activity?.id ?? '';
   const joId = p.jobOrder?.id ?? '';
@@ -148,39 +141,6 @@ export default function PrintableActivityReport(p: {
     };
   }, [actId, joId, joPreparedProp, joVerifiedProp]);
 
-  const pumpSite = p.activity?.site_or_well ?? null;
-  const pumpDate = p.activity?.activity_date ?? '';
-  const pumpVfdFields = actType === 'pump_monitoring' ? resolvePumpVfdConfig(pumpSite).fields : [];
-  const pumpHistoryNeeded = pumpVfdFields.length > 0 && Boolean(pumpSite) && Boolean(pumpDate);
-
-  useEffect(() => {
-    if (!pumpHistoryNeeded || !pumpSite) return;
-    let active = true;
-    void (async () => {
-      try {
-        const { data, error } = await supabaseBrowser()
-          .from('daily_activities')
-          .select('id, started_at, created_at, details')
-          .eq('activity_type', 'pump_monitoring')
-          .eq('site_or_well', pumpSite)
-          .gte('activity_date', addIsoDays(pumpDate, -PUMP_TIMELINE_DAYS))
-          .lte('activity_date', pumpDate)
-          .order('created_at', { ascending: true })
-          .limit(300);
-        if (!active || error || !data) return;
-        const rows = (data as unknown as Array<{ id: string; started_at: string | null; created_at: string; details: Record<string, unknown> | null }>).map(
-          (r) => ({ id: r.id, at: r.started_at ?? r.created_at, details: r.details }),
-        );
-        setPumpHistory({ id: actId, rows });
-      } catch {
-        // History is optional; the report still prints without it.
-      }
-    })();
-    return () => {
-      active = false;
-    };
-  }, [pumpHistoryNeeded, pumpSite, pumpDate, actId]);
-
   useEffect(() => {
     if (!verifiedById || hasVerifierInProps) return;
     let active = true;
@@ -264,19 +224,6 @@ export default function PrintableActivityReport(p: {
         skipGensetChecklist: Boolean(gensetChecklist),
       })
     : [];
-
-  const pumpTimeline =
-    act && pumpHistoryNeeded && pumpHistory?.id === act.id
-      ? buildPumpFreqTimeline(pumpHistory.rows, pumpVfdFields.map((f) => ({ key: f.key, label: f.label.replace(/ Set Freq\. \(Hz\)$/, '') })))
-      : null;
-  const pumpTimelineNode =
-    act && pumpTimeline?.range ? (
-      <PumpFrequencyTimeline
-        timeline={pumpTimeline}
-        currentActivityId={act.id}
-        windowLabel={`${act.site_or_well} · last ${PUMP_TIMELINE_DAYS} days`}
-      />
-    ) : null;
 
   const previewTitle =
     p.mode === 'meter_test'
@@ -443,7 +390,6 @@ export default function PrintableActivityReport(p: {
           gensetHealth={gensetHealth}
           gensetGuidance={gensetGuidance}
           telemetryEntries={telemetryEntries}
-          pumpTimeline={pumpTimelineNode}
           preparedSignatureUrl={preparedSignatureUrl}
           verifiedSignatureUrl={verifiedSignatureUrl}
         />

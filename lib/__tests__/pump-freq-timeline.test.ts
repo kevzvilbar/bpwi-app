@@ -54,3 +54,23 @@ test('formatHz trims trailing zeros', () => {
   assert.equal(formatHz(44.5), '44.5');
   assert.equal(formatHz(44.04), '44');
 });
+
+import { summarizeLatest } from '../pump-freq-timeline.ts';
+
+test('summarizeLatest reports the latest value and last change per pump', () => {
+  const tl = buildPumpFreqTimeline(
+    [
+      { id: 'a', at: '2026-12-09T00:00:00Z', details: { raw: 57, dist: 45 } },
+      { id: 'b', at: '2026-12-09T04:00:00Z', details: { raw: 57, dist: 42 } },
+      { id: 'c', at: '2026-12-09T08:00:00Z', details: { raw: 57, dist: 42 } },
+    ],
+    [...SPECS, { key: 'none', label: 'None' }],
+  );
+  const [raw, dist, none] = summarizeLatest(tl);
+  assert.equal(raw!.hz, 57);
+  assert.equal(raw!.lastChangeAt, null);
+  assert.equal(dist!.hz, 42);
+  assert.equal(dist!.lastChangeAt, Date.parse('2026-12-09T04:00:00Z'));
+  assert.equal(dist!.changeCount, 1);
+  assert.equal(none!.hz, null);
+});

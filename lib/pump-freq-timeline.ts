@@ -94,3 +94,31 @@ export function buildPumpFreqTimeline(
 export function formatHz(hz: number): string {
   return `${Math.round(hz * 10) / 10}`;
 }
+
+export interface PumpFreqLatest {
+  key: string;
+  label: string;
+  /** Most recent recorded frequency, or `null` when the pump has no readings in range. */
+  hz: number | null;
+  /** When that value was recorded. */
+  at: number | null;
+  /** When the value last differed from the one before it. */
+  lastChangeAt: number | null;
+  changeCount: number;
+}
+
+/** One row per pump for the monitor's summary tiles. */
+export function summarizeLatest(timeline: PumpFreqTimeline): PumpFreqLatest[] {
+  return timeline.series.map((s) => {
+    const last = s.points[s.points.length - 1];
+    const own = timeline.changes.filter((c) => c.key === s.key);
+    return {
+      key: s.key,
+      label: s.label,
+      hz: last?.hz ?? null,
+      at: last?.t ?? null,
+      lastChangeAt: own.length ? own[own.length - 1]!.t : null,
+      changeCount: own.length,
+    };
+  });
+}

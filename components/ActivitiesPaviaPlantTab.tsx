@@ -40,6 +40,9 @@ import { AlertBanner } from '@/components/ui';
 const PaviaDailyReadingModal = dynamic(() => import('@/components/pavia-plant/PaviaDailyReadingModal'), {
   ssr: false,
 });
+const PumpFrequencyMonitorModal = dynamic(() => import('@/components/pump/PumpFrequencyMonitorModal'), {
+  ssr: false,
+});
 const PaviaCostRatesModal = dynamic(() => import('@/components/pavia-plant/PaviaCostRatesModal'), {
   ssr: false,
 });
@@ -175,6 +178,7 @@ export default function ActivitiesPaviaPlantTab({
   const [readingModalOpen, setReadingModalOpen] = useState<boolean>(false);
   const [readingModalDate, setReadingModalDate] = useState<string>(today);
   const [ratesModalOpen, setRatesModalOpen] = useState<boolean>(false);
+  const [pumpMonitorOpen, setPumpMonitorOpen] = useState<boolean>(false);
   const [configModalOpen, setConfigModalOpen] = useState<boolean>(false);
   const [quickLoggerType, setQuickLoggerType] = useState<string | null>(null);
   const [localPmLocations, setLocalPmLocations] = useState<PmLocationRow[]>(pmLocations);
@@ -484,6 +488,7 @@ export default function ActivitiesPaviaPlantTab({
         onLogDailyMeters={() => openReadingModal(today)}
         onOpenConfig={() => setConfigModalOpen(true)}
         onOpenRates={() => setRatesModalOpen(true)}
+        onOpenPumpMonitor={() => setPumpMonitorOpen(true)}
         onExportCsv={handleExportCsv}
         onPrint={() => setPrintOpen(true)}
         onQuickLog={setQuickLoggerType}
@@ -570,6 +575,10 @@ export default function ActivitiesPaviaPlantTab({
             onRatesUpdated={setRateHistory}
           />
         </>
+      )}
+
+      {pumpMonitorOpen && (
+        <PumpFrequencyMonitorModal open onClose={() => setPumpMonitorOpen(false)} initialSite="Pavia Plant" />
       )}
 
       {quickLoggerType && (

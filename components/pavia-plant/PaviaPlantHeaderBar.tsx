@@ -39,6 +39,8 @@ export interface PaviaPlantHeaderBarProps {
   onLogDailyMeters: () => void;
   onOpenConfig: () => void;
   onOpenRates: () => void;
+  /** Opens the dedicated pump frequency monitoring window. */
+  onOpenPumpMonitor?: () => void;
   onExportCsv: () => void;
   onPrint: () => void;
   onQuickLog: (activityType: string) => void;
@@ -63,6 +65,7 @@ export default function PaviaPlantHeaderBar({
   onLogDailyMeters,
   onOpenConfig,
   onOpenRates,
+  onOpenPumpMonitor,
   onExportCsv,
   onPrint,
   onQuickLog,
@@ -123,6 +126,11 @@ export default function PaviaPlantHeaderBar({
                     Cost &amp; Tariff Rates
                   </button>
                 </>
+              )}
+              {onOpenPumpMonitor && (
+                <button type="button" className="btn btn-sm" onClick={onOpenPumpMonitor}>
+                  Pump Frequency
+                </button>
               )}
               <button type="button" className="btn btn-sm" disabled={loading} onClick={onExportCsv}>
                 Export CSV
@@ -218,6 +226,18 @@ export default function PaviaPlantHeaderBar({
                   Cost &amp; Tariff Rates
                 </button>
               </>
+            )}
+            {onOpenPumpMonitor && (
+              <button
+                type="button"
+                className="btn w-full"
+                onClick={() => {
+                  setMoreOpen(false);
+                  onOpenPumpMonitor();
+                }}
+              >
+                Pump Frequency
+              </button>
             )}
             <button
               type="button"
