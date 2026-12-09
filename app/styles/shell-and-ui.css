@@ -12,10 +12,20 @@
   body[data-print-mode='sheet'] * {
     visibility: hidden !important;
   }
-  .bpwi-printable-overlay,
-  .bpwi-printable-sheet,
-  .bpwi-printable-sheet * {
+  /* Must out-rank `body:has(.bpwi-printable-sheet) *` above (0,1,1), or every sheet prints blank. */
+  body:has(.bpwi-printable-sheet) .bpwi-printable-overlay,
+  body:has(.bpwi-printable-sheet) .bpwi-printable-sheet,
+  body:has(.bpwi-printable-sheet) .bpwi-printable-sheet *,
+  body[data-print-mode='sheet'] .bpwi-printable-overlay,
+  body[data-print-mode='sheet'] .bpwi-printable-sheet,
+  body[data-print-mode='sheet'] .bpwi-printable-sheet * {
     visibility: visible !important;
+  }
+  /* visibility:hidden keeps layout space, which prints as blank trailing pages. Drop everything
+     that is neither an ancestor of the sheet nor part of it. */
+  body:has(.bpwi-printable-sheet) .app-main *:not(:has(.bpwi-printable-sheet)):not(.bpwi-printable-overlay):not(.bpwi-printable-overlay *),
+  body[data-print-mode='sheet'] .app-main *:not(:has(.bpwi-printable-sheet)):not(.bpwi-printable-overlay):not(.bpwi-printable-overlay *) {
+    display: none !important;
   }
   .bpwi-printable-overlay {
     position: absolute !important;
