@@ -81,6 +81,13 @@ describe('chlorine refill activity', () => {
     assert.match(check({ drumLevelUnit: '%', drumLevelAfter: '120' })!, /more than 100%/);
     assert.equal(check({ drumLevelUnit: 'L', drumLevelAfter: '120' }), null);
     assert.match(check({}, '-0.2')!, /Residual chlorine/);
+    assert.match(validateChlorineRefill(filled, '0.8', '')!, /at least 1 pc/i);
+    assert.match(validateChlorineRefill(filled, '0.8', '0')!, /at least 1 pc/i);
+    assert.equal(validateChlorineRefill(filled, '0.8', '1'), null);
+    const withReagentRows = Object.fromEntries(
+      describeChlorineRefill({ ...payloadOf(filled, '0.8'), chlorineReagentSachets: 2 }).map((r) => [r.label, r.value]),
+    );
+    assert.equal(withReagentRows['Cl₂ DPD Reagents Used'], '2 pcs');
   });
 
   it('flags a drum that reads lower after refilling', () => {

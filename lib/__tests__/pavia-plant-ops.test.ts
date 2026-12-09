@@ -671,3 +671,129 @@ describe('Pavia Plant ops: polymer logged in grams', () => {
   });
 });
 
+describe('Pavia Plant ops: Chlorine DPD Reagents costing, stock runway, and CSV confidentiality', () => {
+  it('rolls DPD reagent usage from water_sampling, pump_monitoring, chlorine_refill, and tank_cleaning into chem cost, runway, and CSV', () => {
+    const prior: PaviaDailyReadingRow = {
+      id: 'rd-cl0',
+      reading_date: '2026-11-30',
+      reading_time: '08:00',
+      power_meter_kwh: 100,
+      intake_raw_m3: 1000,
+      pre_mmf_m3: 950,
+      post_bf_product_m3: 900,
+      distribution_m3: 800,
+      free_water_m3: 50,
+    };
+    const curr: PaviaDailyReadingRow = {
+      id: 'rd-cl1',
+      reading_date: '2026-12-01',
+      reading_time: '08:00',
+      power_meter_kwh: 110, // +10 kWh * ₱10 = ₱100
+      intake_raw_m3: 1200,
+      pre_mmf_m3: 1140,
+      post_bf_product_m3: 1080,
+      distribution_m3: 900, // +100 m³ dist
+      free_water_m3: 50,
+    };
+    const summary = buildPaviaPlantSummary({
+      fromDate: '2026-12-01',
+      toDate: '2026-12-01',
+      today: '2026-12-01',
+      readings: [curr],
+      priorReading: prior,
+      activities: [
+        {
+          id: 'ws-1',
+          activity_date: '2026-12-01',
+          activity_type: 'water_sampling',
+          site_or_well: 'Pavia Plant',
+          details: { chlorineReagentSachets: 2, chlorineResidual: 0.65, turbidityNtu: 0.4 },
+          is_sample: false,
+        },
+        {
+          id: 'pm-1',
+          activity_date: '2026-12-01',
+          activity_type: 'pump_monitoring',
+          site_or_well: 'Pavia Plant',
+          details: { chlorineReagentSachets: 1, chlorineResidual: 0.5 },
+          is_sample: false,
+        },
+        {
+          id: 'cr-1',
+          activity_date: '2026-12-01',
+          activity_type: 'chlorine_refill',
+          site_or_well: 'Pavia Plant',
+          details: {
+            chemicalType: 'Calcium Hypochlorite 70% (granules)',
+            amountAdded: 2,
+            amountUnit: 'kg',
+            chlorineReagentSachets: 1,
+            chlorineResidual: 0.8,
+          },
+          is_sample: false,
+        },
+        {
+          id: 'tc-1',
+          activity_date: '2026-12-01',
+          activity_type: 'tank_cleaning',
+          site_or_well: 'Pavia Plant',
+          details: {
+            tankCleaning: { chlorineReagentSachets: '2', chlorinePre: '0.3', chlorinePost: '0.6' },
+          },
+          is_sample: false,
+        },
+      ],
+      rateHistory: [
+        {
+          id: 'rt-cl',
+          effective_date: '2026-12-01',
+          power_rate_per_kwh: 10,
+          power_meter_multiplier: 1,
+          pac_cost_per_kg: null,
+          polymer_cost_per_kg: null,
+          chlorine_gran_cost_per_kg: null,
+          chlorine_liq_cost_per_l: null,
+          bag_filter_5um_cost_per_pc: null,
+        },
+      ],
+      consumableUnitCostsByCode: new Map([
+        ['CHLORINE_GRAN', 150],
+        ['CHLORINE_REAGENT', 25],
+      ]),
+    });
+
+    const day = summary.days[0];
+    assert.equal(day.chlorineReagentPcs, 6); // 2 + 1 + 1 + 2
+    assert.equal(day.chlorineReagentCostPhp, 150); // 6 * ₱25
+    assert.equal(day.chlorineCostPhp, 300); // 2 kg * ₱150
+    assert.equal(day.totalChemCostPhp, 450); // 300 + 150
+    assert.equal(day.productionCostPhp, 550); // 450 chem + 100 power
+    assert.equal(day.costPerDistM3, 5.5); // 550 / 100 m³
+    assert.equal(summary.totals.chlorineReagentPcs, 6);
+    assert.equal(summary.totals.chlorineReagentCostPhp, 150);
+
+    const runway = buildPaviaStockRunway({
+      summary,
+      items: [{ id: 'it-dpd', code: 'CHLORINE_REAGENT', name: 'Chlorine DPD Reagent', unit: 'pcs', low_stock_threshold: 20 }],
+      balances: [{ site_name: 'Pavia Plant', item_id: 'it-dpd', balance: 30 }],
+    });
+    const dpdRunway = runway.find((r) => r.code === 'CHLORINE_REAGENT');
+    assert.ok(dpdRunway);
+    assert.equal(dpdRunway.currentBalance, 30);
+    assert.equal(dpdRunway.avgDailyBurn, 6);
+    assert.equal(dpdRunway.daysRemaining, 5);
+    assert.equal(dpdRunway.status, 'low');
+
+    const csvHead = buildPaviaPlantCsv(summary, { includeCosts: true });
+    assert.match(csvHead, /Cl2 DPD Reagents \(pcs\)/);
+    assert.match(csvHead, /Cl2 DPD Reagents Cost \(PHP\)/);
+    assert.match(csvHead, /150\.00/);
+
+    const csvOp = buildPaviaPlantCsv(summary, { includeCosts: false });
+    assert.match(csvOp, /Cl2 DPD Reagents \(pcs\)/);
+    assert.doesNotMatch(csvOp, /Cl2 DPD Reagents Cost \(PHP\)/);
+    assert.doesNotMatch(csvOp, /PHP/);
+  });
+});
+
+

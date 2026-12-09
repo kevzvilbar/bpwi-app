@@ -21,6 +21,9 @@ import {
   formatReportPrintedTs,
 } from '@/components/ReportSheetPrimitives';
 
+const PRINT_TH_RIGHT = { ...PRINT_TH_STYLE, textAlign: 'right' as const };
+const PRINT_TD_RIGHT = { ...PRINT_TD_STYLE, textAlign: 'right' as const };
+
 export interface PrintablePaviaPlantReportProps {
   orgName: string;
   fromDate: string;
@@ -63,6 +66,7 @@ export default function PrintablePaviaPlantReport({
       d.polymerKg > 0 ||
       d.chlorineGranKg > 0 ||
       d.chlorineLiqL > 0 ||
+      d.chlorineReagentPcs > 0 ||
       d.backwashM3 > 0 ||
       d.newBagFilters > 0 ||
       d.washedBagFilters > 0 ||
@@ -135,6 +139,9 @@ export default function PrintablePaviaPlantReport({
           {totals.washedReturnedBagFilters > 0 ? ` / +${totals.washedReturnedBagFilters} Restocked` : ''}
         </div>
         <div>
+          <strong>Cl₂ DPD Reagents:</strong> {totals.chlorineReagentPcs} pcs
+        </div>
+        <div>
           <strong>Compliance:</strong> {compliance.loggedDays}/{compliance.expectedDays} days logged
         </div>
         {canManageCosts && (
@@ -175,6 +182,7 @@ export default function PrintablePaviaPlantReport({
               <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>PAC (kg)</th>
               <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>Poly (kg)</th>
               <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>Cl₂ (kg/L)</th>
+              <th style={PRINT_TH_RIGHT}>DPD (pcs)</th>
               <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>Bags N/W</th>
               {canManageCosts && (
                 <>
@@ -212,6 +220,7 @@ export default function PrintablePaviaPlantReport({
                     ? `${fmt(d.chlorineGranKg, 1)}/${fmt(d.chlorineLiqL, 1)}`
                     : '0'}
                 </td>
+                <td style={PRINT_TD_RIGHT}>{d.chlorineReagentPcs}</td>
                 <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>
                   {d.newBagFilters}/{d.washedBagFilters}
                 </td>

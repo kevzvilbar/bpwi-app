@@ -22,6 +22,10 @@ import {
 } from './bag-filter.ts';
 import { CHLORINE_REFILL_ACTIVITY_TYPE } from './chlorine-refill.ts';
 import {
+  CHLORINE_REAGENT_ITEM_CODE,
+  extractChlorineReagentSachets,
+} from './chlorine-reagent.ts';
+import {
   DESLUDGING_ACTIVITY_TYPE,
   extractDesludgingSummary,
   isDesludgingSite,
@@ -189,6 +193,7 @@ export interface PaviaEffectiveRates {
   polymerCostPerKg: number;
   chlorineGranCostPerKg: number;
   chlorineLiqCostPerL: number;
+  chlorineReagentCostPerPc: number;
   bagFilter5umCostPerPc: number;
   dieselCostPerL: number;
 }
@@ -240,6 +245,7 @@ export interface PaviaDayMetrics {
   polymerKg: number;
   chlorineGranKg: number;
   chlorineLiqL: number;
+  chlorineReagentPcs: number;
   pacDoseMgL: number | null;
   polymerDoseMgL: number | null;
   chlorineDoseMgL: number | null;
@@ -261,6 +267,7 @@ export interface PaviaDayMetrics {
   pacCostPhp: number;
   polymerCostPhp: number;
   chlorineCostPhp: number;
+  chlorineReagentCostPhp: number;
   totalChemCostPhp: number;
   powerCostPhp: number | null;
   gensetDieselCostPhp: number;
@@ -296,6 +303,7 @@ export interface PaviaPeriodTotals {
   polymerKg: number;
   chlorineGranKg: number;
   chlorineLiqL: number;
+  chlorineReagentPcs: number;
   backwashM3: number;
   backwashRuns: number;
   newBagFilters: number;
@@ -312,6 +320,7 @@ export interface PaviaPeriodTotals {
   pacCostPhp: number;
   polymerCostPhp: number;
   chlorineCostPhp: number;
+  chlorineReagentCostPhp: number;
   totalChemCostPhp: number;
   powerCostPhp: number;
   gensetDieselCostPhp: number;
@@ -668,6 +677,7 @@ export function resolveEffectiveRates(
     polymerCostPerKg: pickCost(matched?.polymer_cost_per_kg, 'POLYMER_CATIONIC'),
     chlorineGranCostPerKg: pickCost(matched?.chlorine_gran_cost_per_kg, 'CHLORINE_GRAN'),
     chlorineLiqCostPerL: pickCost(matched?.chlorine_liq_cost_per_l, 'CHLORINE_LIQ'),
+    chlorineReagentCostPerPc: pickCost(null, CHLORINE_REAGENT_ITEM_CODE),
     bagFilter5umCostPerPc: pickCost(matched?.bag_filter_5um_cost_per_pc, 'BAG_FILTER_5UM'),
     dieselCostPerL: pickCost(matched?.diesel_cost_per_l, 'DIESEL'),
   };
@@ -679,6 +689,7 @@ function extractActivitySignals(act: PaviaPlantActivityRow) {
     polymerKg: 0,
     chlorineGranKg: 0,
     chlorineLiqL: 0,
+    chlorineReagentPcs: 0,
     backwashM3: 0,
     backwashRuns: 0,
     newBagFilters: 0,
@@ -729,6 +740,7 @@ function extractActivitySignals(act: PaviaPlantActivityRow) {
         out.chlorineGranKg = roundChemQty(qty);
       }
     }
+    out.chlorineReagentPcs = extractChlorineReagentSachets(d);
   } else if (act.activity_type === 'backwash') {
     const bw = extractBackwashWaterLoss(d, act.started_at, act.completed_at);
     out.backwashRuns = 1;
@@ -753,6 +765,9 @@ function extractActivitySignals(act: PaviaPlantActivityRow) {
     }
     if (ph !== null) out.phSamples.push(ph);
     if (cl !== null) out.chlorineResidualSamples.push(cl);
+    out.chlorineReagentPcs = extractChlorineReagentSachets(d);
+  } else if (act.activity_type === 'pump_monitoring' || act.activity_type === 'tank_cleaning') {
+    out.chlorineReagentPcs = extractChlorineReagentSachets(d);
   } else if (act.activity_type === 'genset_fuel_refill') {
     const liters = posNumOrZero(d.litersAdded);
     const fuel = String(d.fuelType ?? 'Diesel').toLowerCase();
@@ -821,6 +836,7 @@ export function buildPaviaPlantSummary(params: {
       polymerKg: number;
       chlorineGranKg: number;
       chlorineLiqL: number;
+      chlorineReagentPcs: number;
       backwashM3: number;
       backwashRuns: number;
       newBagFilters: number;
@@ -846,6 +862,7 @@ export function buildPaviaPlantSummary(params: {
       polymerKg: 0,
       chlorineGranKg: 0,
       chlorineLiqL: 0,
+      chlorineReagentPcs: 0,
       backwashM3: 0,
       backwashRuns: 0,
       newBagFilters: 0,
@@ -864,6 +881,7 @@ export function buildPaviaPlantSummary(params: {
     agg.polymerKg = round3(agg.polymerKg + ext.polymerKg);
     agg.chlorineGranKg = round3(agg.chlorineGranKg + ext.chlorineGranKg);
     agg.chlorineLiqL = round3(agg.chlorineLiqL + ext.chlorineLiqL);
+    agg.chlorineReagentPcs += ext.chlorineReagentPcs;
     agg.backwashM3 = round3(agg.backwashM3 + ext.backwashM3);
     agg.backwashRuns += ext.backwashRuns;
     agg.newBagFilters += ext.newBagFilters;
@@ -897,6 +915,7 @@ export function buildPaviaPlantSummary(params: {
       polymerKg: 0,
       chlorineGranKg: 0,
       chlorineLiqL: 0,
+      chlorineReagentPcs: 0,
       backwashM3: 0,
       backwashRuns: 0,
       newBagFilters: 0,
@@ -1026,7 +1045,8 @@ export function buildPaviaPlantSummary(params: {
     const chlorineCostPhp = round2(
       act.chlorineGranKg * rates.chlorineGranCostPerKg + act.chlorineLiqL * rates.chlorineLiqCostPerL,
     );
-    const totalChemCostPhp = round2(pacCostPhp + polymerCostPhp + chlorineCostPhp);
+    const chlorineReagentCostPhp = round2(act.chlorineReagentPcs * rates.chlorineReagentCostPerPc);
+    const totalChemCostPhp = round2(pacCostPhp + polymerCostPhp + chlorineCostPhp + chlorineReagentCostPhp);
     const powerCostPhp = powerKwh !== null ? round2(powerKwh * rates.powerRatePerKwh) : null;
     const gensetDieselCostPhp = round2(act.gensetDieselL * rates.dieselCostPerL);
     const totalEnergyCostPhp = powerCostPhp !== null ? round2(powerCostPhp + gensetDieselCostPhp) : null;
@@ -1072,6 +1092,7 @@ export function buildPaviaPlantSummary(params: {
       polymerKg: act.polymerKg,
       chlorineGranKg: act.chlorineGranKg,
       chlorineLiqL: act.chlorineLiqL,
+      chlorineReagentPcs: act.chlorineReagentPcs,
       pacDoseMgL,
       polymerDoseMgL,
       chlorineDoseMgL,
@@ -1092,6 +1113,7 @@ export function buildPaviaPlantSummary(params: {
       pacCostPhp,
       polymerCostPhp,
       chlorineCostPhp,
+      chlorineReagentCostPhp,
       totalChemCostPhp,
       powerCostPhp,
       gensetDieselCostPhp,
@@ -1128,6 +1150,7 @@ export function buildPaviaPlantSummary(params: {
     polymerKg: 0,
     chlorineGranKg: 0,
     chlorineLiqL: 0,
+    chlorineReagentPcs: 0,
     backwashM3: 0,
     backwashRuns: 0,
     newBagFilters: 0,
@@ -1144,6 +1167,7 @@ export function buildPaviaPlantSummary(params: {
     pacCostPhp: 0,
     polymerCostPhp: 0,
     chlorineCostPhp: 0,
+    chlorineReagentCostPhp: 0,
     totalChemCostPhp: 0,
     powerCostPhp: 0,
     gensetDieselCostPhp: 0,
@@ -1195,6 +1219,7 @@ export function buildPaviaPlantSummary(params: {
     totals.polymerKg = round3(totals.polymerKg + day.polymerKg);
     totals.chlorineGranKg = round3(totals.chlorineGranKg + day.chlorineGranKg);
     totals.chlorineLiqL = round3(totals.chlorineLiqL + day.chlorineLiqL);
+    totals.chlorineReagentPcs += day.chlorineReagentPcs;
     totals.backwashM3 = round3(totals.backwashM3 + day.backwashM3);
     totals.backwashRuns += day.backwashRuns;
     totals.newBagFilters += day.newBagFilters;
@@ -1212,6 +1237,7 @@ export function buildPaviaPlantSummary(params: {
     totals.pacCostPhp = round2(totals.pacCostPhp + day.pacCostPhp);
     totals.polymerCostPhp = round2(totals.polymerCostPhp + day.polymerCostPhp);
     totals.chlorineCostPhp = round2(totals.chlorineCostPhp + day.chlorineCostPhp);
+    totals.chlorineReagentCostPhp = round2(totals.chlorineReagentCostPhp + day.chlorineReagentCostPhp);
     totals.totalChemCostPhp = round2(totals.totalChemCostPhp + day.totalChemCostPhp);
     if (day.powerCostPhp !== null) totals.powerCostPhp = round2(totals.powerCostPhp + day.powerCostPhp);
     totals.gensetDieselCostPhp = round2(totals.gensetDieselCostPhp + day.gensetDieselCostPhp);
@@ -1273,6 +1299,7 @@ const PAVIA_RUNWAY_CODES = [
   { code: 'PAC', label: 'Poly Aluminum Chloride (PAC)', defaultUnit: 'kg' },
   { code: 'POLYMER_CATIONIC', label: 'Polymer (Cationic)', defaultUnit: 'kg' },
   { code: 'CHLORINE_GRAN', label: 'Chlorine (Granules)', defaultUnit: 'kg' },
+  { code: CHLORINE_REAGENT_ITEM_CODE, label: 'Cl₂ DPD Reagents', defaultUnit: 'pcs' },
   { code: 'BAG_FILTER_5UM', label: 'Bag Filter — 5 µm (New)', defaultUnit: 'pcs' },
   { code: 'BAG_FILTER_5UM_WASHED', label: 'Bag Filter — 5 µm (Washed Ready)', defaultUnit: 'pcs' },
 ] as const;
@@ -1301,6 +1328,7 @@ export function buildPaviaStockRunway(params: {
         (d) =>
           d.pacKg > 0 ||
           d.polymerKg > 0 ||
+          d.chlorineReagentPcs > 0 ||
           d.newBagFilters > 0 ||
           d.washedBagFilters > 0 ||
           d.washedReturnedBagFilters > 0,
@@ -1312,6 +1340,7 @@ export function buildPaviaStockRunway(params: {
     PAC: summary.totals.pacKg,
     POLYMER_CATIONIC: summary.totals.polymerKg,
     CHLORINE_GRAN: summary.totals.chlorineGranKg,
+    [CHLORINE_REAGENT_ITEM_CODE]: summary.totals.chlorineReagentPcs,
     BAG_FILTER_5UM: summary.totals.newBagFilters,
     BAG_FILTER_5UM_WASHED: summary.totals.washedBagFilters,
   };
@@ -1320,10 +1349,14 @@ export function buildPaviaStockRunway(params: {
     itemByCode.has('BAG_FILTER_5UM_WASHED') ||
     summary.totals.washedBagFilters > 0 ||
     summary.totals.washedReturnedBagFilters > 0;
+  const hasReagentSkuOrActivity =
+    itemByCode.has(CHLORINE_REAGENT_ITEM_CODE) || summary.totals.chlorineReagentPcs > 0;
 
-  return PAVIA_RUNWAY_CODES.filter((spec) =>
-    spec.code !== 'BAG_FILTER_5UM_WASHED' || hasWashedSkuOrActivity,
-  ).map((spec) => {
+  return PAVIA_RUNWAY_CODES.filter((spec) => {
+    if (spec.code === 'BAG_FILTER_5UM_WASHED') return hasWashedSkuOrActivity;
+    if (spec.code === CHLORINE_REAGENT_ITEM_CODE) return hasReagentSkuOrActivity;
+    return true;
+  }).map((spec) => {
     const item = itemByCode.get(spec.code);
     const currentBalance = item ? round3(paviaBalByItem.get(item.id) ?? 0) : 0;
     const lowThreshold = Number(item?.low_stock_threshold ?? 0);
@@ -1665,6 +1698,7 @@ export function buildPaviaPlantCsv(
     'Polymer (kg)',
     'Chlorine Gran (kg)',
     'Chlorine Liq (L)',
+    'Cl2 DPD Reagents (pcs)',
     'New Bag Filters (pcs)',
     'Washed Bag Filters (pcs)',
     'Washed Filters Restocked (pcs)',
@@ -1674,6 +1708,7 @@ export function buildPaviaPlantCsv(
     ? [
         'Power Cost (PHP)',
         'Genset Diesel Cost (PHP)',
+        'Cl2 DPD Reagents Cost (PHP)',
         'Chem Cost (PHP)',
         'Production Cost Chem+Energy (PHP)',
         'New Bag Filters Cost (PHP)',
@@ -1708,6 +1743,7 @@ export function buildPaviaPlantCsv(
       day.polymerKg.toFixed(2),
       day.chlorineGranKg.toFixed(2),
       day.chlorineLiqL.toFixed(2),
+      String(day.chlorineReagentPcs),
       String(day.newBagFilters),
       String(day.washedBagFilters),
       String(day.washedReturnedBagFilters),
@@ -1717,6 +1753,7 @@ export function buildPaviaPlantCsv(
       ? [
           fmt(day.powerCostPhp, 2),
           day.gensetDieselCostPhp.toFixed(2),
+          day.chlorineReagentCostPhp.toFixed(2),
           day.totalChemCostPhp.toFixed(2),
           fmt(day.productionCostPhp, 2),
           day.newBagFilterCostPhp.toFixed(2),

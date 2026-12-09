@@ -88,6 +88,8 @@ const PLANT_ACTIVITY_TYPES = [
   DESLUDGING_ACTIVITY_TYPE,
   BAG_FILTER_ACTIVITY_TYPE,
   'water_sampling',
+  'pump_monitoring',
+  'tank_cleaning',
   'genset_fuel_refill',
   'genset_monitoring',
 ] as const;
@@ -390,6 +392,7 @@ export default function ActivitiesPaviaPlantTab({
             d.polymerKg > 0 ||
             d.chlorineGranKg > 0 ||
             d.chlorineLiqL > 0 ||
+            d.chlorineReagentPcs > 0 ||
             d.backwashM3 > 0 ||
             d.newBagFilters > 0 ||
             d.washedBagFilters > 0 ||

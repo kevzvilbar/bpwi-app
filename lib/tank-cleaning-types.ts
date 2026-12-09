@@ -2,6 +2,7 @@ import {
   normalizePulloutDateYMD,
   normalizePulloutTimeHHMM,
 } from './well-pullout-types.ts';
+import { parseReagentSachets } from './chlorine-reagent.ts';
 
 /**
  * Types, defaults, water-quality evaluation, hydration, and serialization
@@ -57,6 +58,7 @@ export interface TankCleaningFormDetails {
   scopeCommissioning: boolean;
 
   // Section 3: Water Quality & Disinfection Log
+  chlorineReagentSachets: string;
   chlorinePre: string;
   chlorineDisinfection: string;
   chlorinePost: string;
@@ -125,6 +127,7 @@ export const INITIAL_TANK_CLEANING_DETAILS: TankCleaningFormDetails = {
   scopeFlushingRefilling: true,
   scopeCommissioning: true,
 
+  chlorineReagentSachets: '',
   chlorinePre: '',
   chlorineDisinfection: '50.0',
   chlorinePost: '',
@@ -319,6 +322,7 @@ export function hydrateTankCleaningDetails(d: Record<string, unknown>): TankClea
     scopeFlushingRefilling: boolVal(src.scopeFlushingRefilling, init.scopeFlushingRefilling),
     scopeCommissioning: boolVal(src.scopeCommissioning, init.scopeCommissioning),
 
+    chlorineReagentSachets: strVal(src.chlorineReagentSachets),
     chlorinePre: strVal(src.chlorinePre),
     chlorineDisinfection: strVal(src.chlorineDisinfection, init.chlorineDisinfection),
     chlorinePost: strVal(src.chlorinePost),
@@ -371,6 +375,9 @@ export function buildTankCleaningPayload(
     disinfectionConcentrationPpm,
   };
   const evalRes = evaluateTankWaterQuality(resolved);
+  const parsedSachets = parseReagentSachets(resolved.chlorineReagentSachets);
+  const chlorineReagentSachets =
+    parsedSachets !== null && Number.isFinite(parsedSachets) && parsedSachets > 0 ? parsedSachets : null;
 
   return {
     tankCleaning: resolved,
@@ -379,6 +386,7 @@ export function buildTankCleaningPayload(
     tankCapacity: resolved.tankCapacity.trim() || null,
     tankCapacityUnit: resolved.tankCapacity.trim() ? resolved.tankCapacityUnit : null,
     totalDowntime: totalDowntime || null,
+    ...(chlorineReagentSachets !== null ? { chlorineReagentSachets } : {}),
     chlorinePost: resolved.chlorinePost.trim() || null,
     turbidityPost: resolved.turbidityPost.trim() || null,
     phPost: resolved.phPost.trim() || null,

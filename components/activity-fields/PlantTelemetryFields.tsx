@@ -15,6 +15,11 @@ import {
   isValidCause,
   type FacilityOutageEvent,
 } from '@/lib/facility-outage';
+import {
+  CHLORINE_REAGENT_LOCK_HINT,
+  hasReagentUsed,
+  MAX_REAGENT_SACHETS_PER_LOG,
+} from '@/lib/chlorine-reagent';
 
 interface PlantFieldSetProps {
   fields: ActivityDetailFieldsState;
@@ -34,6 +39,15 @@ export function PumpMonitoringFields({ fields, setFields, siteOrWell }: PlantFie
     }
   }
 
+  const chlorineUnlocked = hasReagentUsed(fields.chlorineReagentSachets);
+  const handleReagentChange = (nextVal: string) => {
+    const unlocked = hasReagentUsed(nextVal);
+    patch({
+      chlorineReagentSachets: nextVal,
+      ...(unlocked ? {} : { chlorineResidual: '' }),
+    });
+  };
+
   return (
     <FieldSection title="Pump House Readings" tone="info">
       <div className="form-grid-xs">
@@ -46,9 +60,38 @@ export function PumpMonitoringFields({ fields, setFields, siteOrWell }: PlantFie
         <FormField label="Totalizer (m³)">
           <input className="input" type="number" step="0.01" value={fields.totalizerReading} onChange={(e) => patch({ totalizerReading: e.target.value })} />
         </FormField>
-        <FormField label="Chlorine Res. (mg/L)">
-          <input className="input" type="number" step="0.01" value={fields.chlorineResidual} onChange={(e) => patch({ chlorineResidual: e.target.value })} />
+        <FormField label="Cl₂ DPD Reagents Used (pcs)">
+          <input
+            className="input"
+            type="number"
+            inputMode="numeric"
+            min="0"
+            max={MAX_REAGENT_SACHETS_PER_LOG}
+            step="1"
+            placeholder="0"
+            aria-label="Cl₂ DPD Reagents Used (pcs)"
+            value={fields.chlorineReagentSachets}
+            onChange={(e) => handleReagentChange(e.target.value)}
+          />
         </FormField>
+        <FormField label="Chlorine Res. (mg/L / ppm)">
+          <input
+            className="input"
+            type="number"
+            min="0"
+            step="0.01"
+            disabled={!chlorineUnlocked}
+            placeholder={chlorineUnlocked ? 'e.g. 0.50' : 'Use DPD reagent first'}
+            aria-label="Chlorine Res. (mg/L / ppm)"
+            value={chlorineUnlocked ? fields.chlorineResidual : ''}
+            onChange={(e) => patch({ chlorineResidual: e.target.value })}
+          />
+        </FormField>
+      </div>
+      <div className="text-secondary-xs">
+        {chlorineUnlocked
+          ? `Free Cl₂ unlocked — will deduct ${fields.chlorineReagentSachets.trim()} pc(s) from Chlorine DPD Reagent inventory.`
+          : CHLORINE_REAGENT_LOCK_HINT}
       </div>
       {vfdFields.length > 0 && (
         <div className="stack-xs" style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--border-subtle)' }}>
@@ -85,18 +128,56 @@ export function WaterSamplingFields({ fields, setFields }: PlantFieldSetProps) {
   const patch = (updates: Partial<ActivityDetailFieldsState>) =>
     setFields((prev) => ({ ...prev, ...updates }));
 
+  const chlorineUnlocked = hasReagentUsed(fields.chlorineReagentSachets);
+  const handleReagentChange = (nextVal: string) => {
+    const unlocked = hasReagentUsed(nextVal);
+    patch({
+      chlorineReagentSachets: nextVal,
+      ...(unlocked ? {} : { chlorineResidual: '' }),
+    });
+  };
+
   return (
     <FieldSection title="Water Quality / Chlorination Readings" tone="teal">
       <div className="form-grid-xs">
-        <FormField label="Free Cl₂ (mg/L)">
-          <input className="input" type="number" step="0.01" value={fields.chlorineResidual} onChange={(e) => patch({ chlorineResidual: e.target.value })} />
+        <FormField label="Cl₂ DPD Reagents Used (pcs)">
+          <input
+            className="input"
+            type="number"
+            inputMode="numeric"
+            min="0"
+            max={MAX_REAGENT_SACHETS_PER_LOG}
+            step="1"
+            placeholder="0"
+            aria-label="Cl₂ DPD Reagents Used (pcs)"
+            value={fields.chlorineReagentSachets}
+            onChange={(e) => handleReagentChange(e.target.value)}
+          />
+        </FormField>
+        <FormField label="Free Cl₂ (mg/L / ppm)">
+          <input
+            className="input"
+            type="number"
+            min="0"
+            step="0.01"
+            disabled={!chlorineUnlocked}
+            placeholder={chlorineUnlocked ? 'e.g. 0.60' : 'Use DPD reagent first'}
+            aria-label="Free Cl₂ (mg/L / ppm)"
+            value={chlorineUnlocked ? fields.chlorineResidual : ''}
+            onChange={(e) => patch({ chlorineResidual: e.target.value })}
+          />
         </FormField>
         <FormField label="Turbidity (NTU)">
-          <input className="input" type="number" step="0.01" value={fields.turbidityNtu} onChange={(e) => patch({ turbidityNtu: e.target.value })} />
+          <input className="input" type="number" min="0" step="0.01" value={fields.turbidityNtu} onChange={(e) => patch({ turbidityNtu: e.target.value })} />
         </FormField>
         <FormField label="pH Level">
           <input className="input" type="number" step="0.1" value={fields.phLevel} onChange={(e) => patch({ phLevel: e.target.value })} />
         </FormField>
+      </div>
+      <div className="text-secondary-xs">
+        {chlorineUnlocked
+          ? `Free Cl₂ unlocked — will deduct ${fields.chlorineReagentSachets.trim()} pc(s) from Chlorine DPD Reagent inventory.`
+          : CHLORINE_REAGENT_LOCK_HINT}
       </div>
     </FieldSection>
   );

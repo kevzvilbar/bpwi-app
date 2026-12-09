@@ -102,6 +102,7 @@ export default function PaviaPlantDailyLogSection({
     { key: 'poly', group: 'chem', name: 'Polymer', unit: 'kg', kind: 'qty', value: (d) => d.polymerKg },
     { key: 'cl-gran', group: 'chem', name: 'Cl₂ granular', unit: 'kg', kind: 'qty', value: (d) => d.chlorineGranKg },
     { key: 'cl-liq', group: 'chem', name: 'Cl₂ liquid', unit: 'L', kind: 'qty', value: (d) => d.chlorineLiqL },
+    { key: 'cl-reagent', group: 'chem', name: 'Cl₂ DPD reagents', unit: 'pcs', kind: 'count', value: (d) => d.chlorineReagentPcs },
     { key: 'bags-new', group: 'chem', name: 'Bags new', unit: 'pcs', kind: 'count', value: (d) => d.newBagFilters },
     { key: 'bags-washed', group: 'chem', name: 'Bags washed', unit: 'pcs', kind: 'count', value: (d) => d.washedBagFilters },
     { key: 'bags-restocked', group: 'chem', name: 'Bags restocked', unit: 'pcs', kind: 'count', value: (d) => d.washedReturnedBagFilters ?? 0 },
@@ -196,7 +197,9 @@ export default function PaviaPlantDailyLogSection({
                   </div>
                   <div className="text-secondary-xs tabular-nums">
                     BW: {fmtNum(d.backwashM3, 1)} m³ · PAC: {fmtNum(d.pacKg, 1)} kg · Poly:{' '}
-                    {fmtNum(d.polymerKg, 1)} kg · 5 µm Bags: {d.newBagFilters} new / {d.washedBagFilters} washed
+                    {fmtNum(d.polymerKg, 1)} kg
+                    {d.chlorineReagentPcs > 0 ? ` · DPD: ${d.chlorineReagentPcs} pcs` : ''} · 5 µm Bags:{' '}
+                    {d.newBagFilters} new / {d.washedBagFilters} washed
                     {(d.washedReturnedBagFilters ?? 0) > 0 ? ` / +${d.washedReturnedBagFilters} restocked` : ''}
                   </div>
                   {canManageCosts && (

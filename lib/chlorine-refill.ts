@@ -1,7 +1,13 @@
 /**
  * Pure helpers for the Chlorine Refilling (Dosing Drum) activity (`chlorine_refill`):
- * drum level, chlorine added (kg or L), water added, and optional residual chlorine.
+ * drum level, chlorine added (kg or L), water added, and optional residual chlorine
+ * (strictly gated on Chlorine DPD Reagent sachets used).
  */
+
+import {
+  parseReagentSachets,
+  validateChlorineResidualWithReagent,
+} from './chlorine-reagent.ts';
 
 export const CHLORINE_REFILL_ACTIVITY_TYPE = 'chlorine_refill';
 
@@ -79,7 +85,10 @@ export function hydrateChlorineRefillDetails(d: Record<string, unknown>): Chlori
 export function buildChlorineRefillPayload(
   f: ChlorineRefillFormState,
   chlorineResidual: string,
+  chlorineReagentSachets = '',
 ): Record<string, unknown> {
+  const sachets = parseReagentSachets(chlorineReagentSachets);
+  const validSachets = sachets !== null && Number.isFinite(sachets) && sachets > 0 ? sachets : null;
   return {
     chemicalType: f.chemicalType || null,
     drumLevelUnit: f.drumLevelUnit,
@@ -89,11 +98,16 @@ export function buildChlorineRefillPayload(
     waterAddedLiters: numOrNull(f.waterAddedLiters),
     drumLevelAfter: numOrNull(f.drumLevelAfter),
     chlorineResidual: numOrNull(chlorineResidual),
+    ...(validSachets !== null ? { chlorineReagentSachets: validSachets } : {}),
   };
 }
 
 /** Returns the first problem that must be fixed before the log can be saved, or null. */
-export function validateChlorineRefill(f: ChlorineRefillFormState, chlorineResidual: string): string | null {
+export function validateChlorineRefill(
+  f: ChlorineRefillFormState,
+  chlorineResidual: string,
+  chlorineReagentSachets = '',
+): string | null {
   const levelMax = f.drumLevelUnit === '%' ? 100 : null;
   const fields: Array<[label: string, raw: string, max: number | null]> = [
     ['Drum level before refill', f.drumLevelBefore, levelMax],
@@ -108,6 +122,12 @@ export function validateChlorineRefill(f: ChlorineRefillFormState, chlorineResid
     if (n === null || n < 0) return `${label} must be a number of 0 or more.`;
     if (max !== null && n > max) return `${label} cannot be more than ${max}%.`;
   }
+  const reagentErr = validateChlorineResidualWithReagent({
+    chlorineResidual,
+    reagentSachets: chlorineReagentSachets,
+    readingLabel: 'Residual chlorine (mg/L / ppm)',
+  });
+  if (reagentErr) return reagentErr;
   if (!f.drumLevelBefore.trim()) return 'Enter the chlorine level of the drum before refilling.';
   if (!f.chemicalType.trim()) return 'Select the chlorine chemical type.';
   const expectedUnit = expectedChlorineUnit(f.chemicalType);
@@ -155,6 +175,10 @@ export function describeChlorineRefill(d: Record<string, unknown>): ChlorineRefi
   if (stroke) add('Dosing pump stroke', stroke);
   const speed = setting(rawStr('pumpSpeedPct'), rawStr('newPumpSpeedPct'));
   if (speed) add('Dosing pump speed', speed);
+  const sachets = parseReagentSachets(d.chlorineReagentSachets);
+  if (sachets !== null && Number.isFinite(sachets) && sachets > 0) {
+    add('Cl₂ DPD Reagents Used', `${sachets} pcs`);
+  }
   if (d.chlorineResidual != null && d.chlorineResidual !== '') add('Residual Cl₂', `${String(d.chlorineResidual)} mg/L`);
   return rows;
 }

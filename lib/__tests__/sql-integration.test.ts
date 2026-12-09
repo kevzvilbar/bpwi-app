@@ -6559,6 +6559,220 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
       /at least 1 g/i,
     );
 
+    // 69: Strict Chlorine DPD Reagent gate on chlorine residual readings + auto-deduction of CHLORINE_REAGENT
+    // Earlier steps re-run 049 (redefining sync_consumable_inventory_from_activity), so apply 069 explicitly.
+    const sql69 = fs.readFileSync(path.join(MIGRATIONS_DIR, '069_chlorine_reagent_quality_checks.sql'), 'utf8');
+    await db.exec(sql69);
+    await db.exec(sql69); // idempotent re-run
+
+    // 69a: Reject chlorine residual readings when chlorineReagentSachets is missing or 0 across all 4 types
+    await assert.rejects(
+      () =>
+        runAs(subUserId, () =>
+          db.query(
+            `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
+             values ($1, $2, 'water_sampling', '2026-12-03', 'Pavia Plant', '{"chlorineResidual":"0.6"}'::jsonb, false)`,
+            [orgId, subUserId],
+          ),
+        ),
+      /at least 1 pc/i,
+    );
+    await assert.rejects(
+      () =>
+        runAs(subUserId, () =>
+          db.query(
+            `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
+             values ($1, $2, 'pump_monitoring', '2026-12-03', 'Pavia Plant', '{"chlorineResidual":"0.5","chlorineReagentSachets":0}'::jsonb, false)`,
+            [orgId, subUserId],
+          ),
+        ),
+      /at least 1 pc/i,
+    );
+    await assert.rejects(
+      () =>
+        runAs(subUserId, () =>
+          db.query(
+            `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
+             values ($1, $2, 'chlorine_refill', '2026-12-03', 'Pavia Plant', '{"chemicalType":"Calcium Hypochlorite 70% (granules)","amountAdded":2,"amountUnit":"kg","chlorineResidual":"0.7"}'::jsonb, false)`,
+            [orgId, subUserId],
+          ),
+        ),
+      /at least 1 pc/i,
+    );
+    await assert.rejects(
+      () =>
+        runAs(subUserId, () =>
+          db.query(
+            `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
+             values ($1, $2, 'tank_cleaning', '2026-12-03', 'Pavia Plant Clarifier 1', '{"tankCleaning":{"chlorinePost":"0.4"}}'::jsonb, false)`,
+            [orgId, subUserId],
+          ),
+        ),
+      /at least 1 pc/i,
+    );
+
+    // 69b: water_sampling with reagents >= 1 succeeds and auto-deducts CHLORINE_REAGENT at Pavia Plant
+    const ws69 = await runAs(subUserId, async () => {
+      const ins = await db.query<{ id: string }>(
+        `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
+         values ($1, $2, 'water_sampling', '2026-12-03', 'Pavia Plant', '{"chlorineReagentSachets":2,"chlorineResidual":"0.65","turbidityNtu":"0.3"}'::jsonb, false)
+         returning id`,
+        [orgId, subUserId],
+      );
+      const id = ins.rows[0].id;
+      const mov = await db.query<{ quantity_delta: string; site_name: string }>(
+        `select cm.quantity_delta::text, cm.site_name
+         from consumable_movements cm
+         join consumable_items ci on ci.id = cm.item_id
+         where cm.activity_id = $1 and ci.code = 'CHLORINE_REAGENT'`,
+        [id],
+      );
+      return { id, movs: mov.rows };
+    }, true);
+    assert.deepEqual(
+      ws69.movs.map((m) => ({ qty: Number(m.quantity_delta), site: m.site_name })),
+      [{ qty: -2, site: 'Pavia Plant' }],
+    );
+
+    // Updating a row to clear chlorineReagentSachets to 0 while keeping chlorineResidual is rejected
+    await assert.rejects(
+      () =>
+        runAs(subUserId, () =>
+          db.query(
+            `update daily_activities
+             set details = '{"chlorineReagentSachets":0,"chlorineResidual":"0.65"}'::jsonb
+             where id = $1`,
+            [ws69.id],
+          ),
+        ),
+      /at least 1 pc/i,
+    );
+    await runAs(subUserId, () => db.query(`delete from daily_activities where id = $1`, [ws69.id]), true);
+
+    // 69c: chlorine_refill with both dose AND DPD reagent deducts BOTH CHLORINE_GRAN and CHLORINE_REAGENT (and rolls up child site to parent plant)
+    const cr69 = await runAs(subUserId, async () => {
+      const ins = await db.query<{ id: string }>(
+        `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
+         values ($1, $2, 'chlorine_refill', '2026-12-03', 'Pavia Plant Product Tank 1', '{"chemicalType":"Calcium Hypochlorite 70% (granules)","amountAdded":3,"amountUnit":"kg","chlorineReagentSachets":1,"chlorineResidual":"0.8"}'::jsonb, false)
+         returning id`,
+        [orgId, subUserId],
+      );
+      const id = ins.rows[0].id;
+      const mov = await db.query<{ code: string; quantity_delta: string; site_name: string }>(
+        `select ci.code, cm.quantity_delta::text, cm.site_name
+         from consumable_movements cm
+         join consumable_items ci on ci.id = cm.item_id
+         where cm.activity_id = $1
+         order by ci.code`,
+        [id],
+      );
+      await db.query(`delete from daily_activities where id = $1`, [id]);
+      return mov.rows;
+    });
+    assert.deepEqual(
+      cr69.map((m) => ({ code: m.code, qty: Number(m.quantity_delta), site: m.site_name })),
+      [
+        { code: 'CHLORINE_GRAN', qty: -3, site: 'Pavia Plant' },
+        { code: 'CHLORINE_REAGENT', qty: -1, site: 'Pavia Plant' },
+      ],
+    );
+
+    // 69d: tank_cleaning target disinfection ppm alone stays allowed (no reagents required), while pre/post + reagents deducts stock at parent plant
+    const tc69 = await runAs(subUserId, async () => {
+      const targetOnly = await db.query<{ id: string }>(
+        `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
+         values ($1, $2, 'tank_cleaning', '2026-12-03', 'Pavia Plant Clarifier 1', '{"tankCleaning":{"chlorineDisinfection":"50"}}'::jsonb, false)
+         returning id`,
+        [orgId, subUserId],
+      );
+      await db.query(`delete from daily_activities where id = $1`, [targetOnly.rows[0].id]);
+
+      const withReagent = await db.query<{ id: string }>(
+        `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
+         values ($1, $2, 'tank_cleaning', '2026-12-03', 'Pavia Plant Clarifier 1', '{"chlorineReagentSachets":3,"tankCleaning":{"chlorineReagentSachets":"3","chlorinePre":"0.3","chlorinePost":"0.6"}}'::jsonb, false)
+         returning id`,
+        [orgId, subUserId],
+      );
+      const id = withReagent.rows[0].id;
+      const mov = await db.query<{ quantity_delta: string; site_name: string }>(
+        `select cm.quantity_delta::text, cm.site_name
+         from consumable_movements cm
+         join consumable_items ci on ci.id = cm.item_id
+         where cm.activity_id = $1 and ci.code = 'CHLORINE_REAGENT'`,
+        [id],
+      );
+      await db.query(`delete from daily_activities where id = $1`, [id]);
+      return mov.rows;
+    });
+    assert.deepEqual(
+      tc69.map((m) => ({ qty: Number(m.quantity_delta), site: m.site_name })),
+      [{ qty: -3, site: 'Pavia Plant' }],
+    );
+
+    // 69e: Sample log still enforces the reagent gate, yet skips consumable_movements deduction
+    await assert.rejects(
+      () =>
+        runAs(mgr1Id, () =>
+          db.query(
+            `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
+             values ($1, $2, 'water_sampling', '2026-12-03', 'Pavia Plant', '{"chlorineResidual":"0.5"}'::jsonb, true)`,
+            [orgId, mgr1Id],
+          ),
+        ),
+      /at least 1 pc/i,
+    );
+    const sampleMovCount69 = await runAs(mgr1Id, async () => {
+      const ins = await db.query<{ id: string }>(
+        `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
+         values ($1, $2, 'water_sampling', '2026-12-03', 'Pavia Plant', '{"chlorineReagentSachets":2,"chlorineResidual":"0.5"}'::jsonb, true)
+         returning id`,
+        [orgId, mgr1Id],
+      );
+      const id = ins.rows[0].id;
+      const cnt = await db.query<{ c: string }>(
+        `select count(*)::text as c from consumable_movements where activity_id = $1`,
+        [id],
+      );
+      await db.query(`delete from daily_activities where id = $1`, [id]);
+      return Number(cnt.rows[0].c);
+    });
+    assert.equal(sampleMovCount69, 0, 'sample water_sampling logs must not deduct CHLORINE_REAGENT stock');
+
+    // 69f: Legacy pre-069 row with chlorineResidual and no chlorineReagentSachets can still be verified by a supervisor
+    await setAuthUid(db, null);
+    await db.exec(`alter table daily_activities disable trigger trg_daily_activities_chlorine_reagent_gate`);
+    const legacyRow = await db.query<{ id: string }>(
+      `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
+       values ($1, $2, 'water_sampling', '2026-12-03', 'Pavia Plant', '{"chlorineResidual":"0.5"}'::jsonb, false)
+       returning id`,
+      [orgId, subUserId],
+    );
+    await db.exec(`alter table daily_activities enable trigger trg_daily_activities_chlorine_reagent_gate`);
+    await runAs(mgr1Id, async () => {
+      const upd = await db.query<{ status: string }>(
+        `update daily_activities set status = 'verified' where id = $1 returning status`,
+        [legacyRow.rows[0].id],
+      );
+      assert.equal(upd.rows[0].status, 'verified');
+    });
+    await setAuthUid(db, null);
+    await db.query(`delete from daily_activities where id = $1`, [legacyRow.rows[0].id]);
+
+    // 69g: setup_health() includes migration 69 probes and all pass
+    const health69 = await runAs(adminId, async () => {
+      const r = await db.query<{ h: { checks: Array<{ migration: number; object: string; ok: boolean }> } }>(
+        `select setup_health() as h`,
+      );
+      return r.rows[0].h;
+    });
+    const m69Checks = health69.checks.filter((c) => c.migration === 69);
+    assert.equal(m69Checks.length, 2, 'setup_health() should report both migration 069 probes');
+    assert.deepEqual(
+      health69.checks.filter((c) => !c.ok),
+      [],
+      'every setup_health() probe must pass after migration 069',
+    );
+
     for (const tbl of publicTables.rows) {
       const count = (policiesByTable.get(tbl.tablename) ?? []).length;
       if (SERVICE_ROLE_ONLY_TABLES.has(tbl.tablename)) {

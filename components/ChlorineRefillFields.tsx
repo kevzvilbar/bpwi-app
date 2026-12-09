@@ -11,6 +11,11 @@ import {
   type DrumLevelUnit,
 } from '@/lib/chlorine-refill';
 import type { ActivityDetailFieldsState } from '@/lib/activity-logger-details';
+import {
+  CHLORINE_REAGENT_LOCK_HINT,
+  hasReagentUsed,
+  MAX_REAGENT_SACHETS_PER_LOG,
+} from '@/lib/chlorine-reagent';
 import { FieldSection, FormField } from '@/components/ui';
 
 interface ChlorineRefillFieldsProps {
@@ -107,10 +112,50 @@ export default function ChlorineRefillFields({ fields, setFields }: ChlorineRefi
         {numberInput('Water added (L)', cl.waterAddedLiters, (v) => patch({ waterAddedLiters: v }))}
       </div>
 
-      <div className="form-grid-sm" style={{ maxWidth: 260 }}>
-        {numberInput('Residual chlorine (mg/L), if tested', fields.chlorineResidual, (v) =>
-          setFields((prev) => ({ ...prev, chlorineResidual: v })),
-        )}
+      <div className="form-grid-sm">
+        <FormField label="Cl₂ DPD Reagents Used (pcs)">
+          <input
+            className="input"
+            type="number"
+            inputMode="numeric"
+            min="0"
+            max={MAX_REAGENT_SACHETS_PER_LOG}
+            step="1"
+            placeholder="0"
+            aria-label="Cl₂ DPD Reagents Used (pcs)"
+            value={fields.chlorineReagentSachets}
+            onChange={(e) => {
+              const nextVal = e.target.value;
+              const unlocked = hasReagentUsed(nextVal);
+              setFields((prev) => ({
+                ...prev,
+                chlorineReagentSachets: nextVal,
+                ...(unlocked ? {} : { chlorineResidual: '' }),
+              }));
+            }}
+          />
+        </FormField>
+        <FormField label="Residual chlorine (mg/L / ppm), if tested">
+          <input
+            className="input"
+            type="number"
+            inputMode="decimal"
+            min="0"
+            step="any"
+            disabled={!hasReagentUsed(fields.chlorineReagentSachets)}
+            placeholder={
+              hasReagentUsed(fields.chlorineReagentSachets) ? 'e.g. 0.80' : 'Use DPD reagent first'
+            }
+            aria-label="Residual chlorine (mg/L / ppm), if tested"
+            value={hasReagentUsed(fields.chlorineReagentSachets) ? fields.chlorineResidual : ''}
+            onChange={(e) => setFields((prev) => ({ ...prev, chlorineResidual: e.target.value }))}
+          />
+        </FormField>
+      </div>
+      <div className="text-secondary-xs">
+        {hasReagentUsed(fields.chlorineReagentSachets)
+          ? `Residual Cl₂ unlocked — will deduct ${fields.chlorineReagentSachets.trim()} pc(s) from Chlorine DPD Reagent inventory.`
+          : CHLORINE_REAGENT_LOCK_HINT}
       </div>
     </FieldSection>
   );

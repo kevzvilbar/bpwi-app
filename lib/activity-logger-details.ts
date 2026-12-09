@@ -129,6 +129,7 @@ export const INITIAL_ACTIVITY_DETAIL_FIELDS: ActivityDetailFieldsState = {
   flowLps: '',
   totalizerReading: '',
   chlorineResidual: '',
+  chlorineReagentSachets: '',
   vfdSetFreqHz: '',
   vfdRawPumpFreqHz: '',
   vfdBoosterClarifierMmfFreqHz: '',
@@ -315,6 +316,7 @@ export function hydrateActivityDetailFields(
   if (d.flowLps != null) next.flowLps = String(d.flowLps);
   if (d.totalizerReading != null) next.totalizerReading = String(d.totalizerReading);
   if (d.chlorineResidual != null) next.chlorineResidual = String(d.chlorineResidual);
+  if (d.chlorineReagentSachets != null) next.chlorineReagentSachets = String(d.chlorineReagentSachets);
   if (d.vfdSetFreqHz != null) next.vfdSetFreqHz = String(d.vfdSetFreqHz);
   if (d.vfdRawPumpFreqHz != null) next.vfdRawPumpFreqHz = String(d.vfdRawPumpFreqHz);
   if (d.vfdBoosterClarifierMmfFreqHz != null) {

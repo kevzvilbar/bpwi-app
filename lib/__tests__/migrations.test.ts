@@ -546,6 +546,22 @@ describe('Supabase SQL migrations integrity', () => {
       );
     }
   });
+
+  it('adds strict chlorine DPD reagent gate and inventory auto-deduction in 069_chlorine_reagent_quality_checks.sql', () => {
+    const sql69 = fs.readFileSync(path.join(MIGRATIONS_DIR, '069_chlorine_reagent_quality_checks.sql'), 'utf8');
+    for (const required of [
+      'enforce_chlorine_reagent_before_ppm',
+      'trg_daily_activities_chlorine_reagent_gate',
+      'sync_consumable_chlorine_reagent',
+      'CHLORINE_REAGENT',
+      'sync_consumable_inventory_from_activity',
+    ]) {
+      assert.ok(
+        sql69.includes(required),
+        `069_chlorine_reagent_quality_checks.sql missing required construct: ${required}`,
+      );
+    }
+  });
 });
 
 describe('Migration documentation stays in sync with supabase/migrations', () => {

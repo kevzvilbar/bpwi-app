@@ -906,4 +906,53 @@ describe('activity-telemetry formatTelemetrySummary', () => {
       'Reading Upon Disconnection: 0 m³',
     ]);
   });
+
+  it('serializes, hydrates, and summarizes Chlorine DPD Reagent sachets for water quality checks', () => {
+    const wsPayload = buildActivityDetailsPayload(
+      'water_sampling',
+      {
+        ...INITIAL_ACTIVITY_DETAIL_FIELDS,
+        chlorineReagentSachets: '2',
+        chlorineResidual: '0.65',
+        turbidityNtu: '0.4',
+        phLevel: '7.3',
+      },
+      SAMPLE_METER_CALC,
+    );
+    assert.equal(wsPayload.chlorineReagentSachets, 2);
+    assert.equal(wsPayload.chlorineResidual, 0.65);
+    assert.equal(hydrateActivityDetailFields(wsPayload).chlorineReagentSachets, '2');
+    assert.ok(formatTelemetrySummary(makeActivity('water_sampling', wsPayload)).includes('DPD: 2 pcs'));
+
+    const pmPayload = buildActivityDetailsPayload(
+      'pump_monitoring',
+      {
+        ...INITIAL_ACTIVITY_DETAIL_FIELDS,
+        pressurePsi: '44',
+        chlorineReagentSachets: '1',
+        chlorineResidual: '0.5',
+      },
+      SAMPLE_METER_CALC,
+    );
+    assert.equal(pmPayload.chlorineReagentSachets, 1);
+    assert.ok(formatTelemetrySummary(makeActivity('pump_monitoring', pmPayload)).includes('DPD: 1 pcs'));
+
+    const tcPayload = buildActivityDetailsPayload(
+      'tank_cleaning',
+      {
+        ...INITIAL_ACTIVITY_DETAIL_FIELDS,
+        tankCleaning: {
+          ...INITIAL_TANK_CLEANING_DETAILS,
+          tankId: 'Product Tank 1',
+          chlorineReagentSachets: '3',
+          chlorinePre: '0.2',
+          chlorinePost: '0.7',
+        },
+      },
+      SAMPLE_METER_CALC,
+    );
+    assert.equal(tcPayload.chlorineReagentSachets, 3);
+    assert.equal(hydrateActivityDetailFields(tcPayload).tankCleaning.chlorineReagentSachets, '3');
+    assert.ok(formatTelemetrySummary(makeActivity('tank_cleaning', tcPayload)).includes('DPD: 3 pcs'));
+  });
 });

@@ -13,6 +13,11 @@ import {
   normalizePulloutDateYMD,
   normalizePulloutTimeHHMM,
 } from '@/lib/well-pullout-types';
+import {
+  CHLORINE_REAGENT_LOCK_HINT,
+  hasReagentUsed,
+  MAX_REAGENT_SACHETS_PER_LOG,
+} from '@/lib/chlorine-reagent';
 
 interface TankCleaningFieldsProps {
   value: TankCleaningFormDetails;
@@ -346,14 +351,69 @@ export default function TankCleaningFields({
 
         <div style={{ display: 'grid', gap: 8 }}>
           <div style={{ padding: 8, borderRadius: 8, border: '1px solid var(--border-light)', background: 'var(--surface-muted)', display: 'grid', gap: 6, fontSize: 11 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-              <strong style={{ color: 'var(--text)', fontSize: 12 }}>Free Cl₂ (0.30–1.50 mg/L)</strong>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+              <strong style={{ color: 'var(--text)', fontSize: 12 }}>Free Cl₂ (0.30–1.50 mg/L / ppm)</strong>
               <span style={verdictBadgeStyle(evalRes.chlorine)}>{evalRes.chlorine}</span>
             </div>
+            <div className="form-grid-sm">
+              <label className="stack-xs text-secondary-xs">
+                Cl₂ DPD Reagents Used (pcs)
+                <input
+                  className="input"
+                  type="number"
+                  inputMode="numeric"
+                  min="0"
+                  max={MAX_REAGENT_SACHETS_PER_LOG}
+                  step="1"
+                  placeholder="0"
+                  aria-label="Cl₂ DPD Reagents Used (pcs)"
+                  value={value.chlorineReagentSachets}
+                  onChange={(e) => {
+                    const nextVal = e.target.value;
+                    const unlocked = hasReagentUsed(nextVal);
+                    patch({
+                      chlorineReagentSachets: nextVal,
+                      ...(unlocked ? {} : { chlorinePre: '', chlorinePost: '' }),
+                    });
+                  }}
+                />
+              </label>
+              <div className="text-secondary-xs">
+                {hasReagentUsed(value.chlorineReagentSachets)
+                  ? `Pre & Post Free Cl₂ unlocked — will deduct ${value.chlorineReagentSachets.trim()} pc(s) from Chlorine DPD Reagent inventory.`
+                  : CHLORINE_REAGENT_LOCK_HINT}
+              </div>
+            </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 }}>
-              <input className="input" placeholder="Pre" value={value.chlorinePre} onChange={(e) => patch({ chlorinePre: e.target.value })} />
-              <input className="input" placeholder="Disinfect" value={value.chlorineDisinfection} onChange={(e) => patch({ chlorineDisinfection: e.target.value })} />
-              <input className="input" placeholder="Post" value={value.chlorinePost} onChange={(e) => patch({ chlorinePost: e.target.value })} />
+              <input
+                className="input"
+                type="number"
+                min="0"
+                step="0.01"
+                disabled={!hasReagentUsed(value.chlorineReagentSachets)}
+                placeholder={hasReagentUsed(value.chlorineReagentSachets) ? 'Pre (mg/L)' : 'Pre (use DPD first)'}
+                aria-label="Free Cl₂ Pre (mg/L)"
+                value={hasReagentUsed(value.chlorineReagentSachets) ? value.chlorinePre : ''}
+                onChange={(e) => patch({ chlorinePre: e.target.value })}
+              />
+              <input
+                className="input"
+                placeholder="Disinfect target (ppm)"
+                aria-label="Free Cl₂ Disinfection Target (ppm)"
+                value={value.chlorineDisinfection}
+                onChange={(e) => patch({ chlorineDisinfection: e.target.value })}
+              />
+              <input
+                className="input"
+                type="number"
+                min="0"
+                step="0.01"
+                disabled={!hasReagentUsed(value.chlorineReagentSachets)}
+                placeholder={hasReagentUsed(value.chlorineReagentSachets) ? 'Post (mg/L)' : 'Post (use DPD first)'}
+                aria-label="Free Cl₂ Post (mg/L)"
+                value={hasReagentUsed(value.chlorineReagentSachets) ? value.chlorinePost : ''}
+                onChange={(e) => patch({ chlorinePost: e.target.value })}
+              />
             </div>
           </div>
 

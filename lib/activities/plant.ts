@@ -85,6 +85,11 @@ import {
   type BackwashVolumeMode,
 } from '../backwash-volume.ts';
 import { parseBackwashUnits, serializeBackwashUnits, validateBackwashUnits } from '../backwash-units.ts';
+import {
+  parseReagentSachets,
+  validateChlorineResidualWithReagent,
+  validateTankCleaningChlorineReagents,
+} from '../chlorine-reagent.ts';
 
 /** Validates required Start/Completion times, Start Pressure In/Out, Product Turbidity (NTU), and Backwash Water Volume inputs. */
 export function validateBackwashTelemetry(input: {
@@ -179,6 +184,7 @@ const PUMP_MONITORING_SPECS: readonly ActivityFieldSpec[] = [
   { key: 'pressurePsi', label: 'Pressure (PSI)', format: withUnit('PSI') },
   { key: 'flowLps', label: 'Flow (LPS)', format: withUnit('LPS') },
   { key: 'totalizerReading', label: 'Totalizer (m³)', format: withUnit('m³') },
+  { key: 'chlorineReagentSachets', label: 'Cl₂ DPD Reagents Used (pcs)', format: withUnit('pcs') },
   { key: 'chlorineResidual', label: 'Chlorine Res. (mg/L)', format: withUnit('mg/L') },
   { key: 'vfdSetFreqHz', label: 'Controller Set Freq. (Hz)', format: withUnit('Hz') },
   { key: 'vfdRawPumpFreqHz', label: 'Raw Pump Set Freq. (Hz)', format: withUnit('Hz') },
@@ -341,6 +347,7 @@ const TANK_CLEANING_SPECS: readonly ActivityFieldSpec[] = [
   { key: 'scopeSurfaceScrubbing', label: 'Scope: Surface Scrubbing & Washing', format: yesOnlyBool },
   { key: 'scopeDisinfection', label: 'Scope: Disinfection & Sanitization', format: yesOnlyBool },
   { key: 'disinfectionContactTime', label: 'Disinfection Contact Time' },
+  { key: 'chlorineReagentSachets', label: 'Cl₂ DPD Reagents Used (pcs)', format: withUnit('pcs') },
   { key: 'chlorinePre', label: 'Free Cl₂ — Pre (mg/L)', format: withUnit('mg/L') },
   { key: 'chlorineDisinfection', label: 'Free Cl₂ — Disinfection (ppm)', format: withUnit('ppm') },
   { key: 'chlorinePost', label: 'Free Cl₂ — Post (mg/L)', format: withUnit('mg/L') },
@@ -382,6 +389,7 @@ const TANK_CLEANING_SKIP_KEYS = new Set<string>([
 
 const WATER_SAMPLING_SPECS: readonly ActivityFieldSpec[] = [
   { key: 'samplePoint', label: 'Sample Point' },
+  { key: 'chlorineReagentSachets', label: 'Cl₂ DPD Reagents Used (pcs)', format: withUnit('pcs') },
   { key: 'chlorineResidual', label: 'Free Cl₂ (mg/L)', format: withUnit('mg/L') },
   { key: 'turbidityNtu', label: 'Turbidity (NTU)', format: withUnit('NTU') },
   { key: 'phLevel', label: 'pH Level' },
@@ -496,17 +504,25 @@ export const PLANT_ACTIVITY_PLUGINS: readonly ActivityPlugin[] = [
     color: '#0369a1',
     formColumn: { column_id: 'ps_mon', others_specify: '' },
     skipDefaultAccountTelemetry: true,
-    validate: (ctx) => validatePumpVfdFrequencies(ctx.details),
+    validate: (ctx) =>
+      validateChlorineResidualWithReagent({
+        chlorineResidual: ctx.details.chlorineResidual,
+        reagentSachets: ctx.details.chlorineReagentSachets,
+        readingLabel: 'Chlorine Res. (mg/L / ppm)',
+      }) ?? validatePumpVfdFrequencies(ctx.details),
     buildDetails: (f) => {
       const vfdSetFreqHz = parseOptionalVfdFreqHz(f.vfdSetFreqHz);
       const vfdRawPumpFreqHz = parseOptionalVfdFreqHz(f.vfdRawPumpFreqHz);
       const vfdBoosterClarifierMmfFreqHz = parseOptionalVfdFreqHz(f.vfdBoosterClarifierMmfFreqHz);
       const vfdDistributionPumpFreqHz = parseOptionalVfdFreqHz(f.vfdDistributionPumpFreqHz);
+      const sachets = parseReagentSachets(f.chlorineReagentSachets);
+      const validSachets = sachets !== null && Number.isFinite(sachets) && sachets > 0 ? sachets : null;
       return {
         pressurePsi: f.pressurePsi ? Number(f.pressurePsi) : null,
         flowLps: f.flowLps ? Number(f.flowLps) : null,
         totalizerReading: f.totalizerReading ? Number(f.totalizerReading) : null,
         chlorineResidual: f.chlorineResidual ? Number(f.chlorineResidual) : null,
+        ...(validSachets !== null ? { chlorineReagentSachets: validSachets } : {}),
         ...(vfdSetFreqHz !== null && !Number.isNaN(vfdSetFreqHz) ? { vfdSetFreqHz } : {}),
         ...(vfdRawPumpFreqHz !== null && !Number.isNaN(vfdRawPumpFreqHz) ? { vfdRawPumpFreqHz } : {}),
         ...(vfdBoosterClarifierMmfFreqHz !== null && !Number.isNaN(vfdBoosterClarifierMmfFreqHz)
@@ -524,6 +540,8 @@ export const PLANT_ACTIVITY_PLUGINS: readonly ActivityPlugin[] = [
       if (prim('flowLps') !== null) parts.push(`${prim('flowLps')} LPS`);
       if (prim('totalizerReading') !== null) parts.push(`Totalizer: ${prim('totalizerReading')} m³`);
       if (prim('chlorineResidual') !== null) parts.push(`Cl₂: ${prim('chlorineResidual')} mg/L`);
+      const sachets = parseReagentSachets(act.details?.chlorineReagentSachets);
+      if (sachets !== null && Number.isFinite(sachets) && sachets > 0) parts.push(`DPD: ${sachets} pcs`);
       if (prim('vfdSetFreqHz') !== null) parts.push(`VFD: ${prim('vfdSetFreqHz')} Hz`);
       if (prim('vfdRawPumpFreqHz') !== null) parts.push(`Raw VFD: ${prim('vfdRawPumpFreqHz')} Hz`);
       if (prim('vfdBoosterClarifierMmfFreqHz') !== null) {
@@ -897,6 +915,12 @@ export const PLANT_ACTIVITY_PLUGINS: readonly ActivityPlugin[] = [
     color: '#0d9488',
     formColumn: { column_id: 'tank_cleaning', others_specify: '' },
     specialPrint: { mode: 'tank_cleaning', label: 'Tank Cleaning Report', color: 'var(--ok-fg)' },
+    validate: ({ details }) =>
+      validateTankCleaningChlorineReagents({
+        chlorinePre: details.tankCleaning.chlorinePre,
+        chlorinePost: details.tankCleaning.chlorinePost,
+        reagentSachets: details.tankCleaning.chlorineReagentSachets,
+      }),
     buildDetails: (f) => buildTankCleaningPayload(f.tankCleaning),
     formatTelemetry: (act) => {
       const tc = hydrateTankCleaningDetails(act.details ?? {});
@@ -908,6 +932,8 @@ export const PLANT_ACTIVITY_PLUGINS: readonly ActivityPlugin[] = [
         tc.totalDowntime.trim() ||
         computeTankDowntime(tc.dateStarted, tc.timeStarted, tc.dateFinished, tc.timeFinished, act.activity_date);
       if (dt) parts.push(`Downtime: ${dt}`);
+      const sachets = parseReagentSachets(tc.chlorineReagentSachets);
+      if (sachets !== null && Number.isFinite(sachets) && sachets > 0) parts.push(`DPD: ${sachets} pcs`);
       if (tc.chlorinePost.trim()) parts.push(`Post Cl₂: ${tc.chlorinePost.trim()} mg/L`);
       if (tc.turbidityPost.trim()) parts.push(`Turbidity: ${tc.turbidityPost.trim()} NTU`);
       if (tc.phPost.trim()) parts.push(`pH: ${tc.phPost.trim()}`);
@@ -933,17 +959,30 @@ export const PLANT_ACTIVITY_PLUGINS: readonly ActivityPlugin[] = [
     category: 'plant',
     color: '#0891b2',
     formColumn: { column_id: 'wq_insp', others_specify: '' },
-    buildDetails: (f) => ({
-      chlorineResidual: f.chlorineResidual !== '' ? Number(f.chlorineResidual) : null,
-      turbidityNtu: f.turbidityNtu !== '' ? Number(f.turbidityNtu) : null,
-      phLevel: f.phLevel !== '' ? Number(f.phLevel) : null,
-      samplePoint: f.samplePoint.trim() || null,
-    }),
+    validate: ({ details }) =>
+      validateChlorineResidualWithReagent({
+        chlorineResidual: details.chlorineResidual,
+        reagentSachets: details.chlorineReagentSachets,
+        readingLabel: 'Free Cl₂ (mg/L / ppm)',
+      }),
+    buildDetails: (f) => {
+      const sachets = parseReagentSachets(f.chlorineReagentSachets);
+      const validSachets = sachets !== null && Number.isFinite(sachets) && sachets > 0 ? sachets : null;
+      return {
+        chlorineResidual: f.chlorineResidual !== '' ? Number(f.chlorineResidual) : null,
+        ...(validSachets !== null ? { chlorineReagentSachets: validSachets } : {}),
+        turbidityNtu: f.turbidityNtu !== '' ? Number(f.turbidityNtu) : null,
+        phLevel: f.phLevel !== '' ? Number(f.phLevel) : null,
+        samplePoint: f.samplePoint.trim() || null,
+      };
+    },
     formatTelemetry: (act) => {
       const { str, prim } = createDetailReaders(act.details ?? {});
       const parts: string[] = [];
       if (str('samplePoint')) parts.push(`Sample Point: ${str('samplePoint')}`);
       if (prim('chlorineResidual') !== null) parts.push(`Cl₂: ${prim('chlorineResidual')} mg/L`);
+      const sachets = parseReagentSachets(act.details?.chlorineReagentSachets);
+      if (sachets !== null && Number.isFinite(sachets) && sachets > 0) parts.push(`DPD: ${sachets} pcs`);
       if (prim('turbidityNtu') !== null) parts.push(`Turb: ${prim('turbidityNtu')} NTU`);
       if (prim('phLevel') !== null) parts.push(`pH: ${prim('phLevel')}`);
       return parts;
@@ -957,8 +996,10 @@ export const PLANT_ACTIVITY_PLUGINS: readonly ActivityPlugin[] = [
     category: 'plant',
     color: '#0e7490',
     formColumn: { column_id: null, others_specify: 'CHLORINE' },
-    validate: ({ details }) => validateChlorineRefill(details.chlorine, details.chlorineResidual),
-    buildDetails: (f) => buildChlorineRefillPayload(f.chlorine, f.chlorineResidual),
+    validate: ({ details }) =>
+      validateChlorineRefill(details.chlorine, details.chlorineResidual, details.chlorineReagentSachets),
+    buildDetails: (f) =>
+      buildChlorineRefillPayload(f.chlorine, f.chlorineResidual, f.chlorineReagentSachets),
     formatTelemetry: (act) => describeChlorineRefill(act.details ?? {}).map((row) => `${row.label}: ${row.value}`),
     formatParameterRowsOverride: (raw) =>
       describeChlorineRefill(raw).map((r, i) => ({

@@ -24,6 +24,7 @@ const INVENTORY_COST_ITEMS: ReadonlyArray<{ code: string; label: string; unit: s
   { code: 'POLYMER_CATIONIC', label: 'Polymer', unit: 'kg' },
   { code: 'CHLORINE_GRAN', label: 'Cl₂ Gran', unit: 'kg' },
   { code: 'CHLORINE_LIQ', label: 'Cl₂ Liq', unit: 'L' },
+  { code: 'CHLORINE_REAGENT', label: 'Cl₂ DPD Reagent', unit: 'pc' },
   { code: 'BAG_FILTER_5UM', label: '5 µm Bag', unit: 'pc' },
   { code: 'DIESEL', label: 'Diesel', unit: 'L' },
 ];

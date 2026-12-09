@@ -1,6 +1,6 @@
 # Supabase Migrations (`bpwi-app`)
 
-Migrations in this folder are strictly numbered (`001`–`068`) and verified by `npm test` (`lib/__tests__/migrations.test.ts`), which checks:
+Migrations in this folder are strictly numbered (`001`–`069`) and verified by `npm test` (`lib/__tests__/migrations.test.ts`), which checks:
 - Sequential numbering with no gaps or duplicates.
 - Documentation drift: every `001`–`NNN` range and "latest migration" reference in this file, the root `README.md`, and `HANDOVER.md` matches the newest file on disk, and every `NNN_name.sql` filename they cite exists. When you add a migration, update those references in the same PR.
 - Every newly created table enables Row Level Security (`ENABLE ROW LEVEL SECURITY`).
@@ -14,7 +14,7 @@ supabase db push
 ```
 
 ### Option B — Supabase SQL Editor (Manual Fallback)
-Run each file in ascending numeric order (`001_init.sql` → `068_polymer_grams_unit.sql`). All migrations are written idempotently (`IF NOT EXISTS`, `CREATE OR REPLACE`, `DROP POLICY IF EXISTS`).
+Run each file in ascending numeric order (`001_init.sql` → `069_chlorine_reagent_quality_checks.sql`). All migrations are written idempotently (`IF NOT EXISTS`, `CREATE OR REPLACE`, `DROP POLICY IF EXISTS`).
 
 ## Optional Local Seeds
 Org-chart structural templates do not commit employee names in migrations. To assign local directory names outside version control, copy `supabase/seeds/org_chart.example.sql` to `supabase/seeds/org_chart.local.sql` (gitignored) or assign holders in `/org-chart`.
@@ -79,3 +79,4 @@ Org-chart structural templates do not commit employee names in migrations. To as
 - `066`: Admin-only `setup_health()` probe (read-only, names and booleans only) that checks representative objects from migrations `053`–`065` so the app can warn "migration NNN not applied" instead of failing silently; surfaced by `GET /api/admin/setup-health` and the admin `SetupHealthBanner` on `/activities`. Add a probe row (re-create the function) when a later migration adds an app-critical table, function, or column.
 - `067`: Restores per-operator read scope on `job_orders`. `013` limited operators to unassigned, own-assigned or self-created rows, but `034` re-created the read policy without that clause and `042` built on it, so any operator could read every job order (including customer account numbers/names). `067` keeps the viewer exclusion (`042`) and sample-log rules (`034`) and re-adds the assignment scope; covered by a PGlite RLS assertion in `lib/__tests__/sql-integration.test.ts`. **Behavior change:** operators no longer see job orders assigned only to other operators.
 - `068`: Lets Polymer (Cationic) dosing logs be entered in grams. `sync_consumable_chemical_dosing()` converts `g`/`gram`/`grams` to kg (÷1000) before deducting Pavia Plant stock; an unrecognised polymer unit now raises instead of being read as kg, and a dose under 1 g (below the 0.001 kg stock precision) is rejected. PAC stays kg or sacks/bags. **Apply this before deploying the frontend that offers the grams option**, otherwise gram logs would be deducted as kg.
+- `069`: Enforces strict Chlorine DPD Reagent usage on water quality checks (`enforce_chlorine_reagent_before_ppm()` trigger on `daily_activities` requires `chlorineReagentSachets >= 1` whenever a Free Cl₂ / chlorine residual reading is logged on `water_sampling`, `pump_monitoring`, `chlorine_refill`, or `tank_cleaning` pre/post checks), adds `sync_consumable_chlorine_reagent()` to automatically deduct `CHLORINE_REAGENT` stock at the resolved inventory site via `sync_consumable_inventory_from_activity()`, and adds migration `069` probes to `setup_health()`.

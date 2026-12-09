@@ -125,6 +125,7 @@ export default function PaviaPlantDashboard({
       d.polymerKg > 0 ||
       d.chlorineGranKg > 0 ||
       d.chlorineLiqL > 0 ||
+      d.chlorineReagentPcs > 0 ||
       d.backwashM3 > 0 ||
       d.newBagFilters > 0 ||
       d.washedBagFilters > 0 ||
@@ -328,6 +329,7 @@ export default function PaviaPlantDashboard({
               Raw: {totals.avgRawTurbidityNtu !== null ? `${totals.avgRawTurbidityNtu.toFixed(2)} NTU` : '—'} · Cl₂:{' '}
               {totals.avgChlorineResidualMgL !== null ? `${totals.avgChlorineResidualMgL.toFixed(2)} mg/L` : '—'} · pH:{' '}
               {totals.avgPhLevel !== null ? totals.avgPhLevel.toFixed(2) : '—'}
+              {totals.chlorineReagentPcs > 0 ? ` · DPD: ${totals.chlorineReagentPcs} pcs` : ''}
             </>
           }
           subtitleTone={totals.maxProductTurbidityNtu !== null && totals.maxProductTurbidityNtu > 1 ? 'danger' : 'default'}
@@ -416,7 +418,7 @@ export default function PaviaPlantDashboard({
             <StatCard
               label="All-In Plant Cost (incl. New Bags)"
               value={formatPhp(totals.allInCostPhp)}
-              subtitle={`PAC ${formatPhp(totals.pacCostPhp)} · Poly ${formatPhp(totals.polymerCostPhp)} · Cl₂ ${formatPhp(totals.chlorineCostPhp)}`}
+              subtitle={`PAC ${formatPhp(totals.pacCostPhp)} · Poly ${formatPhp(totals.polymerCostPhp)} · Cl₂ ${formatPhp(totals.chlorineCostPhp)}${totals.chlorineReagentCostPhp > 0 ? ` · DPD ${formatPhp(totals.chlorineReagentCostPhp)}` : ''}`}
             />
           </div>
           )}

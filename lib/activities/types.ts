@@ -118,6 +118,7 @@ export interface ActivityDetailFieldsState {
   flowLps: string;
   totalizerReading: string;
   chlorineResidual: string;
+  chlorineReagentSachets: string;
   vfdSetFreqHz: string;
   vfdRawPumpFreqHz: string;
   vfdBoosterClarifierMmfFreqHz: string;
