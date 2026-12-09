@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import type { ACTIVITY_BY_ID, DailyActivityRow, JobOrderRow } from '@/lib/activity-types';
 import { formatPrintDate } from '@/lib/date';
 import { formatShiftCode } from '@/lib/roster-helpers';
@@ -57,6 +58,8 @@ interface StandardActivitySheetProps {
   gensetHealth: ReturnType<typeof evaluateGensetHealth> | null;
   gensetGuidance: ReturnType<typeof evaluateGensetDurationGuidance> | null;
   telemetryEntries: ActivityParameterRow[];
+  /** Optional chart of how the pump set frequencies changed over recent readings. */
+  pumpTimeline?: ReactNode;
   preparedSignatureUrl?: string | null;
   verifiedSignatureUrl?: string | null;
 }
@@ -92,6 +95,7 @@ export default function StandardActivitySheet({
   gensetHealth,
   gensetGuidance,
   telemetryEntries,
+  pumpTimeline,
   preparedSignatureUrl = null,
   verifiedSignatureUrl = null,
 }: StandardActivitySheetProps) {
@@ -320,6 +324,8 @@ export default function StandardActivitySheet({
             </table>
           </div>
         )}
+
+        {act && pumpTimeline}
 
         <ReportSignatureGrid
           variant="calm"
