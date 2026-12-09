@@ -100,6 +100,21 @@ function eventTime(a: OutageActivityLike): string {
   return a.completed_at ?? a.started_at ?? a.created_at;
 }
 
+/** Instant of an event in ms. Compared as numbers: ISO strings with different offsets/precision do not sort reliably. */
+function eventMs(a: OutageActivityLike): number {
+  const ms = Date.parse(eventTime(a));
+  return Number.isFinite(ms) ? ms : 0;
+}
+
+/**
+ * Identity of a facility across events. Site names are free text from different logs (or renamed since), so
+ * "Pavia Plant", "pavia plant " and "Pavia  Plant" must be the same facility, otherwise an old shutdown stays
+ * flagged after the plant was restored under a slightly different spelling.
+ */
+function siteKey(site: string): string {
+  return site.trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
 function stateOf(details: Record<string, unknown>): FacilityPowerState {
   if (details.outageEvent === 'shutdown') return 'shutdown';
   if (details.outageCause === 'on_genset') return 'on_genset';
@@ -112,15 +127,17 @@ export function deriveFacilityStatuses(acts: readonly OutageActivityLike[]): Fac
   const latest = new Map<string, OutageActivityLike>();
   for (const a of acts) {
     if (a.activity_type !== FACILITY_OUTAGE_ACTIVITY_TYPE || a.is_sample) continue;
-    const site = (a.site_or_well ?? '').trim();
+    const site = (a.site_or_well ?? '').trim().replace(/\s+/g, ' ');
     if (!site) continue;
-    const prev = latest.get(site);
-    if (!prev || eventTime(a) > eventTime(prev)) latest.set(site, a);
+    const key = siteKey(site);
+    const prev = latest.get(key);
+    if (!prev || eventMs(a) > eventMs(prev)) latest.set(key, a);
   }
   const rank: Record<FacilityPowerState, number> = { shutdown: 0, on_genset: 1, restored: 2, on_grid: 3 };
-  return [...latest.entries()]
-    .map(([site, a]) => ({
-      site,
+  return [...latest.values()]
+    .map((a) => ({
+      // Show the spelling of the latest event, with whitespace tidied
+      site: (a.site_or_well ?? '').trim().replace(/\s+/g, ' '),
       state: stateOf(a.details ?? {}),
       cause: describeCause(a.details ?? {}),
       since: eventTime(a),

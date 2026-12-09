@@ -9,12 +9,14 @@ import type { PmLocationRow } from '@/lib/pm-locations';
 import type { GensetRow } from '@/lib/gensets';
 
 const routerRefreshMock = vi.fn();
+const nav = vi.hoisted(() => ({ params: new URLSearchParams() }));
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({
     push: vi.fn(),
     refresh: routerRefreshMock,
   }),
+  useSearchParams: () => nav.params,
 }));
 
 vi.mock('@/lib/supabase/client', () => ({
@@ -95,6 +97,7 @@ const SAMPLE_ENTRIES = summarizeSiteDirectory({
 
 describe('SitesWorkspace', () => {
   beforeEach(() => {
+    nav.params = new URLSearchParams();
     routerRefreshMock.mockClear();
     window.history.replaceState(null, '', '/sites');
   });
@@ -219,5 +222,60 @@ describe('SitesWorkspace', () => {
     expect(screen.getByRole('heading', { name: 'Manage Gensets & Site Assignments' })).toBeInTheDocument();
     const links = screen.getAllByRole('link', { name: /Open in Sites/i });
     expect(links.map((l) => l.getAttribute('href'))).toEqual(['/sites?tab=locations', '/sites?tab=gensets']);
+  });
+
+  describe('following the URL tab while mounted', () => {
+    const props = {
+      entries: SAMPLE_ENTRIES,
+      today: '2026-12-09',
+      orgId: 'org-1',
+      canManageAssets: true,
+      pmLocations: SAMPLE_PM_LOCATIONS,
+      pmLocationsTableReady: true,
+      areas: [],
+      gensets: [],
+      gensetsTableReady: true,
+    };
+    const selected = (name: RegExp) => screen.getByRole('tab', { name }).getAttribute('aria-selected');
+
+    it('switches tab when ?tab= changes after mount (command palette link while already on /sites)', () => {
+      const { rerender } = render(<SitesWorkspace {...props} initialTab={null} />);
+      expect(selected(/Directory/)).toBe('true');
+
+      nav.params = new URLSearchParams('tab=gensets');
+      rerender(<SitesWorkspace {...props} initialTab="gensets" />);
+      expect(selected(/Gensets/)).toBe('true');
+      expect(selected(/Directory/)).toBe('false');
+
+      nav.params = new URLSearchParams('tab=locations');
+      rerender(<SitesWorkspace {...props} initialTab="locations" />);
+      expect(selected(/Sites & Locations/)).toBe('true');
+    });
+
+    it('re-opens a tab the user already left: deep link, click away, deep link again', async () => {
+      const user = userEvent.setup();
+      nav.params = new URLSearchParams('tab=gensets');
+      const { rerender } = render(<SitesWorkspace {...props} initialTab="gensets" />);
+      expect(selected(/Gensets/)).toBe('true');
+
+      // The user clicks Directory; the app rewrites the URL to /sites (no ?tab=)
+      await user.click(screen.getByRole('tab', { name: /Directory/ }));
+      nav.params = new URLSearchParams();
+      rerender(<SitesWorkspace {...props} initialTab="gensets" />);
+      expect(selected(/Directory/)).toBe('true');
+
+      // Palette link to the gensets tab again: the ?tab= param changes back, so the tab must follow
+      nav.params = new URLSearchParams('tab=gensets');
+      rerender(<SitesWorkspace {...props} initialTab="gensets" />);
+      expect(selected(/Gensets/)).toBe('true');
+    });
+
+    it('never lets a read-only role reach a management tab through the URL', () => {
+      const { rerender } = render(<SitesWorkspace {...props} canManageAssets={false} initialTab={null} />);
+      nav.params = new URLSearchParams('tab=gensets');
+      rerender(<SitesWorkspace {...props} canManageAssets={false} initialTab="gensets" />);
+      expect(screen.queryByRole('tab', { name: /Gensets/ })).toBeNull();
+      expect(screen.getByRole('heading', { name: /Sites & Wells Directory/i })).toBeInTheDocument();
+    });
   });
 });

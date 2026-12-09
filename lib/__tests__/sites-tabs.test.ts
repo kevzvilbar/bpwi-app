@@ -5,7 +5,7 @@ import {
   filterManageableLocations,
   resolveSitesTab,
   type ManageableLocationLike,
-} from '../sites-tabs';
+} from '../sites-tabs.ts';
 
 test('resolveSitesTab restricts non-managers to directory regardless of query param', () => {
   assert.equal(resolveSitesTab('locations', false), 'directory');

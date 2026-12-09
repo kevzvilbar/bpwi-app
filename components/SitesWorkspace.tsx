@@ -1,8 +1,8 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { formatShortDayDate } from '@/lib/date';
 import type { SiteDirectoryEntry } from '@/lib/site-detail';
 import {
@@ -49,6 +49,17 @@ export default function SitesWorkspace({
   const [pmLocations, setPmLocations] = useState<PmLocationRow[]>(initialPmLocations);
   const [gensets, setGensets] = useState<GensetRow[]>(initialGensets);
   const locationsDirtyRef = useRef(false);
+
+  // `initialTab` only seeds the first render. When the URL's ?tab= changes while this page is already open
+  // (e.g. picking "Manage Gensets" in the command palette), follow it instead of keeping the old tab.
+  const searchParams = useSearchParams();
+  const urlTab = searchParams?.get('tab') ?? null;
+  const lastUrlTabRef = useRef(urlTab);
+  useEffect(() => {
+    if (lastUrlTabRef.current === urlTab) return;
+    lastUrlTabRef.current = urlTab;
+    setActiveTab(resolveSitesTab(urlTab, canManageAssets));
+  }, [urlTab, canManageAssets]);
 
   const savedLocations = useMemo(
     () => buildSavedLocationCatalog(pmLocations, areas),
