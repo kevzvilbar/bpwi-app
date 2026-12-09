@@ -1,5 +1,7 @@
 'use client';
 
+import FacilityStatusPanel from '@/components/FacilityStatusPanel';
+import type { FacilityStatus } from '@/lib/facility-outage';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
@@ -94,6 +96,7 @@ export default function ActivitiesMonitor(p: {
   routeBasesTableReady?: boolean;
   canManagePmLocations?: boolean;
   paviaTodayReadingLogged?: boolean;
+  facilityStatuses?: FacilityStatus[];
   trends?: {
     activitiesDaily?: SparklinePoint[];
     plantDistDaily?: SparklinePoint[];
@@ -684,6 +687,7 @@ export default function ActivitiesMonitor(p: {
           </div>
         </AlertBanner>
       )}
+      <FacilityStatusPanel statuses={p.facilityStatuses ?? []} />
       {banner && <AlertBanner tone={banner.tone} onDismiss={() => setBanner(null)}>{banner.text}</AlertBanner>}
 
       <section

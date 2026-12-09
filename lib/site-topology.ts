@@ -311,6 +311,7 @@ const WELL_ONLY_ACTIVITIES = new Set([
 
 const FACILITY_POWER_ACTIVITIES = new Set([
   'pump_monitoring',
+  'facility_outage',
   'thermal_scanning',
   'genset_monitoring',
   'genset_fuel_refill',

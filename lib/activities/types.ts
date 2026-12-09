@@ -193,6 +193,9 @@ export interface ActivityDetailFieldsState {
   scannedEquipment: string;
   maxTempC: string;
   hotspotFound: 'No' | 'Yes';
+  outageEvent: 'shutdown' | 'restoration';
+  outageCause: string;
+  outageCauseOther: string;
   swlMeters: string;
   pwlMeters: string;
 

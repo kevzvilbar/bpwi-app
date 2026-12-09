@@ -10,6 +10,12 @@ import {
   type ActivityParameterRow,
   type ActivityPlugin,
 } from './types.ts';
+import {
+  buildFacilityOutagePayload,
+  describeCause,
+  FACILITY_OUTAGE_ACTIVITY_TYPE,
+  validateFacilityOutage,
+} from '../facility-outage.ts';
 import { buildWellPulloutPayload, hydrateWellPulloutDetails } from '../well-pullout-types.ts';
 import {
   buildTankCleaningPayload,
@@ -286,6 +292,15 @@ const DESLUDGING_SPECS: readonly ActivityFieldSpec[] = [
   },
   { key: 'dischargeClarity', label: 'Discharge Clarity' },
   { key: 'waterLossM3', label: 'Est. Water Loss (m³)', format: withUnit('m³') },
+];
+
+const FACILITY_OUTAGE_SPECS: readonly ActivityFieldSpec[] = [
+  {
+    key: 'outageEvent',
+    label: 'Event',
+    format: (v) => (v === 'shutdown' ? 'Shutdown' : v === 'restoration' ? 'Restoration' : null),
+  },
+  { key: 'outageCause', label: 'Cause', format: (_v, d) => describeCause(d) || null },
 ];
 
 const THERMAL_SCANNING_SPECS: readonly ActivityFieldSpec[] = [
@@ -806,6 +821,25 @@ export const PLANT_ACTIVITY_PLUGINS: readonly ActivityPlugin[] = [
       return parts;
     },
     parameterSpecs: DESLUDGING_SPECS,
+  },
+  {
+    id: FACILITY_OUTAGE_ACTIVITY_TYPE,
+    label: 'Shutdown / Restoration (Pumphouse & Plant)',
+    shortLabel: 'Shutdown/Restore',
+    category: 'plant',
+    color: '#dc2626',
+    formColumn: { column_id: null, others_specify: 'OUTAGE' },
+    skipDefaultAccountTelemetry: true,
+    validate: (ctx) => validateFacilityOutage(ctx.details),
+    buildDetails: (f) => buildFacilityOutagePayload(f),
+    formatTelemetry: (act) => {
+      const d = act.details ?? {};
+      const parts: string[] = [d.outageEvent === 'restoration' ? 'Restored' : 'Shutdown'];
+      const cause = describeCause(d);
+      if (cause) parts.push(cause);
+      return parts;
+    },
+    parameterSpecs: FACILITY_OUTAGE_SPECS,
   },
   {
     id: 'thermal_scanning',

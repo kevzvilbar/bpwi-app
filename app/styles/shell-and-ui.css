@@ -840,3 +840,53 @@ html:not([data-contrast='high']) .app-sidebar .sidebar-brand .topbar-subtitle {
   justify-content: center;
   white-space: nowrap;
 }
+
+/* Facility power status (shutdown / genset) on the Operations Monitor */
+.facility-status-panel {
+  border-left: 4px solid var(--danger, #dc2626);
+}
+.facility-status-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.facility-status-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.facility-status-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) auto minmax(0, 2fr) auto;
+  gap: 4px 12px;
+  align-items: baseline;
+  font-size: 13px;
+}
+.facility-status-site {
+  font-weight: 700;
+}
+.facility-status-state {
+  font-weight: 700;
+  color: var(--danger, #dc2626);
+}
+.facility-status-row.is-on_genset .facility-status-state {
+  color: var(--warn, #b45309);
+}
+.facility-status-since {
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+@media screen and (max-width: 640px) {
+  .facility-status-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .facility-status-cause,
+  .facility-status-since {
+    grid-column: 1 / -1;
+    white-space: normal;
+  }
+}

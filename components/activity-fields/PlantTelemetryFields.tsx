@@ -7,7 +7,14 @@ import {
   resolvePumpVfdConfig,
   type PumpVfdFieldSpec,
 } from '@/lib/pump-vfd';
-import { FieldSection, FormField } from '@/components/ui';
+import { ChipButton, FieldSection, FormField } from '@/components/ui';
+import {
+  defaultCauseFor,
+  FACILITY_OUTAGE_CAUSES,
+  FACILITY_OUTAGE_EVENTS,
+  isValidCause,
+  type FacilityOutageEvent,
+} from '@/lib/facility-outage';
 
 interface PlantFieldSetProps {
   fields: ActivityDetailFieldsState;
@@ -91,6 +98,64 @@ export function WaterSamplingFields({ fields, setFields }: PlantFieldSetProps) {
           <input className="input" type="number" step="0.1" value={fields.phLevel} onChange={(e) => patch({ phLevel: e.target.value })} />
         </FormField>
       </div>
+    </FieldSection>
+  );
+}
+
+export function FacilityOutageFields({ fields, setFields }: PlantFieldSetProps) {
+  const causes = FACILITY_OUTAGE_CAUSES[fields.outageEvent];
+  const changeEvent = (event: FacilityOutageEvent) =>
+    setFields((prev) => ({
+      ...prev,
+      outageEvent: event,
+      outageCause: isValidCause(event, prev.outageCause) ? prev.outageCause : defaultCauseFor(event),
+    }));
+
+  return (
+    <FieldSection title="Shutdown / Restoration" tone="warn">
+      <div className="form-grid-sm">
+        <FormField label="Event *">
+          <div className="row-wrap" role="group" aria-label="Event">
+            {FACILITY_OUTAGE_EVENTS.map((ev) => (
+              <ChipButton
+                key={ev.id}
+                active={fields.outageEvent === ev.id}
+                tone={ev.id === 'shutdown' ? 'danger' : 'ok'}
+                onClick={() => changeEvent(ev.id)}
+              >
+                {ev.label}
+              </ChipButton>
+            ))}
+          </div>
+        </FormField>
+        <FormField label="Cause *">
+          <select
+            className="input"
+            value={fields.outageCause}
+            onChange={(e) => setFields((prev) => ({ ...prev, outageCause: e.target.value }))}
+          >
+            {causes.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.label}
+              </option>
+            ))}
+          </select>
+        </FormField>
+      </div>
+      {fields.outageCause === 'other' && (
+        <FormField label="Specify cause / action needed *">
+          <input
+            className="input"
+            value={fields.outageCauseOther}
+            maxLength={200}
+            placeholder="e.g. Sump pump clogged"
+            onChange={(e) => setFields((prev) => ({ ...prev, outageCauseOther: e.target.value }))}
+          />
+        </FormField>
+      )}
+      <p className="text-secondary-xs">
+        The time of this event is the Completion Time below. Log a Restoration when the facility is back online.
+      </p>
     </FieldSection>
   );
 }

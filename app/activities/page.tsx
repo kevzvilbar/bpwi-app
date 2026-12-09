@@ -1,3 +1,4 @@
+import { deriveFacilityStatuses } from '@/lib/facility-outage';
 import { getProfile } from '@/lib/profile';
 import { manilaToday } from '@/lib/date';
 import {
@@ -77,7 +78,7 @@ export default async function ActivitiesPage({
   const overdueFrom = addDays(date, -180);
   const ownActFilter = !p.canVerifyActivity ? buildOwnActivityOrFilter(p.user?.id, p.operatorId) : null;
 
-  const [areasPrimary, opsRes, profilesRes, shiftsRes, asgRes, standbyRes, pmPrimary, actRes, openJoRes, recentClosedJoRes, hoRes, locationsRes, routeBasesRes, paviaTodayRes, recentActsTrendRes, paviaTrendRes, gensetsRes, openAsgRes] = await Promise.all([
+  const [areasPrimary, opsRes, profilesRes, shiftsRes, asgRes, standbyRes, pmPrimary, actRes, openJoRes, recentClosedJoRes, hoRes, locationsRes, routeBasesRes, paviaTodayRes, recentActsTrendRes, paviaTrendRes, gensetsRes, openAsgRes, outageRes] = await Promise.all([
     p.sb
       .from('area_codes')
       .select('id, code, name, category, background_color, text_color, sub_sites')
@@ -160,6 +161,16 @@ export default async function ActivitiesPage({
       .from('genset_assignments')
       .select('genset_id, effective_from')
       .is('effective_to', null),
+    // Latest shutdown/restoration events (any date) so the monitor can show who is down right now.
+    p.sb
+      .from('daily_activities')
+      .select('id, activity_type, activity_date, site_or_well, started_at, completed_at, created_at, is_sample, details')
+      .eq('activity_type', 'facility_outage')
+      .eq('is_sample', false)
+      .gte('activity_date', addDays(date, -60))
+      .lte('activity_date', date)
+      .order('created_at', { ascending: false })
+      .limit(300),
   ]);
 
   const joError = openJoRes.error ?? recentClosedJoRes.error;
@@ -290,6 +301,7 @@ export default async function ActivitiesPage({
       canManagePmLocations={p.canEdit}
       paviaTodayReadingLogged={paviaTodayReadingLogged}
       trends={{ activitiesDaily, plantDistDaily, waterLossDaily }}
+      facilityStatuses={deriveFacilityStatuses((outageRes.data ?? []) as Parameters<typeof deriveFacilityStatuses>[0])}
       schemaWarning={schemaWarning}
     />
   );

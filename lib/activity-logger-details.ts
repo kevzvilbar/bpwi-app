@@ -190,6 +190,9 @@ export const INITIAL_ACTIVITY_DETAIL_FIELDS: ActivityDetailFieldsState = {
   scannedEquipment: '',
   maxTempC: '',
   hotspotFound: 'No',
+  outageEvent: 'shutdown',
+  outageCause: 'grid_outage',
+  outageCauseOther: '',
   swlMeters: '',
   pwlMeters: '',
   wellPullout: INITIAL_WELL_PULLOUT_DETAILS,
@@ -415,6 +418,9 @@ export function hydrateActivityDetailFields(
   if (d.scannedEquipment) next.scannedEquipment = String(d.scannedEquipment);
   if (d.maxTempC != null) next.maxTempC = String(d.maxTempC);
   if (d.hotspotFound === 'No' || d.hotspotFound === 'Yes') next.hotspotFound = d.hotspotFound;
+  if (d.outageEvent === 'shutdown' || d.outageEvent === 'restoration') next.outageEvent = d.outageEvent;
+  if (typeof d.outageCause === 'string') next.outageCause = d.outageCause;
+  if (typeof d.outageCauseOther === 'string') next.outageCauseOther = d.outageCauseOther;
   if (d.swlMeters != null) next.swlMeters = String(d.swlMeters);
   if (d.pwlMeters != null) next.pwlMeters = String(d.pwlMeters);
   next.wellPullout = hydrateWellPulloutDetails(d);

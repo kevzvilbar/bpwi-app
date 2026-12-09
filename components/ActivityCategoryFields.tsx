@@ -29,6 +29,7 @@ import {
 import {
   PumpMonitoringFields,
   ThermalScanningFields,
+  FacilityOutageFields,
   WaterLevelFields,
   WaterSamplingFields,
 } from '@/components/activity-fields/PlantTelemetryFields';
@@ -131,6 +132,7 @@ const ACTIVITY_FIELD_RENDERERS: Record<string, FieldRenderer> = {
   water_sampling: (p) => <WaterSamplingFields fields={p.fields} setFields={p.setFields} />,
   backwash: (p) => <BackwashFields fields={p.fields} setFields={p.setFields} siteOrWell={p.siteOrWell} />,
   [DESLUDGING_ACTIVITY_TYPE]: (p) => <DesludgingFields fields={p.fields} setFields={p.setFields} />,
+  facility_outage: (p) => <FacilityOutageFields fields={p.fields} setFields={p.setFields} />,
   thermal_scanning: (p) => <ThermalScanningFields fields={p.fields} setFields={p.setFields} />,
   water_level_monitoring: (p) => <WaterLevelFields fields={p.fields} setFields={p.setFields} />,
   well_pull_out: (p) => (
