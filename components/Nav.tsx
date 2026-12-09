@@ -125,6 +125,13 @@ function Icon({ name }: { name: NavIconName }) {
           <polyline points="17 6 23 6 23 12" />
         </svg>
       );
+    case 'plant':
+      return (
+        <svg {...common}>
+          <path d="M2 20V9l6 3V9l6 3V5h3v7l5 2v6z" />
+          <line x1="2" y1="20" x2="22" y2="20" />
+        </svg>
+      );
     case 'water':
       return (
         <svg {...common}>
