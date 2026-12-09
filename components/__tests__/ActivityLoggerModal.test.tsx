@@ -628,7 +628,13 @@ describe('ActivityLoggerModal', () => {
     fireEvent.change(endInput, { target: { value: '00:50' } });
     await waitFor(() => expect(durationInput.value).toBe('28'));
 
-    // Bypass native HTML `required` tooltip via form submit to verify app-level validation guard
+    // Bypass native HTML `required` tooltip via form submit to verify app-level validation guard.
+    // A Pavia backwash must say which MMF(s) were backwashed before anything else is checked.
+    fireEvent.submit(durationInput.closest('form')!);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Select which MMF\(s\) were backwashed/i);
+    await user.click(screen.getByRole('button', { name: 'MMF 3' }));
+    await user.click(screen.getByRole('button', { name: 'MMF 2' }));
+
     fireEvent.submit(durationInput.closest('form')!);
     expect(await screen.findByRole('alert')).toHaveTextContent(/Pressure In before backwash starts/i);
 
@@ -652,6 +658,8 @@ describe('ActivityLoggerModal', () => {
     expect(activityInsertPayloads[0]).toMatchObject({
       activity_type: 'backwash',
       details: {
+        filterUnit: 'MMF 2, MMF 3',
+        filterUnits: ['MMF 2', 'MMF 3'],
         backwashDurationMin: 28,
         backwashPressureInPsi: 35,
         backwashPressureOutPsi: 22,
@@ -696,6 +704,7 @@ describe('ActivityLoggerModal', () => {
       expect((screen.getByLabelText(/Duration \(mins, auto from time\)/i) as HTMLInputElement).value).toBe('30'),
     );
 
+    await user.click(screen.getByRole('button', { name: 'MMF 1' }));
     await user.type(screen.getByLabelText(/Pressure In — Before Backwash \(PSI\)/i), '30');
     await user.type(screen.getByLabelText(/Pressure Out — Before Backwash \(PSI\)/i), '19');
     await user.type(screen.getByLabelText(/Product Turbidity — Start \(NTU\)/i), '1.1');
@@ -753,6 +762,7 @@ describe('ActivityLoggerModal', () => {
       expect((screen.getByLabelText(/Duration \(mins, auto from time\)/i) as HTMLInputElement).value).toBe('30'),
     );
 
+    await user.click(screen.getByRole('button', { name: 'MMF 4' }));
     await user.type(screen.getByLabelText(/Pressure In — Before Backwash \(PSI\)/i), '28');
     await user.type(screen.getByLabelText(/Pressure Out — Before Backwash \(PSI\)/i), '18');
     await user.type(screen.getByLabelText(/Product Turbidity — Start \(NTU\)/i), '0.9');

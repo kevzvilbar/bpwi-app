@@ -1,4 +1,5 @@
 import { buildActivityDetailsFromRegistry } from './activities/registry.ts';
+import { serializeBackwashUnits } from './backwash-units.ts';
 import {
   calcDurationMinutes,
   type ActivityDetailFieldsState,
@@ -391,7 +392,8 @@ export function hydrateActivityDetailFields(
   if (d.turbidityNtu != null) next.turbidityNtu = String(d.turbidityNtu);
   if (d.phLevel != null) next.phLevel = String(d.phLevel);
   if (d.samplePoint) next.samplePoint = String(d.samplePoint);
-  if (d.filterUnit) next.filterUnit = String(d.filterUnit);
+  if (Array.isArray(d.filterUnits) && d.filterUnits.length > 0) next.filterUnit = serializeBackwashUnits(d.filterUnits);
+  else if (d.filterUnit) next.filterUnit = String(d.filterUnit);
   if (d.backwashDurationMin != null) next.backwashDurationMin = String(d.backwashDurationMin);
   if (d.backwashPressureInPsi != null) next.backwashPressureInPsi = String(d.backwashPressureInPsi);
   if (d.backwashPressureOutPsi != null) next.backwashPressureOutPsi = String(d.backwashPressureOutPsi);

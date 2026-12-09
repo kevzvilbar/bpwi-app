@@ -78,6 +78,7 @@ import {
   isEstimatedBackwashMode,
   type BackwashVolumeMode,
 } from '../backwash-volume.ts';
+import { parseBackwashUnits, serializeBackwashUnits, validateBackwashUnits } from '../backwash-units.ts';
 
 /** Validates required Start/Completion times, Start Pressure In/Out, Product Turbidity (NTU), and Backwash Water Volume inputs. */
 export function validateBackwashTelemetry(input: {
@@ -665,7 +666,8 @@ export const PLANT_ACTIVITY_PLUGINS: readonly ActivityPlugin[] = [
     category: 'plant',
     color: '#7c3aed',
     formColumn: { column_id: null, others_specify: 'BACKWASH' },
-    validate: ({ startedHHMM, completedHHMM, details }) =>
+    validate: ({ startedHHMM, completedHHMM, details, siteOrWell }) =>
+      validateBackwashUnits(siteOrWell, details.filterUnit) ??
       validateBackwashTelemetry({
         startedHHMM,
         completedHHMM,
@@ -721,7 +723,9 @@ export const PLANT_ACTIVITY_PLUGINS: readonly ActivityPlugin[] = [
                   backwashFlowUnit: f.backwashFlowUnit,
                 };
       return {
-        filterUnit: f.filterUnit.trim() || null,
+        filterUnit: serializeBackwashUnits(parseBackwashUnits(f.filterUnit)) || null,
+        // Clean list for reporting; `filterUnit` stays the comma-joined text older screens and logs already read.
+        filterUnits: parseBackwashUnits(f.filterUnit),
         backwashDurationMin: f.backwashDurationMin !== '' ? Number(f.backwashDurationMin) : null,
         backwashPressureInPsi: f.backwashPressureInPsi !== '' ? Number(f.backwashPressureInPsi) : null,
         backwashPressureOutPsi: f.backwashPressureOutPsi !== '' ? Number(f.backwashPressureOutPsi) : null,

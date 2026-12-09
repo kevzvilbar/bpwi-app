@@ -305,7 +305,8 @@ describe('activity-logger-details helpers', () => {
     });
 
     assert.deepEqual(buildActivityDetailsPayload('backwash', base, SAMPLE_METER_CALC), {
-      filterUnit: 'MMF-1',
+      filterUnit: 'MMF 1', // legacy spelling "MMF-1" is normalised on save
+      filterUnits: ['MMF 1'],
       backwashDurationMin: 18,
       backwashPressureInPsi: 35,
       backwashPressureOutPsi: 22,

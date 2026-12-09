@@ -12,7 +12,7 @@ import {
   type BackwashFlowUnit,
   type BackwashVolumeMode,
 } from '@/lib/backwash-volume';
-import { isWakeboardPlantSite, WAKEBOARD_FILTER_UNITS } from '@/lib/site-topology';
+import { backwashUnitOptionsForSite, parseBackwashUnits, serializeBackwashUnits } from '@/lib/backwash-units';
 import { Badge, ChipButton, FieldSection, FormField } from '@/components/ui';
 
 interface BackwashFieldsProps {
@@ -22,7 +22,8 @@ interface BackwashFieldsProps {
 }
 
 export default function BackwashFields({ fields, setFields, siteOrWell }: BackwashFieldsProps) {
-  const isWakeboard = isWakeboardPlantSite(siteOrWell);
+  const unitOptions = backwashUnitOptionsForSite(siteOrWell);
+  const selectedUnits = parseBackwashUnits(fields.filterUnit);
   const patch = (updates: Partial<ActivityDetailFieldsState>) =>
     setFields((prev) => ({ ...prev, ...updates }));
 
@@ -59,24 +60,35 @@ export default function BackwashFields({ fields, setFields, siteOrWell }: Backwa
         ) : undefined
       }
     >
-      {isWakeboard && (
+      {unitOptions && (
         <div className="field-subpanel">
-          <span className="section-eyebrow">Wakeboard Filter Unit</span>
-          <div className="row-wrap" role="group" aria-label="Wakeboard Filter Unit">
-            {WAKEBOARD_FILTER_UNITS.map((unit) => {
-              const active = fields.filterUnit === unit;
+          <span className="section-eyebrow">
+            {unitOptions.noun === 'MMF' ? 'MMFs backwashed' : 'Zeomedia filters backwashed'} *
+          </span>
+          <div className="row-wrap" role="group" aria-label={`${unitOptions.noun}s backwashed`}>
+            {unitOptions.units.map((unit) => {
+              const active = selectedUnits.includes(unit);
               return (
                 <ChipButton
                   key={unit}
                   active={active}
                   tone="violet"
-                  onClick={() => patch({ filterUnit: active ? '' : unit })}
+                  onClick={() =>
+                    patch({
+                      filterUnit: serializeBackwashUnits(
+                        active ? selectedUnits.filter((u) => u !== unit) : [...selectedUnits, unit],
+                      ),
+                    })
+                  }
                 >
                   {active ? `✓ ${unit}` : unit}
                 </ChipButton>
               );
             })}
           </div>
+          <span className="text-secondary-xs">
+            Tick every {unitOptions.noun} you backwashed in this run. Water used is shared across the ticked units.
+          </span>
         </div>
       )}
       <div className="form-grid-sm">

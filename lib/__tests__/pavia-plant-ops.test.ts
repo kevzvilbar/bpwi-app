@@ -570,4 +570,65 @@ describe('pavia-plant-ops engine', () => {
     assert.match(csv, /Belcy Bldg\. Meter \(1"" Comm\)/);
     assert.match(csv, /CIP Rinse Meter \(m3\)/);
   });
+
+describe('Pavia MMF backwash tracking by unit', () => {
+  const bw = (id: string, date: string, unit: Record<string, unknown>, before = 100, after = 120) => ({
+    id,
+    activity_date: date,
+    activity_type: 'backwash',
+    site_or_well: 'Pavia Plant',
+    details: {
+      ...unit,
+      backwashVolumeMode: 'metered',
+      backwashMeterBefore: before,
+      backwashMeterAfter: after,
+      backwashPressureInPsi: 22,
+      backwashPressureOutPsi: 15,
+    },
+    is_sample: false,
+  });
+  const unitOf = (health: ReturnType<typeof buildPaviaAssetHealth>, name: string) =>
+    health.mmfUnits.find((m) => m.unitName === name)!;
+
+  it('credits every MMF ticked in a run, and shares the run\'s water between them', () => {
+    const health = buildPaviaAssetHealth({
+      readings: [],
+      today: '2026-12-05',
+      activities: [
+        bw('a1', '2026-12-01', { filterUnit: 'MMF 1, MMF 3', filterUnits: ['MMF 1', 'MMF 3'] }), // 20 m³ shared
+        bw('a2', '2026-12-03', { filterUnit: 'MMF 3', filterUnits: ['MMF 3'] }, 200, 210), // 10 m³
+      ],
+    });
+    assert.equal(unitOf(health, 'MMF 1').runs, 1);
+    assert.equal(unitOf(health, 'MMF 1').totalBackwashM3, 10);
+    assert.equal(unitOf(health, 'MMF 1').lastBackwashDate, '2026-12-01');
+    assert.equal(unitOf(health, 'MMF 1').daysSinceBackwash, 4);
+    assert.equal(unitOf(health, 'MMF 3').runs, 2);
+    assert.equal(unitOf(health, 'MMF 3').totalBackwashM3, 20); // 10 + 10
+    assert.equal(unitOf(health, 'MMF 3').lastBackwashDate, '2026-12-03');
+    // units that were not backwashed stay empty
+    assert.equal(unitOf(health, 'MMF 2').runs, 0);
+    assert.equal(unitOf(health, 'MMF 4').lastBackwashDate, null);
+  });
+
+  it('still reads older logs: a bare filterUnit string with a legacy spelling', () => {
+    const health = buildPaviaAssetHealth({
+      readings: [],
+      today: '2026-12-05',
+      activities: [bw('old', '2026-12-02', { filterUnit: 'MMF-2' })],
+    });
+    assert.equal(unitOf(health, 'MMF 2').runs, 1);
+    assert.equal(unitOf(health, 'MMF 2').totalBackwashM3, 20);
+    assert.equal(unitOf(health, 'MMF 1').runs, 0);
+  });
+
+  it('ignores a backwash whose unit is just the site name (nothing was picked)', () => {
+    const health = buildPaviaAssetHealth({
+      readings: [],
+      today: '2026-12-05',
+      activities: [bw('none', '2026-12-02', { filterUnit: 'Pavia Plant' })],
+    });
+    assert.equal(health.mmfUnits.reduce((n, m) => n + m.runs, 0), 0);
+  });
+});
 });

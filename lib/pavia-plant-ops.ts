@@ -27,6 +27,7 @@ import {
   isDesludgingSite,
 } from './desludging.ts';
 import { extractBackwashWaterLoss } from './water-loss-tabulation.ts';
+import { backwashIncludesUnit, parseBackwashUnits, PAVIA_MMF_UNITS } from './backwash-units.ts';
 
 export type PaviaMeterKey =
   | 'power_meter_kwh'
@@ -1491,22 +1492,22 @@ export function buildPaviaAssetHealth(params: {
     .slice()
     .sort((a, b) => a.activity_date.localeCompare(b.activity_date));
 
-  const mmfUnits: PaviaMmfUnitHealth[] = (['MMF 1', 'MMF 2', 'MMF 3', 'MMF 4'] as const).map((unitName) => {
-    const unitNum = unitName.replace(/\s+/g, '');
+  const backwashedUnits = (d: Record<string, unknown>) => parseBackwashUnits(d.filterUnits ?? d.filterUnit);
+  const mmfUnits: PaviaMmfUnitHealth[] = PAVIA_MMF_UNITS.map((unitName) => {
     const matching = paviaActs.filter((a) => {
       if (a.activity_type !== 'backwash') return false;
-      const d = a.details ?? {};
-      const fu = String(d.filterUnit ?? '').toUpperCase().replace(/\s+/g, '');
-      return fu.includes(unitNum);
+      return backwashIncludesUnit(a.details?.filterUnits ?? a.details?.filterUnit, unitName);
     });
     const latest = matching[matching.length - 1] ?? null;
     const ld = latest?.details ?? {};
     const pIn = optNonNegNum(ld.backwashPressureInPsi);
     const pOut = optNonNegNum(ld.backwashPressureOutPsi);
-    const totalBw = matching.reduce(
-      (sum, a) => sum + (extractBackwashWaterLoss(a.details ?? {}, a.started_at, a.completed_at).volumeM3 ?? 0),
-      0,
-    );
+    // A run covering several MMFs is split evenly, so one log never counts its full volume against each unit.
+    const totalBw = matching.reduce((sum, a) => {
+      const volume = extractBackwashWaterLoss(a.details ?? {}, a.started_at, a.completed_at).volumeM3 ?? 0;
+      const share = backwashedUnits(a.details ?? {}).filter((u) => (PAVIA_MMF_UNITS as readonly string[]).includes(u)).length;
+      return sum + volume / Math.max(1, share);
+    }, 0);
     return {
       unitName,
       runs: matching.length,
