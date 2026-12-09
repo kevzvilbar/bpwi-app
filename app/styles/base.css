@@ -285,20 +285,97 @@ textarea:focus-visible {
 
 /* Shimmer Loading Skeletons */
 @keyframes bpwi-shimmer {
-  0% { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
+  0% { background-position: 180% 0; }
+  100% { background-position: -180% 0; }
 }
 
 .skeleton {
-  background: linear-gradient(
+  display: block;
+  max-width: 100%;
+  background-color: var(--skeleton-base);
+  background-image: linear-gradient(
     90deg,
-    var(--surface-muted) 25%,
-    var(--border-light) 50%,
-    var(--surface-muted) 75%
+    var(--skeleton-base) 0%,
+    var(--skeleton-base) 30%,
+    var(--skeleton-highlight) 50%,
+    var(--skeleton-base) 70%,
+    var(--skeleton-base) 100%
   );
-  background-size: 200% 100%;
-  animation: bpwi-shimmer 1.4s ease-in-out infinite;
+  background-size: 240% 100%;
+  background-repeat: no-repeat;
+  animation: bpwi-shimmer 1.5s ease-in-out infinite;
   border-radius: var(--radius-md);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+    background-image: none;
+  }
+}
+
+.skeleton-page {
+  width: 100%;
+  min-width: 0;
+  margin: 0 auto;
+  padding: 14px 16px 36px;
+  display: grid;
+  gap: 12px;
+}
+
+.skeleton-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.skeleton-header-main {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 200px;
+}
+
+.skeleton-header-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.skeleton-tabs {
+  display: inline-flex;
+  justify-self: start;
+  width: fit-content;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border-light);
+  max-width: 100%;
+}
+
+.skeleton-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
+  gap: 12px;
+}
+
+.skeleton-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 10px;
+}
+
+@media screen and (max-width: 640px) {
+  .skeleton-page {
+    padding: 10px 12px 28px;
+    gap: 10px;
+  }
 }
 
 /* Top App Bar & Bottom Nav */

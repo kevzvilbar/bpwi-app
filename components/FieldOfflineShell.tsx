@@ -28,7 +28,7 @@ import {
   type FieldSnapshotTask,
 } from '@/lib/offline-queue';
 import MobileView from '@/components/MobileView';
-import { EmptyState } from '@/components/ui';
+import { EmptyState, FieldWorkspaceSkeleton } from '@/components/ui';
 
 /**
  * Offline-first app shell for `/field`.
@@ -382,13 +382,7 @@ export default function FieldOfflineShell() {
   }, [refreshOnlineData]);
 
   if (loadingInitial && !snapshot) {
-    return (
-      <div className="tasks-shell stack-md">
-        <div className="card card-pad-sm" role="status">
-          Loading field workspace…
-        </div>
-      </div>
-    );
+    return <FieldWorkspaceSkeleton label="Loading field workspace" />;
   }
 
   if (!snapshot) {

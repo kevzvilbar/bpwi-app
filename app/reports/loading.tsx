@@ -1,19 +1,30 @@
+import {
+  PageHeaderSkeleton,
+  PageSkeletonShell,
+  Skeleton,
+  TabsSkeleton,
+} from '@/components/ui';
+
 export default function ReportsLoading() {
   return (
-    <div style={{ maxWidth: 1120, margin: '0 auto', padding: '12px 16px', display: 'grid', gap: 12 }} aria-busy="true" aria-live="polite" aria-label="Loading accomplishment reports">
-      <div className="card" style={{ padding: 12, display: 'flex', justifyContent: 'space-between', gap: 10 }}>
-        <div className="skeleton" style={{ width: 240, height: 26 }} />
-        <div style={{ display: 'flex', gap: 6 }}>
-          <div className="skeleton" style={{ width: 96, height: 34 }} />
-          <div className="skeleton" style={{ width: 110, height: 34 }} />
-        </div>
-      </div>
+    <PageSkeletonShell label="Loading accomplishment reports" maxWidth={1120}>
+      <PageHeaderSkeleton
+        titleWidth="min(240px, 70%)"
+        subtitleWidth="min(320px, 88%)"
+        actionWidths={[96, 112]}
+      />
+
+      <TabsSkeleton widths={[108, 122, 116]} />
+
       {Array.from({ length: 3 }).map((_, i) => (
-        <div key={i} className="card" style={{ padding: 14, display: 'grid', gap: 10 }}>
-          <div className="skeleton" style={{ width: 280, height: 20 }} />
-          <div className="skeleton" style={{ height: 84 }} />
+        <div key={i} className="card card-pad stack-sm">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <Skeleton width="min(260px, 72%)" height={20} />
+            <Skeleton width={82} height={22} radius={999} />
+          </div>
+          <Skeleton width="100%" height={80} />
         </div>
       ))}
-    </div>
+    </PageSkeletonShell>
   );
 }

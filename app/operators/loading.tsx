@@ -1,16 +1,32 @@
+import {
+  PageHeaderSkeleton,
+  PageSkeletonShell,
+  Skeleton,
+  TabsSkeleton,
+} from '@/components/ui';
+
 export default function OperatorsLoading() {
   return (
-    <div style={{ maxWidth: 1200, margin: '0 auto', padding: '12px 16px', display: 'grid', gap: 12 }} aria-busy="true" aria-live="polite" aria-label="Loading setup">
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        {Array.from({ length: 5 }).map((_, i) => (
-          <div key={i} className="skeleton" style={{ width: 120, height: 36 }} />
-        ))}
+    <PageSkeletonShell label="Loading operators and setup" maxWidth={1280}>
+      <PageHeaderSkeleton
+        titleWidth="min(240px, 70%)"
+        subtitleWidth="min(360px, 90%)"
+        actionWidths={[132]}
+      />
+
+      <TabsSkeleton widths={[108, 102, 114, 96, 94, 118]} />
+
+      <div className="card card-pad-sm" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+        <Skeleton width="min(260px, 100%)" height={34} style={{ flex: '1 1 180px' }} />
+        <Skeleton width={72} height={28} radius={999} />
+        <Skeleton width={78} height={28} radius={999} />
       </div>
-      <div className="card" style={{ padding: 14, display: 'grid', gap: 8 }}>
+
+      <div className="card card-pad stack-xs">
         {Array.from({ length: 8 }).map((_, i) => (
-          <div key={i} className="skeleton" style={{ height: 38 }} />
+          <Skeleton key={i} height={38} />
         ))}
       </div>
-    </div>
+    </PageSkeletonShell>
   );
 }

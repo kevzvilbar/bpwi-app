@@ -1,15 +1,19 @@
-export default function ReportsLoading() {
+import { PageHeaderSkeleton, PageSkeletonShell, Skeleton } from '@/components/ui';
+
+export default function LeaveLoading() {
   return (
-    <div style={{ maxWidth: 1200, margin: '0 auto', padding: '12px 16px', display: 'grid', gap: 12 }} aria-busy="true" aria-live="polite" aria-label="Loading reports">
-      <div className="card" style={{ padding: 12, display: 'flex', justifyContent: 'space-between', gap: 10 }}>
-        <div className="skeleton" style={{ width: 200, height: 26 }} />
-        <div className="skeleton" style={{ width: 160, height: 34 }} />
-      </div>
-      <div className="card" style={{ padding: 14, display: 'grid', gap: 8 }}>
-        {Array.from({ length: 10 }).map((_, i) => (
-          <div key={i} className="skeleton" style={{ height: 34 }} />
+    <PageSkeletonShell label="Loading leave records" maxWidth={1200}>
+      <PageHeaderSkeleton
+        titleWidth="min(200px, 65%)"
+        subtitleWidth="min(300px, 85%)"
+        actionWidths={[136]}
+      />
+
+      <div className="card card-pad stack-xs">
+        {Array.from({ length: 8 }).map((_, i) => (
+          <Skeleton key={i} height={36} />
         ))}
       </div>
-    </div>
+    </PageSkeletonShell>
   );
 }

@@ -1,11 +1,19 @@
+import { PageHeaderSkeleton, PageSkeletonShell, Skeleton } from '@/components/ui';
+
 export default function GenerateLoading() {
   return (
-    <div style={{ maxWidth: 960, margin: '0 auto', padding: '12px 16px', display: 'grid', gap: 12 }} aria-busy="true" aria-live="polite" aria-label="Loading schedule generator">
-      <div className="card" style={{ padding: 14, display: 'grid', gap: 10 }}>
-        <div className="skeleton" style={{ width: 220, height: 26 }} />
-        <div className="skeleton" style={{ height: 42 }} />
-        <div className="skeleton" style={{ height: 180 }} />
+    <PageSkeletonShell label="Loading schedule generator" maxWidth={960}>
+      <PageHeaderSkeleton
+        titleWidth="min(220px, 68%)"
+        subtitleWidth="min(320px, 88%)"
+        actionWidths={[]}
+      />
+
+      <div className="card card-pad stack-sm">
+        <Skeleton width="min(220px, 70%)" height={22} />
+        <Skeleton width="100%" height={42} />
+        <Skeleton width="100%" height={180} />
       </div>
-    </div>
+    </PageSkeletonShell>
   );
 }
