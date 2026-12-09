@@ -172,18 +172,17 @@ export default function BagFilterFields({ fields, setFields, siteOrWell }: BagFi
           <span className="text-xs font-bold">
             Pavia Plant Filter Housings Replaced ({(bf.housings ?? []).length} selected — optional if washing only)
           </span>
-          <div className="stack-xs">
+          <div className="bf-housing-grid" role="group" aria-label="Filter housings by MMF unit">
             {PAVIA_BAG_FILTER_HOUSING_GROUPS.map((grp) => (
-              <div key={grp.unitLabel} className="row-wrap" style={{ alignItems: 'center', gap: 6 }}>
-                <span className="text-secondary-xs" style={{ minWidth: 48, fontWeight: 700 }}>
-                  {grp.unitLabel}:
-                </span>
+              <div key={grp.unitLabel} className="bf-housing-row">
+                <span className="bf-housing-unit">{grp.unitLabel}</span>
                 {grp.housings.map((tag) => {
                   const selected = (bf.housings ?? []).includes(tag);
                   return (
                     <ChipButton
                       key={tag}
                       size="xs"
+                      className="bf-housing-chip"
                       active={selected}
                       tone="accent"
                       onClick={() => toggleHousing(tag)}
