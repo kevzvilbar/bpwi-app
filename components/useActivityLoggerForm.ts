@@ -67,6 +67,7 @@ import {
 import { USER_SIGNATURE_UPDATED_EVENT } from '@/components/SignaturePadModal';
 import {
   CHLORINE_REFILL_ACTIVITY_TYPE,
+  clearDualChlorinationPointState,
   isDualChlorinationPlantSite,
 } from '@/lib/chlorine-refill';
 import {
@@ -346,11 +347,10 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
         }
       }
       if (activityType === CHLORINE_REFILL_ACTIVITY_TYPE && !isDualChlorinationPlantSite(nextSite)) {
-        setDetails((prev) =>
-          prev.chlorine.chlorinationPoint
-            ? { ...prev, chlorine: { ...prev.chlorine, chlorinationPoint: '' } }
-            : prev,
-        );
+        setDetails((prev) => {
+          const cleared = clearDualChlorinationPointState(prev.chlorine);
+          return cleared === prev.chlorine ? prev : { ...prev, chlorine: cleared };
+        });
       }
       if (activityType === 'pump_monitoring') {
         const allowed = new Set(resolvePumpVfdConfig(nextSite).fields.map((f) => f.key));

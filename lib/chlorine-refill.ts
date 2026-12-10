@@ -78,6 +78,14 @@ export interface ChlorineRefillFormState {
   amountAdded: string;
   amountUnit: ChlorineAmountUnit;
   waterAddedLiters: string;
+  rawDrumLevelBefore: string;
+  rawDrumLevelAfter: string;
+  rawAmountAdded: string;
+  rawWaterAddedLiters: string;
+  productDrumLevelBefore: string;
+  productDrumLevelAfter: string;
+  productAmountAdded: string;
+  productWaterAddedLiters: string;
 }
 
 export const INITIAL_CHLORINE_REFILL_STATE: ChlorineRefillFormState = {
@@ -89,6 +97,14 @@ export const INITIAL_CHLORINE_REFILL_STATE: ChlorineRefillFormState = {
   amountAdded: '',
   amountUnit: 'kg',
   waterAddedLiters: '',
+  rawDrumLevelBefore: '',
+  rawDrumLevelAfter: '',
+  rawAmountAdded: '',
+  rawWaterAddedLiters: '',
+  productDrumLevelBefore: '',
+  productDrumLevelAfter: '',
+  productAmountAdded: '',
+  productWaterAddedLiters: '',
 };
 
 const NUMERIC_KEYS = [
@@ -96,6 +112,14 @@ const NUMERIC_KEYS = [
   'drumLevelAfter',
   'amountAdded',
   'waterAddedLiters',
+  'rawDrumLevelBefore',
+  'rawDrumLevelAfter',
+  'rawAmountAdded',
+  'rawWaterAddedLiters',
+  'productDrumLevelBefore',
+  'productDrumLevelAfter',
+  'productAmountAdded',
+  'productWaterAddedLiters',
 ] as const;
 
 function numOrNull(raw: string): number | null {
@@ -103,6 +127,107 @@ function numOrNull(raw: string): number | null {
   if (!trimmed) return null;
   const n = Number(trimmed);
   return Number.isFinite(n) ? n : null;
+}
+
+function roundQty(n: number): number {
+  return Math.round(n * 10000) / 10000;
+}
+
+export function computeCombinedChlorineAdded(
+  f: Pick<ChlorineRefillFormState, 'rawAmountAdded' | 'productAmountAdded'>,
+): number | null {
+  const raw = numOrNull(f.rawAmountAdded);
+  const prod = numOrNull(f.productAmountAdded);
+  if (raw === null && prod === null) return null;
+  return roundQty((raw ?? 0) + (prod ?? 0));
+}
+
+export function computeCombinedWaterAdded(
+  f: Pick<ChlorineRefillFormState, 'rawWaterAddedLiters' | 'productWaterAddedLiters'>,
+): number | null {
+  const raw = numOrNull(f.rawWaterAddedLiters);
+  const prod = numOrNull(f.productWaterAddedLiters);
+  if (raw === null && prod === null) return null;
+  return roundQty((raw ?? 0) + (prod ?? 0));
+}
+
+/**
+ * Transitions between Raw Water, Product Water, and Both while carrying already-entered
+ * drum readings into the appropriate fields so operators do not lose typed values.
+ */
+export function applyChlorinationPointChange(
+  prev: ChlorineRefillFormState,
+  nextPoint: ChlorinationPoint,
+): ChlorineRefillFormState {
+  if (prev.chlorinationPoint === nextPoint) return prev;
+  const next: ChlorineRefillFormState = { ...prev, chlorinationPoint: nextPoint };
+
+  if (nextPoint === 'both') {
+    const hasSingle = Boolean(
+      prev.drumLevelBefore.trim() ||
+        prev.drumLevelAfter.trim() ||
+        prev.amountAdded.trim() ||
+        prev.waterAddedLiters.trim(),
+    );
+    if (hasSingle) {
+      if (prev.chlorinationPoint === 'product_water') {
+        if (!next.productDrumLevelBefore.trim()) next.productDrumLevelBefore = prev.drumLevelBefore;
+        if (!next.productDrumLevelAfter.trim()) next.productDrumLevelAfter = prev.drumLevelAfter;
+        if (!next.productAmountAdded.trim()) next.productAmountAdded = prev.amountAdded;
+        if (!next.productWaterAddedLiters.trim()) next.productWaterAddedLiters = prev.waterAddedLiters;
+      } else {
+        if (!next.rawDrumLevelBefore.trim()) next.rawDrumLevelBefore = prev.drumLevelBefore;
+        if (!next.rawDrumLevelAfter.trim()) next.rawDrumLevelAfter = prev.drumLevelAfter;
+        if (!next.rawAmountAdded.trim()) next.rawAmountAdded = prev.amountAdded;
+        if (!next.rawWaterAddedLiters.trim()) next.rawWaterAddedLiters = prev.waterAddedLiters;
+      }
+    }
+    return next;
+  }
+
+  if (prev.chlorinationPoint === 'both') {
+    if (nextPoint === 'raw_water') {
+      if (prev.rawDrumLevelBefore.trim()) next.drumLevelBefore = prev.rawDrumLevelBefore;
+      if (prev.rawDrumLevelAfter.trim()) next.drumLevelAfter = prev.rawDrumLevelAfter;
+      if (prev.rawAmountAdded.trim()) next.amountAdded = prev.rawAmountAdded;
+      if (prev.rawWaterAddedLiters.trim()) next.waterAddedLiters = prev.rawWaterAddedLiters;
+    } else if (nextPoint === 'product_water') {
+      if (prev.productDrumLevelBefore.trim()) next.drumLevelBefore = prev.productDrumLevelBefore;
+      if (prev.productDrumLevelAfter.trim()) next.drumLevelAfter = prev.productDrumLevelAfter;
+      if (prev.productAmountAdded.trim()) next.amountAdded = prev.productAmountAdded;
+      if (prev.productWaterAddedLiters.trim()) next.waterAddedLiters = prev.productWaterAddedLiters;
+    }
+  }
+
+  return next;
+}
+
+/** Clears chlorination point and dual-drum fields when switching to a single-chlorination site. */
+export function clearDualChlorinationPointState(prev: ChlorineRefillFormState): ChlorineRefillFormState {
+  const hasDualFields = Boolean(
+    prev.chlorinationPoint ||
+      prev.rawDrumLevelBefore ||
+      prev.rawDrumLevelAfter ||
+      prev.rawAmountAdded ||
+      prev.rawWaterAddedLiters ||
+      prev.productDrumLevelBefore ||
+      prev.productDrumLevelAfter ||
+      prev.productAmountAdded ||
+      prev.productWaterAddedLiters,
+  );
+  if (!hasDualFields) return prev;
+  return {
+    ...prev,
+    chlorinationPoint: '',
+    rawDrumLevelBefore: '',
+    rawDrumLevelAfter: '',
+    rawAmountAdded: '',
+    rawWaterAddedLiters: '',
+    productDrumLevelBefore: '',
+    productDrumLevelAfter: '',
+    productAmountAdded: '',
+    productWaterAddedLiters: '',
+  };
 }
 
 export function hydrateChlorineRefillDetails(d: Record<string, unknown>): ChlorineRefillFormState {
@@ -125,6 +250,34 @@ export function buildChlorineRefillPayload(
   const sachets = parseReagentSachets(chlorineReagentSachets);
   const validSachets = sachets !== null && Number.isFinite(sachets) && sachets > 0 ? sachets : null;
   const chlorinationPoint = normalizeChlorinationPoint(f.chlorinationPoint);
+
+  if (chlorinationPoint === 'both') {
+    const rawAmountAdded = numOrNull(f.rawAmountAdded);
+    const productAmountAdded = numOrNull(f.productAmountAdded);
+    const combinedAmountAdded = computeCombinedChlorineAdded(f);
+    const combinedWaterAdded = computeCombinedWaterAdded(f);
+    return {
+      chlorinationPoint: 'both',
+      chemicalType: f.chemicalType || null,
+      drumLevelUnit: f.drumLevelUnit,
+      drumLevelBefore: null,
+      drumLevelAfter: null,
+      amountAdded: combinedAmountAdded,
+      amountUnit: f.amountUnit,
+      waterAddedLiters: combinedWaterAdded,
+      rawDrumLevelBefore: numOrNull(f.rawDrumLevelBefore),
+      rawDrumLevelAfter: numOrNull(f.rawDrumLevelAfter),
+      rawAmountAdded,
+      rawWaterAddedLiters: numOrNull(f.rawWaterAddedLiters),
+      productDrumLevelBefore: numOrNull(f.productDrumLevelBefore),
+      productDrumLevelAfter: numOrNull(f.productDrumLevelAfter),
+      productAmountAdded,
+      productWaterAddedLiters: numOrNull(f.productWaterAddedLiters),
+      chlorineResidual: numOrNull(chlorineResidual),
+      ...(validSachets !== null ? { chlorineReagentSachets: validSachets } : {}),
+    };
+  }
+
   return {
     ...(chlorinationPoint ? { chlorinationPoint } : {}),
     chemicalType: f.chemicalType || null,
@@ -146,17 +299,33 @@ export function validateChlorineRefill(
   chlorineReagentSachets = '',
   siteOrWell?: string | null,
 ): string | null {
-  if (isDualChlorinationPlantSite(siteOrWell) && !normalizeChlorinationPoint(f.chlorinationPoint)) {
+  const chlorinationPoint = normalizeChlorinationPoint(f.chlorinationPoint);
+  if (isDualChlorinationPlantSite(siteOrWell) && !chlorinationPoint) {
     return 'Select which chlorination point was refilled (Raw Water, Product Water, or Both).';
   }
   const levelMax = f.drumLevelUnit === '%' ? 100 : null;
-  const fields: Array<[label: string, raw: string, max: number | null]> = [
-    ['Drum level before refill', f.drumLevelBefore, levelMax],
-    ['Drum level after refill', f.drumLevelAfter, levelMax],
-    ['Chlorine added', f.amountAdded, null],
-    ['Water added', f.waterAddedLiters, null],
-    ['Residual chlorine', chlorineResidual, null],
-  ];
+  const isBoth = chlorinationPoint === 'both';
+
+  const fields: Array<[label: string, raw: string, max: number | null]> = isBoth
+    ? [
+        ['Raw Water drum level before refill', f.rawDrumLevelBefore, levelMax],
+        ['Raw Water drum level after refill', f.rawDrumLevelAfter, levelMax],
+        ['Raw Water chlorine added', f.rawAmountAdded, null],
+        ['Raw Water water added', f.rawWaterAddedLiters, null],
+        ['Product Water drum level before refill', f.productDrumLevelBefore, levelMax],
+        ['Product Water drum level after refill', f.productDrumLevelAfter, levelMax],
+        ['Product Water chlorine added', f.productAmountAdded, null],
+        ['Product Water water added', f.productWaterAddedLiters, null],
+        ['Residual chlorine', chlorineResidual, null],
+      ]
+    : [
+        ['Drum level before refill', f.drumLevelBefore, levelMax],
+        ['Drum level after refill', f.drumLevelAfter, levelMax],
+        ['Chlorine added', f.amountAdded, null],
+        ['Water added', f.waterAddedLiters, null],
+        ['Residual chlorine', chlorineResidual, null],
+      ];
+
   for (const [label, raw, max] of fields) {
     if (!raw.trim()) continue;
     const n = numOrNull(raw);
@@ -169,8 +338,13 @@ export function validateChlorineRefill(
     readingLabel: 'Residual chlorine (mg/L / ppm)',
   });
   if (reagentErr) return reagentErr;
-  if (!f.drumLevelBefore.trim()) return 'Enter the chlorine level of the drum before refilling.';
-  if (!f.chemicalType.trim()) return 'Select the chlorine chemical type.';
+
+  if (!f.chemicalType.trim()) {
+    if (!isBoth && !f.drumLevelBefore.trim()) {
+      return 'Enter the chlorine level of the drum before refilling.';
+    }
+    return 'Select the chlorine chemical type.';
+  }
   const expectedUnit = expectedChlorineUnit(f.chemicalType);
   if (!expectedUnit) {
     return 'Select a valid chlorine chemical type (liquid 12.5% or granules 70%).';
@@ -178,6 +352,20 @@ export function validateChlorineRefill(
   if (f.amountUnit !== expectedUnit) {
     return `${f.chemicalType} must be measured in ${expectedUnit === 'L' ? 'liters (L)' : 'kilograms (kg)'}.`;
   }
+
+  if (isBoth) {
+    if (!f.rawDrumLevelBefore.trim()) return 'Enter the Raw Water drum level before refilling.';
+    if (!((numOrNull(f.rawAmountAdded) ?? 0) > 0)) {
+      return 'Enter how much chlorine was added to the Raw Water drum (more than 0).';
+    }
+    if (!f.productDrumLevelBefore.trim()) return 'Enter the Product Water drum level before refilling.';
+    if (!((numOrNull(f.productAmountAdded) ?? 0) > 0)) {
+      return 'Enter how much chlorine was added to the Product Water drum (more than 0).';
+    }
+    return null;
+  }
+
+  if (!f.drumLevelBefore.trim()) return 'Enter the chlorine level of the drum before refilling.';
   if (!((numOrNull(f.amountAdded) ?? 0) > 0)) return 'Enter how much chlorine was added (more than 0).';
   return null;
 }
@@ -186,6 +374,18 @@ export function validateChlorineRefill(
 export function isDrumLevelLowerAfterRefill(f: ChlorineRefillFormState): boolean {
   const before = numOrNull(f.drumLevelBefore);
   const after = numOrNull(f.drumLevelAfter);
+  return before !== null && after !== null && after < before;
+}
+
+export function isRawDrumLevelLowerAfterRefill(f: ChlorineRefillFormState): boolean {
+  const before = numOrNull(f.rawDrumLevelBefore);
+  const after = numOrNull(f.rawDrumLevelAfter);
+  return before !== null && after !== null && after < before;
+}
+
+export function isProductDrumLevelLowerAfterRefill(f: ChlorineRefillFormState): boolean {
+  const before = numOrNull(f.productDrumLevelBefore);
+  const after = numOrNull(f.productDrumLevelAfter);
   return before !== null && after !== null && after < before;
 }
 
@@ -209,11 +409,45 @@ export function describeChlorineRefill(d: Record<string, unknown>): ChlorineRefi
   const pointLabel = formatChlorinationPointLabel(f.chlorinationPoint);
   if (pointLabel) add('Chlorination point', pointLabel);
   if (f.chemicalType) add('Chemical', f.chemicalType);
-  if (f.drumLevelBefore || f.drumLevelAfter) {
-    add('Drum level (before → after)', `${level(f.drumLevelBefore)} → ${level(f.drumLevelAfter)}`);
+
+  const hasDualDrum =
+    f.chlorinationPoint === 'both' &&
+    Boolean(
+      f.rawDrumLevelBefore ||
+        f.rawDrumLevelAfter ||
+        f.rawAmountAdded ||
+        f.productDrumLevelBefore ||
+        f.productDrumLevelAfter ||
+        f.productAmountAdded,
+    );
+
+  if (hasDualDrum) {
+    if (f.rawDrumLevelBefore || f.rawDrumLevelAfter) {
+      add('Raw Water drum (before → after)', `${level(f.rawDrumLevelBefore)} → ${level(f.rawDrumLevelAfter)}`);
+    }
+    if (f.rawAmountAdded) add('Raw Water chlorine added', `${f.rawAmountAdded} ${f.amountUnit}`);
+    if (f.rawWaterAddedLiters) add('Raw Water water added', `${f.rawWaterAddedLiters} L`);
+
+    if (f.productDrumLevelBefore || f.productDrumLevelAfter) {
+      add('Product Water drum (before → after)', `${level(f.productDrumLevelBefore)} → ${level(f.productDrumLevelAfter)}`);
+    }
+    if (f.productAmountAdded) add('Product Water chlorine added', `${f.productAmountAdded} ${f.amountUnit}`);
+    if (f.productWaterAddedLiters) add('Product Water water added', `${f.productWaterAddedLiters} L`);
+
+    const totalAmt = f.amountAdded || (computeCombinedChlorineAdded(f) != null ? String(computeCombinedChlorineAdded(f)) : '');
+    if (totalAmt) add('Total chlorine added', `${totalAmt} ${f.amountUnit}`);
+    if (f.rawWaterAddedLiters && f.productWaterAddedLiters) {
+      const totalWater = f.waterAddedLiters || (computeCombinedWaterAdded(f) != null ? String(computeCombinedWaterAdded(f)) : '');
+      if (totalWater) add('Total water added', `${totalWater} L`);
+    }
+  } else {
+    if (f.drumLevelBefore || f.drumLevelAfter) {
+      add('Drum level (before → after)', `${level(f.drumLevelBefore)} → ${level(f.drumLevelAfter)}`);
+    }
+    if (f.amountAdded) add('Chlorine added', `${f.amountAdded} ${f.amountUnit}`);
+    if (f.waterAddedLiters) add('Water added', `${f.waterAddedLiters} L`);
   }
-  if (f.amountAdded) add('Chlorine added', `${f.amountAdded} ${f.amountUnit}`);
-  if (f.waterAddedLiters) add('Water added', `${f.waterAddedLiters} L`);
+
   const stroke = setting(rawStr('pumpStrokePct'), rawStr('newPumpStrokePct'));
   if (stroke) add('Dosing pump stroke', stroke);
   const speed = setting(rawStr('pumpSpeedPct'), rawStr('newPumpSpeedPct'));

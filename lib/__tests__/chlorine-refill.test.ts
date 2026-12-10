@@ -2,11 +2,16 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   INITIAL_CHLORINE_REFILL_STATE,
+  applyChlorinationPointChange,
+  clearDualChlorinationPointState,
+  computeCombinedChlorineAdded,
   describeChlorineRefill,
   expectedChlorineUnit,
   formatChlorinationPointLabel,
   isDrumLevelLowerAfterRefill,
   isDualChlorinationPlantSite,
+  isProductDrumLevelLowerAfterRefill,
+  isRawDrumLevelLowerAfterRefill,
   normalizeChlorinationPoint,
   validateChlorineRefill,
   type ChlorineRefillFormState,
@@ -28,6 +33,22 @@ const filled: ChlorineRefillFormState = {
   amountAdded: '2.5',
   amountUnit: 'kg',
   waterAddedLiters: '40',
+};
+
+const filledBoth: ChlorineRefillFormState = {
+  ...INITIAL_CHLORINE_REFILL_STATE,
+  chlorinationPoint: 'both',
+  chemicalType: 'Calcium Hypochlorite 70% (granules)',
+  drumLevelUnit: 'L',
+  amountUnit: 'kg',
+  rawDrumLevelBefore: '20',
+  rawDrumLevelAfter: '60',
+  rawAmountAdded: '1.2',
+  rawWaterAddedLiters: '40',
+  productDrumLevelBefore: '15',
+  productDrumLevelAfter: '55',
+  productAmountAdded: '2.3',
+  productWaterAddedLiters: '35',
 };
 
 const payloadOf = (chlorine: ChlorineRefillFormState, residual = '0.8') =>
@@ -65,26 +86,33 @@ describe('chlorine refill activity', () => {
     }
   });
 
-  it('requires chlorinationPoint for Pavia Plant and Wakeboard but not for other sites', () => {
+  it('requires chlorinationPoint for Pavia Plant and Wakeboard and validates both drums when Both is selected', () => {
     assert.match(validateChlorineRefill(filled, '', '', 'Pavia Plant')!, /chlorination point/i);
     assert.match(validateChlorineRefill(filled, '', '', 'Wakeboard Plant')!, /chlorination point/i);
     assert.match(validateChlorineRefill(filled, '', '', 'Wakeboard')!, /chlorination point/i);
 
-    for (const point of ['raw_water', 'product_water', 'both'] as const) {
+    for (const point of ['raw_water', 'product_water'] as const) {
       assert.equal(validateChlorineRefill({ ...filled, chlorinationPoint: point }, '', '', 'Pavia Plant'), null);
       assert.equal(validateChlorineRefill({ ...filled, chlorinationPoint: point }, '', '', 'Wakeboard Plant'), null);
     }
+
+    assert.equal(validateChlorineRefill(filledBoth, '', '', 'Pavia Plant'), null);
+    assert.equal(validateChlorineRefill(filledBoth, '', '', 'Wakeboard Plant'), null);
+    assert.match(validateChlorineRefill({ ...filledBoth, rawDrumLevelBefore: '' }, '', '', 'Pavia Plant')!, /Raw Water drum level/i);
+    assert.match(validateChlorineRefill({ ...filledBoth, rawAmountAdded: '' }, '', '', 'Pavia Plant')!, /Raw Water drum/i);
+    assert.match(validateChlorineRefill({ ...filledBoth, productDrumLevelBefore: '' }, '', '', 'Pavia Plant')!, /Product Water drum level/i);
+    assert.match(validateChlorineRefill({ ...filledBoth, productAmountAdded: '0' }, '', '', 'Pavia Plant')!, /Product Water drum/i);
+    assert.match(validateChlorineRefill({ ...filledBoth, drumLevelUnit: '%', productDrumLevelAfter: '110' }, '', '', 'Pavia Plant')!, /more than 100%/);
 
     assert.equal(validateChlorineRefill(filled, '', '', 'Well 1'), null);
     assert.equal(validateChlorineRefill(filled, '', '', 'BAR Well 1'), null);
     assert.equal(validateChlorineRefill(filled, '', '', null), null);
   });
 
-  it('round-trips chlorinationPoint and formats it across cards, details, and accomplishment reports', () => {
-    const cases: Array<{ value: 'raw_water' | 'product_water' | 'both'; label: string }> = [
+  it('round-trips single chlorinationPoint and formats it across cards, details, and accomplishment reports', () => {
+    const cases: Array<{ value: 'raw_water' | 'product_water'; label: string }> = [
       { value: 'raw_water', label: 'Raw Water Chlorination' },
       { value: 'product_water', label: 'Product Water Chlorination' },
-      { value: 'both', label: 'Both (Raw & Product Water)' },
     ];
 
     for (const { value, label } of cases) {
@@ -93,6 +121,7 @@ describe('chlorine refill activity', () => {
 
       const details = payloadOf({ ...filled, chlorinationPoint: value }, '');
       assert.equal(details.chlorinationPoint, value);
+      assert.equal('rawAmountAdded' in details, false);
 
       const hydrated = hydrateActivityDetailFields(details);
       assert.equal(hydrated.chlorine.chlorinationPoint, value);
@@ -107,6 +136,65 @@ describe('chlorine refill activity', () => {
 
     assert.equal(normalizeChlorinationPoint('unknown'), '');
     assert.equal(formatChlorinationPointLabel(''), '');
+  });
+
+  it('saves dual-drum Raw & Product Water readings, computes combined total for inventory, and formats both drums', () => {
+    assert.equal(computeCombinedChlorineAdded(filledBoth), 3.5);
+    const details = payloadOf(filledBoth, '');
+    assert.equal(details.chlorinationPoint, 'both');
+    assert.equal(details.rawDrumLevelBefore, 20);
+    assert.equal(details.rawDrumLevelAfter, 60);
+    assert.equal(details.rawAmountAdded, 1.2);
+    assert.equal(details.rawWaterAddedLiters, 40);
+    assert.equal(details.productDrumLevelBefore, 15);
+    assert.equal(details.productDrumLevelAfter, 55);
+    assert.equal(details.productAmountAdded, 2.3);
+    assert.equal(details.productWaterAddedLiters, 35);
+    assert.equal(details.amountAdded, 3.5);
+    assert.equal(details.waterAddedLiters, 75);
+
+    const hydrated = hydrateActivityDetailFields(details);
+    assert.equal(hydrated.chlorine.chlorinationPoint, 'both');
+    assert.equal(hydrated.chlorine.rawDrumLevelBefore, '20');
+    assert.equal(hydrated.chlorine.rawAmountAdded, '1.2');
+    assert.equal(hydrated.chlorine.productDrumLevelBefore, '15');
+    assert.equal(hydrated.chlorine.productAmountAdded, '2.3');
+
+    const rows = Object.fromEntries(describeChlorineRefill(details).map((r) => [r.label, r.value]));
+    assert.equal(rows['Chlorination point'], 'Both (Raw & Product Water)');
+    assert.equal(rows['Raw Water drum (before → after)'], '20 L → 60 L');
+    assert.equal(rows['Raw Water chlorine added'], '1.2 kg');
+    assert.equal(rows['Product Water drum (before → after)'], '15 L → 55 L');
+    assert.equal(rows['Product Water chlorine added'], '2.3 kg');
+    assert.equal(rows['Total chlorine added'], '3.5 kg');
+    assert.equal(rows['Total water added'], '75 L');
+
+    const act = { activity_type: 'chlorine_refill', details, site_or_well: 'Pavia Plant', notes: null } as never;
+    const summary = formatTelemetrySummary(act);
+    assert.ok(summary.includes('Raw Water chlorine added: 1.2 kg'));
+    assert.ok(summary.includes('Product Water chlorine added: 2.3 kg'));
+    assert.ok(summary.includes('Total chlorine added: 3.5 kg'));
+    assert.ok(buildActivityRemarks(act).includes('Total chlorine added: 3.5 kg'));
+  });
+
+  it('carries typed values when toggling Both and clears dual-drum state for single-chlorination sites', () => {
+    const movedToBoth = applyChlorinationPointChange({ ...filled, chlorinationPoint: 'raw_water' }, 'both');
+    assert.equal(movedToBoth.rawDrumLevelBefore, '20');
+    assert.equal(movedToBoth.rawAmountAdded, '2.5');
+
+    const movedToProduct = applyChlorinationPointChange(filledBoth, 'product_water');
+    assert.equal(movedToProduct.drumLevelBefore, '15');
+    assert.equal(movedToProduct.amountAdded, '2.3');
+
+    const cleared = clearDualChlorinationPointState(filledBoth);
+    assert.equal(cleared.chlorinationPoint, '');
+    assert.equal(cleared.rawDrumLevelBefore, '');
+    assert.equal(cleared.productAmountAdded, '');
+
+    assert.equal(isRawDrumLevelLowerAfterRefill({ ...filledBoth, rawDrumLevelAfter: '10' }), true);
+    assert.equal(isProductDrumLevelLowerAfterRefill({ ...filledBoth, productDrumLevelAfter: '10' }), true);
+    assert.equal(isRawDrumLevelLowerAfterRefill(filledBoth), false);
+    assert.equal(isProductDrumLevelLowerAfterRefill(filledBoth), false);
   });
 
   it('keeps zero readings, such as an empty drum', () => {

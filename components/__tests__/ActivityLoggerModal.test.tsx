@@ -1699,13 +1699,19 @@ describe('ActivityLoggerModal', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/chlorination point/i);
     expect(activityInsertSingleMock).not.toHaveBeenCalled();
 
-    // Select Both, switch to Well 1 -> selector hides & stale point clears
+    // Select Both -> shows two separate drum sections & carries already-typed values into Raw drum
     await user.click(screen.getByRole('button', { name: 'Both (Raw & Product)' }));
     expect(screen.getByRole('button', { name: /Both \(Raw & Product\)/ })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText('Both (Raw & Product Water)')).toBeInTheDocument();
+    expect(screen.getByLabelText(/Raw drum level before/i)).toHaveValue(25);
+    expect(screen.getByLabelText(/Raw chlorine added/i)).toHaveValue(3);
+    expect(screen.getByLabelText(/Product drum level before/i)).toHaveValue(null);
+    expect(screen.getByLabelText(/Product chlorine added/i)).toHaveValue(null);
 
+    // Switch to Well 1 -> selector & dual-drum inputs hide & stale point clears
     await selectLocation(user, 'Well 1');
     expect(screen.queryByRole('group', { name: 'Chlorination point' })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Raw drum level before/i)).not.toBeInTheDocument();
 
     // Switch to Wakeboard Plant -> selector reappears cleared
     await selectLocation(user, 'Wakeboard Plant');
@@ -1728,7 +1734,70 @@ describe('ActivityLoggerModal', () => {
     });
   });
 
-  it('hydrates saved chlorinationPoint when editing a Pavia Plant chlorine refill log', async () => {
+  it('asks for two drums and two chlorine amounts when Both is selected and submits combined total', async () => {
+    const user = userEvent.setup();
+    const onSaved = vi.fn();
+    activityInsertSingleMock.mockResolvedValue({
+      data: makeSavedRow({ id: 'act-chl-both', activity_type: 'chlorine_refill' }),
+      error: null,
+    });
+
+    render(
+      <ActivityLoggerModal
+        {...loggerProps}
+        pmLocations={[{ id: 'loc-pavia', name: 'Pavia Plant', sort_order: 1, site_type: 'plant', is_active: true }]}
+        onClose={vi.fn()}
+        onSaved={onSaved}
+      />,
+    );
+
+    await user.selectOptions(screen.getByLabelText(/Activity Type \*/i), 'chlorine_refill');
+    await selectLocation(user, 'Pavia Plant');
+    await user.click(screen.getByRole('button', { name: 'Both (Raw & Product)' }));
+    await user.selectOptions(screen.getByLabelText(/Chlorine type/i), 'Calcium Hypochlorite 70% (granules)');
+
+    // Fill only Raw Water drum -> blocks submit until Product Water drum is filled
+    await user.type(screen.getByLabelText(/Raw drum level before/i), '20');
+    await user.type(screen.getByLabelText(/Raw drum level after/i), '60');
+    await user.type(screen.getByLabelText(/Raw chlorine added/i), '1.5');
+    await user.type(screen.getByLabelText(/Raw water added/i), '40');
+    await user.click(screen.getByRole('button', { name: 'Test attach GPS' }));
+    await user.click(screen.getByRole('button', { name: 'Submit Activity Log' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Product Water drum level/i);
+    expect(activityInsertSingleMock).not.toHaveBeenCalled();
+
+    // Fill Product Water drum -> shows combined total and saves both drums + total amountAdded
+    await user.type(screen.getByLabelText(/Product drum level before/i), '15');
+    await user.type(screen.getByLabelText(/Product drum level after/i), '55');
+    await user.type(screen.getByLabelText(/Product chlorine added/i), '2.25');
+    await user.type(screen.getByLabelText(/Product water added/i), '35');
+
+    expect(screen.getByText(/Total chlorine added \(Raw \+ Product\)/i)).toHaveTextContent('3.75 kg');
+
+    await user.click(screen.getByRole('button', { name: 'Submit Activity Log' }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+    expect(activityInsertPayloads[0]).toMatchObject({
+      activity_type: 'chlorine_refill',
+      site_or_well: 'Pavia Plant',
+      details: expect.objectContaining({
+        chlorinationPoint: 'both',
+        rawDrumLevelBefore: 20,
+        rawDrumLevelAfter: 60,
+        rawAmountAdded: 1.5,
+        rawWaterAddedLiters: 40,
+        productDrumLevelBefore: 15,
+        productDrumLevelAfter: 55,
+        productAmountAdded: 2.25,
+        productWaterAddedLiters: 35,
+        amountAdded: 3.75,
+        waterAddedLiters: 75,
+        amountUnit: 'kg',
+      }),
+    });
+  });
+
+  it('hydrates saved dual-drum readings when editing a Both chlorine refill log', async () => {
     render(
       <ActivityLoggerModal
         {...loggerProps}
@@ -1738,12 +1807,17 @@ describe('ActivityLoggerModal', () => {
           activity_type: 'chlorine_refill',
           site_or_well: 'Pavia Plant',
           details: {
-            chlorinationPoint: 'raw_water',
+            chlorinationPoint: 'both',
             chemicalType: 'Calcium Hypochlorite 70% (granules)',
-            drumLevelBefore: 15,
             drumLevelUnit: 'L',
-            amountAdded: 2,
             amountUnit: 'kg',
+            amountAdded: 3.5,
+            rawDrumLevelBefore: 18,
+            rawDrumLevelAfter: 58,
+            rawAmountAdded: 1.5,
+            productDrumLevelBefore: 12,
+            productDrumLevelAfter: 52,
+            productAmountAdded: 2,
           },
         })}
         onClose={vi.fn()}
@@ -1752,7 +1826,11 @@ describe('ActivityLoggerModal', () => {
     );
 
     expect(screen.getByRole('group', { name: 'Chlorination point' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Raw Water/ })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByText('Raw Water Chlorination')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Both \(Raw & Product\)/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByLabelText(/Raw drum level before/i)).toHaveValue(18);
+    expect(screen.getByLabelText(/Raw chlorine added/i)).toHaveValue(1.5);
+    expect(screen.getByLabelText(/Product drum level before/i)).toHaveValue(12);
+    expect(screen.getByLabelText(/Product chlorine added/i)).toHaveValue(2);
+    expect(screen.getByText(/Total chlorine added \(Raw \+ Product\)/i)).toHaveTextContent('3.5 kg');
   });
 });
