@@ -1,5 +1,8 @@
 'use client';
 
+import { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
+
 export default function ConfirmDialog({
   open,
   title,
@@ -21,10 +24,26 @@ export default function ConfirmDialog({
   onConfirm: () => void | Promise<void>;
   onCancel: () => void;
 }) {
+  const overlayRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || busy) return;
+      const allDialogs = document.querySelectorAll('.modal-overlay[role="dialog"]');
+      if (allDialogs.length > 0 && allDialogs[allDialogs.length - 1] !== overlayRef.current) return;
+      e.preventDefault();
+      onCancel();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, busy, onCancel]);
+
   if (!open) return null;
 
-  return (
+  const overlay = (
     <div
+      ref={overlayRef}
       className="modal-overlay no-print"
       role="dialog"
       aria-modal="true"
@@ -54,4 +73,8 @@ export default function ConfirmDialog({
       </div>
     </div>
   );
+
+  if (typeof document === 'undefined') return overlay;
+  return createPortal(overlay, document.body);
 }
+

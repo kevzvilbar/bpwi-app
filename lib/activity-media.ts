@@ -102,3 +102,56 @@ export function resolveActivityPhotoUrl(
 
   return rawUrl;
 }
+
+/**
+ * Collects every valid storage path already owned by a saved activity row (from both
+ * `photo_storage_paths` and `photo_urls`) so edit-mode cleanup never deletes existing log photos.
+ */
+export function collectSavedActivityStoragePaths(
+  activity?: {
+    photo_storage_paths?: readonly string[] | null;
+    photo_urls?: readonly string[] | null;
+  } | null,
+): Set<string> {
+  const saved = new Set<string>();
+  if (!activity) return saved;
+  for (const sp of activity.photo_storage_paths ?? []) {
+    const trimmed = sp?.trim();
+    if (trimmed && isValidActivityStoragePath(trimmed)) {
+      saved.add(trimmed);
+    }
+  }
+  for (const url of activity.photo_urls ?? []) {
+    const extracted = url ? extractActivityStoragePath(url) : null;
+    if (extracted) {
+      saved.add(extracted);
+    }
+  }
+  return saved;
+}
+
+/**
+ * Returns deduplicated, valid storage paths for photos that are safe to delete from Storage
+ * (i.e. uploaded to `activity-media` and not present in `protectedPaths`).
+ */
+export function selectDeletableActivityPhotoPaths(
+  photos: readonly { url?: string | null; storagePath?: string | null }[],
+  protectedPaths?: ReadonlySet<string>,
+): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const ph of photos) {
+    const rawPath = ph.storagePath?.trim();
+    const resolved =
+      rawPath && isValidActivityStoragePath(rawPath)
+        ? rawPath
+        : ph.url
+          ? extractActivityStoragePath(ph.url)
+          : null;
+    if (!resolved || seen.has(resolved) || protectedPaths?.has(resolved)) continue;
+    seen.add(resolved);
+    out.push(resolved);
+  }
+  return out;
+}
+

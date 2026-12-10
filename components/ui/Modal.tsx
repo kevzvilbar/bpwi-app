@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, type FormEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
 export interface ModalProps {
@@ -30,10 +30,16 @@ export function Modal({
   footer,
   children,
 }: ModalProps) {
+  const overlayRef = useRef<HTMLDivElement | null>(null);
+
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !busy) onClose();
+      if (e.key !== 'Escape' || e.defaultPrevented || busy) return;
+      const allDialogs = document.querySelectorAll('.modal-overlay[role="dialog"]');
+      if (allDialogs.length > 0 && allDialogs[allDialogs.length - 1] !== overlayRef.current) return;
+      e.preventDefault();
+      onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -68,6 +74,7 @@ export function Modal({
 
   const overlay = (
     <div
+      ref={overlayRef}
       className="modal-overlay no-print"
       role="dialog"
       aria-modal="true"

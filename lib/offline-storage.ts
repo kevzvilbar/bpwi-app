@@ -280,14 +280,29 @@ export async function deleteOfflinePhotoBlobs(blobIds: string[]): Promise<void> 
   }
 }
 
+const draftOpChain = new Map<string, Promise<unknown>>();
+
+function serializeDraftOp<T>(draftKey: string, op: () => Promise<T>): Promise<T> {
+  const prev = draftOpChain.get(draftKey) ?? Promise.resolve();
+  const next = prev.catch(() => undefined).then(op);
+  draftOpChain.set(draftKey, next);
+  void next.finally(() => {
+    if (draftOpChain.get(draftKey) === next) draftOpChain.delete(draftKey);
+  });
+  return next;
+}
+
 export async function saveActivityDraft(draft: ActivityFormDraft): Promise<boolean> {
-  try {
-    requestPersistentStorage();
-    await putRecord(DRAFT_STORE_NAME, draft);
-    return true;
-  } catch {
-    return false;
-  }
+  if (!draft.draftKey) return false;
+  return serializeDraftOp(draft.draftKey, async () => {
+    try {
+      requestPersistentStorage();
+      await putRecord(DRAFT_STORE_NAME, draft);
+      return true;
+    } catch {
+      return false;
+    }
+  });
 }
 
 export async function loadActivityDraft(
@@ -296,42 +311,53 @@ export async function loadActivityDraft(
   maxAgeMs = DEFAULT_DRAFT_TTL_MS,
 ): Promise<ActivityFormDraft | null> {
   if (!draftKey || !ownerUserId.trim()) return null;
-  try {
-    const db = await openSyncDb();
-    const rec = await new Promise<ActivityFormDraft | undefined>((resolve, reject) => {
-      const tx = db.transaction(DRAFT_STORE_NAME, 'readonly');
-      const req = tx.objectStore(DRAFT_STORE_NAME).get(draftKey);
-      req.onsuccess = () => resolve(req.result as ActivityFormDraft | undefined);
-      req.onerror = () => reject(req.error);
-    });
-    db.close();
-    if (!rec || rec.ownerUserId !== ownerUserId) return null;
-    const savedMs = Date.parse(rec.savedAt);
-    if (Number.isFinite(savedMs) && Date.now() - savedMs > maxAgeMs) {
-      await deleteActivityDraft(draftKey);
-      await deleteOfflinePhotoBlobs(extractBlobIdsFromPhotoUrls(rec.photos?.map((ph) => ph.url)));
+  return serializeDraftOp(draftKey, async () => {
+    try {
+      const db = await openSyncDb();
+      const rec = await new Promise<ActivityFormDraft | undefined>((resolve, reject) => {
+        const tx = db.transaction(DRAFT_STORE_NAME, 'readonly');
+        const req = tx.objectStore(DRAFT_STORE_NAME).get(draftKey);
+        req.onsuccess = () => resolve(req.result as ActivityFormDraft | undefined);
+        req.onerror = () => reject(req.error);
+      });
+      db.close();
+      if (!rec || rec.ownerUserId !== ownerUserId) return null;
+      const savedMs = Date.parse(rec.savedAt);
+      if (Number.isFinite(savedMs) && Date.now() - savedMs > maxAgeMs) {
+        const delDb = await openSyncDb();
+        await new Promise<void>((resolve, reject) => {
+          const tx = delDb.transaction(DRAFT_STORE_NAME, 'readwrite');
+          tx.objectStore(DRAFT_STORE_NAME).delete(draftKey);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+        delDb.close();
+        await deleteOfflinePhotoBlobs(extractBlobIdsFromPhotoUrls(rec.photos?.map((ph) => ph.url)));
+        return null;
+      }
+      return rec;
+    } catch {
       return null;
     }
-    return rec;
-  } catch {
-    return null;
-  }
+  });
 }
 
 export async function deleteActivityDraft(draftKey: string): Promise<void> {
   if (!draftKey) return;
-  try {
-    const db = await openSyncDb();
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(DRAFT_STORE_NAME, 'readwrite');
-      tx.objectStore(DRAFT_STORE_NAME).delete(draftKey);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-    });
-    db.close();
-  } catch {
-    /* ignore */
-  }
+  return serializeDraftOp(draftKey, async () => {
+    try {
+      const db = await openSyncDb();
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction(DRAFT_STORE_NAME, 'readwrite');
+        tx.objectStore(DRAFT_STORE_NAME).delete(draftKey);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+      db.close();
+    } catch {
+      /* ignore */
+    }
+  });
 }
 
 /** Counts non-expired saved activity form drafts belonging to `ownerUserId` (or all drafts if omitted). */

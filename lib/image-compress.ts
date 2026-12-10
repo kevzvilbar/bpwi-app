@@ -1,5 +1,10 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { ACTIVITY_MEDIA_BUCKET, buildActivityPhotoUrl, samplePhotoStem } from './activity-media.ts';
+import {
+  ACTIVITY_MEDIA_BUCKET,
+  buildActivityPhotoUrl,
+  isValidActivityStoragePath,
+  samplePhotoStem,
+} from './activity-media.ts';
 import { getErrorMessage } from './error-utils.ts';
 
 export interface CompressedImageResult {
@@ -206,3 +211,29 @@ export async function uploadDataUrlPhoto(
   if (opts.requireStorage) throw new Error('Photo upload failed');
   return { url: dataUrl, storagePath: null };
 }
+
+/**
+ * Best-effort deletion of unattached/discarded photo objects from the 'activity-media' bucket.
+ * Filters to validated storage paths and never throws so discard/remove UX stays responsive.
+ */
+export async function deleteActivityPhotos(
+  sb: SupabaseClient,
+  storagePaths: readonly string[],
+): Promise<{ removed: string[]; error?: string }> {
+  const uniquePaths = Array.from(
+    new Set(storagePaths.map((p) => p.trim()).filter((p) => isValidActivityStoragePath(p))),
+  );
+  if (uniquePaths.length === 0 || !sb?.storage) {
+    return { removed: [] };
+  }
+  try {
+    const { error } = await sb.storage.from(ACTIVITY_MEDIA_BUCKET).remove(uniquePaths);
+    if (error) {
+      return { removed: [], error: error.message || 'Photo delete failed' };
+    }
+    return { removed: uniquePaths };
+  } catch (err: unknown) {
+    return { removed: [], error: getErrorMessage(err, 'Photo delete failed') };
+  }
+}
+

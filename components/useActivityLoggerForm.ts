@@ -12,7 +12,12 @@ import {
   type LinkedPmTask,
 } from '@/lib/activity-types';
 import { getErrorMessage, isNetworkErrorMessage } from '@/lib/error-utils';
-import { resolveActivityPhotoUrl } from '@/lib/activity-media';
+import {
+  collectSavedActivityStoragePaths,
+  extractActivityStoragePath,
+  resolveActivityPhotoUrl,
+  selectDeletableActivityPhotoPaths,
+} from '@/lib/activity-media';
 import { extractGpsMetadata, validateRequiredGps, type GpsSource } from '@/lib/gps-accuracy';
 import { getDefaultPmPerformers } from '@/lib/pm-credit';
 import {
@@ -31,7 +36,7 @@ import {
 } from '@/lib/activity-logger-details';
 import { validateActivityDetails } from '@/lib/activities/registry';
 import { PUMP_VFD_FIELD_KEYS, resolvePumpVfdConfig } from '@/lib/pump-vfd';
-import { compressImageFile, uploadActivityPhoto } from '@/lib/image-compress';
+import { compressImageFile, deleteActivityPhotos, uploadActivityPhoto } from '@/lib/image-compress';
 import {
   buildSavedLocationCatalog,
   normalizeLocationKey,
@@ -225,8 +230,13 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
   const lastParsedRef = useRef('');
   const objectUrlsRef = useRef<Set<string>>(new Set());
   const draftGenRef = useRef(0);
+  const autosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const skipDraftRestoreRef = useRef(false);
   const lastSavedPhotoCountRef = useRef(0);
+  const savedLogStoragePaths = useMemo(
+    () => collectSavedActivityStoragePaths(p.editingActivity),
+    [p.editingActivity],
+  );
 
   const trackObjectUrl = useCallback((blob: Blob): string => {
     if (typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') return '';
@@ -442,6 +452,10 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
   useEffect(() => {
     if (!p.open) {
       draftGenRef.current += 1;
+      if (autosaveTimerRef.current !== null) {
+        clearTimeout(autosaveTimerRef.current);
+        autosaveTimerRef.current = null;
+      }
       setDraftRestoredAt(null);
       revokeAllObjectUrls();
       return;
@@ -504,7 +518,7 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
       setGpsSource(gpsMeta.gpsSource ?? (ea.gps_lat != null && ea.gps_lng != null ? 'gps' : null));
       setPhotos(
         (ea.photo_urls ?? []).map((u, idx) => {
-          const sp = ea.photo_storage_paths?.[idx] ?? null;
+          const sp = ea.photo_storage_paths?.[idx] ?? extractActivityStoragePath(u);
           const resolved = resolveActivityPhotoUrl(u, sp);
           return { url: resolved, storagePath: sp, preview: resolved };
         }),
@@ -762,7 +776,10 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
     lastSavedPhotoCountRef.current = photos.length;
     const delayMs = photosChanged ? 0 : 400;
 
+    const saveGen = draftGenRef.current;
     const timer = setTimeout(() => {
+      autosaveTimerRef.current = null;
+      if (draftGenRef.current !== saveGen) return;
       void saveActivityDraft({
         draftKey,
         ownerUserId: p.userId,
@@ -788,8 +805,12 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
         isSample,
       });
     }, delayMs);
+    autosaveTimerRef.current = timer;
 
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      if (autosaveTimerRef.current === timer) autosaveTimerRef.current = null;
+    };
   }, [
     p.open, p.userId, p.editingActivity, draftKey, submitting, isDirty, draftRestoredAt,
     activityType, leadOpId, crewOpIds, shiftTypeId, areaCodeId, siteOrWell, blockLot,
@@ -850,16 +871,32 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
     if (blobId) {
       void deleteOfflinePhotoBlobs([blobId]);
     }
+    const pathsToDelete = removed ? selectDeletableActivityPhotoPaths([removed], savedLogStoragePaths) : [];
+    if (pathsToDelete.length > 0) {
+      void deleteActivityPhotos(supabaseBrowser(), pathsToDelete);
+    }
     setPhotos((prev) => prev.filter((_, i) => i !== idx));
   }
 
   async function discardDraft() {
     draftGenRef.current += 1;
-    const blobIds = photos.map((ph) => extractOfflineBlobId(ph.url)).filter((id): id is string => Boolean(id));
-    if (draftKey) await deleteActivityDraft(draftKey);
-    if (blobIds.length > 0) await deleteOfflinePhotoBlobs(blobIds);
+    if (autosaveTimerRef.current !== null) {
+      clearTimeout(autosaveTimerRef.current);
+      autosaveTimerRef.current = null;
+    }
+    const currentPhotos = photos;
+    const blobIds = currentPhotos
+      .map((ph) => extractOfflineBlobId(ph.url))
+      .filter((id): id is string => Boolean(id));
+    const pathsToDelete = selectDeletableActivityPhotoPaths(currentPhotos, savedLogStoragePaths);
+    setPhotos([]);
     revokeAllObjectUrls();
     setDraftRestoredAt(null);
+    await Promise.all([
+      draftKey ? deleteActivityDraft(draftKey) : Promise.resolve(),
+      blobIds.length > 0 ? deleteOfflinePhotoBlobs(blobIds) : Promise.resolve(),
+      pathsToDelete.length > 0 ? deleteActivityPhotos(supabaseBrowser(), pathsToDelete) : Promise.resolve(),
+    ]);
   }
 
   async function startFreshDraft() {
@@ -877,6 +914,7 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
       e.target.value = '';
       return;
     }
+    const uploadGen = draftGenRef.current;
     setUploadingPhoto(true);
     setErrMsg(
       files.length > remaining
@@ -896,12 +934,35 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
       return { url: fallbackDataUrl, storagePath: null, preview: fallbackDataUrl };
     };
 
+    const cleanupStaleBatch = async (entries: ActivityPhotoEntry[]) => {
+      const staleBlobIds = entries
+        .map((ph) => extractOfflineBlobId(ph.url))
+        .filter((id): id is string => Boolean(id));
+      const stalePaths = selectDeletableActivityPhotoPaths(entries, savedLogStoragePaths);
+      await Promise.all([
+        staleBlobIds.length > 0 ? deleteOfflinePhotoBlobs(staleBlobIds) : Promise.resolve(),
+        stalePaths.length > 0 ? deleteActivityPhotos(sb, stalePaths) : Promise.resolve(),
+      ]);
+    };
+
     const count = Math.min(files.length, remaining);
+    let aborted = false;
     for (let i = 0; i < count; i++) {
+      if (draftGenRef.current !== uploadGen) {
+        aborted = true;
+        break;
+      }
       const file = files[i];
       try {
         if (navigator.onLine) {
           const res = await uploadActivityPhoto(sb, p.orgId, file, { sample: Boolean(p.sampleOnly || isSample) });
+          if (draftGenRef.current !== uploadGen) {
+            if (res.storagePath) {
+              added.push({ url: res.url, storagePath: res.storagePath, preview: res.url });
+            }
+            aborted = true;
+            break;
+          }
           if (res.uploadError) {
             setErrMsg(`Photo not uploaded yet (${res.uploadError}). It will be uploaded when you submit.`);
             if (res.blob) {
@@ -915,12 +976,27 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
           totalSaved += res.savedBytes;
         } else {
           const compact = await compressImageFile(file, 1024, 0.70);
+          if (draftGenRef.current !== uploadGen) {
+            aborted = true;
+            break;
+          }
           added.push(await persistPendingBlob(compact.blob, compact.dataUrl));
           totalSaved += compact.savedBytes;
         }
       } catch (err: unknown) {
-        setErrMsg(`Photo processing error: ${getErrorMessage(err, 'unknown')}`);
+        if (draftGenRef.current === uploadGen) {
+          setErrMsg(`Photo processing error: ${getErrorMessage(err, 'unknown')}`);
+        }
       }
+    }
+
+    if (aborted || draftGenRef.current !== uploadGen) {
+      if (added.length > 0) {
+        await cleanupStaleBatch(added);
+      }
+      setUploadingPhoto(false);
+      e.target.value = '';
+      return;
     }
 
     if (added.length > 0) setPhotos((prev) => [...prev, ...added]);
@@ -1062,6 +1138,10 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
       if (!p.onQueuedOffline) return false;
       await p.onQueuedOffline(offlinePayload, queueOpts);
       draftGenRef.current += 1;
+      if (autosaveTimerRef.current !== null) {
+        clearTimeout(autosaveTimerRef.current);
+        autosaveTimerRef.current = null;
+      }
       if (draftKey) void deleteActivityDraft(draftKey);
       revokeAllObjectUrls();
       setDraftRestoredAt(null);
@@ -1117,6 +1197,10 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
       });
 
       draftGenRef.current += 1;
+      if (autosaveTimerRef.current !== null) {
+        clearTimeout(autosaveTimerRef.current);
+        autosaveTimerRef.current = null;
+      }
       if (draftKey) void deleteActivityDraft(draftKey);
       if (uploadedBlobIds.length > 0) void deleteOfflinePhotoBlobs(uploadedBlobIds);
       revokeAllObjectUrls();
