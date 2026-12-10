@@ -9,7 +9,7 @@ export const DAILY_ACTIVITY_LIST_COLUMNS =
 
 /** Minimal `daily_activities` columns required to build BPEMS-F-002 accomplishment rows. */
 export const DAILY_ACTIVITY_REPORT_COLUMNS =
-  'id, activity_date, logged_by, lead_operator_id, crew_operator_ids, area_code_id, site_or_well, block_lot, activity_type, started_at, completed_at, notes, details';
+  'id, activity_date, logged_by, lead_operator_id, crew_operator_ids, shift_type_id, area_code_id, site_or_well, block_lot, activity_type, started_at, completed_at, notes, details';
 
 /** Ultra-slim columns needed for 7/30/90-day KPI aggregations (excludes details JSONB, photos, notes, signatures). */
 export const DAILY_ACTIVITY_KPI_COLUMNS =
@@ -124,6 +124,7 @@ export function buildOwnPaviaReadingOrFilter(
 
 interface PaviaReadingReportQueryChain {
   eq: (col: string, val: string) => PaviaReadingReportQueryChain;
+  in: (col: string, vals: string[]) => PaviaReadingReportQueryChain;
   or: (filter: string) => PaviaReadingReportQueryChain;
   then: PromiseLike<{
     data: unknown[] | null;
@@ -141,6 +142,7 @@ export async function fetchPaviaReadingsForReport<T = Record<string, unknown>>(
   opts: {
     orgId: string;
     readingDate: string;
+    readingDates?: readonly string[];
     operatorId?: string | null;
     userId?: string | null;
     matchBy: 'operator' | 'own';
@@ -154,14 +156,20 @@ export async function fetchPaviaReadingsForReport<T = Record<string, unknown>>(
   if (opts.matchBy === 'operator' && !opts.operatorId) return { data: [], error: null };
   if (opts.matchBy === 'own' && !filterOr) return { data: [], error: null };
 
+  const uniqueDates = Array.from(
+    new Set((opts.readingDates?.length ? opts.readingDates : [opts.readingDate]).filter(Boolean)),
+  );
+  if (!uniqueDates.length) return { data: [], error: null };
+
   const runSelect = async (cols: string) => {
     const tbl = client.from('pavia_plant_daily_readings') as {
       select: (c: string) => PaviaReadingReportQueryChain;
     };
-    let q = tbl
-      .select(cols)
-      .eq('organization_id', opts.orgId)
-      .eq('reading_date', opts.readingDate);
+    let q = tbl.select(cols).eq('organization_id', opts.orgId);
+    q =
+      uniqueDates.length === 1
+        ? q.eq('reading_date', uniqueDates[0])
+        : q.in('reading_date', uniqueDates);
     if (opts.matchBy === 'operator' && opts.operatorId) {
       q = q.eq('logged_by_operator_id', opts.operatorId);
     } else if (filterOr) {

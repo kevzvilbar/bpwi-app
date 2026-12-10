@@ -250,6 +250,7 @@ describe('activity-logger-details helpers', () => {
       flowLps: 15.2,
       totalizerReading: 9980,
       chlorineResidual: 0.5,
+      turbidityNtu: 0.8,
     });
 
     assert.deepEqual(
@@ -268,6 +269,7 @@ describe('activity-logger-details helpers', () => {
         flowLps: 15.2,
         totalizerReading: 9980,
         chlorineResidual: 0.5,
+        turbidityNtu: 0.8,
         vfdRawPumpFreqHz: 44.5,
         vfdBoosterClarifierMmfFreqHz: 51,
         vfdDistributionPumpFreqHz: 48.25,

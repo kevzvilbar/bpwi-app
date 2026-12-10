@@ -14,7 +14,19 @@ import {
 } from '@/lib/query-columns';
 import type { DailyActivityRow } from '@/lib/activity-types';
 import { buildReportEntriesFromSources, type AccomplishmentEntry, type AccomplishmentReportRow, type PaviaDailyReadingForReport } from '@/lib/accomplishment-form';
-import { formatShortDayDate } from '@/lib/date';
+import {
+  buildAdjacentShiftWindows,
+  buildShiftReportWindow,
+  collectClaimedSourceIds,
+  describeShiftWindowSummary,
+  filterActivitiesForShiftWindow,
+  filterPaviaReadingsForShiftWindow,
+  findMatchingUserReport,
+  resolveShiftScheduleTimes,
+  type OperatorShiftAssignmentInput,
+  type ShiftTypeWindowInput,
+} from '@/lib/accomplishment-shift-window';
+import { addIsoDays, formatShortDayDate } from '@/lib/date';
 import AccomplishmentFormSheet from '@/components/AccomplishmentFormSheet';
 import AccomplishmentEntryEditor from '@/components/AccomplishmentEntryEditor';
 import EmployeeAccomplishmentGenerator from '@/components/EmployeeAccomplishmentGenerator';
@@ -41,10 +53,13 @@ export interface OperatorOption {
   department_head_id?: string | null;
 }
 
-export interface ShiftOption {
+export interface ShiftOption extends ShiftTypeWindowInput {
   id: string;
   code: string;
-  description: string | null;
+  description?: string | null;
+  start_time?: string | null;
+  end_time?: string | null;
+  is_off?: boolean | null;
 }
 
 interface Props {
@@ -57,6 +72,10 @@ interface Props {
   operatorId: string | null;
   today: string;
   initialTab?: string;
+  initialDefaultDate?: string;
+  initialDefaultShiftId?: string;
+  initialAutoDetectedReason?: string | null;
+  initialAssignments?: OperatorShiftAssignmentInput[];
   canVerify: boolean;
   canLogSample?: boolean;
   heads: HeadOption[];
@@ -91,6 +110,7 @@ export default function AccomplishmentReports(p: Props) {
   const areaCodeById = useMemo(() => new Map(p.areas.map((a) => [a.id, a.code])), [p.areas]);
   const opById = useMemo(() => new Map(p.operators.map((o) => [o.id, o])), [p.operators]);
   const headById = useMemo(() => new Map(p.heads.map((h) => [h.id, h])), [p.heads]);
+  const shiftsById = useMemo(() => new Map(p.shifts.map((s) => [s.id, s])), [p.shifts]);
 
   const canSubmitRealReport = p.userRole === 'admin' || p.userRole === 'operator';
   const sampleOnlyReport = !canSubmitRealReport && Boolean(p.canLogSample);
@@ -100,8 +120,24 @@ export default function AccomplishmentReports(p: Props) {
   const myOp = p.operatorId ? opById.get(p.operatorId) : undefined;
   const defaultHeadId = myOp?.department_head_id ?? p.heads[0]?.id ?? '';
 
+  const initialDate = p.initialDefaultDate ?? p.today;
+  const initialMatchingReport = findMatchingUserReport(p.initialReports, {
+    reportDate: initialDate,
+    shiftTypeId: p.initialDefaultShiftId ?? '',
+    userId: p.userId,
+    operatorId: p.operatorId,
+  });
+  const initialShiftId = initialMatchingReport?.shift_type_id ?? p.initialDefaultShiftId ?? '';
+
   const [reports, setReports] = useState<AccomplishmentReportRow[]>(p.initialReports);
-  const [reportDate, setReportDate] = useState<string>(p.today);
+  const [reportDate, setReportDate] = useState<string>(initialDate);
+  const [shiftTypeId, setShiftTypeId] = useState<string>(initialShiftId);
+  const [autoShiftHint, setAutoShiftHint] = useState<string | null>(p.initialAutoDetectedReason ?? null);
+
+  const assignmentsByDateRef = useRef<Map<string, OperatorShiftAssignmentInput>>(
+    new Map((p.initialAssignments ?? []).map((a) => [a.schedule_date, a])),
+  );
+
   const resolvedInitialTab = resolveReportsTab(p.initialTab, {
     canVerify: p.canVerify,
     canSubmitReport,
@@ -125,57 +161,77 @@ export default function AccomplishmentReports(p: Props) {
   const [inboxFilter, setInboxFilter] = useState<'pending' | 'checked' | 'all'>('pending');
   const [inboxScope, setInboxScope] = useState<'mine' | 'org'>(p.userRole === 'manager' ? 'mine' : 'org');
 
-  // Find existing report for current user + selected date
-  const existingForDate = useMemo(
-    () =>
-      reports.find(
-        (r) =>
-          r.report_date === reportDate &&
-          (r.submitted_by === p.userId || (p.operatorId && r.operator_id === p.operatorId)),
-      ) ?? null,
-    [reports, reportDate, p.userId, p.operatorId],
+  const activeShift = shiftTypeId ? shiftsById.get(shiftTypeId) ?? null : null;
+  const activeWindow = useMemo(
+    () => buildShiftReportWindow(reportDate, activeShift),
+    [reportDate, activeShift],
   );
 
-  const initialAutoEntries = useMemo(() => {
-    const dayActs = p.initialActivities.filter((a) => !a.is_sample && a.activity_date === reportDate);
-    const dayPavia = (p.initialPaviaReadings ?? []).filter((r) => r.reading_date === reportDate);
+  // Find existing report for current user + selected date + selected shift (supports 2 shifts on same date)
+  const existingForDate = useMemo(
+    () =>
+      findMatchingUserReport(reports, {
+        reportDate,
+        shiftTypeId,
+        userId: p.userId,
+        operatorId: p.operatorId,
+      }),
+    [reports, reportDate, shiftTypeId, p.userId, p.operatorId],
+  );
+
+  const [editingId, setEditingId] = useState<string | null>(initialMatchingReport?.id ?? null);
+  const [entries, setEntries] = useState<AccomplishmentEntry[]>(() => {
+    const initShift = initialShiftId ? shiftsById.get(initialShiftId) ?? null : null;
+    const initWindow = buildShiftReportWindow(initialDate, initShift);
+    const claimed = collectClaimedSourceIds({
+      reports: p.initialReports,
+      excludeReportId: initialMatchingReport?.id ?? null,
+      userId: p.userId,
+      operatorId: p.operatorId,
+    });
+    const adjacent = buildAdjacentShiftWindows({
+      reportDate: initialDate,
+      targetShiftId: initialShiftId || null,
+      assignments: p.initialAssignments ?? [],
+      shiftsById,
+    });
+    const scopedActs = filterActivitiesForShiftWindow({
+      activities: p.initialActivities,
+      window: initWindow,
+      claimedSourceIds: claimed,
+      adjacentWindows: adjacent,
+    });
+    const scopedPavia = filterPaviaReadingsForShiftWindow({
+      readings: p.initialPaviaReadings ?? [],
+      window: initWindow,
+      claimedSourceIds: claimed,
+      adjacentWindows: adjacent,
+    });
     const mapped = buildReportEntriesFromSources({
-      activities: dayActs,
-      paviaReadings: dayPavia,
+      activities: scopedActs,
+      paviaReadings: scopedPavia,
       areaCodeById,
     });
-    return mapped.length ? mapped : [emptyEntry(0)];
-  }, [p.initialActivities, p.initialPaviaReadings, reportDate, areaCodeById]);
 
-  const [editingId, setEditingId] = useState<string | null>(existingForDate?.id ?? null);
-  const [entries, setEntries] = useState<AccomplishmentEntry[]>(() => {
-    const dayActs = p.initialActivities.filter((a) => !a.is_sample && a.activity_date === reportDate);
-    const dayPavia = (p.initialPaviaReadings ?? []).filter((r) => r.reading_date === reportDate);
-    if (!existingForDate) return initialAutoEntries;
-    if (existingForDate.status === 'draft' || existingForDate.status === 'returned') {
-      const mapped = buildReportEntriesFromSources({
-        activities: dayActs,
-        paviaReadings: dayPavia,
-        areaCodeById,
-      });
-      const base = existingForDate.entries.length ? existingForDate.entries : [];
+    if (!initialMatchingReport) return mapped.length ? mapped : [emptyEntry(0)];
+    if (initialMatchingReport.status === 'draft' || initialMatchingReport.status === 'returned') {
+      const base = initialMatchingReport.entries.length ? initialMatchingReport.entries : [];
       const seen = new Set(base.map((e) => e.source_activity_id).filter(Boolean));
       const merged = [...base, ...mapped.filter((m) => m.source_activity_id && !seen.has(m.source_activity_id))];
       return merged.length ? merged : [emptyEntry(0)];
     }
-    return existingForDate.entries.length ? existingForDate.entries : [emptyEntry(0)];
+    return initialMatchingReport.entries.length ? initialMatchingReport.entries : [emptyEntry(0)];
   });
   const [assignedHeadId, setAssignedHeadId] = useState<string>(
-    existingForDate?.assigned_head_id ?? defaultHeadId,
+    initialMatchingReport?.assigned_head_id ?? defaultHeadId,
   );
-  const [shiftTypeId, setShiftTypeId] = useState<string>(existingForDate?.shift_type_id ?? '');
   const [preparedName, setPreparedName] = useState<string>(
-    existingForDate?.prepared_by_name || myOp?.full_name || p.userName,
+    initialMatchingReport?.prepared_by_name || myOp?.full_name || p.userName,
   );
   const [preparedTitle, setPreparedTitle] = useState<string>(
-    existingForDate?.prepared_by_title || myOp?.position || p.userJobTitle || 'Project & Maintenance Staff',
+    initialMatchingReport?.prepared_by_title || myOp?.position || p.userJobTitle || 'Project & Maintenance Staff',
   );
-  const [summaryNotes, setSummaryNotes] = useState<string>(existingForDate?.summary_notes ?? '');
+  const [summaryNotes, setSummaryNotes] = useState<string>(initialMatchingReport?.summary_notes ?? '');
   const [selectedInboxId, setSelectedInboxId] = useState<string | null>(null);
   const [headRemarksInput, setHeadRemarksInput] = useState<string>('');
   const [showPreview, setShowPreview] = useState<boolean>(true);
@@ -228,29 +284,87 @@ export default function AccomplishmentReports(p: Props) {
     return merged.length ? merged : [emptyEntry(0)];
   }
 
-  async function fetchAndSyncActivitiesForDate(targetDate: string, baseEntries: AccomplishmentEntry[], isEditable: boolean) {
-    if (!isEditable) return;
+  async function ensureAssignmentsAroundDate(targetDate: string): Promise<OperatorShiftAssignmentInput[]> {
+    const needed = [addIsoDays(targetDate, -1), targetDate, addIsoDays(targetDate, 1)];
+    const missing = needed.filter((d) => !assignmentsByDateRef.current.has(d));
+    if (missing.length > 0 && p.operatorId) {
+      try {
+        const { data, error } = await sb
+          .from('schedule_assignments')
+          .select('operator_id, schedule_date, shift_type_id')
+          .eq('organization_id', p.orgId)
+          .eq('operator_id', p.operatorId)
+          .in('schedule_date', missing);
+        if (!error && Array.isArray(data)) {
+          for (const d of missing) {
+            if (!assignmentsByDateRef.current.has(d)) {
+              assignmentsByDateRef.current.set(d, { operator_id: p.operatorId, schedule_date: d, shift_type_id: null });
+            }
+          }
+          for (const row of data as OperatorShiftAssignmentInput[]) {
+            assignmentsByDateRef.current.set(row.schedule_date, row);
+          }
+        }
+      } catch {
+        // Ignore assignment lookup failures and rely on explicit shift dropdown selection.
+      }
+    }
+    return Array.from(assignmentsByDateRef.current.values());
+  }
+
+  async function fetchScopedSourcesForWindow(opts: {
+    targetDate: string;
+    targetShiftId: string;
+    excludeReportId: string | null;
+    assignments: readonly OperatorShiftAssignmentInput[];
+  }): Promise<{
+    activities: DailyActivityRow[];
+    paviaReadings: PaviaDailyReadingForReport[];
+    warnings: string[];
+    hadFatalActivityError: boolean;
+  }> {
+    const targetShift = opts.targetShiftId ? shiftsById.get(opts.targetShiftId) ?? null : null;
+    const win = buildShiftReportWindow(opts.targetDate, targetShift);
     const ownFilter = buildOwnActivityOrFilter(p.userId, p.operatorId);
+
     let q = sb
       .from('daily_activities')
       .select(DAILY_ACTIVITY_REPORT_COLUMNS)
       .eq('organization_id', p.orgId)
-      .eq('is_sample', false)
-      .eq('activity_date', targetDate)
-      .order('started_at', { ascending: true });
+      .eq('is_sample', false);
+    q =
+      win.queryDates.length === 1
+        ? q.eq('activity_date', win.queryDates[0])
+        : q.in('activity_date', win.queryDates);
+    q = q.order('started_at', { ascending: true });
     if (ownFilter) q = q.or(ownFilter);
+
     const [{ data, error }, paviaRes] = await Promise.all([
       q,
       fetchPaviaReadingsForReport<PaviaDailyReadingForReport>(sb, {
         orgId: p.orgId,
-        readingDate: targetDate,
+        readingDate: opts.targetDate,
+        readingDates: win.queryDates,
         operatorId: p.operatorId,
         userId: p.userId,
         matchBy: 'own',
       }),
     ]);
-    const paviaRows = paviaRes.data;
-    const mine =
+
+    const claimedSourceIds = collectClaimedSourceIds({
+      reports,
+      excludeReportId: opts.excludeReportId,
+      userId: p.userId,
+      operatorId: p.operatorId,
+    });
+    const adjacentWindows = buildAdjacentShiftWindows({
+      reportDate: opts.targetDate,
+      targetShiftId: opts.targetShiftId || null,
+      assignments: opts.assignments,
+      shiftsById,
+    });
+
+    const rawMine =
       !error && data
         ? (data as DailyActivityRow[]).filter(
             (a) =>
@@ -258,122 +372,213 @@ export default function AccomplishmentReports(p: Props) {
               (p.operatorId && (a.lead_operator_id === p.operatorId || a.crew_operator_ids?.includes(p.operatorId))),
           )
         : [];
-    if (mine.length || paviaRows.length) {
-      setEntries(mergeActivitiesIntoEntries(baseEntries, mine, paviaRows));
-    }
-    const syncWarnings = [
+    const scopedActs = filterActivitiesForShiftWindow({
+      activities: rawMine,
+      window: win,
+      claimedSourceIds,
+      adjacentWindows,
+    });
+    const scopedPavia = filterPaviaReadingsForShiftWindow({
+      readings: paviaRes.data,
+      window: win,
+      claimedSourceIds,
+      adjacentWindows,
+    });
+
+    const warnings = [
       error ? `Activities: ${error.message}` : null,
       paviaRes.error ? `Pavia Plant readings: ${paviaRes.error}` : null,
     ].filter((x): x is string => Boolean(x));
-    if (syncWarnings.length) {
-      setMsg({ kind: 'err', text: `Partial sync warning (${syncWarnings.join(' · ')}). Some logged rows may be missing.` });
+
+    return {
+      activities: scopedActs,
+      paviaReadings: scopedPavia,
+      warnings,
+      hadFatalActivityError: Boolean(error),
+    };
+  }
+
+  async function fetchAndSyncActivitiesForWindow(
+    targetDate: string,
+    targetShiftId: string,
+    baseEntries: AccomplishmentEntry[],
+    isEditable: boolean,
+    excludeReportId: string | null,
+    assignments: readonly OperatorShiftAssignmentInput[],
+  ) {
+    if (!isEditable) return;
+    const res = await fetchScopedSourcesForWindow({
+      targetDate,
+      targetShiftId,
+      excludeReportId,
+      assignments,
+    });
+    if (res.activities.length || res.paviaReadings.length) {
+      setEntries(mergeActivitiesIntoEntries(baseEntries, res.activities, res.paviaReadings));
+    }
+    if (res.warnings.length) {
+      setMsg({ kind: 'err', text: `Partial sync warning (${res.warnings.join(' · ')}). Some logged rows may be missing.` });
     }
   }
 
-  async function loadDateIntoEditor(nextDate: string) {
+  async function loadReportContextIntoEditor(nextDate: string, preferredShiftId?: string | null) {
     setReportDate(nextDate);
     setMsg(null);
-    const found = reports.find(
-      (r) =>
-        r.report_date === nextDate &&
-        (r.submitted_by === p.userId || (p.operatorId && r.operator_id === p.operatorId)),
-    );
+    const assignments = await ensureAssignmentsAroundDate(nextDate);
+
+    let resolvedShiftId = preferredShiftId ?? '';
+    if (preferredShiftId === undefined) {
+      const scheduled = assignments.find((a) => a.schedule_date === nextDate)?.shift_type_id ?? '';
+      const validScheduled = scheduled && shiftsById.get(scheduled) && !shiftsById.get(scheduled)?.is_off ? scheduled : '';
+      const existingAny = findMatchingUserReport(reports, {
+        reportDate: nextDate,
+        shiftTypeId: validScheduled,
+        userId: p.userId,
+        operatorId: p.operatorId,
+      });
+      resolvedShiftId = existingAny?.shift_type_id ?? validScheduled;
+      if (validScheduled && resolvedShiftId === validScheduled) {
+        const sh = shiftsById.get(validScheduled);
+        const t = resolveShiftScheduleTimes(sh);
+        setAutoShiftHint(
+          sh ? `Scheduled shift: ${sh.code}${t ? ` (${t.timeRangeLabel})` : ''}` : null,
+        );
+      } else {
+        setAutoShiftHint(null);
+      }
+    } else {
+      setAutoShiftHint(null);
+    }
+
+    setShiftTypeId(resolvedShiftId);
+    const found = findMatchingUserReport(reports, {
+      reportDate: nextDate,
+      shiftTypeId: resolvedShiftId,
+      userId: p.userId,
+      operatorId: p.operatorId,
+    });
+
     if (found) {
       const base = found.entries.length ? found.entries : [emptyEntry(0)];
       setEditingId(found.id);
       setIsSample(Boolean(found.is_sample));
       setEntries(base);
       setAssignedHeadId(found.assigned_head_id ?? defaultHeadId);
-      setShiftTypeId(found.shift_type_id ?? '');
       setPreparedName(found.prepared_by_name || myOp?.full_name || p.userName);
       setPreparedTitle(found.prepared_by_title || myOp?.position || p.userJobTitle || 'Project & Maintenance Staff');
       setPreparedSig(found.prepared_signature_data ?? reportSigCache[found.id]?.prepared ?? profileSig ?? null);
       setSummaryNotes(found.summary_notes ?? '');
       if (found.status === 'draft' || found.status === 'returned') {
-        await fetchAndSyncActivitiesForDate(nextDate, base, true);
+        await fetchAndSyncActivitiesForWindow(nextDate, resolvedShiftId, base, true, found.id, assignments);
       }
     } else {
       setEditingId(null);
       setIsSample(sampleOnlyReport);
-      const dayActs = p.initialActivities.filter((a) => !a.is_sample && a.activity_date === nextDate);
-      const dayPavia = (p.initialPaviaReadings ?? []).filter((r) => r.reading_date === nextDate);
-      const mapped = buildReportEntriesFromSources({
-        activities: dayActs,
-        paviaReadings: dayPavia,
-        areaCodeById,
-      });
-      const base = mapped.length ? mapped : [emptyEntry(0)];
-      setEntries(base);
+      setEntries([emptyEntry(0)]);
       setAssignedHeadId(defaultHeadId);
-      setShiftTypeId('');
       setPreparedName(myOp?.full_name || p.userName);
       setPreparedTitle(myOp?.position || p.userJobTitle || 'Project & Maintenance Staff');
       setPreparedSig(profileSig ?? null);
       setSummaryNotes('');
-      await fetchAndSyncActivitiesForDate(nextDate, base, true);
+      await fetchAndSyncActivitiesForWindow(nextDate, resolvedShiftId, [emptyEntry(0)], true, null, assignments);
+    }
+  }
+
+  async function handleShiftChange(nextShiftId: string) {
+    setShiftTypeId(nextShiftId);
+    setAutoShiftHint(null);
+    setMsg(null);
+    const assignments = await ensureAssignmentsAroundDate(reportDate);
+    const found = findMatchingUserReport(reports, {
+      reportDate,
+      shiftTypeId: nextShiftId,
+      userId: p.userId,
+      operatorId: p.operatorId,
+    });
+
+    if (found) {
+      const base = found.entries.length ? found.entries : [emptyEntry(0)];
+      setEditingId(found.id);
+      setIsSample(Boolean(found.is_sample));
+      setEntries(base);
+      setAssignedHeadId(found.assigned_head_id ?? defaultHeadId);
+      setPreparedName(found.prepared_by_name || myOp?.full_name || p.userName);
+      setPreparedTitle(found.prepared_by_title || myOp?.position || p.userJobTitle || 'Project & Maintenance Staff');
+      setPreparedSig(found.prepared_signature_data ?? reportSigCache[found.id]?.prepared ?? profileSig ?? null);
+      setSummaryNotes(found.summary_notes ?? '');
+      if (found.status === 'draft' || found.status === 'returned') {
+        await fetchAndSyncActivitiesForWindow(reportDate, nextShiftId, base, true, found.id, assignments);
+      }
+      return;
+    }
+
+    // Switching to a shift with no saved report yet -> start a fresh draft for this shift window
+    // while keeping any manual non-activity rows if we were editing an unsaved draft.
+    const manualOnly = !editingId
+      ? entries.filter(
+          (e) => !e.source_activity_id && (e.location_project.trim() || e.remarks.trim() || e.time_started.trim()),
+        )
+      : [];
+    setEditingId(null);
+    setIsSample(sampleOnlyReport);
+    const res = await fetchScopedSourcesForWindow({
+      targetDate: reportDate,
+      targetShiftId: nextShiftId,
+      excludeReportId: null,
+      assignments,
+    });
+    const mapped = buildReportEntriesFromSources({
+      activities: res.activities,
+      paviaReadings: res.paviaReadings,
+      areaCodeById,
+    });
+    const combined = [...mapped, ...manualOnly];
+    setEntries(combined.length ? combined : [emptyEntry(0)]);
+    if (res.warnings.length) {
+      setMsg({ kind: 'err', text: `Partial sync warning (${res.warnings.join(' · ')}). Some logged rows may be missing.` });
     }
   }
 
   async function pullActivitiesForDate() {
     setBusy(true);
     setMsg(null);
-    const ownFilter = buildOwnActivityOrFilter(p.userId, p.operatorId);
-    let q = sb
-      .from('daily_activities')
-      .select(DAILY_ACTIVITY_REPORT_COLUMNS)
-      .eq('organization_id', p.orgId)
-      .eq('is_sample', false)
-      .eq('activity_date', reportDate)
-      .order('started_at', { ascending: true });
-    if (ownFilter) q = q.or(ownFilter);
-    const [{ data, error }, paviaRes] = await Promise.all([
-      q,
-      fetchPaviaReadingsForReport<PaviaDailyReadingForReport>(sb, {
-        orgId: p.orgId,
-        readingDate: reportDate,
-        operatorId: p.operatorId,
-        userId: p.userId,
-        matchBy: 'own',
-      }),
-    ]);
-    const paviaRows = paviaRes.data;
+    const assignments = await ensureAssignmentsAroundDate(reportDate);
+    const res = await fetchScopedSourcesForWindow({
+      targetDate: reportDate,
+      targetShiftId: shiftTypeId,
+      excludeReportId: editingId,
+      assignments,
+    });
     setBusy(false);
-    const sourceErrors = [
-      error ? error.message : null,
-      paviaRes.error ? `Pavia Plant readings: ${paviaRes.error}` : null,
-    ].filter((x): x is string => Boolean(x));
-    if (error && !paviaRows.length) {
-      setMsg({ kind: 'err', text: sourceErrors.join(' · ') });
+
+    if (res.hadFatalActivityError && !res.paviaReadings.length) {
+      setMsg({ kind: 'err', text: res.warnings.join(' · ') });
       return;
     }
-    const mine = ((data ?? []) as DailyActivityRow[]).filter(
-      (a) =>
-        a.logged_by === p.userId ||
-        (p.operatorId && (a.lead_operator_id === p.operatorId || a.crew_operator_ids?.includes(p.operatorId))),
-    );
     const mapped = buildReportEntriesFromSources({
-      activities: mine,
-      paviaReadings: paviaRows,
+      activities: res.activities,
+      paviaReadings: res.paviaReadings,
       areaCodeById,
     });
+    const windowSummary = describeShiftWindowSummary(activeWindow);
     if (!mapped.length) {
       setMsg({
         kind: 'err',
-        text: sourceErrors.length
-          ? `Could not load all activity sources (${sourceErrors.join(' · ')}). No rows found for ${reportDate}.`
-          : `No logged activities found for ${reportDate}. You can add rows manually below.`,
+        text: res.warnings.length
+          ? `Could not load all activity sources (${res.warnings.join(' · ')}). No rows found for ${windowSummary}.`
+          : `No logged activities found for ${windowSummary}. You can add rows manually below.`,
       });
       return;
     }
     setEntries(mapped);
-    if (sourceErrors.length) {
+    if (res.warnings.length) {
       setMsg({
         kind: 'err',
-        text: `Loaded ${mapped.length} row${mapped.length === 1 ? '' : 's'}, but encountered an error (${sourceErrors.join(' · ')}). Some rows may be missing.`,
+        text: `Loaded ${mapped.length} row${mapped.length === 1 ? '' : 's'}, but encountered an error (${res.warnings.join(' · ')}). Some rows may be missing.`,
       });
       return;
     }
-    setMsg({ kind: 'ok', text: `Loaded ${mapped.length} logged activit${mapped.length === 1 ? 'y' : 'ies'} for ${reportDate}.` });
+    setMsg({ kind: 'ok', text: `Loaded ${mapped.length} logged activit${mapped.length === 1 ? 'y' : 'ies'} for ${windowSummary}.` });
   }
 
   function updateEntry(idx: number, patch: Partial<AccomplishmentEntry>) {
@@ -423,7 +628,7 @@ export default function AccomplishmentReports(p: Props) {
 
     const expectedUpdatedAt = editingId ? (existingForDate?.updated_at ?? null) : null;
 
-    const newReportKey = `${reportDate}|${payload.is_sample}`;
+    const newReportKey = `${reportDate}|${shiftTypeId}|${payload.is_sample}`;
     if (!editingId && newReportRef.current?.key !== newReportKey) {
       newReportRef.current = { key: newReportKey, id: newClientId() };
     }
@@ -773,6 +978,7 @@ export default function AccomplishmentReports(p: Props) {
           inboxReports={inboxReports}
           selectedInboxReport={selectedInboxReport}
           headById={headById}
+          shiftsById={shiftsById}
           headRemarksInput={headRemarksInput}
           onChangeHeadRemarks={setHeadRemarksInput}
           canReviewRole={canReviewRole}
@@ -799,6 +1005,7 @@ export default function AccomplishmentReports(p: Props) {
           userJobTitle={p.userJobTitle}
           operators={p.operators}
           heads={p.heads}
+          shifts={p.shifts}
           areas={p.areas}
         />
       )}
@@ -823,7 +1030,7 @@ export default function AccomplishmentReports(p: Props) {
                   ariaLabel="Report Date"
                   className="date-picker-input"
                   onChange={(next) => {
-                    if (next) loadDateIntoEditor(next);
+                    if (next) void loadReportContextIntoEditor(next);
                   }}
                 />
               </div>
@@ -833,15 +1040,23 @@ export default function AccomplishmentReports(p: Props) {
                 <select
                   className="input"
                   value={shiftTypeId}
-                  disabled={isLocked}
-                  onChange={(e) => setShiftTypeId(e.target.value)}
+                  disabled={busy}
+                  onChange={(e) => void handleShiftChange(e.target.value)}
                 >
-                  <option value="">— Select Shift —</option>
-                  {p.shifts.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.code}{s.description ? ` · ${s.description}` : ''}
-                    </option>
-                  ))}
+                  <option value="">Full Calendar Day (no shift window)</option>
+                  {p.shifts.map((s) => {
+                    const t = resolveShiftScheduleTimes(s);
+                    const detail = t
+                      ? s.description && !s.description.includes(t.startLabel12)
+                        ? `${s.description} (${t.timeRangeLabel})`
+                        : t.timeRangeLabel
+                      : s.description;
+                    return (
+                      <option key={s.id} value={s.id}>
+                        {s.code}{detail ? ` · ${detail}` : ''}
+                      </option>
+                    );
+                  })}
                 </select>
               </label>
 
@@ -936,12 +1151,13 @@ export default function AccomplishmentReports(p: Props) {
                     onChange={(e) => {
                       const next = e.target.checked;
                       setIsSample(next);
-                      const matching = reports.find(
-                        (r) =>
-                          r.report_date === reportDate &&
-                          Boolean(r.is_sample) === next &&
-                          (r.submitted_by === p.userId || (p.operatorId && r.operator_id === p.operatorId)),
-                      );
+                      const matching = findMatchingUserReport(reports, {
+                        reportDate,
+                        shiftTypeId,
+                        userId: p.userId,
+                        operatorId: p.operatorId,
+                        isSample: next,
+                      });
                       setEditingId(matching?.id ?? null);
                     }}
                   />
@@ -951,6 +1167,11 @@ export default function AccomplishmentReports(p: Props) {
               </label>
             )}
 
+            <div className="text-secondary-xs">
+              <strong>Shift Window:</strong> {describeShiftWindowSummary(activeWindow)}
+              {autoShiftHint ? ` · ${autoShiftHint}` : ''}
+            </div>
+
             <div className="row-between-wrap" style={{ gap: 8 }}>
               <div className="row-xs" style={{ gap: 8 }}>
                 <strong style={{ fontSize: 13 }}>Activity Entries</strong>
@@ -958,7 +1179,9 @@ export default function AccomplishmentReports(p: Props) {
               </div>
               <div className="mobile-action-grid">
                 <button type="button" className="btn btn-sm" disabled={busy || isLocked} onClick={pullActivitiesForDate}>
-                  Load Logged Activities ({formatShortDayDate(reportDate)})
+                  {activeWindow.mode === 'shift_window' && activeWindow.isOvernight
+                    ? `Load Shift Activities (${formatShortDayDate(reportDate)} – ${formatShortDayDate(activeWindow.endDate)})`
+                    : `Load Logged Activities (${formatShortDayDate(reportDate)})`}
                 </button>
                 <button
                   type="button"
@@ -997,6 +1220,7 @@ export default function AccomplishmentReports(p: Props) {
           {showPreview && (
             <AccomplishmentFormSheet
               reportDate={reportDate}
+              shift={activeShift}
               entries={entries}
               preparedByName={preparedName}
               preparedByTitle={preparedTitle}
@@ -1040,6 +1264,7 @@ export default function AccomplishmentReports(p: Props) {
           initialScope={inboxScope}
           operators={p.operators}
           headById={headById}
+          shiftsById={shiftsById}
         />
       )}
 

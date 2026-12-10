@@ -90,6 +90,10 @@ import {
   validateChlorineResidualWithReagent,
   validateTankCleaningChlorineReagents,
 } from '../chlorine-reagent.ts';
+import {
+  parseOptionalWaterQualityNum,
+  validateWaterQualityReadings,
+} from '../water-quality.ts';
 
 /** Validates required Start/Completion times, Start Pressure In/Out, Product Turbidity (NTU), and Backwash Water Volume inputs. */
 export function validateBackwashTelemetry(input: {
@@ -186,6 +190,12 @@ const PUMP_MONITORING_SPECS: readonly ActivityFieldSpec[] = [
   { key: 'totalizerReading', label: 'Totalizer (m³)', format: withUnit('m³') },
   { key: 'chlorineReagentSachets', label: 'Cl₂ DPD Reagents Used (pcs)', format: withUnit('pcs') },
   { key: 'chlorineResidual', label: 'Chlorine Res. (mg/L)', format: withUnit('mg/L') },
+  { key: 'rawTurbidityNtu', label: 'Raw Turbidity (NTU)', format: withUnit('NTU') },
+  { key: 'productTurbidityNtu', label: 'Product Turbidity (NTU)', format: withUnit('NTU') },
+  { key: 'turbidityNtu', label: 'Turbidity (NTU)', format: withUnit('NTU') },
+  { key: 'rawTdsPpm', label: 'Raw TDS (ppm)', format: withUnit('ppm') },
+  { key: 'productTdsPpm', label: 'Product TDS (ppm)', format: withUnit('ppm') },
+  { key: 'tdsPpm', label: 'TDS (ppm)', format: withUnit('ppm') },
   { key: 'vfdSetFreqHz', label: 'Controller Set Freq. (Hz)', format: withUnit('Hz') },
   { key: 'vfdRawPumpFreqHz', label: 'Raw Pump Set Freq. (Hz)', format: withUnit('Hz') },
   { key: 'vfdBoosterClarifierMmfFreqHz', label: 'Booster Clarifier→MMF Set Freq. (Hz)', format: withUnit('Hz') },
@@ -391,7 +401,12 @@ const WATER_SAMPLING_SPECS: readonly ActivityFieldSpec[] = [
   { key: 'samplePoint', label: 'Sample Point' },
   { key: 'chlorineReagentSachets', label: 'Cl₂ DPD Reagents Used (pcs)', format: withUnit('pcs') },
   { key: 'chlorineResidual', label: 'Free Cl₂ (mg/L)', format: withUnit('mg/L') },
+  { key: 'rawTurbidityNtu', label: 'Raw Turbidity (NTU)', format: withUnit('NTU') },
+  { key: 'productTurbidityNtu', label: 'Product Turbidity (NTU)', format: withUnit('NTU') },
   { key: 'turbidityNtu', label: 'Turbidity (NTU)', format: withUnit('NTU') },
+  { key: 'rawTdsPpm', label: 'Raw TDS (ppm)', format: withUnit('ppm') },
+  { key: 'productTdsPpm', label: 'Product TDS (ppm)', format: withUnit('ppm') },
+  { key: 'tdsPpm', label: 'TDS (ppm)', format: withUnit('ppm') },
   { key: 'phLevel', label: 'pH Level' },
 ];
 
@@ -509,7 +524,9 @@ export const PLANT_ACTIVITY_PLUGINS: readonly ActivityPlugin[] = [
         chlorineResidual: ctx.details.chlorineResidual,
         reagentSachets: ctx.details.chlorineReagentSachets,
         readingLabel: 'Chlorine Res. (mg/L / ppm)',
-      }) ?? validatePumpVfdFrequencies(ctx.details),
+      }) ??
+      validateWaterQualityReadings(ctx.details) ??
+      validatePumpVfdFrequencies(ctx.details),
     buildDetails: (f) => {
       const vfdSetFreqHz = parseOptionalVfdFreqHz(f.vfdSetFreqHz);
       const vfdRawPumpFreqHz = parseOptionalVfdFreqHz(f.vfdRawPumpFreqHz);
@@ -517,12 +534,24 @@ export const PLANT_ACTIVITY_PLUGINS: readonly ActivityPlugin[] = [
       const vfdDistributionPumpFreqHz = parseOptionalVfdFreqHz(f.vfdDistributionPumpFreqHz);
       const sachets = parseReagentSachets(f.chlorineReagentSachets);
       const validSachets = sachets !== null && Number.isFinite(sachets) && sachets > 0 ? sachets : null;
+      const turb = parseOptionalWaterQualityNum(f.turbidityNtu);
+      const tds = parseOptionalWaterQualityNum(f.tdsPpm);
+      const rawTurb = parseOptionalWaterQualityNum(f.rawTurbidityNtu);
+      const prodTurb = parseOptionalWaterQualityNum(f.productTurbidityNtu);
+      const rawTds = parseOptionalWaterQualityNum(f.rawTdsPpm);
+      const prodTds = parseOptionalWaterQualityNum(f.productTdsPpm);
       return {
         pressurePsi: f.pressurePsi ? Number(f.pressurePsi) : null,
         flowLps: f.flowLps ? Number(f.flowLps) : null,
         totalizerReading: f.totalizerReading ? Number(f.totalizerReading) : null,
         chlorineResidual: f.chlorineResidual ? Number(f.chlorineResidual) : null,
         ...(validSachets !== null ? { chlorineReagentSachets: validSachets } : {}),
+        ...(turb !== null && Number.isFinite(turb) ? { turbidityNtu: turb } : {}),
+        ...(tds !== null && Number.isFinite(tds) ? { tdsPpm: tds } : {}),
+        ...(rawTurb !== null && Number.isFinite(rawTurb) ? { rawTurbidityNtu: rawTurb } : {}),
+        ...(prodTurb !== null && Number.isFinite(prodTurb) ? { productTurbidityNtu: prodTurb } : {}),
+        ...(rawTds !== null && Number.isFinite(rawTds) ? { rawTdsPpm: rawTds } : {}),
+        ...(prodTds !== null && Number.isFinite(prodTds) ? { productTdsPpm: prodTds } : {}),
         ...(vfdSetFreqHz !== null && !Number.isNaN(vfdSetFreqHz) ? { vfdSetFreqHz } : {}),
         ...(vfdRawPumpFreqHz !== null && !Number.isNaN(vfdRawPumpFreqHz) ? { vfdRawPumpFreqHz } : {}),
         ...(vfdBoosterClarifierMmfFreqHz !== null && !Number.isNaN(vfdBoosterClarifierMmfFreqHz)
@@ -542,6 +571,20 @@ export const PLANT_ACTIVITY_PLUGINS: readonly ActivityPlugin[] = [
       if (prim('chlorineResidual') !== null) parts.push(`Cl₂: ${prim('chlorineResidual')} mg/L`);
       const sachets = parseReagentSachets(act.details?.chlorineReagentSachets);
       if (sachets !== null && Number.isFinite(sachets) && sachets > 0) parts.push(`DPD: ${sachets} pcs`);
+      const rawTurb = prim('rawTurbidityNtu');
+      const prodTurb = prim('productTurbidityNtu');
+      if (rawTurb !== null || prodTurb !== null) {
+        parts.push(`Turb: Raw ${rawTurb ?? '—'} / Prod ${prodTurb ?? '—'} NTU`);
+      } else if (prim('turbidityNtu') !== null) {
+        parts.push(`Turb: ${prim('turbidityNtu')} NTU`);
+      }
+      const rawTds = prim('rawTdsPpm');
+      const prodTds = prim('productTdsPpm');
+      if (rawTds !== null || prodTds !== null) {
+        parts.push(`TDS: Raw ${rawTds ?? '—'} / Prod ${prodTds ?? '—'} ppm`);
+      } else if (prim('tdsPpm') !== null) {
+        parts.push(`TDS: ${prim('tdsPpm')} ppm`);
+      }
       if (prim('vfdSetFreqHz') !== null) parts.push(`VFD: ${prim('vfdSetFreqHz')} Hz`);
       if (prim('vfdRawPumpFreqHz') !== null) parts.push(`Raw VFD: ${prim('vfdRawPumpFreqHz')} Hz`);
       if (prim('vfdBoosterClarifierMmfFreqHz') !== null) {
@@ -964,14 +1007,24 @@ export const PLANT_ACTIVITY_PLUGINS: readonly ActivityPlugin[] = [
         chlorineResidual: details.chlorineResidual,
         reagentSachets: details.chlorineReagentSachets,
         readingLabel: 'Free Cl₂ (mg/L / ppm)',
-      }),
+      }) ?? validateWaterQualityReadings(details),
     buildDetails: (f) => {
       const sachets = parseReagentSachets(f.chlorineReagentSachets);
       const validSachets = sachets !== null && Number.isFinite(sachets) && sachets > 0 ? sachets : null;
+      const tds = parseOptionalWaterQualityNum(f.tdsPpm);
+      const rawTurb = parseOptionalWaterQualityNum(f.rawTurbidityNtu);
+      const prodTurb = parseOptionalWaterQualityNum(f.productTurbidityNtu);
+      const rawTds = parseOptionalWaterQualityNum(f.rawTdsPpm);
+      const prodTds = parseOptionalWaterQualityNum(f.productTdsPpm);
       return {
         chlorineResidual: f.chlorineResidual !== '' ? Number(f.chlorineResidual) : null,
         ...(validSachets !== null ? { chlorineReagentSachets: validSachets } : {}),
         turbidityNtu: f.turbidityNtu !== '' ? Number(f.turbidityNtu) : null,
+        ...(tds !== null && Number.isFinite(tds) ? { tdsPpm: tds } : {}),
+        ...(rawTurb !== null && Number.isFinite(rawTurb) ? { rawTurbidityNtu: rawTurb } : {}),
+        ...(prodTurb !== null && Number.isFinite(prodTurb) ? { productTurbidityNtu: prodTurb } : {}),
+        ...(rawTds !== null && Number.isFinite(rawTds) ? { rawTdsPpm: rawTds } : {}),
+        ...(prodTds !== null && Number.isFinite(prodTds) ? { productTdsPpm: prodTds } : {}),
         phLevel: f.phLevel !== '' ? Number(f.phLevel) : null,
         samplePoint: f.samplePoint.trim() || null,
       };
@@ -983,7 +1036,20 @@ export const PLANT_ACTIVITY_PLUGINS: readonly ActivityPlugin[] = [
       if (prim('chlorineResidual') !== null) parts.push(`Cl₂: ${prim('chlorineResidual')} mg/L`);
       const sachets = parseReagentSachets(act.details?.chlorineReagentSachets);
       if (sachets !== null && Number.isFinite(sachets) && sachets > 0) parts.push(`DPD: ${sachets} pcs`);
-      if (prim('turbidityNtu') !== null) parts.push(`Turb: ${prim('turbidityNtu')} NTU`);
+      const rawTurb = prim('rawTurbidityNtu');
+      const prodTurb = prim('productTurbidityNtu');
+      if (rawTurb !== null || prodTurb !== null) {
+        parts.push(`Turb: Raw ${rawTurb ?? '—'} / Prod ${prodTurb ?? '—'} NTU`);
+      } else if (prim('turbidityNtu') !== null) {
+        parts.push(`Turb: ${prim('turbidityNtu')} NTU`);
+      }
+      const rawTds = prim('rawTdsPpm');
+      const prodTds = prim('productTdsPpm');
+      if (rawTds !== null || prodTds !== null) {
+        parts.push(`TDS: Raw ${rawTds ?? '—'} / Prod ${prodTds ?? '—'} ppm`);
+      } else if (prim('tdsPpm') !== null) {
+        parts.push(`TDS: ${prim('tdsPpm')} ppm`);
+      }
       if (prim('phLevel') !== null) parts.push(`pH: ${prim('phLevel')}`);
       return parts;
     },

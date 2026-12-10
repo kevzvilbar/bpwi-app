@@ -398,7 +398,9 @@ export default function ActivitiesPaviaPlantTab({
             d.washedBagFilters > 0 ||
             d.gensetDieselL > 0 ||
             d.rawTurbidityNtu !== null ||
-            d.productTurbidityNtu !== null,
+            d.productTurbidityNtu !== null ||
+            d.rawTdsPpm !== null ||
+            d.productTdsPpm !== null,
         )
         .slice()
         .reverse(),

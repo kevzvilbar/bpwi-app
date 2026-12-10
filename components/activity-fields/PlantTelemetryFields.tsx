@@ -20,11 +20,175 @@ import {
   hasReagentUsed,
   MAX_REAGENT_SACHETS_PER_LOG,
 } from '@/lib/chlorine-reagent';
+import { isPaviaPlantSite } from '@/lib/chemical-dosing';
+import {
+  DEFAULT_PAVIA_TARGET_TURBIDITY_NTU,
+  evaluateInlineWaterQualityWarnings,
+  PNSDW_MAX_TDS_PPM,
+  PNSDW_MAX_TURBIDITY_NTU,
+} from '@/lib/water-quality';
 
 interface PlantFieldSetProps {
   fields: ActivityDetailFieldsState;
   setFields: React.Dispatch<React.SetStateAction<ActivityDetailFieldsState>>;
   siteOrWell?: string;
+}
+
+function WaterQualityInputsBlock({
+  fields,
+  patch,
+  siteOrWell,
+}: {
+  fields: ActivityDetailFieldsState;
+  patch: (updates: Partial<ActivityDetailFieldsState>) => void;
+  siteOrWell?: string;
+}) {
+  const isPavia = isPaviaPlantSite(siteOrWell);
+  const warnings = evaluateInlineWaterQualityWarnings({
+    isPavia,
+    turbidityNtu: fields.turbidityNtu,
+    tdsPpm: fields.tdsPpm,
+    productTurbidityNtu: fields.productTurbidityNtu,
+    productTdsPpm: fields.productTdsPpm,
+  });
+
+  return (
+    <div
+      className="stack-xs"
+      style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--border-subtle)' }}
+    >
+      <div className="row-between-wrap" style={{ gap: 6 }}>
+        <div className="text-secondary-xs" style={{ fontWeight: 600 }}>
+          {isPavia ? 'Water Quality — Turbidity & TDS (Pavia Raw vs. Product)' : 'Water Quality — Turbidity & TDS'}
+        </div>
+        <div className="text-secondary-xs tabular-nums">
+          {isPavia
+            ? `PNSDW ≤ ${PNSDW_MAX_TURBIDITY_NTU.toFixed(1)} NTU (Target ≤ ${DEFAULT_PAVIA_TARGET_TURBIDITY_NTU.toFixed(1)}) · TDS ≤ ${PNSDW_MAX_TDS_PPM} ppm`
+            : `PNSDW limits: ≤ ${PNSDW_MAX_TURBIDITY_NTU.toFixed(1)} NTU · ≤ ${PNSDW_MAX_TDS_PPM} ppm`}
+        </div>
+      </div>
+
+      {isPavia ? (
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(210px, 100%), 1fr))',
+            gap: 10,
+          }}
+        >
+          <FormField label="Raw Turbidity (NTU)">
+            <input
+              className="input tabular-nums"
+              type="number"
+              min="0"
+              step="0.01"
+              placeholder="e.g. 18.50"
+              aria-label="Raw Turbidity (NTU)"
+              value={fields.rawTurbidityNtu}
+              onChange={(e) => patch({ rawTurbidityNtu: e.target.value })}
+            />
+          </FormField>
+          <FormField label="Product Turbidity (NTU)">
+            <input
+              className="input tabular-nums"
+              type="number"
+              min="0"
+              step="0.01"
+              placeholder="e.g. 0.45"
+              aria-label="Product Turbidity (NTU)"
+              value={fields.productTurbidityNtu}
+              onChange={(e) => patch({ productTurbidityNtu: e.target.value })}
+            />
+          </FormField>
+          <FormField label="Raw TDS (ppm)">
+            <input
+              className="input tabular-nums"
+              type="number"
+              min="0"
+              step="1"
+              placeholder="e.g. 320"
+              aria-label="Raw TDS (ppm)"
+              value={fields.rawTdsPpm}
+              onChange={(e) => patch({ rawTdsPpm: e.target.value })}
+            />
+          </FormField>
+          <FormField label="Product TDS (ppm)">
+            <input
+              className="input tabular-nums"
+              type="number"
+              min="0"
+              step="1"
+              placeholder="e.g. 240"
+              aria-label="Product TDS (ppm)"
+              value={fields.productTdsPpm}
+              onChange={(e) => patch({ productTdsPpm: e.target.value })}
+            />
+          </FormField>
+          {fields.turbidityNtu.trim() !== '' && (
+            <FormField label="Legacy Turbidity (NTU)">
+              <input
+                className="input tabular-nums"
+                type="number"
+                min="0"
+                step="0.01"
+                aria-label="Legacy Turbidity (NTU)"
+                value={fields.turbidityNtu}
+                onChange={(e) => patch({ turbidityNtu: e.target.value })}
+              />
+            </FormField>
+          )}
+        </div>
+      ) : (
+        <div className="form-grid-sm" style={{ gap: 10 }}>
+          <FormField label="Turbidity (NTU)">
+            <input
+              className="input tabular-nums"
+              type="number"
+              min="0"
+              step="0.01"
+              placeholder="e.g. 0.80"
+              aria-label="Turbidity (NTU)"
+              value={fields.turbidityNtu}
+              onChange={(e) => patch({ turbidityNtu: e.target.value })}
+            />
+          </FormField>
+          <FormField label="TDS (ppm)">
+            <input
+              className="input tabular-nums"
+              type="number"
+              min="0"
+              step="1"
+              placeholder="e.g. 260"
+              aria-label="TDS (ppm)"
+              value={fields.tdsPpm}
+              onChange={(e) => patch({ tdsPpm: e.target.value })}
+            />
+          </FormField>
+        </div>
+      )}
+
+      {warnings.length > 0 && (
+        <div className="stack-xs" role="status" aria-live="polite">
+          {warnings.map((w) => (
+            <div
+              key={`${w.metric}-${w.tone}`}
+              className="text-xs"
+              style={{
+                padding: '6px 9px',
+                borderRadius: 6,
+                border: `1px solid ${w.tone === 'danger' ? 'var(--danger)' : 'var(--warn-fg)'}`,
+                background: w.tone === 'danger' ? 'var(--danger-bg)' : 'var(--warn-bg)',
+                color: w.tone === 'danger' ? 'var(--danger)' : 'var(--warn-fg)',
+                fontWeight: 500,
+              }}
+            >
+              {w.message}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }
 
 export function PumpMonitoringFields({ fields, setFields, siteOrWell }: PlantFieldSetProps) {
@@ -93,6 +257,7 @@ export function PumpMonitoringFields({ fields, setFields, siteOrWell }: PlantFie
           ? `Free Cl₂ unlocked — will deduct ${fields.chlorineReagentSachets.trim()} pc(s) from Chlorine DPD Reagent inventory.`
           : CHLORINE_REAGENT_LOCK_HINT}
       </div>
+      <WaterQualityInputsBlock fields={fields} patch={patch} siteOrWell={siteOrWell} />
       {vfdFields.length > 0 && (
         <div className="stack-xs" style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--border-subtle)' }}>
           <div className="text-secondary-xs" style={{ fontWeight: 600 }}>
@@ -124,7 +289,7 @@ export function PumpMonitoringFields({ fields, setFields, siteOrWell }: PlantFie
   );
 }
 
-export function WaterSamplingFields({ fields, setFields }: PlantFieldSetProps) {
+export function WaterSamplingFields({ fields, setFields, siteOrWell }: PlantFieldSetProps) {
   const patch = (updates: Partial<ActivityDetailFieldsState>) =>
     setFields((prev) => ({ ...prev, ...updates }));
 
@@ -167,11 +332,16 @@ export function WaterSamplingFields({ fields, setFields }: PlantFieldSetProps) {
             onChange={(e) => patch({ chlorineResidual: e.target.value })}
           />
         </FormField>
-        <FormField label="Turbidity (NTU)">
-          <input className="input" type="number" min="0" step="0.01" value={fields.turbidityNtu} onChange={(e) => patch({ turbidityNtu: e.target.value })} />
-        </FormField>
         <FormField label="pH Level">
-          <input className="input" type="number" step="0.1" value={fields.phLevel} onChange={(e) => patch({ phLevel: e.target.value })} />
+          <input
+            className="input tabular-nums"
+            type="number"
+            step="0.1"
+            placeholder="e.g. 7.2"
+            aria-label="pH Level"
+            value={fields.phLevel}
+            onChange={(e) => patch({ phLevel: e.target.value })}
+          />
         </FormField>
       </div>
       <div className="text-secondary-xs">
@@ -179,6 +349,7 @@ export function WaterSamplingFields({ fields, setFields }: PlantFieldSetProps) {
           ? `Free Cl₂ unlocked — will deduct ${fields.chlorineReagentSachets.trim()} pc(s) from Chlorine DPD Reagent inventory.`
           : CHLORINE_REAGENT_LOCK_HINT}
       </div>
+      <WaterQualityInputsBlock fields={fields} patch={patch} siteOrWell={siteOrWell} />
     </FieldSection>
   );
 }

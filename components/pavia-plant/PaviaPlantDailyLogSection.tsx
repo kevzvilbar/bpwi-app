@@ -15,8 +15,8 @@ import { formatNumber as fmtNum } from '@/lib/number-format';
 
 type PaviaSummaryDayRow = PaviaPlantSummary['days'][number];
 
-type ColumnGroup = 'water' | 'power' | 'chem' | 'cost' | 'all';
-type ValueKind = 'qty' | 'count' | 'php';
+type ColumnGroup = 'water' | 'quality' | 'power' | 'chem' | 'cost' | 'all';
+type ValueKind = 'qty' | 'qty2' | 'count' | 'php';
 
 interface LogColumn {
   key: string;
@@ -43,7 +43,7 @@ function LogValue({ value, kind }: { value: number | null | undefined; kind: Val
   }
   if (kind === 'php') return <>{formatPhp(value)}</>;
   if (value === 0) return <span className="pavia-cell-zero">0</span>;
-  return <>{fmtNum(value, kind === 'count' ? 0 : 1)}</>;
+  return <>{fmtNum(value, kind === 'count' ? 0 : kind === 'qty2' ? 2 : 1)}</>;
 }
 
 export interface PaviaPlantDailyLogSectionProps {
@@ -96,6 +96,12 @@ export default function PaviaPlantDailyLogSection({
       value: (d: PaviaSummaryDayRow) => d.customMeterDeltas[cm.key],
     })),
     { key: 'bw', group: 'water', name: 'Backwash', unit: 'm³', kind: 'qty', value: (d) => d.backwashM3 },
+    { key: 'raw-turb', group: 'quality', name: 'Raw Turb', unit: 'NTU', kind: 'qty2', value: (d) => d.rawTurbidityNtu },
+    { key: 'prod-turb', group: 'quality', name: 'Prod Turb', unit: 'NTU', kind: 'qty2', strong: true, value: (d) => d.productTurbidityNtu },
+    { key: 'raw-tds', group: 'quality', name: 'Raw TDS', unit: 'ppm', kind: 'count', value: (d) => d.rawTdsPpm },
+    { key: 'prod-tds', group: 'quality', name: 'Prod TDS', unit: 'ppm', kind: 'count', strong: true, value: (d) => d.productTdsPpm },
+    { key: 'cl-res', group: 'quality', name: 'Free Cl₂', unit: 'mg/L', kind: 'qty2', value: (d) => d.chlorineResidualMgL },
+    { key: 'ph', group: 'quality', name: 'pH', unit: '', kind: 'qty2', value: (d) => d.phLevel },
     { key: 'power', group: 'power', name: lblPower, unit: 'kWh', kind: 'qty', strong: true, value: (d) => d.powerKwh },
     { key: 'diesel', group: 'power', name: 'Genset diesel', unit: 'L', kind: 'qty', value: (d) => d.gensetDieselL },
     { key: 'pac', group: 'chem', name: 'PAC', unit: 'kg', kind: 'qty', value: (d) => d.pacKg },
@@ -120,6 +126,7 @@ export default function PaviaPlantDailyLogSection({
   ];
   const groupItems: { id: ColumnGroup; label: string }[] = [
     { id: 'water', label: 'Water' },
+    { id: 'quality', label: 'Quality' },
     { id: 'power', label: 'Power & fuel' },
     { id: 'chem', label: 'Chemicals' },
     ...(canManageCosts ? [{ id: 'cost' as const, label: 'Costs' }] : []),

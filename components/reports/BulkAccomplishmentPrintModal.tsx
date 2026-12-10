@@ -7,6 +7,7 @@ import { isMissingSignatureSchemaError } from '@/lib/signature-utils';
 import { getErrorMessage } from '@/lib/error-utils';
 import { formatShortDayDate } from '@/lib/date';
 import type { AccomplishmentReportRow } from '@/lib/accomplishment-form';
+import type { ShiftTypeWindowInput } from '@/lib/accomplishment-shift-window';
 import {
   buildBulkAccomplishmentFilename,
   getBulkPrintPresetRange,
@@ -39,6 +40,7 @@ export interface BulkAccomplishmentPrintModalProps {
   initialScope: 'mine' | 'org';
   operators: BulkPrintOperatorOption[];
   headById: Map<string, BulkPrintHeadLookup>;
+  shiftsById?: Map<string, ShiftTypeWindowInput>;
 }
 
 const PRESET_OPTIONS: Array<{ id: BulkPrintPreset; label: string }> = [
@@ -62,6 +64,7 @@ export default function BulkAccomplishmentPrintModal({
   initialScope,
   operators,
   headById,
+  shiftsById,
 }: BulkAccomplishmentPrintModalProps) {
   const sb = useMemo(() => supabaseBrowser(), []);
 
@@ -385,6 +388,7 @@ export default function BulkAccomplishmentPrintModal({
               {sortedReports.map((r) => {
                 const checkerName =
                   r.checked_by_name || (r.checked_by ? headById.get(r.checked_by)?.full_name : null) || 'Head';
+                const shiftCode = r.shift_type_id ? shiftsById?.get(r.shift_type_id)?.code : null;
                 const checked = selectedIds.has(r.id);
                 return (
                   <label
@@ -407,6 +411,7 @@ export default function BulkAccomplishmentPrintModal({
                       <span className="font-bold">{r.prepared_by_name || 'Staff'}</span>
                       <span className="text-secondary-xs tabular-nums">
                         {formatShortDayDate(r.report_date)}
+                        {shiftCode ? ` · ${shiftCode}` : ''}
                       </span>
                     </span>
                     <span className="text-secondary-xs tabular-nums">
@@ -458,6 +463,7 @@ export default function BulkAccomplishmentPrintModal({
               <AccomplishmentFormSheet
                 hideScrollHint
                 reportDate={r.report_date}
+                shift={r.shift_type_id ? shiftsById?.get(r.shift_type_id) ?? null : null}
                 entries={r.entries}
                 preparedByName={r.prepared_by_name}
                 preparedByTitle={r.prepared_by_title}

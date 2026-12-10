@@ -129,7 +129,9 @@ const ACTIVITY_FIELD_RENDERERS: Record<string, FieldRenderer> = {
       activityDate={p.activityDate}
     />
   ),
-  water_sampling: (p) => <WaterSamplingFields fields={p.fields} setFields={p.setFields} />,
+  water_sampling: (p) => (
+    <WaterSamplingFields fields={p.fields} setFields={p.setFields} siteOrWell={p.siteOrWell} />
+  ),
   backwash: (p) => <BackwashFields fields={p.fields} setFields={p.setFields} siteOrWell={p.siteOrWell} />,
   [DESLUDGING_ACTIVITY_TYPE]: (p) => <DesludgingFields fields={p.fields} setFields={p.setFields} />,
   facility_outage: (p) => <FacilityOutageFields fields={p.fields} setFields={p.setFields} />,

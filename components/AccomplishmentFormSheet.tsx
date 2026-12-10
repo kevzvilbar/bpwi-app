@@ -9,11 +9,16 @@ import {
   FORM_FOOTER_NOTE,
   type AccomplishmentEntry,
 } from '@/lib/accomplishment-form';
+import {
+  formatReportSheetDateHeader,
+  type ShiftTypeWindowInput,
+} from '@/lib/accomplishment-shift-window';
 
 import { SamplePrintWatermark } from '@/components/SampleBadge';
 
 interface Props {
   reportDate: string;
+  shift?: ShiftTypeWindowInput | null;
   entries: AccomplishmentEntry[];
   preparedByName: string;
   preparedByTitle: string;
@@ -29,20 +34,9 @@ interface Props {
   hideScrollHint?: boolean;
 }
 
-function formatLongDate(isoDate: string): string {
-  if (!isoDate) return '';
-  const d = new Date(`${isoDate}T00:00:00+08:00`);
-  if (Number.isNaN(d.getTime())) return isoDate;
-  return new Intl.DateTimeFormat('en-US', {
-    timeZone: 'Asia/Manila',
-    month: 'long',
-    day: 'numeric',
-    year: 'numeric',
-  }).format(d).toUpperCase();
-}
-
 export default function AccomplishmentFormSheet({
   reportDate,
+  shift = null,
   entries,
   preparedByName,
   preparedByTitle,
@@ -59,6 +53,7 @@ export default function AccomplishmentFormSheet({
 }: Props) {
   const paddedCount = Math.max(0, minRows - entries.length);
   const emptyRows = Array.from({ length: paddedCount });
+  const formattedHeaderDate = formatReportSheetDateHeader(reportDate, shift);
 
   return (
     <>
@@ -136,7 +131,7 @@ export default function AccomplishmentFormSheet({
             <div style={{ fontSize: 11, fontWeight: 700, marginTop: 2 }}>
               DATE:{' '}
               <span style={{ borderBottom: '1px solid #0f172a', padding: '0 24px 1px 6px', display: 'inline-block', minWidth: 170 }}>
-                {formatLongDate(reportDate)}
+                {formattedHeaderDate}
               </span>
             </div>
           </div>

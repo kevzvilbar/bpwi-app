@@ -1,11 +1,17 @@
 import { getProfile } from '@/lib/profile';
-import { manilaToday } from '@/lib/date';
+import { addIsoDays, manilaNowMinutes, manilaToday } from '@/lib/date';
 import {
   ACCOMPLISHMENT_REPORT_COLUMNS,
   buildOwnActivityOrFilter,
   DAILY_ACTIVITY_REPORT_COLUMNS,
   fetchPaviaReadingsForReport,
 } from '@/lib/query-columns';
+import {
+  buildShiftReportWindow,
+  resolveDefaultReportTarget,
+  type OperatorShiftAssignmentInput,
+  type ShiftTypeWindowInput,
+} from '@/lib/accomplishment-shift-window';
 import AccomplishmentReports from '@/components/AccomplishmentReports';
 import type { DailyActivityRow } from '@/lib/activity-types';
 import type { AccomplishmentReportRow, PaviaDailyReadingForReport } from '@/lib/accomplishment-form';
@@ -16,7 +22,9 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const sp = await searchParams;
   const { sb, user, role, orgId, operatorId, name, jobTitle, signatureData, canLogSampleActivity, canVerifyActivity } = await getProfile();
   const today = manilaToday();
+  const nowMinutes = manilaNowMinutes();
   const ownActFilter = buildOwnActivityOrFilter(user?.id, operatorId);
+  const adjacentDates = [addIsoDays(today, -2), addIsoDays(today, -1), today, addIsoDays(today, 1)];
 
   const fetchReportsQuery = (cols: string) => {
     let q = sb
@@ -30,7 +38,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     return q;
   };
 
-  const [opsPrimary, headsRes, shiftsRes, areasRes, actsRes, paviaRes, reportsRes] = await Promise.all([
+  const [opsPrimary, headsRes, shiftsRes, areasRes, myAsgRes, reportsRes] = await Promise.all([
     sb
       .from('operators')
       .select('id, full_name, position, department_head_id')
@@ -42,26 +50,59 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       .eq('is_active', true)
       .in('role', ['manager', 'admin'])
       .order('full_name'),
-    sb.from('shift_types').select('id, code, description').eq('is_off', false).order('code'),
+    sb
+      .from('shift_types')
+      .select('id, code, description, start_time, end_time, is_off')
+      .eq('is_off', false)
+      .order('code'),
     sb.from('area_codes').select('id, code, name').order('code'),
-    ownActFilter
+    operatorId
       ? sb
-          .from('daily_activities')
-          .select(DAILY_ACTIVITY_REPORT_COLUMNS)
+          .from('schedule_assignments')
+          .select('operator_id, schedule_date, shift_type_id')
           .eq('organization_id', orgId)
-          .eq('is_sample', false)
-          .eq('activity_date', today)
-          .or(ownActFilter)
-          .order('started_at', { ascending: true })
+          .eq('operator_id', operatorId)
+          .in('schedule_date', adjacentDates)
+      : Promise.resolve({ data: [], error: null }),
+    fetchReportsQuery(ACCOMPLISHMENT_REPORT_COLUMNS),
+  ]);
+
+  const shifts = (shiftsRes.data ?? []) as ShiftTypeWindowInput[];
+  const shiftsById = new Map(shifts.map((s) => [s.id, s]));
+  const myAssignments = (myAsgRes.data ?? []) as OperatorShiftAssignmentInput[];
+
+  const defaultTarget = resolveDefaultReportTarget({
+    today,
+    nowMinutes,
+    assignments: myAssignments,
+    shiftsById,
+  });
+  const defaultShift = defaultTarget.shiftTypeId ? shiftsById.get(defaultTarget.shiftTypeId) ?? null : null;
+  const defaultWindow = buildShiftReportWindow(defaultTarget.reportDate, defaultShift);
+
+  const [actsRes, paviaRes] = await Promise.all([
+    ownActFilter
+      ? (() => {
+          let q = sb
+            .from('daily_activities')
+            .select(DAILY_ACTIVITY_REPORT_COLUMNS)
+            .eq('organization_id', orgId)
+            .eq('is_sample', false);
+          q =
+            defaultWindow.queryDates.length === 1
+              ? q.eq('activity_date', defaultWindow.queryDates[0])
+              : q.in('activity_date', defaultWindow.queryDates);
+          return q.or(ownActFilter).order('started_at', { ascending: true });
+        })()
       : Promise.resolve({ data: [], error: null }),
     fetchPaviaReadingsForReport<PaviaDailyReadingForReport>(sb, {
       orgId,
-      readingDate: today,
+      readingDate: defaultTarget.reportDate,
+      readingDates: defaultWindow.queryDates,
       operatorId,
       userId: user?.id,
       matchBy: 'own',
     }),
-    fetchReportsQuery(ACCOMPLISHMENT_REPORT_COLUMNS),
   ]);
 
   const opsRes = opsPrimary.error
@@ -95,11 +136,15 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       operatorId={operatorId}
       today={today}
       initialTab={sp.tab}
+      initialDefaultDate={defaultTarget.reportDate}
+      initialDefaultShiftId={defaultTarget.shiftTypeId}
+      initialAutoDetectedReason={defaultTarget.autoDetectedReason}
+      initialAssignments={myAssignments}
       canVerify={canVerifyActivity}
       canLogSample={canLogSampleActivity}
       heads={headsRes.data ?? []}
       operators={opsRes.data ?? []}
-      shifts={shiftsRes.data ?? []}
+      shifts={shifts}
       areas={areasRes.data ?? []}
       initialActivities={(actsRes.data ?? []) as DailyActivityRow[]}
       initialPaviaReadings={paviaRes.data}

@@ -14,8 +14,16 @@ import {
   type PaviaStockRunwayItem,
 } from '@/lib/pavia-plant-ops';
 import PaviaAssetHealthBoard from '@/components/pavia-plant/PaviaAssetHealthBoard';
+import WaterQualityTrendChart from '@/components/WaterQualityTrendChart';
 import { AlertBanner, Badge, ChipButton, Sparkline, StatCard } from '@/components/ui';
 import { formatNumber as fmtNum } from '@/lib/number-format';
+import {
+  computeReductionPct,
+  DEFAULT_PAVIA_TARGET_TURBIDITY_NTU,
+  PNSDW_MAX_TDS_PPM,
+  PNSDW_MAX_TURBIDITY_NTU,
+  type WaterQualityTrendPoint,
+} from '@/lib/water-quality';
 
 interface PaviaPlantDashboardProps {
   summary: PaviaPlantSummary;
@@ -132,8 +140,55 @@ export default function PaviaPlantDashboard({
       d.washedReturnedBagFilters > 0 ||
       d.gensetDieselL > 0 ||
       d.rawTurbidityNtu !== null ||
-      d.productTurbidityNtu !== null,
+      d.productTurbidityNtu !== null ||
+      d.rawTdsPpm !== null ||
+      d.productTdsPpm !== null,
   );
+
+  const paviaTargetTurbidityNtu =
+    typeof plantConfig?.max_product_turbidity_ntu === 'number' &&
+    Number.isFinite(plantConfig.max_product_turbidity_ntu) &&
+    plantConfig.max_product_turbidity_ntu > 0
+      ? plantConfig.max_product_turbidity_ntu
+      : DEFAULT_PAVIA_TARGET_TURBIDITY_NTU;
+
+  const { turbidityPoints, tdsPoints } = useMemo(() => {
+    const turbPts: WaterQualityTrendPoint[] = [];
+    const tdsPts: WaterQualityTrendPoint[] = [];
+    for (const d of days) {
+      if (d.rawTurbidityNtu !== null || d.productTurbidityNtu !== null) {
+        turbPts.push({
+          date: d.date,
+          rawValue: d.rawTurbidityNtu,
+          value: d.productTurbidityNtu,
+          sourceLabels: ['Pavia Plant Logs'],
+          sampleCount: 1,
+        });
+      }
+      if (d.rawTdsPpm !== null || d.productTdsPpm !== null) {
+        tdsPts.push({
+          date: d.date,
+          rawValue: d.rawTdsPpm,
+          value: d.productTdsPpm,
+          sourceLabels: ['Pavia Plant Logs'],
+          sampleCount: 1,
+        });
+      }
+    }
+    return { turbidityPoints: turbPts, tdsPoints: tdsPts };
+  }, [days]);
+
+  const turbidityRemovalPct = computeReductionPct(
+    totals.avgRawTurbidityNtu,
+    totals.avgProductTurbidityNtu,
+  );
+  const wqSubtitleTone: 'danger' | 'warn' | 'default' =
+    (totals.maxProductTurbidityNtu !== null && totals.maxProductTurbidityNtu > PNSDW_MAX_TURBIDITY_NTU) ||
+    (totals.maxProductTdsPpm !== null && totals.maxProductTdsPpm > PNSDW_MAX_TDS_PPM)
+      ? 'danger'
+      : totals.maxProductTurbidityNtu !== null && totals.maxProductTurbidityNtu > paviaTargetTurbidityNtu
+        ? 'warn'
+        : 'default';
 
   const visibleWaterDays: PaviaDayMetrics[] = chartDays.filter(
     (d) => d.intakeRawM3 !== null || d.distributionM3 !== null || d.freeWaterM3 !== null || d.backwashM3 > 0,
@@ -318,21 +373,32 @@ export default function PaviaPlantDashboard({
           sparkline={<Sparkline points={powerSeries} label="Grid power meter trend" unit="kWh" tone="accent" />}
         />
         <StatCard
-          label="Water Quality (Avg / Max)"
+          label="Water Quality (Product Avg)"
           value={
-            totals.avgProductTurbidityNtu !== null
-              ? `${totals.avgProductTurbidityNtu.toFixed(2)} NTU Prod`
+            totals.avgProductTurbidityNtu !== null || totals.avgProductTdsPpm !== null
+              ? [
+                  totals.avgProductTurbidityNtu !== null
+                    ? `${totals.avgProductTurbidityNtu.toFixed(2)} NTU`
+                    : null,
+                  totals.avgProductTdsPpm !== null
+                    ? `${Math.round(totals.avgProductTdsPpm)} ppm TDS`
+                    : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')
               : 'No samples'
           }
           subtitle={
             <>
-              Raw: {totals.avgRawTurbidityNtu !== null ? `${totals.avgRawTurbidityNtu.toFixed(2)} NTU` : '—'} · Cl₂:{' '}
+              Raw: {totals.avgRawTurbidityNtu !== null ? `${totals.avgRawTurbidityNtu.toFixed(2)} NTU` : '—'}
+              {turbidityRemovalPct !== null ? ` (${turbidityRemovalPct.toFixed(1)}% rem.)` : ''}
+              {totals.avgRawTdsPpm !== null ? ` / ${Math.round(totals.avgRawTdsPpm)} ppm` : ''} · Cl₂:{' '}
               {totals.avgChlorineResidualMgL !== null ? `${totals.avgChlorineResidualMgL.toFixed(2)} mg/L` : '—'} · pH:{' '}
               {totals.avgPhLevel !== null ? totals.avgPhLevel.toFixed(2) : '—'}
               {totals.chlorineReagentPcs > 0 ? ` · DPD: ${totals.chlorineReagentPcs} pcs` : ''}
             </>
           }
-          subtitleTone={totals.maxProductTurbidityNtu !== null && totals.maxProductTurbidityNtu > 1 ? 'danger' : 'default'}
+          subtitleTone={wqSubtitleTone}
         />
         <StatCard
           label="Chemicals & Backwash"
@@ -464,6 +530,57 @@ export default function PaviaPlantDashboard({
           )}
         </div>
       )}
+
+      {/* Water Quality Trend Charts — Turbidity & TDS vs PNSDW */}
+      <div className="stack-xs">
+        <div className="row-between-wrap card card-pad-sm" style={{ gap: 8 }}>
+          <div>
+            <strong style={{ fontSize: 13.5 }}>Water Quality Trends — Turbidity &amp; TDS (PNSDW)</strong>
+            <div className="text-secondary-xs tabular-nums">
+              Raw vs. Product readings from Pump House Monitoring &amp; Water Quality Sampling · PNSDW ≤{' '}
+              {PNSDW_MAX_TURBIDITY_NTU.toFixed(1)} NTU · ≤ {PNSDW_MAX_TDS_PPM} ppm
+            </div>
+          </div>
+          <span className="text-secondary-xs tabular-nums">
+            {turbidityPoints.length}d Turbidity · {tdsPoints.length}d TDS
+          </span>
+        </div>
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(360px, 100%), 1fr))',
+            gap: 12,
+          }}
+        >
+          <WaterQualityTrendChart
+            title="Daily Turbidity Trend (NTU)"
+            subtitle="Raw Intake vs. Product Water · Peak daily product plotted for compliance"
+            unit="NTU"
+            decimals={2}
+            mode="dual"
+            points={turbidityPoints}
+            pnsdwLimit={PNSDW_MAX_TURBIDITY_NTU}
+            pnsdwLabel={`PNSDW ${PNSDW_MAX_TURBIDITY_NTU.toFixed(1)} NTU`}
+            targetLimit={paviaTargetTurbidityNtu}
+            targetLabel={`Target ${paviaTargetTurbidityNtu.toFixed(1)} NTU`}
+            allowProductFocusToggle
+            emptyTitle="No Turbidity readings in this period"
+            emptyHint="Log Raw and Product Turbidity (NTU) in Pump House Monitoring or Water Quality Sampling."
+          />
+          <WaterQualityTrendChart
+            title="Daily TDS Trend (ppm)"
+            subtitle="Raw Intake vs. Product Water · Total Dissolved Solids (mg/L)"
+            unit="ppm"
+            decimals={0}
+            mode="dual"
+            points={tdsPoints}
+            pnsdwLimit={PNSDW_MAX_TDS_PPM}
+            pnsdwLabel={`PNSDW ${PNSDW_MAX_TDS_PPM} ppm`}
+            emptyTitle="No TDS readings in this period"
+            emptyHint="Log Raw and Product TDS (ppm) in Pump House Monitoring or Water Quality Sampling."
+          />
+        </div>
+      </div>
 
       {/* SVG Charts */}
       {chartDays.length === 0 ? (

@@ -169,6 +169,11 @@ export const INITIAL_ACTIVITY_DETAIL_FIELDS: ActivityDetailFieldsState = {
   driverName: '',
   haulingCycles: [{ sourceLocation: '', deliveryLocation: '', volumeM3: '', loadingTime: '', injectionTime: '' }],
   turbidityNtu: '',
+  tdsPpm: '',
+  rawTurbidityNtu: '',
+  productTurbidityNtu: '',
+  rawTdsPpm: '',
+  productTdsPpm: '',
   phLevel: '',
   samplePoint: '',
   filterUnit: '',
@@ -395,6 +400,11 @@ export function hydrateActivityDetailFields(
   }
 
   if (d.turbidityNtu != null) next.turbidityNtu = String(d.turbidityNtu);
+  if (d.tdsPpm != null) next.tdsPpm = String(d.tdsPpm);
+  if (d.rawTurbidityNtu != null) next.rawTurbidityNtu = String(d.rawTurbidityNtu);
+  if (d.productTurbidityNtu != null) next.productTurbidityNtu = String(d.productTurbidityNtu);
+  if (d.rawTdsPpm != null) next.rawTdsPpm = String(d.rawTdsPpm);
+  if (d.productTdsPpm != null) next.productTdsPpm = String(d.productTdsPpm);
   if (d.phLevel != null) next.phLevel = String(d.phLevel);
   if (d.samplePoint) next.samplePoint = String(d.samplePoint);
   if (Array.isArray(d.filterUnits) && d.filterUnits.length > 0) next.filterUnit = serializeBackwashUnits(d.filterUnits);

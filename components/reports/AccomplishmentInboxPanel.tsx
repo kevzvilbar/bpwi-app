@@ -1,6 +1,7 @@
 'use client';
 
 import type { AccomplishmentReportRow } from '@/lib/accomplishment-form';
+import type { ShiftTypeWindowInput } from '@/lib/accomplishment-shift-window';
 import AccomplishmentFormSheet from '@/components/AccomplishmentFormSheet';
 import { SampleBadge } from '@/components/SampleBadge';
 import { EmptyState, SegmentedTabs } from '@/components/ui';
@@ -20,6 +21,7 @@ export interface AccomplishmentInboxPanelProps {
   inboxReports: AccomplishmentReportRow[];
   selectedInboxReport: AccomplishmentReportRow | null;
   headById: Map<string, InboxHeadLookup>;
+  shiftsById?: Map<string, ShiftTypeWindowInput>;
   headRemarksInput: string;
   onChangeHeadRemarks: (value: string) => void;
   canReviewRole: boolean;
@@ -43,6 +45,7 @@ export default function AccomplishmentInboxPanel({
   inboxReports,
   selectedInboxReport,
   headById,
+  shiftsById,
   headRemarksInput,
   onChangeHeadRemarks,
   canReviewRole,
@@ -128,6 +131,7 @@ export default function AccomplishmentInboxPanel({
             {inboxReports.map((r) => {
               const isSel = selectedInboxReport?.id === r.id;
               const headName = r.assigned_head_id ? headById.get(r.assigned_head_id)?.full_name : null;
+              const shiftCode = r.shift_type_id ? shiftsById?.get(r.shift_type_id)?.code : null;
               return (
                 <button
                   key={r.id}
@@ -137,7 +141,10 @@ export default function AccomplishmentInboxPanel({
                   style={{ textAlign: 'left', padding: '7px 11px', display: 'grid', gap: 2 }}
                 >
                   <span style={{ fontWeight: 700, fontSize: 12.5, display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
-                    <span>{r.prepared_by_name || 'Staff'} · {r.report_date}</span>
+                    <span>
+                      {r.prepared_by_name || 'Staff'} · {r.report_date}
+                      {shiftCode ? ` (${shiftCode})` : ''}
+                    </span>
                     {r.is_sample && <SampleBadge expiresAt={r.sample_expires_at} />}
                   </span>
                   <span style={{ fontSize: 11, opacity: 0.85 }}>
@@ -193,6 +200,7 @@ export default function AccomplishmentInboxPanel({
 
           <AccomplishmentFormSheet
             reportDate={selectedInboxReport.report_date}
+            shift={selectedInboxReport.shift_type_id ? shiftsById?.get(selectedInboxReport.shift_type_id) ?? null : null}
             entries={selectedInboxReport.entries}
             preparedByName={selectedInboxReport.prepared_by_name}
             preparedByTitle={selectedInboxReport.prepared_by_title}

@@ -168,8 +168,13 @@ export interface ActivityDetailFieldsState {
   driverName: string;
   haulingCycles: HaulingCycleItem[];
 
-  // 7. Water Sampling
+  // 7. Water Sampling & Pump Monitoring Water Quality (Turbidity & TDS)
   turbidityNtu: string;
+  tdsPpm: string;
+  rawTurbidityNtu: string;
+  productTurbidityNtu: string;
+  rawTdsPpm: string;
+  productTdsPpm: string;
   phLevel: string;
   samplePoint: string;
 
@@ -406,6 +411,8 @@ export function formatGenericValue(key: string, val: unknown): string | null {
 const WORD_REPLACEMENTS: Record<string, string> = {
   psi: 'PSI',
   ntu: 'NTU',
+  tds: 'TDS',
+  ppm: 'ppm',
   lps: 'LPS',
   swl: 'SWL',
   pwl: 'PWL',

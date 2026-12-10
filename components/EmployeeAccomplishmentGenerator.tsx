@@ -17,6 +17,19 @@ import {
   type AccomplishmentReportRow,
   type PaviaDailyReadingForReport,
 } from '@/lib/accomplishment-form';
+import {
+  buildAdjacentShiftWindows,
+  buildShiftReportWindow,
+  collectClaimedSourceIds,
+  describeShiftWindowSummary,
+  filterActivitiesForShiftWindow,
+  filterPaviaReadingsForShiftWindow,
+  findMatchingUserReport,
+  resolveShiftScheduleTimes,
+  type OperatorShiftAssignmentInput,
+  type ShiftTypeWindowInput,
+} from '@/lib/accomplishment-shift-window';
+import { addIsoDays } from '@/lib/date';
 import AccomplishmentEntryEditor from '@/components/AccomplishmentEntryEditor';
 import AccomplishmentFormSheet from '@/components/AccomplishmentFormSheet';
 import { AlertBanner, EmptyState } from '@/components/ui';
@@ -39,8 +52,11 @@ export interface EmployeeAccomplishmentGeneratorProps {
     role: string;
     job_title: string | null;
   }>;
+  shifts?: ShiftTypeWindowInput[];
   areas: Array<{ id: string; code: string; name: string | null }>;
 }
+
+const EMPTY_SHIFTS: ShiftTypeWindowInput[] = [];
 
 /**
  * Allows Department Heads and Admins to pick any active employee and date,
@@ -55,17 +71,21 @@ export default function EmployeeAccomplishmentGenerator({
   userJobTitle,
   operators,
   heads,
+  shifts = EMPTY_SHIFTS,
   areas,
 }: EmployeeAccomplishmentGeneratorProps) {
   const sb = useMemo(() => supabaseBrowser(), []);
   const areaCodeById = useMemo(() => new Map(areas.map((a) => [a.id, a.code])), [areas]);
   const opById = useMemo(() => new Map(operators.map((o) => [o.id, o])), [operators]);
   const headById = useMemo(() => new Map(heads.map((h) => [h.id, h])), [heads]);
+  const shiftsById = useMemo(() => new Map(shifts.map((s) => [s.id, s])), [shifts]);
 
   const defaultCheckerTitle = userJobTitle || 'Project Head/Technical Head';
 
   const [selectedOpId, setSelectedOpId] = useState<string>('');
   const [reportDate, setReportDate] = useState<string>(today);
+  const [shiftMode, setShiftMode] = useState<string>('auto');
+  const [resolvedShiftId, setResolvedShiftId] = useState<string>('');
   const [entries, setEntries] = useState<AccomplishmentEntry[]>([createBlankAccomplishmentEntry(0)]);
   const [liveEntries, setLiveEntries] = useState<AccomplishmentEntry[]>([]);
   const [savedReport, setSavedReport] = useState<AccomplishmentReportRow | null>(null);
@@ -88,6 +108,7 @@ export default function EmployeeAccomplishmentGenerator({
       opId: string,
       mapped: AccomplishmentEntry[],
       targetDate: string,
+      windowLabel?: string | null,
     ) => {
       const op = opById.get(opId);
       setSourceMode('activities');
@@ -96,10 +117,11 @@ export default function EmployeeAccomplishmentGenerator({
       setCheckedByName(userName);
       setCheckedByTitle(defaultCheckerTitle);
       setEntries(mapped.length > 0 ? mapped : [createBlankAccomplishmentEntry(0)]);
+      const scopeSuffix = windowLabel ? ` (${windowLabel})` : '';
       setInfoMsg(
         mapped.length > 0
-          ? `Generated ${mapped.length} row${mapped.length === 1 ? '' : 's'} from ${op?.full_name ?? 'employee'}'s logged activities on ${targetDate}.`
-          : `No real activities logged for ${op?.full_name ?? 'this employee'} on ${targetDate}. You can add rows manually before printing.`,
+          ? `Generated ${mapped.length} row${mapped.length === 1 ? '' : 's'} from ${op?.full_name ?? 'employee'}'s logged activities on ${targetDate}${scopeSuffix}.`
+          : `No real activities logged for ${op?.full_name ?? 'this employee'} on ${targetDate}${scopeSuffix}. You can add rows manually before printing.`,
       );
     },
     [opById, userName, defaultCheckerTitle],
@@ -129,7 +151,7 @@ export default function EmployeeAccomplishmentGenerator({
   );
 
   const loadEmployeeReport = useCallback(
-    async (opId: string, targetDate: string) => {
+    async (opId: string, targetDate: string, targetShiftMode: string) => {
       if (!opId || !targetDate) return;
       const reqId = ++reqSeqRef.current;
       setLoading(true);
@@ -138,34 +160,71 @@ export default function EmployeeAccomplishmentGenerator({
       setInfoMsg('');
 
       try {
+        const adjacentDates = [addIsoDays(targetDate, -1), targetDate, addIsoDays(targetDate, 1)];
+        let assignments: OperatorShiftAssignmentInput[] = [];
+        if (shifts.length > 0) {
+          try {
+            const asgRes = await sb
+              .from('schedule_assignments')
+              .select('operator_id, schedule_date, shift_type_id')
+              .eq('organization_id', orgId)
+              .eq('operator_id', opId)
+              .in('schedule_date', adjacentDates);
+            if (!asgRes.error && Array.isArray(asgRes.data)) {
+              assignments = asgRes.data as OperatorShiftAssignmentInput[];
+            }
+          } catch {
+            // Gracefully fall back to calendar day if schedule_assignments is unavailable.
+          }
+        }
+        if (reqSeqRef.current !== reqId) return;
+
+        let effectiveShift: ShiftTypeWindowInput | null = null;
+        if (targetShiftMode === 'auto') {
+          const dayAsg = assignments.find((a) => a.schedule_date === targetDate);
+          const scheduled = dayAsg?.shift_type_id ? shiftsById.get(dayAsg.shift_type_id) ?? null : null;
+          effectiveShift = scheduled && !scheduled.is_off ? scheduled : null;
+        } else if (targetShiftMode) {
+          effectiveShift = shiftsById.get(targetShiftMode) ?? null;
+        }
+
+        const shiftWindow = buildShiftReportWindow(targetDate, effectiveShift);
+        setResolvedShiftId(effectiveShift?.id ?? '');
+
         const opFilter = buildOwnActivityOrFilter(null, opId);
         let actQuery = sb
           .from('daily_activities')
           .select(DAILY_ACTIVITY_REPORT_COLUMNS)
           .eq('organization_id', orgId)
-          .eq('is_sample', false)
-          .eq('activity_date', targetDate)
-          .order('started_at', { ascending: true });
+          .eq('is_sample', false);
+        actQuery =
+          shiftWindow.queryDates.length === 1
+            ? actQuery.eq('activity_date', shiftWindow.queryDates[0])
+            : actQuery.in('activity_date', shiftWindow.queryDates);
+        actQuery = actQuery.order('started_at', { ascending: true });
         if (opFilter) actQuery = actQuery.or(opFilter);
 
-        const repQuery = sb
+        let repQuery = sb
           .from('accomplishment_reports')
           .select(ACCOMPLISHMENT_REPORT_COLUMNS)
           .eq('organization_id', orgId)
           .eq('is_sample', false)
-          .eq('report_date', targetDate)
-          .eq('operator_id', opId)
-          .order('updated_at', { ascending: false })
-          .limit(1);
+          .eq('operator_id', opId);
+        repQuery =
+          shiftWindow.queryDates.length === 1
+            ? repQuery.eq('report_date', targetDate)
+            : repQuery.in('report_date', adjacentDates);
+        const repPromise = repQuery.order('updated_at', { ascending: false }).limit(6);
 
         const paviaPromise = fetchPaviaReadingsForReport<PaviaDailyReadingForReport>(sb, {
           orgId,
           readingDate: targetDate,
+          readingDates: shiftWindow.queryDates,
           operatorId: opId,
           matchBy: 'operator',
         });
 
-        const [actsRes, repsRes, paviaRes] = await Promise.all([actQuery, repQuery, paviaPromise]);
+        const [actsRes, repsRes, paviaRes] = await Promise.all([actQuery, repPromise, paviaPromise]);
         if (reqSeqRef.current !== reqId) return;
 
         if (actsRes.error) {
@@ -176,17 +235,51 @@ export default function EmployeeAccomplishmentGenerator({
           setPaviaWarn(`Pavia Plant readings could not be loaded (${paviaRes.error}). Plant meter rows may be missing from this report.`);
         }
 
-        const actRows = (actsRes.data ?? []) as DailyActivityRow[];
-        const mapped = buildEmployeeAccomplishmentEntries(actRows, opId, areaCodeById, paviaRes.data);
-        setLiveEntries(mapped);
-
-        const foundSaved =
-          !repsRes.error && Array.isArray(repsRes.data) && repsRes.data.length > 0
-            ? (repsRes.data[0] as AccomplishmentReportRow)
-            : null;
+        const fetchedReports =
+          !repsRes.error && Array.isArray(repsRes.data)
+            ? (repsRes.data as unknown as AccomplishmentReportRow[])
+            : [];
+        const foundSaved = findMatchingUserReport(fetchedReports, {
+          reportDate: targetDate,
+          shiftTypeId: effectiveShift?.id ?? '',
+          userId: '',
+          operatorId: opId,
+          isSample: false,
+        });
         setSavedReport(foundSaved);
 
-        applyFromLiveActivities(opId, mapped, targetDate);
+        const claimedSourceIds = collectClaimedSourceIds({
+          reports: fetchedReports,
+          excludeReportId: foundSaved?.id ?? null,
+          operatorId: opId,
+        });
+        const adjacentWindows = buildAdjacentShiftWindows({
+          reportDate: targetDate,
+          targetShiftId: effectiveShift?.id ?? null,
+          assignments,
+          shiftsById,
+        });
+
+        const rawActs = (actsRes.data ?? []) as DailyActivityRow[];
+        const scopedActs = filterActivitiesForShiftWindow({
+          activities: rawActs,
+          window: shiftWindow,
+          claimedSourceIds,
+          adjacentWindows,
+        });
+        const scopedPavia = filterPaviaReadingsForShiftWindow({
+          readings: paviaRes.data,
+          window: shiftWindow,
+          claimedSourceIds,
+          adjacentWindows,
+        });
+
+        const mapped = buildEmployeeAccomplishmentEntries(scopedActs, opId, areaCodeById, scopedPavia);
+        setLiveEntries(mapped);
+
+        const windowLabel =
+          shiftWindow.mode === 'shift_window' ? describeShiftWindowSummary(shiftWindow) : null;
+        applyFromLiveActivities(opId, mapped, targetDate, windowLabel);
       } catch (err: unknown) {
         if (reqSeqRef.current !== reqId) return;
         setErrMsg(getErrorMessage(err, 'Failed to load employee activities.'));
@@ -194,13 +287,13 @@ export default function EmployeeAccomplishmentGenerator({
         if (reqSeqRef.current === reqId) setLoading(false);
       }
     },
-    [sb, orgId, areaCodeById, applyFromLiveActivities],
+    [sb, orgId, areaCodeById, shifts.length, shiftsById, applyFromLiveActivities],
   );
 
   useEffect(() => {
     if (!selectedOpId || !reportDate) return;
-    void loadEmployeeReport(selectedOpId, reportDate);
-  }, [selectedOpId, reportDate, loadEmployeeReport]);
+    void loadEmployeeReport(selectedOpId, reportDate, shiftMode);
+  }, [selectedOpId, reportDate, shiftMode, loadEmployeeReport]);
 
   const updateEntry = (idx: number, patch: Partial<AccomplishmentEntry>) => {
     setEntries((prev) => prev.map((r, i) => (i === idx ? { ...r, ...patch } : r)));
@@ -208,6 +301,12 @@ export default function EmployeeAccomplishmentGenerator({
 
   const selectedOp = selectedOpId ? opById.get(selectedOpId) : undefined;
   const activeSavedSheetMeta = sourceMode === 'saved' && savedReport ? savedReport : null;
+  const activeShiftForSheet =
+    activeSavedSheetMeta?.shift_type_id
+      ? shiftsById.get(activeSavedSheetMeta.shift_type_id) ?? null
+      : resolvedShiftId
+        ? shiftsById.get(resolvedShiftId) ?? null
+        : null;
 
   return (
     <div style={{ display: 'grid', gap: 12 }}>
@@ -226,7 +325,7 @@ export default function EmployeeAccomplishmentGenerator({
               type="button"
               className="btn btn-sm"
               disabled={!selectedOpId || loading}
-              onClick={() => void loadEmployeeReport(selectedOpId, reportDate)}
+              onClick={() => void loadEmployeeReport(selectedOpId, reportDate, shiftMode)}
             >
               {loading ? 'Loading…' : 'Reload Logged Activities'}
             </button>
@@ -278,6 +377,33 @@ export default function EmployeeAccomplishmentGenerator({
               onChange={(e) => e.target.value && setReportDate(e.target.value)}
             />
           </label>
+
+          {shifts.length > 0 && (
+            <label className="field-label text-xs">
+              Shift Window
+              <select
+                className="input"
+                aria-label="Employee Shift"
+                value={shiftMode}
+                disabled={!selectedOpId}
+                onChange={(e) => setShiftMode(e.target.value)}
+              >
+                <option value="auto">
+                  Auto (Scheduled Shift{resolvedShiftId && shiftMode === 'auto' ? `: ${shiftsById.get(resolvedShiftId)?.code ?? ''}` : ''})
+                </option>
+                <option value="">Full Calendar Day (no shift window)</option>
+                {shifts.map((s) => {
+                  const t = resolveShiftScheduleTimes(s);
+                  const detail = t ? t.timeRangeLabel : s.description;
+                  return (
+                    <option key={s.id} value={s.id}>
+                      {s.code}{detail ? ` · ${detail}` : ''}
+                    </option>
+                  );
+                })}
+              </select>
+            </label>
+          )}
 
           <label style={{ fontSize: 12, display: 'grid', gap: 4 }}>
             Prepared By
@@ -351,7 +477,12 @@ export default function EmployeeAccomplishmentGenerator({
                 <button
                   type="button"
                   className={`btn btn-sm ${sourceMode === 'activities' ? 'btn-primary' : ''}`}
-                  onClick={() => applyFromLiveActivities(selectedOpId, liveEntries, reportDate)}
+                  onClick={() => {
+                    const activeShift = resolvedShiftId ? shiftsById.get(resolvedShiftId) ?? null : null;
+                    const win = buildShiftReportWindow(reportDate, activeShift);
+                    const winLabel = win.mode === 'shift_window' ? describeShiftWindowSummary(win) : null;
+                    applyFromLiveActivities(selectedOpId, liveEntries, reportDate, winLabel);
+                  }}
                 >
                   Use Logged Activities ({liveEntries.length})
                 </button>
@@ -402,6 +533,7 @@ export default function EmployeeAccomplishmentGenerator({
       ) : (
         <AccomplishmentFormSheet
           reportDate={reportDate}
+          shift={activeShiftForSheet}
           entries={entries}
           preparedByName={preparedName}
           preparedByTitle={preparedTitle}

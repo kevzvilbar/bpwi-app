@@ -32,6 +32,10 @@ import {
 } from './desludging.ts';
 import { extractBackwashWaterLoss } from './water-loss-tabulation.ts';
 import { backwashIncludesUnit, parseBackwashUnits, PAVIA_MMF_UNITS } from './backwash-units.ts';
+import {
+  evaluateWaterQualityComplianceAlerts,
+  extractActivityWaterQuality,
+} from './water-quality.ts';
 
 export type PaviaMeterKey =
   | 'power_meter_kwh'
@@ -258,6 +262,8 @@ export interface PaviaDayMetrics {
   // Water quality & Genset (#3 & #4)
   rawTurbidityNtu: number | null;
   productTurbidityNtu: number | null;
+  rawTdsPpm: number | null;
+  productTdsPpm: number | null;
   phLevel: number | null;
   chlorineResidualMgL: number | null;
   gensetDieselL: number;
@@ -313,6 +319,9 @@ export interface PaviaPeriodTotals {
   avgRawTurbidityNtu: number | null;
   avgProductTurbidityNtu: number | null;
   maxProductTurbidityNtu: number | null;
+  avgRawTdsPpm: number | null;
+  avgProductTdsPpm: number | null;
+  maxProductTdsPpm: number | null;
   avgPhLevel: number | null;
   avgChlorineResidualMgL: number | null;
   gensetDieselL: number;
@@ -698,6 +707,8 @@ function extractActivitySignals(act: PaviaPlantActivityRow) {
     discardedBagFilters: 0,
     rawTurbiditySamples: [] as number[],
     productTurbiditySamples: [] as number[],
+    rawTdsSamples: [] as number[],
+    productTdsSamples: [] as number[],
     phSamples: [] as number[],
     chlorineResidualSamples: [] as number[],
     gensetDieselL: 0,
@@ -751,22 +762,22 @@ function extractActivitySignals(act: PaviaPlantActivityRow) {
     out.washedBagFilters = counts.washedCount;
     out.washedReturnedBagFilters = counts.washedReturnedCount;
     out.discardedBagFilters = counts.discardedCount;
-  } else if (act.activity_type === 'water_sampling') {
-    const turb = optNonNegNum(d.turbidityNtu);
+  } else if (act.activity_type === 'water_sampling' || act.activity_type === 'pump_monitoring') {
+    const wq = extractActivityWaterQuality({
+      activity_type: act.activity_type,
+      site_or_well: act.site_or_well ?? 'Pavia Plant',
+      details: d,
+    });
+    if (wq.rawTurbidityNtu !== null) out.rawTurbiditySamples.push(wq.rawTurbidityNtu);
+    if (wq.productTurbidityNtu !== null) out.productTurbiditySamples.push(wq.productTurbidityNtu);
+    if (wq.rawTdsPpm !== null) out.rawTdsSamples.push(wq.rawTdsPpm);
+    if (wq.productTdsPpm !== null) out.productTdsSamples.push(wq.productTdsPpm);
     const ph = optNonNegNum(d.phLevel);
     const cl = optNonNegNum(d.chlorineResidual);
-    const sp = String(d.samplePoint ?? '').toLowerCase();
-    if (turb !== null) {
-      if (/(raw|intake|clarifier|settled|inlet)/i.test(sp)) {
-        out.rawTurbiditySamples.push(turb);
-      } else {
-        out.productTurbiditySamples.push(turb);
-      }
-    }
     if (ph !== null) out.phSamples.push(ph);
     if (cl !== null) out.chlorineResidualSamples.push(cl);
     out.chlorineReagentPcs = extractChlorineReagentSachets(d);
-  } else if (act.activity_type === 'pump_monitoring' || act.activity_type === 'tank_cleaning') {
+  } else if (act.activity_type === 'tank_cleaning') {
     out.chlorineReagentPcs = extractChlorineReagentSachets(d);
   } else if (act.activity_type === 'genset_fuel_refill') {
     const liters = posNumOrZero(d.litersAdded);
@@ -845,6 +856,8 @@ export function buildPaviaPlantSummary(params: {
       discardedBagFilters: number;
       rawTurbiditySamples: number[];
       productTurbiditySamples: number[];
+      rawTdsSamples: number[];
+      productTdsSamples: number[];
       phSamples: number[];
       chlorineResidualSamples: number[];
       gensetDieselL: number;
@@ -871,6 +884,8 @@ export function buildPaviaPlantSummary(params: {
       discardedBagFilters: 0,
       rawTurbiditySamples: [],
       productTurbiditySamples: [],
+      rawTdsSamples: [],
+      productTdsSamples: [],
       phSamples: [],
       chlorineResidualSamples: [],
       gensetDieselL: 0,
@@ -890,6 +905,8 @@ export function buildPaviaPlantSummary(params: {
     agg.discardedBagFilters += ext.discardedBagFilters;
     agg.rawTurbiditySamples.push(...ext.rawTurbiditySamples);
     agg.productTurbiditySamples.push(...ext.productTurbiditySamples);
+    agg.rawTdsSamples.push(...ext.rawTdsSamples);
+    agg.productTdsSamples.push(...ext.productTdsSamples);
     agg.phSamples.push(...ext.phSamples);
     agg.chlorineResidualSamples.push(...ext.chlorineResidualSamples);
     agg.gensetDieselL = round3(agg.gensetDieselL + ext.gensetDieselL);
@@ -924,6 +941,8 @@ export function buildPaviaPlantSummary(params: {
       discardedBagFilters: 0,
       rawTurbiditySamples: [],
       productTurbiditySamples: [],
+      rawTdsSamples: [],
+      productTdsSamples: [],
       phSamples: [],
       chlorineResidualSamples: [],
       gensetDieselL: 0,
@@ -1105,6 +1124,9 @@ export function buildPaviaPlantSummary(params: {
       rawTurbidityNtu: avgOrNull(act.rawTurbiditySamples, 2),
       productTurbidityNtu:
         act.productTurbiditySamples.length > 0 ? Math.max(...act.productTurbiditySamples) : null,
+      rawTdsPpm: avgOrNull(act.rawTdsSamples, 0),
+      productTdsPpm:
+        act.productTdsSamples.length > 0 ? Math.round(Math.max(...act.productTdsSamples)) : null,
       phLevel: avgOrNull(act.phSamples, 2),
       chlorineResidualMgL: avgOrNull(act.chlorineResidualSamples, 2),
       gensetDieselL: act.gensetDieselL,
@@ -1160,6 +1182,9 @@ export function buildPaviaPlantSummary(params: {
     avgRawTurbidityNtu: null,
     avgProductTurbidityNtu: null,
     maxProductTurbidityNtu: null,
+    avgRawTdsPpm: null,
+    avgProductTdsPpm: null,
+    maxProductTdsPpm: null,
     avgPhLevel: null,
     avgChlorineResidualMgL: null,
     gensetDieselL: 0,
@@ -1181,6 +1206,8 @@ export function buildPaviaPlantSummary(params: {
 
   const rawTurbs: number[] = [];
   const prodTurbs: number[] = [];
+  const rawTdsList: number[] = [];
+  const prodTdsList: number[] = [];
   const phs: number[] = [];
   const clRes: number[] = [];
 
@@ -1229,6 +1256,8 @@ export function buildPaviaPlantSummary(params: {
 
     if (day.rawTurbidityNtu !== null) rawTurbs.push(day.rawTurbidityNtu);
     if (day.productTurbidityNtu !== null) prodTurbs.push(day.productTurbidityNtu);
+    if (day.rawTdsPpm !== null) rawTdsList.push(day.rawTdsPpm);
+    if (day.productTdsPpm !== null) prodTdsList.push(day.productTdsPpm);
     if (day.phLevel !== null) phs.push(day.phLevel);
     if (day.chlorineResidualMgL !== null) clRes.push(day.chlorineResidualMgL);
     totals.gensetDieselL = round3(totals.gensetDieselL + day.gensetDieselL);
@@ -1247,6 +1276,9 @@ export function buildPaviaPlantSummary(params: {
   totals.avgRawTurbidityNtu = avgOrNull(rawTurbs, 2);
   totals.avgProductTurbidityNtu = avgOrNull(prodTurbs, 2);
   totals.maxProductTurbidityNtu = prodTurbs.length > 0 ? Math.max(...prodTurbs) : null;
+  totals.avgRawTdsPpm = avgOrNull(rawTdsList, 0);
+  totals.avgProductTdsPpm = avgOrNull(prodTdsList, 0);
+  totals.maxProductTdsPpm = prodTdsList.length > 0 ? Math.round(Math.max(...prodTdsList)) : null;
   totals.avgPhLevel = avgOrNull(phs, 2);
   totals.avgChlorineResidualMgL = avgOrNull(clRes, 2);
 
@@ -1464,15 +1496,26 @@ export function evaluatePaviaPlantAlerts(params: {
   }
 
   const latestTurbDay = [...summary.days].reverse().find((d) => d.productTurbidityNtu !== null);
-  if (latestTurbDay?.productTurbidityNtu !== null && latestTurbDay?.productTurbidityNtu !== undefined) {
-    if (latestTurbDay.productTurbidityNtu > cfg.max_product_turbidity_ntu) {
-      alerts.push({
-        id: 'high-turbidity',
-        tone: 'danger',
-        title: `Product turbidity ${latestTurbDay.productTurbidityNtu.toFixed(2)} NTU exceeds ${cfg.max_product_turbidity_ntu.toFixed(1)} NTU`,
-        detail: `Logged on ${latestTurbDay.date}. Trigger MMF backwash or inspect 5 µm Bag Filters.`,
-      });
-    }
+  const latestTdsDay = [...summary.days].reverse().find((d) => d.productTdsPpm !== null);
+  const wqAlerts = evaluateWaterQualityComplianceAlerts({
+    isPavia: true,
+    latestTurbidity:
+      latestTurbDay?.productTurbidityNtu !== null && latestTurbDay?.productTurbidityNtu !== undefined
+        ? { date: latestTurbDay.date, value: latestTurbDay.productTurbidityNtu }
+        : null,
+    latestTds:
+      latestTdsDay?.productTdsPpm !== null && latestTdsDay?.productTdsPpm !== undefined
+        ? { date: latestTdsDay.date, value: latestTdsDay.productTdsPpm }
+        : null,
+    paviaTargetTurbidityNtu: cfg.max_product_turbidity_ntu,
+  });
+  for (const wqa of wqAlerts) {
+    alerts.push({
+      id: wqa.id,
+      tone: wqa.tone,
+      title: wqa.title,
+      detail: wqa.detail,
+    });
   }
 
   // One alert per severity instead of one per item, so a phone does not open on a wall of near-identical rows.
@@ -1694,6 +1737,8 @@ export function buildPaviaPlantCsv(
     'Recovery (%)',
     'Raw Turb (NTU)',
     'Prod Turb (NTU)',
+    'Raw TDS (ppm)',
+    'Prod TDS (ppm)',
     'PAC (kg)',
     'Polymer (kg)',
     'Chlorine Gran (kg)',
@@ -1739,6 +1784,8 @@ export function buildPaviaPlantCsv(
       fmt(day.recoveryPct, 1),
       fmt(day.rawTurbidityNtu, 2),
       fmt(day.productTurbidityNtu, 2),
+      fmt(day.rawTdsPpm, 0),
+      fmt(day.productTdsPpm, 0),
       day.pacKg.toFixed(2),
       day.polymerKg.toFixed(2),
       day.chlorineGranKg.toFixed(2),

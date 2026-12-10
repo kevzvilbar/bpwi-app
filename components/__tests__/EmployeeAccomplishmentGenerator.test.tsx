@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import EmployeeAccomplishmentGenerator from '@/components/EmployeeAccomplishmentGenerator';
@@ -13,10 +13,12 @@ const paviaFilters: Array<{ op: string; args: unknown[] }> = [];
 const activitiesMock = vi.fn<() => QueryResult<DailyActivityRow[]>>();
 const reportsMock = vi.fn<() => QueryResult<AccomplishmentReportRow[]>>();
 const paviaReadingsMock = vi.fn<() => QueryResult<PaviaDailyReadingForReport[]>>();
+const assignmentsMock = vi.fn<() => QueryResult<Array<{ operator_id: string; schedule_date: string; shift_type_id: string | null }>>>();
 
 function makeActivityChain() {
   const chain: {
     eq: (...args: unknown[]) => typeof chain;
+    in: (...args: unknown[]) => typeof chain;
     order: (...args: unknown[]) => typeof chain;
     or: (...args: unknown[]) => typeof chain;
     then: (
@@ -26,6 +28,10 @@ function makeActivityChain() {
   } = {
     eq: (...args: unknown[]) => {
       activityFilters.push({ op: 'eq', args });
+      return chain;
+    },
+    in: (...args: unknown[]) => {
+      activityFilters.push({ op: 'in', args });
       return chain;
     },
     order: () => chain,
@@ -41,6 +47,7 @@ function makeActivityChain() {
 function makePaviaChain() {
   const chain: {
     eq: (...args: unknown[]) => typeof chain;
+    in: (...args: unknown[]) => typeof chain;
     or: (...args: unknown[]) => typeof chain;
     then: (
       onFulfilled?: ((v: { data: PaviaDailyReadingForReport[]; error: { code?: string; message: string } | null }) => unknown) | null,
@@ -49,6 +56,10 @@ function makePaviaChain() {
   } = {
     eq: (...args: unknown[]) => {
       paviaFilters.push({ op: 'eq', args });
+      return chain;
+    },
+    in: (...args: unknown[]) => {
+      paviaFilters.push({ op: 'in', args });
       return chain;
     },
     or: (...args: unknown[]) => {
@@ -60,9 +71,29 @@ function makePaviaChain() {
   return chain;
 }
 
+function makeAssignmentsChain() {
+  const chain: {
+    eq: () => typeof chain;
+    in: () => typeof chain;
+    then: (
+      onFulfilled?: ((v: { data: Array<{ operator_id: string; schedule_date: string; shift_type_id: string | null }>; error: { message: string } | null }) => unknown) | null,
+      onRejected?: ((e: unknown) => unknown) | null,
+    ) => Promise<unknown>;
+  } = {
+    eq: () => chain,
+    in: () => chain,
+    then: (onFulfilled, onRejected) => assignmentsMock().then(onFulfilled, onRejected),
+  };
+  return chain;
+}
+
 const reportChain = {
   eq: (...args: unknown[]) => {
     reportFilters.push({ op: 'eq', args });
+    return reportChain;
+  },
+  in: (...args: unknown[]) => {
+    reportFilters.push({ op: 'in', args });
     return reportChain;
   },
   order: () => reportChain,
@@ -80,6 +111,9 @@ vi.mock('@/lib/supabase/client', () => ({
       }
       if (table === 'pavia_plant_daily_readings') {
         return { select: () => makePaviaChain() };
+      }
+      if (table === 'schedule_assignments') {
+        return { select: () => makeAssignmentsChain() };
       }
       throw new Error(`Unexpected table mock: ${table}`);
     },
@@ -150,6 +184,7 @@ describe('EmployeeAccomplishmentGenerator', () => {
     reportFilters.length = 0;
     paviaFilters.length = 0;
     paviaReadingsMock.mockResolvedValue({ data: [], error: null });
+    assignmentsMock.mockResolvedValue({ data: [], error: null });
     window.print = vi.fn();
   });
 
@@ -441,5 +476,89 @@ describe('EmployeeAccomplishmentGenerator', () => {
 
     await screen.findByText(/Generated 1 row from John Paul Valencia/i);
     expect(screen.queryByText(/Pavia Plant readings could not be loaded/i)).not.toBeInTheDocument();
+  });
+
+  it('merges overnight 10 PM – 7 AM activities into one report with APRIL 10–11, 2026 (10:00 PM – 7:00 AM) header and includes 11:40 PM early-in for 12 AM – 8 AM shift', async () => {
+    const user = userEvent.setup();
+    const shifts = [
+      { id: 'sh-night', code: 'NS', description: 'Night Shift', start_time: '22:00:00', end_time: '07:00:00', is_off: false },
+      { id: 'sh-gy', code: 'GY', description: 'Graveyard 12AM-8AM', start_time: null, end_time: null, is_off: false },
+    ];
+    assignmentsMock.mockResolvedValue({
+      data: [{ operator_id: OP_JP_ID, schedule_date: '2026-04-10', shift_type_id: 'sh-night' }],
+      error: null,
+    });
+    reportsMock.mockResolvedValue({ data: [], error: null });
+    activitiesMock.mockResolvedValue({
+      data: [
+        makeActivity({
+          id: 'act-night-post',
+          activity_date: '2026-04-11',
+          site_or_well: 'Pavia Post-Midnight',
+          started_at: '2026-04-10T22:15:00Z', // 6:15 AM Apr 11 Manila
+          completed_at: '2026-04-10T22:30:00Z',
+        }),
+        makeActivity({
+          id: 'act-night-pre',
+          activity_date: '2026-04-10',
+          site_or_well: 'Pavia Pre-Midnight',
+          started_at: '2026-04-10T14:20:00Z', // 10:20 PM Apr 10 Manila
+          completed_at: '2026-04-10T14:35:00Z',
+        }),
+      ],
+      error: null,
+    });
+
+    render(
+      <EmployeeAccomplishmentGenerator
+        orgId="org-1"
+        today="2026-04-10"
+        userName="Kevin Vilbar"
+        userJobTitle="Operations Head"
+        operators={OPERATORS}
+        heads={HEADS}
+        shifts={shifts}
+        areas={AREAS}
+      />,
+    );
+
+    await user.selectOptions(screen.getByLabelText('Employee'), OP_JP_ID);
+
+    expect(await screen.findByText(/Generated 2 rows from John Paul Valencia/i)).toBeInTheDocument();
+    expect(screen.getByText('APRIL 10–11, 2026 (10:00 PM – 7:00 AM)')).toBeInTheDocument();
+    expect(screen.getAllByDisplayValue('Pavia Pre-Midnight').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByDisplayValue('Pavia Post-Midnight').length).toBeGreaterThanOrEqual(1);
+
+    // Switch to Apr 11 + 12 AM – 8 AM shift (parsed from description) and verify 11:40 PM early-in is captured
+    activitiesMock.mockResolvedValue({
+      data: [
+        makeActivity({
+          id: 'act-early-in',
+          activity_date: '2026-04-10',
+          site_or_well: 'Early Handover Site',
+          started_at: '2026-04-10T15:40:00Z', // 11:40 PM Apr 10 Manila
+          completed_at: '2026-04-10T15:50:00Z',
+        }),
+        makeActivity({
+          id: 'act-gy-main',
+          activity_date: '2026-04-11',
+          site_or_well: 'Graveyard Patrol Site',
+          started_at: '2026-04-10T17:15:00Z', // 1:15 AM Apr 11 Manila
+          completed_at: '2026-04-10T17:30:00Z',
+        }),
+      ],
+      error: null,
+    });
+    assignmentsMock.mockResolvedValue({
+      data: [{ operator_id: OP_JP_ID, schedule_date: '2026-04-11', shift_type_id: 'sh-gy' }],
+      error: null,
+    });
+
+    const dateInput = screen.getByLabelText('Employee report date');
+    fireEvent.change(dateInput, { target: { value: '2026-04-11' } });
+
+    expect((await screen.findAllByDisplayValue('Early Handover Site')).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByDisplayValue('Graveyard Patrol Site').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/GY · 12:00 AM – 8:00 AM \(2026-04-11, incl\. -60m \/ \+90m grace\)/i)).toBeInTheDocument();
   });
 });
