@@ -1658,4 +1658,101 @@ describe('ActivityLoggerModal', () => {
     await user.click(screen.getByRole('button', { name: 'Submit Activity Log' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(/at least one Floc Tank or Clarifier/i);
   });
+
+  it('requires chlorination point for Pavia Plant and Wakeboard chlorine refills and clears it for other sites', async () => {
+    const user = userEvent.setup();
+    const onSaved = vi.fn();
+    activityInsertSingleMock.mockResolvedValue({
+      data: makeSavedRow({ id: 'act-chl-plant', activity_type: 'chlorine_refill' }),
+      error: null,
+    });
+
+    const plantLocations = [
+      { id: 'loc-pavia', name: 'Pavia Plant', sort_order: 1, site_type: 'plant', is_active: true },
+      { id: 'loc-wake', name: 'Wakeboard Plant', sort_order: 2, site_type: 'plant', is_active: true },
+      { id: 'loc-w1', name: 'Well 1', sort_order: 3, site_type: 'pumphouse', is_active: true },
+    ];
+
+    render(
+      <ActivityLoggerModal
+        {...loggerProps}
+        pmLocations={plantLocations}
+        onClose={vi.fn()}
+        onSaved={onSaved}
+      />,
+    );
+
+    await user.selectOptions(screen.getByLabelText(/Activity Type \*/i), 'chlorine_refill');
+    await selectLocation(user, 'Pavia Plant');
+
+    expect(screen.getByRole('group', { name: 'Chlorination point' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Raw Water' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: 'Product Water' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: 'Both (Raw & Product)' })).toHaveAttribute('aria-pressed', 'false');
+
+    await user.selectOptions(screen.getByLabelText(/Chlorine type/i), 'Calcium Hypochlorite 70% (granules)');
+    await user.type(screen.getByLabelText(/Drum level before/i), '25');
+    await user.type(screen.getByLabelText(/Chlorine added/i), '3');
+    await user.click(screen.getByRole('button', { name: 'Test attach GPS' }));
+    await user.click(screen.getByRole('button', { name: 'Submit Activity Log' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/chlorination point/i);
+    expect(activityInsertSingleMock).not.toHaveBeenCalled();
+
+    // Select Both, switch to Well 1 -> selector hides & stale point clears
+    await user.click(screen.getByRole('button', { name: 'Both (Raw & Product)' }));
+    expect(screen.getByRole('button', { name: /Both \(Raw & Product\)/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('Both (Raw & Product Water)')).toBeInTheDocument();
+
+    await selectLocation(user, 'Well 1');
+    expect(screen.queryByRole('group', { name: 'Chlorination point' })).not.toBeInTheDocument();
+
+    // Switch to Wakeboard Plant -> selector reappears cleared
+    await selectLocation(user, 'Wakeboard Plant');
+    expect(screen.getByRole('group', { name: 'Chlorination point' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Both (Raw & Product)' })).toHaveAttribute('aria-pressed', 'false');
+
+    await user.click(screen.getByRole('button', { name: 'Product Water' }));
+    await user.click(screen.getByRole('button', { name: 'Submit Activity Log' }));
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+    expect(activityInsertPayloads[0]).toMatchObject({
+      activity_type: 'chlorine_refill',
+      site_or_well: 'Wakeboard Plant',
+      details: expect.objectContaining({
+        chlorinationPoint: 'product_water',
+        drumLevelBefore: 25,
+        amountAdded: 3,
+        amountUnit: 'kg',
+      }),
+    });
+  });
+
+  it('hydrates saved chlorinationPoint when editing a Pavia Plant chlorine refill log', async () => {
+    render(
+      <ActivityLoggerModal
+        {...loggerProps}
+        pmLocations={[{ id: 'loc-pavia', name: 'Pavia Plant', sort_order: 1, site_type: 'plant', is_active: true }]}
+        editingActivity={makeSavedRow({
+          id: 'act-chl-edit',
+          activity_type: 'chlorine_refill',
+          site_or_well: 'Pavia Plant',
+          details: {
+            chlorinationPoint: 'raw_water',
+            chemicalType: 'Calcium Hypochlorite 70% (granules)',
+            drumLevelBefore: 15,
+            drumLevelUnit: 'L',
+            amountAdded: 2,
+            amountUnit: 'kg',
+          },
+        })}
+        onClose={vi.fn()}
+        onSaved={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('group', { name: 'Chlorination point' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Raw Water/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('Raw Water Chlorination')).toBeInTheDocument();
+  });
 });

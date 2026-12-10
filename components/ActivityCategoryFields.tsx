@@ -109,7 +109,9 @@ const ACTIVITY_FIELD_RENDERERS: Record<string, FieldRenderer> = {
   low_pressure: renderPressureComplaint,
   no_water_supply: renderPressureComplaint,
   tankering: (p) => <TankeringFields fields={p.fields} setFields={p.setFields} leadOpName={p.leadOpName} />,
-  chlorine_refill: (p) => <ChlorineRefillFields fields={p.fields} setFields={p.setFields} />,
+  chlorine_refill: (p) => (
+    <ChlorineRefillFields fields={p.fields} setFields={p.setFields} siteOrWell={p.siteOrWell} />
+  ),
   [CHEMICAL_DOSING_ACTIVITY_TYPE]: (p) => <ChemicalDosingFields fields={p.fields} setFields={p.setFields} />,
   [BAG_FILTER_ACTIVITY_TYPE]: (p) => (
     <BagFilterFields fields={p.fields} setFields={p.setFields} siteOrWell={p.siteOrWell} />

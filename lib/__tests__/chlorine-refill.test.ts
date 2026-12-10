@@ -4,7 +4,10 @@ import {
   INITIAL_CHLORINE_REFILL_STATE,
   describeChlorineRefill,
   expectedChlorineUnit,
+  formatChlorinationPointLabel,
   isDrumLevelLowerAfterRefill,
+  isDualChlorinationPlantSite,
+  normalizeChlorinationPoint,
   validateChlorineRefill,
   type ChlorineRefillFormState,
 } from '../chlorine-refill.ts';
@@ -43,6 +46,7 @@ describe('chlorine refill activity', () => {
     const details = payloadOf(filled);
     assert.equal(details.amountAdded, 2.5);
     assert.equal(details.amountUnit, 'kg');
+    assert.equal('chlorinationPoint' in details, false);
     assert.equal('pumpStrokePct' in details, false);
     assert.equal('pumpSpeedPct' in details, false);
     assert.equal('newPumpStrokePct' in details, false);
@@ -50,6 +54,59 @@ describe('chlorine refill activity', () => {
     const hydrated = hydrateActivityDetailFields(details);
     assert.deepEqual(hydrated.chlorine, filled);
     assert.equal(hydrated.chlorineResidual, '0.8');
+  });
+
+  it('identifies Pavia Plant and Wakeboard sites as dual-chlorination plants', () => {
+    for (const site of ['Pavia Plant', 'pavia plant', 'Pavia Plant Product Tank 1', 'Wakeboard Plant', 'Wakeboard', 'Wakeboard Well 1']) {
+      assert.equal(isDualChlorinationPlantSite(site), true, site);
+    }
+    for (const site of ['Well 1', 'BAR Well 1', 'PRR Well 2 Pumphouse', 'Sta. Barbara Plant', '', null, undefined]) {
+      assert.equal(isDualChlorinationPlantSite(site), false, String(site));
+    }
+  });
+
+  it('requires chlorinationPoint for Pavia Plant and Wakeboard but not for other sites', () => {
+    assert.match(validateChlorineRefill(filled, '', '', 'Pavia Plant')!, /chlorination point/i);
+    assert.match(validateChlorineRefill(filled, '', '', 'Wakeboard Plant')!, /chlorination point/i);
+    assert.match(validateChlorineRefill(filled, '', '', 'Wakeboard')!, /chlorination point/i);
+
+    for (const point of ['raw_water', 'product_water', 'both'] as const) {
+      assert.equal(validateChlorineRefill({ ...filled, chlorinationPoint: point }, '', '', 'Pavia Plant'), null);
+      assert.equal(validateChlorineRefill({ ...filled, chlorinationPoint: point }, '', '', 'Wakeboard Plant'), null);
+    }
+
+    assert.equal(validateChlorineRefill(filled, '', '', 'Well 1'), null);
+    assert.equal(validateChlorineRefill(filled, '', '', 'BAR Well 1'), null);
+    assert.equal(validateChlorineRefill(filled, '', '', null), null);
+  });
+
+  it('round-trips chlorinationPoint and formats it across cards, details, and accomplishment reports', () => {
+    const cases: Array<{ value: 'raw_water' | 'product_water' | 'both'; label: string }> = [
+      { value: 'raw_water', label: 'Raw Water Chlorination' },
+      { value: 'product_water', label: 'Product Water Chlorination' },
+      { value: 'both', label: 'Both (Raw & Product Water)' },
+    ];
+
+    for (const { value, label } of cases) {
+      assert.equal(normalizeChlorinationPoint(value), value);
+      assert.equal(formatChlorinationPointLabel(value), label);
+
+      const details = payloadOf({ ...filled, chlorinationPoint: value }, '');
+      assert.equal(details.chlorinationPoint, value);
+
+      const hydrated = hydrateActivityDetailFields(details);
+      assert.equal(hydrated.chlorine.chlorinationPoint, value);
+
+      const rows = describeChlorineRefill(details);
+      assert.deepEqual(rows[0], { label: 'Chlorination point', value: label });
+
+      const act = { activity_type: 'chlorine_refill', details, site_or_well: 'Pavia Plant', notes: null } as never;
+      assert.ok(formatTelemetrySummary(act).includes(`Chlorination point: ${label}`));
+      assert.ok(buildActivityRemarks(act).includes(`Chlorination point: ${label}`));
+    }
+
+    assert.equal(normalizeChlorinationPoint('unknown'), '');
+    assert.equal(formatChlorinationPointLabel(''), '');
   });
 
   it('keeps zero readings, such as an empty drum', () => {

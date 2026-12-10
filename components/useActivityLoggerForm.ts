@@ -66,6 +66,10 @@ import {
 } from '@/lib/offline-queue';
 import { USER_SIGNATURE_UPDATED_EVENT } from '@/components/SignaturePadModal';
 import {
+  CHLORINE_REFILL_ACTIVITY_TYPE,
+  isDualChlorinationPlantSite,
+} from '@/lib/chlorine-refill';
+import {
   CHEMICAL_DOSING_ACTIVITY_TYPE,
   isPaviaPlantSite,
   resolvePaviaPlantSiteName,
@@ -340,6 +344,13 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
               : prev,
           );
         }
+      }
+      if (activityType === CHLORINE_REFILL_ACTIVITY_TYPE && !isDualChlorinationPlantSite(nextSite)) {
+        setDetails((prev) =>
+          prev.chlorine.chlorinationPoint
+            ? { ...prev, chlorine: { ...prev.chlorine, chlorinationPoint: '' } }
+            : prev,
+        );
       }
       if (activityType === 'pump_monitoring') {
         const allowed = new Set(resolvePumpVfdConfig(nextSite).fields.map((f) => f.key));

@@ -1062,8 +1062,8 @@ export const PLANT_ACTIVITY_PLUGINS: readonly ActivityPlugin[] = [
     category: 'plant',
     color: '#0e7490',
     formColumn: { column_id: null, others_specify: 'CHLORINE' },
-    validate: ({ details }) =>
-      validateChlorineRefill(details.chlorine, details.chlorineResidual, details.chlorineReagentSachets),
+    validate: ({ details, siteOrWell }) =>
+      validateChlorineRefill(details.chlorine, details.chlorineResidual, details.chlorineReagentSachets, siteOrWell),
     buildDetails: (f) =>
       buildChlorineRefillPayload(f.chlorine, f.chlorineResidual, f.chlorineReagentSachets),
     formatTelemetry: (act) => describeChlorineRefill(act.details ?? {}).map((row) => `${row.label}: ${row.value}`),

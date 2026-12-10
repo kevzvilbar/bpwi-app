@@ -13,6 +13,38 @@ export const CHLORINE_REFILL_ACTIVITY_TYPE = 'chlorine_refill';
 
 export type ChlorineAmountUnit = 'kg' | 'L';
 export type DrumLevelUnit = 'L' | '%' | 'cm';
+export type ChlorinationPoint = '' | 'raw_water' | 'product_water' | 'both';
+
+export const CHLORINATION_POINT_OPTIONS: ReadonlyArray<{
+  value: Exclude<ChlorinationPoint, ''>;
+  label: string;
+  shortLabel: string;
+}> = [
+  { value: 'raw_water', label: 'Raw Water Chlorination', shortLabel: 'Raw Water' },
+  { value: 'product_water', label: 'Product Water Chlorination', shortLabel: 'Product Water' },
+  { value: 'both', label: 'Both (Raw & Product Water)', shortLabel: 'Both (Raw & Product)' },
+];
+
+/**
+ * True for Pavia Plant and Wakeboard Plant (including legacy sub-asset names), which operate
+ * separate raw-water and product-water chlorination points.
+ */
+export function isDualChlorinationPlantSite(siteOrWell: string | null | undefined): boolean {
+  const n = (siteOrWell ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
+  if (!n) return false;
+  return n === 'pavia plant' || n.startsWith('pavia plant ') || n === 'wakeboard' || n.startsWith('wakeboard ');
+}
+
+export function normalizeChlorinationPoint(raw: unknown): ChlorinationPoint {
+  if (raw === 'raw_water' || raw === 'product_water' || raw === 'both') return raw;
+  return '';
+}
+
+export function formatChlorinationPointLabel(raw: unknown): string {
+  const normalized = normalizeChlorinationPoint(raw);
+  if (!normalized) return '';
+  return CHLORINATION_POINT_OPTIONS.find((o) => o.value === normalized)?.label ?? '';
+}
 
 export const CHLORINE_CHEMICALS: ReadonlyArray<{ name: string; unit: ChlorineAmountUnit }> = [
   { name: 'Sodium Hypochlorite 12.5% (liquid)', unit: 'L' },
@@ -38,6 +70,7 @@ export const DRUM_LEVEL_UNITS: ReadonlyArray<{ value: DrumLevelUnit; label: stri
 ];
 
 export interface ChlorineRefillFormState {
+  chlorinationPoint: ChlorinationPoint;
   chemicalType: string;
   drumLevelUnit: DrumLevelUnit;
   drumLevelBefore: string;
@@ -48,6 +81,7 @@ export interface ChlorineRefillFormState {
 }
 
 export const INITIAL_CHLORINE_REFILL_STATE: ChlorineRefillFormState = {
+  chlorinationPoint: '',
   chemicalType: '',
   drumLevelUnit: 'L',
   drumLevelBefore: '',
@@ -73,6 +107,7 @@ function numOrNull(raw: string): number | null {
 
 export function hydrateChlorineRefillDetails(d: Record<string, unknown>): ChlorineRefillFormState {
   const next: ChlorineRefillFormState = { ...INITIAL_CHLORINE_REFILL_STATE };
+  next.chlorinationPoint = normalizeChlorinationPoint(d.chlorinationPoint);
   if (typeof d.chemicalType === 'string') next.chemicalType = d.chemicalType;
   if (d.drumLevelUnit === 'L' || d.drumLevelUnit === '%' || d.drumLevelUnit === 'cm') next.drumLevelUnit = d.drumLevelUnit;
   if (d.amountUnit === 'kg' || d.amountUnit === 'L') next.amountUnit = d.amountUnit;
@@ -89,7 +124,9 @@ export function buildChlorineRefillPayload(
 ): Record<string, unknown> {
   const sachets = parseReagentSachets(chlorineReagentSachets);
   const validSachets = sachets !== null && Number.isFinite(sachets) && sachets > 0 ? sachets : null;
+  const chlorinationPoint = normalizeChlorinationPoint(f.chlorinationPoint);
   return {
+    ...(chlorinationPoint ? { chlorinationPoint } : {}),
     chemicalType: f.chemicalType || null,
     drumLevelUnit: f.drumLevelUnit,
     drumLevelBefore: numOrNull(f.drumLevelBefore),
@@ -107,7 +144,11 @@ export function validateChlorineRefill(
   f: ChlorineRefillFormState,
   chlorineResidual: string,
   chlorineReagentSachets = '',
+  siteOrWell?: string | null,
 ): string | null {
+  if (isDualChlorinationPlantSite(siteOrWell) && !normalizeChlorinationPoint(f.chlorinationPoint)) {
+    return 'Select which chlorination point was refilled (Raw Water, Product Water, or Both).';
+  }
   const levelMax = f.drumLevelUnit === '%' ? 100 : null;
   const fields: Array<[label: string, raw: string, max: number | null]> = [
     ['Drum level before refill', f.drumLevelBefore, levelMax],
@@ -165,6 +206,8 @@ export function describeChlorineRefill(d: Record<string, unknown>): ChlorineRefi
     return current ? `${current}%` : '';
   };
 
+  const pointLabel = formatChlorinationPointLabel(f.chlorinationPoint);
+  if (pointLabel) add('Chlorination point', pointLabel);
   if (f.chemicalType) add('Chemical', f.chemicalType);
   if (f.drumLevelBefore || f.drumLevelAfter) {
     add('Drum level (before → after)', `${level(f.drumLevelBefore)} → ${level(f.drumLevelAfter)}`);

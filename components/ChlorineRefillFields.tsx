@@ -1,11 +1,14 @@
 'use client';
 
 import {
+  CHLORINATION_POINT_OPTIONS,
   CHLORINE_CHEMICALS,
   DRUM_LEVEL_UNITS,
   expectedChlorineUnit,
+  formatChlorinationPointLabel,
   INITIAL_CHLORINE_REFILL_STATE,
   isDrumLevelLowerAfterRefill,
+  isDualChlorinationPlantSite,
   type ChlorineAmountUnit,
   type ChlorineRefillFormState,
   type DrumLevelUnit,
@@ -16,17 +19,20 @@ import {
   hasReagentUsed,
   MAX_REAGENT_SACHETS_PER_LOG,
 } from '@/lib/chlorine-reagent';
-import { FieldSection, FormField } from '@/components/ui';
+import { Badge, ChipButton, FieldSection, FormField } from '@/components/ui';
 
 interface ChlorineRefillFieldsProps {
   fields: ActivityDetailFieldsState;
   setFields: React.Dispatch<React.SetStateAction<ActivityDetailFieldsState>>;
+  siteOrWell?: string | null;
 }
 
 /** Form section for the Chlorine Refilling (Dosing Drum) activity. */
-export default function ChlorineRefillFields({ fields, setFields }: ChlorineRefillFieldsProps) {
+export default function ChlorineRefillFields({ fields, setFields, siteOrWell }: ChlorineRefillFieldsProps) {
   const cl = { ...INITIAL_CHLORINE_REFILL_STATE, ...(fields?.chlorine ?? {}) };
   const expectedUnit = expectedChlorineUnit(cl.chemicalType);
+  const showChlorinationPoint = isDualChlorinationPlantSite(siteOrWell);
+  const selectedPointLabel = formatChlorinationPointLabel(cl.chlorinationPoint);
   const patch = (updates: Partial<ChlorineRefillFormState>) =>
     setFields((prev) => ({
       ...prev,
@@ -53,7 +59,43 @@ export default function ChlorineRefillFields({ fields, setFields }: ChlorineRefi
   );
 
   return (
-    <FieldSection title="Chlorine Dosing Drum Refill" tone="teal">
+    <FieldSection
+      title="Chlorine Dosing Drum Refill"
+      tone="teal"
+      badge={
+        showChlorinationPoint && selectedPointLabel ? (
+          <Badge size="sm" tone="info">
+            {selectedPointLabel}
+          </Badge>
+        ) : undefined
+      }
+    >
+      {showChlorinationPoint && (
+        <div className="field-subpanel">
+          <span className="section-eyebrow">Chlorination point *</span>
+          <div className="row-wrap" role="group" aria-label="Chlorination point">
+            {CHLORINATION_POINT_OPTIONS.map((opt) => {
+              const active = cl.chlorinationPoint === opt.value;
+              return (
+                <ChipButton
+                  key={opt.value}
+                  active={active}
+                  tone="info"
+                  onClick={() => patch({ chlorinationPoint: opt.value })}
+                >
+                  {active ? `✓ ${opt.shortLabel}` : opt.shortLabel}
+                </ChipButton>
+              );
+            })}
+          </div>
+          <span className="text-secondary-xs">
+            {cl.chlorinationPoint === 'both'
+              ? 'Refilling both Raw Water and Product Water chlorination drums. Enter the combined chlorine added (or log separate entries for individual drum readings).'
+              : 'Select whether chlorine was added to Raw Water Chlorination, Product Water Chlorination, or both.'}
+          </span>
+        </div>
+      )}
+
       <div className="form-grid-sm">
         <FormField label="Chlorine type *">
           <select
