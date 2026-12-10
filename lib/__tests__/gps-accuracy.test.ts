@@ -1,4 +1,4 @@
-import { GPS_REQUIRED_MESSAGE, validateRequiredGps } from '../gps-accuracy.ts';
+import { GPS_INVALID_MESSAGE, GPS_REQUIRED_MESSAGE, validateRequiredGps } from '../gps-accuracy.ts';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -89,15 +89,18 @@ describe('high-accuracy GPS filtering & weighted averaging', () => {
 });
 
 describe('validateRequiredGps', () => {
-  it('requires valid coordinates on a new log', () => {
+  it('requires valid coordinates on a new log and rejects impossible values', () => {
     assert.equal(validateRequiredGps(14.5995, 120.9842), null);
     assert.equal(validateRequiredGps(null, null), GPS_REQUIRED_MESSAGE);
-    assert.equal(validateRequiredGps(14.5995, null), GPS_REQUIRED_MESSAGE);
-    assert.equal(validateRequiredGps(999, 120.9842), GPS_REQUIRED_MESSAGE);
+    assert.equal(validateRequiredGps(14.5995, null), GPS_INVALID_MESSAGE);
+    assert.equal(validateRequiredGps(999, 120.9842), GPS_INVALID_MESSAGE);
+    assert.equal(validateRequiredGps(10.77, -200), GPS_INVALID_MESSAGE);
+    assert.equal(validateRequiredGps(0, 0), GPS_INVALID_MESSAGE);
   });
 
-  it('allows editing an older log saved without GPS, but not removing an existing one', () => {
+  it('allows editing an older log saved without GPS, but never accepts impossible coordinates or removing valid GPS', () => {
     assert.equal(validateRequiredGps(null, null, { gps_lat: null, gps_lng: null }), null);
+    assert.equal(validateRequiredGps(999, 120.9842, { gps_lat: null, gps_lng: null }), GPS_INVALID_MESSAGE);
     assert.equal(validateRequiredGps(null, null, { gps_lat: 14.5, gps_lng: 121 }), GPS_REQUIRED_MESSAGE);
   });
 });

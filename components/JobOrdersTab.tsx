@@ -17,6 +17,7 @@ import {
   formatSlaDurationLabel,
   JOB_ORDER_SLA_BY_ID,
   JOB_ORDER_SLA_STANDARDS,
+  validateJobOrderCompletedAt,
 } from '@/lib/job-order-sla';
 import { JOB_ORDER_COLUMNS } from '@/lib/query-columns';
 import { getErrorMessage, isNetworkErrorMessage } from '@/lib/error-utils';
@@ -210,6 +211,14 @@ export default function JobOrdersTab({
       ...(tatJustification !== undefined ? { tat_justification: tatJustification } : {}),
       verified_signature_data: nextStatus === 'completed' ? (userSignatureData ?? null) : null,
     };
+
+    if (nextStatus === 'completed') {
+      const completedAtErr = validateJobOrderCompletedAt(updates.completed_at, jo.created_at);
+      if (completedAtErr) {
+        onBannerMsg(`Job order error: ${completedAtErr}`);
+        return;
+      }
+    }
 
     const queueJoOffline = async () => {
       await enqueueOfflineMutation({

@@ -94,13 +94,76 @@
     min-height: 44px;
   }
 
-  /* ---- Monitor crew strip: keep "Matrix" on the same row, never clip the badges ---- */
+  /* ---- Monitor top chrome: fold crew strip to 1 slim line and keep alerts + summary compact so records start on screen 1 ---- */
+  .monitor-alert-line {
+    padding: 4px 8px;
+    gap: 6px;
+  }
+  .monitor-alert-toggle,
+  .monitor-alert-actions .btn-xs {
+    min-height: 36px !important;
+    padding: 4px 9px !important;
+  }
+  .duty-strip-card:not(.is-expanded) {
+    padding: 4px 10px !important;
+  }
+  .duty-strip-card:not(.is-expanded) .duty-strip-summary,
+  .duty-strip-card:not(.is-expanded) .duty-strip-chips {
+    display: none;
+  }
+  .duty-strip-mobile-summary {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 1 1 0;
+    min-width: 0;
+    font-size: 12px;
+    line-height: 1.25;
+  }
+  .duty-strip-card.is-expanded .duty-strip-mobile-summary {
+    display: none;
+  }
+  .duty-strip-mobile-title {
+    font-weight: 700;
+    color: var(--text);
+    flex-shrink: 0;
+  }
+  .duty-strip-mobile-meta {
+    color: var(--text-secondary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+  }
+  .duty-strip-card.is-expanded .duty-strip {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
   .duty-strip-summary {
     flex: 1 1 0;
     flex-wrap: wrap;
     min-width: 0;
   }
   .duty-strip-summary .section-eyebrow {
+    display: none;
+  }
+  .activities-monitor-shell .today-summary-band {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .activities-monitor-shell .today-summary-band.cols-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .activities-monitor-shell .today-summary-cell {
+    padding: 5px 4px;
+    border-bottom: none;
+    border-right: 1px solid var(--border-light);
+    text-align: center;
+  }
+  .activities-monitor-shell .today-summary-cell:last-child {
+    border-right: none;
+  }
+  .activities-monitor-shell .today-summary-sub,
+  .activities-monitor-shell .sparkline-wrap {
     display: none;
   }
 

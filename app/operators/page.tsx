@@ -1,6 +1,7 @@
 import { getProfile } from '@/lib/profile';
 import { fetchPmLocations, isMissingPmLocationsTableError, type PmLocationRow } from '@/lib/pm-locations';
 import { isMissingGensetsTableError, type GensetRow } from '@/lib/gensets';
+import { attachPhoneNumbers, canViewStaffPhones, fetchStaffPhoneMaps } from '@/lib/staff-phones';
 import Setup from '@/components/Setup';
 import type { Person } from '@/components/DepartmentHeads';
 import type { SetupUserProfile } from '@/components/SetupUsersAndAudit';
@@ -8,14 +9,15 @@ import type { SetupUserProfile } from '@/components/SetupUsersAndAudit';
 export const dynamic = 'force-dynamic';
 
 export default async function OperatorsPage() {
-  const { sb, user, orgId, isAdmin } = await getProfile();
+  const { sb, user, orgId, isAdmin, role } = await getProfile();
+  const allowPhones = canViewStaffPhones(role);
 
-  const [areasPrimary, opsPrimary, shifts, usersRes, grants, holidaysRes, orgPosRes, orgRes, gensetsRes, pmLocsRes] = await Promise.all([
+  const [areasPrimary, opsPrimary, shifts, usersRes, grants, holidaysRes, orgPosRes, orgRes, gensetsRes, pmLocsRes, staffPhones] = await Promise.all([
     sb.from('area_codes').select('id, code, name, category, background_color, text_color, sub_sites').order('code'),
-    sb.from('operators').select('id, full_name, position, phone_number, default_station, sort_order, is_active, department_head_id').order('sort_order'),
+    sb.from('operators').select('id, full_name, position, default_station, sort_order, is_active, department_head_id').order('sort_order'),
     sb.from('shift_types').select('id, code, description, start_time, end_time, duration_hours, is_off, background_color, text_color').order('code'),
     isAdmin
-      ? sb.from('user_profiles').select('id, full_name, role, is_active, operator_id, phone_number, job_title, can_approve').order('role').order('full_name')
+      ? sb.from('user_profiles').select('id, full_name, role, is_active, operator_id, job_title, can_approve').order('role').order('full_name')
       : Promise.resolve({ data: [], error: null }),
     isAdmin
       ? sb.from('edit_grants').select('id, user_id, starts_at, ends_at, date_from, date_to, note, revoked_at, created_at').order('starts_at', { ascending: false }).limit(200)
@@ -33,6 +35,7 @@ export default async function OperatorsPage() {
     isAdmin
       ? fetchPmLocations(sb)
       : Promise.resolve({ data: [], error: null }),
+    fetchStaffPhoneMaps(sb, role),
   ]);
 
   const [areas, ops] = await Promise.all([
@@ -40,11 +43,34 @@ export default async function OperatorsPage() {
       ? sb.from('area_codes').select('id, code, name, category, background_color, text_color').order('code')
       : Promise.resolve(areasPrimary),
     opsPrimary.error
-      ? sb.from('operators').select('id, full_name, position, phone_number, default_station, sort_order, is_active').order('sort_order')
+      ? sb.from('operators').select('id, full_name, position, default_station, sort_order, is_active').order('sort_order')
       : Promise.resolve(opsPrimary),
   ]);
 
-  const rawUsers = (usersRes.data ?? []) as Array<SetupUserProfile & Person>;
+  let operatorPhoneMap = staffPhones.operatorPhones;
+  let profilePhoneMap = staffPhones.userProfilePhones;
+  if (allowPhones && !staffPhones.rpcAvailable) {
+    const [legacyOps, legacyUsers] = await Promise.all([
+      sb.from('operators').select('id, phone_number'),
+      isAdmin ? sb.from('user_profiles').select('id, phone_number') : Promise.resolve({ data: [], error: null }),
+    ]);
+    operatorPhoneMap = new Map(
+      (legacyOps.data ?? [])
+        .filter((r) => typeof r.phone_number === 'string' && r.phone_number.trim())
+        .map((r) => [r.id, r.phone_number as string]),
+    );
+    profilePhoneMap = new Map(
+      (legacyUsers.data ?? [])
+        .filter((r) => typeof r.phone_number === 'string' && r.phone_number.trim())
+        .map((r) => [r.id, r.phone_number as string]),
+    );
+  }
+
+  const rawUsers = attachPhoneNumbers(
+    (usersRes.data ?? []) as Array<Omit<SetupUserProfile & Person, 'phone_number'>>,
+    profilePhoneMap,
+    allowPhones,
+  ) as Array<SetupUserProfile & Person>;
   const peopleByName = [...rawUsers].sort((a, b) => (a.full_name ?? '').localeCompare(b.full_name ?? ''));
   const allowedSignupDomains =
     orgRes.error || !orgRes.data || !Array.isArray(orgRes.data.allowed_signup_domains)
@@ -57,7 +83,7 @@ export default async function OperatorsPage() {
 
   return (
     <Setup
-      operators={ops.data ?? []}
+      operators={attachPhoneNumbers(ops.data ?? [], operatorPhoneMap, allowPhones)}
       shifts={shifts.data ?? []}
       areas={areas.data ?? []}
       users={rawUsers}

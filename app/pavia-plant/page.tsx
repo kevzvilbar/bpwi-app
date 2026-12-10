@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation';
 import { getProfile } from '@/lib/profile';
 import { manilaToday } from '@/lib/date';
 import { fetchPmLocations, isMissingPmLocationsTableError, type PmLocationRow } from '@/lib/pm-locations';
+import { attachPhoneNumbers, canViewStaffPhones, fetchStaffPhoneMaps } from '@/lib/staff-phones';
 import ActivitiesPaviaPlantTab from '@/components/ActivitiesPaviaPlantTab';
 
 export const dynamic = 'force-dynamic';
@@ -18,16 +19,17 @@ export default async function PaviaPlantCockpitPage({
   const today = manilaToday();
   const anchorDate = /^\d{4}-\d{2}-\d{2}$/.test(sp.d ?? '') ? sp.d! : today;
 
-  const [areasRes, opsRes, shiftsRes, asgRes, locationsRes] = await Promise.all([
+  const [areasRes, opsRes, staffPhones, shiftsRes, asgRes, locationsRes] = await Promise.all([
     p.sb
       .from('area_codes')
       .select('id, code, name, category, background_color, text_color, sub_sites')
       .order('code'),
     p.sb
       .from('operators')
-      .select('id, full_name, position, phone_number, default_station')
+      .select('id, full_name, position, default_station')
       .eq('is_active', true)
       .order('sort_order'),
+    fetchStaffPhoneMaps(p.sb, p.role),
     p.sb
       .from('shift_types')
       .select('id, code, description, duration_hours, start_time, end_time, background_color, text_color, is_off')
@@ -57,7 +59,7 @@ export default async function PaviaPlantCockpitPage({
         canManageCosts={p.isAdmin || p.role === 'manager'}
         canLogActivity={p.canLogActivity}
         canLogSampleActivity={p.canLogSampleActivity}
-        operators={opsRes.data ?? []}
+        operators={attachPhoneNumbers(opsRes.data ?? [], staffPhones.operatorPhones, canViewStaffPhones(p.role))}
         areas={areasRes.data ?? []}
         shifts={shiftsRes.data ?? []}
         assignments={asgRes.data ?? []}

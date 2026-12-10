@@ -7,6 +7,7 @@ import {
   formatSlaDurationLabel,
   JOB_ORDER_SLA_BY_ID,
   JOB_ORDER_SLA_STANDARDS,
+  validateJobOrderCompletedAt,
 } from '../job-order-sla.ts';
 import { mapActivityToFormColumn } from '../accomplishment-form.ts';
 
@@ -123,5 +124,31 @@ describe('BPWI Job Order SLA Standards', () => {
     assert.deepEqual(mapActivityToFormColumn('no_water_supply'), { column_id: 'nw_insp', others_specify: '' });
     assert.deepEqual(mapActivityToFormColumn('meter_relocation'), { column_id: null, others_specify: 'METER RELOC' });
     assert.deepEqual(mapActivityToFormColumn('valve_replacement'), { column_id: null, others_specify: 'VALVE REPL' });
+  });
+
+  it('rejects job order completed_at before created_at or in the future while allowing genuine offline completions', () => {
+    const createdAt = '2026-12-01T08:00:00Z';
+    const nowMs = Date.parse('2026-12-03T12:00:00Z');
+
+    // Backdated 1 month before creation -> rejected
+    assert.match(
+      validateJobOrderCompletedAt('2026-11-01T08:00:00Z', createdAt, nowMs) ?? '',
+      /cannot be earlier than when the job order was created/i,
+    );
+    // Backdated 5 minutes before creation -> rejected
+    assert.match(
+      validateJobOrderCompletedAt('2026-12-01T07:55:00Z', createdAt, nowMs) ?? '',
+      /cannot be earlier/i,
+    );
+    // Future by 1 hour -> rejected
+    assert.match(
+      validateJobOrderCompletedAt('2026-12-03T13:00:00Z', createdAt, nowMs) ?? '',
+      /cannot be in the future/i,
+    );
+    // Genuine offline completion recorded 1 day after creation, synced 1 day later -> accepted
+    assert.equal(validateJobOrderCompletedAt('2026-12-02T10:30:00Z', createdAt, nowMs), null);
+    // Small clock skew (1 minute before created_at, 5 minutes ahead of now) -> accepted
+    assert.equal(validateJobOrderCompletedAt('2026-12-01T07:59:00Z', createdAt, nowMs), null);
+    assert.equal(validateJobOrderCompletedAt('2026-12-03T12:05:00Z', createdAt, nowMs), null);
   });
 });

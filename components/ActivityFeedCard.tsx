@@ -11,6 +11,7 @@ import { formatTelemetrySummary } from '@/lib/activity-telemetry';
 import type { ActivityResolvedReview } from '@/lib/activity-report-parameters';
 import { Badge, DropdownMenu } from '@/components/ui';
 import { SampleBadge } from '@/components/SampleBadge';
+import { canVerifyActivityRow } from '@/lib/sample-logs';
 
 export type PrintPreviewMode = ActivityPrintMode;
 
@@ -27,6 +28,7 @@ export interface ActivityFeedCardProps {
   crewNames: string[];
   reviewer?: ActivityResolvedReview | null;
   canVerifyActivity: boolean;
+  currentUserId?: string | null;
   canEdit: boolean;
   canDelete: boolean;
   isFlagging: boolean;
@@ -60,6 +62,7 @@ export default function ActivityFeedCard({
   crewNames,
   reviewer,
   canVerifyActivity,
+  currentUserId,
   canEdit,
   canDelete,
   isFlagging,
@@ -83,6 +86,7 @@ export default function ActivityFeedCard({
   const statusTone = act.status === 'verified' ? 'ok' : act.status === 'flagged' ? 'danger' : 'info';
   const isResubmitted = act.status === 'submitted' && Boolean(act.review_note);
   const specialPrint = getSpecialPrintDef(act.activity_type);
+  const canVerifyThisRow = canVerifyActivityRow(act, canVerifyActivity, currentUserId);
 
   async function toggleRevisions() {
     if (revOpen) {
@@ -316,7 +320,7 @@ export default function ActivityFeedCard({
         className="row-wrap"
         style={{ gap: 6, marginTop: 'auto', borderTop: '1px solid var(--border-light)', paddingTop: 8 }}
       >
-        {canVerifyActivity && !act.is_sample && act.status !== 'verified' && (
+        {canVerifyThisRow && (
           <button
             type="button"
             className="btn btn-primary btn-sm"

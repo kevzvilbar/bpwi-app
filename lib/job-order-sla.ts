@@ -235,3 +235,36 @@ export function computeJobOrderSlaStatus(
     detailLabel: `${formatDurationDelta(remainingMs)} left`,
   };
 }
+
+/** Small clock-skew grace when a completion timestamp is captured right after dispatch (2 min). */
+export const JOB_ORDER_COMPLETED_BEFORE_CREATED_TOLERANCE_MS = 2 * 60 * 1000;
+/** Small clock-skew grace against device clock ahead of server time (10 min). */
+export const JOB_ORDER_COMPLETED_FUTURE_TOLERANCE_MS = 10 * 60 * 1000;
+
+/**
+ * Validates that a job order completion timestamp is not before the job order existed and not in the future.
+ * Permits genuine offline completion entries recorded between creation and now (with small clock-skew buffers).
+ * Returns an error message when invalid, or `null` when valid.
+ */
+export function validateJobOrderCompletedAt(
+  completedAtIso: string | null | undefined,
+  createdAtIso: string | null | undefined,
+  nowMs: number = Date.now(),
+): string | null {
+  if (!completedAtIso) return null;
+  const completedMs = Date.parse(completedAtIso);
+  if (!Number.isFinite(completedMs)) {
+    return 'Job order completion timestamp is invalid.';
+  }
+  if (createdAtIso) {
+    const createdMs = Date.parse(createdAtIso);
+    if (Number.isFinite(createdMs) && completedMs < createdMs - JOB_ORDER_COMPLETED_BEFORE_CREATED_TOLERANCE_MS) {
+      return 'Job order completion time cannot be earlier than when the job order was created.';
+    }
+  }
+  if (completedMs > nowMs + JOB_ORDER_COMPLETED_FUTURE_TOLERANCE_MS) {
+    return 'Job order completion time cannot be in the future.';
+  }
+  return null;
+}
+

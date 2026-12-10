@@ -6476,8 +6476,8 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
     });
     assert.ok(health66.checks.length >= 10, 'setup_health() should probe objects from several migrations');
     assert.deepEqual(
-      // 067/068 objects are redefined by older migrations this test re-runs below; they are re-applied and checked at 69g.
-      health66.checks.filter((c) => !c.ok && c.migration !== 67 && c.migration !== 68),
+      // 067/068/071 objects are redefined by older migrations (042/045/049/059) this test re-runs earlier; all are re-applied and checked at 69g/71e.
+      health66.checks.filter((c) => !c.ok && c.migration !== 67 && c.migration !== 68 && c.migration !== 71),
       [],
       'every setup_health() probe must pass once all migrations are applied (fix the probe name if an object was renamed)',
     );
@@ -6776,12 +6776,210 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
     assert.equal(noSiteMoves.rows.length, 0, 'no stock moves when the site cannot be resolved');
     await db.query(`delete from daily_activities where id = $1`, [noSiteLog.rows[0].id]);
 
+    // 71: integrity & security hardening (job order completed_at guard, admin self-verify block, viewer phone restriction, GPS bounds)
+    const sql71 = fs.readFileSync(path.join(MIGRATIONS_DIR, '071_integrity_security_hardening.sql'), 'utf8');
+    await db.exec(sql71);
+    await db.exec(sql71);
+
+    // 71a: job_orders rejects completed_at before created_at or in the future, while allowing genuine offline completion after creation
+    const jo71Res = await runAs(
+      adminId,
+      () =>
+        db.query<{ id: string; created_at: string }>(
+          `insert into job_orders (organization_id, jo_number, title, priority, status, created_by, assigned_operator_ids, is_sample)
+           values ($1, 'JO-071-TEST', 'Backdate guard test', 'high', 'pending', $2, array[$3]::uuid[], false)
+           returning id, created_at`,
+          [orgId, adminId, opId],
+        ),
+      true,
+    );
+    const jo71Id = jo71Res.rows[0].id;
+    // Set created_at back 2 days via superuser so we can test genuine offline completion between created_at and now()
+    await setAuthUid(db, null);
+    await db.query(`update job_orders set created_at = now() - interval '2 days' where id = $1`, [jo71Id]);
+
+    await assert.rejects(
+      runAs(adminId, () =>
+        db.query(
+          `update job_orders set status = 'completed', completed_at = now() - interval '30 days' where id = $1`,
+          [jo71Id],
+        ),
+      ),
+      /cannot be earlier than creation time/i,
+      'backdating job order completed_at a month before creation must fail',
+    );
+    await assert.rejects(
+      runAs(adminId, () =>
+        db.query(
+          `update job_orders set status = 'completed', completed_at = now() + interval '1 hour' where id = $1`,
+          [jo71Id],
+        ),
+      ),
+      /cannot be in the future/i,
+      'future job order completed_at must fail',
+    );
+    // Genuine offline completion recorded 1 day ago (between created_at 2d ago and now) succeeds
+    await runAs(
+      adminId,
+      () =>
+        db.query(
+          `update job_orders set status = 'completed', completed_at = now() - interval '1 day' where id = $1`,
+          [jo71Id],
+        ),
+      true,
+    );
+    await setAuthUid(db, null);
+    const jo71After = await db.query<{ status: string; completed_at: string }>(`select status, completed_at from job_orders where id = $1`, [jo71Id]);
+    assert.equal(jo71After.rows[0].status, 'completed');
+    assert.ok(jo71After.rows[0].completed_at);
+    await db.query(`delete from job_orders where id = $1`, [jo71Id]);
+
+    // 71b: admin cannot verify their own activity log (on insert or update), nor reassign logged_by, while verifying another user's log works
+    await assert.rejects(
+      runAs(adminId, () =>
+        db.query(
+          `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, status, is_sample)
+           values ($1, $2, 'pump_monitoring', '2026-12-03', 'verified', false)`,
+          [orgId, adminId],
+        ),
+      ),
+      /cannot verify your own activity log/i,
+      'admin inserting an already-verified own log must fail',
+    );
+    const adminOwnLog = await runAs(
+      adminId,
+      () =>
+        db.query<{ id: string }>(
+          `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, status, is_sample)
+           values ($1, $2, 'pump_monitoring', '2026-12-03', 'submitted', false)
+           returning id`,
+          [orgId, adminId],
+        ),
+      true,
+    );
+    const adminOwnLogId = adminOwnLog.rows[0].id;
+    await assert.rejects(
+      runAs(adminId, () =>
+        db.query(
+          `update daily_activities set status = 'verified', verified_by = $1, verified_at = now() where id = $2`,
+          [adminId, adminOwnLogId],
+        ),
+      ),
+      /cannot verify your own activity log/i,
+      'admin verifying their own activity log must fail',
+    );
+    await assert.rejects(
+      runAs(adminId, () =>
+        db.query(
+          `update daily_activities set logged_by = $1, status = 'verified', verified_by = $2, verified_at = now() where id = $3`,
+          [subUserId, adminId, adminOwnLogId],
+        ),
+      ),
+      /Activity log creator cannot be reassigned/i,
+      'admin reassigning logged_by to self-verify must fail',
+    );
+    const otherUserLog = await runAs(
+      subUserId,
+      () =>
+        db.query<{ id: string }>(
+          `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, status, is_sample)
+           values ($1, $2, 'pump_monitoring', '2026-12-03', 'submitted', false)
+           returning id`,
+          [orgId, subUserId],
+        ),
+      true,
+    );
+    await runAs(
+      adminId,
+      () =>
+        db.query(
+          `update daily_activities set status = 'verified', verified_by = $1, verified_at = now() where id = $2`,
+          [adminId, otherUserLog.rows[0].id],
+        ),
+      true,
+    );
+    await setAuthUid(db, null);
+    await db.query(`delete from daily_activities where id in ($1, $2)`, [adminOwnLogId, otherUserLog.rows[0].id]);
+
+    // 71c: active viewer cannot read staff phone_number directly OR via list_staff_phone_numbers(); operational roles can via RPC
+    await db.query(`update operators set phone_number = '09170001111' where id = $1`, [opId]);
+    await db.query(`update user_profiles set phone_number = '09180002222' where id = $1`, [adminId]);
+    await assert.rejects(
+      runAs(viewerUserId, () => db.query(`select phone_number from operators limit 1`)),
+      /permission denied/i,
+      'active viewer must be denied direct SELECT on operators.phone_number',
+    );
+    await assert.rejects(
+      runAs(viewerUserId, () => db.query(`select phone_number from user_profiles limit 1`)),
+      /permission denied/i,
+      'active viewer must be denied direct SELECT on user_profiles.phone_number',
+    );
+    const viewerRpcPhones = await runAs(viewerUserId, () => db.query(`select * from list_staff_phone_numbers()`));
+    assert.equal(viewerRpcPhones.rows.length, 0, 'list_staff_phone_numbers() must return 0 rows for active viewer');
+    // Viewer can still read non-phone directory columns
+    const viewerSafeOps = await runAs(viewerUserId, () => db.query(`select id, full_name from operators where id = $1`, [opId]));
+    assert.equal(viewerSafeOps.rows.length, 1, 'viewer can still read non-phone operator directory fields');
+    // Active operator & admin can read staff phone numbers via RPC
+    const opRpcPhones = await runAs(subUserId, () =>
+      db.query<{ entity_type: string; entity_id: string; phone_number: string }>(`select * from list_staff_phone_numbers()`),
+    );
+    assert.ok(
+      opRpcPhones.rows.some((r) => r.entity_type === 'operator' && r.entity_id === opId && r.phone_number === '09170001111'),
+      'operator should read org operator phone via list_staff_phone_numbers()',
+    );
+    assert.ok(
+      opRpcPhones.rows.some((r) => r.entity_type === 'user_profile' && r.entity_id === adminId && r.phone_number === '09180002222'),
+      'operator should read org profile phone via list_staff_phone_numbers()',
+    );
+    // Admin can still update operators.phone_number while returning non-phone columns
+    await runAs(
+      adminId,
+      () => db.query(`update operators set phone_number = '09179998888' where id = $1 returning id, full_name`, [opId]),
+      true,
+    );
+
+    // 71d: daily_activities rejects impossible GPS coordinates (lat 999, lng 200, (0,0), half-pairs) and accepts valid Iloilo coordinates
+    for (const [lat, lng, desc] of [
+      [999, 122.54, 'lat 999'],
+      [-91, 122.54, 'lat -91'],
+      [10.77, 200, 'lng 200'],
+      [0, 0, 'null island (0, 0)'],
+      [10.77, null, 'half-pair missing lng'],
+      [null, 122.54, 'half-pair missing lat'],
+    ] as Array<[number | null, number | null, string]>) {
+      await assert.rejects(
+        runAs(subUserId, () =>
+          db.query(
+            `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, gps_lat, gps_lng, is_sample)
+             values ($1, $2, 'pump_monitoring', '2026-12-03', $3, $4, false)`,
+            [orgId, subUserId, lat, lng],
+          ),
+        ),
+        /check constraint/i,
+        `daily_activities must reject impossible GPS: ${desc}`,
+      );
+    }
+    const validGpsLog = await runAs(
+      subUserId,
+      () =>
+        db.query<{ id: string }>(
+          `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, gps_lat, gps_lng, is_sample)
+           values ($1, $2, 'pump_monitoring', '2026-12-03', 10.775, 122.541, false)
+           returning id`,
+          [orgId, subUserId],
+        ),
+      true,
+    );
+    assert.equal(validGpsLog.rows.length, 1);
+    await setAuthUid(db, null);
+    await db.query(`delete from daily_activities where id = $1`, [validGpsLog.rows[0].id]);
+
     // Re-apply 067/068 (older migrations re-run earlier in this test redefine those objects) so their probes can pass.
     for (const f of ['067_restore_job_order_read_scope.sql', '068_polymer_grams_unit.sql']) {
       await db.exec(fs.readFileSync(path.join(MIGRATIONS_DIR, f), 'utf8'));
     }
 
-    // 69g: setup_health() includes migration 69 probes and all pass
+    // 69g + 71e: setup_health() includes migration 69, 70, and 71 probes and all pass
     const health69 = await runAs(adminId, async () => {
       const r = await db.query<{ h: { checks: Array<{ migration: number; object: string; ok: boolean }> } }>(
         `select setup_health() as h`,
@@ -6790,15 +6988,17 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
     });
     const m69Checks = health69.checks.filter((c) => c.migration === 69);
     assert.equal(m69Checks.length, 2, 'setup_health() should report both migration 069 probes');
+    const m71Checks = health69.checks.filter((c) => c.migration === 71);
+    assert.equal(m71Checks.length, 4, 'setup_health() should report all 4 migration 071 probes');
     assert.deepEqual(
       health69.checks.filter((c) => !c.ok),
       [],
-      'every setup_health() probe must pass after migration 069',
+      'every setup_health() probe must pass after migration 071',
     );
     assert.deepEqual(
       health69.checks.filter((c) => c.migration >= 67 && c.migration !== 69).map((c) => c.migration),
-      [67, 68, 70],
-      'setup_health() should probe migrations 067, 068 and 070',
+      [67, 68, 70, 71, 71, 71, 71],
+      'setup_health() should probe migrations 067, 068, 070 and 071',
     );
 
     for (const tbl of publicTables.rows) {

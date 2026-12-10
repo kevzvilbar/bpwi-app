@@ -1,6 +1,6 @@
 # Supabase Migrations (`bpwi-app`)
 
-Migrations in this folder are strictly numbered (`001`–`070`) and verified by `npm test` (`lib/__tests__/migrations.test.ts`), which checks:
+Migrations in this folder are strictly numbered (`001`–`071`) and verified by `npm test` (`lib/__tests__/migrations.test.ts`), which checks:
 - Sequential numbering with no gaps or duplicates.
 - Documentation drift: every `001`–`NNN` range and "latest migration" reference in this file, the root `README.md`, and `HANDOVER.md` matches the newest file on disk, and every `NNN_name.sql` filename they cite exists. When you add a migration, update those references in the same PR.
 - Every newly created table enables Row Level Security (`ENABLE ROW LEVEL SECURITY`).
@@ -14,7 +14,7 @@ supabase db push
 ```
 
 ### Option B — Supabase SQL Editor (Manual Fallback)
-Run each file in ascending numeric order (`001_init.sql` → `070_reagent_deduction_warning_and_health_probes.sql`). All migrations are written idempotently (`IF NOT EXISTS`, `CREATE OR REPLACE`, `DROP POLICY IF EXISTS`).
+Run each file in ascending numeric order (`001_init.sql` → `071_integrity_security_hardening.sql`). All migrations are written idempotently (`IF NOT EXISTS`, `CREATE OR REPLACE`, `DROP POLICY IF EXISTS`).
 
 ## Optional Local Seeds
 Org-chart structural templates do not commit employee names in migrations. To assign local directory names outside version control, copy `supabase/seeds/org_chart.example.sql` to `supabase/seeds/org_chart.local.sql` (gitignored) or assign holders in `/org-chart`.
@@ -81,3 +81,4 @@ Org-chart structural templates do not commit employee names in migrations. To as
 - `068`: Lets Polymer (Cationic) dosing logs be entered in grams. `sync_consumable_chemical_dosing()` converts `g`/`gram`/`grams` to kg (÷1000) before deducting Pavia Plant stock; an unrecognised polymer unit now raises instead of being read as kg, and a dose under 1 g (below the 0.001 kg stock precision) is rejected. PAC stays kg or sacks/bags. **Apply this before deploying the frontend that offers the grams option**, otherwise gram logs would be deducted as kg.
 - `069`: Enforces strict Chlorine DPD Reagent usage on water quality checks (`enforce_chlorine_reagent_before_ppm()` trigger on `daily_activities` requires `chlorineReagentSachets >= 1` whenever a Free Cl₂ / chlorine residual reading is logged on `water_sampling`, `pump_monitoring`, `chlorine_refill`, or `tank_cleaning` pre/post checks), adds `sync_consumable_chlorine_reagent()` to automatically deduct `CHLORINE_REAGENT` stock at the resolved inventory site via `sync_consumable_inventory_from_activity()`, and adds migration `069` probes to `setup_health()`.
 - `070`: Makes a skipped `CHLORINE_REAGENT` deduction visible (`sync_consumable_chlorine_reagent()` now raises a WARNING when the site does not resolve to an inventory site or the item is not set up; the activity still saves) and extends `setup_health()` with probes for `067` (job order read scope), `068` (polymer grams conversion) and `070`.
+- `071`: Hardens data integrity and privacy: validates `job_orders.completed_at` against creation time (`>= created_at - 2m`) and current time (`<= now() + 10m`) while locking `created_at` on updates; blocks self-verification of `daily_activities` for all roles including `admin` and locks `logged_by`; revokes direct `SELECT` on `operators.phone_number` / `user_profiles.phone_number` from `authenticated` and routes staff phone reads through `list_staff_phone_numbers()` (which returns empty for active `viewer` accounts); enforces valid WGS-84 GPS coordinate bounds (`[-90, 90]` / `[-180, 180]`, no `(0, 0)` or half-pairs) on `daily_activities`; and extends `setup_health()` with `071` probes.

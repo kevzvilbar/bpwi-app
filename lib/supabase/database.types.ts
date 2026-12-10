@@ -2328,6 +2328,14 @@ export type Database = {
         Args: Record<PropertyKey, never>;
         Returns: Json;
       };
+      list_staff_phone_numbers: {
+        Args: Record<PropertyKey, never>;
+        Returns: Array<{
+          entity_type: string;
+          entity_id: string;
+          phone_number: string;
+        }>;
+      };
       get_consumable_site_balances: {
         Args: Record<PropertyKey, never>;
         Returns: Array<{

@@ -308,4 +308,5 @@ export type LinkedJobOrder = {
   area_code_id?: string | null; site_or_well?: string | null; block_lot?: string | null;
   account_number?: string | null; account_name?: string | null;
   assigned_operator_ids?: string[]; deadline?: string | null; estimated_hours?: number | null;
+  created_at?: string | null;
 };

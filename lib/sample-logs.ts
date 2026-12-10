@@ -58,6 +58,20 @@ export function canEditLogRow(role: string | null | undefined, row: SampleLogFie
   return true;
 }
 
+/**
+ * Mirrors migration 071: supervisors (`admin`, `scheduler`, `manager`) can verify real, unverified
+ * activity logs submitted by another user, but no user — including an admin — may verify their own log.
+ */
+export function canVerifyActivityRow(
+  row: { is_sample?: boolean | null; status?: string | null; logged_by?: string | null },
+  canVerifyActivity: boolean,
+  userId: string | null | undefined,
+): boolean {
+  if (!canVerifyActivity || row.is_sample || row.status === 'verified') return false;
+  if (userId && row.logged_by && row.logged_by === userId) return false;
+  return true;
+}
+
 export interface SampleCleanupHealth {
   overdue_samples: number;
   queued_photos: number;

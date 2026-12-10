@@ -122,8 +122,11 @@ export function computeWeightedGpsFix(
 export const GPS_REQUIRED_MESSAGE =
   'GPS location is required. Tap "Attach GPS" and wait for it to lock, or use "Pin on Map" if the signal is too weak.';
 
+export const GPS_INVALID_MESSAGE =
+  'GPS coordinates are out of range (latitude must be -90 to 90, longitude -180 to 180, and not 0, 0).';
+
 /**
- * Every activity log needs a position (GPS fix or manual map pin). The one exception is editing a
+ * Every activity log needs a valid position (GPS fix or manual map pin). The one exception is editing a
  * log that was saved without one, so the editor is not forced to record wherever they are now.
  */
 export function validateRequiredGps(
@@ -131,7 +134,12 @@ export function validateRequiredGps(
   lng: number | null,
   editing?: { gps_lat: number | null; gps_lng: number | null } | null,
 ): string | null {
-  if (lat !== null && lng !== null && isValidCoordinate(lat, lng)) return null;
+  if (lat !== null || lng !== null) {
+    if (lat === null || lng === null || !isValidCoordinate(lat, lng)) {
+      return GPS_INVALID_MESSAGE;
+    }
+    return null;
+  }
   if (editing && (editing.gps_lat == null || editing.gps_lng == null)) return null;
   return GPS_REQUIRED_MESSAGE;
 }

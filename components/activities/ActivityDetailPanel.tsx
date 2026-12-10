@@ -14,6 +14,7 @@ import { formatTelemetrySummary } from '@/lib/activity-telemetry';
 import type { ActivityResolvedReview } from '@/lib/activity-report-parameters';
 import { Badge, DropdownMenu, type DropdownMenuItem } from '@/components/ui';
 import { SampleBadge } from '@/components/SampleBadge';
+import { canVerifyActivityRow } from '@/lib/sample-logs';
 import MiniLocationMap from '@/components/MiniLocationMap';
 
 interface ActivityRevisionRow {
@@ -43,6 +44,7 @@ export interface ActivityDetailPanelProps {
 export interface ActivityDetailFooterProps {
   act: DailyActivityRow;
   canVerifyActivity: boolean;
+  currentUserId?: string | null;
   canEdit: boolean;
   canDelete: boolean;
   isFlagging: boolean;
@@ -408,6 +410,7 @@ export function ActivityDetailPanel({
 export function ActivityDetailFooter({
   act,
   canVerifyActivity,
+  currentUserId,
   canEdit,
   canDelete,
   onVerify,
@@ -417,6 +420,7 @@ export function ActivityDetailFooter({
   onEdit,
   onDelete,
 }: ActivityDetailFooterProps) {
+  const canVerifyThisRow = canVerifyActivityRow(act, canVerifyActivity, currentUserId);
   const specialPrint = getSpecialPrintDef(act.activity_type);
   const canHoldPhotos = Boolean(
     canVerifyActivity &&
@@ -441,7 +445,7 @@ export function ActivityDetailFooter({
   return (
     <div className="row-between-wrap" style={{ width: '100%', gap: 8 }}>
       <div className="row-wrap" style={{ gap: 6 }}>
-        {canVerifyActivity && !act.is_sample && act.status !== 'verified' && (
+        {canVerifyThisRow && (
           <button type="button" className="btn btn-primary btn-sm" onClick={onVerify}>
             Verify
           </button>

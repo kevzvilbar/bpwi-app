@@ -15,6 +15,7 @@ import {
   type DbSiteBalanceRow,
 } from '@/lib/inventory';
 import { summarizeSiteDirectory } from '@/lib/site-detail';
+import { fetchAllPages } from '@/lib/query-pagination';
 import SitesWorkspace from '@/components/SitesWorkspace';
 
 export const dynamic = 'force-dynamic';
@@ -34,28 +35,34 @@ export default async function SitesPage({
   const [locationsRes, areasRes, actsRes, itemsRes, balancesRes, pmRes, gensetsRes] = await Promise.all([
     fetchPmLocations(p.sb),
     p.sb.from('area_codes').select('id, code, name, category, sub_sites').order('code'),
-    (() => {
+    fetchAllPages((from, to) => {
       let q = p.sb
         .from('daily_activities')
-        .select('site_or_well, activity_date, photo_urls, photos_purged_at, is_sample')
+        .select('id, site_or_well, activity_date, photo_urls, photos_purged_at, is_sample')
         .eq('is_sample', false)
         .gte('activity_date', actFrom)
         .lte('activity_date', today)
-        .limit(1000);
+        .order('activity_date', { ascending: false })
+        .order('id', { ascending: true })
+        .range(from, to);
       if (ownActFilter) q = q.or(ownActFilter);
       return q;
-    })(),
+    }),
     p.sb
       .from('consumable_items')
       .select('id, organization_id, code, name, category, unit, low_stock_threshold, is_active, sort_order')
       .order('sort_order'),
     p.sb.rpc('get_consumable_site_balances'),
-    p.sb
-      .from('pm_tasks')
-      .select('locations, scheduled_date, status')
-      .neq('status', 'done')
-      .gte('scheduled_date', pmFrom)
-      .limit(500),
+    fetchAllPages((from, to) =>
+      p.sb
+        .from('pm_tasks')
+        .select('id, locations, scheduled_date, status')
+        .neq('status', 'done')
+        .gte('scheduled_date', pmFrom)
+        .order('scheduled_date', { ascending: true })
+        .order('id', { ascending: true })
+        .range(from, to),
+    ),
     p.canEdit
       ? p.sb
           .from('gensets')

@@ -26,7 +26,7 @@ export type Grant = {
   created_at: string;
 };
 
-const PERSON_COLS = 'id, full_name, role, is_active, phone_number, job_title, can_approve';
+const PERSON_COLS = 'id, full_name, role, is_active, job_title, can_approve';
 const GRANT_COLS = 'id, user_id, starts_at, ends_at, date_from, date_to, note, revoked_at, created_at';
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -78,15 +78,16 @@ export default function DepartmentHeads(p: { people: Person[]; grants: Grant[]; 
   async function saveContact(id: string) {
     setBusy(`c${id}`);
     setMsg('');
+    const nextPhone = field(id, 'phone_number').trim() || null;
     const { data, error } = await supabaseBrowser()
       .from('user_profiles')
-      .update({ job_title: field(id, 'job_title').trim() || null, phone_number: field(id, 'phone_number').trim() || null })
+      .update({ job_title: field(id, 'job_title').trim() || null, phone_number: nextPhone })
       .eq('id', id)
       .select(PERSON_COLS)
       .single();
     setBusy('');
     if (error) return setMsg(error.message);
-    setPeople((list) => list.map((x) => (x.id === id ? (data as Person) : x)));
+    setPeople((list) => list.map((x) => (x.id === id ? ({ ...(data as Omit<Person, 'phone_number'>), phone_number: nextPhone } as Person) : x)));
     setEdits((e) => {
       const { [id]: _drop, ...rest } = e;
       return rest;
@@ -100,7 +101,7 @@ export default function DepartmentHeads(p: { people: Person[]; grants: Grant[]; 
     const { data, error } = await supabaseBrowser().from('user_profiles').update({ can_approve: value }).eq('id', id).select(PERSON_COLS).single();
     setBusy('');
     if (error) return setMsg(error.message);
-    setPeople((list) => list.map((x) => (x.id === id ? (data as Person) : x)));
+    setPeople((list) => list.map((x) => (x.id === id ? ({ ...(data as Omit<Person, 'phone_number'>), phone_number: x.phone_number } as Person) : x)));
     flash(value ? 'Approver added' : 'Approver removed');
   }
 

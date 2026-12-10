@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { canEditLogRow, describeSampleCleanupHealth, excludeSamples, formatSampleRemaining, isActiveSample } from '../sample-logs.ts';
+import { canEditLogRow, canVerifyActivityRow, describeSampleCleanupHealth, excludeSamples, formatSampleRemaining, isActiveSample } from '../sample-logs.ts';
 import { isSamplePhotoPath, isStoragePathOwnedByOrg, isValidActivityStoragePath, samplePhotoStem } from '../activity-media.ts';
 
 describe('sample-logs helpers', () => {
@@ -88,6 +88,29 @@ describe('sample-logs helpers', () => {
     for (const role of ['admin', 'operator']) {
       assert.equal(canEditLogRow(role, { is_sample: false }), true, role);
     }
+  });
+
+  it('blocks self-verification for all users including admins via canVerifyActivityRow', () => {
+    assert.equal(
+      canVerifyActivityRow({ is_sample: false, status: 'submitted', logged_by: 'admin-1' }, true, 'admin-1'),
+      false,
+    );
+    assert.equal(
+      canVerifyActivityRow({ is_sample: false, status: 'submitted', logged_by: 'op-1' }, true, 'admin-1'),
+      true,
+    );
+    assert.equal(
+      canVerifyActivityRow({ is_sample: true, status: 'submitted', logged_by: 'op-1' }, true, 'admin-1'),
+      false,
+    );
+    assert.equal(
+      canVerifyActivityRow({ is_sample: false, status: 'verified', logged_by: 'op-1' }, true, 'admin-1'),
+      false,
+    );
+    assert.equal(
+      canVerifyActivityRow({ is_sample: false, status: 'submitted', logged_by: 'op-1' }, false, 'op-2'),
+      false,
+    );
   });
 
   it('names sample photos with the sample- prefix that the Storage policy keys on', () => {

@@ -180,12 +180,14 @@ export default function Setup(p: {
     const { id, ...rest } = row;
     const sb = supabaseBrowser();
     type Tables = Database['public']['Tables'];
+    const OP_RETURN_COLS = 'id, full_name, position, default_station, sort_order, is_active, department_head_id';
+    const PROFILE_RETURN_COLS = 'id, full_name, role, is_active, operator_id, job_title, can_approve';
     const runSave = async (): Promise<{ data: unknown; error: { message: string } | null }> => {
       switch (table) {
         case 'operators':
           return id
-            ? sb.from('operators').update(rest as Tables['operators']['Update']).eq('id', id).select().single()
-            : sb.from('operators').insert({ ...(rest as unknown as Omit<Tables['operators']['Insert'], 'organization_id'>), organization_id: p.orgId }).select().single();
+            ? sb.from('operators').update(rest as Tables['operators']['Update']).eq('id', id).select(OP_RETURN_COLS).single()
+            : sb.from('operators').insert({ ...(rest as unknown as Omit<Tables['operators']['Insert'], 'organization_id'>), organization_id: p.orgId }).select(OP_RETURN_COLS).single();
         case 'shift_types':
           return id
             ? sb.from('shift_types').update(rest as Tables['shift_types']['Update']).eq('id', id).select().single()
@@ -196,7 +198,7 @@ export default function Setup(p: {
             : sb.from('area_codes').insert({ ...(rest as unknown as Omit<Tables['area_codes']['Insert'], 'organization_id'>), organization_id: p.orgId }).select().single();
         case 'user_profiles':
           return id
-            ? sb.from('user_profiles').update(rest as Tables['user_profiles']['Update']).eq('id', id).select().single()
+            ? sb.from('user_profiles').update(rest as Tables['user_profiles']['Update']).eq('id', id).select(PROFILE_RETURN_COLS).single()
             : { data: null, error: { message: 'User profile id is required for updates.' } };
         default:
           return { data: null, error: { message: `Unsupported setup table: ${table}` } };
@@ -210,7 +212,11 @@ export default function Setup(p: {
       return;
     }
     if (res.data) {
-      setter((list) => list.map((item, j) => (j === idx ? (res.data as T) : item)));
+      const merged =
+        table === 'operators' || table === 'user_profiles'
+          ? { ...(res.data as Record<string, unknown>), phone_number: (row as { phone_number?: string | null }).phone_number ?? null }
+          : res.data;
+      setter((list) => list.map((item, j) => (j === idx ? (merged as T) : item)));
     }
     setDirty((d) => {
       const n = new Set(d);
@@ -313,15 +319,16 @@ export default function Setup(p: {
     const { id, ...rest } = payload;
     const sb = supabaseBrowser();
     type Tables = Database['public']['Tables'];
+    const OP_RETURN_COLS = 'id, full_name, position, default_station, sort_order, is_active, department_head_id';
     const res = id
-      ? await sb.from('operators').update(rest as Tables['operators']['Update']).eq('id', id).select().single()
+      ? await sb.from('operators').update(rest as Tables['operators']['Update']).eq('id', id).select(OP_RETURN_COLS).single()
       : await sb
           .from('operators')
           .insert({
             ...(rest as unknown as Omit<Tables['operators']['Insert'], 'organization_id'>),
             organization_id: p.orgId,
           })
-          .select()
+          .select(OP_RETURN_COLS)
           .single();
 
     setBusy('');
@@ -330,7 +337,7 @@ export default function Setup(p: {
       return;
     }
     if (res.data) {
-      const saved = res.data as Op;
+      const saved = { ...(res.data as Omit<Op, 'phone_number'>), phone_number: payload.phone_number } as Op;
       setOps((prev) =>
         editingOp.index === null
           ? [...prev, saved]

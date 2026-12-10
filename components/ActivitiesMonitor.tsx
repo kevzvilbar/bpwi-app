@@ -1,6 +1,5 @@
 'use client';
 
-import FacilityStatusPanel from '@/components/FacilityStatusPanel';
 import type { FacilityStatus } from '@/lib/facility-outage';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
@@ -15,18 +14,18 @@ import type { PmLocationRow } from '@/lib/pm-locations';
 import type { GensetRow } from '@/lib/gensets';
 import type { RouteBaseRow } from '@/lib/route-bases';
 import { ACTIVITY_BY_ID, ACTIVITY_TYPES, canDeleteActivity, canEditActivity, type DailyActivityRow, type JobOrderRow, type ShiftHandoverRow } from '@/lib/activity-types';
+import { canVerifyActivityRow } from '@/lib/sample-logs';
 import { NAV_TAB_SYNC_EVENT, type ActivitiesTabId } from '@/lib/navigation';
 import { resolveActivityReviewer, type ActivityProfileLookup } from '@/lib/activity-report-parameters';
 import type { LinkedJobOrder } from '@/components/ActivityLoggerModal';
 import ActivityFeedCard, { type PrintPreviewMode } from '@/components/ActivityFeedCard';
 import { ActivityDetailFooter, ActivityDetailPanel } from '@/components/activities/ActivityDetailPanel';
 import DutyMatrixSection from '@/components/activities/DutyMatrixSection';
+import MonitorAlertBar from '@/components/activities/MonitorAlertBar';
 import { useActivityRowGestures } from '@/components/activities/useActivityRowGestures';
 import { AlertBanner, Badge, DatePickerButton, EmptyState, PageHeader, SegmentedTabs, SlideOver, Sparkline } from '@/components/ui';
 import type { SparklinePoint } from '@/lib/sparklines';
 import ConfirmDialog from '@/components/ConfirmDialog';
-import SampleCleanupHealth from '@/components/SampleCleanupHealth';
-import SetupHealthBanner from '@/components/SetupHealthBanner';
 import { enqueueOfflineActivity } from '@/lib/offline-queue';
 import { USER_SIGNATURE_UPDATED_EVENT } from '@/components/SignaturePadModal';
 import {
@@ -354,6 +353,10 @@ export default function ActivitiesMonitor(p: {
   const updateActivityVerification = useCallback(
     async (act: DailyActivityRow, nextStatus: 'verified' | 'flagged', note?: string) => {
       if (!p.canVerifyActivity) return;
+      if (nextStatus === 'verified' && !canVerifyActivityRow(act, p.canVerifyActivity, p.userId)) {
+        showError('You cannot verify your own activity log.');
+        return;
+      }
       const stampedSig = nextStatus === 'verified' ? (mySignature ?? null) : null;
       const basePatch = {
         status: nextStatus,
@@ -379,8 +382,8 @@ export default function ActivitiesMonitor(p: {
   );
 
   const verifiableFiltered = useMemo(
-    () => filteredActivities.filter((a) => p.canVerifyActivity && !a.is_sample && a.status !== 'verified'),
-    [filteredActivities, p.canVerifyActivity],
+    () => filteredActivities.filter((a) => canVerifyActivityRow(a, p.canVerifyActivity, p.userId)),
+    [filteredActivities, p.canVerifyActivity, p.userId],
   );
   const selectedIdSet = useMemo(() => new Set(selectedIds), [selectedIds]);
   const selectedVerifiableRows = useMemo(
@@ -487,9 +490,7 @@ export default function ActivitiesMonitor(p: {
       if (openActivity) {
         if (
           e.key.toLowerCase() === 'v' &&
-          p.canVerifyActivity &&
-          !openActivity.is_sample &&
-          openActivity.status !== 'verified'
+          canVerifyActivityRow(openActivity, p.canVerifyActivity, p.userId)
         ) {
           e.preventDefault();
           void updateActivityVerification(openActivity, 'verified');
@@ -509,13 +510,13 @@ export default function ActivitiesMonitor(p: {
         setSelectedActivityId(filteredActivities[focusedRowIdx].id);
       } else if (e.key === 'x' && p.canVerifyActivity && focusedRowIdx >= 0 && focusedRowIdx < filteredActivities.length) {
         const row = filteredActivities[focusedRowIdx];
-        if (!row.is_sample && row.status !== 'verified') {
+        if (canVerifyActivityRow(row, p.canVerifyActivity, p.userId)) {
           e.preventDefault();
           setSelectedIds((prev) => (prev.includes(row.id) ? prev.filter((id) => id !== row.id) : [...prev, row.id]));
         }
       } else if (e.key.toLowerCase() === 'v' && p.canVerifyActivity && focusedRowIdx >= 0 && focusedRowIdx < filteredActivities.length) {
         const row = filteredActivities[focusedRowIdx];
-        if (!row.is_sample && row.status !== 'verified') {
+        if (canVerifyActivityRow(row, p.canVerifyActivity, p.userId)) {
           e.preventDefault();
           void updateActivityVerification(row, 'verified');
         }
@@ -535,6 +536,7 @@ export default function ActivitiesMonitor(p: {
     filteredActivities,
     focusedRowIdx,
     p.canVerifyActivity,
+    p.userId,
     updateActivityVerification,
   ]);
 
@@ -604,6 +606,17 @@ export default function ActivitiesMonitor(p: {
     setLoggerLeadOpId(leadOpId);
     setLoggerOpen(true);
   };
+  const myFlagged = useMemo(
+    () =>
+      tab === 'monitor'
+        ? dateActivities.filter((a) => a.status === 'flagged' && canEditActivity(a, p.userId, p.isAdmin))
+        : [],
+    [tab, dateActivities, p.userId, p.isAdmin],
+  );
+  const firstFlaggedReviewer = useMemo(
+    () => (myFlagged.length > 0 ? resolveActivityReviewer(myFlagged[0], profileById) : null),
+    [myFlagged, profileById],
+  );
   const renderFeedCard = (act: DailyActivityRow) => (
     <ActivityFeedCard
       key={act.id}
@@ -613,6 +626,7 @@ export default function ActivitiesMonitor(p: {
       crewNames={(act.crew_operator_ids ?? []).map((id) => opBy.get(id)?.full_name).filter(Boolean) as string[]}
       reviewer={resolveActivityReviewer(act, profileById)}
       canVerifyActivity={p.canVerifyActivity}
+      currentUserId={p.userId}
       canEdit={canEditActivity(act, p.userId, p.isAdmin)}
       canDelete={canDeleteActivity(act, p.userId, p.isAdmin)}
       isFlagging={flaggingId === act.id}
@@ -663,31 +677,27 @@ export default function ActivitiesMonitor(p: {
         />
       </div>
 
-      {p.isAdmin && tab === 'monitor' && <SetupHealthBanner />}
-      {p.isAdmin && <SampleCleanupHealth />}
-      {p.schemaWarning && <AlertBanner tone="warn"><b>Setup Notice:</b> {p.schemaWarning}</AlertBanner>}
-      {!paviaTodayDone && !paviaReminderDismissed && tab !== 'pavia-plant' && (p.canLogActivity || p.canVerifyActivity) && (
-        <AlertBanner tone="warn" className="pavia-due-banner" onDismiss={() => setPaviaReminderDismissed(true)}>
-          <div className="row-between-wrap pavia-due-banner-row" style={{ gap: 8 }}>
-            <span className="pavia-due-text">
-              <strong className="desktop-only">Pavia Plant Meter Reading Due ({formatShortDayDate(p.today)}): </strong>
-              <strong className="mobile-inline-only">Pavia meter due ({formatShortDayDate(p.today)}) </strong>
-              <span className="desktop-only">Not logged today yet.</span>
-            </span>
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              onClick={() => {
-                setOpenPaviaLogOnMount(true);
-                handleTabChange('pavia-plant');
-              }}
-            >
-              Log<span className="desktop-only"> meters</span>
-            </button>
-          </div>
-        </AlertBanner>
-      )}
-      <FacilityStatusPanel statuses={p.facilityStatuses ?? []} />
+      <MonitorAlertBar
+        isAdmin={p.isAdmin}
+        showSetupHealth={p.isAdmin && tab === 'monitor'}
+        schemaWarning={p.schemaWarning}
+        showPaviaDue={!paviaTodayDone && !paviaReminderDismissed && tab !== 'pavia-plant' && (p.canLogActivity || p.canVerifyActivity)}
+        today={p.today}
+        onLogPavia={() => {
+          setOpenPaviaLogOnMount(true);
+          handleTabChange('pavia-plant');
+        }}
+        onDismissPavia={() => setPaviaReminderDismissed(true)}
+        facilityStatuses={p.facilityStatuses ?? []}
+        myFlagged={myFlagged}
+        firstFlaggedReviewer={firstFlaggedReviewer}
+        onFixFlagged={(act) => {
+          setLinkedJoForLog(null);
+          setEditingActivity(act);
+          setLoggerOpen(true);
+        }}
+        onShowFlagged={() => setFilterStatus('flagged')}
+      />
       {banner && <AlertBanner tone={banner.tone} onDismiss={() => setBanner(null)}>{banner.text}</AlertBanner>}
 
       <section
@@ -758,68 +768,7 @@ export default function ActivitiesMonitor(p: {
       </div>
 
       {tab === 'monitor' && (
-        <div className="stack-md">
-          {!p.canLogActivity && (
-            <div className="card card-pad-xs text-secondary-sm">
-              Real activity submission is restricted to <b>operator</b> and <b>admin</b> logins.
-              {p.canLogSampleActivity ? ' As department head, you can log 24h auto-expiring sample activities via + Log Sample.' : ` Your role (${p.role}) has monitoring${p.canVerifyActivity ? ' & verification' : ''} access.`}
-            </div>
-          )}
-
-          {(() => {
-            const myFlagged = dateActivities.filter(
-              (a) => a.status === 'flagged' && canEditActivity(a, p.userId, p.isAdmin),
-            );
-            if (myFlagged.length === 0) return null;
-            const first = myFlagged[0];
-            const firstLabel = ACTIVITY_BY_ID[first.activity_type]?.label ?? first.activity_type;
-            const firstReviewer = resolveActivityReviewer(first, profileById);
-            return (
-              <AlertBanner
-                tone="danger"
-                action={
-                  myFlagged.length === 1 ? (
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-primary"
-                      onClick={() => {
-                        setLinkedJoForLog(null);
-                        setEditingActivity(first);
-                        setLoggerOpen(true);
-                      }}
-                    >
-                      Fix &amp; Resubmit
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-primary"
-                      onClick={() => setFilterStatus('flagged')}
-                    >
-                      Show Flagged ({myFlagged.length})
-                    </button>
-                  )
-                }
-              >
-                {myFlagged.length === 1 ? (
-                  <span>
-                    <b>
-                      Flagged log{firstReviewer ? ` (${firstReviewer.name})` : ''}:
-                    </b>{' '}
-                    {firstLabel}
-                    {first.site_or_well ? ` — ${first.site_or_well}` : ''}
-                    {first.review_note ? ` · "${first.review_note}"` : ' — needs correction.'}
-                  </span>
-                ) : (
-                  <span>
-                    <b>{myFlagged.length} flagged logs need correction.</b>
-                    {first.review_note ? ` Latest note: "${first.review_note}"` : ''}
-                  </span>
-                )}
-              </AlertBanner>
-            );
-          })()}
-
+        <div className="stack-sm">
           {p.canVerifyActivity && (
             <DutyMatrixSection
               date={p.date}
@@ -1008,7 +957,7 @@ export default function ActivitiesMonitor(p: {
                   const isResubmitted = act.status === 'submitted' && Boolean(act.review_note);
                   const isSelected = selectedActivityId === act.id;
                   const isFocused = focusedRowIdx === rowIdx;
-                  const canBulkCheck = p.canVerifyActivity && !act.is_sample && act.status !== 'verified';
+                  const canBulkCheck = canVerifyActivityRow(act, p.canVerifyActivity, p.userId);
                   const isChecked = canBulkCheck && selectedIdSet.has(act.id);
                   const siteLabel = `${area ? area.code : 'Unassigned'}${act.site_or_well ? ` — ${act.site_or_well}` : ''}`;
                   return (
@@ -1111,6 +1060,13 @@ export default function ActivitiesMonitor(p: {
           ) : (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 340px), 1fr))', gap: 12 }}>
               {filteredActivities.map((act) => renderFeedCard(act))}
+            </div>
+          )}
+
+          {!p.canLogActivity && (
+            <div className="text-secondary-xs monitor-role-footnote">
+              Real activity submission is restricted to <b>operator</b> and <b>admin</b> logins.
+              {p.canLogSampleActivity ? ' As department head, you can log 24h auto-expiring sample activities via + Log Sample.' : ` Your role (${p.role}) has monitoring${p.canVerifyActivity ? ' & verification' : ''} access.`}
             </div>
           )}
         </div>
@@ -1244,6 +1200,7 @@ export default function ActivitiesMonitor(p: {
             <ActivityDetailFooter
               act={selectedActivity}
               canVerifyActivity={p.canVerifyActivity}
+              currentUserId={p.userId}
               canEdit={canEditActivity(selectedActivity, p.userId, p.isAdmin)}
               canDelete={canDeleteActivity(selectedActivity, p.userId, p.isAdmin)}
               isFlagging={flaggingId === selectedActivity.id}

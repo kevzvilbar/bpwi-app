@@ -2,6 +2,7 @@ import { supabaseBrowser } from '@/lib/supabase/client';
 import type { DailyActivityRow, LinkedJobOrder, LinkedPmTask } from '@/lib/activity-types';
 import { getErrorMessage } from '@/lib/error-utils';
 import { type GpsSource } from '@/lib/gps-accuracy';
+import { isValidCoordinate } from '@/lib/route-footprints';
 import { buildPmActualPerformerIds, isMissingCompletedByColumnError } from '@/lib/pm-credit';
 import { DAILY_ACTIVITY_LIST_COLUMNS } from '@/lib/query-columns';
 import { computePhotoExpiryIso } from '@/lib/photo-retention';
@@ -139,13 +140,16 @@ export function buildActivitySubmitPayload(input: BuildActivitySubmitPayloadInpu
       : computePhotoExpiryIso(activityType));
 
   const baseDetails = buildActivityDetailsPayload(activityType, detailsForSubmit, input.meterCalc);
-  const gpsMetaPayload =
-    input.gpsLat !== null && input.gpsLng !== null
-      ? {
-          ...(input.gpsSource ? { gpsSource: input.gpsSource } : {}),
-          ...(input.gpsAccuracyM !== null ? { gpsAccuracyM: input.gpsAccuracyM } : {}),
-        }
-      : {};
+  const hasValidGps =
+    input.gpsLat !== null && input.gpsLng !== null && isValidCoordinate(input.gpsLat, input.gpsLng);
+  const safeGpsLat = hasValidGps ? input.gpsLat : null;
+  const safeGpsLng = hasValidGps ? input.gpsLng : null;
+  const gpsMetaPayload = hasValidGps
+    ? {
+        ...(input.gpsSource ? { gpsSource: input.gpsSource } : {}),
+        ...(input.gpsAccuracyM !== null ? { gpsAccuracyM: input.gpsAccuracyM } : {}),
+      }
+    : {};
 
   const effectiveIsSample = input.editingActivity
     ? Boolean(input.editingActivity.is_sample)
@@ -169,8 +173,8 @@ export function buildActivitySubmitPayload(input: BuildActivitySubmitPayloadInpu
     status: 'submitted',
     started_at: resolvedStartedAt,
     completed_at: resolvedCompletedAt,
-    gps_lat: input.gpsLat,
-    gps_lng: input.gpsLng,
+    gps_lat: safeGpsLat,
+    gps_lng: safeGpsLng,
     notes: resolvedNotes,
     details: { ...baseDetails, ...gpsMetaPayload },
     photo_urls: input.photos.map((ph) => ph.url),

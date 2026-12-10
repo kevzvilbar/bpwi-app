@@ -47,10 +47,23 @@ export default function DutyMatrixSection({
 }: DutyMatrixSectionProps) {
   const onDutyCount = dutyMatrix.filter((r) => r.isOnDuty).length;
   const extraActiveCount = dutyMatrix.length - onDutyCount;
+  const activeFilterName = filterOpId
+    ? dutyMatrix.find((r) => r.op.id === filterOpId)?.op.full_name ?? null
+    : null;
 
   return (
     <div className={`card stack-sm duty-strip-card${matrixExpanded ? ' is-expanded' : ''}`} style={{ padding: matrixExpanded ? 14 : '8px 12px' }}>
       <div className="duty-strip" style={{ padding: 0 }}>
+        <div className="duty-strip-mobile-summary">
+          <span className="duty-strip-mobile-title">Crew</span>
+          <span className="duty-strip-mobile-meta tabular-nums">
+            {onDutyCount} on duty
+            {extraActiveCount > 0 ? ` · +${extraActiveCount} standby` : ''}
+            {idleOnDutyCount > 0 ? ` · ${idleOnDutyCount} idle` : ''}
+            {activeFilterName ? ` · ${activeFilterName}` : ''}
+          </span>
+        </div>
+
         <div className="duty-strip-summary">
           <strong className="section-eyebrow" style={{ marginRight: 2 }}>
             Crew ({formatShortDayDate(date)})

@@ -25,6 +25,8 @@ import {
 } from '@/lib/sparklines';
 import { buildWaterLossTabulation, type WaterLossRawRow } from '@/lib/water-loss-tabulation';
 import { resolveActivitiesTab } from '@/lib/navigation';
+import { fetchAllPages } from '@/lib/query-pagination';
+import { attachPhoneNumbers, canViewStaffPhones, fetchStaffPhoneMaps } from '@/lib/staff-phones';
 import ActivitiesMonitor from '@/components/ActivitiesMonitor';
 
 export const dynamic = 'force-dynamic';
@@ -78,16 +80,17 @@ export default async function ActivitiesPage({
   const overdueFrom = addDays(date, -180);
   const ownActFilter = !p.canVerifyActivity ? buildOwnActivityOrFilter(p.user?.id, p.operatorId) : null;
 
-  const [areasPrimary, opsRes, profilesRes, shiftsRes, asgRes, standbyRes, pmPrimary, actRes, openJoRes, recentClosedJoRes, hoRes, locationsRes, routeBasesRes, paviaTodayRes, recentActsTrendRes, paviaTrendRes, gensetsRes, openAsgRes, outageRes] = await Promise.all([
+  const [areasPrimary, opsRes, staffPhonesRes, profilesRes, shiftsRes, asgRes, standbyRes, pmPrimary, actRes, openJoRes, recentClosedJoRes, hoRes, locationsRes, routeBasesRes, paviaTodayRes, recentActsTrendRes, paviaTrendRes, gensetsRes, openAsgRes, outageRes] = await Promise.all([
     p.sb
       .from('area_codes')
       .select('id, code, name, category, background_color, text_color, sub_sites')
       .order('code'),
     p.sb
       .from('operators')
-      .select('id, full_name, position, phone_number, default_station')
+      .select('id, full_name, position, default_station')
       .eq('is_active', true)
       .order('sort_order'),
+    fetchStaffPhoneMaps(p.sb, p.role),
     p.sb
       .from('user_profiles')
       .select('id, full_name, job_title, role')
@@ -134,18 +137,19 @@ export default async function ActivitiesPage({
     fetchPmLocations(p.sb),
     p.sb.from('route_bases').select('id, name, lat, lng, is_default, operator_ids, sort_order').order('sort_order').order('name'),
     p.sb.from('pavia_plant_daily_readings').select('id').eq('reading_date', today).limit(1),
-    (() => {
+    fetchAllPages((from, to) => {
       let q = p.sb
         .from('daily_activities')
         .select('id, activity_date, activity_type, status, area_code_id, site_or_well, lead_operator_id, crew_operator_ids, verified_by, started_at, completed_at, details, is_sample')
         .eq('is_sample', false)
         .gte('activity_date', trendFrom)
         .lte('activity_date', date)
-        .order('activity_date', { ascending: true })
-        .limit(600);
+        .order('activity_date', { ascending: false })
+        .order('id', { ascending: true })
+        .range(from, to);
       if (ownActFilter) q = q.or(ownActFilter);
       return q;
-    })(),
+    }),
     p.sb
       .from('pavia_plant_daily_readings')
       .select('reading_date, distribution_m3')
@@ -284,7 +288,11 @@ export default async function ActivitiesPage({
       canLogSampleActivity={p.canLogSampleActivity}
       canVerifyActivity={p.canVerifyActivity}
       isAdmin={p.isAdmin}
-      operators={opsRes.data ?? []}
+      operators={attachPhoneNumbers(
+        opsRes.data ?? [],
+        staffPhonesRes.operatorPhones,
+        canViewStaffPhones(p.role),
+      )}
       profiles={profilesRes.error ? [] : ((profilesRes.data ?? []) as ActivityProfileLookup[])}
       shifts={shiftsRes.data ?? []}
       areas={areasRes.data ?? []}

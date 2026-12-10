@@ -11,6 +11,7 @@ import {
   type LinkedJobOrder,
   type LinkedPmTask,
 } from '@/lib/activity-types';
+import { validateJobOrderCompletedAt } from '@/lib/job-order-sla';
 import { getErrorMessage, isNetworkErrorMessage } from '@/lib/error-utils';
 import {
   collectSavedActivityStoragePaths,
@@ -1118,6 +1119,15 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
       linkedPmTask: p.linkedPmTask,
       linkedJobOrder: p.linkedJobOrder,
     });
+
+    if (!effectiveIsSample && p.linkedJobOrder?.id) {
+      const joDateErr = validateJobOrderCompletedAt(resolvedCompletedAt, p.linkedJobOrder.created_at);
+      if (joDateErr) {
+        setSubmitting(false);
+        setErrMsg(joDateErr);
+        return;
+      }
+    }
 
     const trimmedTat = joTatJustification.trim() || null;
     const capturedAtIso = new Date().toISOString();

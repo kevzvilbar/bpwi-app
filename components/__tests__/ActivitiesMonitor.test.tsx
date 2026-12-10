@@ -362,4 +362,65 @@ describe('ActivitiesMonitor Stage 1 & Stage 2 upgrades', () => {
     expect(screen.getAllByText(/Recheck pump discharge pressure reading/).length).toBeGreaterThanOrEqual(2);
     expect(screen.getAllByRole('button', { name: 'Fix & Resubmit' }).length).toBeGreaterThanOrEqual(1);
   });
+
+  it('prevents an admin from verifying their own log via row button, bulk checkbox, or SlideOver footer', async () => {
+    const user = userEvent.setup();
+    renderMonitor({
+      role: 'admin',
+      isAdmin: true,
+      canLogActivity: true,
+      canVerifyActivity: true,
+      userId: 'u-op-1', // matches act-1.logged_by
+    });
+
+    // Only act-2 (logged by u-op-2) should have a Verify button; act-1 (logged by u-op-1) must not.
+    const verifyButtons = screen.getAllByRole('button', { name: 'Verify' });
+    expect(verifyButtons).toHaveLength(1);
+
+    // Select all verifiable logs should select only act-2 (1 log), and act-1 checkbox is disabled
+    const checkboxes = screen.getAllByRole('checkbox');
+    expect(checkboxes[1]).toBeDisabled();
+    expect(checkboxes[2]).not.toBeDisabled();
+
+    await user.click(screen.getByRole('checkbox', { name: 'Select all verifiable logs' }));
+    expect(screen.getByText('1 selected for verification')).toBeInTheDocument();
+
+    // Open act-1 SlideOver -> no Verify button in footer
+    const detailsButtons = screen.getAllByRole('button', { name: 'Details' });
+    await user.click(detailsButtons[0]);
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).queryByRole('button', { name: 'Verify' })).not.toBeInTheDocument();
+  });
+
+  it('collapses multiple top alerts into a single one-line bar that expands on demand', async () => {
+    const user = userEvent.setup();
+    renderMonitor({
+      isAdmin: false,
+      canLogActivity: true,
+      canVerifyActivity: true,
+      paviaTodayReadingLogged: false,
+      schemaWarning: 'Apply latest migration.',
+      facilityStatuses: [
+        {
+          site: 'Well 4 BAR',
+          state: 'shutdown',
+          cause: 'Grid outage',
+          since: '2026-12-05T01:00:00Z',
+          activityId: 'out-1',
+        },
+      ],
+    });
+
+    const alertRegion = screen.getByRole('alert', { name: 'Operations alerts' });
+    expect(within(alertRegion).getByText(/Facility status:/i)).toBeInTheDocument();
+    // Secondary alerts stay hidden until "+2 more" is expanded
+    expect(within(alertRegion).queryByText(/Setup Notice:/i)).not.toBeInTheDocument();
+    const expandBtn = within(alertRegion).getByRole('button', { name: '+2 more' });
+    expect(expandBtn).toHaveAttribute('aria-expanded', 'false');
+
+    await user.click(expandBtn);
+    expect(within(alertRegion).getByRole('button', { name: 'Hide' })).toHaveAttribute('aria-expanded', 'true');
+    expect(within(alertRegion).getByText(/Setup Notice:/i)).toBeInTheDocument();
+    expect(within(alertRegion).getByRole('button', { name: /^Log/ })).toBeInTheDocument();
+  });
 });

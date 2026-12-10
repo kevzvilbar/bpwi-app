@@ -4,13 +4,14 @@ import { PM_TASK_COLUMNS, PM_TASK_COLUMNS_LEGACY } from '@/lib/query-columns';
 import { isMissingCompletedByColumnError } from '@/lib/pm-credit';
 import { fetchPmLocations, isMissingPmLocationsTableError, type PmLocationRow } from '@/lib/pm-locations';
 import { isMissingGensetsTableError, type GensetRow } from '@/lib/gensets';
+import { attachPhoneNumbers, canViewStaffPhones, fetchStaffPhoneMaps } from '@/lib/staff-phones';
 import PmPlanner from '@/components/PmPlanner';
 
 export const dynamic = 'force-dynamic';
 
 export default async function PmPage({ searchParams }: { searchParams: Promise<{ m?: string }> }) {
   const sp = await searchParams;
-  const { sb, orgId, operatorId, canEdit, isAdmin, isManager } = await getProfile();
+  const { sb, orgId, operatorId, canEdit, isAdmin, isManager, role } = await getProfile();
   const today = manilaToday();
   const month = /^\d{4}-\d{2}$/.test(sp.m ?? '') ? sp.m! : today.slice(0, 7);
   const [y, mo] = month.split('-').map(Number);
@@ -26,10 +27,11 @@ export default async function PmPage({ searchParams }: { searchParams: Promise<{
   const first = gridStart.toISOString().slice(0, 10);
   const last = gridEnd.toISOString().slice(0, 10);
 
-  const [tasksPrimary, activityTypes, ops, shifts, areas, asg, standby, holidaysRes, locationsRes, gensetsRes] = await Promise.all([
+  const [tasksPrimary, activityTypes, ops, staffPhones, shifts, areas, asg, standby, holidaysRes, locationsRes, gensetsRes] = await Promise.all([
     sb.from('pm_tasks').select(PM_TASK_COLUMNS).gte('scheduled_date', first).lte('scheduled_date', last).order('scheduled_date'),
     sb.from('pm_activity_types').select('id, code, label, short_label, color, sort_order').order('sort_order').order('code'),
-    sb.from('operators').select('id, full_name, phone_number').eq('is_active', true).order('sort_order'),
+    sb.from('operators').select('id, full_name').eq('is_active', true).order('sort_order'),
+    fetchStaffPhoneMaps(sb, role),
     sb.from('shift_types').select('id, is_off'),
     sb.from('area_codes').select('id, code, name, category, sub_sites'),
     fetchAll((from, to) =>
@@ -103,7 +105,7 @@ export default async function PmPage({ searchParams }: { searchParams: Promise<{
       today={today}
       tasks={tasksData}
       activityTypes={activityTypes.error ? [] : (activityTypes.data ?? [])}
-      operators={ops.data ?? []}
+      operators={attachPhoneNumbers(ops.data ?? [], staffPhones.operatorPhones, canViewStaffPhones(role))}
       shifts={shifts.data ?? []}
       areas={areas.data ?? []}
       assignments={asg.data ?? []}
