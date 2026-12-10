@@ -153,6 +153,7 @@ export default function MobileActivitiesAndSchedule({
               const lead = act.lead_operator_id ? opBy.get(act.lead_operator_id) : undefined;
               const crewNames = (act.crew_operator_ids ?? []).map((id) => opBy.get(id)?.full_name).filter(Boolean);
               const reviewer = resolveActivityReviewer(act, profileById);
+              const isResubmitted = act.status === 'submitted' && Boolean(act.review_note);
               const sc = statusColors[act.status] ?? statusColors.submitted;
               const avgErr = act.details?.avgErr;
               const hasAvgErr = typeof avgErr === 'number' || typeof avgErr === 'string';
@@ -183,6 +184,7 @@ export default function MobileActivitiesAndSchedule({
                     </span>
                     <span style={{ display: 'flex', gap: 5, alignItems: 'center' }}>
                       {act.is_sample && <SampleBadge expiresAt={act.sample_expires_at} />}
+                      {isResubmitted && <Badge size="sm" tone="warn">Revised</Badge>}
                       <span style={{ background: sc.bg, color: sc.fg, padding: '2px 8px', borderRadius: 999, fontSize: 11, fontWeight: 700, textTransform: 'uppercase' }}>
                         {act.status}
                       </span>
@@ -230,6 +232,13 @@ export default function MobileActivitiesAndSchedule({
                       </span>
                     </div>
                   )}
+                  {act.review_note && (
+                    <div className="alert alert-danger card-pad-xs text-xs">
+                      <span>
+                        <b>{isResubmitted ? 'Prior Supervisor Note:' : 'Supervisor Note:'}</b> {act.review_note}
+                      </span>
+                    </div>
+                  )}
                   {Array.isArray(act.photo_urls) && act.photo_urls.length > 0 && !act.photos_purged_at && (
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 2 }}>
                       {act.photo_urls.map((u, i) => (
@@ -248,11 +257,11 @@ export default function MobileActivitiesAndSchedule({
                       {canEditActivity(act, userId, role === 'admin') && (
                         <button
                           type="button"
-                          className="btn"
+                          className={act.status === 'flagged' ? 'btn btn-primary' : 'btn'}
                           style={{ padding: '2px 10px', fontSize: 12 }}
                           onClick={() => onEditActivity(act)}
                         >
-                          Edit
+                          {act.status === 'flagged' ? 'Fix & Resubmit' : 'Edit'}
                         </button>
                       )}
                       {canDeleteActivity(act, userId, role === 'admin') && (

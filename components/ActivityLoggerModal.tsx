@@ -124,6 +124,31 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
           </div>
         }
       >
+        {p.editingActivity && p.editingActivity.status === 'flagged' && (
+          <AlertBanner tone="danger">
+            <div className="stack-xs">
+              <div>
+                <b>
+                  {p.editingReviewerName
+                    ? `Flagged by ${p.editingReviewerName}`
+                    : 'Flagged by Head / Supervisor'}
+                  {p.editingActivity.review_note ? ':' : ''}
+                </b>
+                {p.editingActivity.review_note ? ` ${p.editingActivity.review_note}` : ''}
+              </div>
+              <span className="text-secondary-xs">
+                Update the log below and save changes to resubmit it for verification.
+              </span>
+            </div>
+          </AlertBanner>
+        )}
+
+        {p.editingActivity && p.editingActivity.status !== 'flagged' && p.editingActivity.review_note && (
+          <AlertBanner tone="warn">
+            <b>Prior Supervisor Note:</b> {p.editingActivity.review_note}
+          </AlertBanner>
+        )}
+
         {f.draftRestoredAt && (
           <AlertBanner
             tone="info"

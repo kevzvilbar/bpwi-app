@@ -766,6 +766,60 @@ export default function ActivitiesMonitor(p: {
             </div>
           )}
 
+          {(() => {
+            const myFlagged = dateActivities.filter(
+              (a) => a.status === 'flagged' && canEditActivity(a, p.userId, p.isAdmin),
+            );
+            if (myFlagged.length === 0) return null;
+            const first = myFlagged[0];
+            const firstLabel = ACTIVITY_BY_ID[first.activity_type]?.label ?? first.activity_type;
+            const firstReviewer = resolveActivityReviewer(first, profileById);
+            return (
+              <AlertBanner
+                tone="danger"
+                action={
+                  myFlagged.length === 1 ? (
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-primary"
+                      onClick={() => {
+                        setLinkedJoForLog(null);
+                        setEditingActivity(first);
+                        setLoggerOpen(true);
+                      }}
+                    >
+                      Fix &amp; Resubmit
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-primary"
+                      onClick={() => setFilterStatus('flagged')}
+                    >
+                      Show Flagged ({myFlagged.length})
+                    </button>
+                  )
+                }
+              >
+                {myFlagged.length === 1 ? (
+                  <span>
+                    <b>
+                      Flagged log{firstReviewer ? ` (${firstReviewer.name})` : ''}:
+                    </b>{' '}
+                    {firstLabel}
+                    {first.site_or_well ? ` — ${first.site_or_well}` : ''}
+                    {first.review_note ? ` · "${first.review_note}"` : ' — needs correction.'}
+                  </span>
+                ) : (
+                  <span>
+                    <b>{myFlagged.length} flagged logs need correction.</b>
+                    {first.review_note ? ` Latest note: "${first.review_note}"` : ''}
+                  </span>
+                )}
+              </AlertBanner>
+            );
+          })()}
+
           {p.canVerifyActivity && (
             <DutyMatrixSection
               date={p.date}
@@ -1025,6 +1079,26 @@ export default function ActivitiesMonitor(p: {
                         </button>
                       </span>
                     </div>
+                    {act.status === 'flagged' && act.review_note && (
+                      <div className="activity-flag-note-row">
+                        <span>
+                          <b>Supervisor Note:</b> {act.review_note}
+                        </span>
+                        {canEditActivity(act, p.userId, p.isAdmin) && (
+                          <button
+                            type="button"
+                            className="btn btn-xs btn-primary"
+                            onClick={() => {
+                              setLinkedJoForLog(null);
+                              setEditingActivity(act);
+                              setLoggerOpen(true);
+                            }}
+                          >
+                            Fix &amp; Resubmit
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
                   );
                 })}
@@ -1142,6 +1216,7 @@ export default function ActivitiesMonitor(p: {
           }}
           orgId={p.orgId} userId={p.userId} operatorId={p.operatorId} userSignatureData={mySignature} date={p.date} operators={p.operators} areas={p.areas}
           shifts={p.shifts} assignments={dateAssignments} initialLeadOperatorId={loggerLeadOpId} linkedJobOrder={linkedJoForLog} editingActivity={editingActivity}
+          editingReviewerName={editingActivity ? resolveActivityReviewer(editingActivity, profileById)?.name ?? null : null}
           pmLocations={pmLocations}
           gensets={p.gensets}
           canManagePmLocations={p.canManagePmLocations ?? p.isAdmin}

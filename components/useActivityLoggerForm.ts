@@ -127,6 +127,7 @@ export type ActivityLoggerModalProps = {
   pmActivityTypes?: Array<{ code: string; label: string; short_label?: string }>;
   linkedJobOrder?: LinkedJobOrder | null;
   editingActivity?: DailyActivityRow | null;
+  editingReviewerName?: string | null;
   pmLocations?: PmLocationRow[];
   gensets?: GensetRow[];
   gensetSnapshotAt?: string | null;

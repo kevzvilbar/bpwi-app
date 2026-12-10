@@ -334,4 +334,32 @@ describe('ActivitiesMonitor Stage 1 & Stage 2 upgrades', () => {
     expect(within(summary).getByText('Not yet')).toBeInTheDocument();
     expect(within(summary).queryByText('Due')).not.toBeInTheDocument();
   });
+
+  it('shows the Head flag comment inline in list view and in a top banner for the sender', () => {
+    renderMonitor({
+      role: 'operator',
+      isAdmin: false,
+      canVerifyActivity: false,
+      canLogActivity: true,
+      userId: 'user-op',
+      operatorId: 'op-1',
+      profiles: [{ id: 'head-1', full_name: 'Engr. Santos', job_title: 'Department Head', role: 'manager' }],
+      activities: [
+        {
+          ...BASE_ACTIVITIES[0],
+          id: 'act-flagged-1',
+          logged_by: 'user-op',
+          status: 'flagged',
+          verified_by: 'head-1',
+          verified_at: '2026-04-10T03:00:00Z',
+          review_note: 'Recheck pump discharge pressure reading',
+        },
+      ],
+    });
+
+    expect(screen.getByText(/Flagged log \(Engr\. Santos\):/i)).toBeInTheDocument();
+    expect(screen.getByText(/Supervisor Note:/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/Recheck pump discharge pressure reading/).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByRole('button', { name: 'Fix & Resubmit' }).length).toBeGreaterThanOrEqual(1);
+  });
 });

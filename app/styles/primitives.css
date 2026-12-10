@@ -2952,6 +2952,22 @@
   pointer-events: none;
 }
 
+.activity-flag-note-row {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 6px 14px;
+  background: var(--danger-bg);
+  color: var(--danger-fg);
+  border-top: 1px solid var(--danger-border);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
 /* ================================================================
    Pavia Navy CTA & NWRB Extraction Responsive Dashboard UI
    ================================================================ */

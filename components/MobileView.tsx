@@ -10,8 +10,8 @@ import PmCompleteModal from '@/components/PmCompleteModal';
 import { USER_SIGNATURE_UPDATED_EVENT } from '@/components/SignaturePadModal';
 import MobileActivitiesAndSchedule, { type MobileArea, type MobileOp, type MobileShift } from '@/components/MobileActivitiesAndSchedule';
 import MobileTaskCard, { type MobileActType, type MobileTask } from '@/components/MobileTaskCard';
-import { ACTIVITY_BY_ID, type DailyActivityRow } from '@/lib/activity-types';
-import type { ActivityProfileLookup } from '@/lib/activity-report-parameters';
+import { ACTIVITY_BY_ID, canEditActivity, type DailyActivityRow } from '@/lib/activity-types';
+import { resolveActivityReviewer, type ActivityProfileLookup } from '@/lib/activity-report-parameters';
 import { formatShortDayDate, manilaToday } from '@/lib/date';
 import { formatShiftCode } from '@/lib/roster-helpers';
 import { isNetworkErrorMessage } from '@/lib/error-utils';
@@ -726,6 +726,61 @@ export default function MobileView(p: {
 
       {msg && <AlertBanner tone="danger">{msg}</AlertBanner>}
 
+      {(() => {
+        const myFlagged = scopedActivities.filter(
+          (a) => a.status === 'flagged' && canEditActivity(a, p.userId, p.role === 'admin'),
+        );
+        if (myFlagged.length === 0) return null;
+        const first = myFlagged[0];
+        const firstLabel = ACTIVITY_BY_ID[first.activity_type]?.label ?? first.activity_type;
+        const profileMap = new Map((p.profiles ?? []).map((u) => [u.id, u]));
+        const firstReviewer = resolveActivityReviewer(first, profileMap);
+        return (
+          <AlertBanner
+            tone="danger"
+            action={
+              myFlagged.length === 1 ? (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-primary"
+                  onClick={() => {
+                    setLinkedPmForLog(null);
+                    setEditingActivity(first);
+                    setLoggerOpen(true);
+                  }}
+                >
+                  Fix &amp; Resubmit
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-primary"
+                  onClick={() => setTab('activities')}
+                >
+                  View Flagged ({myFlagged.length})
+                </button>
+              )
+            }
+          >
+            {myFlagged.length === 1 ? (
+              <span>
+                <b>
+                  Flagged log{firstReviewer ? ` (${firstReviewer.name})` : ''}:
+                </b>{' '}
+                {firstLabel}
+                {first.site_or_well ? ` — ${first.site_or_well}` : ''}
+                {first.review_note ? ` · "${first.review_note}"` : ' — needs correction.'}
+              </span>
+            ) : (
+              <span>
+                <b>{myFlagged.length} flagged logs need correction.</b>
+                {first.review_note ? ` Latest note: "${first.review_note}"` : ''}
+              </span>
+            )}
+          </AlertBanner>
+        );
+      })()}
+
       {tab === 'tasks' && (
         <>
           <div className="row-wrap desktop-only text-xs font-bold tabular-nums">
@@ -868,6 +923,11 @@ export default function MobileView(p: {
           orgId={p.orgId} userId={p.userId ?? ''} role={p.role} operatorId={p.operatorId} userSignatureData={mySignature} date={effectiveLogDate}
           operators={p.operators} areas={p.areas} shifts={p.shifts} assignments={p.assignments}
           linkedPmTask={linkedPmForLog} pmActivityTypes={p.activityTypes} editingActivity={editingActivity}
+          editingReviewerName={
+            editingActivity
+              ? resolveActivityReviewer(editingActivity, new Map((p.profiles ?? []).map((u) => [u.id, u])))?.name ?? null
+              : null
+          }
           pmLocations={pmLocations}
           gensets={p.gensets}
           gensetSnapshotAt={p.snapshotSavedAt}

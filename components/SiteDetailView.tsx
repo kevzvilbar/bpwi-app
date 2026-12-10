@@ -223,6 +223,13 @@ export default function SiteDetailView({
                 </div>
               )}
               {act.notes && <div className="text-xs">{act.notes}</div>}
+              {act.review_note && (
+                <div className="alert alert-danger card-pad-xs text-xs">
+                  <span>
+                    <b>{act.status === 'submitted' ? 'Prior Supervisor Note:' : 'Supervisor Note:'}</b> {act.review_note}
+                  </span>
+                </div>
+              )}
             </div>
           );
         })}

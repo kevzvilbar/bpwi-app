@@ -1833,4 +1833,26 @@ describe('ActivityLoggerModal', () => {
     expect(screen.getByLabelText(/Product chlorine added/i)).toHaveValue(2);
     expect(screen.getByText(/Total chlorine added \(Raw \+ Product\)/i)).toHaveTextContent('3.5 kg');
   });
+
+  it('displays the Head flag comment inside the edit modal when correcting a flagged log', () => {
+    render(
+      <ActivityLoggerModal
+        {...loggerProps}
+        editingReviewerName="Engr. Santos"
+        editingActivity={makeSavedRow({
+          id: 'act-flagged-note',
+          status: 'flagged',
+          site_or_well: 'Well 1',
+          verified_by: 'head-1',
+          review_note: 'Please upload a clearer photo of the flowmeter dial.',
+        })}
+        onClose={vi.fn()}
+        onSaved={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText(/Flagged by Engr\. Santos:/i)).toBeInTheDocument();
+    expect(screen.getByText(/Please upload a clearer photo of the flowmeter dial\./)).toBeInTheDocument();
+    expect(screen.getByText(/Update the log below and save changes to resubmit it for verification\./)).toBeInTheDocument();
+  });
 });
