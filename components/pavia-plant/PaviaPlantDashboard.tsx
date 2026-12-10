@@ -542,7 +542,8 @@ export default function PaviaPlantDashboard({
             </div>
           </div>
           <span className="text-secondary-xs tabular-nums">
-            {turbidityPoints.length}d Turbidity · {tdsPoints.length}d TDS
+            {turbidityPoints.length} {turbidityPoints.length === 1 ? 'day' : 'days'} of turbidity ·{' '}
+            {tdsPoints.length} {tdsPoints.length === 1 ? 'day' : 'days'} of TDS
           </span>
         </div>
         <div

@@ -3290,7 +3290,8 @@
 .slm-strong { color: var(--text); }
 
 /* ── Water-quality trend chart (moved out of inline styles) ───────────────────── */
-.wq-card-start { align-self: start; }
+/* Cards in a row stretch to equal height; the readout strip sits at the bottom so both rows line up. */
+.wq-card-start { align-self: stretch; display: flex; flex-direction: column; }
 .wq-title-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .wq-summary { padding-bottom: 6px; border-bottom: 1px solid var(--border-subtle); }
 .wq-gap-10 { gap: 10px; }
@@ -3303,4 +3304,4 @@
 .wq-halo { paint-order: stroke; stroke: var(--surface); stroke-width: 3.5px; stroke-linejoin: round; }
 .wq-halo-lg { stroke-width: 4px; }
 .wq-hit { cursor: pointer; outline: none; }
-.wq-readout { padding: 6px 10px; border-radius: 6px; background: var(--surface-muted, var(--bg-subtle)); border: 1px solid var(--border-subtle, var(--border)); }
+.wq-readout { margin-top: auto; padding: 6px 10px; border-radius: 6px; background: var(--surface-muted, var(--bg-subtle)); border: 1px solid var(--border-subtle, var(--border)); }

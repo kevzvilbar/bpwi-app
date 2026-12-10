@@ -26,20 +26,34 @@ export interface WaterQualityTrendChartProps {
   emptyAction?: ReactNode;
 }
 
-function niceUpperBound(maxVal: number, isTds: boolean): number {
-  if (!Number.isFinite(maxVal) || maxVal <= 0) return isTds ? 700 : 6;
-  const padded = maxVal * 1.15;
-  if (isTds) {
-    if (padded <= 100) return 100;
-    if (padded <= 300) return Math.ceil(padded / 50) * 50;
-    if (padded <= 1000) return Math.ceil(padded / 100) * 100;
-    return Math.ceil(padded / 250) * 250;
+/** Smallest "round" step (1, 2, 2.5, 5 x 10^n) that is at least `raw`. */
+function niceStep(raw: number): number {
+  const pow = 10 ** Math.floor(Math.log10(raw));
+  const f = raw / pow;
+  const nice = f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10;
+  return nice * pow;
+}
+
+/**
+ * Y scale with four equal intervals whose ticks are round numbers (0/200/400/600/800, not 0/175/350/525/700).
+ * Padded so the highest value and the limit line never touch the top edge.
+ */
+function niceScale(maxVal: number, isTds: boolean): { max: number; step: number } {
+  if (!Number.isFinite(maxVal) || maxVal <= 0) {
+    const step = isTds ? 200 : 2;
+    return { max: step * 4, step };
   }
-  if (padded <= 2) return Math.ceil(padded * 2) / 2;
-  if (padded <= 6) return Math.ceil(padded);
-  if (padded <= 20) return Math.ceil(padded / 2) * 2;
-  if (padded <= 100) return Math.ceil(padded / 10) * 10;
-  return Math.ceil(padded / 50) * 50;
+  const step = niceStep((maxVal * 1.1) / 4);
+  return { max: step * 4, step };
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** "2026-12-08" -> "8 Dec": same day/month style as the readout strip ("Tue, 8 Dec"), not "12-08" (month-day vs day-month). */
+function axisDateLabel(ymd: string): string {
+  const m = /^\d{4}-(\d{2})-(\d{2})$/.exec(ymd);
+  if (!m) return ymd.slice(5);
+  return `${Number(m[2])} ${MONTHS[Number(m[1]) - 1] ?? m[1]}`;
 }
 
 function formatVal(val: number | null | undefined, decimals: number): string {
@@ -79,7 +93,12 @@ export default function WaterQualityTrendChart({
 }: WaterQualityTrendChartProps) {
   const gradId = useId().replace(/:/g, '');
   const [focusProductOnly, setFocusProductOnly] = useState(false);
-  const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  // Hover/focus is transient and must not outlive the pointer; a click pins a day until clicked again. Both are
+  // keyed by date (not array index) so they survive toggling Product Focus, which changes which days are visible.
+  const [hoverDate, setHoverDate] = useState<string | null>(null);
+  const [pinnedDate, setPinnedDate] = useState<string | null>(null);
+  // A plant target equal to (or looser than) the legal limit adds nothing: its line hides under the PNSDW line.
+  const target = targetLimit !== null && Number.isFinite(targetLimit) && targetLimit < pnsdwLimit ? targetLimit : null;
 
   const visiblePoints = useMemo(
     () =>
@@ -106,8 +125,15 @@ export default function WaterQualityTrendChart({
     const maxVal = vals.length > 0 ? Math.max(...vals) : null;
     const avgRaw = raws.length > 0 ? raws.reduce((a, b) => a + b, 0) / raws.length : null;
     const exceedanceDays = vals.filter((v) => v > pnsdwLimit).length;
-    const reductionPct = mode === 'dual' ? computeReductionPct(avgRaw, avgVal) : null;
+    // Removal compares like with like: only days that have BOTH a raw and a product reading. Dividing the average of
+    // all raw readings by the average of all product readings mixes different days and overstates removal.
+    const paired = points.filter((p) => p.value !== null && p.rawValue !== null);
+    const pairedRaw = paired.length > 0 ? paired.reduce((a, p) => a + (p.rawValue as number), 0) / paired.length : null;
+    const pairedProduct = paired.length > 0 ? paired.reduce((a, p) => a + (p.value as number), 0) / paired.length : null;
+    const reductionPct = mode === 'dual' ? computeReductionPct(pairedRaw, pairedProduct) : null;
     return {
+      pairedDays: paired.length,
+      rawDays: raws.length,
       latest: latestPt?.value ?? null,
       latestDate: latestPt?.date ?? null,
       latestRaw: latestPt?.rawValue ?? null,
@@ -124,7 +150,7 @@ export default function WaterQualityTrendChart({
       ? 'neutral'
       : summaryStats.latest > pnsdwLimit
         ? 'danger'
-        : targetLimit !== null && summaryStats.latest > targetLimit
+        : target !== null && summaryStats.latest > target
           ? 'warn'
           : 'ok';
 
@@ -133,7 +159,7 @@ export default function WaterQualityTrendChart({
       ? 'No product reading'
       : summaryStats.latest > pnsdwLimit
         ? 'Exceeds PNSDW'
-        : targetLimit !== null && summaryStats.latest > targetLimit
+        : target !== null && summaryStats.latest > target
           ? 'Above Target'
           : 'PNSDW Compliant';
 
@@ -153,26 +179,24 @@ export default function WaterQualityTrendChart({
   // Accessible indigo/violet tone that holds contrast in both light and dark themes
   const rawSeriesColor = 'var(--accent, #6366f1)';
 
-  const yMax = useMemo(() => {
+  const yScale = useMemo(() => {
     const candidates: number[] = [pnsdwLimit];
-    if (targetLimit !== null && Number.isFinite(targetLimit)) candidates.push(targetLimit);
+    if (target !== null && Number.isFinite(target)) candidates.push(target);
     for (const p of visiblePoints) {
       if (p.value !== null) candidates.push(p.value);
       if (showRaw && p.rawValue !== null) candidates.push(p.rawValue);
     }
-    return niceUpperBound(Math.max(...candidates), unit === 'ppm');
-  }, [visiblePoints, pnsdwLimit, targetLimit, showRaw, unit]);
+    return niceScale(Math.max(...candidates), unit === 'ppm');
+  }, [visiblePoints, pnsdwLimit, target, showRaw, unit]);
 
+  const yMax = yScale.max;
   const yFor = (val: number) => padTop + plotHeight - (Math.max(0, val) / yMax) * plotHeight;
   const xFor = (idx: number) => {
     if (visiblePoints.length <= 1) return padLeft + plotWidth / 2;
     return padLeft + 22 + (idx / (visiblePoints.length - 1)) * (plotWidth - 44);
   };
 
-  const yTicks = useMemo(() => {
-    const steps = 4;
-    return Array.from({ length: steps + 1 }, (_, i) => (yMax / steps) * i);
-  }, [yMax]);
+  const yTicks = useMemo(() => Array.from({ length: 5 }, (_, i) => yScale.step * i), [yScale]);
 
   const productCoords = useMemo(
     () => visiblePoints.map((p, idx) => (p.value !== null ? { x: xFor(idx), y: yFor(p.value) } : null)),
@@ -199,18 +223,18 @@ export default function WaterQualityTrendChart({
     return `${buildPolylinePath(productCoords)} L ${valid[valid.length - 1].x.toFixed(1)} ${baseY} L ${valid[0].x.toFixed(1)} ${baseY} Z`;
   }, [productCoords]);
 
+  const indexOfDate = (date: string | null) => (date === null ? -1 : visiblePoints.findIndex((p) => p.date === date));
+  const hoverIdx = indexOfDate(hoverDate);
+  const pinnedIdx = indexOfDate(pinnedDate);
+  // hover > pinned > latest day: the readout falls back to the latest reading as soon as the pointer leaves
   const resolvedActiveIdx =
-    activeIndex !== null && activeIndex >= 0 && activeIndex < visiblePoints.length
-      ? activeIndex
-      : visiblePoints.length > 0
-        ? visiblePoints.length - 1
-        : null;
+    hoverIdx >= 0 ? hoverIdx : pinnedIdx >= 0 ? pinnedIdx : visiblePoints.length > 0 ? visiblePoints.length - 1 : null;
   const activePoint = resolvedActiveIdx !== null ? visiblePoints[resolvedActiveIdx] : null;
   const activeReduction =
     activePoint && mode === 'dual' ? computeReductionPct(activePoint.rawValue, activePoint.value) : null;
 
   const pnsdwY = yFor(pnsdwLimit);
-  const targetY = targetLimit !== null && targetLimit <= yMax ? yFor(targetLimit) : null;
+  const targetY = target !== null && target <= yMax ? yFor(target) : null;
   const showInlineTargetLabel = targetY !== null && Math.abs(targetY - pnsdwY) >= 18;
 
   // Avoid overlapping X-axis labels when many days are plotted
@@ -279,7 +303,13 @@ export default function WaterQualityTrendChart({
           {mode === 'dual' && summaryStats.avgRaw !== null && (
             <span>
               Raw Avg: <strong>{formatVal(summaryStats.avgRaw, decimals)} {unit}</strong>
-              {summaryStats.reductionPct !== null ? ` (${summaryStats.reductionPct.toFixed(1)}% removal)` : ''}
+              {summaryStats.reductionPct !== null
+                ? ` (${summaryStats.reductionPct.toFixed(1)}% removal${
+                    summaryStats.pairedDays !== summaryStats.rawDays
+                      ? ` · ${summaryStats.pairedDays} paired day${summaryStats.pairedDays === 1 ? '' : 's'}`
+                      : ''
+                  })`
+                : ''}
             </span>
           )}
           {summaryStats.exceedanceDays > 0 && (
@@ -312,7 +342,7 @@ export default function WaterQualityTrendChart({
             </svg>
             <span>{pnsdwLabel}</span>
           </span>
-          {targetLimit !== null && targetLabel && (
+          {target !== null && targetLabel && (
             <span className="row-xs">
               <svg width="14" height="8" aria-hidden="true">
                 <line x1="0" y1="4" x2="14" y2="4" stroke="var(--warn-fg)" strokeWidth="1.4" strokeDasharray="2 2" />
@@ -378,7 +408,7 @@ export default function WaterQualityTrendChart({
               })}
 
               {/* Optional Pavia internal filtration target line */}
-              {targetY !== null && targetLimit !== null && (
+              {targetY !== null && target !== null && (
                 <g>
                   <line
                     x1={padLeft}
@@ -479,7 +509,7 @@ export default function WaterQualityTrendChart({
                 const rawPt = showRaw ? rawCoords[idx] : null;
                 const isActive = resolvedActiveIdx === idx;
                 const exceedsPnsdw = pt.value !== null && pt.value > pnsdwLimit;
-                const exceedsTarget = !exceedsPnsdw && targetLimit !== null && pt.value !== null && pt.value > targetLimit;
+                const exceedsTarget = !exceedsPnsdw && target !== null && pt.value !== null && pt.value > target;
                 const showLabel =
                   idx === 0 || idx === visiblePoints.length - 1 || idx % xLabelStride === 0;
                 const hitW = Math.max(20, pointStep);
@@ -502,13 +532,15 @@ export default function WaterQualityTrendChart({
                     tabIndex={0}
                     aria-label={ariaSummary}
                     className="wq-hit"
-                    onMouseEnter={() => setActiveIndex(idx)}
-                    onFocus={() => setActiveIndex(idx)}
-                    onClick={() => setActiveIndex(idx)}
+                    onMouseEnter={() => setHoverDate(pt.date)}
+                    onMouseLeave={() => setHoverDate(null)}
+                    onFocus={() => setHoverDate(pt.date)}
+                    onBlur={() => setHoverDate(null)}
+                    onClick={() => setPinnedDate((cur) => (cur === pt.date ? null : pt.date))}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault();
-                        setActiveIndex(idx);
+                        setPinnedDate((cur) => (cur === pt.date ? null : pt.date));
                       }
                     }}
                   >
@@ -576,7 +608,7 @@ export default function WaterQualityTrendChart({
                         fill={isActive ? 'var(--text)' : 'var(--text-secondary)'}
                         className="tabular-nums"
                       >
-                        {pt.date.slice(5)}
+                        {axisDateLabel(pt.date)}
                       </text>
                     )}
                   </g>
@@ -584,6 +616,12 @@ export default function WaterQualityTrendChart({
               })}
             </svg>
           </div>
+
+          {visiblePoints.length === 1 && (
+            <div className="text-secondary-xs">
+              Only 1 day logged so far. A trend line appears once 2 or more days have readings.
+            </div>
+          )}
 
           {/* Synchronized point-inspection readout strip */}
           {activePoint && (
@@ -606,7 +644,7 @@ export default function WaterQualityTrendChart({
                     className={
                       activePoint.value !== null && activePoint.value > pnsdwLimit
                         ? 'wq-tone-danger'
-                        : activePoint.value !== null && targetLimit !== null && activePoint.value > targetLimit
+                        : activePoint.value !== null && target !== null && activePoint.value > target
                           ? 'wq-tone-warn'
                           : 'wq-tone-teal'
                     }
