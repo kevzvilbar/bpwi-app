@@ -6476,7 +6476,8 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
     });
     assert.ok(health66.checks.length >= 10, 'setup_health() should probe objects from several migrations');
     assert.deepEqual(
-      health66.checks.filter((c) => !c.ok),
+      // 067/068 objects are redefined by older migrations this test re-runs below; they are re-applied and checked at 69g.
+      health66.checks.filter((c) => !c.ok && c.migration !== 67 && c.migration !== 68),
       [],
       'every setup_health() probe must pass once all migrations are applied (fix the probe name if an object was renamed)',
     );
@@ -6758,6 +6759,28 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
     await setAuthUid(db, null);
     await db.query(`delete from daily_activities where id = $1`, [legacyRow.rows[0].id]);
 
+    // 70: skipped reagent deductions warn instead of failing the log; the function stays idempotent
+    const sql70 = fs.readFileSync(path.join(MIGRATIONS_DIR, '070_reagent_deduction_warning_and_health_probes.sql'), 'utf8');
+    await db.exec(sql70);
+    await db.exec(sql70);
+    const noSiteLog = await runAs(subUserId, () =>
+      db.query<{ id: string }>(
+        `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
+         values ($1, $2, 'water_sampling', '2026-12-03', 'Nowhere Unknown Site', '{"chlorineResidual":"0.6","chlorineReagentSachets":2}'::jsonb, false)
+         returning id`,
+        [orgId, subUserId],
+      ),
+    );
+    assert.equal(noSiteLog.rows.length, 1, 'a log at an unresolvable site is still saved');
+    const noSiteMoves = await db.query(`select 1 from consumable_movements where activity_id = $1`, [noSiteLog.rows[0].id]);
+    assert.equal(noSiteMoves.rows.length, 0, 'no stock moves when the site cannot be resolved');
+    await db.query(`delete from daily_activities where id = $1`, [noSiteLog.rows[0].id]);
+
+    // Re-apply 067/068 (older migrations re-run earlier in this test redefine those objects) so their probes can pass.
+    for (const f of ['067_restore_job_order_read_scope.sql', '068_polymer_grams_unit.sql']) {
+      await db.exec(fs.readFileSync(path.join(MIGRATIONS_DIR, f), 'utf8'));
+    }
+
     // 69g: setup_health() includes migration 69 probes and all pass
     const health69 = await runAs(adminId, async () => {
       const r = await db.query<{ h: { checks: Array<{ migration: number; object: string; ok: boolean }> } }>(
@@ -6771,6 +6794,11 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
       health69.checks.filter((c) => !c.ok),
       [],
       'every setup_health() probe must pass after migration 069',
+    );
+    assert.deepEqual(
+      health69.checks.filter((c) => c.migration >= 67 && c.migration !== 69).map((c) => c.migration),
+      [67, 68, 70],
+      'setup_health() should probe migrations 067, 068 and 070',
     );
 
     for (const tbl of publicTables.rows) {

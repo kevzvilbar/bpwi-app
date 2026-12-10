@@ -83,11 +83,11 @@ describe('SiteDirectoryView status consolidation', () => {
         ])}
       />,
     );
-    expect(screen.getByRole('tab', { name: 'Needs Restock (2)' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Restock (2)' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Discrepancies (1)' })).toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: /Stock Alerts/ })).toBeNull();
 
-    await user.click(screen.getByRole('tab', { name: 'Needs Restock (2)' }));
+    await user.click(screen.getByRole('tab', { name: 'Restock (2)' }));
     expect(screen.getByText('Test Well 1')).toBeInTheDocument();
     expect(screen.getByText('Test Well 2')).toBeInTheDocument();
     expect(screen.queryByText('Test Well 3')).toBeNull();

@@ -235,7 +235,7 @@ export default function SiteDirectoryView({ entries, today, embedded = false }: 
             { id: 'all', label: `All (${entries.length})` },
             ...(hideFacilitiesTab ? [] : [{ id: 'facilities' as const, label: `Facilities (${facilitiesCount})` }]),
             { id: 'zones', label: `Zones (${zonesCount})` },
-            { id: 'restock', label: `Needs Restock (${restockSites})` },
+            { id: 'restock', label: `Restock (${restockSites})` },
             ...(discrepancySites > 0 ? [{ id: 'discrepancy' as const, label: `Discrepancies (${discrepancySites})` }] : []),
             { id: 'pm', label: `Open PMs (${openPmSites})` },
           ]}

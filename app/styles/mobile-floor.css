@@ -322,3 +322,18 @@
   min-width: 0;
   max-width: 100%;
 }
+
+/* ---- Review follow-ups: roster legend link, stat strip labels ---- */
+@media screen and (max-width: 1024px) {
+  button.btn-link[aria-label='Open shift legend'] {
+    min-height: 44px !important;
+    min-width: 44px !important;
+    display: inline-flex;
+    align-items: center;
+  }
+}
+@media screen and (max-width: 640px) {
+  .stat-strip-label {
+    font-size: 12px !important;
+  }
+}
