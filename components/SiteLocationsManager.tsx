@@ -283,18 +283,9 @@ export default function SiteLocationsManager({
   };
 
   return (
-    <div style={{ display: 'grid', gap: 12 }}>
+    <div className="slm-root">
       {!tableReady && (
-        <div
-          style={{
-            fontSize: 12,
-            padding: '8px 10px',
-            borderRadius: 6,
-            background: 'var(--warn-bg)',
-            color: 'var(--warn-fg)',
-            border: '1px solid var(--warn-border)',
-          }}
-        >
+        <div className="slm-notice slm-notice-warn">
           The <code>pm_locations</code> table is not created in Supabase yet. Run migration{' '}
           <code>027_pm_locations.sql</code> to add/edit Sites &amp; Locations here. Station sub-sites from Settings still appear in suggestions.
         </div>
@@ -303,15 +294,7 @@ export default function SiteLocationsManager({
       {errorMsg && (
         <div
           role="alert"
-          style={{
-            fontSize: 12,
-            padding: '7px 10px',
-            borderRadius: 6,
-            background: 'var(--danger-bg)',
-            color: 'var(--danger-fg)',
-            border: '1px solid var(--danger-border)',
-            fontWeight: 600,
-          }}
+          className="slm-notice slm-notice-danger"
         >
           {errorMsg}
         </div>
@@ -320,15 +303,7 @@ export default function SiteLocationsManager({
       {statusMsg && (
         <div
           role="status"
-          style={{
-            fontSize: 12,
-            padding: '7px 10px',
-            borderRadius: 6,
-            background: 'var(--ok-bg)',
-            color: 'var(--ok-fg)',
-            border: '1px solid var(--ok-border)',
-            fontWeight: 600,
-          }}
+          className="slm-notice slm-notice-ok"
         >
           {statusMsg}
         </div>
@@ -336,26 +311,24 @@ export default function SiteLocationsManager({
 
       {canEdit && tableReady && (
         <form
-          className={compact ? undefined : 'card card-pad-sm'}
+          className={compact ? 'slm-form' : 'card card-pad-sm slm-form'}
           onSubmit={(e) => {
             e.preventDefault();
             void addLocation();
           }}
-          style={{ display: 'grid', gap: 8 }}
         >
           {!compact && (
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <strong style={{ fontSize: 13.5 }}>Add Canonical Site or Location</strong>
+            <div className="row-between-wrap">
+              <strong className="fs-title-sm">Add Canonical Site or Location</strong>
               <span className="text-secondary-xs">
                 Used across Sites &amp; Wells, Daily Activities, PM Planner, Inventory, NWRB &amp; Genset assignments.
               </span>
             </div>
           )}
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <div className="slm-row">
             <input
               aria-label="New site or location name"
-              className="input"
-              style={{ flex: '1 1 200px', minWidth: 0 }}
+              className="input slm-grow-200"
               placeholder="Add site, well, pumphouse, tank, or zone name…"
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
@@ -363,18 +336,16 @@ export default function SiteLocationsManager({
             />
             <button
               type="submit"
-              className="btn btn-add"
-              style={{ flexShrink: 0 }}
+              className="btn btn-add slm-noshrink"
               disabled={busy || !newName.trim()}
             >
               + Add Site
             </button>
           </div>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <div className="slm-row slm-row-tight">
             <select
               aria-label="Site Type"
-              className="input"
-              style={{ flex: '1 1 130px', minWidth: 0, fontSize: 12 }}
+              className="input slm-sel-130"
               value={addSiteType}
               disabled={busy}
               onChange={(e) =>
@@ -389,8 +360,7 @@ export default function SiteLocationsManager({
             </select>
             <select
               aria-label="Service Area"
-              className="input"
-              style={{ flex: '1 1 130px', minWidth: 0, fontSize: 12 }}
+              className="input slm-sel-130"
               value={addAreaCode}
               disabled={busy}
               onChange={(e) =>
@@ -409,8 +379,7 @@ export default function SiteLocationsManager({
             </select>
             <select
               aria-label="Parent Facility"
-              className="input"
-              style={{ flex: '1 1 140px', minWidth: 0, fontSize: 12 }}
+              className="input slm-sel-140"
               value={newMetaOverride.parentId ?? ''}
               disabled={busy}
               onChange={(e) =>
@@ -431,8 +400,7 @@ export default function SiteLocationsManager({
             </select>
             <select
               aria-label="Tank Type"
-              className="input"
-              style={{ flex: '1 1 120px', minWidth: 0, fontSize: 12 }}
+              className="input slm-sel-120"
               value={addTankType}
               disabled={busy}
               onChange={(e) =>
@@ -450,15 +418,14 @@ export default function SiteLocationsManager({
       )}
 
       {/* Search & Status filter bar */}
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+      <div className="row-wrap">
         <input
           type="search"
           aria-label="Filter saved sites and locations"
-          className="input"
+          className={compact ? 'input slm-grow-200' : 'input slm-grow-200 slm-maxw-320'}
           placeholder="Filter sites by name, area, type, or parent…"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          style={{ flex: '1 1 200px', maxWidth: compact ? undefined : 320, minWidth: 0 }}
         />
         <div className="row-xs" role="group" aria-label="Filter sites by active status">
           <ChipButton active={statusFilter === 'all'} size="xs" onClick={() => setStatusFilter('all')}>
@@ -488,7 +455,7 @@ export default function SiteLocationsManager({
         }
       >
         {visibleLocations.length === 0 ? (
-          <div style={{ fontSize: 12.5, color: 'var(--text-muted)', textAlign: 'center', padding: '16px 0' }}>
+          <div className="slm-empty">
             {pmLocations.length === 0
               ? 'No saved sites or locations yet.'
               : 'No saved sites match your current search or status filter.'}
@@ -505,28 +472,17 @@ export default function SiteLocationsManager({
             return (
               <div
                 key={row.id}
-                className={compact ? undefined : 'card card-pad-sm'}
-                style={{ display: 'grid', gap: 6 }}
+                className={compact ? 'slm-card' : 'card card-pad-sm slm-card'}
               >
-                <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                <div className="slm-row slm-row-tight slm-row-center">
                   <input
                     aria-label={`Site name for ${row.name}`}
-                    className="input"
-                    style={{ flex: '1 1 180px', minWidth: 0, opacity: isInactive ? 0.65 : 1 }}
+                    className={isInactive ? 'input slm-grow-180 slm-dim' : 'input slm-grow-180'}
                     value={draftName}
                     disabled={!canEdit || !tableReady || busy}
                     onChange={(e) => setEdits((prev) => ({ ...prev, [row.id]: e.target.value }))}
                   />
-                  <span
-                    style={{
-                      fontSize: 11,
-                      fontWeight: 600,
-                      padding: '2px 7px',
-                      borderRadius: 999,
-                      background: isInactive ? 'var(--warn-bg)' : 'var(--surface-muted)',
-                      color: isInactive ? 'var(--warn-fg)' : 'var(--text-secondary)',
-                    }}
-                  >
+                  <span className={isInactive ? 'slm-badge slm-badge-warn' : 'slm-badge'}>
                     {formatSiteTypeBadge(row)}
                     {parentName ? ` · Under ${parentName}` : ''}
                     {isInactive ? ' · Inactive' : ''}
@@ -534,8 +490,7 @@ export default function SiteLocationsManager({
                   {canEdit && tableReady && isDirty && (
                     <button
                       type="button"
-                      className="btn btn-primary btn-sm"
-                      style={{ flexShrink: 0 }}
+                      className="btn btn-primary btn-sm slm-noshrink"
                       disabled={busy}
                       onClick={() => void renameLocation(row)}
                     >
@@ -550,8 +505,7 @@ export default function SiteLocationsManager({
                     !row.parent_id && (
                       <select
                         aria-label={`Max gensets for ${row.name}`}
-                        className="input"
-                        style={{ width: 'auto', minWidth: 88, fontSize: 11.5, padding: '3px 6px', flexShrink: 0 }}
+                        className="input slm-maxgen"
                         value={String(row.max_active_gensets ?? (row.name.toLowerCase() === 'pavia plant' ? 2 : 1))}
                         disabled={busy}
                         onChange={(e) => void updateMaxGensets(row, Number(e.target.value))}
@@ -567,8 +521,7 @@ export default function SiteLocationsManager({
                   {canEdit && tableReady && (
                     <button
                       type="button"
-                      className="btn btn-sm"
-                      style={{ flexShrink: 0 }}
+                      className="btn btn-sm slm-noshrink"
                       disabled={busy}
                       onClick={() => void toggleActiveLocation(row)}
                     >
@@ -578,8 +531,7 @@ export default function SiteLocationsManager({
                   {canEdit && tableReady && pmLocations.length > 1 && (
                     <button
                       type="button"
-                      className="btn btn-sm"
-                      style={{ flexShrink: 0 }}
+                      className="btn btn-sm slm-noshrink"
                       disabled={busy}
                       onClick={() => {
                         if (isMergingThis) {
@@ -597,8 +549,7 @@ export default function SiteLocationsManager({
                   {canEdit && tableReady && (
                     <button
                       type="button"
-                      className="btn btn-sm"
-                      style={{ color: 'var(--danger)', flexShrink: 0 }}
+                      className="btn btn-sm slm-noshrink slm-btn-danger"
                       disabled={busy}
                       onClick={() => void deleteLocation(row)}
                     >
@@ -607,22 +558,11 @@ export default function SiteLocationsManager({
                   )}
                 </div>
                 {isMergingThis && (
-                  <div
-                    style={{
-                      display: 'flex',
-                      gap: 6,
-                      alignItems: 'center',
-                      flexWrap: 'wrap',
-                      padding: '6px 8px',
-                      borderRadius: 6,
-                      background: 'var(--surface-muted)',
-                    }}
-                  >
-                    <span style={{ fontSize: 11.5, fontWeight: 600 }}>Merge into canonical site:</span>
+                  <div className="slm-merge">
+                    <span className="slm-merge-label">Merge into canonical site:</span>
                     <select
                       aria-label={`Merge target for ${row.name}`}
-                      className="input"
-                      style={{ flex: '1 1 160px', fontSize: 12 }}
+                      className="input slm-sel-160"
                       value={mergeTargetId}
                       disabled={busy}
                       onChange={(e) => setMergeTargetId(e.target.value)}
@@ -653,21 +593,14 @@ export default function SiteLocationsManager({
       </div>
 
       {stationSubSites.length > 0 && (
-        <div
-          style={{
-            borderTop: '1px solid var(--border-light)',
-            paddingTop: 10,
-            display: 'grid',
-            gap: 6,
-          }}
-        >
-          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)' }}>
+        <div className="slm-subsites">
+          <div className="slm-subsites-title">
             From Settings → Areas &amp; Leave (Sub-sites / Wells):
           </div>
-          <div style={{ display: 'grid', gap: 4, fontSize: 12, color: 'var(--text-muted)' }}>
+          <div className="slm-subsites-list">
             {stationSubSites.map((st) => (
               <div key={st.code}>
-                <b style={{ color: 'var(--text)' }}>{st.code}</b>: {st.sites.join(', ')}
+                <b className="slm-strong">{st.code}</b>: {st.sites.join(', ')}
               </div>
             ))}
           </div>

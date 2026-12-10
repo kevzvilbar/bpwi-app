@@ -52,7 +52,13 @@ describe('sample-logs helpers', () => {
 
     const reportsCompSrc = fs.readFileSync(path.resolve(process.cwd(), 'components/AccomplishmentReports.tsx'), 'utf8');
     const repSampleCount = (reportsCompSrc.match(/\.eq\('is_sample',\s*false\)/g) ?? []).length;
-    assert.equal(repSampleCount, 2, 'AccomplishmentReports must filter is_sample=false when loading activities');
+    // Both "pull activities" paths share fetchScopedSourcesForWindow, so there is a single query to filter.
+    assert.equal(repSampleCount, 1, 'AccomplishmentReports must filter is_sample=false when loading activities');
+    assert.match(
+      reportsCompSrc,
+      /async function fetchScopedSourcesForWindow[\s\S]*?\.from\('daily_activities'\)[\s\S]*?\.eq\('is_sample',\s*false\)/,
+      'the shared window query must be the one carrying the is_sample filter',
+    );
 
     const empGenSrc = fs.readFileSync(path.resolve(process.cwd(), 'components/EmployeeAccomplishmentGenerator.tsx'), 'utf8');
     const empGenSampleCount = (empGenSrc.match(/\.eq\('is_sample',\s*false\)/g) ?? []).length;

@@ -3254,3 +3254,53 @@
   grid-column: 1 / -1;
   border-right: none;
 }
+
+/* ── Sites workspace: location manager (moved out of inline styles) ───────────── */
+.fs-title-sm { font-size: 13.5px; }
+.slm-root { display: grid; gap: 12px; }
+.slm-notice { font-size: 12px; padding: 7px 10px; border-radius: 6px; border: 1px solid; font-weight: 600; }
+.slm-notice-warn { padding: 8px 10px; font-weight: 400; background: var(--warn-bg); color: var(--warn-fg); border-color: var(--warn-border); }
+.slm-notice-danger { background: var(--danger-bg); color: var(--danger-fg); border-color: var(--danger-border); }
+.slm-notice-ok { background: var(--ok-bg); color: var(--ok-fg); border-color: var(--ok-border); }
+.slm-form { display: grid; gap: 8px; }
+.slm-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.slm-row-tight { gap: 6px; }
+.slm-row-center { align-items: center; }
+.slm-card { display: grid; gap: 6px; }
+.slm-grow-200 { flex: 1 1 200px; min-width: 0; }
+.slm-grow-180 { flex: 1 1 180px; min-width: 0; }
+.slm-maxw-320 { max-width: 320px; }
+.slm-sel-120, .slm-sel-130, .slm-sel-140, .slm-sel-160 { min-width: 0; font-size: 12px; }
+.slm-sel-120 { flex: 1 1 120px; }
+.slm-sel-130 { flex: 1 1 130px; }
+.slm-sel-140 { flex: 1 1 140px; }
+.slm-sel-160 { flex: 1 1 160px; min-width: auto; }
+.slm-noshrink { flex-shrink: 0; }
+.slm-dim { opacity: 0.65; }
+.slm-btn-danger { color: var(--danger); }
+.slm-empty { font-size: 12.5px; color: var(--text-muted); text-align: center; padding: 16px 0; }
+.slm-badge { font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 999px; background: var(--surface-muted); color: var(--text-secondary); }
+.slm-badge-warn { background: var(--warn-bg); color: var(--warn-fg); }
+.slm-maxgen { width: auto; min-width: 88px; font-size: 11.5px; padding: 3px 6px; flex-shrink: 0; }
+.slm-merge { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding: 6px 8px; border-radius: 6px; background: var(--surface-muted); }
+.slm-merge-label { font-size: 11.5px; font-weight: 600; }
+.slm-subsites { border-top: 1px solid var(--border-light); padding-top: 10px; display: grid; gap: 6px; }
+.slm-subsites-title { font-size: 12px; font-weight: 700; color: var(--text-secondary); }
+.slm-subsites-list { display: grid; gap: 4px; font-size: 12px; color: var(--text-muted); }
+.slm-strong { color: var(--text); }
+
+/* ── Water-quality trend chart (moved out of inline styles) ───────────────────── */
+.wq-card-start { align-self: start; }
+.wq-title-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.wq-summary { padding-bottom: 6px; border-bottom: 1px solid var(--border-subtle); }
+.wq-gap-10 { gap: 10px; }
+.wq-danger-strong { color: var(--danger); font-weight: 600; }
+.wq-tone-danger { color: var(--danger); }
+.wq-tone-warn { color: var(--warn-fg); }
+.wq-tone-text { color: var(--text); }
+.wq-tone-teal { color: var(--teal, #0d9488); }
+.wq-svg { width: 100%; height: auto; display: block; }
+.wq-halo { paint-order: stroke; stroke: var(--surface); stroke-width: 3.5px; stroke-linejoin: round; }
+.wq-halo-lg { stroke-width: 4px; }
+.wq-hit { cursor: pointer; outline: none; }
+.wq-readout { padding: 6px 10px; border-radius: 6px; background: var(--surface-muted, var(--bg-subtle)); border: 1px solid var(--border-subtle, var(--border)); }

@@ -219,14 +219,13 @@ export default function WaterQualityTrendChart({
 
   return (
     <div
-      className="card card-pad stack-xs"
-      style={{ alignSelf: 'start' }}
+      className="card card-pad stack-xs wq-card-start"
       data-testid={`wq-chart-${unit.toLowerCase()}`}
     >
-      <div className="row-between-wrap" style={{ gap: 8 }}>
+      <div className="row-between-wrap">
         <div>
-          <div className="row-xs" style={{ alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <strong style={{ fontSize: 13.5 }}>{title}</strong>
+          <div className="wq-title-row">
+            <strong className="fs-title-sm">{title}</strong>
             <Badge tone={complianceTone} size="sm">
               {complianceLabel}
             </Badge>
@@ -234,9 +233,9 @@ export default function WaterQualityTrendChart({
           {subtitle && <div className="text-secondary-xs">{subtitle}</div>}
         </div>
 
-        <div className="row-wrap" style={{ alignItems: 'center', gap: 8 }}>
+        <div className="row-wrap">
           {canToggleFocus && (
-            <div className="row-xs" role="group" aria-label={`${title} scale mode`} style={{ gap: 4 }}>
+            <div className="row-xs" role="group" aria-label={`${title} scale mode`}>
               <ChipButton
                 size="xs"
                 active={!focusProductOnly}
@@ -258,25 +257,15 @@ export default function WaterQualityTrendChart({
 
       {/* Compact inline legend + tabular KPI readout (zero noisy pills) */}
       <div
-        className="row-between-wrap text-secondary-xs"
-        style={{
-          gap: 8,
-          paddingBottom: 6,
-          borderBottom: '1px solid var(--border-subtle)',
-        }}
+        className="row-between-wrap text-secondary-xs wq-summary"
       >
-        <div className="row-wrap tabular-nums" style={{ gap: 10 }}>
+        <div className="row-wrap tabular-nums wq-gap-10">
           <span>
             Latest:{' '}
             <strong
-              style={{
-                color:
-                  complianceTone === 'danger'
-                    ? 'var(--danger)'
-                    : complianceTone === 'warn'
-                      ? 'var(--warn-fg)'
-                      : 'var(--text)',
-              }}
+              className={
+                complianceTone === 'danger' ? 'wq-tone-danger' : complianceTone === 'warn' ? 'wq-tone-warn' : 'wq-tone-text'
+              }
             >
               {summaryStats.latest !== null ? `${formatVal(summaryStats.latest, decimals)} ${unit}` : '—'}
             </strong>
@@ -294,14 +283,14 @@ export default function WaterQualityTrendChart({
             </span>
           )}
           {summaryStats.exceedanceDays > 0 && (
-            <span style={{ color: 'var(--danger)', fontWeight: 600 }}>
+            <span className="wq-danger-strong">
               {summaryStats.exceedanceDays}d &gt; PNSDW
             </span>
           )}
         </div>
 
-        <div className="row-wrap" style={{ gap: 10 }}>
-          <span className="row-xs" style={{ alignItems: 'center', gap: 4 }}>
+        <div className="row-wrap wq-gap-10">
+          <span className="row-xs">
             <svg width="14" height="8" aria-hidden="true">
               <line x1="0" y1="4" x2="14" y2="4" stroke="var(--teal, #0d9488)" strokeWidth="2.2" />
               <circle cx="7" cy="4" r="2.6" fill="var(--teal, #0d9488)" />
@@ -309,7 +298,7 @@ export default function WaterQualityTrendChart({
             <span>{mode === 'dual' ? 'Product' : 'Site'}</span>
           </span>
           {showRaw && (
-            <span className="row-xs" style={{ alignItems: 'center', gap: 4 }}>
+            <span className="row-xs">
               <svg width="14" height="8" aria-hidden="true">
                 <line x1="0" y1="4" x2="14" y2="4" stroke={rawSeriesColor} strokeWidth="1.8" strokeDasharray="3 2" />
                 <rect x="4.8" y="1.8" width="4.4" height="4.4" fill="var(--surface)" stroke={rawSeriesColor} strokeWidth="1.4" transform="rotate(45 7 4)" />
@@ -317,14 +306,14 @@ export default function WaterQualityTrendChart({
               <span>Raw Intake</span>
             </span>
           )}
-          <span className="row-xs" style={{ alignItems: 'center', gap: 4 }}>
+          <span className="row-xs">
             <svg width="14" height="8" aria-hidden="true">
               <line x1="0" y1="4" x2="14" y2="4" stroke="var(--danger)" strokeWidth="1.5" strokeDasharray="4 2" />
             </svg>
             <span>{pnsdwLabel}</span>
           </span>
           {targetLimit !== null && targetLabel && (
-            <span className="row-xs" style={{ alignItems: 'center', gap: 4 }}>
+            <span className="row-xs">
               <svg width="14" height="8" aria-hidden="true">
                 <line x1="0" y1="4" x2="14" y2="4" stroke="var(--warn-fg)" strokeWidth="1.4" strokeDasharray="2 2" />
               </svg>
@@ -349,12 +338,8 @@ export default function WaterQualityTrendChart({
           <div className={isDenseTimeline ? 'scroll-x' : undefined}>
             <svg
               viewBox={`0 0 ${svgWidth} ${svgHeight}`}
-              style={{
-                width: '100%',
-                height: 'auto',
-                minWidth: isDenseTimeline ? svgWidth : 0,
-                display: 'block',
-              }}
+              className="wq-svg"
+              style={isDenseTimeline ? { minWidth: svgWidth } : undefined}
               role="img"
               aria-label={`${title} chart showing ${visiblePoints.length} logged day${visiblePoints.length === 1 ? '' : 's'}`}
             >
@@ -384,7 +369,7 @@ export default function WaterQualityTrendChart({
                       textAnchor="end"
                       fontSize="10"
                       fill="var(--text-secondary)"
-                      style={{ fontVariantNumeric: 'tabular-nums' }}
+                      className="tabular-nums"
                     >
                       {unit === 'ppm' ? Math.round(tick) : Number(tick.toFixed(1))}
                     </text>
@@ -413,12 +398,7 @@ export default function WaterQualityTrendChart({
                       fontSize="9.5"
                       fontWeight="600"
                       fill="var(--warn-fg)"
-                      style={{
-                        paintOrder: 'stroke',
-                        stroke: 'var(--surface)',
-                        strokeWidth: 3.5,
-                        strokeLinejoin: 'round',
-                      }}
+                      className="wq-halo"
                     >
                       {targetLabel}
                     </text>
@@ -444,12 +424,7 @@ export default function WaterQualityTrendChart({
                   fontSize="10"
                   fontWeight="700"
                   fill="var(--danger)"
-                  style={{
-                    paintOrder: 'stroke',
-                    stroke: 'var(--surface)',
-                    strokeWidth: 4,
-                    strokeLinejoin: 'round',
-                  }}
+                  className="wq-halo wq-halo-lg"
                 >
                   {pnsdwLabel}
                 </text>
@@ -526,7 +501,7 @@ export default function WaterQualityTrendChart({
                     role="button"
                     tabIndex={0}
                     aria-label={ariaSummary}
-                    style={{ cursor: 'pointer', outline: 'none' }}
+                    className="wq-hit"
                     onMouseEnter={() => setActiveIndex(idx)}
                     onFocus={() => setActiveIndex(idx)}
                     onClick={() => setActiveIndex(idx)}
@@ -599,7 +574,7 @@ export default function WaterQualityTrendChart({
                         fontSize="10"
                         fontWeight={isActive ? '700' : '400'}
                         fill={isActive ? 'var(--text)' : 'var(--text-secondary)'}
-                        style={{ fontVariantNumeric: 'tabular-nums' }}
+                        className="tabular-nums"
                       >
                         {pt.date.slice(5)}
                       </text>
@@ -613,16 +588,9 @@ export default function WaterQualityTrendChart({
           {/* Synchronized point-inspection readout strip */}
           {activePoint && (
             <div
-              className="row-between-wrap text-xs tabular-nums"
-              style={{
-                gap: 8,
-                padding: '6px 10px',
-                borderRadius: 6,
-                background: 'var(--surface-muted, var(--bg-subtle))',
-                border: '1px solid var(--border-subtle, var(--border))',
-              }}
+              className="row-between-wrap text-xs tabular-nums wq-readout"
             >
-              <div className="row-wrap" style={{ gap: 10, alignItems: 'center' }}>
+              <div className="row-wrap wq-gap-10">
                 <strong>{formatShortDayDate(activePoint.date)}</strong>
                 {mode === 'dual' && (
                   <span>
@@ -635,14 +603,13 @@ export default function WaterQualityTrendChart({
                 <span>
                   {mode === 'dual' ? 'Product' : 'Reading'}:{' '}
                   <strong
-                    style={{
-                      color:
-                        activePoint.value !== null && activePoint.value > pnsdwLimit
-                          ? 'var(--danger)'
-                          : activePoint.value !== null && targetLimit !== null && activePoint.value > targetLimit
-                            ? 'var(--warn-fg)'
-                            : 'var(--teal, #0d9488)',
-                    }}
+                    className={
+                      activePoint.value !== null && activePoint.value > pnsdwLimit
+                        ? 'wq-tone-danger'
+                        : activePoint.value !== null && targetLimit !== null && activePoint.value > targetLimit
+                          ? 'wq-tone-warn'
+                          : 'wq-tone-teal'
+                    }
                   >
                     {activePoint.value !== null ? `${formatVal(activePoint.value, decimals)} ${unit}` : '—'}
                   </strong>
