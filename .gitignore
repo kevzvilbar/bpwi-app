@@ -9,3 +9,8 @@ playwright-report/
 coverage/
 .vercel
 public/maplibre-gl-worker.mjs
+
+# Notes dropped here by AI Studio would be served publicly
+public/assets/aistudio/
+# npm is the package manager (CI uses package-lock.json)
+bun.lock

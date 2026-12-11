@@ -7122,6 +7122,24 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
     ).rows[0];
     assert.equal(childAfterCycleReject.parent_position_id, posA, 'cycle rejection must leave org chart unchanged');
 
+    // A1: a failure after children were already re-parented (the archive step) rolls everything back
+    await db.exec(`
+      create function test_fail_archive() returns trigger language plpgsql as $$
+      begin raise exception 'forced mid-flow failure'; end $$;
+      create trigger trg_test_fail_archive before update on org_positions
+        for each row when (new.is_active = false) execute function test_fail_archive();
+    `);
+    await assert.rejects(
+      runAs(adminId, () => db.query(`select restructure_org_positions($1, $2, true)`, [posA, posB]), true),
+      /forced mid-flow failure/,
+    );
+    const unmoved = await db.query<{ parent_position_id: string }>(
+      `select parent_position_id from org_positions where id = $1`,
+      [posChild],
+    );
+    assert.equal(unmoved.rows[0]?.parent_position_id, posA, 'mid-flow failure must leave the chart unchanged');
+    await db.exec(`drop trigger trg_test_fail_archive on org_positions; drop function test_fail_archive();`);
+
     // Valid restructure_org_positions() atomically moves primary child, dotted child, updates operator head, and archives source
     const restructureRes = await runAs(
       adminId,
