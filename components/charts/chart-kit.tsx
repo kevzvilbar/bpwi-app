@@ -1,6 +1,15 @@
 'use client';
 // Shared helpers for ChartCard: types, formatting, stats, tooltip, CSV export.
 
+/** Colour dot drawn as SVG so it needs no inline `style` (keeps the CSP/inline-style ratchet happy). */
+export function Swatch({ color }: { color: string }) {
+  return (
+    <svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true" focusable="false" className="shrink-0">
+      <circle cx="4" cy="4" r="4" fill={color} />
+    </svg>
+  );
+}
+
 export type Row = { date: string } & Record<string, string | number | null>; // date = 'YYYY-MM-DD'
 export type SeriesDef = { key: string; label: string; color: string; unit?: string };
 
@@ -82,7 +91,7 @@ export function ChartTooltip({
           return (
             <li key={s.key} className="flex items-center justify-between gap-4">
               <span className="flex items-center gap-2 text-slate-600">
-                <span className="size-2 rounded-full" style={{ background: s.color }} />
+                <Swatch color={s.color} />
                 {s.label}
               </span>
               <span className={num(v) ? 'font-medium tabular-nums text-slate-900' : 'text-slate-400'}>

@@ -6,7 +6,7 @@ import {
 } from 'recharts';
 import { BarChart3, Download, LineChart as LineIcon, Maximize, Maximize2, Minimize, Table2, X } from 'lucide-react';
 import {
-  ChartTooltip, compact, dateShort, dayTick, downloadCsv, fmt, num, palette, summarize, summarizeTotal,
+  ChartTooltip, Swatch, compact, dateShort, dayTick, downloadCsv, fmt, num, palette, summarize, summarizeTotal,
   type Row, type SeriesDef,
 } from './chart-kit';
 
@@ -71,7 +71,7 @@ function Chips({ all, hidden, onToggle }: { all: SeriesDef[]; hidden: Set<string
               off ? 'text-slate-400 ring-slate-200 line-through' : 'text-slate-700 ring-slate-200 hover:bg-slate-50'
             }`}
           >
-            <span className="size-2 rounded-full" style={{ background: off ? '#cbd5e1' : s.color }} />
+            <Swatch color={off ? '#cbd5e1' : s.color} />
             {s.label}
           </button>
         );
@@ -246,7 +246,7 @@ function DetailDialog(p: DialogProps) {
             {stats.map((s) => (
               <div key={s.key} className="rounded-2xl bg-slate-50 p-4 ring-1 ring-slate-100">
                 <p className="flex items-center gap-2 text-xs text-slate-500">
-                  <span className="size-2 rounded-full" style={{ background: s.color }} />{s.label}
+                  <Swatch color={s.color} />{s.label}
                 </p>
                 <p className="mt-1 text-xl font-semibold tabular-nums">{f(s.total)}</p>
                 <p className="mt-1 text-xs text-slate-500">avg {f(s.avg)}/day · peak {f(s.peak?.value)}{s.peak ? ` on ${dateShort(s.peak.date)}` : ''}</p>
