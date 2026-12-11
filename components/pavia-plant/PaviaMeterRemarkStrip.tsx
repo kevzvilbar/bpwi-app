@@ -35,35 +35,43 @@ export default function PaviaMeterRemarkStrip({
     <section className="pavia-remark-strip" aria-label="Open meter remarks">
       {open.map((remark) => {
         const meter = resolvePaviaMeterShortLabel(remark.meter_key, plantConfig as PaviaPlantConfigRow | null);
+        const statusLabel = PAVIA_METER_REMARK_STATUS_LABELS[remark.status];
         const repairable = isRepairableRemarkStatus(remark.status);
         return (
-          <div key={remark.id} className={`pavia-remark-item${repairable ? ' is-repairable' : ''}`}>
-            <div>
-              <strong>
-                {meter}: {PAVIA_METER_REMARK_STATUS_LABELS[remark.status]}
-              </strong>
-              <div className="text-secondary-xs">
+          <div key={remark.id} className={`pavia-remark-row${repairable ? ' is-repairable' : ''}`}>
+            <div className="pavia-remark-main">
+              <span className={`pavia-remark-dot${repairable ? ' is-repairable' : ''}`} aria-hidden="true" />
+              <strong className="pavia-remark-meter">{meter}</strong>
+              <span className={`pavia-remark-status${repairable ? ' is-repairable' : ''}`}>{statusLabel}</span>
+              <span className="pavia-remark-meta text-secondary-xs">
                 Since {formatShortDayDate(remark.remark_date)}
                 {remark.note ? ` · ${remark.note}` : ''}
+              </span>
+            </div>
+            {(canConfirmRemarks && onInspectRemark) || (repairable && canLogRepair && onLogMeterRepair) ? (
+              <div className="pavia-remark-item-actions">
+                {canConfirmRemarks && onInspectRemark && (
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-ghost"
+                    aria-label={`Manage ${meter} remark`}
+                    onClick={() => onInspectRemark(remark)}
+                  >
+                    Manage
+                  </button>
+                )}
+                {repairable && canLogRepair && onLogMeterRepair && (
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    aria-label={`Log repair for ${meter}`}
+                    onClick={() => onLogMeterRepair(remark.meter_key)}
+                  >
+                    Log repair
+                  </button>
+                )}
               </div>
-            </div>
-            <div className="pavia-remark-item-actions">
-              {canConfirmRemarks && onInspectRemark && (
-                <button type="button" className="btn btn-sm" aria-label={`Manage ${meter} remark`} onClick={() => onInspectRemark(remark)}>
-                  Manage
-                </button>
-              )}
-              {repairable && canLogRepair && onLogMeterRepair && (
-                <button
-                  type="button"
-                  className="btn btn-sm btn-primary"
-                  aria-label={`Log repair for ${meter}`}
-                  onClick={() => onLogMeterRepair(remark.meter_key)}
-                >
-                  Log repair
-                </button>
-              )}
-            </div>
+            ) : null}
           </div>
         );
       })}

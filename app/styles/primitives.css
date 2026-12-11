@@ -3582,41 +3582,107 @@
 
 
 .pavia-remark-strip {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 8px;
-  margin-bottom: 8px;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-light);
+  background: var(--surface-muted);
+  overflow: hidden;
+  margin-bottom: 4px;
 }
-.pavia-remark-item {
+.pavia-remark-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 12px;
   flex-wrap: wrap;
-  padding: 8px 10px;
-  border-radius: 10px;
-  border: 1px solid var(--info-border, var(--border));
-  background: var(--info-bg, var(--surface-muted));
+  padding: 9px 14px;
   font-size: 12.5px;
+  line-height: 1.4;
 }
-.pavia-remark-item.is-repairable {
+.pavia-remark-row + .pavia-remark-row {
+  border-top: 1px solid var(--border-light);
+}
+.pavia-remark-main {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 260px;
+}
+.pavia-remark-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  background: var(--dot-info);
+}
+.pavia-remark-dot.is-repairable {
+  background: var(--dot-danger);
+}
+.pavia-remark-meter {
+  color: var(--text);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.pavia-remark-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.45;
+  white-space: nowrap;
+  border: 1px solid var(--info-border, var(--border-light));
+  background: var(--info-bg, var(--surface));
+  color: var(--info-fg, var(--text-secondary));
+}
+.pavia-remark-status.is-repairable {
   border-color: var(--danger-border);
   background: var(--danger-bg);
+  color: var(--danger-fg);
+}
+.pavia-remark-meta {
+  min-width: 0;
 }
 .pavia-remark-item-actions {
   display: flex;
+  align-items: center;
   gap: 6px;
+  flex-shrink: 0;
 }
-.pavia-log-table td.pavia-cell-faulty {
-  background: var(--danger-bg);
+.pavia-col-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  margin-right: 5px;
+  vertical-align: middle;
 }
-.pavia-log-table td.pavia-cell-noted {
-  background: var(--info-bg, var(--surface-muted));
+.pavia-col-dot.is-faulty {
+  background: var(--dot-danger);
 }
-.pavia-remark-mark {
-  margin-left: 2px;
-  font-weight: 800;
+.pavia-col-dot.is-noted {
+  background: var(--dot-info);
 }
-.pavia-cell-faulty .pavia-remark-mark {
+.pavia-log-table th.pavia-col-faulty .th-unit {
   color: var(--danger-fg);
+}
+.pavia-log-table th.pavia-col-noted .th-unit {
+  color: var(--info-fg, var(--text-secondary));
+}
+.pavia-log-table td.pavia-cell-faulty .pavia-cell-remark-val,
+.pavia-log-table td.pavia-cell-faulty .pavia-cell-zero {
+  color: var(--danger-fg);
+  opacity: 0.82;
+}
+.pavia-log-table td.pavia-cell-faulty .pavia-cell-remark-val {
+  border-bottom: 1px dotted var(--danger-fg);
+  padding-bottom: 1px;
+}
+.pavia-log-table td.pavia-cell-noted .pavia-cell-remark-val {
+  border-bottom: 1px dotted var(--info-fg, var(--text-secondary));
+  padding-bottom: 1px;
 }

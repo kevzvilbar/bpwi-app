@@ -284,8 +284,10 @@ describe('PaviaPlantDailyLogSection operating-day rows', () => {
     });
     // Each open remark is listed once, with one repair action for Stuck only (not for No flow)
     const strip = screen.getByRole('region', { name: 'Open meter remarks' });
-    expect(within(strip).getByText('Distribution: Stuck')).toBeInTheDocument();
-    expect(within(strip).getByText('Intake: No flow')).toBeInTheDocument();
+    expect(within(strip).getByText('Distribution')).toBeInTheDocument();
+    expect(within(strip).getByText('Stuck')).toBeInTheDocument();
+    expect(within(strip).getByText('Intake')).toBeInTheDocument();
+    expect(within(strip).getByText('No flow')).toBeInTheDocument();
     expect(within(strip).getAllByRole('button', { name: /^Log repair/ })).toHaveLength(1);
     await user.click(within(strip).getByRole('button', { name: 'Log repair for Distribution' }));
     expect(onLogMeterRepair).toHaveBeenCalledWith('distribution_m3');

@@ -13,6 +13,7 @@ import {
 } from '@/lib/pavia-plant-ops';
 import {
   getActiveRemarksForDate,
+  getOpenRemarksByMeter,
   isRepairableRemarkStatus,
   PAVIA_METER_REMARK_STATUS_LABELS,
   resolvePaviaMeterShortLabel,
@@ -172,6 +173,7 @@ export default function PaviaPlantDailyLogSection({
         ] satisfies LogColumn[])
       : []),
   ];
+  const openRemarksByMeter = getOpenRemarksByMeter(remarks);
   const remarkText = (r: PaviaMeterRemarkRow) =>
     `${resolvePaviaMeterShortLabel(r.meter_key, plantConfig as PaviaPlantConfigRow | null)}: ${PAVIA_METER_REMARK_STATUS_LABELS[r.status]}`;
   const derivedRows = visibleRows.filter((d) => d.producedIsDerived && d.producedM3 !== null);
@@ -338,20 +340,27 @@ export default function PaviaPlantDailyLogSection({
                 <thead>
                   <tr>
                     <th className="pavia-log-date-col">Date</th>
-                    {columns.map((c) => (
-                      <th key={c.key} className="num" data-col-group={c.group}>
-                        <span className="th-name">{c.name}</span>
-                        <span className="th-unit">{c.unit}</span>
-                      </th>
-                    ))}
+                    {columns.map((c) => {
+                      const colRemark = c.meter ? openRemarksByMeter.get(c.meter) : undefined;
+                      const colFaulty = Boolean(colRemark && isRepairableRemarkStatus(colRemark.status));
+                      const colCls = colRemark ? (colFaulty ? ' pavia-col-faulty' : ' pavia-col-noted') : '';
+                      const colTitle = colRemark ? `${remarkText(colRemark)} since ${formatShortDayDate(colRemark.remark_date)}` : undefined;
+                      return (
+                        <th key={c.key} className={`num${colCls}`} data-col-group={c.group} title={colTitle}>
+                          <span className="th-name">
+                            {colRemark && <span className={`pavia-col-dot${colFaulty ? ' is-faulty' : ' is-noted'}`} aria-hidden="true" />}
+                            {c.name}
+                          </span>
+                          <span className="th-unit">{c.unit}</span>
+                        </th>
+                      );
+                    })}
                     <th className="pavia-log-status-col">Status</th>
                   </tr>
                 </thead>
                 <tbody>
                   {visibleRows.map((d) => {
-                    const canEditRow =
-                      Boolean(d.reading) &&
-                      (canManageCosts || (canLogReadings && !d.reading?.verified_by));
+                    const canEditRow = Boolean(d.reading) && (canManageCosts || (canLogReadings && !d.reading?.verified_by));
                     const photoCount = d.reading?.meter_photo_urls?.length ?? 0;
                     const dayLabel = formatShortDayDate(d.date);
                     const dayRemarks = getActiveRemarksForDate(remarks, d.date);
@@ -364,21 +373,14 @@ export default function PaviaPlantDailyLogSection({
                         {columns.map((c) => {
                           const remark = c.meter ? dayRemarks.find((r) => r.meter_key === c.meter) : undefined;
                           const note = remark && `${remarkText(remark)} since ${formatShortDayDate(remark.remark_date)}`;
-                          const tone = remark && (isRepairableRemarkStatus(remark.status) ? ' pavia-cell-faulty' : ' pavia-cell-noted');
+                          const cellVal = c.value(d);
+                          const hasValue = cellVal !== null && cellVal !== undefined && Number.isFinite(cellVal);
+                          const tone = remark && hasValue ? (isRepairableRemarkStatus(remark.status) ? ' pavia-cell-faulty' : ' pavia-cell-noted') : '';
+                          const rendered = <LogValue value={cellVal} kind={c.kind} derived={c.derived?.(d) ?? false} />;
                           return (
-                            <td
-                              key={c.key}
-                              className={`num tabular-nums${c.strong ? ' is-strong' : ''}${tone ?? ''}`}
-                              data-col-group={c.group}
-                              title={note}
-                            >
-                              <LogValue value={c.value(d)} kind={c.kind} derived={c.derived?.(d) ?? false} />
-                              {note && (
-                                <>
-                                  <sup className="pavia-remark-mark" aria-hidden="true">!</sup>
-                                  <span className="sr-only">{note}</span>
-                                </>
-                              )}
+                            <td key={c.key} className={`num tabular-nums${c.strong ? ' is-strong' : ''}${tone}`} data-col-group={c.group} title={note}>
+                              {tone ? <span className="pavia-cell-remark-val">{rendered}</span> : rendered}
+                              {note && <span className="sr-only">{note}</span>}
                             </td>
                           );
                         })}
