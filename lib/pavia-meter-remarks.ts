@@ -159,8 +159,21 @@ export function isMissingPaviaRemarksTableError(
   err: { code?: string; message?: string } | null | undefined,
 ): boolean {
   if (!err) return false;
-  return /42P01|PGRST205|pavia_meter_remarks|Could not find the table/i.test(
-    `${err.code ?? ''} ${err.message ?? ''}`,
+  const text = `${err.code ?? ''} ${err.message ?? ''}`;
+  if (/42703|PGRST204|column\s+.*does not exist/i.test(text)) return false;
+  return /42P01|PGRST205|relation\s+"[^"]*pavia_meter_remarks"\s+does not exist|Could not find the table/i.test(
+    text,
+  );
+}
+
+export function isMissingPaviaRemarksColumnError(
+  err: { code?: string; message?: string } | null | undefined,
+): boolean {
+  if (!err) return false;
+  const text = `${err.code ?? ''} ${err.message ?? ''}`;
+  return (
+    /42703|PGRST204/i.test(text) ||
+    /column\s+.*resolution_note.*does not exist|Could not find the ['"]resolution_note['"] column/i.test(text)
   );
 }
 

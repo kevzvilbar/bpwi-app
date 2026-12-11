@@ -31,6 +31,30 @@ create table if not exists public.pavia_meter_remarks (
   updated_at timestamptz not null default now()
 );
 
+-- Idempotent upgrade path if an earlier draft `pavia_meter_remarks` table already existed
+alter table public.pavia_meter_remarks
+  add column if not exists resolution_note text;
+
+alter table public.pavia_meter_remarks
+  drop constraint if exists pavia_meter_remarks_resolution_chk;
+
+alter table public.pavia_meter_remarks
+  drop constraint if exists pavia_meter_remarks_resolved_via_check;
+
+update public.pavia_meter_remarks
+   set resolved_via = case resolved_via
+     when 'repair' then 'plant_meter_repair'
+     when 'replacement' then 'meter_replacement'
+     else resolved_via
+   end
+ where resolved_via in ('repair', 'replacement');
+
+alter table public.pavia_meter_remarks
+  add constraint pavia_meter_remarks_resolved_via_check
+  check (resolved_via is null or resolved_via in ('manual', 'plant_meter_repair', 'meter_replacement'));
+
+drop index if exists public.pavia_meter_remarks_open_uidx;
+
 create unique index if not exists pavia_meter_remarks_org_meter_open_uidx
   on public.pavia_meter_remarks (organization_id, meter_key)
   where resolved_at is null;
@@ -43,6 +67,15 @@ alter table public.pavia_meter_remarks enable row level security;
 revoke all on public.pavia_meter_remarks from public, anon;
 grant select, insert, update, delete on public.pavia_meter_remarks to authenticated;
 grant all on public.pavia_meter_remarks to service_role;
+
+-- Clean up any legacy draft policies or triggers before installing canonical Head/Admin-only policies
+drop policy if exists "pavia_meter_remarks insert" on public.pavia_meter_remarks;
+drop policy if exists "pavia_meter_remarks update" on public.pavia_meter_remarks;
+drop trigger if exists trg_guard_pavia_meter_remark_row on public.pavia_meter_remarks;
+drop trigger if exists trg_resolve_pavia_meter_remarks_on_repair on public.daily_activities;
+drop trigger if exists trg_resolve_pavia_meter_remarks_on_replacement on public.pavia_plant_daily_readings;
+drop function if exists public.resolve_pavia_meter_remarks_on_repair();
+drop function if exists public.resolve_pavia_meter_remarks_on_replacement();
 
 drop policy if exists "pavia_meter_remarks read" on public.pavia_meter_remarks;
 create policy "pavia_meter_remarks read" on public.pavia_meter_remarks
@@ -415,7 +448,9 @@ begin
         and p.prorettype <> 'trigger'::regtype
         and has_function_privilege('anon', p.oid, 'execute'))),
     (73, 'setup_health() caller check', true),
-    (74, 'pavia_meter_remarks', to_regclass('public.pavia_meter_remarks') is not null),
+    (74, 'pavia_meter_remarks', exists (
+      select 1 from information_schema.columns
+      where table_schema = 'public' and table_name = 'pavia_meter_remarks' and column_name = 'resolution_note')),
     (74, 'resolve_pavia_meter_remark_on_repair()', to_regproc('public.resolve_pavia_meter_remark_on_repair') is not null),
     (74, 'resolve_pavia_meter_remark_on_replacement()', to_regproc('public.resolve_pavia_meter_remark_on_replacement') is not null)
   ) as t(m, o, ok);

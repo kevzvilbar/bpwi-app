@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   getActiveRemarksForDate,
   getOpenRemarksByMeter,
+  isMissingPaviaRemarksColumnError,
   isMissingPaviaRemarksTableError,
   isRepairableRemarkStatus,
   isRemarkActiveOnDate,
@@ -13,6 +14,8 @@ import {
   suggestedRemarkStatusForFlag,
   type PaviaMeterRemarkRow,
 } from '../pavia-meter-remarks.ts';
+import { confirmPaviaMeterRemark, fetchPaviaMeterRemarks } from '../pavia-meter-remarks-api.ts';
+import type { SupabaseClient } from '@supabase/supabase-js';
 
 function mkRemark(over: Partial<PaviaMeterRemarkRow> = {}): PaviaMeterRemarkRow {
   return {
@@ -104,9 +107,91 @@ describe('pavia-meter-remarks pure helpers', () => {
     assert.equal(resolvePaviaMeterShortLabel('distribution_m3'), 'Distribution');
   });
 
-  it('detects missing pavia_meter_remarks table errors cleanly', () => {
+  it('distinguishes missing table errors from missing resolution_note column and RLS errors', () => {
     assert.equal(isMissingPaviaRemarksTableError({ code: '42P01', message: 'relation "pavia_meter_remarks" does not exist' }), true);
     assert.equal(isMissingPaviaRemarksTableError({ code: 'PGRST205', message: 'Could not find the table' }), true);
-    assert.equal(isMissingPaviaRemarksTableError({ code: '42501', message: 'permission denied' }), false);
+    assert.equal(isMissingPaviaRemarksTableError({ code: '42501', message: 'permission denied for table pavia_meter_remarks' }), false);
+    assert.equal(isMissingPaviaRemarksTableError({ code: '42703', message: 'column pavia_meter_remarks.resolution_note does not exist' }), false);
+
+    assert.equal(isMissingPaviaRemarksColumnError({ code: '42703', message: 'column pavia_meter_remarks.resolution_note does not exist' }), true);
+    assert.equal(isMissingPaviaRemarksColumnError({ message: 'column pavia_meter_remarks.resolution_note does not exist' }), true);
+    assert.equal(isMissingPaviaRemarksColumnError({ code: '42501', message: 'permission denied' }), false);
+  });
+
+  it('retries confirmPaviaMeterRemark and fetchPaviaMeterRemarks without resolution_note on draft schema', async () => {
+    const savedRow = {
+      id: 'rem-draft-1',
+      organization_id: 'org-1',
+      meter_key: 'intake_raw_m3',
+      remark_date: '2026-12-03',
+      status: 'damaged',
+      note: 'Waiting for new meter requested',
+      confirmed_by: 'u-head',
+      confirmed_at: '2026-12-11T02:50:00Z',
+      resolved_at: null,
+      resolved_by: null,
+      resolved_via: null,
+      resolved_activity_id: null,
+      resolved_reading_id: null,
+      created_at: '2026-12-11T02:50:00Z',
+      updated_at: '2026-12-11T02:50:00Z',
+    };
+
+    const fakeSb = {
+      from() {
+        return {
+          select(cols: string) {
+            return {
+              order() {
+                return {
+                  order() {
+                    return {
+                      async limit() {
+                        if (cols.includes('resolution_note')) {
+                          return { data: null, error: { code: '42703', message: 'column pavia_meter_remarks.resolution_note does not exist' } };
+                        }
+                        return { data: [savedRow], error: null };
+                      },
+                    };
+                  },
+                };
+              },
+            };
+          },
+          insert() {
+            return {
+              select(cols: string) {
+                return {
+                  async single() {
+                    if (cols.includes('resolution_note')) {
+                      return { data: null, error: { code: '42703', message: 'column pavia_meter_remarks.resolution_note does not exist' } };
+                    }
+                    return { data: savedRow, error: null };
+                  },
+                };
+              },
+            };
+          },
+        };
+      },
+    } as unknown as SupabaseClient;
+
+    const fetched = await fetchPaviaMeterRemarks(fakeSb);
+    assert.equal(fetched.error, null);
+    assert.equal(fetched.tableMissing, false);
+    assert.equal(fetched.data.length, 1);
+    assert.equal(fetched.data[0].resolution_note, null);
+
+    const confirmed = await confirmPaviaMeterRemark(fakeSb, {
+      organizationId: 'org-1',
+      meterKey: 'intake_raw_m3',
+      remarkDate: '2026-12-03',
+      status: 'damaged',
+      note: 'Waiting for new meter requested',
+      confirmedBy: 'u-head',
+    });
+    assert.equal(confirmed.error, null);
+    assert.equal(confirmed.data?.id, 'rem-draft-1');
+    assert.equal(confirmed.data?.resolution_note, null);
   });
 });

@@ -1,10 +1,12 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
+  isMissingPaviaRemarksColumnError,
   isMissingPaviaRemarksTableError,
+  type PaviaMeterRemarkResolvedVia,
   type PaviaMeterRemarkRow,
   type PaviaMeterRemarkStatus,
 } from './pavia-meter-remarks.ts';
-import { PAVIA_METER_REMARK_COLUMNS } from './query-columns.ts';
+import { PAVIA_METER_REMARK_COLUMNS, PAVIA_METER_REMARK_COLUMNS_BASE } from './query-columns.ts';
 
 export interface ConfirmPaviaMeterRemarkInput {
   organizationId: string;
@@ -19,23 +21,51 @@ export interface ConfirmPaviaMeterRemarkInput {
 export interface ResolvePaviaMeterRemarkInput {
   id: string;
   resolutionNote?: string | null;
+  resolvedOn?: string | null;
+}
+
+function normalizeResolvedVia(raw: unknown): PaviaMeterRemarkResolvedVia | null {
+  if (raw === 'manual' || raw === 'plant_meter_repair' || raw === 'meter_replacement') return raw;
+  if (raw === 'repair') return 'plant_meter_repair';
+  if (raw === 'replacement') return 'meter_replacement';
+  return null;
+}
+
+function normalizeRemarkRow(raw: unknown): PaviaMeterRemarkRow {
+  const r = raw as Record<string, unknown>;
+  return {
+    ...(r as unknown as PaviaMeterRemarkRow),
+    resolved_via: normalizeResolvedVia(r.resolved_via),
+    resolution_note: typeof r.resolution_note === 'string' ? r.resolution_note : null,
+  };
 }
 
 /**
  * Loads Pavia Plant meter remarks for the current organization (open remarks first, then recent).
- * Gracefully reports `tableMissing: true` when migration 074 has not yet been applied.
+ * Gracefully reports `tableMissing: true` when migration 074 has not yet been applied, and falls
+ * back to base columns if the database still has the earlier draft table without `resolution_note`.
  */
 export async function fetchPaviaMeterRemarks(sb: SupabaseClient): Promise<{
   data: PaviaMeterRemarkRow[];
   error: string | null;
   tableMissing: boolean;
 }> {
-  const res = await sb
+  const primary = await sb
     .from('pavia_meter_remarks')
     .select(PAVIA_METER_REMARK_COLUMNS)
     .order('remark_date', { ascending: false })
     .order('created_at', { ascending: false })
     .limit(200);
+
+  const res =
+    primary.error && isMissingPaviaRemarksColumnError(primary.error)
+      ? await sb
+          .from('pavia_meter_remarks')
+          .select(PAVIA_METER_REMARK_COLUMNS_BASE)
+          .order('remark_date', { ascending: false })
+          .order('created_at', { ascending: false })
+          .limit(200)
+      : primary;
 
   if (res.error) {
     if (isMissingPaviaRemarksTableError(res.error)) {
@@ -48,7 +78,7 @@ export async function fetchPaviaMeterRemarks(sb: SupabaseClient): Promise<{
     };
   }
   return {
-    data: Array.isArray(res.data) ? (res.data as unknown as PaviaMeterRemarkRow[]) : [],
+    data: Array.isArray(res.data) ? res.data.map(normalizeRemarkRow) : [],
     error: null,
     tableMissing: false,
   };
@@ -65,7 +95,7 @@ export async function confirmPaviaMeterRemark(
   const cleanNote = input.note?.trim() || null;
 
   if (input.existingOpenId) {
-    const res = await sb
+    const primary = await sb
       .from('pavia_meter_remarks')
       .update({
         status: input.status,
@@ -76,29 +106,53 @@ export async function confirmPaviaMeterRemark(
       .select(PAVIA_METER_REMARK_COLUMNS)
       .single();
 
+    const res =
+      primary.error && isMissingPaviaRemarksColumnError(primary.error)
+        ? await sb
+            .from('pavia_meter_remarks')
+            .update({
+              status: input.status,
+              note: cleanNote,
+            })
+            .eq('id', input.existingOpenId)
+            .select(PAVIA_METER_REMARK_COLUMNS_BASE)
+            .single()
+        : primary;
+
     if (res.error) {
       return { data: null, error: res.error.message || 'Failed to update meter remark.' };
     }
-    return { data: res.data as unknown as PaviaMeterRemarkRow, error: null };
+    return { data: normalizeRemarkRow(res.data), error: null };
   }
 
-  const res = await sb
+  const insertPayload = {
+    organization_id: input.organizationId,
+    meter_key: input.meterKey.trim(),
+    remark_date: input.remarkDate,
+    status: input.status,
+    note: cleanNote,
+    confirmed_by: input.confirmedBy,
+  };
+
+  const primary = await sb
     .from('pavia_meter_remarks')
-    .insert({
-      organization_id: input.organizationId,
-      meter_key: input.meterKey.trim(),
-      remark_date: input.remarkDate,
-      status: input.status,
-      note: cleanNote,
-      confirmed_by: input.confirmedBy,
-    })
+    .insert(insertPayload)
     .select(PAVIA_METER_REMARK_COLUMNS)
     .single();
+
+  const res =
+    primary.error && isMissingPaviaRemarksColumnError(primary.error)
+      ? await sb
+          .from('pavia_meter_remarks')
+          .insert(insertPayload)
+          .select(PAVIA_METER_REMARK_COLUMNS_BASE)
+          .single()
+      : primary;
 
   if (res.error) {
     return { data: null, error: res.error.message || 'Failed to confirm meter remark.' };
   }
-  return { data: res.data as unknown as PaviaMeterRemarkRow, error: null };
+  return { data: normalizeRemarkRow(res.data), error: null };
 }
 
 /**
@@ -108,10 +162,11 @@ export async function resolvePaviaMeterRemark(
   sb: SupabaseClient,
   input: ResolvePaviaMeterRemarkInput,
 ): Promise<{ data: PaviaMeterRemarkRow | null; error: string | null }> {
-  const res = await sb
+  const nowIso = new Date().toISOString();
+  const primary = await sb
     .from('pavia_meter_remarks')
     .update({
-      resolved_at: new Date().toISOString(),
+      resolved_at: nowIso,
       resolved_via: 'manual',
       resolution_note: input.resolutionNote?.trim() || null,
     })
@@ -119,8 +174,22 @@ export async function resolvePaviaMeterRemark(
     .select(PAVIA_METER_REMARK_COLUMNS)
     .single();
 
+  const res =
+    primary.error && isMissingPaviaRemarksColumnError(primary.error)
+      ? await sb
+          .from('pavia_meter_remarks')
+          .update({
+            resolved_at: nowIso,
+            resolved_on: input.resolvedOn || nowIso.slice(0, 10),
+            resolved_via: 'manual',
+          })
+          .eq('id', input.id)
+          .select(PAVIA_METER_REMARK_COLUMNS_BASE)
+          .single()
+      : primary;
+
   if (res.error) {
     return { data: null, error: res.error.message || 'Failed to resolve meter remark.' };
   }
-  return { data: res.data as unknown as PaviaMeterRemarkRow, error: null };
+  return { data: normalizeRemarkRow(res.data), error: null };
 }
