@@ -5,8 +5,15 @@ import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import type { Database } from '@/lib/supabase/database.types';
-import type { GensetRow } from '@/lib/gensets';
-import { buildSavedLocationCatalog, type PmLocationRow } from '@/lib/pm-locations';
+import {
+  getDefaultTabForSetupGroup,
+  getSetupGroupForTab,
+  getTabsForSetupGroup,
+  SETUP_GROUPS,
+  shouldShowSetupSubTabs,
+  type SetupGroupId,
+  type SetupTabId,
+} from '@/lib/setup-tabs';
 import type { Grant, Person } from '@/components/DepartmentHeads';
 import type { HolidayRow } from '@/components/HolidaysManager';
 import type {
@@ -30,7 +37,6 @@ import {
 
 const DepartmentHeads = dynamic(() => import('@/components/DepartmentHeads'), { ssr: false });
 const HolidaysManager = dynamic(() => import('@/components/HolidaysManager'), { ssr: false });
-const GensetsManager = dynamic(() => import('@/components/GensetsManager'), { ssr: false });
 const SetupReferenceTabs = dynamic(() => import('@/components/SetupReferenceTabs'), { ssr: false });
 const SetupUsersAndAudit = dynamic(() => import('@/components/SetupUsersAndAudit'), { ssr: false });
 
@@ -39,8 +45,6 @@ type Shift = SetupShift;
 type Area = SetupArea;
 type UserProfile = SetupUserProfile;
 type AuditLog = SetupAuditLog;
-
-type Tab = 'operators' | 'shifts' | 'areas' | 'gensets' | 'holidays' | 'users' | 'heads' | 'audit';
 
 export default function Setup(p: {
   operators: Op[];
@@ -59,16 +63,12 @@ export default function Setup(p: {
   currentUserId?: string;
   isAdmin: boolean;
   allowedSignupDomains?: string[];
-  gensets?: GensetRow[];
-  gensetsTableReady?: boolean;
-  savedPmLocations?: PmLocationRow[];
   error: string;
 }) {
-  const [tab, setTab] = useState<Tab>('operators');
+  const [tab, setTab] = useState<SetupTabId>('operators');
   const [ops, setOps] = useState<Op[]>(p.operators);
   const [shifts, setShifts] = useState<Shift[]>(p.shifts);
   const [areas, setAreas] = useState<Area[]>(p.areas);
-  const [gensets, setGensets] = useState<GensetRow[]>(p.gensets ?? []);
   const [users, setUsers] = useState<UserProfile[]>(p.users);
   const [orgPositions, setOrgPositions] = useState<OrgPosLite[]>(p.orgPositions ?? []);
 
@@ -381,47 +381,78 @@ export default function Setup(p: {
       );
     });
 
+  const activeGroup: SetupGroupId = getSetupGroupForTab(tab);
+  const groupTabIds = getTabsForSetupGroup(activeGroup);
+  const headCount = (p.people ?? []).filter((x) => x.role === 'manager').length;
+
+  const tabLabelById: Record<SetupTabId, string> = {
+    operators: `Operators (${ops.length})`,
+    heads: `Department heads (${headCount})`,
+    shifts: `Shift types (${shifts.length})`,
+    areas: `Areas & leave (${areas.length})`,
+    holidays: `Holidays (${(p.holidays ?? []).length})`,
+    users: `Users & roles (${users.length}${pendingUsers ? ` · ${pendingUsers} pending` : ''})`,
+    audit: auditLoaded ? `Audit Log (${auditLogs.length})` : 'Audit Log',
+  };
+
+  function handleGroupChange(nextGroup: SetupGroupId) {
+    if (nextGroup === activeGroup) return;
+    setTab(getDefaultTabForSetupGroup(nextGroup));
+  }
+
   return (
     <div style={{ padding: 14, maxWidth: 1440, margin: '0 auto' }}>
       <PageHeader
         title="Operators, Users & Setup"
-        subtitle="Manage field operators, shifts, stations, gensets, holidays, and account access."
+        subtitle="Manage people, scheduling rules, account access, and audit records."
         actions={
-          tab === 'operators' ? (
-            <Button variant="add" size="sm" onClick={openNewOperatorDrawer}>
-              + Add operator
-            </Button>
-          ) : undefined
+          <div className="row-xs">
+            <Link href="/sites?tab=gensets" className="btn btn-sm">
+              Sites &amp; Gensets
+            </Link>
+            {tab === 'operators' && (
+              <Button variant="add" size="sm" onClick={openNewOperatorDrawer}>
+                + Add operator
+              </Button>
+            )}
+          </div>
         }
       />
-      <div style={{ display: 'flex', gap: 8, marginBottom: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-        <div className="mobile-scroll-tabs" style={{ maxWidth: '100%' }}>
-          <SegmentedTabs
-            ariaLabel="Setup sections"
-            size="sm"
-            value={tab}
-            onChange={setTab}
-            items={[
-              { id: 'operators', label: `Operators (${ops.length})` },
-              { id: 'shifts', label: `Shift types (${shifts.length})` },
-              { id: 'areas', label: `Areas & leave (${areas.length})` },
-              { id: 'gensets', label: `Gensets (${gensets.length})` },
-              { id: 'holidays', label: `Holidays (${(p.holidays ?? []).length})` },
-              { id: 'users', label: `Users & roles (${users.length}${pendingUsers ? ` · ${pendingUsers} pending` : ''})` },
-              { id: 'heads', label: `Department heads (${(p.people ?? []).filter((x) => x.role === 'manager').length})` },
-              { id: 'audit', label: auditLoaded ? `Activity log (${auditLogs.length})` : 'Activity log' },
-            ]}
-          />
+      <div className="setup-nav-stack">
+        <div className="setup-nav-row">
+          <div className="mobile-scroll-tabs">
+            <SegmentedTabs
+              ariaLabel="Setup groups"
+              size="sm"
+              value={activeGroup}
+              onChange={handleGroupChange}
+              items={SETUP_GROUPS.map((g) => ({
+                id: g.id,
+                label: g.id === 'access' && pendingUsers > 0 ? `${g.label} (${pendingUsers} pending)` : g.label,
+              }))}
+            />
+          </div>
+          {dirty.size > 0 && (
+            <Badge tone="warn">
+              {dirty.size} unsaved {dirty.size === 1 ? 'row' : 'rows'}
+            </Badge>
+          )}
+          {msg && (
+            <span role="alert" className="setup-error-text">
+              {msg}
+            </span>
+          )}
         </div>
-        {dirty.size > 0 && (
-          <Badge tone="warn">
-            {dirty.size} unsaved {dirty.size === 1 ? 'row' : 'rows'}
-          </Badge>
-        )}
-        {msg && (
-          <span role="alert" style={{ color: 'var(--danger)', fontSize: 12.5, fontWeight: 500 }}>
-            {msg}
-          </span>
+        {shouldShowSetupSubTabs(groupTabIds) && (
+          <div className="mobile-scroll-tabs">
+            <SegmentedTabs
+              ariaLabel="Setup sections"
+              size="sm"
+              value={tab}
+              onChange={setTab}
+              items={groupTabIds.map((id) => ({ id, label: tabLabelById[id] }))}
+            />
+          </div>
         )}
       </div>
 
@@ -433,36 +464,7 @@ export default function Setup(p: {
         <HolidaysManager initialHolidays={p.holidays ?? []} orgId={p.orgId} isAdmin={p.isAdmin} error={p.holidaysError} />
       )}
 
-      {tab === 'gensets' && (
-        <div className="stack-sm">
-          <div className="card card-pad-sm row-between-wrap" style={{ gap: 8 }}>
-            <span className="text-secondary-xs">
-              Sites &amp; Locations topology and Genset Assignments are also managed together in <strong>Sites &amp; Wells</strong> (accessible to admins, schedulers &amp; granted managers).
-            </span>
-            <div className="row-xs" style={{ gap: 6 }}>
-              <Link href="/sites?tab=locations" className="btn btn-sm">
-                Sites &amp; Locations →
-              </Link>
-              <Link href="/sites?tab=gensets" className="btn btn-sm">
-                Open Gensets in Sites →
-              </Link>
-            </div>
-          </div>
-          <GensetsManager
-            orgId={p.orgId}
-            canEdit={p.isAdmin}
-            tableReady={p.gensetsTableReady ?? true}
-            gensets={gensets}
-            setGensets={setGensets}
-            savedLocations={buildSavedLocationCatalog(
-              p.savedPmLocations ?? [],
-              areas.filter((a): a is Area & { id: string } => Boolean(a.id)),
-            )}
-          />
-        </div>
-      )}
-
-      <div hidden={tab === 'heads' || tab === 'holidays' || tab === 'gensets'}>
+      <div hidden={tab === 'heads' || tab === 'holidays'}>
       {tab === 'users' && p.isAdmin && (
         <div className="card" style={{ padding: 12, marginBottom: 10, display: 'grid', gap: 6 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>

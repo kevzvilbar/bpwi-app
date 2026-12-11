@@ -7,28 +7,61 @@ import {
 } from '../command-search.ts';
 
 describe('command-search helpers', () => {
-  it('builds role-aware quick actions including Sites & Wells', () => {
-    const opsActions = buildQuickActionCommands({
+  it('builds role-aware quick actions including Analytics and asset-edit gating', () => {
+    const adminActions = buildQuickActionCommands({
       role: 'admin',
       isAdmin: true,
+      canEdit: true,
       canApprove: true,
       canGenerate: true,
       canVerifyActivity: true,
     });
-    assert.ok(opsActions.some((a) => a.href === '/sites'));
-    assert.ok(opsActions.some((a) => a.href === '/operators'));
-    assert.ok(opsActions.some((a) => a.href === '/activities?tab=water-loss'));
+    assert.ok(adminActions.some((a) => a.href === '/sites'));
+    assert.ok(adminActions.some((a) => a.href === '/sites?tab=locations'));
+    assert.ok(adminActions.some((a) => a.href === '/sites?tab=gensets'));
+    assert.ok(adminActions.some((a) => a.href === '/org-chart'));
+    assert.ok(adminActions.some((a) => a.href === '/operators'));
+    assert.ok(adminActions.some((a) => a.href === '/analytics?tab=kpis'));
+    assert.ok(adminActions.some((a) => a.href === '/analytics?tab=water-loss'));
+
+    // Ungranted manager sees Org Chart and Analytics, but NOT Manage Sites or Manage Gensets
+    const ungrantedManagerActions = buildQuickActionCommands({
+      role: 'manager',
+      isAdmin: false,
+      canEdit: false,
+      canApprove: false,
+      canGenerate: false,
+      canVerifyActivity: true,
+    });
+    assert.ok(ungrantedManagerActions.some((a) => a.href === '/org-chart'));
+    assert.ok(ungrantedManagerActions.some((a) => a.href === '/analytics?tab=kpis'));
+    assert.equal(ungrantedManagerActions.some((a) => a.href === '/sites?tab=locations'), false);
+    assert.equal(ungrantedManagerActions.some((a) => a.href === '/sites?tab=gensets'), false);
+
+    // Granted manager sees Manage Sites & Manage Gensets
+    const grantedManagerActions = buildQuickActionCommands({
+      role: 'manager',
+      isAdmin: false,
+      canEdit: true,
+      canApprove: false,
+      canGenerate: false,
+      canVerifyActivity: true,
+    });
+    assert.ok(grantedManagerActions.some((a) => a.href === '/sites?tab=locations'));
+    assert.ok(grantedManagerActions.some((a) => a.href === '/sites?tab=gensets'));
 
     const opActions = buildQuickActionCommands({
       role: 'operator',
       isAdmin: false,
+      canEdit: false,
       canApprove: false,
       canGenerate: false,
       canVerifyActivity: false,
     });
     assert.ok(opActions.some((a) => a.href === '/field'));
     assert.equal(opActions.some((a) => a.href === '/operators'), false);
-    assert.equal(opActions.some((a) => a.href === '/activities?tab=water-loss'), false);
+    assert.equal(opActions.some((a) => a.href === '/analytics?tab=water-loss'), false);
+    assert.equal(opActions.some((a) => a.href === '/sites?tab=gensets'), false);
   });
 
   it('indexes sites, operators, and job orders and ranks prefix matches first', () => {

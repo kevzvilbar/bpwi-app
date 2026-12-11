@@ -7,10 +7,19 @@ import {
   getPrimaryNavItems,
   isDrawerItemActive,
   isPrimaryNavActive,
+  resolveActivitiesLegacyRedirect,
   resolveActivitiesTab,
+  resolveAnalyticsTab,
   resolveReportsTab,
   resolveWorkspaceMode,
 } from '../navigation.ts';
+import {
+  getDefaultTabForSetupGroup,
+  getSetupGroupForTab,
+  getTabsForSetupGroup,
+  SETUP_GROUPS,
+  shouldShowSetupSubTabs,
+} from '../setup-tabs.ts';
 
 describe('navigation workspace & role helpers', () => {
   it('resolves operator to field workspace and all other roles to ops workspace', () => {
@@ -20,7 +29,7 @@ describe('navigation workspace & role helpers', () => {
     }
   });
 
-  it('builds 5 primary nav tabs for operator and 5 for ops roles', () => {
+  it('builds 5 primary nav tabs for operator and 5 for ops roles (with Sites replacing Standby)', () => {
     const fieldNav = getPrimaryNavItems('operator');
     assert.equal(fieldNav.length, 5);
     assert.deepEqual(
@@ -42,15 +51,15 @@ describe('navigation workspace & role helpers', () => {
         [
           { label: 'Schedule', href: '/' },
           { label: 'Monitor', href: '/activities' },
+          { label: 'Sites', href: '/sites' },
           { label: 'PM Plan', href: '/pm' },
           { label: 'Reports', href: '/reports' },
-          { label: 'Standby', href: '/call-sheet' },
         ],
       );
     }
   });
 
-  it('builds role-gated drawer sections for operator, delegated operator, manager, admin, scheduler, and viewer', () => {
+  it('builds role-gated 4-group office sidebar and preserves field operator drawer sections', () => {
     const opSections = getDrawerSections({
       role: 'operator',
       isAdmin: false,
@@ -92,16 +101,28 @@ describe('navigation workspace & role helpers', () => {
       pendingReportsCount: 5,
     });
     assert.deepEqual(
-      adminSections.map((s) => s.id),
-      ['operations', 'admin'],
+      adminSections.map((s) => ({ id: s.id, title: s.title })),
+      [
+        { id: 'daily', title: 'Daily Operations' },
+        { id: 'assets', title: 'Assets & Maintenance' },
+        { id: 'reports', title: 'Reports & Analytics' },
+        { id: 'team', title: 'Team & Setup' },
+      ],
     );
-    assert.equal(adminSections[1].title, 'Administration');
     assert.deepEqual(
       adminSections[0].items.map((i) => i.id),
-      ['ops-schedule', 'ops-monitor', 'ops-sites', 'ops-pavia', 'ops-pm', 'ops-standby', 'ops-inventory', 'ops-nwrb', 'ops-reports'],
+      ['ops-monitor', 'ops-schedule', 'ops-standby'],
     );
     assert.deepEqual(
       adminSections[1].items.map((i) => i.id),
+      ['ops-sites', 'ops-pavia', 'ops-pm', 'ops-inventory'],
+    );
+    assert.deepEqual(
+      adminSections[2].items.map((i) => i.id),
+      ['ops-reports', 'ops-nwrb', 'ops-analytics'],
+    );
+    assert.deepEqual(
+      adminSections[3].items.map((i) => i.id),
       ['adm-generate', 'adm-requests', 'adm-org', 'adm-setup'],
     );
 
@@ -112,13 +133,13 @@ describe('navigation workspace & role helpers', () => {
       canApprove: false,
       canVerifyActivity: true,
     });
-    assert.equal(managerSections[1].title, 'Management');
+    assert.equal(managerSections[3].title, 'Team & Setup');
     assert.deepEqual(
-      managerSections[0].items.map((i) => i.id),
-      ['ops-schedule', 'ops-monitor', 'ops-sites', 'ops-pavia', 'ops-pm', 'ops-standby', 'ops-inventory', 'ops-nwrb', 'ops-reports'],
+      managerSections[2].items.map((i) => i.id),
+      ['ops-reports', 'ops-nwrb', 'ops-analytics'],
     );
     assert.deepEqual(
-      managerSections[1].items.map((i) => i.id),
+      managerSections[3].items.map((i) => i.id),
       ['adm-requests', 'adm-org'],
     );
 
@@ -130,7 +151,7 @@ describe('navigation workspace & role helpers', () => {
       canVerifyActivity: true,
     });
     assert.deepEqual(
-      schedulerSections[1].items.map((i) => i.id),
+      schedulerSections[3].items.map((i) => i.id),
       ['adm-generate', 'adm-org'],
     );
 
@@ -143,11 +164,11 @@ describe('navigation workspace & role helpers', () => {
     });
     assert.deepEqual(
       viewerSections.map((s) => s.id),
-      ['operations'],
+      ['daily', 'assets', 'reports'],
     );
     assert.deepEqual(
-      viewerSections[0].items.map((i) => i.id),
-      ['ops-schedule', 'ops-monitor', 'ops-sites', 'ops-pavia', 'ops-pm', 'ops-standby', 'ops-inventory', 'ops-nwrb', 'ops-reports'],
+      viewerSections[2].items.map((i) => i.id),
+      ['ops-reports', 'ops-nwrb'],
     );
   });
 
@@ -155,17 +176,18 @@ describe('navigation workspace & role helpers', () => {
     assert.equal(isPrimaryNavActive({ matchPath: '/' }, '/'), true);
     assert.equal(isPrimaryNavActive({ matchPath: '/' }, '/activities'), false);
     assert.equal(isPrimaryNavActive({ matchPath: '/activities' }, '/activities'), true);
+    assert.equal(isPrimaryNavActive({ matchPath: '/sites' }, '/sites/Well%201'), true);
 
     assert.equal(
       isDrawerItemActive({ matchPath: '/activities', matchTab: 'monitor' }, '/activities', null),
       true,
     );
     assert.equal(
-      isDrawerItemActive({ matchPath: '/activities', matchTab: 'water-loss' }, '/activities', null),
-      false,
+      isDrawerItemActive({ matchPath: '/analytics', matchTab: 'kpis' }, '/analytics', null),
+      true,
     );
     assert.equal(
-      isDrawerItemActive({ matchPath: '/activities', matchTab: 'water-loss' }, '/activities', 'water-loss'),
+      isDrawerItemActive({ matchPath: '/analytics', matchTab: 'water-loss' }, '/analytics', 'water-loss'),
       true,
     );
     assert.equal(
@@ -178,19 +200,60 @@ describe('navigation workspace & role helpers', () => {
     );
   });
 
-  it('resolves activities and reports tabs safely with role permissions', () => {
-    assert.equal(resolveActivitiesTab('water-loss', true), 'water-loss');
-    assert.equal(resolveActivitiesTab('water-loss', false), 'monitor');
-    assert.equal(resolveActivitiesTab('pavia-plant', true), 'pavia-plant');
-    assert.equal(resolveActivitiesTab('pavia-plant', false), 'pavia-plant');
-    assert.equal(resolveActivitiesTab('kpis', false), 'monitor');
-    assert.equal(resolveActivitiesTab('job-orders', false), 'job-orders');
-    assert.equal(resolveActivitiesTab('bogus', true), 'monitor');
+  it('resolves legacy redirects, 4-tab monitor tabs, analytics tabs, and reports tabs safely', () => {
+    // Legacy redirects preserve valid dates and never loop for non-verifiers
+    assert.equal(resolveActivitiesLegacyRedirect('pavia-plant', null, false), '/pavia-plant');
+    assert.equal(resolveActivitiesLegacyRedirect('pavia-plant', '2026-12-01', true), '/pavia-plant?d=2026-12-01');
+    assert.equal(resolveActivitiesLegacyRedirect('pavia-plant', 'not-a-date', true), '/pavia-plant');
+    assert.equal(resolveActivitiesLegacyRedirect('kpis', '2026-12-01', true), '/analytics?tab=kpis&d=2026-12-01');
+    assert.equal(resolveActivitiesLegacyRedirect('water-loss', '2026-12-01', true), '/analytics?tab=water-loss&d=2026-12-01');
+    assert.equal(resolveActivitiesLegacyRedirect('kpis', '2026-12-01', false), null);
+    assert.equal(resolveActivitiesLegacyRedirect('water-loss', '2026-12-01', false), null);
+    assert.equal(resolveActivitiesLegacyRedirect('job-orders', '2026-12-01', true), null);
 
+    // Operations Monitor keeps only the 4 daily-work tabs
+    assert.equal(resolveActivitiesTab('monitor'), 'monitor');
+    assert.equal(resolveActivitiesTab('routes'), 'routes');
+    assert.equal(resolveActivitiesTab('job-orders'), 'job-orders');
+    assert.equal(resolveActivitiesTab('handovers'), 'handovers');
+    assert.equal(resolveActivitiesTab('pavia-plant'), 'monitor');
+    assert.equal(resolveActivitiesTab('kpis'), 'monitor');
+    assert.equal(resolveActivitiesTab('water-loss'), 'monitor');
+    assert.equal(resolveActivitiesTab('bogus'), 'monitor');
+
+    // Analytics tabs
+    assert.equal(resolveAnalyticsTab(undefined), 'kpis');
+    assert.equal(resolveAnalyticsTab('kpis'), 'kpis');
+    assert.equal(resolveAnalyticsTab('water-loss'), 'water-loss');
+    assert.equal(resolveAnalyticsTab('bogus'), 'kpis');
+
+    // Reports tabs
     assert.equal(resolveReportsTab('generate', { canVerify: true, canSubmitReport: false, canReviewRole: true }), 'generate');
     assert.equal(resolveReportsTab('generate', { canVerify: true, canSubmitReport: false, canReviewRole: false }), 'inbox');
     assert.equal(resolveReportsTab(undefined, { canVerify: false, canSubmitReport: true, canReviewRole: false }), 'my');
     assert.equal(resolveReportsTab('my', { canVerify: true, canSubmitReport: false, canReviewRole: true }), 'inbox');
+  });
+
+  it('maps Setup groups and hides the second tab row when a group has <= 1 tab', () => {
+    assert.deepEqual(
+      SETUP_GROUPS.map((g) => ({ id: g.id, label: g.label, tabs: g.tabs })),
+      [
+        { id: 'people', label: 'People', tabs: ['operators', 'heads'] },
+        { id: 'scheduling', label: 'Scheduling', tabs: ['shifts', 'areas', 'holidays'] },
+        { id: 'access', label: 'Access & Audit', tabs: ['users', 'audit'] },
+      ],
+    );
+    assert.equal(getSetupGroupForTab('operators'), 'people');
+    assert.equal(getSetupGroupForTab('heads'), 'people');
+    assert.equal(getSetupGroupForTab('shifts'), 'scheduling');
+    assert.equal(getSetupGroupForTab('areas'), 'scheduling');
+    assert.equal(getSetupGroupForTab('holidays'), 'scheduling');
+    assert.equal(getSetupGroupForTab('users'), 'access');
+    assert.equal(getSetupGroupForTab('audit'), 'access');
+    assert.equal(getDefaultTabForSetupGroup('scheduling'), 'shifts');
+    assert.equal(getDefaultTabForSetupGroup('access'), 'users');
+    assert.equal(shouldShowSetupSubTabs(getTabsForSetupGroup('access')), true);
+    assert.equal(shouldShowSetupSubTabs(['audit']), false);
   });
 
   it('orders mobile shell CSS overrides after desktop hide defaults in globals.css imports', () => {

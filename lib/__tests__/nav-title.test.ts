@@ -8,6 +8,7 @@ describe('getDocumentTitle & getMobileHeaderLabel', () => {
     assert.equal(getDocumentTitle('/activities', 'BPWI', 'Ops'), 'Operations Monitor · BPWI');
     assert.equal(getDocumentTitle('/activities', 'BPWI', 'Ops', 'field'), 'My Activities · BPWI');
     assert.equal(getDocumentTitle('/pavia-plant', 'BPWI', 'Ops'), 'Pavia Plant · BPWI');
+    assert.equal(getDocumentTitle('/analytics', 'BPWI', 'Ops'), 'Analytics · BPWI');
     assert.equal(getDocumentTitle('/field', 'BPWI', 'Ops'), 'Tasks · BPWI');
     assert.equal(getDocumentTitle('/mobile', 'BPWI', 'Ops'), 'Tasks · BPWI');
     assert.equal(getDocumentTitle('/requests/123', 'BPWI', 'Ops'), 'Change Requests · BPWI');
@@ -20,6 +21,7 @@ describe('getDocumentTitle & getMobileHeaderLabel', () => {
     assert.equal(getMobileHeaderLabel('/activities', 'field'), 'My Activities');
     assert.equal(getMobileHeaderLabel('/pm', 'field'), 'PM Plan');
     assert.equal(getMobileHeaderLabel('/pavia-plant'), 'Pavia Plant');
+    assert.equal(getMobileHeaderLabel('/analytics'), 'Analytics');
     assert.equal(getMobileHeaderLabel('/operators'), 'Setup');
   });
 

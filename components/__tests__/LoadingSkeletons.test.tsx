@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import RootLoading from '@/app/loading';
 import ActivitiesLoading from '@/app/activities/loading';
+import AnalyticsLoading from '@/app/analytics/loading';
 import CallSheetLoading from '@/app/call-sheet/loading';
 import FieldLoading from '@/app/field/loading';
 import GenerateLoading from '@/app/generate/loading';
@@ -21,6 +22,7 @@ import SiteDetailLoading from '@/app/sites/[site]/loading';
 const ROUTE_SKELETONS = [
   { route: '/', Component: RootLoading, label: 'Loading schedule' },
   { route: '/activities', Component: ActivitiesLoading, label: 'Loading daily activities' },
+  { route: '/analytics', Component: AnalyticsLoading, label: 'Loading analytics' },
   { route: '/call-sheet', Component: CallSheetLoading, label: 'Loading standby call sheet' },
   { route: '/field', Component: FieldLoading, label: 'Loading field workspace' },
   { route: '/generate', Component: GenerateLoading, label: 'Loading schedule generator' },

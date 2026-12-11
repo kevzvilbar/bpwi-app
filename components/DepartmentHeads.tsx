@@ -389,7 +389,7 @@ export default function DepartmentHeads(p: { people: Person[]; grants: Grant[]; 
           </>
         )}
         <p style={{ margin: 0, fontSize: 12, color: 'var(--text-secondary)' }}>
-          Everything a department head changes is recorded in the Activity log under their name.
+          Everything a department head changes is recorded in the Audit Log under their name.
         </p>
       </section>
 

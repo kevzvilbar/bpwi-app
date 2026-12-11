@@ -28,6 +28,7 @@ export interface CommandPaletteProps {
   onClose: () => void;
   role: string;
   isAdmin: boolean;
+  canEdit?: boolean;
   canApprove: boolean;
   canGenerate: boolean;
   canVerifyActivity: boolean;
@@ -39,6 +40,7 @@ function CommandPaletteInner({
   onClose,
   role,
   isAdmin,
+  canEdit,
   canApprove,
   canGenerate,
   canVerifyActivity,
@@ -86,13 +88,14 @@ function CommandPaletteInner({
     const actions = buildQuickActionCommands({
       role,
       isAdmin,
+      canEdit,
       canApprove,
       canGenerate,
       canVerifyActivity,
     });
     const dynamic = effectiveIndex ? buildSearchCommandItems(effectiveIndex) : [];
     return [...dynamic, ...actions];
-  }, [role, isAdmin, canApprove, canGenerate, canVerifyActivity, effectiveIndex]);
+  }, [role, isAdmin, canEdit, canApprove, canGenerate, canVerifyActivity, effectiveIndex]);
 
   const groups = useMemo(
     () => filterAndRankCommands(allItems, query, query.trim() ? 8 : 5),
@@ -238,6 +241,7 @@ export default function CommandPalette(props: CommandPaletteProps) {
       onClose={props.onClose}
       role={props.role}
       isAdmin={props.isAdmin}
+      canEdit={props.canEdit}
       canApprove={props.canApprove}
       canGenerate={props.canGenerate}
       canVerifyActivity={props.canVerifyActivity}

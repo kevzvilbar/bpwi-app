@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import Link from 'next/link';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { formatManila, formatShortDayDate } from '@/lib/date';
 import {
@@ -38,8 +39,9 @@ export interface MonitorAlertBarProps {
   showSetupHealth: boolean;
   schemaWarning: string;
   showPaviaDue: boolean;
+  canLogPavia: boolean;
+  paviaLogHref?: string;
   today: string;
-  onLogPavia: () => void;
   onDismissPavia: () => void;
   facilityStatuses: readonly FacilityStatus[];
   myFlagged: readonly DailyActivityRow[];
@@ -57,8 +59,9 @@ export default function MonitorAlertBar({
   showSetupHealth,
   schemaWarning,
   showPaviaDue,
+  canLogPavia,
+  paviaLogHref = '/pavia-plant?log=1',
   today,
-  onLogPavia,
   onDismissPavia,
   facilityStatuses,
   myFlagged,
@@ -262,11 +265,11 @@ export default function MonitorAlertBar({
           <span className="desktop-only">Not logged today yet.</span>
         </span>
       ),
-      action: (
-        <button type="button" className="btn btn-primary btn-xs" onClick={onLogPavia}>
+      action: canLogPavia ? (
+        <Link href={paviaLogHref} className="btn btn-primary btn-xs">
           Log<span className="desktop-only"> meters</span>
-        </button>
-      ),
+        </Link>
+      ) : undefined,
       onDismiss: onDismissPavia,
     });
   }

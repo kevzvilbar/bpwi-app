@@ -35,9 +35,6 @@ import {
 
 const ActivityLoggerModal = dynamic(() => import('@/components/ActivityLoggerModal'), { ssr: false });
 const PrintableActivityReport = dynamic(() => import('@/components/PrintableActivityReport'), { ssr: false });
-const ActivitiesKpiTab = dynamic(() => import('@/components/ActivitiesKpiTab'), { ssr: false });
-const ActivitiesPaviaPlantTab = dynamic(() => import('@/components/ActivitiesPaviaPlantTab'), { ssr: false });
-const ActivitiesWaterLossTab = dynamic(() => import('@/components/ActivitiesWaterLossTab'), { ssr: false });
 const ActivitiesRoutesTab = dynamic(() => import('@/components/ActivitiesRoutesTab'), { ssr: false });
 const JobOrdersTab = dynamic(() => import('@/components/JobOrdersTab'), { ssr: false });
 const ShiftHandoversTab = dynamic(() => import('@/components/ShiftHandoversTab'), { ssr: false });
@@ -99,7 +96,6 @@ export default function ActivitiesMonitor(p: {
   trends?: {
     activitiesDaily?: SparklinePoint[];
     plantDistDaily?: SparklinePoint[];
-    waterLossDaily?: SparklinePoint[];
   };
   schemaWarning: string;
 }) {
@@ -107,7 +103,8 @@ export default function ActivitiesMonitor(p: {
   const [tab, setTab] = useState<ActivitiesTabId>(p.initialTab ?? 'monitor');
   const [activities, setActivities] = useState<DailyActivityRow[]>(p.activities);
   const [mySignature, setMySignature] = useState<string | null>(p.userSignatureData ?? null);
-  const [paviaTodayDone, setPaviaTodayDone] = useState<boolean>(p.paviaTodayReadingLogged ?? true);
+  const paviaTodayDone = p.paviaTodayReadingLogged ?? true;
+  const canLogPaviaReadings = p.canLogActivity || p.isAdmin || p.role === 'manager';
 
   useEffect(() => {
     setMySignature(p.userSignatureData ?? null);
@@ -121,10 +118,6 @@ export default function ActivitiesMonitor(p: {
     window.addEventListener(USER_SIGNATURE_UPDATED_EVENT, onSigUpdated);
     return () => window.removeEventListener(USER_SIGNATURE_UPDATED_EVENT, onSigUpdated);
   }, []);
-
-  useEffect(() => {
-    setPaviaTodayDone(p.paviaTodayReadingLogged ?? true);
-  }, [p.paviaTodayReadingLogged]);
 
   useEffect(() => {
     if (p.initialTab) setTab(p.initialTab);
@@ -179,7 +172,6 @@ export default function ActivitiesMonitor(p: {
   const [pendingDeleteAct, setPendingDeleteAct] = useState<DailyActivityRow | null>(null);
   const [deletingAct, setDeletingAct] = useState(false);
   const [paviaReminderDismissed, setPaviaReminderDismissed] = useState(false);
-  const [openPaviaLogOnMount, setOpenPaviaLogOnMount] = useState(false);
   const [banner, setBanner] = useState<{ tone: 'ok' | 'danger'; text: string } | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [focusedRowIdx, setFocusedRowIdx] = useState<number>(-1);
@@ -650,7 +642,7 @@ export default function ActivitiesMonitor(p: {
           title={p.canVerifyActivity ? 'Operations Monitor' : 'My Activities'}
           subtitle={
             p.canVerifyActivity
-              ? 'Live duty feed, routes, job orders, shift handovers, KPIs & water loss'
+              ? 'Live duty feed, routes, job orders & shift handovers'
               : 'Your field logs, routes, job orders & shift handovers'
           }
           actions={
@@ -681,12 +673,10 @@ export default function ActivitiesMonitor(p: {
         isAdmin={p.isAdmin}
         showSetupHealth={p.isAdmin && tab === 'monitor'}
         schemaWarning={p.schemaWarning}
-        showPaviaDue={!paviaTodayDone && !paviaReminderDismissed && tab !== 'pavia-plant' && (p.canLogActivity || p.canVerifyActivity)}
+        showPaviaDue={!paviaTodayDone && !paviaReminderDismissed && (p.canLogActivity || p.canVerifyActivity)}
+        canLogPavia={canLogPaviaReadings}
+        paviaLogHref="/pavia-plant?log=1"
         today={p.today}
-        onLogPavia={() => {
-          setOpenPaviaLogOnMount(true);
-          handleTabChange('pavia-plant');
-        }}
         onDismissPavia={() => setPaviaReminderDismissed(true)}
         facilityStatuses={p.facilityStatuses ?? []}
         myFlagged={myFlagged}
@@ -729,9 +719,6 @@ export default function ActivitiesMonitor(p: {
           <span className={`today-summary-sub ${openHighJos > 0 ? 'tone-danger' : 'tone-ok'}`}>
             {openHighJos > 0 ? `${openHighJos} high priority` : 'No high priority'}
           </span>
-          {p.trends?.waterLossDaily && (
-            <Sparkline points={p.trends.waterLossDaily} label="14-day water loss trend" unit="m³" tone="danger" width={96} height={22} />
-          )}
         </div>
         <div className="today-summary-cell">
           <span className="today-summary-label">Plant Meter</span>
@@ -756,13 +743,6 @@ export default function ActivitiesMonitor(p: {
             { id: 'routes', label: `Routes (${dateActivities.filter((a) => isValidCoordinate(a.gps_lat, a.gps_lng)).length})` },
             { id: 'job-orders', label: `Job Orders (${openJoCount} open)` },
             { id: 'handovers', label: `Handovers (${handovers.filter((h) => !h.is_sample && h.handover_date === p.date).length})` },
-            { id: 'pavia-plant', label: 'Pavia Plant' },
-            ...(p.canVerifyActivity
-              ? [
-                  { id: 'kpis' as const, label: 'KPIs & Fuel' },
-                  { id: 'water-loss' as const, label: 'Water Loss' },
-                ]
-              : []),
           ]}
         />
       </div>
@@ -1106,46 +1086,6 @@ export default function ActivitiesMonitor(p: {
           dateActivities={dateActivities} idleOnDutyCount={idleOnDutyCount} openHighJos={openHighJos} overduePms={overduePms}
           handovers={handovers} operators={p.operators} stationAreas={stationAreas} opBy={opBy} areaBy={areaBy}
           onHandoverCreated={(ho) => setHandovers((prev) => [ho, ...prev])} onBannerMsg={handleExternalBannerMsg}
-        />
-      )}
-
-      {tab === 'pavia-plant' && (
-        <ActivitiesPaviaPlantTab
-          openReadingOnMount={openPaviaLogOnMount}
-          anchorDate={p.date}
-          today={p.today}
-          orgId={p.orgId}
-          orgName={p.orgName}
-          userId={p.userId}
-          role={p.role}
-          operatorId={p.operatorId}
-          canLogReadings={p.canLogActivity || p.isAdmin || p.role === 'manager'}
-          canManageCosts={p.isAdmin || p.role === 'manager'}
-          canLogActivity={p.canLogActivity}
-          canLogSampleActivity={p.canLogSampleActivity}
-          operators={p.operators}
-          areas={p.areas}
-          shifts={p.shifts}
-          assignments={dateAssignments}
-          pmLocations={pmLocations}
-          canManagePmLocations={p.canManagePmLocations ?? p.isAdmin}
-          onPmLocationAdded={(row) => setPmLocations((prev) => (prev.some((x) => x.id === row.id) ? prev : [...prev, row]))}
-          onTodayReadingSaved={() => setPaviaTodayDone(true)}
-        />
-      )}
-
-      {tab === 'kpis' && p.canVerifyActivity && (
-        <ActivitiesKpiTab anchorDate={p.date} operators={p.operators} areas={p.areas} shifts={p.shifts} />
-      )}
-
-      {tab === 'water-loss' && p.canVerifyActivity && (
-        <ActivitiesWaterLossTab
-          anchorDate={p.date}
-          orgName={p.orgName}
-          operators={p.operators}
-          profiles={p.profiles}
-          areas={p.areas}
-          pmLocations={pmLocations}
         />
       )}
 

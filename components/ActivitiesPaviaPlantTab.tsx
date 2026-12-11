@@ -412,6 +412,18 @@ export default function ActivitiesPaviaPlantTab({
       setReadingModalDate(today);
       setReadingModalOpen(true);
     }
+    if (openReadingOnMount && typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      if (params.has('log')) {
+        params.delete('log');
+        const qs = params.toString();
+        window.history.replaceState(
+          window.history.state,
+          '',
+          qs ? `${window.location.pathname}?${qs}` : window.location.pathname,
+        );
+      }
+    }
     // Only on mount: the flag is a one-shot request from the banner.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

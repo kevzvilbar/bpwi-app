@@ -944,6 +944,7 @@ export default function Nav(p: {
           onClose={() => setPaletteOpen(false)}
           role={p.role}
           isAdmin={p.isAdmin}
+          canEdit={p.canEdit}
           canApprove={Boolean(p.canApprove)}
           canGenerate={canGenerate}
           canVerifyActivity={canVerifyActivity}

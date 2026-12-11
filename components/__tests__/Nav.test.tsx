@@ -82,9 +82,9 @@ describe('Nav role-based workspaces', () => {
     expect(screen.queryByRole('dialog', { name: 'App menu' })).not.toBeInTheDocument();
   });
 
-  it('renders Operations Hub (5 bottom tabs + all 5 domain sidebar groups) for admins', async () => {
-    mockPathname = '/activities';
-    window.history.replaceState(null, '', '/activities?tab=water-loss');
+  it('renders Operations Hub (5 bottom tabs with Sites + 4 domain sidebar groups) for admins', async () => {
+    mockPathname = '/analytics';
+    window.history.replaceState(null, '', '/analytics?tab=water-loss');
     const user = userEvent.setup();
 
     render(
@@ -106,23 +106,27 @@ describe('Nav role-based workspaces', () => {
     const bottomNav = screen.getByRole('navigation', { name: 'Bottom navigation' });
     expect(bottomNav.querySelectorAll('a')).toHaveLength(5);
     expect(bottomNav).toHaveAttribute('data-cols', '5');
+    expect(within(bottomNav).getByRole('link', { name: 'Sites' })).toHaveAttribute('href', '/sites');
+    expect(within(bottomNav).queryByRole('link', { name: 'Standby' })).not.toBeInTheDocument();
 
-    expect(within(sidebarNav).getByText('Operations')).toBeInTheDocument();
-    expect(within(sidebarNav).getByText('Administration')).toBeInTheDocument();
-    expect(within(sidebarNav).getByRole('link', { name: 'Operations Monitor' })).toHaveAttribute('aria-current', 'page');
+    expect(within(sidebarNav).getByText('Daily Operations')).toBeInTheDocument();
+    expect(within(sidebarNav).getByText('Assets & Maintenance')).toBeInTheDocument();
+    expect(within(sidebarNav).getByText('Reports & Analytics')).toBeInTheDocument();
+    expect(within(sidebarNav).getByText('Team & Setup')).toBeInTheDocument();
+    expect(within(sidebarNav).getByRole('link', { name: 'Analytics' })).toHaveAttribute('aria-current', 'page');
     expect(within(sidebarNav).getByText('2 pending')).toBeInTheDocument();
     expect(within(sidebarNav).getByText('3 pending')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /open menu/i }));
     const drawer = screen.getByRole('dialog', { name: 'App menu' });
     expect(within(drawer).getByText('Operations Hub')).toBeInTheDocument();
-    expect(within(drawer).getByRole('link', { name: 'Operations Monitor' })).toHaveAttribute('aria-current', 'page');
+    expect(within(drawer).getByRole('link', { name: 'Analytics' })).toHaveAttribute('aria-current', 'page');
 
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('dialog', { name: 'App menu' })).not.toBeInTheDocument();
   });
 
-  it('shows manager management items without admin-only setup or schedule generation', () => {
+  it('shows manager items under Team & Setup without admin-only setup or schedule generation', () => {
     mockPathname = '/reports';
 
     render(
@@ -137,8 +141,9 @@ describe('Nav role-based workspaces', () => {
     );
 
     const sidebarNav = screen.getByRole('navigation', { name: 'Main navigation' });
-    expect(within(sidebarNav).getByText('Management')).toBeInTheDocument();
+    expect(within(sidebarNav).getByText('Team & Setup')).toBeInTheDocument();
     expect(within(sidebarNav).getByRole('link', { name: 'Operations Monitor' })).toBeInTheDocument();
+    expect(within(sidebarNav).getByRole('link', { name: 'Analytics' })).toBeInTheDocument();
     expect(within(sidebarNav).getByRole('link', { name: 'Change Requests' })).toBeInTheDocument();
     expect(within(sidebarNav).getByRole('link', { name: 'Org Chart' })).toBeInTheDocument();
     expect(within(sidebarNav).queryByRole('link', { name: /Operators, Users & Setup/i })).not.toBeInTheDocument();

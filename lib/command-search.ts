@@ -31,11 +31,13 @@ const GROUP_ORDER: readonly { category: CommandCategory; label: string }[] = [
 export function buildQuickActionCommands(ctx: {
   role: string;
   isAdmin: boolean;
+  canEdit?: boolean;
   canApprove: boolean;
   canGenerate: boolean;
   canVerifyActivity: boolean;
 }): CommandItem[] {
   const isField = ctx.role === 'operator';
+  const canManageAssets = Boolean(ctx.canEdit);
   const items: CommandItem[] = [
     ...(isField
       ? [{ id: 'act-field', category: 'actions' as const, title: "Today's Tasks & Shift", subtitle: 'Field workspace home', href: '/field', keywords: ['mobile', 'today', 'tasks'] }]
@@ -129,7 +131,7 @@ export function buildQuickActionCommands(ctx: {
         category: 'actions',
         title: 'KPIs & Fuel Analytics',
         subtitle: 'Operator scorecard & fuel consumption',
-        href: '/activities?tab=kpis',
+        href: '/analytics?tab=kpis',
         keywords: ['analytics', 'fuel', 'scorecard'],
       },
       {
@@ -137,8 +139,8 @@ export function buildQuickActionCommands(ctx: {
         category: 'actions',
         title: 'Water Loss Tabulation',
         subtitle: 'Backwash & flushing loss summary',
-        href: '/activities?tab=water-loss',
-        keywords: ['backwash', 'flushing', 'nrw'],
+        href: '/analytics?tab=water-loss',
+        keywords: ['analytics', 'backwash', 'flushing', 'nrw'],
       },
     );
   }
@@ -165,7 +167,7 @@ export function buildQuickActionCommands(ctx: {
     });
   }
 
-  if (ctx.isAdmin || ctx.role === 'manager' || ctx.role === 'scheduler') {
+  if (canManageAssets) {
     items.push(
       {
         id: 'act-sites-locations',
@@ -183,15 +185,18 @@ export function buildQuickActionCommands(ctx: {
         href: '/sites?tab=gensets',
         keywords: ['gensets', 'generators', 'assignments', 'swap', 'transfer'],
       },
-      {
-        id: 'act-org',
-        category: 'actions',
-        title: 'Org Chart',
-        subtitle: 'Reporting structure & plant seats',
-        href: '/org-chart',
-        keywords: ['team', 'hierarchy'],
-      },
     );
+  }
+
+  if (ctx.isAdmin || ctx.role === 'manager' || ctx.role === 'scheduler') {
+    items.push({
+      id: 'act-org',
+      category: 'actions',
+      title: 'Org Chart',
+      subtitle: 'Reporting structure & plant seats',
+      href: '/org-chart',
+      keywords: ['team', 'hierarchy'],
+    });
   }
 
   if (ctx.isAdmin) {
@@ -199,7 +204,7 @@ export function buildQuickActionCommands(ctx: {
       id: 'act-setup',
       category: 'actions',
       title: 'Operators, Users & Setup',
-      subtitle: 'Roster staff, shift codes, locations & audit',
+      subtitle: 'Roster staff, shift codes, access & audit log',
       href: '/operators',
       keywords: ['admin', 'users', 'settings', 'audit'],
     });

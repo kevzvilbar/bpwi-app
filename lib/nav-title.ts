@@ -12,6 +12,7 @@ const ROUTE_TITLES: Array<{ prefix: string; title: string; mobileTitle?: string 
   { prefix: '/call-sheet', title: 'Standby', mobileTitle: 'Standby' },
   { prefix: '/inventory', title: 'Inventory', mobileTitle: 'Inventory' },
   { prefix: '/nwrb', title: 'NWRB Extraction', mobileTitle: 'NWRB' },
+  { prefix: '/analytics', title: 'Analytics', mobileTitle: 'Analytics' },
   { prefix: '/reports', title: 'Reports', mobileTitle: 'Reports' },
   { prefix: '/requests', title: 'Change Requests', mobileTitle: 'Requests' },
   { prefix: '/operators', title: 'Operators & Setup', mobileTitle: 'Setup' },

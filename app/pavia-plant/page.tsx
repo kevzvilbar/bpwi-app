@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
 export default async function PaviaPlantCockpitPage({
   searchParams,
 }: {
-  searchParams: Promise<{ d?: string }>;
+  searchParams: Promise<{ d?: string; log?: string }>;
 }) {
   const sp = await searchParams;
   const p = await getProfile();
@@ -18,6 +18,7 @@ export default async function PaviaPlantCockpitPage({
 
   const today = manilaToday();
   const anchorDate = /^\d{4}-\d{2}-\d{2}$/.test(sp.d ?? '') ? sp.d! : today;
+  const openReadingOnMount = sp.log === '1';
 
   const [areasRes, opsRes, staffPhones, shiftsRes, asgRes, locationsRes] = await Promise.all([
     p.sb
@@ -37,7 +38,7 @@ export default async function PaviaPlantCockpitPage({
     p.sb
       .from('schedule_assignments')
       .select('operator_id, schedule_date, shift_type_id, area_code_id')
-      .eq('schedule_date', today),
+      .eq('schedule_date', anchorDate),
     fetchPmLocations(p.sb, { includeOrganizationId: true }),
   ]);
 
@@ -48,6 +49,7 @@ export default async function PaviaPlantCockpitPage({
   return (
     <div style={{ maxWidth: 1440, margin: '0 auto', padding: '12px 16px 48px' }} className="stack-md">
       <ActivitiesPaviaPlantTab
+        openReadingOnMount={openReadingOnMount}
         anchorDate={anchorDate}
         today={today}
         orgId={p.orgId}

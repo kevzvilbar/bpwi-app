@@ -326,13 +326,34 @@ describe('ActivitiesMonitor Stage 1 & Stage 2 upgrades', () => {
     expect(updatePayloads[0].payload.status).toBe('verified');
   });
 
-  it('shows "meter due" once: the banner carries the alarm, the KPI stays calm, and the page is named Operations Monitor', () => {
+  it('shows "meter due" once: the banner carries the alarm with a link to /pavia-plant?log=1, the KPI stays calm, and Monitor has 4 tabs', () => {
     renderMonitor({ paviaTodayReadingLogged: false, canLogActivity: true });
     expect(screen.getByRole('heading', { level: 1, name: 'Operations Monitor' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^Log/ })).toBeInTheDocument();
+    const logLink = screen.getByRole('link', { name: /^Log/ });
+    expect(logLink).toHaveAttribute('href', '/pavia-plant?log=1');
     const summary = screen.getByRole('region', { name: 'Today operations summary' });
     expect(within(summary).getByText('Not yet')).toBeInTheDocument();
     expect(within(summary).queryByText('Due')).not.toBeInTheDocument();
+    // Monitor exposes only the 4 daily-work tabs
+    const tabList = screen.getByRole('tablist', { name: 'Activity monitoring sections' });
+    expect(within(tabList).getAllByRole('tab')).toHaveLength(4);
+    expect(within(tabList).queryByRole('tab', { name: 'Pavia Plant' })).not.toBeInTheDocument();
+    expect(within(tabList).queryByRole('tab', { name: 'KPIs & Fuel' })).not.toBeInTheDocument();
+    expect(within(tabList).queryByRole('tab', { name: 'Water Loss' })).not.toBeInTheDocument();
+  });
+
+  it('shows the Pavia meter reminder to schedulers without a dead Log meters button', () => {
+    renderMonitor({
+      role: 'scheduler',
+      isAdmin: false,
+      canLogActivity: false,
+      canVerifyActivity: true,
+      paviaTodayReadingLogged: false,
+    });
+    const alertRegion = screen.getByRole('status', { name: 'Operations alerts' });
+    expect(within(alertRegion).getByText(/Pavia Plant Meter Reading Due/i)).toBeInTheDocument();
+    expect(within(alertRegion).queryByRole('link', { name: /^Log/ })).not.toBeInTheDocument();
+    expect(within(alertRegion).queryByRole('button', { name: /^Log/ })).not.toBeInTheDocument();
   });
 
   it('shows the Head flag comment inline in list view and in a top banner for the sender', () => {
@@ -421,6 +442,6 @@ describe('ActivitiesMonitor Stage 1 & Stage 2 upgrades', () => {
     await user.click(expandBtn);
     expect(within(alertRegion).getByRole('button', { name: 'Hide' })).toHaveAttribute('aria-expanded', 'true');
     expect(within(alertRegion).getByText(/Setup Notice:/i)).toBeInTheDocument();
-    expect(within(alertRegion).getByRole('button', { name: /^Log/ })).toBeInTheDocument();
+    expect(within(alertRegion).getByRole('link', { name: /^Log/ })).toHaveAttribute('href', '/pavia-plant?log=1');
   });
 });

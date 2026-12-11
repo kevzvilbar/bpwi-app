@@ -1,3 +1,4 @@
+import { redirect } from 'next/navigation';
 import { deriveFacilityStatuses } from '@/lib/facility-outage';
 import { getProfile } from '@/lib/profile';
 import { manilaToday } from '@/lib/date';
@@ -20,11 +21,9 @@ import type { ActivityProfileLookup } from '@/lib/activity-report-parameters';
 import {
   buildDailyCountSeries,
   buildDailyMeterSeries,
-  buildDailyWaterLossSeries,
   type SparklinePoint,
 } from '@/lib/sparklines';
-import { buildWaterLossTabulation, type WaterLossRawRow } from '@/lib/water-loss-tabulation';
-import { resolveActivitiesTab } from '@/lib/navigation';
+import { resolveActivitiesLegacyRedirect, resolveActivitiesTab } from '@/lib/navigation';
 import { fetchAllPages } from '@/lib/query-pagination';
 import { attachPhoneNumbers, canViewStaffPhones, fetchStaffPhoneMaps } from '@/lib/staff-phones';
 import ActivitiesMonitor from '@/components/ActivitiesMonitor';
@@ -68,7 +67,9 @@ export default async function ActivitiesPage({
 }) {
   const sp = await searchParams;
   const p = await getProfile();
-  const initialTab = resolveActivitiesTab(sp.tab, p.canVerifyActivity);
+  const legacyRedirect = resolveActivitiesLegacyRedirect(sp.tab, sp.d, p.canVerifyActivity);
+  if (legacyRedirect) redirect(legacyRedirect);
+  const initialTab = resolveActivitiesTab(sp.tab);
   const initialOpId = typeof sp.op === 'string' && sp.op.trim() ? sp.op.trim() : '';
   const today = manilaToday();
   const date = /^\d{4}-\d{2}-\d{2}$/.test(sp.d ?? '') ? sp.d! : today;
@@ -140,7 +141,7 @@ export default async function ActivitiesPage({
     fetchAllPages((from, to) => {
       let q = p.sb
         .from('daily_activities')
-        .select('id, activity_date, activity_type, status, area_code_id, site_or_well, lead_operator_id, crew_operator_ids, verified_by, started_at, completed_at, details, is_sample')
+        .select('id, activity_date')
         .eq('is_sample', false)
         .gte('activity_date', trendFrom)
         .lte('activity_date', date)
@@ -224,10 +225,6 @@ export default async function ActivitiesPage({
 
   const recentTrendRows = recentActsTrendRes.error ? [] : (recentActsTrendRes.data ?? []);
   const activitiesDaily = buildDailyCountSeries(recentTrendRows.map((r) => String(r.activity_date)));
-  const wlTabulation = buildWaterLossTabulation(recentTrendRows as unknown as WaterLossRawRow[]);
-  const waterLossDaily = buildDailyWaterLossSeries(
-    wlTabulation.entries.map((e) => ({ activity_date: e.activityDate, volumeM3: e.volumeM3 ?? 0 })),
-  );
   let plantDistDaily: SparklinePoint[] = [];
   if (paviaTableReady && !paviaTrendRes.error && Array.isArray(paviaTrendRes.data)) {
     const rawReadings = paviaTrendRes.data.filter(
@@ -308,7 +305,7 @@ export default async function ActivitiesPage({
       routeBasesTableReady={routeBasesTableReady}
       canManagePmLocations={p.canEdit}
       paviaTodayReadingLogged={paviaTodayReadingLogged}
-      trends={{ activitiesDaily, plantDistDaily, waterLossDaily }}
+      trends={{ activitiesDaily, plantDistDaily }}
       facilityStatuses={deriveFacilityStatuses((outageRes.data ?? []) as Parameters<typeof deriveFacilityStatuses>[0])}
       schemaWarning={schemaWarning}
     />

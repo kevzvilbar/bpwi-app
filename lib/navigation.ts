@@ -64,10 +64,13 @@ export interface NavRoleContext {
   pendingReportsCount?: number;
 }
 
-export type ActivitiesTabId = 'monitor' | 'routes' | 'job-orders' | 'handovers' | 'pavia-plant' | 'kpis' | 'water-loss';
+export type ActivitiesTabId = 'monitor' | 'routes' | 'job-orders' | 'handovers';
+export type AnalyticsTabId = 'kpis' | 'water-loss';
 export type ReportsTabId = 'my' | 'inbox' | 'generate';
 
 export const NAV_TAB_SYNC_EVENT = 'bpwi-nav-tab-sync';
+
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export function resolveWorkspaceMode(role: string | null | undefined): WorkspaceMode {
   return role === 'operator' ? 'field' : 'ops';
@@ -88,9 +91,9 @@ export function getPrimaryNavItems(role: string | null | undefined): PrimaryNavI
   return [
     { id: 'schedule', href: scheduleHref, matchPath: '/', label: 'Schedule', icon: 'schedule' },
     { id: 'monitor', href: '/activities', matchPath: '/activities', label: 'Monitor', icon: 'activity' },
+    { id: 'sites', href: '/sites', matchPath: '/sites', label: 'Sites', icon: 'sites' },
     { id: 'pm', href: '/pm', matchPath: '/pm', label: 'PM Plan', icon: 'pm' },
     { id: 'reports', href: '/reports', matchPath: '/reports', label: 'Reports', icon: 'reports', badgeKey: 'pendingReports' },
-    { id: 'standby', href: '/call-sheet', matchPath: '/call-sheet', label: 'Standby', icon: 'standby' },
   ];
 }
 
@@ -146,38 +149,55 @@ export function getDrawerSections(ctx: NavRoleContext): DrawerSection[] {
     return sections;
   }
 
+  const reportItems: DrawerNavItem[] = [
+    {
+      id: 'ops-reports',
+      href: '/reports',
+      matchPath: '/reports',
+      label: 'Accomplishment Reports',
+      icon: 'reports',
+      badgeCount: ctx.pendingReportsCount,
+      badgeTone: 'pending',
+    },
+    { id: 'ops-nwrb', href: '/nwrb', matchPath: '/nwrb', label: 'NWRB Extraction', icon: 'water' },
+  ];
+  if (ctx.canVerifyActivity) {
+    reportItems.push({ id: 'ops-analytics', href: '/analytics', matchPath: '/analytics', label: 'Analytics', icon: 'kpi' });
+  }
+
   const sections: DrawerSection[] = [
     {
-      id: 'operations',
-      title: 'Operations',
+      id: 'daily',
+      title: 'Daily Operations',
       items: [
-        { id: 'ops-schedule', href: '/', matchPath: '/', label: 'Monthly Schedule', icon: 'schedule' },
         { id: 'ops-monitor', href: '/activities', matchPath: '/activities', label: 'Operations Monitor', icon: 'activity' },
+        { id: 'ops-schedule', href: '/', matchPath: '/', label: 'Monthly Schedule', icon: 'schedule' },
+        { id: 'ops-standby', href: '/call-sheet', matchPath: '/call-sheet', label: 'Standby Call Sheet', icon: 'standby' },
+      ],
+    },
+    {
+      id: 'assets',
+      title: 'Assets & Maintenance',
+      items: [
         { id: 'ops-sites', href: '/sites', matchPath: '/sites', label: 'Sites & Wells', icon: 'sites' },
         { id: 'ops-pavia', href: '/pavia-plant', matchPath: '/pavia-plant', label: 'Pavia Plant Ops', icon: 'plant' },
         { id: 'ops-pm', href: '/pm', matchPath: '/pm', label: 'PM Plan Calendar', icon: 'pm' },
-        { id: 'ops-standby', href: '/call-sheet', matchPath: '/call-sheet', label: 'Standby Call Sheet', icon: 'standby' },
         { id: 'ops-inventory', href: '/inventory', matchPath: '/inventory', label: 'Consumables Inventory', icon: 'inventory' },
-        { id: 'ops-nwrb', href: '/nwrb', matchPath: '/nwrb', label: 'NWRB Extraction', icon: 'water' },
-        {
-          id: 'ops-reports',
-          href: '/reports',
-          matchPath: '/reports',
-          label: 'Accomplishment Reports',
-          icon: 'reports',
-          badgeCount: ctx.pendingReportsCount,
-          badgeTone: 'pending',
-        },
       ],
+    },
+    {
+      id: 'reports',
+      title: 'Reports & Analytics',
+      items: reportItems,
     },
   ];
 
-  const adminItems: DrawerNavItem[] = [];
+  const teamItems: DrawerNavItem[] = [];
   if (ctx.canGenerate) {
-    adminItems.push({ id: 'adm-generate', href: '/generate', matchPath: '/generate', label: 'Generate Schedule', icon: 'generate' });
+    teamItems.push({ id: 'adm-generate', href: '/generate', matchPath: '/generate', label: 'Generate Schedule', icon: 'generate' });
   }
   if (canManageRequests) {
-    adminItems.push({
+    teamItems.push({
       id: 'adm-requests',
       href: '/requests',
       matchPath: '/requests',
@@ -188,10 +208,10 @@ export function getDrawerSections(ctx: NavRoleContext): DrawerSection[] {
     });
   }
   if (canViewOrg) {
-    adminItems.push({ id: 'adm-org', href: '/org-chart', matchPath: '/org-chart', label: 'Org Chart', icon: 'org' });
+    teamItems.push({ id: 'adm-org', href: '/org-chart', matchPath: '/org-chart', label: 'Org Chart', icon: 'org' });
   }
   if (ctx.isAdmin) {
-    adminItems.push({
+    teamItems.push({
       id: 'adm-setup',
       href: '/operators',
       matchPath: '/operators',
@@ -202,11 +222,11 @@ export function getDrawerSections(ctx: NavRoleContext): DrawerSection[] {
     });
   }
 
-  if (adminItems.length > 0) {
+  if (teamItems.length > 0) {
     sections.push({
-      id: 'admin',
-      title: ctx.isAdmin || ctx.canApprove ? 'Administration' : 'Management',
-      items: adminItems,
+      id: 'team',
+      title: 'Team & Setup',
+      items: teamItems,
     });
   }
 
@@ -229,23 +249,38 @@ export function isDrawerItemActive(
   if (!item.matchTab) return true;
   if (activeTab !== null) return activeTab === item.matchTab;
   if (item.matchPath === '/activities') return item.matchTab === 'monitor';
+  if (item.matchPath === '/analytics') return item.matchTab === 'kpis';
   if (item.matchPath === '/reports') return item.matchTab === 'inbox' || item.matchTab === 'my';
   return false;
 }
 
-export function resolveActivitiesTab(rawTab: string | null | undefined, canVerifyActivity: boolean): ActivitiesTabId {
-  const valid: ActivitiesTabId[] = [
-    'monitor',
-    'routes',
-    'job-orders',
-    'handovers',
-    'pavia-plant',
-    ...(canVerifyActivity ? (['kpis', 'water-loss'] as const) : []),
-  ];
+export function resolveActivitiesLegacyRedirect(
+  rawTab: string | null | undefined,
+  rawDate: string | null | undefined,
+  canVerifyActivity: boolean,
+): string | null {
+  const validDate = typeof rawDate === 'string' && ISO_DATE_RE.test(rawDate) ? rawDate : null;
+  if (rawTab === 'pavia-plant') {
+    return validDate ? `/pavia-plant?d=${validDate}` : '/pavia-plant';
+  }
+  if ((rawTab === 'kpis' || rawTab === 'water-loss') && canVerifyActivity) {
+    const params = new URLSearchParams({ tab: rawTab });
+    if (validDate) params.set('d', validDate);
+    return `/analytics?${params.toString()}`;
+  }
+  return null;
+}
+
+export function resolveActivitiesTab(rawTab: string | null | undefined): ActivitiesTabId {
+  const valid: readonly ActivitiesTabId[] = ['monitor', 'routes', 'job-orders', 'handovers'];
   if (rawTab && (valid as readonly string[]).includes(rawTab)) {
     return rawTab as ActivitiesTabId;
   }
   return 'monitor';
+}
+
+export function resolveAnalyticsTab(rawTab: string | null | undefined): AnalyticsTabId {
+  return rawTab === 'water-loss' ? 'water-loss' : 'kpis';
 }
 
 export function resolveReportsTab(

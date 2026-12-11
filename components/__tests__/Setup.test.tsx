@@ -129,4 +129,40 @@ describe('Setup read-first operator directory & SlideOver drawer', () => {
     await user.click(within(updatedRowEl).getByRole('button', { name: 'Deactivate' }));
     await waitFor(() => expect(updateMock).toHaveBeenCalledTimes(2));
   });
+
+  it('groups Setup into People, Scheduling, and Access & Audit, renames Audit Log, and links Gensets to Sites', async () => {
+    const user = userEvent.setup();
+    render(
+      <Setup
+        operators={OPS}
+        shifts={[]}
+        areas={[]}
+        users={[]}
+        orgId="org-1"
+        isAdmin={true}
+        error=""
+      />,
+    );
+
+    expect(screen.getByRole('link', { name: 'Sites & Gensets' })).toHaveAttribute('href', '/sites?tab=gensets');
+    const groups = screen.getByRole('tablist', { name: 'Setup groups' });
+    expect(within(groups).getByRole('tab', { name: 'People' })).toBeInTheDocument();
+    expect(within(groups).getByRole('tab', { name: 'Scheduling' })).toBeInTheDocument();
+    expect(within(groups).getByRole('tab', { name: 'Access & Audit' })).toBeInTheDocument();
+
+    expect(screen.queryByRole('tab', { name: /Gensets/i })).not.toBeInTheDocument();
+
+    await user.click(within(groups).getByRole('tab', { name: 'Scheduling' }));
+    const schedTabs = screen.getByRole('tablist', { name: 'Setup sections' });
+    expect(within(schedTabs).getByRole('tab', { name: /Shift types/i })).toBeInTheDocument();
+    expect(within(schedTabs).getByRole('tab', { name: /Areas & leave/i })).toBeInTheDocument();
+    expect(within(schedTabs).getByRole('tab', { name: /Holidays/i })).toBeInTheDocument();
+
+    await user.click(within(groups).getByRole('tab', { name: 'Access & Audit' }));
+    const accessTabs = screen.getByRole('tablist', { name: 'Setup sections' });
+    expect(within(accessTabs).getByRole('tab', { name: /Users & roles/i })).toBeInTheDocument();
+    expect(within(accessTabs).getByRole('tab', { name: /Audit Log/i })).toBeInTheDocument();
+    expect(within(accessTabs).queryByRole('tab', { name: /Activity log/i })).not.toBeInTheDocument();
+    expect(screen.getByText(/Sign-Up Access & Domain Allowlist/i)).toBeInTheDocument();
+  });
 });
