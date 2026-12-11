@@ -390,8 +390,10 @@ export default function ActivitiesPaviaPlantTab({
             d.chlorineLiqL > 0 ||
             d.chlorineReagentPcs > 0 ||
             d.backwashM3 > 0 ||
+            d.backwashRuns > 0 ||
             d.newBagFilters > 0 ||
             d.washedBagFilters > 0 ||
+            d.washedReturnedBagFilters > 0 ||
             d.gensetDieselL > 0 ||
             d.rawTurbidityNtu !== null ||
             d.productTurbidityNtu !== null ||

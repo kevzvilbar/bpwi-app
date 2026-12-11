@@ -1051,4 +1051,62 @@ describe('Pavia Plant ops: operating-day rows, derived production and meter flag
     assert.equal(summary.days[1].costPerDistM3, null); // distribution has no end reading
     assert.equal(summary.totals.costPerDistM3, 2); // day 2's cost is not added to day 1's volume
   });
+
+  it('counts historical Pavia backwash logs (Pavia Plant fallback, free-text MMF, and Pavia Plant MMF sub-site) into backwashM3', () => {
+    const summary = buildPaviaPlantSummary({
+      fromDate: '2026-12-09',
+      toDate: '2026-12-10',
+      today: '2026-12-11',
+      readings: [
+        rd('2026-12-09', { power_meter_kwh: 1000, pre_mmf_m3: 5000 }),
+        rd('2026-12-10', { power_meter_kwh: 1100, pre_mmf_m3: 5600 }),
+      ],
+      nextReading: rd('2026-12-11', { power_meter_kwh: 1200, pre_mmf_m3: 6200 }),
+      activities: [
+        {
+          id: 'bw-legacy-fallback',
+          activity_date: '2026-12-09',
+          activity_type: 'backwash',
+          site_or_well: 'Pavia Plant',
+          details: { filterUnit: 'Pavia Plant', backwashVolumeM3: 18.5 },
+          is_sample: false,
+        },
+        {
+          id: 'bw-legacy-freetext',
+          activity_date: '2026-12-09',
+          activity_type: 'backwash',
+          site_or_well: 'Pavia Plant',
+          details: { filterUnit: 'MMF 1-4', backwashVolumeM3: 11.5 },
+          is_sample: false,
+        },
+        {
+          id: 'bw-subsite',
+          activity_date: '2026-12-10',
+          activity_type: 'backwash',
+          site_or_well: 'Pavia Plant MMF 1',
+          details: { filterUnit: 'Pavia Plant MMF 1', backwashVolumeM3: 22 },
+          is_sample: false,
+        },
+        {
+          id: 'bw-bag-ignored',
+          activity_date: '2026-12-10',
+          activity_type: 'backwash',
+          site_or_well: 'Pavia Plant',
+          details: { filterUnits: ['Bag Filter Housing 1'], backwashVolumeM3: 99 },
+          is_sample: false,
+        },
+      ],
+      rateHistory: rates,
+      alignToOperatingDay: true,
+    });
+
+    const [d9, d10] = summary.days;
+    assert.equal(d9.backwashM3, 30);
+    assert.equal(d9.backwashRuns, 2);
+    assert.equal(d9.producedM3, 570); // 600 - 30
+
+    assert.equal(d10.backwashM3, 22);
+    assert.equal(d10.backwashRuns, 1);
+    assert.equal(d10.producedM3, 578); // 600 - 22
+  });
 });

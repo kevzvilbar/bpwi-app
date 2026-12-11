@@ -37,7 +37,7 @@ import type { PaviaDayMetrics, PaviaMeterWindow, PaviaPeriodTotals, PaviaProduce
 
 export type { PaviaDayMetrics, PaviaMeterFlag, PaviaMeterFlagKind, PaviaMeterWindow, PaviaPeriodTotals, PaviaProducedBasis } from './pavia-plant-metrics-types.ts';
 export { METER_UNUSUAL_DEVIATION } from './pavia-meter-flags.ts';
-import { backwashIncludesUnit, parseBackwashUnits, PAVIA_MMF_UNITS } from './backwash-units.ts';
+import { backwashIncludesUnit, isPaviaMmfBackwashUnits, parseBackwashUnits, PAVIA_MMF_UNITS } from './backwash-units.ts';
 import {
   evaluateWaterQualityComplianceAlerts,
   extractActivityWaterQuality,
@@ -640,10 +640,8 @@ function extractActivitySignals(act: PaviaPlantActivityRow) {
     }
     out.chlorineReagentPcs = extractChlorineReagentSachets(d);
   } else if (act.activity_type === 'backwash') {
-    // Only MMF backwash is taken out of Pre-MMF. A log with no unit picked (older entries) is treated as MMF.
-    const units = parseBackwashUnits(d.filterUnits ?? d.filterUnit);
-    const isMmfRun = units.length === 0 || units.some((u) => (PAVIA_MMF_UNITS as readonly string[]).includes(u));
-    if (isMmfRun) {
+    // Only MMF backwash is taken out of Pre-MMF (older entries with no unit or legacy "Pavia Plant" fallback count as MMF).
+    if (isPaviaMmfBackwashUnits(d.filterUnits ?? d.filterUnit)) {
       const bw = extractBackwashWaterLoss(d, act.started_at, act.completed_at);
       out.backwashRuns = 1;
       out.backwashM3 = bw.volumeM3 ?? 0;
@@ -776,7 +774,7 @@ export function buildPaviaPlantSummary(params: {
   for (const act of activities) {
     if (act.is_sample === true) continue;
     if (!dateSet.has(act.activity_date)) continue;
-    if (!isPaviaPlantSite(act.site_or_well)) continue;
+    if (!isPaviaPlantSite(act.site_or_well) && !(act.activity_type === 'backwash' && /^pavia\s+plant\b/i.test((act.site_or_well ?? '').trim()))) continue;
     const agg = actAggByDate.get(act.activity_date) ?? {
       pacKg: 0,
       polymerKg: 0,

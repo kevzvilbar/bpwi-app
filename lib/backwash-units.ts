@@ -73,3 +73,16 @@ export function validateBackwashUnits(site: string | null | undefined, rawFilter
   const chosen = parseBackwashUnits(rawFilterUnit).filter((u) => options.units.includes(u));
   return chosen.length > 0 ? null : `Select which ${options.noun}(s) were backwashed.`;
 }
+
+/**
+ * Checks whether a stored backwash unit label/array at Pavia Plant represents an MMF run
+ * (for deducting backwash volume from Pre-MMF). Treats empty values and the legacy
+ * `"Pavia Plant"` site fallback as MMF while excluding Bag Filter or Zeomedia units.
+ */
+export function isPaviaMmfBackwashUnits(raw: unknown): boolean {
+  const units = parseBackwashUnits(raw).filter((u) => !isPaviaPlantSite(u));
+  if (units.length === 0) return true;
+  return units.some(
+    (u) => (PAVIA_MMF_UNITS as readonly string[]).includes(u) || /\bmmf\b/i.test(u) || /\bmultimedia\b/i.test(u),
+  );
+}

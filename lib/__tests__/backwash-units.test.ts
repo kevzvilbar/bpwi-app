@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import {
   backwashIncludesUnit,
   backwashUnitOptionsForSite,
+  isPaviaMmfBackwashUnits,
   parseBackwashUnits,
   serializeBackwashUnits,
   validateBackwashUnits,
@@ -62,5 +63,24 @@ describe('backwash units', () => {
     // a Zeomedia unit does not satisfy Pavia, and an MMF does not satisfy Wakeboard
     assert.equal(validateBackwashUnits('Pavia Plant', 'Zeomedia Filter 1'), 'Select which MMF(s) were backwashed.');
     assert.equal(validateBackwashUnits('Wakeboard Plant', 'MMF 1'), 'Select which Zeomedia filter(s) were backwashed.');
+  });
+
+  it('recognises empty, legacy Pavia Plant fallback, and free-text MMF labels as MMF runs for Pre-MMF deduction', () => {
+    for (const val of [
+      '',
+      null,
+      'Pavia Plant',
+      'MMF 1',
+      ['MMF 2', 'MMF 3'],
+      'MMF 1-4',
+      'Pavia Plant MMF 1',
+      'MMF #2',
+      'Multimedia Filter 1',
+    ]) {
+      assert.equal(isPaviaMmfBackwashUnits(val), true, `expected MMF match for ${JSON.stringify(val)}`);
+    }
+    for (const val of [['Bag Filter Housing 1'], 'Zeomedia Filter 1']) {
+      assert.equal(isPaviaMmfBackwashUnits(val), false, `expected non-MMF for ${JSON.stringify(val)}`);
+    }
   });
 });
