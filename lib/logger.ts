@@ -108,6 +108,8 @@ export async function sendOperationalAlert(
         text: `[BPWI Alert] ${event}: ${typeof payload.message === 'string' ? payload.message : JSON.stringify(payload).slice(0, 280)}`,
       }),
       signal: AbortSignal.timeout(4_000),
+      // A validated public webhook must not be able to bounce the request to a private host.
+      redirect: 'error',
     });
     return { delivered: res.ok };
   } catch {

@@ -12,7 +12,7 @@
     "postinstall": "node scripts/sync-maplibre-worker.mjs",
     "build": "next build",
     "start": "next start",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "node --stack-size=2000 ./node_modules/typescript/bin/tsc --noEmit",
     "lint": "eslint app components lib proxy.ts",
     "pretest": "node scripts/sync-maplibre-worker.mjs",
     "test": "node scripts/run-tests.mjs",

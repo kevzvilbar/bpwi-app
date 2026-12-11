@@ -72,6 +72,32 @@ async function setAuthUid(db: PGlite, uid: string | null) {
   await db.query(`select set_config('request.jwt.claim.sub', $1, false)`, [uid ?? '']);
 }
 
+// Reviewer-edit guards on a submitted incident report (076 content freeze, 077 routing freeze). Kept as a
+// module-level helper: the main migration test is one huge function sitting at tsc's recursion limit, so each
+// extra statement inside it overflows the type checker.
+async function assertReviewerEditsRejected(
+  db: PGlite,
+  runAs: <T>(uid: string | null, fn: () => Promise<T>, commit?: boolean) => Promise<T>,
+  reviewerId: string,
+  reportId: string,
+  otherUserId: string,
+) {
+  const cases: Array<[string, unknown[], RegExp]> = [
+    [`update incident_reports set status = 'noted', incident_details = 'Altered by reviewer' where id = $1`, [reportId], /cannot be altered during review/i],
+    [`update incident_reports set status = 'noted', involved_operator_ids = array[$2::uuid] where id = $1`, [reportId, otherUserId], /Routing of a submitted incident report/i],
+    [`update incident_reports set status = 'noted', assigned_superior_id = $2 where id = $1`, [reportId, otherUserId], /Routing of a submitted incident report/i],
+  ];
+  for (const [sql, params, expected] of cases) {
+    await setAuthUid(db, reviewerId);
+    await db.exec('begin; set local role authenticated;');
+    try {
+      await assert.rejects(db.query(sql, params), expected);
+    } finally {
+      await db.exec('rollback;');
+    }
+  }
+}
+
 describe('PGlite SQL migrations (all) execution & security invariants', () => {
   it('executes every migration cleanly and enforces sign-up, sample-log, department-head, change-request, storage, org-seed, station-code, PM credit, PM locations, route store, and audit invariants', async () => {
     const db = new PGlite({ extensions: { pgcrypto } });
@@ -6482,7 +6508,10 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
     assert.ok(health66.checks.length >= 10, 'setup_health() should probe objects from several migrations');
     assert.deepEqual(
       // 067/068/071 objects are redefined by older migrations (042/045/049/059) this test re-runs earlier; all are re-applied and checked at 69g/71e.
-      health66.checks.filter((c) => !c.ok && c.migration !== 67 && c.migration !== 68 && c.migration !== 71),
+      // The 076 incident photo policy is likewise overwritten by older storage-policy migrations this test re-runs; re-applied and checked at 69g.
+      health66.checks.filter(
+        (c) => !c.ok && c.migration !== 67 && c.migration !== 68 && c.migration !== 71 && c.object !== 'activity-media incident photo upload policy',
+      ),
       [],
       'every setup_health() probe must pass once all migrations are applied (fix the probe name if an object was renamed)',
     );
@@ -6988,6 +7017,7 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
       '074_pavia_meter_remarks_and_repair.sql',
       '075_pavia_meter_remark_resolution_fixes.sql',
       '076_incident_reports.sql',
+      '077_incident_review_guard_and_policy_probe.sql',
     ]) {
       await db.exec(fs.readFileSync(path.join(MIGRATIONS_DIR, f), 'utf8'));
     }
@@ -7008,7 +7038,7 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
     const m74Checks = health69.checks.filter((c) => c.migration === 74);
     assert.equal(m74Checks.length, 3, 'setup_health() should report all 3 migration 074 probes');
     const m76Checks = health69.checks.filter((c) => c.migration === 76);
-    assert.equal(m76Checks.length, 3, 'setup_health() should report all 3 migration 076 probes');
+    assert.equal(m76Checks.length, 4, 'setup_health() should report all 4 migration 076 probes');
     assert.deepEqual(
       health69.checks.filter((c) => !c.ok),
       [],
@@ -7016,8 +7046,8 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
     );
     assert.deepEqual(
       health69.checks.filter((c) => c.migration >= 67 && c.migration !== 69).map((c) => c.migration),
-      [67, 68, 70, 71, 71, 71, 71, 72, 72, 72, 73, 74, 74, 74, 75, 76, 76, 76],
-      'setup_health() should probe migrations 067, 068, 070, 071, 072, 073, 074, 075 and 076',
+      [67, 68, 70, 71, 71, 71, 71, 72, 72, 72, 73, 74, 74, 74, 75, 76, 76, 76, 76, 77],
+      'setup_health() should probe migrations 067, 068, 070, 071, 072, 073, 074, 075, 076 and 077',
     );
 
     // 73: the guard itself rejects non-admin API roles (independently of the EXECUTE grant)
@@ -7500,16 +7530,8 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
     );
     assert.ok(submitNotifs.rows.length >= 1, 'submitting an incident report must notify heads/admins');
 
-    // 76e: Reviewer cannot tamper with submitted narrative during review
-    await assert.rejects(
-      runAs(mgr1Id, () =>
-        db.query(
-          `update incident_reports set status = 'noted', incident_details = 'Altered by reviewer' where id = $1`,
-          [incDraft.id],
-        ),
-      ),
-      /cannot be altered during review/i,
-    );
+    // 76e + 77: Reviewer cannot tamper with the submitted narrative or re-route the report during review
+    await assertReviewerEditsRejected(db, runAs, mgr1Id, incDraft.id, subUserId);
 
     // 76f: Return for revision requires non-empty return_note; once returned, reporter edits & resubmits
     await assert.rejects(

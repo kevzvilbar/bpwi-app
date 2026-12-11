@@ -32,6 +32,19 @@ describe('structured logger and operational alerting', () => {
     assert.equal(received[0].body.event, 'offline_sync_failed');
     assert.match(String(received[0].body.text), /BPWI Alert/);
 
+    // Redirects are refused so a validated public webhook cannot bounce the alert to a private host.
+    let seenRedirect: RequestInit['redirect'];
+    const spyFetch = (async (_url: string | URL | Request, init?: RequestInit) => {
+      seenRedirect = init?.redirect;
+      return new Response(null, { status: 200 });
+    }) as typeof fetch;
+    await sendOperationalAlert(
+      'cron_purge_failed',
+      { message: 'x' },
+      { webhookUrl: 'https://alerts.example.com/ingest', fetchImpl: spyFetch, nodeEnv: 'production' },
+    );
+    assert.equal(seenRedirect, 'error');
+
     const failFetch = (async () => {
       throw new Error('webhook offline');
     }) as typeof fetch;
