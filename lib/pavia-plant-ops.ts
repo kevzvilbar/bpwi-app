@@ -37,7 +37,7 @@ import type { PaviaDayMetrics, PaviaMeterWindow, PaviaPeriodTotals, PaviaProduce
 
 export type { PaviaDayMetrics, PaviaMeterFlag, PaviaMeterFlagKind, PaviaMeterWindow, PaviaPeriodTotals, PaviaProducedBasis } from './pavia-plant-metrics-types.ts';
 export { METER_UNUSUAL_DEVIATION } from './pavia-meter-flags.ts';
-import { backwashIncludesUnit, isPaviaMmfBackwashUnits, parseBackwashUnits, PAVIA_MMF_UNITS } from './backwash-units.ts';
+import { backwashIncludesUnit, isPaviaMmfBackwash, parseBackwashUnits, PAVIA_MMF_UNITS } from './backwash-units.ts';
 import {
   evaluateWaterQualityComplianceAlerts,
   extractActivityWaterQuality,
@@ -641,7 +641,7 @@ function extractActivitySignals(act: PaviaPlantActivityRow) {
     out.chlorineReagentPcs = extractChlorineReagentSachets(d);
   } else if (act.activity_type === 'backwash') {
     // Only MMF backwash is taken out of Pre-MMF (older entries with no unit or legacy "Pavia Plant" fallback count as MMF).
-    if (isPaviaMmfBackwashUnits(d.filterUnits ?? d.filterUnit)) {
+    if (isPaviaMmfBackwash(d.filterUnits, d.filterUnit)) {
       const bw = extractBackwashWaterLoss(d, act.started_at, act.completed_at);
       out.backwashRuns = 1;
       out.backwashM3 = bw.volumeM3 ?? 0;

@@ -32,9 +32,11 @@ import {
   currentManilaHHMM,
   hydrateActivityDetailFields,
   INITIAL_ACTIVITY_DETAIL_FIELDS,
+  INITIAL_PLANT_METER_REPAIR_STATE,
   mergeActivityDetailDefaults,
   type ActivityDetailFieldsState,
 } from '@/lib/activity-logger-details';
+import { PLANT_METER_REPAIR_ACTIVITY_TYPE, resolvePlantMeterDisplayName } from '@/lib/activities/plant-meter-repair';
 import { validateActivityDetails } from '@/lib/activities/registry';
 import { PUMP_VFD_FIELD_KEYS, resolvePumpVfdConfig } from '@/lib/pump-vfd';
 import { compressImageFile, deleteActivityPhotos, uploadActivityPhoto } from '@/lib/image-compress';
@@ -123,6 +125,7 @@ export type ActivityLoggerModalProps = {
   assignments: LoggerAssignment[];
   initialActivityType?: string;
   initialSiteOrWell?: string;
+  initialPlantMeterKey?: string;
   initialLeadOperatorId?: string | null;
   linkedPmTask?: LinkedPmTask | null;
   pmActivityTypes?: Array<{ code: string; label: string; short_label?: string }>;
@@ -329,7 +332,7 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
   );
   const canManagePmLocations = Boolean(p.canManagePmLocations ?? (p.role === 'admin' || p.role === 'scheduler'));
 
-  const isPaviaOnlyActivity = activityType === CHEMICAL_DOSING_ACTIVITY_TYPE;
+  const isPaviaOnlyActivity = activityType === CHEMICAL_DOSING_ACTIVITY_TYPE || activityType === PLANT_METER_REPAIR_ACTIVITY_TYPE;
   const paviaPlantSiteName = useMemo(
     () => resolvePaviaPlantSiteName(locationCatalog.map((l) => l.name)),
     [locationCatalog],
@@ -379,7 +382,7 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
         setSiteOrWell((prev) => (isDesludgingSite(prev) ? prev : paviaPlantSiteName));
         return;
       }
-      if (!p.editingActivity && nextType !== CHEMICAL_DOSING_ACTIVITY_TYPE) {
+      if (!p.editingActivity && nextType !== CHEMICAL_DOSING_ACTIVITY_TYPE && nextType !== PLANT_METER_REPAIR_ACTIVITY_TYPE) {
         const nextCatalog = filterLocationsForActivity(locationCatalog, nextType, {
           areaCodeFilter: detectedAccountArea?.code ?? null,
           legacyAllowed: legacyAllowedSites,
@@ -415,17 +418,7 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
         setAreaCodeId(plArea.id);
       }
     }
-  }, [
-    p.open,
-    p.editingActivity,
-    isPaviaOnlyActivity,
-    activityType,
-    siteOrWell,
-    paviaPlantSiteName,
-    areaTouched,
-    stationAreas,
-    areaCodeId,
-  ]);
+  }, [p.open, p.editingActivity, isPaviaOnlyActivity, activityType, siteOrWell, paviaPlantSiteName, areaTouched, stationAreas, areaCodeId]);
 
   useEffect(() => {
     if (!p.open || activityType !== BAG_FILTER_ACTIVITY_TYPE || p.editingActivity) return;
@@ -508,6 +501,9 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
     setDetails({
       ...INITIAL_ACTIVITY_DETAIL_FIELDS,
       ...(props.linkedPmTask && resolveActivityTypeFromPm(props.linkedPmTask, props.pmActivityTypes) === 'genset_monitoring' ? { gensetCause: 'PMS' as const } : {}),
+      ...(props.initialPlantMeterKey
+        ? { plantMeterRepair: { ...INITIAL_PLANT_METER_REPAIR_STATE, meterKey: props.initialPlantMeterKey, meterLabel: resolvePlantMeterDisplayName(props.initialPlantMeterKey) } }
+        : {}),
       accountNumber: props.linkedJobOrder?.account_number ?? '',
       accountName: props.linkedJobOrder?.account_name ?? '',
     });

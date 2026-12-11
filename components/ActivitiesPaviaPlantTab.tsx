@@ -8,16 +8,13 @@ import { CHEMICAL_DOSING_ACTIVITY_TYPE } from '@/lib/chemical-dosing';
 import { CHLORINE_REFILL_ACTIVITY_TYPE } from '@/lib/chlorine-refill';
 import { DESLUDGING_ACTIVITY_TYPE } from '@/lib/desludging';
 import { STOCK_TRANSFER_ACTIVITY_TYPE } from '@/lib/stock-transfer';
+import { PLANT_METER_REPAIR_ACTIVITY_TYPE } from '@/lib/activities/plant-meter-repair';
 import { currentManilaHHMM } from '@/lib/activity-logger-details';
 import { getErrorMessage } from '@/lib/error-utils';
 import { enqueueOfflineActivity } from '@/lib/offline-queue';
 import type { PmLocationRow } from '@/lib/pm-locations';
 import { monthToDateRange } from '@/lib/water-loss-tabulation';
-import {
-  PAVIA_COST_RATE_COLUMNS,
-  PAVIA_DAILY_READING_COLUMNS,
-  PAVIA_PLANT_CONFIG_COLUMNS,
-} from '@/lib/query-columns';
+import { PAVIA_COST_RATE_COLUMNS, PAVIA_DAILY_READING_COLUMNS, PAVIA_PLANT_CONFIG_COLUMNS } from '@/lib/query-columns';
 import {
   buildPaviaAssetHealth,
   buildPaviaPlantCsv,
@@ -31,36 +28,22 @@ import {
   type PaviaPlantActivityRow,
   type PaviaPlantConfigRow,
 } from '@/lib/pavia-plant-ops';
-import { fetchPaviaReadingWindow } from '@/lib/pavia-readings-api';
-import type {
-  LoggerArea,
-  LoggerAssignment,
-  LoggerOperator,
-  LoggerShift,
-} from '@/components/useActivityLoggerForm';
+import { fetchAllPaged, fetchPaviaReadingWindow } from '@/lib/pavia-readings-api';
+import { fetchPaviaMeterRemarks } from '@/lib/pavia-meter-remarks-api';
+import type { LoggerArea, LoggerAssignment, LoggerOperator, LoggerShift } from '@/components/useActivityLoggerForm';
 import PaviaPlantDashboard from '@/components/pavia-plant/PaviaPlantDashboard';
 import PaviaPlantHeaderBar from '@/components/pavia-plant/PaviaPlantHeaderBar';
 import PaviaPlantDailyLogSection from '@/components/pavia-plant/PaviaPlantDailyLogSection';
+import { usePaviaMeterRemarks } from '@/components/pavia-plant/usePaviaMeterRemarks';
 import { AlertBanner } from '@/components/ui';
 
-const PaviaDailyReadingModal = dynamic(() => import('@/components/pavia-plant/PaviaDailyReadingModal'), {
-  ssr: false,
-});
-const PumpFrequencyMonitorModal = dynamic(() => import('@/components/pump/PumpFrequencyMonitorModal'), {
-  ssr: false,
-});
-const PaviaCostRatesModal = dynamic(() => import('@/components/pavia-plant/PaviaCostRatesModal'), {
-  ssr: false,
-});
-const PaviaPlantConfigModal = dynamic(() => import('@/components/pavia-plant/PaviaPlantConfigModal'), {
-  ssr: false,
-});
-const ActivityLoggerModal = dynamic(() => import('@/components/ActivityLoggerModal'), {
-  ssr: false,
-});
-const PrintablePaviaPlantReport = dynamic(() => import('@/components/PrintablePaviaPlantReport'), {
-  ssr: false,
-});
+const PaviaDailyReadingModal = dynamic(() => import('@/components/pavia-plant/PaviaDailyReadingModal'), { ssr: false });
+const PumpFrequencyMonitorModal = dynamic(() => import('@/components/pump/PumpFrequencyMonitorModal'), { ssr: false });
+const PaviaCostRatesModal = dynamic(() => import('@/components/pavia-plant/PaviaCostRatesModal'), { ssr: false });
+const PaviaPlantConfigModal = dynamic(() => import('@/components/pavia-plant/PaviaPlantConfigModal'), { ssr: false });
+const PaviaMeterRemarkModal = dynamic(() => import('@/components/pavia-plant/PaviaMeterRemarkModal'), { ssr: false });
+const ActivityLoggerModal = dynamic(() => import('@/components/ActivityLoggerModal'), { ssr: false });
+const PrintablePaviaPlantReport = dynamic(() => import('@/components/PrintablePaviaPlantReport'), { ssr: false });
 
 export interface ActivitiesPaviaPlantTabProps {
   anchorDate: string;
@@ -88,52 +71,19 @@ export interface ActivitiesPaviaPlantTabProps {
 }
 
 const PLANT_ACTIVITY_TYPES = [
-  CHEMICAL_DOSING_ACTIVITY_TYPE,
-  CHLORINE_REFILL_ACTIVITY_TYPE,
-  'backwash',
-  DESLUDGING_ACTIVITY_TYPE,
-  BAG_FILTER_ACTIVITY_TYPE,
-  'water_sampling',
-  'pump_monitoring',
-  'tank_cleaning',
-  'genset_fuel_refill',
-  'genset_monitoring',
+  CHEMICAL_DOSING_ACTIVITY_TYPE, CHLORINE_REFILL_ACTIVITY_TYPE, 'backwash', DESLUDGING_ACTIVITY_TYPE,
+  BAG_FILTER_ACTIVITY_TYPE, PLANT_METER_REPAIR_ACTIVITY_TYPE, 'water_sampling', 'pump_monitoring',
+  'tank_cleaning', 'genset_fuel_refill', 'genset_monitoring',
 ] as const;
 
-interface ConsumableRunwayItemRow {
-  id: string;
-  code: string | null;
-  name?: string;
-  unit: string;
-  low_stock_threshold: number;
-  unit_cost?: number;
-}
-
-interface ConsumableSiteBalanceRow {
-  site_name: string;
-  site_key?: string;
-  item_id: string;
-  balance: number;
-}
+interface ConsumableRunwayItemRow { id: string; code: string | null; name?: string; unit: string; low_stock_threshold: number; unit_cost?: number; }
+interface ConsumableSiteBalanceRow { site_name: string; site_key?: string; item_id: string; balance: number; }
 
 const EMPTY_OPERATORS: LoggerOperator[] = [];
 const EMPTY_AREAS: LoggerArea[] = [];
 const EMPTY_SHIFTS: LoggerShift[] = [];
 const EMPTY_ASSIGNMENTS: LoggerAssignment[] = [];
 const EMPTY_PM_LOCATIONS: PmLocationRow[] = [];
-
-async function fetchAllClient<T>(
-  build: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
-): Promise<{ data: T[]; error: string }> {
-  const out: T[] = [];
-  for (let from = 0; ; from += 1000) {
-    const { data, error } = await build(from, from + 999);
-    if (error) return { data: out, error: error.message };
-    out.push(...(data ?? []));
-    if (!data || data.length < 1000) break;
-  }
-  return { data: out, error: '' };
-}
 
 export default function ActivitiesPaviaPlantTab({
   anchorDate,
@@ -191,9 +141,12 @@ export default function ActivitiesPaviaPlantTab({
   const [pumpMonitorOpen, setPumpMonitorOpen] = useState<boolean>(false);
   const [configModalOpen, setConfigModalOpen] = useState<boolean>(false);
   const [quickLoggerType, setQuickLoggerType] = useState<string | null>(null);
+  const [quickLoggerMeterKey, setQuickLoggerMeterKey] = useState<string | null>(null);
   const [localPmLocations, setLocalPmLocations] = useState<PmLocationRow[]>(pmLocations);
   const [printOpen, setPrintOpen] = useState<boolean>(false);
   const [verifyingId, setVerifyingId] = useState<string | null>(null);
+  const remarksCtrl = usePaviaMeterRemarks({ orgId, userId, canConfirmRemarks: canManageCosts, getClient: supabaseBrowser, onBanner: setBannerMsg });
+  const { setRemarks } = remarksCtrl;
 
   useEffect(() => {
     setLocalPmLocations(pmLocations);
@@ -216,16 +169,9 @@ export default function ActivitiesPaviaPlantTab({
       const itemColumns = canManageCosts
         ? 'id, code, name, unit, low_stock_threshold, unit_cost'
         : 'id, code, name, unit, low_stock_threshold';
-      const [
-        readingWindow,
-        actsRes,
-        ratesRes,
-        itemsRes,
-        configRes,
-        balancesRes,
-      ] = await Promise.all([
+      const [readingWindow, actsRes, ratesRes, itemsRes, configRes, balancesRes, remarksRes] = await Promise.all([
         fetchPaviaReadingWindow(sb, fromDate, toDate),
-        fetchAllClient<PaviaPlantActivityRow>((from, to) =>
+        fetchAllPaged<PaviaPlantActivityRow>((from, to) =>
           sb
             .from('daily_activities')
             .select('id, activity_date, activity_type, status, site_or_well, started_at, completed_at, details, is_sample')
@@ -244,6 +190,7 @@ export default function ActivitiesPaviaPlantTab({
         typeof sb.rpc === 'function'
           ? sb.rpc('get_consumable_site_balances')
           : Promise.resolve({ data: [] as ConsumableSiteBalanceRow[], error: null }),
+        fetchPaviaMeterRemarks(sb),
       ]);
 
       const rangeReadingsRes = readingWindow.range;
@@ -313,12 +260,15 @@ export default function ActivitiesPaviaPlantTab({
       } else {
         setSiteBalances([]);
       }
+      if (!remarksRes.error) {
+        setRemarks(remarksRes.data);
+      }
     } catch (ex: unknown) {
       setErrMsg(getErrorMessage(ex, 'Failed to load Pavia Plant operations data.'));
     } finally {
       setLoading(false);
     }
-  }, [fromDate, toDate, canManageCosts, orgId]);
+  }, [fromDate, toDate, canManageCosts, orgId, setRemarks]);
 
   useEffect(() => {
     void loadData();
@@ -445,11 +395,21 @@ export default function ActivitiesPaviaPlantTab({
     if (saved.reading_date === today) {
       onTodayReadingSaved?.();
     }
+    if (!opts?.offline) {
+      void remarksCtrl.reloadRemarks();
+    }
     setBannerMsg(
       opts?.offline
         ? `✓ Offline — queued Pavia Plant meter reading for ${saved.reading_date}. It will sync automatically when online.`
         : `✓ Saved Pavia Plant meter reading for ${saved.reading_date}.`,
     );
+  }
+
+  const canLogRepair = Boolean(canLogActivity ?? canLogReadings) && operators.length > 0;
+  function openMeterRepairLogger(meterKey: string) {
+    remarksCtrl.closeModal();
+    setQuickLoggerMeterKey(meterKey);
+    setQuickLoggerType(PLANT_METER_REPAIR_ACTIVITY_TYPE);
   }
 
   async function handleVerifyReading(reading: PaviaDailyReadingRow) {
@@ -550,6 +510,24 @@ export default function ActivitiesPaviaPlantTab({
         onOpenReadingModal={openReadingModal}
         onVerifyReading={(reading) => void handleVerifyReading(reading)}
         operatingDayAlignment
+        remarks={remarksCtrl.remarks}
+        canConfirmRemarks={canManageCosts}
+        canLogRepair={canLogRepair}
+        onConfirmFlag={remarksCtrl.openConfirmFlag}
+        onInspectRemark={remarksCtrl.openInspectRemark}
+        onLogMeterRepair={openMeterRepairLogger}
+      />
+
+      <PaviaMeterRemarkModal
+        target={remarksCtrl.modalTarget}
+        plantConfig={plantConfig}
+        canLogRepair={canLogRepair}
+        saving={remarksCtrl.saving}
+        errorMsg={remarksCtrl.errorMsg}
+        onClose={remarksCtrl.closeModal}
+        onSave={remarksCtrl.handleSave}
+        onResolve={remarksCtrl.handleResolve}
+        onLogRepair={openMeterRepairLogger}
       />
 
       <PaviaDailyReadingModal
@@ -563,6 +541,7 @@ export default function ActivitiesPaviaPlantTab({
         existingReadings={allExistingReadings}
         activities={activities}
         plantConfig={plantConfig}
+        openRemarksByMeter={remarksCtrl.openRemarksByMeter}
         onClose={() => setReadingModalOpen(false)}
         onSaved={handleReadingSaved}
       />
@@ -616,43 +595,36 @@ export default function ActivitiesPaviaPlantTab({
           assignments={assignments}
           initialActivityType={quickLoggerType}
           initialSiteOrWell="Pavia Plant"
+          initialPlantMeterKey={quickLoggerMeterKey ?? undefined}
           pmLocations={localPmLocations}
           canManagePmLocations={canManagePmLocations}
           onPmLocationAdded={(row) => {
             setLocalPmLocations((prev) => (prev.some((x) => x.id === row.id) ? prev : [...prev, row]));
             onPmLocationAdded?.(row);
           }}
-          onQueuedOffline={async (
-            payload: Record<string, unknown>,
-            opts?: { editingId?: string | null; expectedUpdatedAt?: string | null },
-          ) => {
+          onQueuedOffline={async (payload: Record<string, unknown>, opts?: { editingId?: string | null; expectedUpdatedAt?: string | null }) => {
             await enqueueOfflineActivity(payload, userId, opts);
           }}
-          onClose={() => setQuickLoggerType(null)}
+          onClose={() => {
+            setQuickLoggerType(null);
+            setQuickLoggerMeterKey(null);
+          }}
           onSaved={(savedAct, opts) => {
             setQuickLoggerType(null);
+            setQuickLoggerMeterKey(null);
             if (!opts?.offline && savedAct) {
               if (savedAct.activity_date >= fromDate && savedAct.activity_date <= toDate && !savedAct.is_sample) {
                 setActivities((prev) => {
                   const nextRow: PaviaPlantActivityRow = {
-                    id: savedAct.id,
-                    activity_date: savedAct.activity_date,
-                    activity_type: savedAct.activity_type,
-                    status: savedAct.status,
-                    site_or_well: savedAct.site_or_well,
-                    started_at: savedAct.started_at,
-                    completed_at: savedAct.completed_at,
-                    details: savedAct.details,
-                    is_sample: savedAct.is_sample,
+                    id: savedAct.id, activity_date: savedAct.activity_date, activity_type: savedAct.activity_type,
+                    status: savedAct.status, site_or_well: savedAct.site_or_well, started_at: savedAct.started_at,
+                    completed_at: savedAct.completed_at, details: savedAct.details, is_sample: savedAct.is_sample,
                   };
-                  return prev.some((x) => x.id === savedAct.id)
-                    ? prev.map((x) => (x.id === savedAct.id ? nextRow : x))
-                    : [...prev, nextRow];
+                  return prev.some((x) => x.id === savedAct.id) ? prev.map((x) => (x.id === savedAct.id ? nextRow : x)) : [...prev, nextRow];
                 });
               }
-              if (savedAct.activity_type === STOCK_TRANSFER_ACTIVITY_TYPE) {
-                void loadData();
-              }
+              if (savedAct.activity_type === STOCK_TRANSFER_ACTIVITY_TYPE) void loadData();
+              if (savedAct.activity_type === PLANT_METER_REPAIR_ACTIVITY_TYPE && !savedAct.is_sample) void remarksCtrl.reloadRemarks();
               setBannerMsg('✓ Logged Pavia Plant activity.');
             } else {
               setBannerMsg('✓ Offline — queued Pavia Plant activity.');

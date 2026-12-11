@@ -6979,17 +6979,18 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
     await setAuthUid(db, null);
     await db.query(`delete from daily_activities where id = $1`, [validGpsLog.rows[0].id]);
 
-    // Re-apply 067/068/072 (older migrations re-run earlier in this test redefine those objects) so their probes can pass.
+    // Re-apply 067/068/072/073/074 (older migrations re-run earlier in this test redefine those objects) so their probes can pass.
     for (const f of [
       '067_restore_job_order_read_scope.sql',
       '068_polymer_grams_unit.sql',
       '072_org_chart_atomic_rpcs_and_definer_hardening.sql',
       '073_setup_health_caller_check.sql',
+      '074_pavia_meter_remarks_and_repair.sql',
     ]) {
       await db.exec(fs.readFileSync(path.join(MIGRATIONS_DIR, f), 'utf8'));
     }
 
-    // 69g + 71e + 72: setup_health() includes migration 69, 70, 71, and 72 probes and all pass
+    // 69g + 71e + 72 + 74: setup_health() includes migration 69..74 probes and all pass
     const health69 = await runAs(adminId, async () => {
       const r = await db.query<{ h: { checks: Array<{ migration: number; object: string; ok: boolean }> } }>(
         `select setup_health() as h`,
@@ -7002,15 +7003,17 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
     assert.equal(m71Checks.length, 4, 'setup_health() should report all 4 migration 071 probes');
     const m72Checks = health69.checks.filter((c) => c.migration === 72);
     assert.equal(m72Checks.length, 3, 'setup_health() should report all 3 migration 072 probes');
+    const m74Checks = health69.checks.filter((c) => c.migration === 74);
+    assert.equal(m74Checks.length, 3, 'setup_health() should report all 3 migration 074 probes');
     assert.deepEqual(
       health69.checks.filter((c) => !c.ok),
       [],
-      'every setup_health() probe must pass after migration 072',
+      'every setup_health() probe must pass after migration 074',
     );
     assert.deepEqual(
       health69.checks.filter((c) => c.migration >= 67 && c.migration !== 69).map((c) => c.migration),
-      [67, 68, 70, 71, 71, 71, 71, 72, 72, 72, 73],
-      'setup_health() should probe migrations 067, 068, 070, 071, 072 and 073',
+      [67, 68, 70, 71, 71, 71, 71, 72, 72, 72, 73, 74, 74, 74],
+      'setup_health() should probe migrations 067, 068, 070, 071, 072, 073 and 074',
     );
 
     // 73: the guard itself rejects non-admin API roles (independently of the EXECUTE grant)
@@ -7179,6 +7182,178 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
     const svcHealth = await db.query<{ h: { checks: Array<{ ok: boolean }> } }>(`select setup_health() as h`);
     await db.exec('commit;');
     assert.ok(svcHealth.rows[0].h.checks.length > 0 && svcHealth.rows[0].h.checks.every((c) => c.ok));
+
+    // 74a: pavia_meter_remarks RLS — only Heads (manager) and admins can insert/update/delete; operators can read only
+    await assert.rejects(
+      runAs(subUserId, () =>
+        db.query(
+          `insert into pavia_meter_remarks (organization_id, meter_key, remark_date, status, note, confirmed_by)
+           values ($1, 'distribution_m3', '2026-12-08', 'stuck', 'Operator attempt', $2)`,
+          [orgId, subUserId],
+        ),
+      ),
+      /row-level security/i,
+    );
+
+    const headRemark = (
+      await runAs(
+        mgr1Id,
+        () =>
+          db.query<{ id: string; confirmed_by: string }>(
+            `insert into pavia_meter_remarks (organization_id, meter_key, remark_date, status, note, confirmed_by)
+             values ($1, 'distribution_m3', '2026-12-08', 'stuck', 'Confirmed stuck on site', $2)
+             returning id, confirmed_by`,
+            [orgId, adminId], // spoofed confirmed_by must be overwritten to auth.uid() = mgr1Id
+          ),
+        true,
+      )
+    ).rows[0];
+    assert.equal(headRemark.confirmed_by, mgr1Id);
+
+    // Operator can read the confirmed remark, but cannot update or delete it
+    const opReadRemarks = await runAs(subUserId, () =>
+      db.query<{ id: string }>(`select id from pavia_meter_remarks where id = $1`, [headRemark.id]),
+    );
+    assert.equal(opReadRemarks.rows.length, 1);
+    const opUpdateRes = await runAs(subUserId, () =>
+      db.query(`update pavia_meter_remarks set resolved_at = now() where id = $1`, [headRemark.id]),
+    );
+    assert.equal(opUpdateRes.affectedRows ?? 0, 0, 'operator must not update pavia_meter_remarks directly');
+
+    // Partial unique index rejects a second open remark on the same meter
+    await assert.rejects(
+      runAs(adminId, () =>
+        db.query(
+          `insert into pavia_meter_remarks (organization_id, meter_key, remark_date, status, confirmed_by)
+           values ($1, 'distribution_m3', '2026-12-09', 'damaged', $2)`,
+          [orgId, adminId],
+        ),
+      ),
+      /pavia_meter_remarks_org_meter_open_uidx|duplicate key/i,
+    );
+
+    // 74b: plant_meter_repair rejects non-Pavia Plant sites
+    await setAuthUid(db, null);
+    const nonPaviaSite = (
+      await db.query<{ name: string }>(
+        `select name from pm_locations where organization_id = $1 and is_active = true and lower(btrim(name)) <> 'pavia plant' limit 1`,
+        [orgId],
+      )
+    ).rows[0]?.name;
+    if (nonPaviaSite) {
+      await assert.rejects(
+        runAs(subUserId, () =>
+          db.query(
+            `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
+             values ($1, $2, 'plant_meter_repair', '2026-12-09', $3, $4::jsonb, false)`,
+            [orgId, subUserId, nonPaviaSite, JSON.stringify({ meterKey: 'distribution_m3', repairAction: 'Test' })],
+          ),
+        ),
+        /Plant Meter Repair can only be logged at Pavia Plant/i,
+      );
+    }
+
+    // 74c: Sample plant_meter_repair does NOT resolve open remark; real plant_meter_repair DOES
+    const sampleRepairId = (
+      await runAs(
+        mgr1Id,
+        () =>
+          db.query<{ id: string }>(
+            `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
+             values ($1, $2, 'plant_meter_repair', '2026-12-09', 'Pavia Plant', $3::jsonb, true)
+             returning id`,
+            [orgId, mgr1Id, JSON.stringify({ meterKey: 'distribution_m3', repairAction: 'Sample dry run' })],
+          ),
+        true,
+      )
+    ).rows[0].id;
+    await setAuthUid(db, null);
+    const afterSample = (
+      await db.query<{ resolved_at: string | null }>(`select resolved_at from pavia_meter_remarks where id = $1`, [headRemark.id])
+    ).rows[0];
+    assert.equal(afterSample.resolved_at, null, 'sample plant_meter_repair must NOT resolve an open remark');
+
+    const realRepairId = (
+      await runAs(
+        subUserId,
+        () =>
+          db.query<{ id: string }>(
+            `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
+             values ($1, $2, 'plant_meter_repair', '2026-12-09', 'Pavia Plant', $3::jsonb, false)
+             returning id`,
+            [orgId, subUserId, JSON.stringify({ meterKey: 'distribution_m3', repairAction: 'Cleared jammed impeller' })],
+          ),
+        true,
+      )
+    ).rows[0].id;
+    await setAuthUid(db, null);
+    const afterRealRepair = (
+      await db.query<{ resolved_at: string | null; resolved_via: string | null; resolved_activity_id: string | null }>(
+        `select resolved_at, resolved_via, resolved_activity_id from pavia_meter_remarks where id = $1`,
+        [headRemark.id],
+      )
+    ).rows[0];
+    assert.ok(afterRealRepair.resolved_at, 'real plant_meter_repair must resolve the open remark');
+    assert.equal(afterRealRepair.resolved_via, 'plant_meter_repair');
+    assert.equal(afterRealRepair.resolved_activity_id, realRepairId);
+
+    // 74d: Daily reading with meter_reset_flags[meter].replaced = true resolves open remark on that meter
+    const intakeRemarkId = (
+      await runAs(
+        adminId,
+        () =>
+          db.query<{ id: string }>(
+            `insert into pavia_meter_remarks (organization_id, meter_key, remark_date, status, note, confirmed_by)
+             values ($1, 'intake_raw_m3', '2026-12-08', 'damaged', 'Broken ultrasonic housing', $2)
+             returning id`,
+            [orgId, adminId],
+          ),
+        true,
+      )
+    ).rows[0].id;
+    const replacementReadingId = (
+      await runAs(
+        subUserId,
+        () =>
+          db.query<{ id: string }>(
+            `insert into pavia_plant_daily_readings (
+               organization_id, reading_date, power_meter_kwh, intake_raw_m3, pre_mmf_m3, distribution_m3, free_water_m3, meter_reset_flags, logged_by
+             ) values ($1, '2026-12-10', 1000, 15, 5000, 4800, 200, $2::jsonb, $3)
+             returning id`,
+            [orgId, JSON.stringify({ intake_raw_m3: { replaced: true, prevFinalReading: 9900, newStartReading: 0 } }), subUserId],
+          ),
+        true,
+      )
+    ).rows[0].id;
+    await setAuthUid(db, null);
+    const afterReplacement = (
+      await db.query<{ resolved_at: string | null; resolved_via: string | null; resolved_reading_id: string | null }>(
+        `select resolved_at, resolved_via, resolved_reading_id from pavia_meter_remarks where id = $1`,
+        [intakeRemarkId],
+      )
+    ).rows[0];
+    assert.ok(afterReplacement.resolved_at, 'Meter replaced? reset must resolve the open remark on that meter');
+    assert.equal(afterReplacement.resolved_via, 'meter_replacement');
+    assert.equal(afterReplacement.resolved_reading_id, replacementReadingId);
+
+    // Cleanup 074 test records
+    await db.query(`delete from pavia_meter_remarks where id in ($1, $2)`, [headRemark.id, intakeRemarkId]);
+    await db.query(`delete from daily_activities where id in ($1, $2)`, [sampleRepairId, realRepairId]);
+    await db.query(`delete from pavia_plant_daily_readings where id = $1`, [replacementReadingId]);
+
+    // Refresh table & policy lists so newly created 074 table is verified by the universal RLS check below
+    const publicTables074 = await db.query<{ tablename: string }>(
+      `select tablename from pg_tables where schemaname = 'public' order by tablename`,
+    );
+    const policies074 = await db.query<{ tablename: string; policyname: string }>(
+      `select tablename, policyname from pg_policies where schemaname = 'public'`,
+    );
+    const policiesByTable074 = new Map<string, string[]>();
+    for (const p of policies074.rows) {
+      policiesByTable074.set(p.tablename, [...(policiesByTable074.get(p.tablename) ?? []), p.policyname]);
+    }
+    assert.ok(publicTables074.rows.some((t) => t.tablename === 'pavia_meter_remarks'));
+    assert.ok((policiesByTable074.get('pavia_meter_remarks') ?? []).length >= 4);
 
     for (const tbl of publicTables.rows) {
       const count = (policiesByTable.get(tbl.tablename) ?? []).length;

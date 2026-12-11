@@ -229,6 +229,42 @@ vi.mock('@/lib/supabase/client', () => ({
           },
         };
       }
+      if (table === 'pavia_meter_remarks') {
+        const orderChain = {
+          order: () => orderChain,
+          limit: async () => ({ data: [], error: null }),
+        };
+        return {
+          select: () => orderChain,
+          insert: (payload: Record<string, unknown>) => ({
+            select: () => ({
+              single: async () => ({
+                data: {
+                  id: 'rem-new',
+                  confirmed_at: '2026-12-03T09:00:00Z',
+                  resolved_at: null,
+                  resolved_by: null,
+                  resolved_via: null,
+                  resolved_activity_id: null,
+                  resolved_reading_id: null,
+                  resolution_note: null,
+                  created_at: '2026-12-03T09:00:00Z',
+                  updated_at: '2026-12-03T09:00:00Z',
+                  ...payload,
+                },
+                error: null,
+              }),
+            }),
+          }),
+          update: (payload: Record<string, unknown>) => ({
+            eq: () => ({
+              select: () => ({
+                single: async () => ({ data: { id: 'rem-new', ...payload }, error: null }),
+              }),
+            }),
+          }),
+        };
+      }
       throw new Error(`Unexpected table mock: ${table}`);
     },
   }),

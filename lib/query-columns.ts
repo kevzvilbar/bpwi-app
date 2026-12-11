@@ -86,6 +86,9 @@ export const PAVIA_PLANT_CONFIG_COLUMNS =
 export const PAVIA_PLANT_CONFIG_COLUMNS_LEGACY =
   'id, organization_id, power_meter_multiplier, target_reading_time, power_meter_serial, intake_meter_serial, pre_mmf_meter_serial, post_bf_meter_serial, distribution_meter_serial, free_water_meter_serial, min_recovery_pct, max_specific_energy_kwh_m3, max_product_turbidity_ntu, max_clarifier_loss_pct, max_pac_dose_mg_l, updated_by, created_at, updated_at';
 
+export const PAVIA_METER_REMARK_COLUMNS =
+  'id, organization_id, meter_key, remark_date, status, note, confirmed_by, confirmed_at, resolved_at, resolved_by, resolved_via, resolved_activity_id, resolved_reading_id, resolution_note, created_at, updated_at';
+
 export const CHANGE_REQUEST_ITEM_COLUMNS =
   'id, request_id, organization_id, target_table, target_id, action, operator_id, schedule_date, shift_type_id, area_code_id, standby_type, pm_task_id, pm_title, pm_status, pm_assigned_operator_ids, leave_code, leave_start_date, leave_end_date, notes, original_state, status, rejection_reason, applied_at, created_at';
 

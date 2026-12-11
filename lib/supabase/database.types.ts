@@ -1651,6 +1651,63 @@ export type Database = {
         };
         Relationships: [];
       };
+      pavia_meter_remarks: {
+        Row: {
+          id: string;
+          organization_id: string;
+          meter_key: string;
+          remark_date: string;
+          status: string;
+          note: string | null;
+          confirmed_by: string;
+          confirmed_at: string;
+          resolved_at: string | null;
+          resolved_by: string | null;
+          resolved_via: string | null;
+          resolved_activity_id: string | null;
+          resolved_reading_id: string | null;
+          resolution_note: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          organization_id: string;
+          meter_key: string;
+          remark_date: string;
+          status: string;
+          note?: string | null;
+          confirmed_by: string;
+          confirmed_at?: string;
+          resolved_at?: string | null;
+          resolved_by?: string | null;
+          resolved_via?: string | null;
+          resolved_activity_id?: string | null;
+          resolved_reading_id?: string | null;
+          resolution_note?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          organization_id?: string;
+          meter_key?: string;
+          remark_date?: string;
+          status?: string;
+          note?: string | null;
+          confirmed_by?: string;
+          confirmed_at?: string;
+          resolved_at?: string | null;
+          resolved_by?: string | null;
+          resolved_via?: string | null;
+          resolved_activity_id?: string | null;
+          resolved_reading_id?: string | null;
+          resolution_note?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       pavia_plant_daily_readings: {
         Row: {
           id: string;

@@ -982,6 +982,45 @@ describe('Pavia Plant ops: operating-day rows, derived production and meter flag
     assert.equal(day.producedM3, 574.4); // 600 - 25.6
   });
 
+  it('preserves previous Pavia Plant backwash volumes logged with legacy filterUnit values like "Pavia Plant" or "MMF 1-4"', () => {
+    const summary = buildPaviaPlantSummary({
+      fromDate: '2026-12-08',
+      toDate: '2026-12-09',
+      today: '2026-12-12',
+      readings: [
+        rd('2026-12-08', { power_meter_kwh: 900, pre_mmf_m3: 4200 }),
+        rd('2026-12-09', { power_meter_kwh: 1000, pre_mmf_m3: 4800 }),
+      ],
+      nextReading: rd('2026-12-10', { power_meter_kwh: 1100, pre_mmf_m3: 5380 }),
+      activities: [
+        {
+          id: 'bw-legacy-site',
+          activity_date: '2026-12-08',
+          activity_type: 'backwash',
+          site_or_well: 'Pavia Plant',
+          details: { filterUnit: 'Pavia Plant', backwashVolumeMode: 'metered', backwashMeterBefore: 100, backwashMeterAfter: 145 },
+          is_sample: false,
+        },
+        {
+          id: 'bw-legacy-range',
+          activity_date: '2026-12-09',
+          activity_type: 'backwash',
+          site_or_well: 'Pavia Plant',
+          details: { filterUnits: [], filterUnit: 'MMF 1-4', backwashVolumeM3: 32.5 },
+          is_sample: false,
+        },
+      ],
+      rateHistory: rates,
+      alignToOperatingDay: true,
+    });
+    assert.equal(summary.days[0].backwashM3, 45);
+    assert.equal(summary.days[0].backwashRuns, 1);
+    assert.equal(summary.days[0].producedM3, 555); // 600 - 45
+    assert.equal(summary.days[1].backwashM3, 32.5);
+    assert.equal(summary.days[1].backwashRuns, 1);
+    assert.equal(summary.days[1].producedM3, 547.5); // 580 - 32.5
+  });
+
   it('flags Intake/Distribution that stayed at zero while Pre-MMF flowed, and readings far from the 7-day typical', () => {
     const base = { power_meter_kwh: 0 };
     const mk = (date: string, intake: number, pre: number, dist: number) =>

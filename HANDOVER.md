@@ -9,17 +9,18 @@ This document is the day-one operational handover for incoming maintainers. It c
 - **Setup, env vars & local bootstrap:** [`README.md`](README.md)
 - **Security model, single-tenant architecture, RLS, triggers & RBAC matrix:** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 - **Photo retention & telemetry PII scrub policy:** [`docs/PRIVACY_AND_RETENTION.md`](docs/PRIVACY_AND_RETENTION.md)
-- **Full SQL migration index (`001`–`073`):** [`supabase/migrations/README.md`](supabase/migrations/README.md)
+- **Full SQL migration index (`001`–`074`):** [`supabase/migrations/README.md`](supabase/migrations/README.md)
 
 ---
 
 ## 1. Current Release State & Deployment Action Items
 
-- **Latest database migration:** [`supabase/migrations/073_setup_health_caller_check.sql`](supabase/migrations/073_setup_health_caller_check.sql)
-- **Action required before deploying frontend:** Apply migrations through `073` via `supabase db push` or the Supabase SQL Editor (full index in [`supabase/migrations/README.md`](supabase/migrations/README.md)). Recent milestone summary:
+- **Latest database migration:** [`supabase/migrations/074_pavia_meter_remarks_and_repair.sql`](supabase/migrations/074_pavia_meter_remarks_and_repair.sql)
+- **Action required before deploying frontend:** Apply migrations through `074` via `supabase db push` or the Supabase SQL Editor (full index in [`supabase/migrations/README.md`](supabase/migrations/README.md)). Recent milestone summary:
 
 | Migration(s) | Key Change & Deployment Notes |
 | --- | --- |
+| `074` | Pavia Plant persistent meter remarks (`pavia_meter_remarks`, Head/Admin-only writes), `plant_meter_repair` activity validation & auto-resolution trigger, and reading replacement reset auto-resolution trigger. |
 | `073` | `setup_health()` now checks the request's JWT role instead of `current_user`. |
 | `072` | Atomic org-chart RPCs (`restructure_org_positions`, `assign_user_to_position`), explicit `REVOKE EXECUTE FROM PUBLIC, anon` on remaining callable `SECURITY DEFINER` helpers, and `service_role` `setup_health()` probe for daily cron alerting. |
 | `071` | `job_orders.completed_at` bounds vs `created_at` & `now()`, anti-self-verification on `daily_activities` for all roles, `list_staff_phone_numbers()` viewer restriction, and WGS-84 GPS bounds. |

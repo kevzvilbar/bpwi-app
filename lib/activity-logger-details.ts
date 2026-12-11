@@ -79,6 +79,11 @@ import {
   hydrateDesludgingDetails,
   type DesludgingFormState,
 } from './desludging.ts';
+import {
+  INITIAL_PLANT_METER_REPAIR_STATE,
+  hydratePlantMeterRepairDetails,
+  type PlantMeterRepairFormState,
+} from './activities/plant-meter-repair.ts';
 
 export type {
   ActivityDetailFieldsState,
@@ -94,6 +99,7 @@ export type {
   GensetMonitoringFormState,
   HaulingCycleItem,
   LeakVolumeLossFormState,
+  PlantMeterRepairFormState,
   ProductionMeterFormState,
   StockTransferFormState,
   TankCleaningFormDetails,
@@ -109,6 +115,7 @@ export {
   INITIAL_FUEL_ACTIVITIES_STATE,
   INITIAL_GENSET_MONITORING_STATE,
   INITIAL_LEAK_LOSS_STATE,
+  INITIAL_PLANT_METER_REPAIR_STATE,
   INITIAL_PRODUCTION_METER_STATE,
   INITIAL_TANK_CLEANING_DETAILS,
   INITIAL_WELL_PULLOUT_DETAILS,
@@ -210,6 +217,7 @@ export const INITIAL_ACTIVITY_DETAIL_FIELDS: ActivityDetailFieldsState = {
   stockTransfer: INITIAL_STOCK_TRANSFER_STATE,
   productionMeter: INITIAL_PRODUCTION_METER_STATE,
   desludging: INITIAL_DESLUDGING_STATE,
+  plantMeterRepair: INITIAL_PLANT_METER_REPAIR_STATE,
 };
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
@@ -284,6 +292,10 @@ export function mergeActivityDetailDefaults(
       ...INITIAL_DESLUDGING_STATE,
       ...(rawDesludge ?? {}),
       units: Array.isArray(rawDesludge?.units) ? rawDesludge.units : [],
+    },
+    plantMeterRepair: {
+      ...INITIAL_PLANT_METER_REPAIR_STATE,
+      ...(isRecord(src.plantMeterRepair) ? src.plantMeterRepair : {}),
     },
     blowOffs:
       Array.isArray(src.blowOffs) && src.blowOffs.length > 0
@@ -444,6 +456,7 @@ export function hydrateActivityDetailFields(
   next.stockTransfer = hydrateStockTransferDetails(d);
   next.productionMeter = hydrateProductionMeterDetails(d);
   next.desludging = hydrateDesludgingDetails(d);
+  next.plantMeterRepair = hydratePlantMeterRepairDetails(d);
 
   return next;
 }

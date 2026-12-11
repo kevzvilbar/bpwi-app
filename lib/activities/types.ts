@@ -11,6 +11,7 @@ import type { GensetMonitoringFormState } from '../genset-monitoring.ts';
 import type { BackwashFlowUnit, BackwashVolumeMode } from '../backwash-volume.ts';
 import type { ProductionMeterFormState } from '../production-meter-reading.ts';
 import type { DesludgingFormState } from '../desludging.ts';
+import type { PlantMeterRepairFormState } from './plant-meter-repair.ts';
 
 export const GPS_INTERNAL_DETAIL_KEYS: ReadonlySet<string> = new Set(['gpsSource', 'gpsAccuracyM']);
 
@@ -231,6 +232,9 @@ export interface ActivityDetailFieldsState {
 
   // 17. Clarifier & Flocculation Tank Desludging (Pavia Plant)
   desludging: DesludgingFormState;
+
+  // 18. Plant Meter Repair (Pavia Plant)
+  plantMeterRepair: PlantMeterRepairFormState;
 }
 
 export type ActivityPrintMode =

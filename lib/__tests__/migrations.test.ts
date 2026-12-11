@@ -586,6 +586,28 @@ describe('Supabase SQL migrations integrity', () => {
     }
   });
 
+  it('adds Pavia meter remarks table, Head/Admin RLS, and repair/replacement resolution triggers in 074', () => {
+    const sql74 = fs.readFileSync(
+      path.join(MIGRATIONS_DIR, '074_pavia_meter_remarks_and_repair.sql'),
+      'utf8',
+    );
+    for (const required of [
+      'create table if not exists public.pavia_meter_remarks',
+      'pavia_meter_remarks_org_meter_open_uidx',
+      'alter table public.pavia_meter_remarks enable row level security',
+      "current_role_name() in ('admin', 'manager')",
+      'resolve_pavia_meter_remark_on_repair',
+      'resolve_pavia_meter_remark_on_replacement',
+      'plant_meter_repair',
+      'revoke all on function public.setup_health() from public, anon',
+    ]) {
+      assert.ok(
+        sql74.includes(required),
+        `074_pavia_meter_remarks_and_repair.sql missing required construct: ${required}`,
+      );
+    }
+  });
+
   it('revokes EXECUTE from PUBLIC/anon on every non-trigger SECURITY DEFINER function across all migrations', () => {
     const allSql = files.map((f) => fs.readFileSync(path.join(MIGRATIONS_DIR, f), 'utf8')).join('\n');
     const fnRegex =

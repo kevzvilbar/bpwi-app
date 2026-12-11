@@ -244,7 +244,7 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
           {f.isPaviaOnlyActivity ? (
             <FormField
               label="Site / Well / Location *"
-              hint="Locked to Pavia Plant (PAC & Polymer Dosing is Pavia Plant only)"
+              hint={f.activityType === 'plant_meter_repair' ? 'Locked to Pavia Plant (Plant Meter Repair is Pavia Plant only)' : 'Locked to Pavia Plant (PAC & Polymer Dosing is Pavia Plant only)'}
             >
               <input
                 className="input input-readonly"

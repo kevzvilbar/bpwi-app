@@ -182,4 +182,121 @@ describe('PaviaPlantDailyLogSection operating-day rows', () => {
     expect(flag).toHaveAttribute('title', expect.stringContaining('Distribution did not move'));
     expect(screen.getByText(/Today stays pending until tomorrow's reading/)).toBeInTheDocument();
   });
+
+  it('makes Meter stuck? a one-tap confirm button for Heads/Admins and a read-only badge for operators', async () => {
+    const user = userEvent.setup();
+    const onConfirmFlag = vi.fn();
+    const flaggedRow = day({
+      date: '2026-12-10',
+      meterFlags: [{ meter: 'distribution_m3', kind: 'stuck', detail: 'Distribution did not move while Pre-MMF recorded 600 m³.' }],
+    });
+
+    const { unmount } = render(
+      <PaviaPlantDailyLogSection
+        visibleRows={[flaggedRow] as unknown as PaviaPlantDailyLogSectionProps['visibleRows']}
+        loading={false}
+        canLogReadings={true}
+        canManageCosts={true}
+        canConfirmRemarks={true}
+        verifyingId={null}
+        onOpenReadingModal={vi.fn()}
+        onVerifyReading={vi.fn()}
+        onConfirmFlag={onConfirmFlag}
+      />,
+    );
+    const table = screen.getByRole('table');
+    const btn = within(table).getByRole('button', { name: 'Meter stuck?' });
+    await user.click(btn);
+    expect(onConfirmFlag).toHaveBeenCalledWith(
+      expect.objectContaining({ meter: 'distribution_m3', kind: 'stuck' }),
+      '2026-12-10',
+    );
+    unmount();
+
+    render(
+      <PaviaPlantDailyLogSection
+        visibleRows={[flaggedRow] as unknown as PaviaPlantDailyLogSectionProps['visibleRows']}
+        loading={false}
+        canLogReadings={true}
+        canManageCosts={false}
+        canConfirmRemarks={false}
+        verifyingId={null}
+        onOpenReadingModal={vi.fn()}
+        onVerifyReading={vi.fn()}
+      />,
+    );
+    const opTable = screen.getByRole('table');
+    expect(within(opTable).queryByRole('button', { name: 'Meter stuck?' })).toBeNull();
+    expect(within(opTable).getByText('Meter stuck?')).toBeInTheDocument();
+  });
+
+  it('carries open confirmed remarks forward to later days and offers Log repair for Stuck/Damaged only', async () => {
+    const user = userEvent.setup();
+    const onLogMeterRepair = vi.fn();
+    setup({
+      canConfirmRemarks: true,
+      canLogRepair: true,
+      onLogMeterRepair,
+      onInspectRemark: vi.fn(),
+      visibleRows: [
+        day({ date: '2026-12-11' }),
+        day({ date: '2026-12-10' }),
+        day({ date: '2026-12-09' }),
+      ] as unknown as PaviaPlantDailyLogSectionProps['visibleRows'],
+      remarks: [
+        {
+          id: 'rem-stuck',
+          organization_id: 'org-1',
+          meter_key: 'distribution_m3',
+          remark_date: '2026-12-10',
+          status: 'stuck',
+          note: 'Register frozen',
+          confirmed_by: 'u-head',
+          confirmed_at: '2026-12-10T09:00:00Z',
+          resolved_at: null,
+          resolved_by: null,
+          resolved_via: null,
+          resolved_activity_id: null,
+          resolved_reading_id: null,
+          resolution_note: null,
+          created_at: '2026-12-10T09:00:00Z',
+          updated_at: '2026-12-10T09:00:00Z',
+        },
+        {
+          id: 'rem-noflow',
+          organization_id: 'org-1',
+          meter_key: 'intake_raw_m3',
+          remark_date: '2026-12-10',
+          status: 'no_flow',
+          note: 'Line isolated',
+          confirmed_by: 'u-head',
+          confirmed_at: '2026-12-10T09:00:00Z',
+          resolved_at: null,
+          resolved_by: null,
+          resolved_via: null,
+          resolved_activity_id: null,
+          resolved_reading_id: null,
+          resolution_note: null,
+          created_at: '2026-12-10T09:00:00Z',
+          updated_at: '2026-12-10T09:00:00Z',
+        },
+      ],
+    });
+    const table = screen.getByRole('table');
+    const rows = within(table).getAllByRole('row');
+    const dec11 = rows.find((r) => within(r).queryByText('Fri, 11 Dec'))!;
+    const dec10 = rows.find((r) => within(r).queryByText('Thu, 10 Dec'))!;
+    const dec09 = rows.find((r) => within(r).queryByText('Wed, 9 Dec'))!;
+
+    // Carries forward onto 11 Dec, appears on 10 Dec, does NOT appear retroactively on 9 Dec
+    expect(within(dec11).getByText('Distribution: Stuck')).toBeInTheDocument();
+    expect(within(dec10).getByText('Distribution: Stuck')).toBeInTheDocument();
+    expect(within(dec09).queryByText('Distribution: Stuck')).toBeNull();
+
+    // Only Stuck has a "Log repair →" link (No flow does not)
+    const repairBtns = within(dec11).getAllByRole('button', { name: 'Log repair →' });
+    expect(repairBtns).toHaveLength(1);
+    await user.click(repairBtns[0]);
+    expect(onLogMeterRepair).toHaveBeenCalledWith('distribution_m3');
+  });
 });

@@ -85,6 +85,7 @@ export function resolveActivityTypeFromPm(
   if (/desludg/.test(combined)) return 'desludging';
   if (upperCode && PM_CODE_TO_ACTIVITY[upperCode]) return PM_CODE_TO_ACTIVITY[upperCode];
 
+  if (/plant\s*meter.*repair|pavia.*meter.*repair/.test(combined)) return 'plant_meter_repair';
   if (/production\s*meter|flow\s*meter|\bnwbr\b|extraction/.test(combined)) return 'production_meter_reading';
   if (/mmf|backwash/.test(combined)) return 'backwash';
   if (/bag\s*filter/.test(combined)) return 'bag_filter_replacement';

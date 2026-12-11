@@ -8,6 +8,7 @@ import { CHLORINE_REFILL_ACTIVITY_TYPE } from '@/lib/chlorine-refill';
 import { DESLUDGING_ACTIVITY_TYPE } from '@/lib/desludging';
 import { formatShortDateRange } from '@/lib/date';
 import { STOCK_TRANSFER_ACTIVITY_TYPE } from '@/lib/stock-transfer';
+import { PLANT_METER_REPAIR_ACTIVITY_TYPE } from '@/lib/activities/plant-meter-repair';
 import { shiftMonth } from '@/lib/water-loss-tabulation';
 import { DatePickerButton, PageHeader, SlideOver } from '@/components/ui';
 
@@ -20,6 +21,7 @@ const QUICK_LOG_ACTIONS = [
   { activityType: BAG_FILTER_ACTIVITY_TYPE, label: '+ 5 µm Bag Filter / Wash' },
   { activityType: 'water_sampling', label: '+ Water Sample' },
   { activityType: 'genset_fuel_refill', label: '+ Genset Fuel' },
+  { activityType: PLANT_METER_REPAIR_ACTIVITY_TYPE, label: '+ Meter Repair' },
 ] as const;
 
 export interface PaviaPlantHeaderBarProps {

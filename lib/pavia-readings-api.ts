@@ -20,3 +20,16 @@ export async function fetchPaviaReadingWindow(sb: SupabaseClient, fromDate: stri
     !res.error && Array.isArray(res.data) ? ((res.data[0] as PaviaDailyReadingRow | undefined) ?? null) : null;
   return { range, prior: first(before), next: first(after) };
 }
+
+export async function fetchAllPaged<T>(
+  build: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
+): Promise<{ data: T[]; error: string }> {
+  const out: T[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await build(from, from + 999);
+    if (error) return { data: out, error: error.message };
+    out.push(...(data ?? []));
+    if (!data || data.length < 1000) break;
+  }
+  return { data: out, error: '' };
+}

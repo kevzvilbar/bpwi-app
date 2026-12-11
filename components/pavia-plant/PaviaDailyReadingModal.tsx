@@ -33,6 +33,8 @@ import {
   type PumpDutyMode,
 } from '@/lib/pavia-plant-ops';
 import { AlertBanner, Badge, FormField, Modal } from '@/components/ui';
+import type { PaviaMeterRemarkRow } from '@/lib/pavia-meter-remarks';
+import PaviaMeterRemarkResetHint from '@/components/pavia-plant/PaviaMeterRemarkResetHint';
 
 interface PaviaDailyReadingModalProps {
   open: boolean;
@@ -45,6 +47,7 @@ interface PaviaDailyReadingModalProps {
   existingReadings: readonly PaviaDailyReadingRow[];
   activities?: readonly PaviaPlantActivityRow[];
   plantConfig?: Partial<PaviaPlantConfigRow> | null;
+  openRemarksByMeter?: ReadonlyMap<string, PaviaMeterRemarkRow>;
   onClose: () => void;
   onSaved: (row: PaviaDailyReadingRow, opts?: { offline?: boolean }) => void;
 }
@@ -99,6 +102,7 @@ export default function PaviaDailyReadingModal({
   existingReadings,
   activities = [],
   plantConfig,
+  openRemarksByMeter,
   onClose,
   onSaved,
 }: PaviaDailyReadingModalProps) {
@@ -645,21 +649,14 @@ export default function PaviaDailyReadingModal({
                   )}
                 </div>
 
+                <PaviaMeterRemarkResetHint remark={openRemarksByMeter?.get(cfg.key)} replaced={Boolean(spec?.replaced)} />
                 {showReset && priorReading && (
                   <div className="stack-xs" style={{ paddingTop: 6, borderTop: '1px dashed var(--border)' }}>
                     <label className="row-xs text-xs font-bold" style={{ gap: 6 }}>
                       <input
                         type="checkbox"
                         checked={Boolean(spec?.replaced)}
-                        onChange={(e) =>
-                          setResetFlags((prev) => ({
-                            ...prev,
-                            [cfg.key]: {
-                              ...(prev[cfg.key] ?? {}),
-                              replaced: e.target.checked,
-                            },
-                          }))
-                        }
+                        onChange={(e) => setResetFlags((prev) => ({ ...prev, [cfg.key]: { ...(prev[cfg.key] ?? {}), replaced: e.target.checked } }))}
                       />
                       <span>Meter was replaced / rolled over since {priorReading.reading_date}</span>
                     </label>
@@ -780,21 +777,14 @@ export default function PaviaDailyReadingModal({
                   )}
                 </div>
 
+                <PaviaMeterRemarkResetHint remark={openRemarksByMeter?.get(cm.key)} replaced={Boolean(spec?.replaced)} />
                 {showReset && priorReading && (
                   <div className="stack-xs" style={{ paddingTop: 6, borderTop: '1px dashed var(--border)' }}>
                     <label className="row-xs text-xs font-bold" style={{ gap: 6 }}>
                       <input
                         type="checkbox"
                         checked={Boolean(spec?.replaced)}
-                        onChange={(e) =>
-                          setResetFlags((prev) => ({
-                            ...prev,
-                            [cm.key]: {
-                              ...(prev[cm.key] ?? {}),
-                              replaced: e.target.checked,
-                            },
-                          }))
-                        }
+                        onChange={(e) => setResetFlags((prev) => ({ ...prev, [cm.key]: { ...(prev[cm.key] ?? {}), replaced: e.target.checked } }))}
                       />
                       <span>Meter was replaced / rolled over since {priorReading.reading_date}</span>
                     </label>

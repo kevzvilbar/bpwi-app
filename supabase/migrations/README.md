@@ -1,6 +1,6 @@
 # Supabase Migrations (`bpwi-app`)
 
-Migrations in this folder are strictly numbered (`001`–`073`) and verified by `npm test` (`lib/__tests__/migrations.test.ts`), which checks:
+Migrations in this folder are strictly numbered (`001`–`074`) and verified by `npm test` (`lib/__tests__/migrations.test.ts`), which checks:
 - Sequential numbering with no gaps or duplicates.
 - Documentation drift: every `001`–`NNN` range and "latest migration" reference in this file, the root `README.md`, and `HANDOVER.md` matches the newest file on disk, and every `NNN_name.sql` filename they cite exists. When you add a migration, update those references in the same PR.
 - Every newly created table enables Row Level Security (`ENABLE ROW LEVEL SECURITY`).
@@ -14,7 +14,7 @@ supabase db push
 ```
 
 ### Option B — Supabase SQL Editor (Manual Fallback)
-Run each file in ascending numeric order (`001_init.sql` → `073_setup_health_caller_check.sql`). All migrations are written idempotently (`IF NOT EXISTS`, `CREATE OR REPLACE`, `DROP POLICY IF EXISTS`).
+Run each file in ascending numeric order (`001_init.sql` → `074_pavia_meter_remarks_and_repair.sql`). All migrations are written idempotently (`IF NOT EXISTS`, `CREATE OR REPLACE`, `DROP POLICY IF EXISTS`).
 
 ## Optional Local Seeds
 Org-chart structural templates do not commit employee names in migrations. To assign local directory names outside version control, copy `supabase/seeds/org_chart.example.sql` to `supabase/seeds/org_chart.local.sql` (gitignored) or assign holders in `/org-chart`.
@@ -84,3 +84,4 @@ Org-chart structural templates do not commit employee names in migrations. To as
 - `071`: Hardens data integrity and privacy: validates `job_orders.completed_at` against creation time (`>= created_at - 2m`) and current time (`<= now() + 10m`) while locking `created_at` on updates; blocks self-verification of `daily_activities` for all roles including `admin` and locks `logged_by`; revokes direct `SELECT` on `operators.phone_number` / `user_profiles.phone_number` from `authenticated` and routes staff phone reads through `list_staff_phone_numbers()` (which returns empty for active `viewer` accounts); enforces valid WGS-84 GPS coordinate bounds (`[-90, 90]` / `[-180, 180]`, no `(0, 0)` or half-pairs) on `daily_activities`; and extends `setup_health()` with `071` probes.
 - `072`: Replaces multi-step browser org-chart mutations with transactional `SECURITY DEFINER` RPCs (`restructure_org_positions(uuid, uuid, boolean)` and `assign_user_to_position(uuid, uuid)` with cycle protection, row locking, and atomic rollback); revokes `PUBLIC`/`anon` `EXECUTE` on all remaining callable non-trigger `SECURITY DEFINER` helpers (`current_org`, `current_role_name`, `current_operator_id`, `has_edit_grant`, `is_approver`, `submit_change_request`); and extends `setup_health()` with `072` probes and `service_role` execute permission for scheduled `GET /api/cron/setup-health` monitoring.
 - `073`: Replaces the `current_user` test in `setup_health()` (always true inside `SECURITY DEFINER`) with a check of the request's JWT role, and adds a `073` probe.
+- `074`: Adds persistent Pavia Plant meter remarks (`pavia_meter_remarks` with Head/Admin-only write RLS and one open remark per meter), auto-resolution triggers on real `plant_meter_repair` activities and daily reading `"Meter replaced?"` resets (`resolve_pavia_meter_remark_on_repair()`, `resolve_pavia_meter_remark_on_replacement()`), scopes `plant_meter_repair` to Pavia Plant in `validate_daily_activity_site()`, and adds `074` probes to `setup_health()`.

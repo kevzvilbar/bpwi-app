@@ -20,9 +20,9 @@ export function backwashUnitOptionsForSite(site: string | null | undefined): Bac
 /** Canonical display name for one unit token: "mmf-2" -> "MMF 2", "zeo 3" -> "Zeomedia Filter 3". Unknown text is kept. */
 function canonicalUnit(token: string): string {
   const t = token.trim().replace(/\s+/g, ' ');
-  const mmf = /^mmf\s*[-_]?\s*([1-4])$/i.exec(t);
+  const mmf = /^mmf\s*[-_#]?\s*([1-4])$/i.exec(t);
   if (mmf) return `MMF ${mmf[1]}`;
-  const zeo = /^zeo(?:media)?(?:\s*filter)?\s*[-_]?\s*([1-4])$/i.exec(t);
+  const zeo = /^zeo(?:media)?(?:\s*filter)?\s*[-_#]?\s*([1-4])$/i.exec(t);
   if (zeo) return `Zeomedia Filter ${zeo[1]}`;
   return t;
 }
@@ -55,6 +55,28 @@ export function parseBackwashUnits(raw: unknown): string[] {
   return out.sort((a, b) => rank(a) - rank(b));
 }
 
+/** Picks the populated unit field between `filterUnits` (new array) and `filterUnit` (legacy text). */
+export function resolveRawBackwashUnits(filterUnits: unknown, filterUnit?: unknown): unknown {
+  if (Array.isArray(filterUnits) && filterUnits.length > 0) return filterUnits;
+  if (typeof filterUnits === 'string' && filterUnits.trim() !== '') return filterUnits;
+  return filterUnit;
+}
+
+/**
+ * Whether a Pavia Plant backwash entry counts as an MMF backwash (deducted from Pre-MMF).
+ * Counts explicit MMF 1–4 selections, blank legacy entries, legacy entries where the site name
+ * ("Pavia Plant") was stored in `filterUnit` before unit chips existed, and generic MMF / media /
+ * sand filter labels; excludes explicit non-MMF units such as Bag Filter housings or Zeomedia filters.
+ */
+export function isPaviaMmfBackwash(filterUnits: unknown, filterUnit?: unknown): boolean {
+  const units = parseBackwashUnits(resolveRawBackwashUnits(filterUnits, filterUnit));
+  if (units.length === 0) return true;
+  if (units.some((u) => (PAVIA_MMF_UNITS as readonly string[]).includes(u))) return true;
+  return units.some(
+    (u) => isPaviaPlantSite(u) || /\bmmf\b|\bmulti[-\s]?media\b|\bmedia\s*filter\b|\bsand\s*filter\b/i.test(u),
+  );
+}
+
 /** Stored form of the selection: "MMF 1, MMF 3". */
 export function serializeBackwashUnits(units: readonly string[]): string {
   return parseBackwashUnits([...units]).join(', ');
@@ -80,9 +102,5 @@ export function validateBackwashUnits(site: string | null | undefined, rawFilter
  * `"Pavia Plant"` site fallback as MMF while excluding Bag Filter or Zeomedia units.
  */
 export function isPaviaMmfBackwashUnits(raw: unknown): boolean {
-  const units = parseBackwashUnits(raw).filter((u) => !isPaviaPlantSite(u));
-  if (units.length === 0) return true;
-  return units.some(
-    (u) => (PAVIA_MMF_UNITS as readonly string[]).includes(u) || /\bmmf\b/i.test(u) || /\bmultimedia\b/i.test(u),
-  );
+  return isPaviaMmfBackwash(raw);
 }

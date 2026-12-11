@@ -7,9 +7,12 @@ import {
   getActiveCustomMeters,
   resolvePaviaMeterLabel,
   type PaviaDailyReadingRow,
+  type PaviaMeterFlag,
   type PaviaPlantConfigRow,
   type PaviaPlantSummary,
 } from '@/lib/pavia-plant-ops';
+import type { PaviaMeterRemarkRow } from '@/lib/pavia-meter-remarks';
+import PaviaMeterStatusChips from '@/components/pavia-plant/PaviaMeterStatusChips';
 import { Badge, EmptyState, SegmentedTabs } from '@/components/ui';
 import { formatNumber as fmtNum } from '@/lib/number-format';
 
@@ -61,33 +64,6 @@ function LogValue({
   return <>{fmtNum(value, kind === 'count' ? 0 : kind === 'qty2' ? 2 : 1)}{mark}</>;
 }
 
-/** Status chips for the meter window and any automatic meter flags (a person still confirms a flag). */
-function MeterStatusChips({ d }: { d: PaviaSummaryDayRow }) {
-  return (
-    <>
-      {d.meterWindow === 'pending' && d.reading && (
-        <Badge tone="info" size="sm">
-          <span title="This row's meter figures use tomorrow's morning reading">Pending next reading</span>
-        </Badge>
-      )}
-      {d.meterSpanDays !== null && d.meterSpanDays > 1 && (
-        <Badge tone="warn" size="sm">
-          <span title={`A reading day was skipped, so the meter figures here cover ${d.meterSpanDays} days`}>
-            Spans {d.meterSpanDays} days
-          </span>
-        </Badge>
-      )}
-      {d.meterFlags.length > 0 && (
-        <Badge tone="warn" size="sm">
-          <span title={d.meterFlags.map((f) => f.detail).join(' ')}>
-            {d.meterFlags.some((f) => f.kind === 'stuck') ? 'Meter stuck?' : 'Unusual reading'}
-          </span>
-        </Badge>
-      )}
-    </>
-  );
-}
-
 export interface PaviaPlantDailyLogSectionProps {
   visibleRows: PaviaSummaryDayRow[];
   plantConfig?: Partial<PaviaPlantConfigRow> | null;
@@ -99,6 +75,15 @@ export interface PaviaPlantDailyLogSectionProps {
   onVerifyReading: (reading: PaviaDailyReadingRow) => void;
   /** Rows are dated by operating day (meters = next morning's reading - this day's reading). */
   operatingDayAlignment?: boolean;
+  /** Persistent meter remarks for Pavia Plant (open remarks stay visible across later days until resolved). */
+  remarks?: readonly PaviaMeterRemarkRow[];
+  /** Only Heads (`manager`) and `admin` may confirm, update, or manually resolve meter remarks. */
+  canConfirmRemarks?: boolean;
+  /** Whether the current user can open the Plant Meter Repair activity logger from a Stuck/Damaged remark. */
+  canLogRepair?: boolean;
+  onConfirmFlag?: (flag: PaviaMeterFlag, date: string) => void;
+  onInspectRemark?: (remark: PaviaMeterRemarkRow) => void;
+  onLogMeterRepair?: (meterKey: string) => void;
 }
 
 /** Daily Pavia Plant operations and meter ledger (responsive mobile cards + desktop sticky table). */
@@ -112,6 +97,12 @@ export default function PaviaPlantDailyLogSection({
   onOpenReadingModal,
   onVerifyReading,
   operatingDayAlignment = false,
+  remarks = [],
+  canConfirmRemarks = false,
+  canLogRepair = false,
+  onConfirmFlag,
+  onInspectRemark,
+  onLogMeterRepair,
 }: PaviaPlantDailyLogSectionProps) {
   const activeCustomMeters = getActiveCustomMeters(plantConfig);
   const lblPower = resolvePaviaMeterLabel(plantConfig, 'power_meter_kwh', { short: true });
@@ -234,7 +225,16 @@ export default function PaviaPlantDailyLogSection({
                       ) : (
                         <Badge tone="warn" size="sm">Meter Missing</Badge>
                       )}
-                      <MeterStatusChips d={d} />
+                      <PaviaMeterStatusChips
+                        d={d}
+                        plantConfig={plantConfig}
+                        remarks={remarks}
+                        canConfirmRemarks={canConfirmRemarks}
+                        canLogRepair={canLogRepair}
+                        onConfirmFlag={onConfirmFlag}
+                        onInspectRemark={onInspectRemark}
+                        onLogMeterRepair={onLogMeterRepair}
+                      />
                     </div>
                   </div>
                   <div className="text-secondary-xs tabular-nums">
@@ -358,7 +358,16 @@ export default function PaviaPlantDailyLogSection({
                                 {photoCount}
                               </Badge>
                             )}
-                            <MeterStatusChips d={d} />
+                            <PaviaMeterStatusChips
+                              d={d}
+                              plantConfig={plantConfig}
+                              remarks={remarks}
+                              canConfirmRemarks={canConfirmRemarks}
+                              canLogRepair={canLogRepair}
+                              onConfirmFlag={onConfirmFlag}
+                              onInspectRemark={onInspectRemark}
+                              onLogMeterRepair={onLogMeterRepair}
+                            />
                             {d.reading ? (
                               <Badge tone={d.reading.verified_by ? 'ok' : 'info'} size="sm">
                                 {d.reading.verified_by ? 'Verified' : 'Logged'}
