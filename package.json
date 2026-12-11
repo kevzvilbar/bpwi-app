@@ -3,14 +3,14 @@
   "version": "0.1.0",
   "private": true,
   "engines": {
-    "node": ">=20.9.0"
+    "node": "22.x"
   },
   "scripts": {
     "predev": "node scripts/sync-maplibre-worker.mjs",
     "dev": "next dev",
     "prebuild": "node scripts/sync-maplibre-worker.mjs",
     "postinstall": "node scripts/sync-maplibre-worker.mjs",
-    "build": "next build",
+    "build": "npm run typecheck && next build",
     "start": "next start",
     "typecheck": "node --stack-size=2000 ./node_modules/typescript/bin/tsc --noEmit",
     "lint": "eslint app components lib proxy.ts",
