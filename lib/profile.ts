@@ -202,7 +202,7 @@ export const getProfile = cache(async () => {
   const nowMs = Date.now();
   const canApprove = auth.canApprove;
 
-  const [grantsRes, usersCountRes, reqCountRes, repCountRes] = await Promise.all([
+  const [grantsRes, usersCountRes, reqCountRes, repCountRes, incCountRes] = await Promise.all([
     user && isManager
       ? sb
           .from('edit_grants')
@@ -231,6 +231,13 @@ export const getProfile = cache(async () => {
           return role === 'manager' ? q.eq('assigned_head_id', user.id) : q;
         })()
       : Promise.resolve({ count: 0, error: null }),
+    user && orgId && isActive && ['admin', 'manager'].includes(role)
+      ? sb
+          .from('incident_reports')
+          .select('id', { count: 'exact', head: true })
+          .eq('organization_id', orgId)
+          .eq('status', 'submitted')
+      : Promise.resolve({ count: 0, error: null }),
   ]);
 
   // Department heads are read-only unless an admin has opened an edit window for them. The database
@@ -255,6 +262,7 @@ export const getProfile = cache(async () => {
   const pendingUsersCount = usersCountRes.count ?? 0;
   const pendingRequestsCount = reqCountRes.count ?? 0;
   const pendingReportsCount = !('error' in repCountRes && repCountRes.error) ? (repCountRes.count ?? 0) : 0;
+  const pendingIncidentsCount = !('error' in incCountRes && incCountRes.error) ? (incCountRes.count ?? 0) : 0;
 
   return {
     sb,
@@ -264,6 +272,7 @@ export const getProfile = cache(async () => {
     pendingUsersCount,
     pendingRequestsCount,
     pendingReportsCount,
+    pendingIncidentsCount,
     orgId,
     orgName,
     appTitle,

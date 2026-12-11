@@ -14,6 +14,7 @@ const ROUTE_TITLES: Array<{ prefix: string; title: string; mobileTitle?: string 
   { prefix: '/nwrb', title: 'NWRB Extraction', mobileTitle: 'NWRB' },
   { prefix: '/analytics', title: 'Analytics', mobileTitle: 'Analytics' },
   { prefix: '/reports', title: 'Reports', mobileTitle: 'Reports' },
+  { prefix: '/incidents', title: 'Incident Reports', mobileTitle: 'Incidents' },
   { prefix: '/requests', title: 'Change Requests', mobileTitle: 'Requests' },
   { prefix: '/operators', title: 'Operators & Setup', mobileTitle: 'Setup' },
   { prefix: '/org-chart', title: 'Org Chart', mobileTitle: 'Org Chart' },

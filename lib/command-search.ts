@@ -122,6 +122,14 @@ export function buildQuickActionCommands(ctx: {
       href: '/reports',
       keywords: ['pdf', 'bpems', 'print'],
     },
+    {
+      id: 'act-incidents',
+      category: 'actions',
+      title: 'Incident Reports',
+      subtitle: 'BPHRD-F-0043 incident filing, review & printable form',
+      href: '/incidents',
+      keywords: ['incident', 'bphrd', 'f-0043', 'safety', 'report', 'print'],
+    },
   ];
 
   if (ctx.canVerifyActivity) {

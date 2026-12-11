@@ -92,6 +92,9 @@ export const PAVIA_METER_REMARK_COLUMNS =
 export const PAVIA_METER_REMARK_COLUMNS_BASE =
   'id, organization_id, meter_key, remark_date, status, note, confirmed_by, confirmed_at, resolved_at, resolved_by, resolved_via, resolved_activity_id, resolved_reading_id, created_at, updated_at';
 
+export const INCIDENT_REPORT_COLUMNS =
+  'id, organization_id, status, reported_by, reporter_operator_id, assigned_superior_id, involved_operator_ids, involved_employees, position, division_dept, immediate_superior, site_or_well, location, incident_date, incident_time, incident_details, incident_causes, immediate_action_plan, follow_up_recommendation, prepared_by_name, prepared_signature_data, submitted_at, noted_by, noted_at, noted_by_name, noted_signature_data, return_note, photo_urls, photo_storage_paths, created_at, updated_at';
+
 export const CHANGE_REQUEST_ITEM_COLUMNS =
   'id, request_id, organization_id, target_table, target_id, action, operator_id, schedule_date, shift_type_id, area_code_id, standby_type, pm_task_id, pm_title, pm_status, pm_assigned_operator_ids, leave_code, leave_start_date, leave_end_date, notes, original_state, status, rejection_reason, applied_at, created_at';
 

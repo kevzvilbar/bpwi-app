@@ -10,6 +10,7 @@ export type NavIconName =
   | 'pm'
   | 'standby'
   | 'reports'
+  | 'incident'
   | 'inventory'
   | 'routes'
   | 'orders'
@@ -62,6 +63,7 @@ export interface NavRoleContext {
   pendingUsersCount?: number;
   pendingRequestsCount?: number;
   pendingReportsCount?: number;
+  pendingIncidentsCount?: number;
 }
 
 export type ActivitiesTabId = 'monitor' | 'routes' | 'job-orders' | 'handovers';
@@ -112,6 +114,7 @@ export function getDrawerSections(ctx: NavRoleContext): DrawerSection[] {
           { id: 'field-logs', href: '/activities', matchPath: '/activities', label: 'My Activities', icon: 'activity' },
           { id: 'field-pavia', href: '/pavia-plant', matchPath: '/pavia-plant', label: 'Pavia Plant Ops', icon: 'plant' },
           { id: 'field-report', href: '/reports', matchPath: '/reports', label: 'My Accomplishment Report', icon: 'reports' },
+          { id: 'field-incidents', href: '/incidents', matchPath: '/incidents', label: 'Incident Reports', icon: 'incident' },
         ],
       },
       {
@@ -157,6 +160,15 @@ export function getDrawerSections(ctx: NavRoleContext): DrawerSection[] {
       label: 'Accomplishment Reports',
       icon: 'reports',
       badgeCount: ctx.pendingReportsCount,
+      badgeTone: 'pending',
+    },
+    {
+      id: 'ops-incidents',
+      href: '/incidents',
+      matchPath: '/incidents',
+      label: 'Incident Reports',
+      icon: 'incident',
+      badgeCount: ctx.pendingIncidentsCount,
       badgeTone: 'pending',
     },
     { id: 'ops-nwrb', href: '/nwrb', matchPath: '/nwrb', label: 'NWRB Extraction', icon: 'water' },

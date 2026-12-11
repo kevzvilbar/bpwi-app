@@ -73,6 +73,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     pendingUsersCount: 0,
     pendingRequestsCount: 0,
     pendingReportsCount: 0,
+    pendingIncidentsCount: 0,
     role: 'viewer',
     name: '',
     orgId: '',
@@ -99,6 +100,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         pendingUsersCount: p.pendingUsersCount,
         pendingRequestsCount: p.pendingRequestsCount,
         pendingReportsCount: p.pendingReportsCount,
+        pendingIncidentsCount: p.pendingIncidentsCount,
         role: p.role,
         name: p.name,
         orgId: p.orgId,
@@ -151,6 +153,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             pendingUsersCount={profile.pendingUsersCount}
             pendingRequestsCount={profile.pendingRequestsCount}
             pendingReportsCount={profile.pendingReportsCount}
+            pendingIncidentsCount={profile.pendingIncidentsCount}
             initialSignatureData={profile.signatureData}
             hasUser={profile.hasUser}
           />

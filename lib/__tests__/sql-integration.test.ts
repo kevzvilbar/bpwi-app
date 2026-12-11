@@ -6979,7 +6979,7 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
     await setAuthUid(db, null);
     await db.query(`delete from daily_activities where id = $1`, [validGpsLog.rows[0].id]);
 
-    // Re-apply 067/068/072/073/074 (older migrations re-run earlier in this test redefine those objects) so their probes can pass.
+    // Re-apply 067/068/072/073/074/075/076 (older migrations re-run earlier in this test redefine those objects) so their probes can pass.
     for (const f of [
       '067_restore_job_order_read_scope.sql',
       '068_polymer_grams_unit.sql',
@@ -6987,11 +6987,12 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
       '073_setup_health_caller_check.sql',
       '074_pavia_meter_remarks_and_repair.sql',
       '075_pavia_meter_remark_resolution_fixes.sql',
+      '076_incident_reports.sql',
     ]) {
       await db.exec(fs.readFileSync(path.join(MIGRATIONS_DIR, f), 'utf8'));
     }
 
-    // 69g + 71e + 72 + 74: setup_health() includes migration 69..74 probes and all pass
+    // 69g + 71e + 72 + 74 + 76: setup_health() includes migration 69..76 probes and all pass
     const health69 = await runAs(adminId, async () => {
       const r = await db.query<{ h: { checks: Array<{ migration: number; object: string; ok: boolean }> } }>(
         `select setup_health() as h`,
@@ -7006,15 +7007,17 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
     assert.equal(m72Checks.length, 3, 'setup_health() should report all 3 migration 072 probes');
     const m74Checks = health69.checks.filter((c) => c.migration === 74);
     assert.equal(m74Checks.length, 3, 'setup_health() should report all 3 migration 074 probes');
+    const m76Checks = health69.checks.filter((c) => c.migration === 76);
+    assert.equal(m76Checks.length, 3, 'setup_health() should report all 3 migration 076 probes');
     assert.deepEqual(
       health69.checks.filter((c) => !c.ok),
       [],
-      'every setup_health() probe must pass after migration 074',
+      'every setup_health() probe must pass after migration 076',
     );
     assert.deepEqual(
       health69.checks.filter((c) => c.migration >= 67 && c.migration !== 69).map((c) => c.migration),
-      [67, 68, 70, 71, 71, 71, 71, 72, 72, 72, 73, 74, 74, 74, 75],
-      'setup_health() should probe migrations 067, 068, 070, 071, 072, 073 and 074',
+      [67, 68, 70, 71, 71, 71, 71, 72, 72, 72, 73, 74, 74, 74, 75, 76, 76, 76],
+      'setup_health() should probe migrations 067, 068, 070, 071, 072, 073, 074, 075 and 076',
     );
 
     // 73: the guard itself rejects non-admin API roles (independently of the EXECUTE grant)
@@ -7415,19 +7418,200 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
     await db.query(`delete from daily_activities where id in ($1, $2)`, [sampleRepairId, realRepairId]);
     await db.query(`delete from pavia_plant_daily_readings where id = $1`, [replacementReadingId]);
 
-    // Refresh table & policy lists so newly created 074 table is verified by the universal RLS check below
-    const publicTables074 = await db.query<{ tablename: string }>(
+    // 76: Incident Reports (BPHRD-F-0043) — RLS isolation, server-bound signatures, reviewer freeze, immutability, notifications
+    await setAuthUid(db, null);
+    const opSigData = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=';
+    const headSigData = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    await db.query(
+      `insert into user_signatures (user_id, signature_data) values ($1, $2), ($3, $4)
+       on conflict (user_id) do update set signature_data = excluded.signature_data`,
+      [subUserId, opSigData, mgr1Id, headSigData],
+    );
+
+    // 76a: Operator creates a draft (spoofed signature & noted_by are stripped by trigger)
+    const incDraft = (
+      await runAs(
+        subUserId,
+        () =>
+          db.query<{ id: string; status: string; reported_by: string; prepared_signature_data: string | null; noted_by: string | null }>(
+            `insert into incident_reports (
+               organization_id, status, reported_by, involved_employees, position, division_dept, immediate_superior,
+               location, incident_date, incident_time, incident_details, incident_causes, immediate_action_plan,
+               follow_up_recommendation, prepared_by_name, prepared_signature_data, noted_by
+             ) values (
+               $1, 'draft', $2, 'Substitute Op', 'Plant Operator', 'Plant Operations', 'Head One',
+               'ILOILO — Pavia Plant', '2026-12-11', '08:30 AM', 'Pump tripped during peak flow.',
+               'Voltage fluctuation on main feeder.', 'Switched to standby pump and logged reading.',
+               'Schedule electrical check on breaker panel.', 'Substitute Op', 'data:image/png;base64,SPOOFED', $3
+             ) returning id, status, reported_by, prepared_signature_data, noted_by`,
+            [orgId, subUserId, mgr1Id],
+          ),
+        true,
+      )
+    ).rows[0];
+    assert.equal(incDraft.status, 'draft');
+    assert.equal(incDraft.reported_by, subUserId);
+    assert.equal(incDraft.prepared_signature_data, null, 'draft must not carry prepared_signature_data');
+    assert.equal(incDraft.noted_by, null, 'draft must strip spoofed noted_by');
+
+    // 76b: Another operator cannot read or update this incident report; Head (manager) and Admin CAN read it
+    const otherOpRead = await runAs(assignedUserId, () =>
+      db.query<{ id: string }>(`select id from incident_reports where id = $1`, [incDraft.id]),
+    );
+    assert.equal(otherOpRead.rows.length, 0, 'other operator must not see another operator incident report');
+    const headRead = await runAs(mgr1Id, () =>
+      db.query<{ id: string }>(`select id from incident_reports where id = $1`, [incDraft.id]),
+    );
+    assert.equal(headRead.rows.length, 1, 'Department Head must see org incident reports');
+
+    // 76c: Submitting requires non-empty details/causes/action plan and stamps server-side user_signatures
+    await assert.rejects(
+      runAs(subUserId, () =>
+        db.query(
+          `update incident_reports set status = 'submitted', incident_details = '   ' where id = $1`,
+          [incDraft.id],
+        ),
+      ),
+      /required to submit/i,
+    );
+    const incSubmitted = (
+      await runAs(
+        subUserId,
+        () =>
+          db.query<{ status: string; prepared_signature_data: string | null; submitted_at: string | null }>(
+            `update incident_reports
+               set status = 'submitted', prepared_signature_data = 'data:image/png;base64,FAKE'
+             where id = $1
+             returning status, prepared_signature_data, submitted_at`,
+            [incDraft.id],
+          ),
+        true,
+      )
+    ).rows[0];
+    assert.equal(incSubmitted.status, 'submitted');
+    assert.equal(incSubmitted.prepared_signature_data, opSigData, 'trigger must stamp private user_signatures server-side');
+    assert.ok(incSubmitted.submitted_at);
+
+    // 76d: Submit triggers in-app notification to Head/Admin
+    await setAuthUid(db, null);
+    const submitNotifs = await db.query<{ user_id: string; kind: string }>(
+      `select user_id, kind from notifications where kind = 'incident_submitted' and user_id in ($1, $2)`,
+      [mgr1Id, adminId],
+    );
+    assert.ok(submitNotifs.rows.length >= 1, 'submitting an incident report must notify heads/admins');
+
+    // 76e: Reviewer cannot tamper with submitted narrative during review
+    await assert.rejects(
+      runAs(mgr1Id, () =>
+        db.query(
+          `update incident_reports set status = 'noted', incident_details = 'Altered by reviewer' where id = $1`,
+          [incDraft.id],
+        ),
+      ),
+      /cannot be altered during review/i,
+    );
+
+    // 76f: Return for revision requires non-empty return_note; once returned, reporter edits & resubmits
+    await assert.rejects(
+      runAs(mgr1Id, () =>
+        db.query(`update incident_reports set status = 'returned', return_note = '   ' where id = $1`, [incDraft.id]),
+      ),
+      /return note/i,
+    );
+    await runAs(
+      mgr1Id,
+      () =>
+        db.query(
+          `update incident_reports set status = 'returned', return_note = 'Include exact time of breaker trip.' where id = $1`,
+          [incDraft.id],
+        ),
+      true,
+    );
+    await runAs(
+      subUserId,
+      () =>
+        db.query(
+          `update incident_reports
+             set status = 'submitted', incident_details = 'Pump tripped at 08:28 AM during peak flow.'
+           where id = $1`,
+          [incDraft.id],
+        ),
+      true,
+    );
+
+    // 76g: Head notes the submitted report -> server-bound noted_signature_data stamped, reporter notified, row locked
+    const incNoted = (
+      await runAs(
+        mgr1Id,
+        () =>
+          db.query<{ status: string; noted_by: string | null; noted_signature_data: string | null; noted_at: string | null }>(
+            `update incident_reports
+               set status = 'noted', noted_signature_data = 'data:image/png;base64,SPOOFED'
+             where id = $1
+             returning status, noted_by, noted_signature_data, noted_at`,
+            [incDraft.id],
+          ),
+        true,
+      )
+    ).rows[0];
+    assert.equal(incNoted.status, 'noted');
+    assert.equal(incNoted.noted_by, mgr1Id);
+    assert.equal(incNoted.noted_signature_data, headSigData, 'noted_signature_data must come from server user_signatures');
+    assert.ok(incNoted.noted_at);
+
+    // Noted report is permanently locked even for admin updates
+    await assert.rejects(
+      runAs(adminId, () =>
+        db.query(`update incident_reports set location = 'TAMPERED' where id = $1`, [incDraft.id]),
+      ),
+      /Noted incident reports are locked/i,
+    );
+
+    // 76h: Non-admin manager cannot self-note their own incident report
+    const mgrOwnInc = (
+      await runAs(
+        mgr1Id,
+        () =>
+          db.query<{ id: string }>(
+            `insert into incident_reports (
+               organization_id, status, reported_by, involved_employees, location, incident_date,
+               incident_details, incident_causes, immediate_action_plan
+             ) values (
+               $1, 'submitted', $2, 'Head One', 'ILOILO', '2026-12-11',
+               'Test self-filed incident.', 'Root cause.', 'Immediate action.'
+             ) returning id`,
+            [orgId, mgr1Id],
+          ),
+        true,
+      )
+    ).rows[0];
+    await assert.rejects(
+      runAs(mgr1Id, () =>
+        db.query(`update incident_reports set status = 'noted' where id = $1`, [mgrOwnInc.id]),
+      ),
+      /cannot note your own incident report/i,
+    );
+
+    // Cleanup 076 test records
+    await setAuthUid(db, null);
+    await db.query(`delete from incident_reports where id in ($1, $2)`, [incDraft.id, mgrOwnInc.id]);
+    await db.query(`delete from notifications where kind in ('incident_submitted', 'incident_noted', 'incident_returned')`);
+
+    // Refresh table & policy lists so newly created 074 and 076 tables are verified by the universal RLS check below
+    const publicTables076 = await db.query<{ tablename: string }>(
       `select tablename from pg_tables where schemaname = 'public' order by tablename`,
     );
-    const policies074 = await db.query<{ tablename: string; policyname: string }>(
+    const policies076 = await db.query<{ tablename: string; policyname: string }>(
       `select tablename, policyname from pg_policies where schemaname = 'public'`,
     );
-    const policiesByTable074 = new Map<string, string[]>();
-    for (const p of policies074.rows) {
-      policiesByTable074.set(p.tablename, [...(policiesByTable074.get(p.tablename) ?? []), p.policyname]);
+    const policiesByTable076 = new Map<string, string[]>();
+    for (const p of policies076.rows) {
+      policiesByTable076.set(p.tablename, [...(policiesByTable076.get(p.tablename) ?? []), p.policyname]);
     }
-    assert.ok(publicTables074.rows.some((t) => t.tablename === 'pavia_meter_remarks'));
-    assert.ok((policiesByTable074.get('pavia_meter_remarks') ?? []).length >= 4);
+    assert.ok(publicTables076.rows.some((t) => t.tablename === 'pavia_meter_remarks'));
+    assert.ok((policiesByTable076.get('pavia_meter_remarks') ?? []).length >= 4);
+    assert.ok(publicTables076.rows.some((t) => t.tablename === 'incident_reports'));
+    assert.ok((policiesByTable076.get('incident_reports') ?? []).length >= 4);
 
     for (const tbl of publicTables.rows) {
       const count = (policiesByTable.get(tbl.tablename) ?? []).length;

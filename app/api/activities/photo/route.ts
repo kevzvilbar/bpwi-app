@@ -81,6 +81,19 @@ export async function GET(req: Request) {
     }
 
     if (!actRow) {
+      // Also allow private Incident Report (BPHRD-F-0043) photo attachments visible via incident_reports RLS.
+      const { data: incidentRow } = await me
+        .from('incident_reports')
+        .select('id')
+        .contains('photo_storage_paths', [storagePath])
+        .limit(1)
+        .maybeSingle();
+      if (incidentRow) {
+        actRow = { id: incidentRow.id, is_sample: false };
+      }
+    }
+
+    if (!actRow) {
       return NextResponse.json({ error: 'Photo not found' }, { status: 404 });
     }
 

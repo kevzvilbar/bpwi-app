@@ -9,17 +9,18 @@ This document is the day-one operational handover for incoming maintainers. It c
 - **Setup, env vars & local bootstrap:** [`README.md`](README.md)
 - **Security model, single-tenant architecture, RLS, triggers & RBAC matrix:** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 - **Photo retention & telemetry PII scrub policy:** [`docs/PRIVACY_AND_RETENTION.md`](docs/PRIVACY_AND_RETENTION.md)
-- **Full SQL migration index (`001`–`075`):** [`supabase/migrations/README.md`](supabase/migrations/README.md)
+- **Full SQL migration index (`001`–`076`):** [`supabase/migrations/README.md`](supabase/migrations/README.md)
 
 ---
 
 ## 1. Current Release State & Deployment Action Items
 
-- **Latest database migration:** [`supabase/migrations/075_pavia_meter_remark_resolution_fixes.sql`](supabase/migrations/075_pavia_meter_remark_resolution_fixes.sql)
-- **Action required before deploying frontend:** Apply migrations through `075` via `supabase db push` or the Supabase SQL Editor (full index in [`supabase/migrations/README.md`](supabase/migrations/README.md)). Recent milestone summary:
+- **Latest database migration:** [`supabase/migrations/076_incident_reports.sql`](supabase/migrations/076_incident_reports.sql)
+- **Action required before deploying frontend:** Apply migrations through `076` via `supabase db push` or the Supabase SQL Editor (full index in [`supabase/migrations/README.md`](supabase/migrations/README.md)). Recent milestone summary:
 
 | Migration(s) | Key Change & Deployment Notes |
 | --- | --- |
+| `076` | Incident Reports (`BPHRD-F-0043`): `incident_reports` table with operator-own / Head-Admin-all RLS, server-bound `user_signatures` Prepared/Noted stamps, immutable noted records, notifications, `incident-*` private storage policies, and `setup_health()` probes. |
 | `075` | Meter remark resolution fixes. If `supabase db push` had already recorded an earlier draft of `074`, run the current `074` file once in the SQL Editor, then `075`. |
 | `074` | Pavia Plant persistent meter remarks (`pavia_meter_remarks`, Head/Admin-only writes), `plant_meter_repair` activity validation & auto-resolution trigger, and reading replacement reset auto-resolution trigger. |
 | `073` | `setup_health()` now checks the request's JWT role instead of `current_user`. |
@@ -57,6 +58,7 @@ This document is the day-one operational handover for incoming maintainers. It c
 | `/pm` | [`PmPlanner.tsx`](components/PmPlanner.tsx), [`PmDayInspector.tsx`](components/PmDayInspector.tsx) | Monthly/weekly PM calendar with holiday shading, recurrence builder (`lib/pm-recurrence.ts`), high-contrast out-of-month dates, and day inspector. |
 | `/inventory` | [`InventoryManager.tsx`](components/InventoryManager.tsx) | Per-site consumables tables with stock-vs-minimum bars, row action menus, stock transfers (`048`–`050`), and audit ledger. |
 | `/reports` | [`AccomplishmentReports.tsx`](components/AccomplishmentReports.tsx), [`BulkAccomplishmentPrintModal.tsx`](components/BulkAccomplishmentPrintModal.tsx) | Daily Accomplishment Reports (`BPEMS-F-002`) workflow, review, and bulk PDF/print export for checked/verified reports. |
+| `/incidents` | [`IncidentReportsHub.tsx`](components/incidents/IncidentReportsHub.tsx), [`IncidentReportPrintSheet.tsx`](components/incidents/IncidentReportPrintSheet.tsx) | Incident Reports (`BPHRD-F-0043`) with Draft/Submit/Return/Noted workflow, server-bound Prepared & Noted signatures, optional site & photo evidence annex, and verbatim print/PDF output. |
 | `/requests`, `/org-chart`, `/operators`, `/call-sheet`, `/leave`, `/generate` | Supporting domain components under `components/` | Department head change-request approvals (`approve_change_request`), org chart, user/station/location setup (`pm_locations`), standby/escalation sheet, leave summary, and rotation generator. |
 
 ---
@@ -64,7 +66,7 @@ This document is the day-one operational handover for incoming maintainers. It c
 ## 3. Critical Invariants ("Do Not Break")
 
 1. **Native company print forms must stay verbatim:**
-   - Do **not** restyle or alter the paper form layouts of [`components/AccomplishmentFormSheet.tsx`](components/AccomplishmentFormSheet.tsx) (`BPEMS-F-002`) or [`components/WellPulloutReportSheet.tsx`](components/WellPulloutReportSheet.tsx) (Pump & Motor Pull-out Report). They match BPWI's official printed forms.
+   - Do **not** restyle or alter the paper form layouts of [`components/AccomplishmentFormSheet.tsx`](components/AccomplishmentFormSheet.tsx) (`BPEMS-F-002`), [`components/WellPulloutReportSheet.tsx`](components/WellPulloutReportSheet.tsx) (Pump & Motor Pull-out Report), or [`components/incidents/IncidentReportPrintSheet.tsx`](components/incidents/IncidentReportPrintSheet.tsx) (`BPHRD-F-0043` Incident Report Form). They match BPWI's official printed forms.
 2. **Database RBAC, triggers & canonical site rules:**
    - Never relax `guard_dept_head_real_log_changes()` (`043` + `052`) or `validate_daily_activity_site()` (`051`).
    - Keep personal saved signatures isolated in owner-only `public.user_signatures` (`059`, never on org-readable `user_profiles`); prepared/verifier/checker stamps are bound server-side to `auth.uid()`'s saved profile signature, and `prepared_signature_data` is immutable after submission (`daily_activities`, `accomplishment_reports`) or creation (`job_orders`).

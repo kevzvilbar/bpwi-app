@@ -608,6 +608,31 @@ describe('Supabase SQL migrations integrity', () => {
     }
   });
 
+  it('adds Incident Reports (BPHRD-F-0043) table, RLS, server-bound signature guard, notifications, and storage policies in 076', () => {
+    const sql76 = fs.readFileSync(
+      path.join(MIGRATIONS_DIR, '076_incident_reports.sql'),
+      'utf8',
+    );
+    for (const required of [
+      'create table if not exists public.incident_reports',
+      'alter table public.incident_reports enable row level security',
+      'incident_reports read',
+      'guard_incident_report_row',
+      'notify_on_incident_report',
+      'audit_incident_reports',
+      'from public.user_signatures',
+      'Noted incident reports are locked and cannot be modified',
+      'Submitted incident report contents cannot be altered during review',
+      'incident-%',
+      'revoke all on function public.setup_health() from public, anon',
+    ]) {
+      assert.ok(
+        sql76.includes(required),
+        `076_incident_reports.sql missing required construct: ${required}`,
+      );
+    }
+  });
+
   it('revokes EXECUTE from PUBLIC/anon on every non-trigger SECURITY DEFINER function across all migrations', () => {
     const allSql = files.map((f) => fs.readFileSync(path.join(MIGRATIONS_DIR, f), 'utf8')).join('\n');
     const fnRegex =
