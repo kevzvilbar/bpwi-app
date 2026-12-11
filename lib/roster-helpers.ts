@@ -1,11 +1,10 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ChangeRequestItem, ChangeRequestOriginalState } from '@/lib/profile';
 import { csvEscape } from './csv.ts';
-
+import { CHANGE_REQUEST_ITEM_COLUMNS } from './query-columns.ts';
 export { csvEscape };
 
 export type Op = { id: string; full_name: string; position: string | null };
-
 export type Shift = {
   id: string;
   code: string;
@@ -297,12 +296,13 @@ export async function replaceProposedDraftItems(
 ): Promise<ChangeRequestItem[]> {
   const inserted: ChangeRequestItem[] = [];
   for (const item of items) {
-    await sb
+    const { error: delErr } = await sb
       .from('change_request_items')
       .delete()
       .eq('request_id', reqId)
       .eq('operator_id', item.operator_id)
       .eq('schedule_date', item.schedule_date);
+    if (delErr) throw delErr;
     const { data, error } = await sb
       .from('change_request_items')
       .insert({
@@ -311,7 +311,7 @@ export async function replaceProposedDraftItems(
         status: 'pending',
         ...item,
       })
-      .select();
+      .select(CHANGE_REQUEST_ITEM_COLUMNS);
     if (error) throw error;
     if (data?.[0]) inserted.push(data[0] as ChangeRequestItem);
   }

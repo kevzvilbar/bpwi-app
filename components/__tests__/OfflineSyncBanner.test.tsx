@@ -13,6 +13,7 @@ const flushOfflineQueueMock = vi.fn(async () => ({ synced: [], failed: 0, errors
 const flushOfflineReportsMock = vi.fn(async () => ({ synced: 0, failed: 0, errors: [] }));
 const flushOfflineMutationsMock = vi.fn(async () => ({ synced: 0, failed: 0, errors: [] }));
 
+const getStorageEstimateMock = vi.fn<() => Promise<{ usage: number; quota: number; percentUsed: number } | null>>(async () => null);
 const requestPersistentStorageMock = vi.fn<() => Promise<boolean | null>>(async () => true);
 
 vi.mock('@/lib/supabase/client', () => ({
@@ -42,6 +43,7 @@ vi.mock('@/lib/offline-queue', async (importOriginal) => {
       locked: false,
     }),
     getPersistentStorageState: () => null,
+    getStorageEstimate: () => getStorageEstimateMock(),
     requestPersistentStorage: () => requestPersistentStorageMock(),
   };
 });
@@ -109,5 +111,42 @@ describe('OfflineSyncBanner conflict resolution UX', () => {
     await waitFor(() => {
       expect(removeOfflineItemMock).toHaveBeenCalledWith('q-conflict-1');
     });
+  });
+});
+
+describe('OfflineSyncBanner sync feedback and storage warnings', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    Object.defineProperty(window.navigator, 'onLine', { configurable: true, value: true });
+    getOfflineQueueMock.mockResolvedValue([{ ...CONFLICT_ACT, attempts: 0, lastError: null }]);
+    getOfflineReportsMock.mockResolvedValue([]);
+    getOfflineMutationsMock.mockResolvedValue([]);
+    getStorageEstimateMock.mockResolvedValue(null);
+    flushOfflineQueueMock.mockResolvedValue({ synced: [], failed: 0, errors: [] } as never);
+  });
+
+  it('tells the user when Sync Now is skipped because another tab holds the lock', async () => {
+    const user = userEvent.setup();
+    const queue = await import('@/lib/offline-queue');
+    const spy = vi.spyOn(queue, 'flushAllOfflineWork').mockResolvedValue({
+      activities: { synced: [], failed: 0, errors: [] },
+      reports: { synced: 0, failed: 0, errors: [] },
+      mutations: { synced: 0, failed: 0, errors: [] },
+      skippedDueToLock: true,
+    });
+    render(<OfflineSyncBanner userId="user-1" />);
+    const button = await screen.findByRole('button', { name: /Sync Now/ });
+    await waitFor(() => expect(button).toBeEnabled());
+    expect(screen.queryByText(/already syncing/i)).not.toBeInTheDocument();
+    await user.click(button);
+    expect(await screen.findByText(/already syncing/i)).toBeInTheDocument();
+    spy.mockRestore();
+  });
+
+  it('warns when device storage is almost full, even with nothing queued', async () => {
+    getOfflineQueueMock.mockResolvedValue([]);
+    getStorageEstimateMock.mockResolvedValue({ usage: 950e6, quota: 1000e6, percentUsed: 95 });
+    render(<OfflineSyncBanner userId="user-1" />);
+    expect(await screen.findByText(/storage is almost full/i)).toBeInTheDocument();
   });
 });

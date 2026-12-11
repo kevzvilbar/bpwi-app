@@ -14,6 +14,7 @@ import {
   type SetupGroupId,
   type SetupTabId,
 } from '@/lib/setup-tabs';
+import { AREA_CODE_COLUMNS, SHIFT_TYPE_COLUMNS } from '@/lib/query-columns';
 import { assignUserToOrgPositionRpc, type OrgChartMutationClient } from '@/lib/org-chart-api';
 import type { Grant, Person } from '@/components/DepartmentHeads';
 import type { HolidayRow } from '@/components/HolidaysManager';
@@ -40,7 +41,6 @@ const DepartmentHeads = dynamic(() => import('@/components/DepartmentHeads'), { 
 const HolidaysManager = dynamic(() => import('@/components/HolidaysManager'), { ssr: false });
 const SetupReferenceTabs = dynamic(() => import('@/components/SetupReferenceTabs'), { ssr: false });
 const SetupUsersAndAudit = dynamic(() => import('@/components/SetupUsersAndAudit'), { ssr: false });
-
 type Op = SetupOp;
 type Shift = SetupShift;
 type Area = SetupArea;
@@ -184,12 +184,12 @@ export default function Setup(p: {
             : sb.from('operators').insert({ ...(rest as unknown as Omit<Tables['operators']['Insert'], 'organization_id'>), organization_id: p.orgId }).select(OP_RETURN_COLS).single();
         case 'shift_types':
           return id
-            ? sb.from('shift_types').update(rest as Tables['shift_types']['Update']).eq('id', id).select().single()
-            : sb.from('shift_types').insert({ ...(rest as unknown as Omit<Tables['shift_types']['Insert'], 'organization_id'>), organization_id: p.orgId }).select().single();
+            ? sb.from('shift_types').update(rest as Tables['shift_types']['Update']).eq('id', id).select(SHIFT_TYPE_COLUMNS).single()
+            : sb.from('shift_types').insert({ ...(rest as unknown as Omit<Tables['shift_types']['Insert'], 'organization_id'>), organization_id: p.orgId }).select(SHIFT_TYPE_COLUMNS).single();
         case 'area_codes':
           return id
-            ? sb.from('area_codes').update(rest as Tables['area_codes']['Update']).eq('id', id).select().single()
-            : sb.from('area_codes').insert({ ...(rest as unknown as Omit<Tables['area_codes']['Insert'], 'organization_id'>), organization_id: p.orgId }).select().single();
+            ? sb.from('area_codes').update(rest as Tables['area_codes']['Update']).eq('id', id).select(AREA_CODE_COLUMNS).single()
+            : sb.from('area_codes').insert({ ...(rest as unknown as Omit<Tables['area_codes']['Insert'], 'organization_id'>), organization_id: p.orgId }).select(AREA_CODE_COLUMNS).single();
         case 'user_profiles':
           return id
             ? sb.from('user_profiles').update(rest as Tables['user_profiles']['Update']).eq('id', id).select(PROFILE_RETURN_COLS).single()

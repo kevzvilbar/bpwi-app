@@ -1,6 +1,6 @@
 # Engineering Handover — BPWI Monitoring (`bpwi-app`)
 
-**Last updated:** 10 December 2026  
+**Last updated:** 11 December 2026  
 **Product:** **Plant Operations** (`BP Waterworks, Inc.`)  
 **Stack:** Next.js 16 (App Router, React 19, strict TypeScript), Supabase (PostgreSQL, Auth, Storage, Realtime), MapLibre GL (`maplibre-gl`), Vercel
 
@@ -9,17 +9,18 @@ This document is the day-one operational handover for incoming maintainers. It c
 - **Setup, env vars & local bootstrap:** [`README.md`](README.md)
 - **Security model, single-tenant architecture, RLS, triggers & RBAC matrix:** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 - **Photo retention & telemetry PII scrub policy:** [`docs/PRIVACY_AND_RETENTION.md`](docs/PRIVACY_AND_RETENTION.md)
-- **Full SQL migration index (`001`–`072`):** [`supabase/migrations/README.md`](supabase/migrations/README.md)
+- **Full SQL migration index (`001`–`073`):** [`supabase/migrations/README.md`](supabase/migrations/README.md)
 
 ---
 
 ## 1. Current Release State & Deployment Action Items
 
-- **Latest database migration:** [`supabase/migrations/072_org_chart_atomic_rpcs_and_definer_hardening.sql`](supabase/migrations/072_org_chart_atomic_rpcs_and_definer_hardening.sql)
-- **Action required before deploying frontend:** Apply migrations through `072` via `supabase db push` or the Supabase SQL Editor (full index in [`supabase/migrations/README.md`](supabase/migrations/README.md)). Recent milestone summary:
+- **Latest database migration:** [`supabase/migrations/073_setup_health_caller_check.sql`](supabase/migrations/073_setup_health_caller_check.sql)
+- **Action required before deploying frontend:** Apply migrations through `073` via `supabase db push` or the Supabase SQL Editor (full index in [`supabase/migrations/README.md`](supabase/migrations/README.md)). Recent milestone summary:
 
 | Migration(s) | Key Change & Deployment Notes |
 | --- | --- |
+| `073` | `setup_health()` now checks the request's JWT role instead of `current_user`. |
 | `072` | Atomic org-chart RPCs (`restructure_org_positions`, `assign_user_to_position`), explicit `REVOKE EXECUTE FROM PUBLIC, anon` on remaining callable `SECURITY DEFINER` helpers, and `service_role` `setup_health()` probe for daily cron alerting. |
 | `071` | `job_orders.completed_at` bounds vs `created_at` & `now()`, anti-self-verification on `daily_activities` for all roles, `list_staff_phone_numbers()` viewer restriction, and WGS-84 GPS bounds. |
 | `069`–`070` | Enforces `CHLORINE_REAGENT` usage before Free Cl₂ readings, auto-deducts stock (with visible `WARNING` if unmapped), and wires DPD reagent costing into Pavia Plant. |
@@ -94,7 +95,7 @@ npm.cmd test             # Node unit tests + full PGlite SQL migration & RLS aud
 npm.cmd run test:ui      # Vitest + Testing Library component/UI tests (jsdom)
 ```
 
-- As of 10 Dec 2026: `typecheck` passed (0 errors), `lint` passed (0 errors, 0 warnings), `npm test` passed (**586 / 586** across **152** suites), `bun audit --prod` found 0 vulnerabilities across production dependencies, and `npm run test:ui` covers **257** tests across **46** files. Re-run these and update this line whenever the counts change.
+- As of 11 Dec 2026: `typecheck` passed (0 errors), `lint` passed (0 errors, 0 warnings), `npm test` passed (**590 / 590** across **154** suites), `npm audit --omit=dev` found 0 vulnerabilities across production dependencies, and `npm run test:ui` covers **260** tests across **47** files. Re-run these and update this line whenever the counts change.
 
 ---
 

@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { after, NextRequest, NextResponse } from 'next/server';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { getAuthProfile } from '@/lib/profile';
 import { getSupabaseEnv } from '@/lib/supabase/env';
@@ -140,10 +140,10 @@ function buildRateLimitRejection(
 ): NextResponse {
   if (rate.failClosed) {
     if (degradedAlertGate.shouldAlert(`503:${rate.degradedReason ?? 'unknown'}`)) {
-      void sendOperationalAlert('route_compute_503', {
+      after(() => sendOperationalAlert('route_compute_503', {
         reason: rate.degradedReason ?? 'unknown',
         message: 'POST /api/routes/compute returned 503 because the shared rate-limit store is unavailable.',
-      });
+      }));
     }
     return NextResponse.json(
       {

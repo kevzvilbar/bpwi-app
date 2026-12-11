@@ -186,6 +186,12 @@ export function getPersistentStorageState(): boolean | null {
   return persistentStorageState;
 }
 
+/** True when the device is close enough to its storage quota that new photos may fail to save. */
+export function isStorageLow(est: { usage: number; quota: number } | null): boolean {
+  if (!est || est.quota <= 0) return false;
+  return est.usage / est.quota >= 0.85 || est.quota - est.usage < 100 * 1024 * 1024;
+}
+
 /** Estimates browser storage usage and quota via `navigator.storage.estimate()`. */
 export async function getStorageEstimate(): Promise<{
   usage: number;

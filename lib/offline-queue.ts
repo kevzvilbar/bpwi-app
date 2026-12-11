@@ -18,10 +18,10 @@ import {
   syncQueuedPmTaskStatus,
   syncQueuedReport,
   syncQueuedShiftHandover,
-  withOutboxFlushLock,
   type OfflineMutationKind,
   type PhotoUploader,
 } from './offline-sync-core';
+import { OUTBOX_LOCK, runLockedItemRetry, withOutboxFlushLock } from './offline-lock';
 import {
   countActivityDrafts,
   deleteOfflinePhotoBlobs,
@@ -62,6 +62,7 @@ export {
   getOfflinePhotoBlob,
   getPersistentStorageState,
   getStorageEstimate,
+  isStorageLow,
   loadActivityDraft,
   loadFieldReferenceSnapshot,
   requestPersistentStorage,
@@ -249,7 +250,20 @@ async function recordActivityError(item: PendingOfflineActivity, message: string
   }
 }
 
-export async function retrySingleOfflineActivity(
+/** Manual per-item retry. Shares the flush lock; see {@link runLockedItemRetry}. */
+export function retrySingleOfflineActivity(
+  sb: SupabaseClient,
+  item: PendingOfflineActivity,
+  opts?: { forceOverwrite?: boolean },
+): Promise<{ row: DailyActivityRow | null; error: string | null; skippedDueToLock?: boolean }> {
+  return runLockedItemRetry<PendingOfflineActivity, { row: DailyActivityRow | null; error: string | null; skippedDueToLock?: boolean }>(
+    async () => (await getOfflineQueue(item.ownerUserId)).find((x) => x.queueId === item.queueId) ?? null,
+    (latest) => syncActivityItem(sb, latest, opts),
+    { busy: { row: null, error: null, skippedDueToLock: true }, gone: { row: null, error: null } },
+  );
+}
+
+async function syncActivityItem(
   sb: SupabaseClient,
   item: PendingOfflineActivity,
   opts?: { forceOverwrite?: boolean },
@@ -273,32 +287,6 @@ export async function retrySingleOfflineActivity(
   }
 }
 
-let activityFlush: Promise<{ synced: DailyActivityRow[]; failed: number; errors: OfflineSyncFailure[] }> | null = null;
-
-/**
- * Several screens and the sync banner call this on reconnect. Concurrent runs (including across tabs)
- * share a single exclusive lock so queued photos and retry counters never race.
- */
-export function flushOfflineQueue(
-  sb: SupabaseClient,
-  ownerUserId?: string | null,
-  opts?: { manual?: boolean },
-): Promise<{
-  synced: DailyActivityRow[];
-  failed: number;
-  errors: OfflineSyncFailure[];
-}> {
-  if (activityFlush) return activityFlush;
-  activityFlush = withOutboxFlushLock(
-    'bpwi-outbox-flush:activities',
-    () => runActivityFlush(sb, ownerUserId, opts),
-    { synced: [], failed: 0, errors: [] },
-  ).finally(() => {
-    activityFlush = null;
-  });
-  return activityFlush;
-}
-
 async function runActivityFlush(
   sb: SupabaseClient,
   ownerUserId?: string | null,
@@ -312,7 +300,7 @@ async function runActivityFlush(
   for (const item of items) {
     if (!opts?.manual && !isItemReadyForAutoRetry(item, nowMs)) continue;
     if (opts?.manual && isItemNeedsAttention(item) && (item.attempts ?? 0) < MAX_OFFLINE_SYNC_ATTEMPTS) continue;
-    const res = await retrySingleOfflineActivity(sb, item);
+    const res = await syncActivityItem(sb, item);
     if (res.row) {
       synced.push(res.row);
     } else if (res.error) {
@@ -410,7 +398,20 @@ async function recordReportError(item: PendingOfflineReport, message: string): P
   }
 }
 
-export async function retrySingleOfflineReport(
+/** Manual per-item retry. Shares the flush lock; see {@link runLockedItemRetry}. */
+export function retrySingleOfflineReport(
+  sb: SupabaseClient,
+  item: PendingOfflineReport,
+  opts?: { forceOverwrite?: boolean },
+): Promise<{ ok: boolean; error: string | null; skippedDueToLock?: boolean }> {
+  return runLockedItemRetry<PendingOfflineReport, { ok: boolean; error: string | null; skippedDueToLock?: boolean }>(
+    async () => (await getOfflineReports(item.ownerUserId)).find((x) => x.queueId === item.queueId) ?? null,
+    (latest) => syncReportItem(sb, latest, opts),
+    { busy: { ok: false, error: null, skippedDueToLock: true }, gone: { ok: false, error: null } },
+  );
+}
+
+async function syncReportItem(
   sb: SupabaseClient,
   item: PendingOfflineReport,
   opts?: { forceOverwrite?: boolean },
@@ -431,24 +432,6 @@ export async function retrySingleOfflineReport(
   }
 }
 
-let reportFlush: Promise<{ synced: number; failed: number; errors: OfflineSyncFailure[] }> | null = null;
-
-export function flushOfflineReports(
-  sb: SupabaseClient,
-  ownerUserId?: string | null,
-  opts?: { manual?: boolean },
-): Promise<{ synced: number; failed: number; errors: OfflineSyncFailure[] }> {
-  if (reportFlush) return reportFlush;
-  reportFlush = withOutboxFlushLock(
-    'bpwi-outbox-flush:reports',
-    () => runReportFlush(sb, ownerUserId, opts),
-    { synced: 0, failed: 0, errors: [] },
-  ).finally(() => {
-    reportFlush = null;
-  });
-  return reportFlush;
-}
-
 async function runReportFlush(
   sb: SupabaseClient,
   ownerUserId?: string | null,
@@ -462,7 +445,7 @@ async function runReportFlush(
   for (const item of items) {
     if (!opts?.manual && !isItemReadyForAutoRetry(item, nowMs)) continue;
     if (opts?.manual && isItemNeedsAttention(item) && (item.attempts ?? 0) < MAX_OFFLINE_SYNC_ATTEMPTS) continue;
-    const res = await retrySingleOfflineReport(sb, item);
+    const res = await syncReportItem(sb, item);
     if (res.ok) {
       synced += 1;
     } else if (res.error) {
@@ -566,7 +549,20 @@ export function notifyPaviaReadingSynced(row: Record<string, unknown>): void {
   }
 }
 
-export async function retrySingleOfflineMutation(
+/** Manual per-item retry. Shares the flush lock; see {@link runLockedItemRetry}. */
+export function retrySingleOfflineMutation(
+  sb: SupabaseClient,
+  item: PendingOfflineMutation,
+  opts?: { forceOverwrite?: boolean },
+): Promise<{ ok: boolean; error: string | null; skippedDueToLock?: boolean }> {
+  return runLockedItemRetry<PendingOfflineMutation, { ok: boolean; error: string | null; skippedDueToLock?: boolean }>(
+    async () => (await getOfflineMutations(item.ownerUserId)).find((x) => x.queueId === item.queueId) ?? null,
+    (latest) => syncMutationItem(sb, latest, opts),
+    { busy: { ok: false, error: null, skippedDueToLock: true }, gone: { ok: false, error: null } },
+  );
+}
+
+async function syncMutationItem(
   sb: SupabaseClient,
   item: PendingOfflineMutation,
   opts?: { forceOverwrite?: boolean },
@@ -601,24 +597,6 @@ export async function retrySingleOfflineMutation(
   }
 }
 
-let mutationFlush: Promise<{ synced: number; failed: number; errors: OfflineSyncFailure[] }> | null = null;
-
-export function flushOfflineMutations(
-  sb: SupabaseClient,
-  ownerUserId?: string | null,
-  opts?: { manual?: boolean },
-): Promise<{ synced: number; failed: number; errors: OfflineSyncFailure[] }> {
-  if (mutationFlush) return mutationFlush;
-  mutationFlush = withOutboxFlushLock(
-    'bpwi-outbox-flush:mutations',
-    () => runMutationFlush(sb, ownerUserId, opts),
-    { synced: 0, failed: 0, errors: [] },
-  ).finally(() => {
-    mutationFlush = null;
-  });
-  return mutationFlush;
-}
-
 async function runMutationFlush(
   sb: SupabaseClient,
   ownerUserId?: string | null,
@@ -632,7 +610,7 @@ async function runMutationFlush(
   for (const item of items) {
     if (!opts?.manual && !isItemReadyForAutoRetry(item, nowMs)) continue;
     if (opts?.manual && isItemNeedsAttention(item) && (item.attempts ?? 0) < MAX_OFFLINE_SYNC_ATTEMPTS) continue;
-    const res = await retrySingleOfflineMutation(sb, item);
+    const res = await syncMutationItem(sb, item);
     if (res.ok) {
       synced += 1;
     } else if (res.error) {
@@ -667,7 +645,7 @@ export async function flushAllOfflineWork(
     skippedDueToLock: true,
   };
   return withOutboxFlushLock(
-    'bpwi-outbox-flush',
+    OUTBOX_LOCK,
     async () => {
       const activities = await runActivityFlush(sb, ownerUserId, opts);
       const reports = await runReportFlush(sb, ownerUserId, opts);

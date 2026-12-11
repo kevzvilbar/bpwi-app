@@ -156,24 +156,20 @@ export default function OrgChart(p: Props) {
     };
     setBusy(true);
     setMsg(null);
+    const { error } = await sb.rpc('update_org_chart_meta', { p_org_id: p.orgId, p_meta: next });
+    setBusy(false);
+    if (error) {
+      // Keep the editor open with the typed values so nothing looks saved when it was not.
+      setMsg({ kind: 'err', text: error.message });
+      return;
+    }
     setMeta(next);
     try {
       localStorage.setItem(`bpwi-org-meta-${p.orgId}`, JSON.stringify(next));
     } catch {
       // ignore
     }
-    const rpcRes = await sb.rpc('update_org_chart_meta', { p_org_id: p.orgId, p_meta: next });
-    let error = rpcRes.error;
-    if (error && /update_org_chart_meta/i.test(error.message)) {
-      const fallbackRes = await sb.from('organizations').update({ org_chart_meta: next }).eq('id', p.orgId);
-      error = fallbackRes.error;
-    }
-    setBusy(false);
     setEditingHeader(false);
-    if (error && !/org_chart_meta|update_org_chart_meta/i.test(error.message)) {
-      setMsg({ kind: 'err', text: error.message });
-      return;
-    }
     setMsg({ kind: 'ok', text: 'Chart header updated.' });
   }
 

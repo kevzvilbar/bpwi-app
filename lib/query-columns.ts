@@ -89,6 +89,11 @@ export const PAVIA_PLANT_CONFIG_COLUMNS_LEGACY =
 export const CHANGE_REQUEST_ITEM_COLUMNS =
   'id, request_id, organization_id, target_table, target_id, action, operator_id, schedule_date, shift_type_id, area_code_id, standby_type, pm_task_id, pm_title, pm_status, pm_assigned_operator_ids, leave_code, leave_start_date, leave_end_date, notes, original_state, status, rejection_reason, applied_at, created_at';
 
+export const SHIFT_TYPE_COLUMNS =
+  'id, code, description, start_time, end_time, duration_hours, is_off, background_color, text_color';
+
+export const AREA_CODE_COLUMNS = 'id, code, name, category, background_color, text_color, sub_sites';
+
 export const ORG_POSITION_COLUMNS =
   'id, organization_id, title, department_group, tier, parent_position_id, secondary_parent_id, holder_user_id, holder_operator_id, fallback_name, shift_badge, color_theme, is_vacant, is_active, sort_order';
 

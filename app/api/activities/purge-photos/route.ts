@@ -289,6 +289,28 @@ async function executeSamplePurge(db: SupabaseClient, orgId?: string) {
  * Scheduled cron endpoint (Vercel Cron) to purge expired >30-day photos across all organizations.
  */
 export async function GET(req: Request) {
+  const res = await runScheduledPurge(req);
+  await alertOnCronFailure(res);
+  return res;
+}
+
+/** Alerts on every way the daily cron can fail, including a sample purge that fails inside a 200 response. */
+async function alertOnCronFailure(res: Response) {
+  if (res.status === 401) return;
+  const body = (await res.clone().json().catch(() => null)) as {
+    error?: string;
+    samplesPurged?: { rpcError?: boolean; queueError?: boolean; failedFiles?: number };
+  } | null;
+  const samples = body?.samplesPurged;
+  const sampleFailed = Boolean(samples?.rpcError || samples?.queueError || samples?.failedFiles);
+  if (res.status < 500 && !sampleFailed) return;
+  await sendOperationalAlert('cron_photo_purge_failed', {
+    status: res.status,
+    message: body?.error ?? 'Sample record purge reported errors; see server logs.',
+  });
+}
+
+async function runScheduledPurge(req: Request) {
   try {
     const cronSecret = (process.env.CRON_SECRET ?? '').trim();
     const authHeader = req.headers.get('authorization') ?? '';
@@ -312,9 +334,6 @@ export async function GET(req: Request) {
     }
     const telemetryPiiRes = await db.rpc('purge_expired_telemetry_pii', { p_retention_days: 365 });
     if (telemetryPiiRes.error) {
-      await sendOperationalAlert('cron_pii_purge_failed', {
-        message: telemetryPiiRes.error.message,
-      });
       return NextResponse.json(
         {
           error: `Telemetry PII purge failed: ${telemetryPiiRes.error.message}`,

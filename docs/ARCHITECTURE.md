@@ -28,7 +28,7 @@
 `bpwi-app` is intentionally deployed as a **single-tenant** application for **BP Waterworks, Inc.** (`one organization per Supabase deployment`).
 
 - Every domain table carries an `organization_id` column and enforces `organization_id = current_org()` in Postgres RLS as defense-in-depth and clean schema hygiene, not as a multi-tenant SaaS boundary.
-- `handle_new_user()` (migration `032`) attaches approved sign-ups to the deployment's single organization (`ORDER BY created_at ASC LIMIT 1`) rather than accepting a tenant selector or auto-creating new organizations.
+- `handle_new_user()` (migration `032`) attaches self sign-ups to the deployment's only organization and never creates one. If a second `organizations` row exists, self sign-up fails with "Multiple organizations exist" until the extra row is removed (invites that carry an `organization_id` still work).
 - If a separate company or subsidiary is ever onboarded, provision a **separate Supabase project and Vercel deployment** rather than sharing a single database instance.
 
 ---
@@ -85,7 +85,7 @@ All UI and helper checks derive from `computePermissions(ctx)` in `lib/permissio
 | --- | --- | --- | --- |
 | Hourly Sample Purge | `pg_cron` `bpwi-purge-expired-samples` (`15 * * * *`) | `public.purge_expired_sample_records()` (`035`, `037`) | Deletes expired 24h `is_sample` rows across 4 log tables; queues Storage paths in `sample_photo_cleanup`. Monitored by `sample_cleanup_health()`. |
 | Daily Photo, Cache & PII Purge | Vercel Cron (`vercel.json`: `0 18 * * *`) or manual `POST` | `GET /api/activities/purge-photos` (`Authorization: Bearer $CRON_SECRET`) | Calls `purge_expired_route_compute_state()`, `purge_expired_sample_records()`, drains `sample_photo_cleanup`, deletes >30d/>180d/≤365d `activity-media` objects, and runs `purge_expired_telemetry_pii(365)` to scrub expired GPS/signatures/witness & customer names (`038`, `042`). |
-| Daily Setup Health Check | Vercel Cron (`vercel.json`: `15 18 * * *`) | `GET /api/cron/setup-health` (`Authorization: Bearer $CRON_SECRET`) | Calls `setup_health()` as `service_role`, verifies production env flags, and posts a webhook alert via `ALERT_WEBHOOK_URL` if any migration or env check fails. |
+| Daily Setup Health Check | Vercel Cron (`vercel.json`: `0 0 * * *`) | `GET /api/cron/setup-health` (`Authorization: Bearer $CRON_SECRET`) | Calls `setup_health()` as `service_role`, verifies production env flags, and posts a webhook alert via `ALERT_WEBHOOK_URL` if any migration or env check fails. |
 | Telemetry PII Retention (Manual Override) | On-demand SQL maintenance | `SELECT * FROM public.purge_expired_telemetry_pii(365);` (`038`, `042`, `service_role`) | Manual `service_role` invocation of the same 365-day (min 30-day) telemetry & customer PII scrub while retaining `job_orders.account_number` for billing audit. |
 
 ### 4.3 Production Environment Variables (`.env.example`)

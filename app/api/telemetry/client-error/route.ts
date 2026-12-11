@@ -1,12 +1,15 @@
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
+import { AlertCooldown } from '@/lib/alert-cooldown';
 import { supabaseServer } from '@/lib/supabase/server';
 import { SlidingWindowRateLimiter } from '@/lib/route-compute-guard';
 import { MAX_TELEMETRY_BYTES, sanitizeClientTelemetryPayload } from '@/lib/client-telemetry';
-import { sendOperationalAlert } from '@/lib/logger';
+import { logError, sendOperationalAlert } from '@/lib/logger';
 
 // Best-effort, per-serverless-instance throttle: acceptable for this authenticated, log-only endpoint
 // that never writes to the database; do not reuse this pattern to protect anything that mutates data.
 const userTelemetryLimiter = new SlidingWindowRateLimiter({ limit: 20, windowMs: 60_000 });
+// At most one webhook per org and event type per 5 minutes; every report is still written to the log.
+const alertCooldown = new AlertCooldown(5 * 60_000);
 
 /**
  * Receives bounded client-side offline sync / route-compute error diagnostics and emits structured JSON logs.
@@ -61,12 +64,19 @@ export async function POST(req: Request) {
     return new NextResponse(null, { status: 400 });
   }
 
-  await sendOperationalAlert(sanitized.event, {
+  const details = {
     type: 'client_telemetry',
     orgId: prof.organization_id,
     userId: user.id,
     ...sanitized,
-  });
+  };
+  const { send, suppressed } = alertCooldown.take(`${prof.organization_id}:${sanitized.event}`);
+  if (send) {
+    // after() keeps the function alive for the webhook without making the device wait for it.
+    after(() => sendOperationalAlert(sanitized.event, { ...details, suppressedSinceLastAlert: suppressed }));
+  } else {
+    logError('client_telemetry', sanitized.event, details);
+  }
 
   return new NextResponse(null, { status: 204 });
 }

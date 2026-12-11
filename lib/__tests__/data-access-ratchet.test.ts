@@ -43,7 +43,8 @@ describe('data-access discipline ratchet', () => {
       const src = fs.readFileSync(file, 'utf8');
       const lines = src.split('\n');
       lines.forEach((line, idx) => {
-        if (/\.select\(\s*['"]\*['"]\s*\)/.test(line)) {
+        // A bare `.select()` on a query returns every column too, so it counts the same as `*`.
+        if (/\.select\(\s*['"]\*['"]\s*\)|(?:^\s*|\))\.select\(\s*\)/.test(line)) {
           offenders.push(`${path.relative(ROOT, file)}:${idx + 1}`);
         }
       });

@@ -12,8 +12,9 @@ import {
   getOfflineReports,
   getOldestQueuedAt,
   getPersistentStorageState,
+  getStorageEstimate,
   isItemNeedsAttention,
-  MAX_OFFLINE_SYNC_ATTEMPTS,
+  isStorageLow,
   removeOfflineItem,
   removeOfflineMutation,
   removeOfflineReport,
@@ -31,7 +32,9 @@ import {
   describeQueuedReport,
   isSyncConflictError,
 } from '@/lib/offline-sync-core';
-import { Badge } from '@/components/ui';
+import OfflineQueueRow from '@/components/OfflineQueueRow';
+
+const OTHER_TAB_NOTE = 'Another tab or window is already syncing. Your items are safe; check again in a moment.';
 
 export default function OfflineSyncBanner({ userId }: { userId?: string }) {
   const [online, setOnline] = useState<boolean>(true);
@@ -43,8 +46,9 @@ export default function OfflineSyncBanner({ userId }: { userId?: string }) {
   const [confirmDiscardId, setConfirmDiscardId] = useState<string | null>(null);
   const [confirmOverwriteId, setConfirmOverwriteId] = useState<string | null>(null);
   const [detailsOpen, setDetailsOpen] = useState<boolean>(false);
-  const [statusNote, setStatusNote] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const [statusNote, setStatusNote] = useState<{ kind: 'ok' | 'err' | 'info'; text: string } | null>(null);
   const [storagePersisted, setStoragePersisted] = useState<boolean | null>(() => getPersistentStorageState());
+  const [storageLow, setStorageLow] = useState<boolean>(false);
   const didAutoSyncOnMountRef = useRef<boolean>(false);
   const totalQueuedRef = useRef<number>(0);
   const syncingRef = useRef<boolean>(false);
@@ -59,6 +63,7 @@ export default function OfflineSyncBanner({ userId }: { userId?: string }) {
     setReps(nextReps);
     setMuts(nextMuts);
     setStoragePersisted(getPersistentStorageState());
+    void getStorageEstimate().then((est) => setStorageLow(isStorageLow(est)));
     const total = nextActs.length + nextReps.length + nextMuts.length;
     if (total === 0) {
       setDetailsOpen(false);
@@ -76,7 +81,11 @@ export default function OfflineSyncBanner({ userId }: { userId?: string }) {
     const res = await flushAllOfflineWork(sb, userId, { manual });
     await refreshQueue();
     setSyncing(false);
-    if (res.skippedDueToLock) return;
+    if (res.skippedDueToLock) {
+      // Background runs stay quiet; a person who tapped Sync Now needs to know why nothing happened.
+      if (manual) setStatusNote({ kind: 'info', text: OTHER_TAB_NOTE });
+      return;
+    }
 
     const actRes = res.activities;
     const repRes = res.reports;
@@ -201,15 +210,17 @@ export default function OfflineSyncBanner({ userId }: { userId?: string }) {
   const conflictCount = allItems.filter((item) => isSyncConflictError(item.lastError)).length;
   const showPersistenceWarning = storagePersisted === false && (totalQueued > 0 || !online);
 
-  if (online && totalQueued === 0 && !statusNote) return null;
+  if (online && totalQueued === 0 && !statusNote && !storageLow) return null;
 
   const toneClass = !online
     ? 'sync-tone-warn'
     : failedCount > 0 || statusNote?.kind === 'err'
       ? 'sync-tone-danger'
-      : totalQueued > 0
-        ? 'sync-tone-info'
-        : 'sync-tone-ok';
+      : storageLow
+        ? 'sync-tone-warn'
+        : totalQueued > 0 || statusNote?.kind === 'info'
+          ? 'sync-tone-info'
+          : 'sync-tone-ok';
 
   async function retryActivity(item: PendingOfflineActivity, forceOverwrite = false) {
     setBusyItemId(item.queueId);
@@ -217,7 +228,9 @@ export default function OfflineSyncBanner({ userId }: { userId?: string }) {
     setConfirmOverwriteId(null);
     await refreshQueue();
     setBusyItemId(null);
-    if (res.row) {
+    if (res.skippedDueToLock) {
+      setStatusNote({ kind: 'info', text: OTHER_TAB_NOTE });
+    } else if (res.row) {
       setStatusNote({
         kind: 'ok',
         text: forceOverwrite ? 'Overwrote server record with your queued activity.' : 'Synced queued activity.',
@@ -234,7 +247,9 @@ export default function OfflineSyncBanner({ userId }: { userId?: string }) {
     setConfirmOverwriteId(null);
     await refreshQueue();
     setBusyItemId(null);
-    if (res.ok) {
+    if (res.skippedDueToLock) {
+      setStatusNote({ kind: 'info', text: OTHER_TAB_NOTE });
+    } else if (res.ok) {
       setStatusNote({
         kind: 'ok',
         text: forceOverwrite ? 'Overwrote server report with your queued changes.' : 'Synced queued report.',
@@ -251,7 +266,9 @@ export default function OfflineSyncBanner({ userId }: { userId?: string }) {
     setConfirmOverwriteId(null);
     await refreshQueue();
     setBusyItemId(null);
-    if (res.ok) {
+    if (res.skippedDueToLock) {
+      setStatusNote({ kind: 'info', text: OTHER_TAB_NOTE });
+    } else if (res.ok) {
       setStatusNote({
         kind: 'ok',
         text: forceOverwrite ? 'Overwrote server status with your queued update.' : 'Synced queued update.',
@@ -273,108 +290,24 @@ export default function OfflineSyncBanner({ userId }: { userId?: string }) {
     setBusyItemId(null);
   }
 
-  function renderQueueRow(
-    key: string,
-    queueId: string,
-    title: string,
-    subtitle: string,
-    lastError: string | null | undefined,
-    attempts: number | undefined,
-    onRetry: () => void,
-    onForceOverwrite: () => void,
-    onDiscard: () => void,
-  ) {
-    const busy = syncing || busyItemId === queueId;
-    const isConflict = isSyncConflictError(lastError);
-    const cappedOut = (attempts ?? 0) >= MAX_OFFLINE_SYNC_ATTEMPTS;
-    return (
-      <div
-        key={key}
-        className={`sync-queue-item${isConflict ? ' has-conflict' : lastError ? ' has-error' : ''}`}
-      >
-        <div className="sync-queue-meta">
-          <div className="row-wrap gap-xs">
-            <span className="text-sm font-bold">{title}</span>
-            {isConflict && <Badge tone="warn" size="sm">Conflict</Badge>}
-            {cappedOut && !isConflict && <Badge tone="danger" size="sm">Needs attention</Badge>}
-          </div>
-          <div className="text-secondary-xs">{subtitle}</div>
-          {lastError && (
-            <div className="field-error">
-              Sync error{attempts ? ` (attempt ${attempts})` : ''}: {lastError}
-              {cappedOut ? ' — Auto-retry paused; tap Retry when ready.' : ''}
-            </div>
-          )}
-        </div>
-
-        <div className="row-wrap">
-          {online && isConflict ? (
-            confirmOverwriteId === queueId ? (
-              <>
-                <button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={onForceOverwrite}>
-                  Confirm Overwrite
-                </button>
-                <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setConfirmOverwriteId(null)}>
-                  Cancel
-                </button>
-              </>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  disabled={busy}
-                  onClick={() => {
-                    setConfirmDiscardId(null);
-                    setConfirmOverwriteId(queueId);
-                  }}
-                >
-                  Overwrite Server
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  disabled={busy}
-                  onClick={() => {
-                    if (typeof window !== 'undefined') window.location.reload();
-                  }}
-                >
-                  Refresh Page
-                </button>
-              </>
-            )
-          ) : (
-            online && (
-              <button type="button" className="btn btn-sm" disabled={busy} onClick={onRetry}>
-                {busyItemId === queueId ? 'Retrying…' : 'Retry'}
-              </button>
-            )
-          )}
-          {confirmDiscardId === queueId ? (
-            <>
-              <button type="button" className="btn btn-sm btn-danger-soft" disabled={busy} onClick={onDiscard}>
-                Confirm discard
-              </button>
-              <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setConfirmDiscardId(null)}>
-                Cancel
-              </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              className="btn btn-sm btn-danger-soft"
-              disabled={busy}
-              onClick={() => {
-                setConfirmOverwriteId(null);
-                setConfirmDiscardId(queueId);
-              }}
-            >
-              Discard
-            </button>
-          )}
-        </div>
-      </div>
-    );
+  function rowProps(queueId: string) {
+    return {
+      online,
+      busy: syncing || busyItemId === queueId,
+      retrying: busyItemId === queueId,
+      confirmingDiscard: confirmDiscardId === queueId,
+      confirmingOverwrite: confirmOverwriteId === queueId,
+      onAskDiscard: () => {
+        setConfirmOverwriteId(null);
+        setConfirmDiscardId(queueId);
+      },
+      onCancelDiscard: () => setConfirmDiscardId(null),
+      onAskOverwrite: () => {
+        setConfirmDiscardId(null);
+        setConfirmOverwriteId(queueId);
+      },
+      onCancelOverwrite: () => setConfirmOverwriteId(null),
+    };
   }
 
   return (
@@ -414,6 +347,12 @@ export default function OfflineSyncBanner({ userId }: { userId?: string }) {
             ) : (
               <strong>{statusNote?.text}</strong>
             )}
+            {totalQueued > 0 && statusNote?.kind === 'info' ? ` ${statusNote.text}` : ''}
+            {storageLow && (
+              <span className="sync-persist-warn">
+                {' '}Device storage is almost full. Sync queued work and free up space before logging more photos.
+              </span>
+            )}
             {showPersistenceWarning && (
               <span className="sync-persist-warn">
                 {' '}Device storage is not persistent — sync before clearing browser data or running low on disk space.
@@ -444,46 +383,52 @@ export default function OfflineSyncBanner({ userId }: { userId?: string }) {
           <div className="sync-queue-list">
             {acts.map((item) => {
               const meta = describeQueuedActivity(item.payload, item.editingId);
-              return renderQueueRow(
-                item.queueId,
-                item.queueId,
-                `Activity · ${meta.title}`,
-                meta.subtitle,
-                item.lastError,
-                item.attempts,
-                () => void retryActivity(item),
-                () => void retryActivity(item, true),
-                () => void discardItem('activity', item.queueId),
+              return (
+                <OfflineQueueRow
+                  key={item.queueId}
+                  title={`Activity · ${meta.title}`}
+                  subtitle={meta.subtitle}
+                  lastError={item.lastError}
+                  attempts={item.attempts}
+                  onRetry={() => void retryActivity(item)}
+                  onForceOverwrite={() => void retryActivity(item, true)}
+                  onDiscard={() => void discardItem('activity', item.queueId)}
+                  {...rowProps(item.queueId)}
+                />
               );
             })}
 
             {reps.map((item) => {
               const meta = describeQueuedReport(item.payload, item.editingId);
-              return renderQueueRow(
-                item.queueId,
-                item.queueId,
-                meta.title,
-                meta.subtitle,
-                item.lastError,
-                item.attempts,
-                () => void retryReport(item),
-                () => void retryReport(item, true),
-                () => void discardItem('report', item.queueId),
+              return (
+                <OfflineQueueRow
+                  key={item.queueId}
+                  title={meta.title}
+                  subtitle={meta.subtitle}
+                  lastError={item.lastError}
+                  attempts={item.attempts}
+                  onRetry={() => void retryReport(item)}
+                  onForceOverwrite={() => void retryReport(item, true)}
+                  onDiscard={() => void discardItem('report', item.queueId)}
+                  {...rowProps(item.queueId)}
+                />
               );
             })}
 
             {muts.map((item) => {
               const meta = describeQueuedMutation(item.kind, item.payload);
-              return renderQueueRow(
-                item.queueId,
-                item.queueId,
-                meta.title,
-                meta.subtitle,
-                item.lastError,
-                item.attempts,
-                () => void retryMutation(item),
-                () => void retryMutation(item, true),
-                () => void discardItem('mutation', item.queueId),
+              return (
+                <OfflineQueueRow
+                  key={item.queueId}
+                  title={meta.title}
+                  subtitle={meta.subtitle}
+                  lastError={item.lastError}
+                  attempts={item.attempts}
+                  onRetry={() => void retryMutation(item)}
+                  onForceOverwrite={() => void retryMutation(item, true)}
+                  onDiscard={() => void discardItem('mutation', item.queueId)}
+                  {...rowProps(item.queueId)}
+                />
               );
             })}
           </div>

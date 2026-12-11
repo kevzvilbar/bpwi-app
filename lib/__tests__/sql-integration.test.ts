@@ -40,6 +40,11 @@ async function initSupabaseShim(db: PGlite) {
       select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
     $$;
 
+    create or replace function auth.role() returns text
+    language sql stable as $$
+      select nullif(current_setting('request.jwt.claim.role', true), '')
+    $$;
+
     create table if not exists storage.buckets (
       id text primary key,
       name text not null,
@@ -6979,6 +6984,7 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
       '067_restore_job_order_read_scope.sql',
       '068_polymer_grams_unit.sql',
       '072_org_chart_atomic_rpcs_and_definer_hardening.sql',
+      '073_setup_health_caller_check.sql',
     ]) {
       await db.exec(fs.readFileSync(path.join(MIGRATIONS_DIR, f), 'utf8'));
     }
@@ -7003,9 +7009,21 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
     );
     assert.deepEqual(
       health69.checks.filter((c) => c.migration >= 67 && c.migration !== 69).map((c) => c.migration),
-      [67, 68, 70, 71, 71, 71, 71, 72, 72, 72],
-      'setup_health() should probe migrations 067, 068, 070, 071 and 072',
+      [67, 68, 70, 71, 71, 71, 71, 72, 72, 72, 73],
+      'setup_health() should probe migrations 067, 068, 070, 071, 072 and 073',
     );
+
+    // 73: the guard itself rejects non-admin API roles (independently of the EXECUTE grant)
+    const setRole = (role: string) => db.query(`select set_config('request.jwt.claim.role', $1, false)`, [role]);
+    await setAuthUid(db, null);
+    for (const role of ['anon', 'authenticated']) {
+      await setRole(role);
+      await assert.rejects(db.query(`select setup_health()`), /Only admins can view setup health/);
+    }
+    await setRole('service_role');
+    await db.query(`select setup_health()`);
+    await setRole('');
+    await db.query(`select setup_health()`); // direct database session, no API JWT
 
     // 72a: Zero non-trigger SECURITY DEFINER functions grant EXECUTE to anon
     const anonDefinerFuncs = await db.query<{ proname: string }>(
