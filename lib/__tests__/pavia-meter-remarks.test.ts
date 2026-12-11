@@ -61,7 +61,7 @@ describe('pavia-meter-remarks pure helpers', () => {
     assert.equal(suggestedRemarkStatusForFlag('unusual'), 'reading_error');
   });
 
-  it('keeps an open remark active on its remark_date and all later days, but hides it before remark_date or once resolved', () => {
+  it('keeps an open remark active on its remark_date and all later days, and keeps a resolved one only on the days it covered', () => {
     const open = mkRemark({ remark_date: '2026-12-08', resolved_at: null });
     assert.equal(isRemarkActiveOnDate(open, '2026-12-07'), false);
     assert.equal(isRemarkActiveOnDate(open, '2026-12-08'), true);
@@ -75,8 +75,11 @@ describe('pavia-meter-remarks pure helpers', () => {
       resolved_at: '2026-12-10T04:00:00Z',
       resolved_via: 'plant_meter_repair',
     });
-    assert.equal(isRemarkActiveOnDate(resolved, '2026-12-08'), false);
+    assert.equal(isRemarkActiveOnDate(resolved, '2026-12-08'), true);
     assert.equal(isRemarkActiveOnDate(resolved, '2026-12-10'), false);
+    // `resolved_on` wins over the timestamp; the timestamp is read as a Manila date.
+    assert.equal(isRemarkActiveOnDate({ ...resolved, resolved_on: '2026-12-09' }, '2026-12-09'), false);
+    assert.equal(isRemarkActiveOnDate({ ...resolved, resolved_at: '2026-12-10T17:00:00Z' }, '2026-12-10'), true);
 
     const activeOn10 = getActiveRemarksForDate([open, resolved], '2026-12-10');
     assert.deepEqual(activeOn10.map((r) => r.id), ['rem-1']);

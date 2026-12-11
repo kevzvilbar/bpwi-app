@@ -875,6 +875,8 @@ export function buildPaviaPlantSummary(params: {
           ? 'pending'
           : 'incomplete';
     const meterSpanDays = startR && endR ? isoDayDiff(startR.reading_date, endR.reading_date) : null;
+    const spanDates = alignToOperatingDay && endR && (meterSpanDays ?? 1) > 1 ? enumerateIsoDates(d, endR.reading_date).slice(0, -1) : [d];
+    const spanBackwashM3 = spanDates.reduce((sum, x) => sum + (actAggByDate.get(x)?.backwashM3 ?? 0), 0); // all days a skipped reading covers
 
     const resets = endR?.meter_reset_flags ?? {};
     const pwrDelta = startR && endR ? computeMeterDelta(startR.power_meter_kwh, endR.power_meter_kwh, resets.power_meter_kwh) : null;
@@ -944,7 +946,7 @@ export function buildPaviaPlantSummary(params: {
       intakeRawM3 !== null && preMmfM3 !== null ? round3(intakeRawM3 - preMmfM3) : null;
     const filtrationLossM3 =
       preMmfM3 !== null && postBfProductM3 !== null
-        ? round3(preMmfM3 - postBfProductM3 - act.backwashM3)
+        ? round3(preMmfM3 - postBfProductM3 - spanBackwashM3)
         : null;
     const tankStorageVarianceM3 =
       postBfProductM3 !== null && totalDeliveredM3 !== null
@@ -952,7 +954,7 @@ export function buildPaviaPlantSummary(params: {
         : null;
     const postMmfBalanceM3 =
       preMmfM3 !== null && totalDeliveredM3 !== null
-        ? round3(preMmfM3 - act.backwashM3 - totalDeliveredM3)
+        ? round3(preMmfM3 - spanBackwashM3 - totalDeliveredM3)
         : null;
 
     const recoveryPct =
@@ -1000,20 +1002,20 @@ export function buildPaviaPlantSummary(params: {
     const newBagFilterCostPhp = round2(act.newBagFilters * rates.bagFilter5umCostPerPc);
     const allInCostPhp = productionCostPhp !== null ? round2(productionCostPhp + newBagFilterCostPhp) : null;
 
+    const unitCostBasisPhp = spanDates.length === 1 ? productionCostPhp : null;
     const costPerDistM3 =
-      productionCostPhp !== null && distributionM3 !== null && distributionM3 > 0
-        ? round2(productionCostPhp / distributionM3)
+      unitCostBasisPhp !== null && distributionM3 !== null && distributionM3 > 0
+        ? round2(unitCostBasisPhp / distributionM3)
         : null;
-    // Delivered volume is Distribution + Free + Belcy + custom meters. Without a working Distribution reading
-    // it is only a partial sum (a lone 1 m³ from Free water would divide the whole day's cost by 1), so no
-    // per-m³ figure is given then.
+    // Delivered volume is Distribution + Free + Belcy + custom meters. Without a working Distribution reading it
+    // is only a partial sum (1 m³ of Free water would take the whole day's cost), so no per-m³ figure is given.
     const costPerDeliveredM3 =
-      productionCostPhp !== null &&
+      unitCostBasisPhp !== null &&
       distributionM3 !== null &&
       distributionM3 > 0 &&
       totalDeliveredM3 !== null &&
       totalDeliveredM3 > 0
-        ? round2(productionCostPhp / totalDeliveredM3)
+        ? round2(unitCostBasisPhp / totalDeliveredM3)
         : null;
 
     // Produced into the product tanks: the Post-BF meter when read; otherwise Pre-MMF less MMF backwash
@@ -1023,16 +1025,16 @@ export function buildPaviaPlantSummary(params: {
     if (postBfProductM3 !== null) {
       producedM3 = postBfProductM3;
       producedBasis = 'post_bf';
-    } else if (preMmfM3 !== null) {
-      const derived = round3(preMmfM3 - act.backwashM3);
+    } else if (preMmfM3 !== null && spanDates.every((x) => dateSet.has(x))) {
+      const derived = round3(preMmfM3 - spanBackwashM3);
       if (derived >= 0) {
         producedM3 = derived;
         producedBasis = 'pre_mmf_less_backwash';
       }
     }
     const costPerProducedM3 =
-      productionCostPhp !== null && producedM3 !== null && producedM3 > 0
-        ? round2(productionCostPhp / producedM3)
+      unitCostBasisPhp !== null && producedM3 !== null && producedM3 > 0
+        ? round2(unitCostBasisPhp / producedM3)
         : null;
 
     days.push({

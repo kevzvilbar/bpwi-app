@@ -28,9 +28,11 @@ export interface PaviaMeterRemarkRow {
   remark_date: string;
   status: PaviaMeterRemarkStatus;
   note: string | null;
-  confirmed_by: string;
+  confirmed_by: string | null;
   confirmed_at: string;
   resolved_at: string | null;
+  /** First operating day the remark no longer applies to (migration 075). */
+  resolved_on?: string | null;
   resolved_by: string | null;
   resolved_via: PaviaMeterRemarkResolvedVia | null;
   resolved_activity_id: string | null;
@@ -117,17 +119,26 @@ export function suggestedRemarkStatusForFlag(kind: PaviaMeterFlagKind): PaviaMet
 }
 
 /**
- * Returns true when an open remark should be displayed on the given operating date (`YYYY-MM-DD`).
- * Open remarks remain active on their original `remark_date` and every subsequent operating day
- * until resolved. Once resolved (`resolved_at` is set), they are no longer active.
+ * First operating day a resolved remark stops applying to, or null while it is open. Rows without `resolved_on`
+ * (migration 075 not applied) use the Manila calendar date of `resolved_at`.
+ */
+function remarkEndDate(remark: Pick<PaviaMeterRemarkRow, 'resolved_at' | 'resolved_on'>): string | null {
+  if (!remark.resolved_at) return null;
+  if (remark.resolved_on) return remark.resolved_on;
+  return new Date(Date.parse(remark.resolved_at) + 8 * 3_600_000).toISOString().slice(0, 10);
+}
+
+/**
+ * Returns true when a remark applies to the operating date (`YYYY-MM-DD`): from `remark_date` onwards, up to
+ * the day it was resolved. Resolved remarks stay on past days, so those days are not flagged again.
  */
 export function isRemarkActiveOnDate(
-  remark: Pick<PaviaMeterRemarkRow, 'remark_date' | 'resolved_at'>,
+  remark: Pick<PaviaMeterRemarkRow, 'remark_date' | 'resolved_at' | 'resolved_on'>,
   isoDate: string,
 ): boolean {
-  if (remark.resolved_at) return false;
-  if (!remark.remark_date || !isoDate) return false;
-  return remark.remark_date <= isoDate;
+  if (!remark.remark_date || !isoDate || remark.remark_date > isoDate) return false;
+  const end = remarkEndDate(remark);
+  return end === null || isoDate < end;
 }
 
 /** Map of currently open remarks indexed by `meter_key` (at most one per meter by DB constraint). */
@@ -145,14 +156,17 @@ export function getOpenRemarksByMeter(
   return map;
 }
 
-/** Active (open) remarks that apply to a specific operating day (`remark_date <= isoDate`). */
+/** Remarks that apply to a specific operating day, at most one per meter (the latest start wins). */
 export function getActiveRemarksForDate(
   remarks: readonly PaviaMeterRemarkRow[],
   isoDate: string,
 ): PaviaMeterRemarkRow[] {
-  return remarks
-    .filter((r) => isRemarkActiveOnDate(r, isoDate))
-    .sort((a, b) => a.meter_key.localeCompare(b.meter_key));
+  const byMeter = new Map<string, PaviaMeterRemarkRow>();
+  for (const r of remarks) {
+    const prev = byMeter.get(r.meter_key);
+    if (isRemarkActiveOnDate(r, isoDate) && (!prev || r.remark_date > prev.remark_date)) byMeter.set(r.meter_key, r);
+  }
+  return [...byMeter.values()].sort((a, b) => a.meter_key.localeCompare(b.meter_key));
 }
 
 export function isMissingPaviaRemarksTableError(

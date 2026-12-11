@@ -106,6 +106,7 @@ export function usePaviaMeterRemarks({
         const saved = res.data;
         setRemarks((prev) => [saved, ...prev.filter((r) => r.id !== saved.id)]);
         setModalTarget(null);
+        void reloadRemarks(); // the database may have ended a back-dated remark
         onBanner(
           `✓ Confirmed meter remark: ${PAVIA_METER_REMARK_STATUS_LABELS[saved.status]} (${saved.remark_date}).`,
         );
@@ -113,7 +114,7 @@ export function usePaviaMeterRemarks({
         setSaving(false);
       }
     },
-    [canConfirmRemarks, getClient, orgId, userId, onBanner],
+    [canConfirmRemarks, getClient, orgId, userId, onBanner, reloadRemarks],
   );
 
   const handleResolve = useCallback(

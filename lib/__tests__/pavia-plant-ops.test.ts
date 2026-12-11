@@ -1149,3 +1149,32 @@ describe('Pavia Plant ops: operating-day rows, derived production and meter flag
     assert.equal(d10.producedM3, 578); // 600 - 22
   });
 });
+
+describe('skipped reading days', () => {
+  const row = (date: string, pre: number, power: number) =>
+    ({ id: date, reading_date: date, pre_mmf_m3: pre, power_meter_kwh: power, distribution_m3: pre }) as unknown as PaviaDailyReadingRow;
+  const backwash = (date: string) =>
+    ({
+      id: `bw-${date}`,
+      activity_date: date,
+      activity_type: 'backwash',
+      site_or_well: 'Pavia Plant',
+      details: { backwashVolumeMode: 'metered', backwashMeterBefore: 0, backwashMeterAfter: 30 },
+    }) as unknown as PaviaPlantActivityRow;
+
+  it('deducts every covered day\'s backwash and gives no per-m³ cost for a multi-day row', () => {
+    const [d1] = buildPaviaPlantSummary({
+      fromDate: '2026-12-01',
+      toDate: '2026-12-03',
+      today: '2026-12-04',
+      readings: [row('2026-12-01', 1000, 100), row('2026-12-03', 2200, 300)],
+      activities: [backwash('2026-12-01'), backwash('2026-12-02')],
+      alignToOperatingDay: true,
+    }).days;
+    assert.equal(d1.meterSpanDays, 2);
+    assert.equal(d1.producedM3, 1140);
+    assert.equal(d1.costPerProducedM3, null);
+    assert.equal(d1.costPerDistM3, null);
+    assert.equal(d1.costPerDeliveredM3, null);
+  });
+});

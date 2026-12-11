@@ -38,6 +38,8 @@ export function applyMeterFlags(days: PaviaDayMetrics[]): void {
       const v = m.get(day);
       const past = history[m.key];
       let flagged = false;
+      // A skipped reading puts several days of water in one row, which is not comparable with single days.
+      const multiDay = (day.meterSpanDays ?? 1) > 1;
       if (m.stuckCheck && preFlowing && (v === null || v === 0)) {
         flags.push({
           meter: m.key,
@@ -48,7 +50,7 @@ export function applyMeterFlags(days: PaviaDayMetrics[]): void {
               : `${m.label} did not move while Pre-MMF recorded ${round1(day.preMmfM3 ?? 0)} m³.`,
         });
         flagged = true;
-      } else if (v !== null && v > 0 && past.length >= METER_FLAG_MIN_HISTORY) {
+      } else if (!multiDay && v !== null && v > 0 && past.length >= METER_FLAG_MIN_HISTORY) {
         const typical = medianOf(past.slice(-METER_FLAG_WINDOW));
         if (typical > 0 && Math.abs(v - typical) / typical > METER_UNUSUAL_DEVIATION) {
           const pct = Math.round(((v - typical) / typical) * 100);
@@ -60,7 +62,7 @@ export function applyMeterFlags(days: PaviaDayMetrics[]): void {
           flagged = true;
         }
       }
-      if (!flagged && v !== null && v > 0) past.push(v);
+      if (!flagged && !multiDay && v !== null && v > 0) past.push(v);
     }
     day.meterFlags = flags;
   }

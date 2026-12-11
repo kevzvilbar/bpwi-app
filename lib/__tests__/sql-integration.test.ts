@@ -6986,6 +6986,7 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
       '072_org_chart_atomic_rpcs_and_definer_hardening.sql',
       '073_setup_health_caller_check.sql',
       '074_pavia_meter_remarks_and_repair.sql',
+      '075_pavia_meter_remark_resolution_fixes.sql',
     ]) {
       await db.exec(fs.readFileSync(path.join(MIGRATIONS_DIR, f), 'utf8'));
     }
@@ -7012,7 +7013,7 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
     );
     assert.deepEqual(
       health69.checks.filter((c) => c.migration >= 67 && c.migration !== 69).map((c) => c.migration),
-      [67, 68, 70, 71, 71, 71, 71, 72, 72, 72, 73, 74, 74, 74],
+      [67, 68, 70, 71, 71, 71, 71, 72, 72, 72, 73, 74, 74, 74, 75],
       'setup_health() should probe migrations 067, 068, 070, 071, 072, 073 and 074',
     );
 
@@ -7335,6 +7336,79 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
     assert.ok(afterReplacement.resolved_at, 'Meter replaced? reset must resolve the open remark on that meter');
     assert.equal(afterReplacement.resolved_via, 'meter_replacement');
     assert.equal(afterReplacement.resolved_reading_id, replacementReadingId);
+
+    // 75: only a repair that returned the meter to service resolves; undoing it reopens; re-saves are no-ops
+    const remark75 = async (date: string) =>
+      (
+        await runAs(
+          adminId,
+          () =>
+            db.query<{ id: string }>(
+              `insert into pavia_meter_remarks (organization_id, meter_key, remark_date, status, confirmed_by)
+               values ($1, 'pre_mmf_m3', $2, 'stuck', $3) returning id`,
+              [orgId, date, adminId],
+            ),
+          true,
+        )
+      ).rows[0].id;
+    const state75 = async (id: string) => {
+      await setAuthUid(db, null);
+      const r = await db.query<{ open: boolean; ends: string | null }>(
+        `select resolved_at is null as open, resolved_on::text as ends from pavia_meter_remarks where id = $1`,
+        [id],
+      );
+      return r.rows[0];
+    };
+    const first75 = await remark75('2026-12-05');
+    const repair75 = (
+      await runAs(
+        subUserId,
+        () =>
+          db.query<{ id: string }>(
+            `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details)
+             values ($1, $2, 'plant_meter_repair', '2026-12-09', 'Pavia Plant', $3::jsonb) returning id`,
+            [orgId, subUserId, JSON.stringify({ meterKey: 'pre_mmf_m3', returnedToService: 'No' })],
+          ),
+        true,
+      )
+    ).rows[0].id;
+    assert.equal((await state75(first75)).open, true, 'a meter still out of service keeps its remark');
+    const setResult75 = (value: string) =>
+      db.query(`update daily_activities set details = jsonb_set(details, '{returnedToService}', to_jsonb($2::text)) where id = $1`, [
+        repair75,
+        value,
+      ]);
+    await setResult75('Yes');
+    assert.deepEqual(await state75(first75), { open: false, ends: '2026-12-10' });
+    await setResult75('No');
+    assert.equal((await state75(first75)).open, true, 'taking the result back reopens the remark');
+    await setResult75('Yes');
+
+    // Confirming an older day than a resolved remark ends where that one began
+    const older75 = await remark75('2026-12-02');
+    assert.deepEqual(await state75(older75), { open: false, ends: '2026-12-05' });
+
+    // A newer remark survives a re-save of the old repair
+    const second75 = await remark75('2026-12-09');
+    await db.query(`update daily_activities set notes = 'checked' where id = $1`, [repair75]);
+    assert.equal((await state75(second75)).open, true);
+    await db.query(`delete from daily_activities where id = $1`, [repair75]);
+    assert.equal((await state75(first75)).open, false, 'a remark is not reopened while a newer one is open');
+
+    // Same for the replacement reading: verifying it must not close a newer remark; unticking reopens
+    const intake75 = (
+      await db.query<{ id: string }>(
+        `insert into pavia_meter_remarks (organization_id, meter_key, remark_date, status, confirmed_by)
+         values ($1, 'intake_raw_m3', '2026-12-10', 'stuck', $2) returning id`,
+        [orgId, adminId],
+      )
+    ).rows[0].id;
+    await db.query(`update pavia_plant_daily_readings set free_water_m3 = 201 where id = $1`, [replacementReadingId]);
+    assert.equal((await state75(intake75)).open, true);
+    await db.query(`delete from pavia_meter_remarks where id = $1`, [intake75]);
+    await db.query(`update pavia_plant_daily_readings set meter_reset_flags = '{}'::jsonb where id = $1`, [replacementReadingId]);
+    assert.equal((await state75(intakeRemarkId)).open, true, 'unticking "Meter replaced?" reopens the remark');
+    await db.query(`delete from pavia_meter_remarks where meter_key = 'pre_mmf_m3'`);
 
     // Cleanup 074 test records
     await db.query(`delete from pavia_meter_remarks where id in ($1, $2)`, [headRemark.id, intakeRemarkId]);

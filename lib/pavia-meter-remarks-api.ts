@@ -50,22 +50,18 @@ export async function fetchPaviaMeterRemarks(sb: SupabaseClient): Promise<{
   error: string | null;
   tableMissing: boolean;
 }> {
-  const primary = await sb
-    .from('pavia_meter_remarks')
-    .select(PAVIA_METER_REMARK_COLUMNS)
-    .order('remark_date', { ascending: false })
-    .order('created_at', { ascending: false })
-    .limit(200);
+  const load = (columns: string) =>
+    sb
+      .from('pavia_meter_remarks')
+      .select(columns)
+      .order('remark_date', { ascending: false })
+      .order('created_at', { ascending: false })
+      .limit(200);
 
-  const res =
-    primary.error && isMissingPaviaRemarksColumnError(primary.error)
-      ? await sb
-          .from('pavia_meter_remarks')
-          .select(PAVIA_METER_REMARK_COLUMNS_BASE)
-          .order('remark_date', { ascending: false })
-          .order('created_at', { ascending: false })
-          .limit(200)
-      : primary;
+  // Newest shape first (075), then 074, then the first draft of 074.
+  let res = await load(`${PAVIA_METER_REMARK_COLUMNS}, resolved_on`);
+  if (res.error && isMissingPaviaRemarksColumnError(res.error)) res = await load(PAVIA_METER_REMARK_COLUMNS);
+  if (res.error && isMissingPaviaRemarksColumnError(res.error)) res = await load(PAVIA_METER_REMARK_COLUMNS_BASE);
 
   if (res.error) {
     if (isMissingPaviaRemarksTableError(res.error)) {

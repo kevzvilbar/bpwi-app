@@ -276,9 +276,9 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
             editingId: p.editingActivity?.id,
             linkedPmTaskId: p.linkedPmTask?.id,
             linkedJobOrderId: p.linkedJobOrder?.id,
-          })
+          }) + (p.initialPlantMeterKey ? `:${p.initialPlantMeterKey}` : '') // a repair link keeps its own draft
         : '',
-    [p.userId, p.editingActivity?.id, p.linkedPmTask?.id, p.linkedJobOrder?.id],
+    [p.userId, p.editingActivity?.id, p.linkedPmTask?.id, p.linkedJobOrder?.id, p.initialPlantMeterKey],
   );
   /** Primary key for the log being created. Fixed for the whole modal session so that every attempt
    *  (online, retried, or queued offline) refers to the same row and cannot create a duplicate. */

@@ -62,6 +62,14 @@ export default function PaviaMeterStatusChips({
         const repairable = isRepairableRemarkStatus(remark.status);
         const chipText = `${meterShort}: ${statusLabel}`;
         const title = `${chipText} (since ${formatShortDayDate(remark.remark_date)})${remark.note ? ` — ${remark.note}` : ''}`;
+        // A resolved remark is history on the days it covered: nothing left to manage or repair.
+        if (remark.resolved_at) {
+          return (
+            <Badge key={remark.id} tone="neutral" size="sm">
+              <span title={`${title} · since resolved`}>{chipText}</span>
+            </Badge>
+          );
+        }
         return (
           <span key={remark.id} className="pavia-remark-chip-group">
             {canConfirmRemarks && onInspectRemark ? (
