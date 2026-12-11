@@ -473,6 +473,9 @@
   max-width: 100%;
 }
 
+.pavia-log-footnote {
+  margin-top: 8px;
+}
 .pavia-log-toolbar {
   gap: 8px;
   margin-bottom: 8px;

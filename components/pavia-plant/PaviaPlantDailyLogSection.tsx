@@ -25,6 +25,8 @@ interface LogColumn {
   unit: string;
   kind: ValueKind;
   strong?: boolean;
+  /** Marks the value with an asterisk when it is calculated rather than read from an assigned meter. */
+  derived?: (d: PaviaSummaryDayRow) => boolean;
   value: (d: PaviaSummaryDayRow) => number | null | undefined;
 }
 
@@ -32,7 +34,15 @@ interface LogColumn {
  * One table cell value. Missing readings (null) render a dim em dash with a tint so gaps are visible;
  * a real zero renders as a dim "0" so the non-zero numbers stand out.
  */
-function LogValue({ value, kind }: { value: number | null | undefined; kind: ValueKind }) {
+function LogValue({
+  value,
+  kind,
+  derived = false,
+}: {
+  value: number | null | undefined;
+  kind: ValueKind;
+  derived?: boolean;
+}) {
   if (value === null || value === undefined || !Number.isFinite(value)) {
     return (
       <span className="pavia-cell-missing" title="No reading">
@@ -41,9 +51,41 @@ function LogValue({ value, kind }: { value: number | null | undefined; kind: Val
       </span>
     );
   }
-  if (kind === 'php') return <>{formatPhp(value)}</>;
-  if (value === 0) return <span className="pavia-cell-zero">0</span>;
-  return <>{fmtNum(value, kind === 'count' ? 0 : kind === 'qty2' ? 2 : 1)}</>;
+  const mark = derived ? (
+    <sup className="pavia-derived-mark" title="Calculated: Pre-MMF less MMF backwash, not an assigned meter reading" aria-label="calculated value">
+      *
+    </sup>
+  ) : null;
+  if (kind === 'php') return <>{formatPhp(value)}{mark}</>;
+  if (value === 0) return <><span className="pavia-cell-zero">0</span>{mark}</>;
+  return <>{fmtNum(value, kind === 'count' ? 0 : kind === 'qty2' ? 2 : 1)}{mark}</>;
+}
+
+/** Status chips for the meter window and any automatic meter flags (a person still confirms a flag). */
+function MeterStatusChips({ d }: { d: PaviaSummaryDayRow }) {
+  return (
+    <>
+      {d.meterWindow === 'pending' && d.reading && (
+        <Badge tone="info" size="sm">
+          <span title="This row's meter figures use tomorrow's morning reading">Pending next reading</span>
+        </Badge>
+      )}
+      {d.meterSpanDays !== null && d.meterSpanDays > 1 && (
+        <Badge tone="warn" size="sm">
+          <span title={`A reading day was skipped, so the meter figures here cover ${d.meterSpanDays} days`}>
+            Spans {d.meterSpanDays} days
+          </span>
+        </Badge>
+      )}
+      {d.meterFlags.length > 0 && (
+        <Badge tone="warn" size="sm">
+          <span title={d.meterFlags.map((f) => f.detail).join(' ')}>
+            {d.meterFlags.some((f) => f.kind === 'stuck') ? 'Meter stuck?' : 'Unusual reading'}
+          </span>
+        </Badge>
+      )}
+    </>
+  );
 }
 
 export interface PaviaPlantDailyLogSectionProps {
@@ -55,6 +97,8 @@ export interface PaviaPlantDailyLogSectionProps {
   verifyingId: string | null;
   onOpenReadingModal: (date: string) => void;
   onVerifyReading: (reading: PaviaDailyReadingRow) => void;
+  /** Rows are dated by operating day (meters = next morning's reading - this day's reading). */
+  operatingDayAlignment?: boolean;
 }
 
 /** Daily Pavia Plant operations and meter ledger (responsive mobile cards + desktop sticky table). */
@@ -67,6 +111,7 @@ export default function PaviaPlantDailyLogSection({
   verifyingId,
   onOpenReadingModal,
   onVerifyReading,
+  operatingDayAlignment = false,
 }: PaviaPlantDailyLogSectionProps) {
   const activeCustomMeters = getActiveCustomMeters(plantConfig);
   const lblPower = resolvePaviaMeterLabel(plantConfig, 'power_meter_kwh', { short: true });
@@ -95,6 +140,7 @@ export default function PaviaPlantDailyLogSection({
       kind: 'qty' as const,
       value: (d: PaviaSummaryDayRow) => d.customMeterDeltas[cm.key],
     })),
+    { key: 'produced', group: 'water', name: 'Produced', unit: 'm³', kind: 'qty', strong: true, derived: (d) => d.producedIsDerived, value: (d) => d.producedM3 },
     { key: 'bw', group: 'water', name: 'Backwash', unit: 'm³', kind: 'qty', value: (d) => d.backwashM3 },
     { key: 'raw-turb', group: 'quality', name: 'Raw Turb', unit: 'NTU', kind: 'qty2', value: (d) => d.rawTurbidityNtu },
     { key: 'prod-turb', group: 'quality', name: 'Prod Turb', unit: 'NTU', kind: 'qty2', strong: true, value: (d) => d.productTurbidityNtu },
@@ -121,9 +167,13 @@ export default function PaviaPlantDailyLogSection({
           { key: 'c-bags', group: 'cost', name: 'New bags', unit: '₱', kind: 'php', value: (d) => d.newBagFilterCostPhp },
           { key: 'c-m3-dist', group: 'cost', name: 'Per m³ dist.', unit: '₱/m³', kind: 'php', value: (d) => d.costPerDistM3 },
           { key: 'c-m3-total', group: 'cost', name: 'Per m³ total', unit: '₱/m³', kind: 'php', value: (d) => d.costPerDeliveredM3 },
+          { key: 'c-m3-prod', group: 'cost', name: 'Per m³ prod.', unit: '₱/m³', kind: 'php', derived: (d) => d.producedIsDerived, value: (d) => d.costPerProducedM3 },
         ] satisfies LogColumn[])
       : []),
   ];
+  const derivedRows = visibleRows.filter((d) => d.producedIsDerived && d.producedM3 !== null);
+  const unmeteredRows = derivedRows.filter((d) => d.backwashUnmeteredRuns > 0);
+  const estimatedRows = derivedRows.filter((d) => d.backwashEstimatedRuns > 0);
   const groupItems: { id: ColumnGroup; label: string }[] = [
     { id: 'water', label: 'Water' },
     { id: 'quality', label: 'Quality' },
@@ -140,7 +190,9 @@ export default function PaviaPlantDailyLogSection({
             Daily Operations &amp; Meter Log ({visibleRows.length} day{visibleRows.length === 1 ? '' : 's'})
           </strong>
           <div className="text-secondary-xs">
-            First baseline day establishes starting meter index; daily deltas begin on day 2.
+            {operatingDayAlignment
+              ? "Each row is an operating day: meters = next morning's reading − this day's reading, with this day's own backwash and chemicals. Today stays pending until tomorrow's reading."
+              : 'First baseline day establishes starting meter index; daily deltas begin on day 2.'}
           </div>
         </div>
       </div>
@@ -182,6 +234,7 @@ export default function PaviaPlantDailyLogSection({
                       ) : (
                         <Badge tone="warn" size="sm">Meter Missing</Badge>
                       )}
+                      <MeterStatusChips d={d} />
                     </div>
                   </div>
                   <div className="text-secondary-xs tabular-nums">
@@ -203,6 +256,7 @@ export default function PaviaPlantDailyLogSection({
                     ))}
                   </div>
                   <div className="text-secondary-xs tabular-nums">
+                    Produced: <strong>{fmtNum(d.producedM3, 1)} m³{d.producedIsDerived && d.producedM3 !== null ? '*' : ''}</strong> ·{' '}
                     BW: {fmtNum(d.backwashM3, 1)} m³ · PAC: {fmtNum(d.pacKg, 1)} kg · Poly:{' '}
                     {fmtNum(d.polymerKg, 1)} kg
                     {d.chlorineReagentPcs > 0 ? ` · DPD: ${d.chlorineReagentPcs} pcs` : ''} · 5 µm Bags:{' '}
@@ -213,7 +267,8 @@ export default function PaviaPlantDailyLogSection({
                     <div className="text-xs font-bold tabular-nums">
                       Prod (Chem+Power+Diesel): {formatPhp(d.productionCostPhp)} · Diesel:{' '}
                       {formatPhp(d.gensetDieselCostPhp)} · New Bags: {formatPhp(d.newBagFilterCostPhp)} · ₱/m³ (Dist):{' '}
-                      {formatPhp(d.costPerDistM3)}
+                      {formatPhp(d.costPerDistM3)} · ₱/m³ (Prod{d.producedIsDerived && d.producedM3 !== null ? '*' : ''}):{' '}
+                      {formatPhp(d.costPerProducedM3)}
                     </div>
                   )}
                   <div className="row-wrap" style={{ gap: 6 }}>
@@ -288,7 +343,7 @@ export default function PaviaPlantDailyLogSection({
                             className={`num tabular-nums${c.strong ? ' is-strong' : ''}`}
                             data-col-group={c.group}
                           >
-                            <LogValue value={c.value(d)} kind={c.kind} />
+                            <LogValue value={c.value(d)} kind={c.kind} derived={c.derived?.(d) ?? false} />
                           </td>
                         ))}
                         <td className="pavia-log-status-col">
@@ -303,6 +358,7 @@ export default function PaviaPlantDailyLogSection({
                                 {photoCount}
                               </Badge>
                             )}
+                            <MeterStatusChips d={d} />
                             {d.reading ? (
                               <Badge tone={d.reading.verified_by ? 'ok' : 'info'} size="sm">
                                 {d.reading.verified_by ? 'Verified' : 'Logged'}
@@ -350,6 +406,27 @@ export default function PaviaPlantDailyLogSection({
                 </tbody>
               </table>
             </div>
+            {derivedRows.length > 0 && (
+              <div className="text-secondary-xs stack-xs pavia-log-footnote" role="note">
+                <div>
+                  * Calculated, not read from an assigned meter: Produced = Pre-MMF − MMF backwash (used when the Post-BF
+                  meter has no reading). This is water produced into the product tanks, not water distributed, because
+                  tank levels change in between. It is never saved to the Distribution field.
+                </div>
+                {unmeteredRows.length > 0 && (
+                  <div>
+                    Backwash with no recorded volume is counted as 0 m³, so Produced is overstated on:{' '}
+                    {unmeteredRows.map((d) => formatShortDayDate(d.date)).join(', ')}.
+                  </div>
+                )}
+                {estimatedRows.length > 0 && (
+                  <div>
+                    Backwash volume is an estimate (pipe/pressure, bucket test or flow rate) on:{' '}
+                    {estimatedRows.map((d) => formatShortDayDate(d.date)).join(', ')}.
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </>
       )}

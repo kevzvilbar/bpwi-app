@@ -31,6 +31,16 @@ function day(over: Record<string, unknown> = {}) {
     newBagFilterCostPhp: 0,
     costPerDistM3: null,
     costPerDeliveredM3: null,
+    costPerProducedM3: null,
+    producedM3: null,
+    producedBasis: null,
+    producedIsDerived: false,
+    backwashUnmeteredRuns: 0,
+    backwashEstimatedRuns: 0,
+    meterWindow: 'complete',
+    meterWindowEndDate: null,
+    meterSpanDays: 1,
+    meterFlags: [],
     ...over,
   };
 }
@@ -126,5 +136,50 @@ describe('PaviaPlantDailyLogSection desktop table', () => {
     expect(within(missingRow).queryByRole('button', { name: 'Log' })).toBeNull();
     const statusCell = missingRow.querySelector('td.pavia-log-status-col') as HTMLElement;
     expect(within(statusCell).getByText('No reading')).toBeInTheDocument();
+  });
+});
+
+describe('PaviaPlantDailyLogSection operating-day rows', () => {
+  it('marks a calculated Produced value with an asterisk and explains it in a footnote', () => {
+    setup({
+      operatingDayAlignment: true,
+      visibleRows: [
+        day({ producedM3: 574.4, producedBasis: 'pre_mmf_less_backwash', producedIsDerived: true, costPerProducedM3: 14.1, backwashUnmeteredRuns: 1 }),
+      ] as unknown as PaviaPlantDailyLogSectionProps['visibleRows'],
+    });
+    const table = screen.getByRole('table');
+    expect(within(table).getAllByLabelText('calculated value').length).toBeGreaterThan(0);
+    const note = screen.getByRole('note');
+    expect(note).toHaveTextContent('Pre-MMF − MMF backwash');
+    expect(note).toHaveTextContent('never saved to the Distribution field');
+    expect(note).toHaveTextContent('no recorded volume');
+  });
+
+  it('shows no asterisk or footnote when Produced comes from the Post-BF meter', () => {
+    setup({
+      visibleRows: [
+        day({ producedM3: 580, producedBasis: 'post_bf', producedIsDerived: false }),
+      ] as unknown as PaviaPlantDailyLogSectionProps['visibleRows'],
+    });
+    expect(screen.queryByLabelText('calculated value')).toBeNull();
+    expect(screen.queryByRole('note')).toBeNull();
+  });
+
+  it('shows a pending chip for a day still waiting on tomorrow\'s reading, and meter flags with their reason', () => {
+    setup({
+      operatingDayAlignment: true,
+      visibleRows: [
+        day({ date: '2026-12-11', meterWindow: 'pending' }),
+        day({
+          date: '2026-12-10',
+          meterFlags: [{ meter: 'distribution_m3', kind: 'stuck', detail: 'Distribution did not move while Pre-MMF recorded 600 m³.' }],
+        }),
+      ] as unknown as PaviaPlantDailyLogSectionProps['visibleRows'],
+    });
+    const table = screen.getByRole('table');
+    expect(within(table).getByText('Pending next reading')).toBeInTheDocument();
+    const flag = within(table).getByText('Meter stuck?');
+    expect(flag).toHaveAttribute('title', expect.stringContaining('Distribution did not move'));
+    expect(screen.getByText(/Today stays pending until tomorrow's reading/)).toBeInTheDocument();
   });
 });

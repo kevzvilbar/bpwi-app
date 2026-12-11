@@ -797,3 +797,258 @@ describe('Pavia Plant ops: Chlorine DPD Reagents costing, stock runway, and CSV 
 });
 
 
+
+describe('Pavia Plant ops: operating-day rows, derived production and meter flags', () => {
+  const rd = (date: string, v: Partial<PaviaDailyReadingRow> = {}): PaviaDailyReadingRow => ({
+    id: `rd-${date}`,
+    reading_date: date,
+    reading_time: '08:30',
+    power_meter_kwh: 0,
+    intake_raw_m3: 0,
+    pre_mmf_m3: 0,
+    post_bf_product_m3: null,
+    distribution_m3: null,
+    free_water_m3: null,
+    ...v,
+  } as PaviaDailyReadingRow);
+  const rates: PaviaCostRateRow[] = [
+    {
+      id: 'rt',
+      effective_date: '2026-01-01',
+      power_rate_per_kwh: 10,
+      power_meter_multiplier: 1,
+      pac_cost_per_kg: 40,
+      polymer_cost_per_kg: null,
+      chlorine_gran_cost_per_kg: null,
+      chlorine_liq_cost_per_l: null,
+      bag_filter_5um_cost_per_pc: null,
+    },
+  ];
+  const mmfBackwash = (date: string, details: Record<string, unknown>): PaviaPlantActivityRow => ({
+    id: `bw-${date}-${Math.random()}`,
+    activity_date: date,
+    activity_type: 'backwash',
+    site_or_well: 'Pavia Plant',
+    details: { filterUnits: ['MMF 1'], ...details },
+    is_sample: false,
+  });
+  const dosing = (date: string, pacKg: number): PaviaPlantActivityRow => ({
+    id: `dose-${date}`,
+    activity_date: date,
+    activity_type: 'chemical_dosing',
+    site_or_well: 'Pavia Plant',
+    details: { pacKg },
+    is_sample: false,
+  });
+
+  // Morning readings: the reading dated D closes operating day D-1.
+  const readings = [
+    rd('2026-12-09', { power_meter_kwh: 1000, intake_raw_m3: 5000, pre_mmf_m3: 4800 }),
+    rd('2026-12-10', { power_meter_kwh: 1100, intake_raw_m3: 5600, pre_mmf_m3: 5380 }),
+    rd('2026-12-11', { power_meter_kwh: 1210, intake_raw_m3: 6210, pre_mmf_m3: 5980 }),
+  ];
+
+  it('dates each row by operating day: delta = next reading - this reading, with that day\'s own backwash and chemicals', () => {
+    const summary = buildPaviaPlantSummary({
+      fromDate: '2026-12-09',
+      toDate: '2026-12-11',
+      today: '2026-12-11',
+      readings,
+      activities: [
+        mmfBackwash('2026-12-10', { backwashVolumeMode: 'metered', backwashMeterBefore: 0, backwashMeterAfter: 30 }),
+        dosing('2026-12-10', 10),
+      ],
+      rateHistory: rates,
+      alignToOperatingDay: true,
+    });
+    const [d9, d10, d11] = summary.days;
+
+    assert.equal(d9.preMmfM3, 580); // 12-10 reading - 12-09 reading
+    assert.equal(d10.preMmfM3, 600); // 12-11 reading - 12-10 reading
+    assert.equal(d10.powerKwh, 110);
+    assert.equal(d10.backwashM3, 30);
+    assert.equal(d10.pacKg, 10);
+    assert.equal(d10.producedM3, 570); // 600 - 30
+    assert.equal(d10.producedBasis, 'pre_mmf_less_backwash');
+    assert.equal(d10.producedIsDerived, true);
+    assert.equal(d10.productionCostPhp, 1500); // 10 kg * 40 + 110 kWh * 10
+    assert.equal(d10.costPerProducedM3, 2.63); // 1500 / 570
+    assert.equal(d10.meterWindow, 'complete');
+    assert.equal(d10.meterWindowEndDate, '2026-12-11');
+
+    // Today waits for tomorrow's reading.
+    assert.equal(d11.meterWindow, 'pending');
+    assert.equal(d11.preMmfM3, null);
+    assert.equal(d11.powerKwh, null);
+    assert.equal(d11.productionCostPhp, null);
+    assert.equal(d11.producedM3, null);
+    assert.equal(d11.hasBaseline, false);
+  });
+
+  it('closes today\'s row once tomorrow\'s reading arrives (nextReading)', () => {
+    const summary = buildPaviaPlantSummary({
+      fromDate: '2026-12-10',
+      toDate: '2026-12-11',
+      today: '2026-12-12',
+      readings: readings.slice(1),
+      nextReading: rd('2026-12-12', { power_meter_kwh: 1300, intake_raw_m3: 6800, pre_mmf_m3: 6560 }),
+      activities: [],
+      rateHistory: rates,
+      alignToOperatingDay: true,
+    });
+    assert.equal(summary.days[1].meterWindow, 'complete');
+    assert.equal(summary.days[1].preMmfM3, 580);
+    assert.equal(summary.days[1].powerKwh, 90);
+  });
+
+  it('keeps the older rule when alignToOperatingDay is off (default)', () => {
+    const summary = buildPaviaPlantSummary({
+      fromDate: '2026-12-10',
+      toDate: '2026-12-11',
+      today: '2026-12-11',
+      readings: readings.slice(1),
+      priorReading: readings[0],
+      activities: [],
+      rateHistory: rates,
+    });
+    assert.equal(summary.days[0].preMmfM3, 580); // 12-10 reading - 12-09 reading, shown on 12-10
+    assert.equal(summary.days[1].preMmfM3, 600);
+    assert.equal(summary.days[1].meterWindow, 'complete');
+  });
+
+  it('does not divide the day cost by a lone Free/Belcy m³ when Distribution has no reading', () => {
+    const summary = buildPaviaPlantSummary({
+      fromDate: '2026-12-10',
+      toDate: '2026-12-10',
+      today: '2026-12-12',
+      readings: [
+        rd('2026-12-10', { power_meter_kwh: 1100, pre_mmf_m3: 5380, free_water_m3: 10 }),
+      ],
+      nextReading: rd('2026-12-11', { power_meter_kwh: 1210, pre_mmf_m3: 5980, free_water_m3: 11 }),
+      activities: [],
+      rateHistory: rates,
+      alignToOperatingDay: true,
+    });
+    const day = summary.days[0];
+    assert.equal(day.totalDeliveredM3, 1); // only the Free meter moved
+    assert.equal(day.productionCostPhp, 1100);
+    assert.equal(day.costPerDeliveredM3, null); // was 1100 (÷ 1 m³)
+    assert.equal(day.costPerDistM3, null);
+    assert.equal(summary.totals.costPerDeliveredM3, null);
+  });
+
+  it('uses the Post-BF meter first and does not mark it as derived', () => {
+    const summary = buildPaviaPlantSummary({
+      fromDate: '2026-12-10',
+      toDate: '2026-12-10',
+      today: '2026-12-12',
+      readings: [rd('2026-12-10', { power_meter_kwh: 1100, pre_mmf_m3: 5380, post_bf_product_m3: 900 })],
+      nextReading: rd('2026-12-11', { power_meter_kwh: 1210, pre_mmf_m3: 5980, post_bf_product_m3: 1480 }),
+      activities: [mmfBackwash('2026-12-10', { backwashVolumeM3: 30 })],
+      rateHistory: rates,
+      alignToOperatingDay: true,
+    });
+    assert.equal(summary.days[0].producedM3, 580);
+    assert.equal(summary.days[0].producedBasis, 'post_bf');
+    assert.equal(summary.days[0].producedIsDerived, false);
+  });
+
+  it('subtracts MMF backwash only, and reports MMF runs that have no recorded volume', () => {
+    const summary = buildPaviaPlantSummary({
+      fromDate: '2026-12-10',
+      toDate: '2026-12-10',
+      today: '2026-12-12',
+      readings: [rd('2026-12-10', { power_meter_kwh: 1100, pre_mmf_m3: 5380 })],
+      nextReading: rd('2026-12-11', { power_meter_kwh: 1210, pre_mmf_m3: 5980 }),
+      activities: [
+        mmfBackwash('2026-12-10', { backwashVolumeM3: 25 }),
+        mmfBackwash('2026-12-10', {}), // MMF run, nothing recorded
+        mmfBackwash('2026-12-10', { filterUnits: ['Bag Filter Housing 1'], backwashVolumeM3: 99 }), // not an MMF
+        mmfBackwash('2026-12-10', {
+          backwashVolumeMode: 'bucket_test',
+          backwashContainerLiters: 20,
+          backwashFillSeconds: 10,
+          backwashDurationMin: 5,
+        }), // estimate: 2 LPS * 5 min * 0.06 = 0.6 m3
+      ],
+      rateHistory: rates,
+      alignToOperatingDay: true,
+    });
+    const day = summary.days[0];
+    assert.equal(day.backwashRuns, 3);
+    assert.equal(day.backwashM3, 25.6);
+    assert.equal(day.backwashUnmeteredRuns, 1);
+    assert.equal(day.backwashEstimatedRuns, 1);
+    assert.equal(day.producedM3, 574.4); // 600 - 25.6
+  });
+
+  it('flags Intake/Distribution that stayed at zero while Pre-MMF flowed, and readings far from the 7-day typical', () => {
+    const base = { power_meter_kwh: 0 };
+    const mk = (date: string, intake: number, pre: number, dist: number) =>
+      rd(date, { ...base, intake_raw_m3: intake, pre_mmf_m3: pre, distribution_m3: dist });
+    // Daily volumes: intake 600 / pre 580 / dist 560 for 4 days, then a stuck Distribution, then a 3x jump.
+    const series = [
+      mk('2026-12-01', 1000, 1000, 1000),
+      mk('2026-12-02', 1600, 1580, 1560),
+      mk('2026-12-03', 2200, 2160, 2120),
+      mk('2026-12-04', 2800, 2740, 2680),
+      mk('2026-12-05', 3400, 3320, 3240),
+      mk('2026-12-06', 4000, 3900, 3240), // Distribution did not move on 12-05's day
+      mk('2026-12-07', 5800, 5640, 3800), // 12-06: intake +1800 (3x typical)
+      mk('2026-12-08', 6400, 6220, 4360),
+    ];
+    const summary = buildPaviaPlantSummary({
+      fromDate: '2026-12-01',
+      toDate: '2026-12-07',
+      today: '2026-12-09',
+      readings: series,
+      activities: [],
+      rateHistory: rates,
+      alignToOperatingDay: true,
+    });
+    const byDate = Object.fromEntries(summary.days.map((d) => [d.date, d]));
+
+    assert.deepEqual(byDate['2026-12-02'].meterFlags, []); // too little history, nothing wrong
+    const stuck = byDate['2026-12-05'].meterFlags;
+    assert.equal(stuck.length, 1);
+    assert.equal(stuck[0].meter, 'distribution_m3');
+    assert.equal(stuck[0].kind, 'stuck');
+
+    const unusual = byDate['2026-12-06'].meterFlags.find((f) => f.meter === 'intake_raw_m3');
+    assert.equal(unusual?.kind, 'unusual');
+    assert.match(unusual?.detail ?? '', /\+200%/);
+  });
+
+  it('does not call a stopped plant stuck: no flag when Pre-MMF also did not flow', () => {
+    const summary = buildPaviaPlantSummary({
+      fromDate: '2026-12-10',
+      toDate: '2026-12-10',
+      today: '2026-12-12',
+      readings: [rd('2026-12-10', { intake_raw_m3: 100, pre_mmf_m3: 100, distribution_m3: 100 })],
+      nextReading: rd('2026-12-11', { intake_raw_m3: 100, pre_mmf_m3: 100, distribution_m3: 100 }),
+      activities: [],
+      rateHistory: rates,
+      alignToOperatingDay: true,
+    });
+    assert.deepEqual(summary.days[0].meterFlags, []);
+  });
+
+  it('only pairs a day\'s cost with that same day\'s volume in the period per-m³ cost', () => {
+    const summary = buildPaviaPlantSummary({
+      fromDate: '2026-12-09',
+      toDate: '2026-12-10',
+      today: '2026-12-12',
+      readings: [
+        rd('2026-12-09', { power_meter_kwh: 1000, pre_mmf_m3: 1000, distribution_m3: 500 }),
+        rd('2026-12-10', { power_meter_kwh: 1100, pre_mmf_m3: 1600, distribution_m3: 1000 }),
+      ],
+      nextReading: rd('2026-12-11', { power_meter_kwh: 1200, pre_mmf_m3: 2200 }),
+      activities: [],
+      rateHistory: rates,
+      alignToOperatingDay: true,
+    });
+    assert.equal(summary.days[0].costPerDistM3, 2); // 1000 / 500
+    assert.equal(summary.days[1].costPerDistM3, null); // distribution has no end reading
+    assert.equal(summary.totals.costPerDistM3, 2); // day 2's cost is not added to day 1's volume
+  });
+});

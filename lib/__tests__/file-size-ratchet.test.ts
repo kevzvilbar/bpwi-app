@@ -19,7 +19,7 @@ const NEW_FILE_MAX_LINES = 500;
 
 const GRANDFATHERED_CEILINGS: Record<string, number> = {
   'lib/supabase/database.types.ts': 2446,
-  'lib/pavia-plant-ops.ts': 1817,
+  'lib/pavia-plant-ops.ts': 1813,
   'components/AccomplishmentReports.tsx': 1287,
   'components/useActivityLoggerForm.ts': 1283,
   'components/ActivitiesMonitor.tsx': 1217,

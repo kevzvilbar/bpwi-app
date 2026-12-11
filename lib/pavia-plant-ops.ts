@@ -31,6 +31,12 @@ import {
   isDesludgingSite,
 } from './desludging.ts';
 import { extractBackwashWaterLoss } from './water-loss-tabulation.ts';
+import { hydrateBackwashVolumeMode, isEstimatedBackwashMode } from './backwash-volume.ts';
+import { applyMeterFlags } from './pavia-meter-flags.ts';
+import type { PaviaDayMetrics, PaviaMeterWindow, PaviaPeriodTotals, PaviaProducedBasis } from './pavia-plant-metrics-types.ts';
+
+export type { PaviaDayMetrics, PaviaMeterFlag, PaviaMeterFlagKind, PaviaMeterWindow, PaviaPeriodTotals, PaviaProducedBasis } from './pavia-plant-metrics-types.ts';
+export { METER_UNUSUAL_DEVIATION } from './pavia-meter-flags.ts';
 import { backwashIncludesUnit, parseBackwashUnits, PAVIA_MMF_UNITS } from './backwash-units.ts';
 import {
   evaluateWaterQualityComplianceAlerts,
@@ -218,127 +224,6 @@ export interface MeterDeltaResult {
   delta: number | null;
   isNegativeAnomaly: boolean;
   wasReset: boolean;
-}
-
-export interface PaviaDayMetrics {
-  date: string;
-  reading: PaviaDailyReadingRow | null;
-  priorReadingDate: string | null;
-  hasBaseline: boolean;
-  hasNegativeAnomaly: boolean;
-  powerMeterMultiplier: number;
-  powerRawDeltaKwh: number | null;
-  powerKwh: number | null;
-  intakeRawM3: number | null;
-  preMmfM3: number | null;
-  postBfProductM3: number | null;
-  belcyCommercialM3: number | null;
-  distributionM3: number | null;
-  freeWaterM3: number | null;
-  customMeterDeltas: Record<string, number | null>;
-  totalDeliveredM3: number | null;
-  clarifierSettlingLossM3: number | null;
-  filtrationLossM3: number | null;
-  tankStorageVarianceM3: number | null;
-  postMmfBalanceM3: number | null;
-  recoveryPct: number | null;
-  distributionRecoveryPct: number | null;
-  specificEnergyDistKwhPerM3: number | null;
-  specificEnergyDeliveredKwhPerM3: number | null;
-  pacKg: number;
-  polymerKg: number;
-  chlorineGranKg: number;
-  chlorineLiqL: number;
-  chlorineReagentPcs: number;
-  pacDoseMgL: number | null;
-  polymerDoseMgL: number | null;
-  chlorineDoseMgL: number | null;
-  backwashM3: number;
-  backwashRuns: number;
-  newBagFilters: number;
-  washedBagFilters: number;
-  washedReturnedBagFilters: number;
-  discardedBagFilters: number;
-  // Water quality & Genset (#3 & #4)
-  rawTurbidityNtu: number | null;
-  productTurbidityNtu: number | null;
-  rawTdsPpm: number | null;
-  productTdsPpm: number | null;
-  phLevel: number | null;
-  chlorineResidualMgL: number | null;
-  gensetDieselL: number;
-  gensetRunHours: number;
-  // Costs (₱) — rendered/exported ONLY when includeCosts = true
-  rates: PaviaEffectiveRates;
-  pacCostPhp: number;
-  polymerCostPhp: number;
-  chlorineCostPhp: number;
-  chlorineReagentCostPhp: number;
-  totalChemCostPhp: number;
-  powerCostPhp: number | null;
-  gensetDieselCostPhp: number;
-  totalEnergyCostPhp: number | null;
-  productionCostPhp: number | null; // Chem + Grid Power + Genset Diesel
-  newBagFilterCostPhp: number; // Separate line; washed = ₱0
-  allInCostPhp: number | null;
-  costPerDistM3: number | null;
-  costPerDeliveredM3: number | null;
-}
-
-export interface PaviaPeriodTotals {
-  daysWithMeters: number;
-  daysWithPowerDelta: number;
-  powerKwh: number;
-  intakeRawM3: number;
-  preMmfM3: number;
-  postBfProductM3: number;
-  postBfDaysCount: number;
-  belcyCommercialM3: number;
-  belcyCommercialDaysCount: number;
-  distributionM3: number;
-  freeWaterM3: number;
-  customMeterTotals: Record<string, number>;
-  totalDeliveredM3: number;
-  clarifierSettlingLossM3: number;
-  postMmfBalanceM3: number;
-  recoveryPct: number | null;
-  distributionRecoveryPct: number | null;
-  specificEnergyDistKwhPerM3: number | null;
-  specificEnergyDeliveredKwhPerM3: number | null;
-  pacKg: number;
-  polymerKg: number;
-  chlorineGranKg: number;
-  chlorineLiqL: number;
-  chlorineReagentPcs: number;
-  backwashM3: number;
-  backwashRuns: number;
-  newBagFilters: number;
-  washedBagFilters: number;
-  washedReturnedBagFilters: number;
-  discardedBagFilters: number;
-  avgRawTurbidityNtu: number | null;
-  avgProductTurbidityNtu: number | null;
-  maxProductTurbidityNtu: number | null;
-  avgRawTdsPpm: number | null;
-  avgProductTdsPpm: number | null;
-  maxProductTdsPpm: number | null;
-  avgPhLevel: number | null;
-  avgChlorineResidualMgL: number | null;
-  gensetDieselL: number;
-  gensetRunHours: number;
-  pacCostPhp: number;
-  polymerCostPhp: number;
-  chlorineCostPhp: number;
-  chlorineReagentCostPhp: number;
-  totalChemCostPhp: number;
-  powerCostPhp: number;
-  gensetDieselCostPhp: number;
-  totalEnergyCostPhp: number;
-  productionCostPhp: number;
-  newBagFilterCostPhp: number;
-  allInCostPhp: number;
-  costPerDistM3: number | null;
-  costPerDeliveredM3: number | null;
 }
 
 export interface PaviaPlantCompliance {
@@ -701,6 +586,8 @@ function extractActivitySignals(act: PaviaPlantActivityRow) {
     chlorineReagentPcs: 0,
     backwashM3: 0,
     backwashRuns: 0,
+    backwashUnmeteredRuns: 0,
+    backwashEstimatedRuns: 0,
     newBagFilters: 0,
     washedBagFilters: 0,
     washedReturnedBagFilters: 0,
@@ -753,9 +640,16 @@ function extractActivitySignals(act: PaviaPlantActivityRow) {
     }
     out.chlorineReagentPcs = extractChlorineReagentSachets(d);
   } else if (act.activity_type === 'backwash') {
-    const bw = extractBackwashWaterLoss(d, act.started_at, act.completed_at);
-    out.backwashRuns = 1;
-    out.backwashM3 = bw.volumeM3 ?? 0;
+    // Only MMF backwash is taken out of Pre-MMF. A log with no unit picked (older entries) is treated as MMF.
+    const units = parseBackwashUnits(d.filterUnits ?? d.filterUnit);
+    const isMmfRun = units.length === 0 || units.some((u) => (PAVIA_MMF_UNITS as readonly string[]).includes(u));
+    if (isMmfRun) {
+      const bw = extractBackwashWaterLoss(d, act.started_at, act.completed_at);
+      out.backwashRuns = 1;
+      out.backwashM3 = bw.volumeM3 ?? 0;
+      if (bw.volumeM3 === null) out.backwashUnmeteredRuns = 1;
+      else if (isEstimatedBackwashMode(hydrateBackwashVolumeMode(d))) out.backwashEstimatedRuns = 1;
+    }
   } else if (act.activity_type === BAG_FILTER_ACTIVITY_TYPE) {
     const counts = extractBagFilterCounts(d);
     out.newBagFilters = counts.newCount;
@@ -811,6 +705,14 @@ export function buildPaviaPlantSummary(params: {
   today: string;
   readings: readonly PaviaDailyReadingRow[];
   priorReading?: PaviaDailyReadingRow | null;
+  /** First reading dated after `toDate`. Closes the last row's window in operating-day mode. */
+  nextReading?: PaviaDailyReadingRow | null;
+  /**
+   * Date each row by operating day: meter deltas are (next reading − this day's reading), matched with this
+   * day's own backwash and chemicals. Right when meters are read in the morning. Default false keeps the
+   * older rule (this day's reading − previous reading).
+   */
+  alignToOperatingDay?: boolean;
   activities: readonly PaviaPlantActivityRow[];
   rateHistory?: readonly PaviaCostRateRow[];
   consumableUnitCostsByCode?: ReadonlyMap<string, number>;
@@ -822,6 +724,8 @@ export function buildPaviaPlantSummary(params: {
     today,
     readings,
     priorReading = null,
+    nextReading = null,
+    alignToOperatingDay = false,
     activities,
     rateHistory = [],
     consumableUnitCostsByCode = new Map(),
@@ -836,6 +740,7 @@ export function buildPaviaPlantSummary(params: {
   const allSortedReadings = [
     ...(priorReading ? [priorReading] : []),
     ...readings,
+    ...(nextReading && !readingsByDate.has(nextReading.reading_date) ? [nextReading] : []),
   ]
     .filter((r) => Boolean(r?.reading_date))
     .sort((a, b) => a.reading_date.localeCompare(b.reading_date));
@@ -850,6 +755,8 @@ export function buildPaviaPlantSummary(params: {
       chlorineReagentPcs: number;
       backwashM3: number;
       backwashRuns: number;
+      backwashUnmeteredRuns: number;
+      backwashEstimatedRuns: number;
       newBagFilters: number;
       washedBagFilters: number;
       washedReturnedBagFilters: number;
@@ -878,6 +785,8 @@ export function buildPaviaPlantSummary(params: {
       chlorineReagentPcs: 0,
       backwashM3: 0,
       backwashRuns: 0,
+      backwashUnmeteredRuns: 0,
+      backwashEstimatedRuns: 0,
       newBagFilters: 0,
       washedBagFilters: 0,
       washedReturnedBagFilters: 0,
@@ -899,6 +808,8 @@ export function buildPaviaPlantSummary(params: {
     agg.chlorineReagentPcs += ext.chlorineReagentPcs;
     agg.backwashM3 = round3(agg.backwashM3 + ext.backwashM3);
     agg.backwashRuns += ext.backwashRuns;
+    agg.backwashUnmeteredRuns += ext.backwashUnmeteredRuns;
+    agg.backwashEstimatedRuns += ext.backwashEstimatedRuns;
     agg.newBagFilters += ext.newBagFilters;
     agg.washedBagFilters += ext.washedBagFilters;
     agg.washedReturnedBagFilters += ext.washedReturnedBagFilters;
@@ -935,6 +846,8 @@ export function buildPaviaPlantSummary(params: {
       chlorineReagentPcs: 0,
       backwashM3: 0,
       backwashRuns: 0,
+      backwashUnmeteredRuns: 0,
+      backwashEstimatedRuns: 0,
       newBagFilters: 0,
       washedBagFilters: 0,
       washedReturnedBagFilters: 0,
@@ -949,31 +862,47 @@ export function buildPaviaPlantSummary(params: {
       gensetRunHours: 0,
     };
 
-    const resets = reading?.meter_reset_flags ?? {};
-    const pwrDelta = reading && prev ? computeMeterDelta(prev.power_meter_kwh, reading.power_meter_kwh, resets.power_meter_kwh) : null;
-    const intakeDelta = reading && prev ? computeMeterDelta(prev.intake_raw_m3, reading.intake_raw_m3, resets.intake_raw_m3) : null;
-    const preMmfDelta = reading && prev ? computeMeterDelta(prev.pre_mmf_m3, reading.pre_mmf_m3, resets.pre_mmf_m3) : null;
+    // The meter window runs from `startR` to `endR`. Older rule: previous reading -> this day's reading.
+    // Operating-day rule (morning readings): this day's reading -> the next reading, so row D holds D's own
+    // flow, backwash and chemicals. Reset ("Meter replaced?") flags live on the reading that closes the window.
+    const nextAfter = alignToOperatingDay
+      ? (allSortedReadings.find((r) => r.reading_date > d) ?? null)
+      : null;
+    const startR = alignToOperatingDay ? reading : prev;
+    const endR = alignToOperatingDay ? nextAfter : reading;
+    const meterWindow: PaviaMeterWindow =
+      startR && endR
+        ? 'complete'
+        : alignToOperatingDay && startR && d >= today
+          ? 'pending'
+          : 'incomplete';
+    const meterSpanDays = startR && endR ? isoDayDiff(startR.reading_date, endR.reading_date) : null;
+
+    const resets = endR?.meter_reset_flags ?? {};
+    const pwrDelta = startR && endR ? computeMeterDelta(startR.power_meter_kwh, endR.power_meter_kwh, resets.power_meter_kwh) : null;
+    const intakeDelta = startR && endR ? computeMeterDelta(startR.intake_raw_m3, endR.intake_raw_m3, resets.intake_raw_m3) : null;
+    const preMmfDelta = startR && endR ? computeMeterDelta(startR.pre_mmf_m3, endR.pre_mmf_m3, resets.pre_mmf_m3) : null;
     const postBfDelta =
-      reading && prev && reading.post_bf_product_m3 != null && prev.post_bf_product_m3 != null
-        ? computeMeterDelta(prev.post_bf_product_m3, reading.post_bf_product_m3, resets.post_bf_product_m3)
+      startR && endR && endR.post_bf_product_m3 != null && startR.post_bf_product_m3 != null
+        ? computeMeterDelta(startR.post_bf_product_m3, endR.post_bf_product_m3, resets.post_bf_product_m3)
         : null;
     const belcyDelta =
-      reading && prev && reading.belcy_commercial_m3 != null && prev.belcy_commercial_m3 != null
-        ? computeMeterDelta(prev.belcy_commercial_m3, reading.belcy_commercial_m3, resets.belcy_commercial_m3)
+      startR && endR && endR.belcy_commercial_m3 != null && startR.belcy_commercial_m3 != null
+        ? computeMeterDelta(startR.belcy_commercial_m3, endR.belcy_commercial_m3, resets.belcy_commercial_m3)
         : null;
-    const distDelta = reading && prev ? computeMeterDelta(prev.distribution_m3, reading.distribution_m3, resets.distribution_m3) : null;
-    const freeDelta = reading && prev ? computeMeterDelta(prev.free_water_m3, reading.free_water_m3, resets.free_water_m3) : null;
+    const distDelta = startR && endR ? computeMeterDelta(startR.distribution_m3, endR.distribution_m3, resets.distribution_m3) : null;
+    const freeDelta = startR && endR ? computeMeterDelta(startR.free_water_m3, endR.free_water_m3, resets.free_water_m3) : null;
 
     const customMeterDeltas: Record<string, number | null> = {};
     let deliveredCustomM3 = 0;
     let hasDeliveredCustom = false;
     let customNegAnomaly = false;
-    const currCustom = reading?.custom_meter_readings ?? {};
-    const prevCustom = prev?.custom_meter_readings ?? {};
+    const currCustom = endR?.custom_meter_readings ?? {};
+    const prevCustom = startR?.custom_meter_readings ?? {};
     for (const cm of configuredCustomMeters) {
       const cVal = currCustom[cm.key];
       const pVal = prevCustom[cm.key];
-      if (reading && prev && cVal != null && pVal != null) {
+      if (startR && endR && cVal != null && pVal != null) {
         const res = computeMeterDelta(pVal, cVal, resets[cm.key]);
         customMeterDeltas[cm.key] = res.delta;
         if (res.isNegativeAnomaly) customNegAnomaly = true;
@@ -1077,17 +1006,50 @@ export function buildPaviaPlantSummary(params: {
       productionCostPhp !== null && distributionM3 !== null && distributionM3 > 0
         ? round2(productionCostPhp / distributionM3)
         : null;
+    // Delivered volume is Distribution + Free + Belcy + custom meters. Without a working Distribution reading
+    // it is only a partial sum (a lone 1 m³ from Free water would divide the whole day's cost by 1), so no
+    // per-m³ figure is given then.
     const costPerDeliveredM3 =
-      productionCostPhp !== null && totalDeliveredM3 !== null && totalDeliveredM3 > 0
+      productionCostPhp !== null &&
+      distributionM3 !== null &&
+      distributionM3 > 0 &&
+      totalDeliveredM3 !== null &&
+      totalDeliveredM3 > 0
         ? round2(productionCostPhp / totalDeliveredM3)
+        : null;
+
+    // Produced into the product tanks: the Post-BF meter when read; otherwise Pre-MMF less MMF backwash
+    // (backwash water comes from the settling tank, downstream of Pre-MMF, so it is a real deduction).
+    let producedM3: number | null = null;
+    let producedBasis: PaviaProducedBasis | null = null;
+    if (postBfProductM3 !== null) {
+      producedM3 = postBfProductM3;
+      producedBasis = 'post_bf';
+    } else if (preMmfM3 !== null) {
+      const derived = round3(preMmfM3 - act.backwashM3);
+      if (derived >= 0) {
+        producedM3 = derived;
+        producedBasis = 'pre_mmf_less_backwash';
+      }
+    }
+    const costPerProducedM3 =
+      productionCostPhp !== null && producedM3 !== null && producedM3 > 0
+        ? round2(productionCostPhp / producedM3)
         : null;
 
     days.push({
       date: d,
       reading,
-      priorReadingDate: prev?.reading_date ?? null,
-      hasBaseline: Boolean(reading && prev),
+      priorReadingDate: startR?.reading_date ?? null,
+      hasBaseline: Boolean(startR && endR),
       hasNegativeAnomaly,
+      meterWindow,
+      meterWindowEndDate: endR?.reading_date ?? null,
+      meterSpanDays,
+      meterFlags: [],
+      producedM3,
+      producedBasis,
+      producedIsDerived: producedBasis === 'pre_mmf_less_backwash',
       powerMeterMultiplier: rates.powerMeterMultiplier,
       powerRawDeltaKwh,
       powerKwh,
@@ -1117,6 +1079,8 @@ export function buildPaviaPlantSummary(params: {
       chlorineDoseMgL,
       backwashM3: act.backwashM3,
       backwashRuns: act.backwashRuns,
+      backwashUnmeteredRuns: act.backwashUnmeteredRuns,
+      backwashEstimatedRuns: act.backwashEstimatedRuns,
       newBagFilters: act.newBagFilters,
       washedBagFilters: act.washedBagFilters,
       washedReturnedBagFilters: act.washedReturnedBagFilters,
@@ -1145,8 +1109,11 @@ export function buildPaviaPlantSummary(params: {
       allInCostPhp,
       costPerDistM3,
       costPerDeliveredM3,
+      costPerProducedM3,
     });
   }
+
+  applyMeterFlags(days);
 
   const totals: PaviaPeriodTotals = {
     daysWithMeters: 0,
@@ -1202,7 +1169,19 @@ export function buildPaviaPlantSummary(params: {
     allInCostPhp: 0,
     costPerDistM3: null,
     costPerDeliveredM3: null,
+    producedM3: 0,
+    producedDaysCount: 0,
+    costPerProducedM3: null,
   };
+
+  // Per-m³ period costs only pair a day's cost with that same day's volume, so a day with no usable volume
+  // cannot inflate the figure.
+  let costOnDistDays = 0;
+  let distOnCostDays = 0;
+  let costOnDeliveredDays = 0;
+  let deliveredOnCostDays = 0;
+  let costOnProducedDays = 0;
+  let producedOnCostDays = 0;
 
   const rawTurbs: number[] = [];
   const prodTurbs: number[] = [];
@@ -1235,6 +1214,22 @@ export function buildPaviaPlantSummary(params: {
       }
     }
     if (day.totalDeliveredM3 !== null) totals.totalDeliveredM3 = round3(totals.totalDeliveredM3 + day.totalDeliveredM3);
+    if (day.producedM3 !== null) {
+      totals.producedM3 = round3(totals.producedM3 + day.producedM3);
+      totals.producedDaysCount += 1;
+    }
+    if (day.costPerDistM3 !== null && day.productionCostPhp !== null && day.distributionM3 !== null) {
+      costOnDistDays += day.productionCostPhp;
+      distOnCostDays += day.distributionM3;
+    }
+    if (day.costPerDeliveredM3 !== null && day.productionCostPhp !== null && day.totalDeliveredM3 !== null) {
+      costOnDeliveredDays += day.productionCostPhp;
+      deliveredOnCostDays += day.totalDeliveredM3;
+    }
+    if (day.costPerProducedM3 !== null && day.productionCostPhp !== null && day.producedM3 !== null) {
+      costOnProducedDays += day.productionCostPhp;
+      producedOnCostDays += day.producedM3;
+    }
     if (day.clarifierSettlingLossM3 !== null) {
       totals.clarifierSettlingLossM3 = round3(totals.clarifierSettlingLossM3 + day.clarifierSettlingLossM3);
     }
@@ -1292,12 +1287,13 @@ export function buildPaviaPlantSummary(params: {
   }
   if (totals.distributionM3 > 0) {
     totals.specificEnergyDistKwhPerM3 = round3(totals.powerKwh / totals.distributionM3);
-    totals.costPerDistM3 = round2(totals.productionCostPhp / totals.distributionM3);
   }
+  if (distOnCostDays > 0) totals.costPerDistM3 = round2(costOnDistDays / distOnCostDays);
   if (totals.totalDeliveredM3 > 0) {
     totals.specificEnergyDeliveredKwhPerM3 = round3(totals.powerKwh / totals.totalDeliveredM3);
-    totals.costPerDeliveredM3 = round2(totals.productionCostPhp / totals.totalDeliveredM3);
   }
+  if (deliveredOnCostDays > 0) totals.costPerDeliveredM3 = round2(costOnDeliveredDays / deliveredOnCostDays);
+  if (producedOnCostDays > 0) totals.costPerProducedM3 = round2(costOnProducedDays / producedOnCostDays);
 
   const effectiveEnd = toDate > today ? today : toDate;
   const dueDates = enumerateIsoDates(fromDate, effectiveEnd);

@@ -31,6 +31,7 @@ import {
   type PaviaPlantActivityRow,
   type PaviaPlantConfigRow,
 } from '@/lib/pavia-plant-ops';
+import { fetchPaviaReadingWindow } from '@/lib/pavia-readings-api';
 import type {
   LoggerArea,
   LoggerAssignment,
@@ -167,6 +168,8 @@ export default function ActivitiesPaviaPlantTab({
 
   const [readings, setReadings] = useState<PaviaDailyReadingRow[]>([]);
   const [priorReading, setPriorReading] = useState<PaviaDailyReadingRow | null>(null);
+  // First reading after the range: closes the last row's window (rows are dated by operating day).
+  const [nextReading, setNextReading] = useState<PaviaDailyReadingRow | null>(null);
   const [activities, setActivities] = useState<PaviaPlantActivityRow[]>([]);
   const [rateHistory, setRateHistory] = useState<PaviaCostRateRow[]>([]);
   const [unitCostsByCode, setUnitCostsByCode] = useState<Map<string, number>>(new Map());
@@ -214,26 +217,14 @@ export default function ActivitiesPaviaPlantTab({
         ? 'id, code, name, unit, low_stock_threshold, unit_cost'
         : 'id, code, name, unit, low_stock_threshold';
       const [
-        rangeReadingsRes,
-        baselineRes,
+        readingWindow,
         actsRes,
         ratesRes,
         itemsRes,
         configRes,
         balancesRes,
       ] = await Promise.all([
-        sb
-          .from('pavia_plant_daily_readings')
-          .select(PAVIA_DAILY_READING_COLUMNS)
-          .gte('reading_date', fromDate)
-          .lte('reading_date', toDate)
-          .order('reading_date', { ascending: true }),
-        sb
-          .from('pavia_plant_daily_readings')
-          .select(PAVIA_DAILY_READING_COLUMNS)
-          .lt('reading_date', fromDate)
-          .order('reading_date', { ascending: false })
-          .limit(1),
+        fetchPaviaReadingWindow(sb, fromDate, toDate),
         fetchAllClient<PaviaPlantActivityRow>((from, to) =>
           sb
             .from('daily_activities')
@@ -255,6 +246,7 @@ export default function ActivitiesPaviaPlantTab({
           : Promise.resolve({ data: [] as ConsumableSiteBalanceRow[], error: null }),
       ]);
 
+      const rangeReadingsRes = readingWindow.range;
       if (
         isMissingPaviaPlantTableError(rangeReadingsRes.error) ||
         isMissingPaviaPlantTableError(ratesRes.error)
@@ -270,11 +262,8 @@ export default function ActivitiesPaviaPlantTab({
         setReadings((rangeReadingsRes.data ?? []) as PaviaDailyReadingRow[]);
       }
 
-      if (!baselineRes.error && Array.isArray(baselineRes.data)) {
-        setPriorReading((baselineRes.data[0] as PaviaDailyReadingRow | undefined) ?? null);
-      } else {
-        setPriorReading(null);
-      }
+      setPriorReading(readingWindow.prior);
+      setNextReading(readingWindow.next);
 
       if (actsRes.error) {
         setErrMsg((prev) => prev || actsRes.error);
@@ -352,12 +341,14 @@ export default function ActivitiesPaviaPlantTab({
         today,
         readings,
         priorReading,
+        nextReading,
+        alignToOperatingDay: true,
         activities,
         rateHistory: canManageCosts ? rateHistory : [],
         consumableUnitCostsByCode: canManageCosts ? unitCostsByCode : new Map(),
         plantConfig,
       }),
-    [fromDate, toDate, today, readings, priorReading, activities, canManageCosts, rateHistory, unitCostsByCode, plantConfig],
+    [fromDate, toDate, today, readings, priorReading, nextReading, activities, canManageCosts, rateHistory, unitCostsByCode, plantConfig],
   );
 
   const stockRunway = useMemo(
@@ -446,6 +437,9 @@ export default function ActivitiesPaviaPlantTab({
       }
       return rest;
     });
+    if (saved.reading_date > toDate) {
+      setNextReading((prev) => (prev && prev.reading_date < saved.reading_date ? prev : saved));
+    }
     if (saved.reading_date === today) {
       onTodayReadingSaved?.();
     }
@@ -553,6 +547,7 @@ export default function ActivitiesPaviaPlantTab({
         verifyingId={verifyingId}
         onOpenReadingModal={openReadingModal}
         onVerifyReading={(reading) => void handleVerifyReading(reading)}
+        operatingDayAlignment
       />
 
       <PaviaDailyReadingModal

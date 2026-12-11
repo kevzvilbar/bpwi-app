@@ -57,6 +57,22 @@ const READINGS: PaviaDailyReadingRow[] = [
   },
 ];
 
+// Rows are dated by operating day: the 12-01 row closes on the 12-02 morning reading. These meter values keep
+// the 12-01 deltas equal to what the 11-30 -> 12-01 window used to show (power +20, intake +500, Pre-MMF +480, ...).
+const NEXT_READING: PaviaDailyReadingRow = {
+  ...READINGS[1],
+  id: 'rd-dec02',
+  reading_date: '2026-12-02',
+  power_meter_kwh: 140,
+  intake_raw_m3: 2000,
+  pre_mmf_m3: 1860,
+  post_bf_product_m3: 1710,
+  distribution_m3: 1540,
+  free_water_m3: 90,
+  active_pumps: null,
+  clarifier_desludging: null,
+};
+
 const ACTIVITIES: PaviaPlantActivityRow[] = [
   {
     id: 'act-chem',
@@ -158,6 +174,7 @@ vi.mock('@/lib/supabase/client', () => ({
           select: () => ({
             gte: () => ({ lte: () => makeRangeOrBaseline(false) }),
             lt: () => makeRangeOrBaseline(true),
+            gt: () => ({ order: () => ({ limit: async () => ({ data: [NEXT_READING], error: null }) }) }),
           }),
           upsert: (payload: Record<string, unknown>) => ({
             select: () => ({
