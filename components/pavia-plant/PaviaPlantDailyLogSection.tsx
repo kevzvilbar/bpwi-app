@@ -11,7 +11,14 @@ import {
   type PaviaPlantConfigRow,
   type PaviaPlantSummary,
 } from '@/lib/pavia-plant-ops';
-import type { PaviaMeterRemarkRow } from '@/lib/pavia-meter-remarks';
+import {
+  getActiveRemarksForDate,
+  isRepairableRemarkStatus,
+  PAVIA_METER_REMARK_STATUS_LABELS,
+  resolvePaviaMeterShortLabel,
+  type PaviaMeterRemarkRow,
+} from '@/lib/pavia-meter-remarks';
+import PaviaMeterRemarkStrip from '@/components/pavia-plant/PaviaMeterRemarkStrip';
 import PaviaMeterStatusChips from '@/components/pavia-plant/PaviaMeterStatusChips';
 import { Badge, EmptyState, SegmentedTabs } from '@/components/ui';
 import { formatNumber as fmtNum } from '@/lib/number-format';
@@ -28,6 +35,8 @@ interface LogColumn {
   unit: string;
   kind: ValueKind;
   strong?: boolean;
+  /** Meter behind the column, so cells covered by a confirmed remark can be marked. */
+  meter?: string;
   /** Marks the value with an asterisk when it is calculated rather than read from an assigned meter. */
   derived?: (d: PaviaSummaryDayRow) => boolean;
   value: (d: PaviaSummaryDayRow) => number | null | undefined;
@@ -116,15 +125,16 @@ export default function PaviaPlantDailyLogSection({
   );
   const [group, setGroup] = useState<ColumnGroup>('water');
   const columns: LogColumn[] = [
-    { key: 'intake', group: 'water', name: lblIntake, unit: 'm³', kind: 'qty', value: (d) => d.intakeRawM3 },
-    { key: 'premmf', group: 'water', name: lblPreMmf, unit: 'm³', kind: 'qty', value: (d) => d.preMmfM3 },
+    { key: 'intake', meter: 'intake_raw_m3', group: 'water', name: lblIntake, unit: 'm³', kind: 'qty', value: (d) => d.intakeRawM3 },
+    { key: 'premmf', meter: 'pre_mmf_m3', group: 'water', name: lblPreMmf, unit: 'm³', kind: 'qty', value: (d) => d.preMmfM3 },
     ...(showBelcyColumn
-      ? [{ key: 'belcy', group: 'water' as const, name: lblBelcy, unit: 'm³', kind: 'qty' as const, value: (d: PaviaSummaryDayRow) => d.belcyCommercialM3 }]
+      ? [{ key: 'belcy', meter: 'belcy_commercial_m3', group: 'water' as const, name: lblBelcy, unit: 'm³', kind: 'qty' as const, value: (d: PaviaSummaryDayRow) => d.belcyCommercialM3 }]
       : []),
-    { key: 'dist', group: 'water', name: lblDist, unit: 'm³', kind: 'qty', strong: true, value: (d) => d.distributionM3 },
-    { key: 'free', group: 'water', name: lblFree, unit: 'm³', kind: 'qty', value: (d) => d.freeWaterM3 },
+    { key: 'dist', meter: 'distribution_m3', group: 'water', name: lblDist, unit: 'm³', kind: 'qty', strong: true, value: (d) => d.distributionM3 },
+    { key: 'free', meter: 'free_water_m3', group: 'water', name: lblFree, unit: 'm³', kind: 'qty', value: (d) => d.freeWaterM3 },
     ...activeCustomMeters.map((cm) => ({
       key: `cm-${cm.key}`,
+      meter: cm.key,
       group: 'water' as const,
       name: cm.name,
       unit: cm.unit,
@@ -139,7 +149,7 @@ export default function PaviaPlantDailyLogSection({
     { key: 'prod-tds', group: 'quality', name: 'Prod TDS', unit: 'ppm', kind: 'count', strong: true, value: (d) => d.productTdsPpm },
     { key: 'cl-res', group: 'quality', name: 'Free Cl₂', unit: 'mg/L', kind: 'qty2', value: (d) => d.chlorineResidualMgL },
     { key: 'ph', group: 'quality', name: 'pH', unit: '', kind: 'qty2', value: (d) => d.phLevel },
-    { key: 'power', group: 'power', name: lblPower, unit: 'kWh', kind: 'qty', strong: true, value: (d) => d.powerKwh },
+    { key: 'power', meter: 'power_meter_kwh', group: 'power', name: lblPower, unit: 'kWh', kind: 'qty', strong: true, value: (d) => d.powerKwh },
     { key: 'diesel', group: 'power', name: 'Genset diesel', unit: 'L', kind: 'qty', value: (d) => d.gensetDieselL },
     { key: 'pac', group: 'chem', name: 'PAC', unit: 'kg', kind: 'qty', value: (d) => d.pacKg },
     { key: 'poly', group: 'chem', name: 'Polymer', unit: 'kg', kind: 'qty', value: (d) => d.polymerKg },
@@ -162,6 +172,8 @@ export default function PaviaPlantDailyLogSection({
         ] satisfies LogColumn[])
       : []),
   ];
+  const remarkText = (r: PaviaMeterRemarkRow) =>
+    `${resolvePaviaMeterShortLabel(r.meter_key, plantConfig as PaviaPlantConfigRow | null)}: ${PAVIA_METER_REMARK_STATUS_LABELS[r.status]}`;
   const derivedRows = visibleRows.filter((d) => d.producedIsDerived && d.producedM3 !== null);
   const unmeteredRows = derivedRows.filter((d) => d.backwashUnmeteredRuns > 0);
   const estimatedRows = derivedRows.filter((d) => d.backwashEstimatedRuns > 0);
@@ -197,6 +209,15 @@ export default function PaviaPlantDailyLogSection({
         />
       ) : (
         <>
+          <PaviaMeterRemarkStrip
+            remarks={remarks}
+            plantConfig={plantConfig}
+            canConfirmRemarks={canConfirmRemarks}
+            canLogRepair={canLogRepair}
+            onInspectRemark={onInspectRemark}
+            onLogMeterRepair={onLogMeterRepair}
+          />
+
           {/* Mobile Cards */}
           <div className="responsive-cards">
             {visibleRows.map((d) => {
@@ -230,10 +251,7 @@ export default function PaviaPlantDailyLogSection({
                         plantConfig={plantConfig}
                         remarks={remarks}
                         canConfirmRemarks={canConfirmRemarks}
-                        canLogRepair={canLogRepair}
                         onConfirmFlag={onConfirmFlag}
-                        onInspectRemark={onInspectRemark}
-                        onLogMeterRepair={onLogMeterRepair}
                       />
                     </div>
                   </div>
@@ -263,6 +281,11 @@ export default function PaviaPlantDailyLogSection({
                     {d.newBagFilters} new / {d.washedBagFilters} washed
                     {(d.washedReturnedBagFilters ?? 0) > 0 ? ` / +${d.washedReturnedBagFilters} restocked` : ''}
                   </div>
+                  {getActiveRemarksForDate(remarks, d.date).length > 0 && (
+                    <div className="text-secondary-xs">
+                      ! {getActiveRemarksForDate(remarks, d.date).map(remarkText).join(' · ')}
+                    </div>
+                  )}
                   {canManageCosts && (
                     <div className="text-xs font-bold tabular-nums">
                       Prod (Chem+Power+Diesel): {formatPhp(d.productionCostPhp)} · Diesel:{' '}
@@ -331,21 +354,34 @@ export default function PaviaPlantDailyLogSection({
                       (canManageCosts || (canLogReadings && !d.reading?.verified_by));
                     const photoCount = d.reading?.meter_photo_urls?.length ?? 0;
                     const dayLabel = formatShortDayDate(d.date);
+                    const dayRemarks = getActiveRemarksForDate(remarks, d.date);
                     return (
                       <tr key={d.date}>
                         <th scope="row" className="pavia-log-date-col" title={d.date}>
                           <time dateTime={d.date}>{dayLabel}</time>
                           {!d.reading && <div className="text-secondary-xs">Baseline / no reading</div>}
                         </th>
-                        {columns.map((c) => (
-                          <td
-                            key={c.key}
-                            className={`num tabular-nums${c.strong ? ' is-strong' : ''}`}
-                            data-col-group={c.group}
-                          >
-                            <LogValue value={c.value(d)} kind={c.kind} derived={c.derived?.(d) ?? false} />
-                          </td>
-                        ))}
+                        {columns.map((c) => {
+                          const remark = c.meter ? dayRemarks.find((r) => r.meter_key === c.meter) : undefined;
+                          const note = remark && `${remarkText(remark)} since ${formatShortDayDate(remark.remark_date)}`;
+                          const tone = remark && (isRepairableRemarkStatus(remark.status) ? ' pavia-cell-faulty' : ' pavia-cell-noted');
+                          return (
+                            <td
+                              key={c.key}
+                              className={`num tabular-nums${c.strong ? ' is-strong' : ''}${tone ?? ''}`}
+                              data-col-group={c.group}
+                              title={note}
+                            >
+                              <LogValue value={c.value(d)} kind={c.kind} derived={c.derived?.(d) ?? false} />
+                              {note && (
+                                <>
+                                  <sup className="pavia-remark-mark" aria-hidden="true">!</sup>
+                                  <span className="sr-only">{note}</span>
+                                </>
+                              )}
+                            </td>
+                          );
+                        })}
                         <td className="pavia-log-status-col">
                           <div className="pavia-log-actions">
                             {photoCount > 0 && (
@@ -363,10 +399,7 @@ export default function PaviaPlantDailyLogSection({
                               plantConfig={plantConfig}
                               remarks={remarks}
                               canConfirmRemarks={canConfirmRemarks}
-                              canLogRepair={canLogRepair}
                               onConfirmFlag={onConfirmFlag}
-                              onInspectRemark={onInspectRemark}
-                              onLogMeterRepair={onLogMeterRepair}
                             />
                             {d.reading ? (
                               <Badge tone={d.reading.verified_by ? 'ok' : 'info'} size="sm">
@@ -419,7 +452,7 @@ export default function PaviaPlantDailyLogSection({
               <div className="text-secondary-xs stack-xs pavia-log-footnote" role="note">
                 <div>
                   * Calculated, not read from an assigned meter: Produced = Pre-MMF − MMF backwash (used when the Post-BF
-                  meter has no reading). This is water produced into the product tanks, not water distributed, because
+                  meter has no reading or did not move). This is water produced into the product tanks, not water distributed, because
                   tank levels change in between. It is never saved to the Distribution field.
                 </div>
                 {unmeteredRows.length > 0 && (

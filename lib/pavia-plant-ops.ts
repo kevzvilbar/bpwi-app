@@ -931,6 +931,7 @@ export function buildPaviaPlantSummary(params: {
     const intakeRawM3 = intakeDelta?.delta ?? null;
     const preMmfM3 = preMmfDelta?.delta ?? null;
     const postBfProductM3 = postBfDelta?.delta ?? null;
+    const postBfUsableM3 = postBfProductM3 === 0 && (preMmfM3 ?? 0) > 0 ? null : postBfProductM3; // 0 while water flows = not metering
     const belcyCommercialM3 = belcyDelta?.delta ?? null;
     const distributionM3 = distDelta?.delta ?? null;
     const freeWaterM3 = freeDelta?.delta ?? null;
@@ -945,12 +946,12 @@ export function buildPaviaPlantSummary(params: {
     const clarifierSettlingLossM3 =
       intakeRawM3 !== null && preMmfM3 !== null ? round3(intakeRawM3 - preMmfM3) : null;
     const filtrationLossM3 =
-      preMmfM3 !== null && postBfProductM3 !== null
-        ? round3(preMmfM3 - postBfProductM3 - spanBackwashM3)
+      preMmfM3 !== null && postBfUsableM3 !== null
+        ? round3(preMmfM3 - postBfUsableM3 - spanBackwashM3)
         : null;
     const tankStorageVarianceM3 =
-      postBfProductM3 !== null && totalDeliveredM3 !== null
-        ? round3(postBfProductM3 - totalDeliveredM3)
+      postBfUsableM3 !== null && totalDeliveredM3 !== null
+        ? round3(postBfUsableM3 - totalDeliveredM3)
         : null;
     const postMmfBalanceM3 =
       preMmfM3 !== null && totalDeliveredM3 !== null
@@ -1018,12 +1019,11 @@ export function buildPaviaPlantSummary(params: {
         ? round2(unitCostBasisPhp / totalDeliveredM3)
         : null;
 
-    // Produced into the product tanks: the Post-BF meter when read; otherwise Pre-MMF less MMF backwash
-    // (backwash water comes from the settling tank, downstream of Pre-MMF, so it is a real deduction).
+    // Produced into the product tanks: the Post-BF meter, else Pre-MMF less MMF backwash (drawn after Pre-MMF).
     let producedM3: number | null = null;
     let producedBasis: PaviaProducedBasis | null = null;
-    if (postBfProductM3 !== null) {
-      producedM3 = postBfProductM3;
+    if (postBfUsableM3 !== null) {
+      producedM3 = postBfUsableM3;
       producedBasis = 'post_bf';
     } else if (preMmfM3 !== null && spanDates.every((x) => dateSet.has(x))) {
       const derived = round3(preMmfM3 - spanBackwashM3);

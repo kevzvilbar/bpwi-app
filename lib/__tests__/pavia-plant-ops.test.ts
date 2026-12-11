@@ -1178,3 +1178,23 @@ describe('skipped reading days', () => {
     assert.equal(d1.costPerDeliveredM3, null);
   });
 });
+
+describe('Post-BF meter that does not move', () => {
+  const row = (date: string, pre: number) =>
+    ({ id: date, reading_date: date, pre_mmf_m3: pre, post_bf_product_m3: 900 }) as unknown as PaviaDailyReadingRow;
+
+  it('derives Produced from Pre-MMF instead of reporting 0 while water is flowing', () => {
+    const [d] = buildPaviaPlantSummary({
+      fromDate: '2026-12-10',
+      toDate: '2026-12-10',
+      today: '2026-12-12',
+      readings: [row('2026-12-10', 1000)],
+      nextReading: row('2026-12-11', 2156),
+      activities: [],
+      alignToOperatingDay: true,
+    }).days;
+    assert.equal(d.producedM3, 1156);
+    assert.equal(d.producedIsDerived, true);
+    assert.equal(d.filtrationLossM3, null);
+  });
+});

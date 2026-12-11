@@ -282,21 +282,21 @@ describe('PaviaPlantDailyLogSection operating-day rows', () => {
         },
       ],
     });
+    // Each open remark is listed once, with one repair action for Stuck only (not for No flow)
+    const strip = screen.getByRole('region', { name: 'Open meter remarks' });
+    expect(within(strip).getByText('Distribution: Stuck')).toBeInTheDocument();
+    expect(within(strip).getByText('Intake: No flow')).toBeInTheDocument();
+    expect(within(strip).getAllByRole('button', { name: /^Log repair/ })).toHaveLength(1);
+    await user.click(within(strip).getByRole('button', { name: 'Log repair for Distribution' }));
+    expect(onLogMeterRepair).toHaveBeenCalledWith('distribution_m3');
+
+    // Rows carry a mark on the affected cells from 10 Dec onwards, and no per-row buttons
     const table = screen.getByRole('table');
     const rows = within(table).getAllByRole('row');
     const dec11 = rows.find((r) => within(r).queryByText('Fri, 11 Dec'))!;
-    const dec10 = rows.find((r) => within(r).queryByText('Thu, 10 Dec'))!;
     const dec09 = rows.find((r) => within(r).queryByText('Wed, 9 Dec'))!;
-
-    // Carries forward onto 11 Dec, appears on 10 Dec, does NOT appear retroactively on 9 Dec
-    expect(within(dec11).getByText('Distribution: Stuck')).toBeInTheDocument();
-    expect(within(dec10).getByText('Distribution: Stuck')).toBeInTheDocument();
-    expect(within(dec09).queryByText('Distribution: Stuck')).toBeNull();
-
-    // Only Stuck has a "Log repair →" link (No flow does not)
-    const repairBtns = within(dec11).getAllByRole('button', { name: 'Log repair →' });
-    expect(repairBtns).toHaveLength(1);
-    await user.click(repairBtns[0]);
-    expect(onLogMeterRepair).toHaveBeenCalledWith('distribution_m3');
+    expect(within(dec11).getByText('Distribution: Stuck since Thu, 10 Dec')).toBeInTheDocument();
+    expect(within(dec09).queryByText(/Distribution: Stuck/)).toBeNull();
+    expect(within(table).queryByRole('button', { name: /^Log repair/ })).toBeNull();
   });
 });

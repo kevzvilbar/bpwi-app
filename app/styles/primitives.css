@@ -3581,3 +3581,42 @@
 }
 
 
+.pavia-remark-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.pavia-remark-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--info-border, var(--border));
+  background: var(--info-bg, var(--surface-muted));
+  font-size: 12.5px;
+}
+.pavia-remark-item.is-repairable {
+  border-color: var(--danger-border);
+  background: var(--danger-bg);
+}
+.pavia-remark-item-actions {
+  display: flex;
+  gap: 6px;
+}
+.pavia-log-table td.pavia-cell-faulty {
+  background: var(--danger-bg);
+}
+.pavia-log-table td.pavia-cell-noted {
+  background: var(--info-bg, var(--surface-muted));
+}
+.pavia-remark-mark {
+  margin-left: 2px;
+  font-weight: 800;
+}
+.pavia-cell-faulty .pavia-remark-mark {
+  color: var(--danger-fg);
+}
