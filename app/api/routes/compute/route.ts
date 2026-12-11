@@ -23,15 +23,13 @@ import {
   formatOsrmCoordinates,
   getOsrmEndpoints,
   haversineMeters,
-  isValidCoordinate,
-  type LatLng,
   type RouteLegEstimate,
-  type RouteTravelMode,
 } from '@/lib/route-footprints';
+import { parseComputeRouteRequest } from '@/lib/route-compute-schema';
+import { logWarn, sendOperationalAlert } from '@/lib/logger';
 
 export const maxDuration = 20;
 
-const ALLOWED_MODES = new Set<RouteTravelMode>(['DRIVE', 'TWO_WHEELER', 'WALK']);
 const REQUEST_BUDGET_MS = 12_000;
 const ATTEMPT_TIMEOUT_MS = 4_500;
 
@@ -41,11 +39,6 @@ const routeCache = new RouteResultCache<{
   routedLegs: RouteLegEstimate[];
   encodedPolylines: string[];
 }>({ maxEntries: 300, ttlMs: 30 * 60_000 });
-
-type ComputeRequestBody = {
-  stops?: Array<{ lat?: unknown; lng?: unknown }>;
-  travelMode?: unknown;
-};
 
 type OsrmRouteLeg = {
   distance?: number;
@@ -95,8 +88,10 @@ function getServiceRouteClient(): SupabaseClient | null {
 function logStoreDegradation(reason: RouteStoreDegradedReason, detail?: string) {
   const key = detail ? `${reason}:${detail}` : reason;
   if (degradedAlertGate.shouldAlert(key)) {
-    console.warn(
-      `[route-compute] Shared store degraded (${reason})${detail ? ` — ${detail}` : ''}; falling back to per-instance memory.`,
+    logWarn(
+      'route-compute',
+      `Shared store degraded (${reason})${detail ? ` — ${detail}` : ''}; falling back to per-instance memory.`,
+      { reason, detail },
     );
   }
 }
@@ -144,6 +139,12 @@ function buildRateLimitRejection(
   isAdmin: boolean,
 ): NextResponse {
   if (rate.failClosed) {
+    if (degradedAlertGate.shouldAlert(`503:${rate.degradedReason ?? 'unknown'}`)) {
+      void sendOperationalAlert('route_compute_503', {
+        reason: rate.degradedReason ?? 'unknown',
+        message: 'POST /api/routes/compute returned 503 because the shared rate-limit store is unavailable.',
+      });
+    }
     return NextResponse.json(
       {
         error: 'Route calculation is temporarily unavailable because the shared rate-limit store is not configured or reachable.',
@@ -316,34 +317,18 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  let body: ComputeRequestBody;
+  let rawBody: unknown;
   try {
-    body = (await req.json()) as ComputeRequestBody;
+    rawBody = await req.json();
   } catch {
     return NextResponse.json({ error: 'Invalid JSON request body' }, { status: 400 });
   }
 
-  const rawStops = Array.isArray(body.stops) ? body.stops : [];
-  if (rawStops.length < 2) {
-    return NextResponse.json({ error: 'At least 2 GPS stops are required to compute a route' }, { status: 400 });
+  const parsedReq = parseComputeRouteRequest(rawBody);
+  if (!parsedReq.ok) {
+    return NextResponse.json({ error: parsedReq.error }, { status: 400 });
   }
-  if (rawStops.length > 60) {
-    return NextResponse.json({ error: 'Maximum 60 stops per route calculation' }, { status: 400 });
-  }
-
-  const stops: LatLng[] = [];
-  for (const s of rawStops) {
-    if (!isValidCoordinate(s?.lat, s?.lng)) {
-      return NextResponse.json({ error: 'One or more GPS coordinates are invalid' }, { status: 400 });
-    }
-    stops.push({ lat: s.lat, lng: s.lng as number });
-  }
-
-  const requestedMode =
-    typeof body.travelMode === 'string'
-      ? (body.travelMode.toUpperCase() as RouteTravelMode)
-      : 'DRIVE';
-  const travelMode: RouteTravelMode = ALLOWED_MODES.has(requestedMode) ? requestedMode : 'DRIVE';
+  const { stops, travelMode } = parsedReq;
 
   const { uniqueStops, legMap } = compressConsecutiveDuplicateStops(stops);
   if (uniqueStops.length < 2) {

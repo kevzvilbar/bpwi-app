@@ -71,6 +71,21 @@ export const PAVIA_DAILY_READING_SYNC_COLUMNS =
 export const PAVIA_DAILY_READING_SYNC_COLUMNS_LEGACY =
   'id, organization_id, reading_date, reading_time, power_meter_kwh, intake_raw_m3, pre_mmf_m3, post_bf_product_m3, distribution_m3, free_water_m3, active_pumps, clarifier_desludging, meter_photo_urls, meter_photo_storage_paths, logged_by, logged_by_operator_id, notes, verified_by, verified_at, created_at, updated_at';
 
+export const PAVIA_DAILY_READING_COLUMNS =
+  'id, organization_id, reading_date, reading_time, power_meter_kwh, intake_raw_m3, pre_mmf_m3, post_bf_product_m3, belcy_commercial_m3, distribution_m3, free_water_m3, custom_meter_readings, meter_reset_flags, meter_photo_urls, meter_photo_storage_paths, product_tank_levels, active_pumps, clarifier_desludging, logged_by, logged_by_operator_id, verified_by, verified_at, notes, created_at, updated_at';
+
+export const PAVIA_DAILY_READING_COLUMNS_LEGACY =
+  'id, organization_id, reading_date, reading_time, power_meter_kwh, intake_raw_m3, pre_mmf_m3, post_bf_product_m3, distribution_m3, free_water_m3, meter_reset_flags, logged_by, logged_by_operator_id, verified_by, verified_at, notes, created_at, updated_at';
+
+export const PAVIA_COST_RATE_COLUMNS =
+  'id, organization_id, effective_date, power_rate_per_kwh, power_meter_multiplier, pac_cost_per_kg, polymer_cost_per_kg, chlorine_gran_cost_per_kg, chlorine_liq_cost_per_l, bag_filter_5um_cost_per_pc, diesel_cost_per_l, notes, updated_by, created_at, updated_at';
+
+export const PAVIA_PLANT_CONFIG_COLUMNS =
+  'id, organization_id, power_meter_multiplier, target_reading_time, power_meter_serial, intake_meter_serial, pre_mmf_meter_serial, post_bf_meter_serial, belcy_meter_serial, distribution_meter_serial, free_water_meter_serial, meter_labels, custom_meters, min_recovery_pct, max_specific_energy_kwh_m3, max_product_turbidity_ntu, max_clarifier_loss_pct, max_pac_dose_mg_l, updated_by, created_at, updated_at';
+
+export const PAVIA_PLANT_CONFIG_COLUMNS_LEGACY =
+  'id, organization_id, power_meter_multiplier, target_reading_time, power_meter_serial, intake_meter_serial, pre_mmf_meter_serial, post_bf_meter_serial, distribution_meter_serial, free_water_meter_serial, min_recovery_pct, max_specific_energy_kwh_m3, max_product_turbidity_ntu, max_clarifier_loss_pct, max_pac_dose_mg_l, updated_by, created_at, updated_at';
+
 export const CHANGE_REQUEST_ITEM_COLUMNS =
   'id, request_id, organization_id, target_table, target_id, action, operator_id, schedule_date, shift_type_id, area_code_id, standby_type, pm_task_id, pm_title, pm_status, pm_assigned_operator_ids, leave_code, leave_start_date, leave_end_date, notes, original_state, status, rejection_reason, applied_at, created_at';
 

@@ -21,6 +21,7 @@ import {
   type ConsumableMovementRow,
 } from '@/lib/inventory';
 import { convertTransferQtyToBase, getTransferPackOptions } from '@/lib/stock-transfer';
+import { DatePickerButton } from '@/components/ui';
 
 function isMissingTransferGroupErr(err: { code?: string; message?: string } | null | undefined): boolean {
   return Boolean(err && /transfer_group_id|42703/i.test(`${err.code ?? ''} ${err.message ?? ''}`));
@@ -372,13 +373,12 @@ export function StockMovementModal(p: StockMovementModalProps) {
             )}
             <label style={{ fontSize: 12, fontWeight: 600, minWidth: 0, display: 'grid', gap: 4 }}>
               Date
-              <input
-                className="input"
-                aria-label="Movement Date"
-                type="date"
+              <DatePickerButton
                 value={movementDate}
-                onChange={(e) => setMovementDate(e.target.value)}
-                required
+                today={p.today}
+                ariaLabel="Movement Date"
+                showYear
+                onChange={setMovementDate}
               />
             </label>
           </div>
@@ -873,13 +873,11 @@ export function EditMovementModal(p: EditMovementModalProps) {
             )}
             <label style={{ fontSize: 12, fontWeight: 600, minWidth: 0, display: 'grid', gap: 4 }}>
               Date
-              <input
-                className="input"
-                aria-label="Edit Movement Date"
-                type="date"
+              <DatePickerButton
                 value={movementDate}
-                onChange={(e) => setMovementDate(e.target.value)}
-                required
+                ariaLabel="Edit Movement Date"
+                showYear
+                onChange={setMovementDate}
               />
             </label>
           </div>

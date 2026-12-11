@@ -13,6 +13,12 @@ import {
   type OrgUserLite,
 } from '@/lib/org-chart';
 import {
+  deleteOrgPosition,
+  restructureOrgPositions,
+  saveOrgPosition,
+  type OrgChartMutationClient,
+} from '@/lib/org-chart-api';
+import {
   OrgAbsorbModal,
   OrgHeaderModal,
   OrgPositionModal,
@@ -200,16 +206,14 @@ export default function OrgChart(p: Props) {
       sort_order: Number(editingPos.sort_order ?? 0),
     };
 
-    const res = editingPos.id
-      ? await sb.from('org_positions').update(payload).eq('id', editingPos.id).select('*').single()
-      : await sb.from('org_positions').insert(payload).select('*').single();
+    const res = await saveOrgPosition(sb as unknown as OrgChartMutationClient, payload, editingPos.id ?? null);
 
     setBusy(false);
     if (res.error || !res.data) {
-      setMsg({ kind: 'err', text: res.error?.message ?? 'Failed to save position.' });
+      setMsg({ kind: 'err', text: res.error ?? 'Failed to save position.' });
       return;
     }
-    const saved = res.data as OrgPositionRow;
+    const saved = res.data;
     setPositions((prev) => (prev.some((x) => x.id === saved.id) ? prev.map((x) => (x.id === saved.id ? saved : x)) : [...prev, saved]));
     setEditingPos(null);
     setMsg({ kind: 'ok', text: `Saved "${saved.title}".` });
@@ -217,10 +221,10 @@ export default function OrgChart(p: Props) {
 
   async function deletePosition(posId: string) {
     setBusy(true);
-    const { error } = await sb.from('org_positions').delete().eq('id', posId);
+    const { error } = await deleteOrgPosition(sb as unknown as OrgChartMutationClient, posId);
     setBusy(false);
     if (error) {
-      setMsg({ kind: 'err', text: error.message });
+      setMsg({ kind: 'err', text: error });
       return;
     }
     setPositions((prev) => prev.filter((x) => x.id !== posId));
@@ -236,33 +240,20 @@ export default function OrgChart(p: Props) {
     setBusy(true);
     setMsg(null);
     const targetHead = positions.find((x) => x.id === absorbTargetId);
-    const children = positions.filter((x) => x.parent_position_id === absorbSourceId);
-
-    for (const child of children) {
-      const { error } = await sb.from('org_positions').update({ parent_position_id: absorbTargetId }).eq('id', child.id);
-      if (error) {
-        setBusy(false);
-        setMsg({ kind: 'err', text: error.message });
-        return;
-      }
-      if (child.holder_operator_id && targetHead?.holder_user_id) {
-        await sb.from('operators').update({ department_head_id: targetHead.holder_user_id }).eq('id', child.holder_operator_id);
-      }
-    }
-
-    for (const sc of positions.filter((x) => x.secondary_parent_id === absorbSourceId)) {
-      await sb.from('org_positions').update({ secondary_parent_id: absorbTargetId }).eq('id', sc.id);
-    }
-
-    if (archiveSource) {
-      await sb.from('org_positions').update({ is_active: false, is_vacant: true, holder_user_id: null }).eq('id', absorbSourceId);
-    }
-
-    const { data: refreshed } = await sb.from('org_positions').select('*').eq('organization_id', p.orgId).order('sort_order');
+    const res = await restructureOrgPositions(sb as unknown as OrgChartMutationClient, {
+      orgId: p.orgId,
+      sourceId: absorbSourceId,
+      targetId: absorbTargetId,
+      archiveSource,
+    });
     setBusy(false);
-    if (refreshed) setPositions(refreshed as OrgPositionRow[]);
+    if (res.error) {
+      setMsg({ kind: 'err', text: res.error });
+      return;
+    }
+    if (res.positions) setPositions(res.positions);
     setAbsorbOpen(false);
-    setMsg({ kind: 'ok', text: `Restructured ${children.length} position(s) under ${targetHead?.title ?? 'target head'}.` });
+    setMsg({ kind: 'ok', text: `Restructured ${res.movedCount} position(s) under ${targetHead?.title ?? 'target head'}.` });
   }
 
   function renderPersonCard(

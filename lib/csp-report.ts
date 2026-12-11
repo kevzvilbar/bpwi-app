@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 /**
  * Normalises CSP violation reports from both delivery mechanisms into one shape:
  *  - legacy `report-uri`: `{ "csp-report": { "document-uri", "violated-directive", "blocked-uri", "disposition" } }`
@@ -15,9 +17,13 @@ export interface NormalizedCspReport {
 
 const MAX_REPORTS_PER_REQUEST = 10;
 
-function isRecord(v: unknown): v is Record<string, unknown> {
-  return Boolean(v) && typeof v === 'object' && !Array.isArray(v);
-}
+const recordSchema = z.record(z.string(), z.unknown());
+
+const reportingApiEntrySchema = z.object({
+  type: z.literal('csp-violation'),
+  url: z.unknown().optional(),
+  body: recordSchema,
+});
 
 function fromLegacy(report: Record<string, unknown>): NormalizedCspReport {
   return {
@@ -28,27 +34,26 @@ function fromLegacy(report: Record<string, unknown>): NormalizedCspReport {
   };
 }
 
-function fromReportingApi(entry: Record<string, unknown>): NormalizedCspReport | null {
-  if (entry.type !== 'csp-violation' || !isRecord(entry.body)) return null;
-  const b = entry.body;
-  return {
-    documentUri: b.documentURL ?? entry.url,
-    violatedDirective: b.effectiveDirective ?? b.violatedDirective,
-    blockedUri: b.blockedURL,
-    disposition: b.disposition,
-  };
-}
-
 /** Returns normalised reports, or null when the payload is neither a legacy report nor a Reporting API batch. */
 export function extractCspReports(parsed: unknown): NormalizedCspReport[] | null {
   if (Array.isArray(parsed)) {
-    return parsed
-      .slice(0, MAX_REPORTS_PER_REQUEST)
-      .filter(isRecord)
-      .map(fromReportingApi)
-      .filter((r): r is NormalizedCspReport => r !== null);
+    const out: NormalizedCspReport[] = [];
+    for (const item of parsed.slice(0, MAX_REPORTS_PER_REQUEST)) {
+      const entry = reportingApiEntrySchema.safeParse(item);
+      if (!entry.success) continue;
+      const b = entry.data.body;
+      out.push({
+        documentUri: b.documentURL ?? entry.data.url,
+        violatedDirective: b.effectiveDirective ?? b.violatedDirective,
+        blockedUri: b.blockedURL,
+        disposition: b.disposition,
+      });
+    }
+    return out;
   }
-  if (!isRecord(parsed)) return null;
-  const wrapped = parsed['csp-report'];
-  return [fromLegacy(isRecord(wrapped) ? wrapped : parsed)];
+
+  const obj = recordSchema.safeParse(parsed);
+  if (!obj.success) return null;
+  const wrapped = recordSchema.safeParse(obj.data['csp-report']);
+  return [fromLegacy(wrapped.success ? wrapped.data : obj.data)];
 }

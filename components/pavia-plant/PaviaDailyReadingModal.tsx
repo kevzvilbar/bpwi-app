@@ -14,6 +14,10 @@ import {
 } from '@/lib/offline-queue';
 import { extractOfflineBlobId, OFFLINE_BLOB_PREFIX } from '@/lib/offline-sync-core';
 import {
+  PAVIA_DAILY_READING_COLUMNS,
+  PAVIA_DAILY_READING_COLUMNS_LEGACY,
+} from '@/lib/query-columns';
+import {
   computeMeterDelta,
   getActiveCustomMeters,
   resolvePaviaMeterLabel,
@@ -446,7 +450,7 @@ export default function PaviaDailyReadingModal({
       let { data, error } = await sb
         .from('pavia_plant_daily_readings')
         .upsert(fullPayload, { onConflict: 'organization_id,reading_date' })
-        .select('*')
+        .select(PAVIA_DAILY_READING_COLUMNS)
         .single();
 
       // Graceful fallback when migration 047 or 057 columns haven't been applied yet
@@ -469,9 +473,9 @@ export default function PaviaDailyReadingModal({
         const retryRes = await sb
           .from('pavia_plant_daily_readings')
           .upsert(legacyPayload, { onConflict: 'organization_id,reading_date' })
-          .select('*')
+          .select(PAVIA_DAILY_READING_COLUMNS_LEGACY)
           .single();
-        data = retryRes.data;
+        data = retryRes.data as typeof data;
         error = retryRes.error;
       }
 

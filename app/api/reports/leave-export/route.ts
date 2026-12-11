@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAuthProfile, fetchAll } from '@/lib/profile';
 import { manilaYear } from '@/lib/date';
 import { csvQuote } from '@/lib/csv';
+import { logError } from '@/lib/logger';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -27,7 +28,7 @@ export async function GET(req: NextRequest) {
 
   const refErr = ops.error || areas.error || shifts.error || holRes.error;
   if (refErr) {
-    console.error('[reports/leave-export] Failed to load reference data:', refErr.message);
+    logError('reports/leave-export', 'Failed to load reference data', { error: refErr.message });
     return NextResponse.json({ error: 'Failed to load leave summary reference data' }, { status: 500 });
   }
 
@@ -52,7 +53,7 @@ export async function GET(req: NextRequest) {
   ]);
 
   if (asg.error || holAsg.error) {
-    console.error('[reports/leave-export] Failed to load schedule data:', asg.error || holAsg.error);
+    logError('reports/leave-export', 'Failed to load schedule data', { error: asg.error || holAsg.error });
     return NextResponse.json({ error: 'Failed to load leave schedule records' }, { status: 500 });
   }
 

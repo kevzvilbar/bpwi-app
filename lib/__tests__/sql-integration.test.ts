@@ -6974,12 +6974,16 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
     await setAuthUid(db, null);
     await db.query(`delete from daily_activities where id = $1`, [validGpsLog.rows[0].id]);
 
-    // Re-apply 067/068 (older migrations re-run earlier in this test redefine those objects) so their probes can pass.
-    for (const f of ['067_restore_job_order_read_scope.sql', '068_polymer_grams_unit.sql']) {
+    // Re-apply 067/068/072 (older migrations re-run earlier in this test redefine those objects) so their probes can pass.
+    for (const f of [
+      '067_restore_job_order_read_scope.sql',
+      '068_polymer_grams_unit.sql',
+      '072_org_chart_atomic_rpcs_and_definer_hardening.sql',
+    ]) {
       await db.exec(fs.readFileSync(path.join(MIGRATIONS_DIR, f), 'utf8'));
     }
 
-    // 69g + 71e: setup_health() includes migration 69, 70, and 71 probes and all pass
+    // 69g + 71e + 72: setup_health() includes migration 69, 70, 71, and 72 probes and all pass
     const health69 = await runAs(adminId, async () => {
       const r = await db.query<{ h: { checks: Array<{ migration: number; object: string; ok: boolean }> } }>(
         `select setup_health() as h`,
@@ -6990,16 +6994,155 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
     assert.equal(m69Checks.length, 2, 'setup_health() should report both migration 069 probes');
     const m71Checks = health69.checks.filter((c) => c.migration === 71);
     assert.equal(m71Checks.length, 4, 'setup_health() should report all 4 migration 071 probes');
+    const m72Checks = health69.checks.filter((c) => c.migration === 72);
+    assert.equal(m72Checks.length, 3, 'setup_health() should report all 3 migration 072 probes');
     assert.deepEqual(
       health69.checks.filter((c) => !c.ok),
       [],
-      'every setup_health() probe must pass after migration 071',
+      'every setup_health() probe must pass after migration 072',
     );
     assert.deepEqual(
       health69.checks.filter((c) => c.migration >= 67 && c.migration !== 69).map((c) => c.migration),
-      [67, 68, 70, 71, 71, 71, 71],
-      'setup_health() should probe migrations 067, 068, 070 and 071',
+      [67, 68, 70, 71, 71, 71, 71, 72, 72, 72],
+      'setup_health() should probe migrations 067, 068, 070, 071 and 072',
     );
+
+    // 72a: Zero non-trigger SECURITY DEFINER functions grant EXECUTE to anon
+    const anonDefinerFuncs = await db.query<{ proname: string }>(
+      `select p.proname
+         from pg_proc p
+         join pg_namespace n on n.oid = p.pronamespace
+        where n.nspname = 'public'
+          and p.prosecdef
+          and p.prorettype <> 'trigger'::regtype
+          and has_function_privilege('anon', p.oid, 'execute')
+        order by p.proname`,
+    );
+    assert.deepEqual(
+      anonDefinerFuncs.rows.map((r) => r.proname),
+      [],
+      'no non-trigger SECURITY DEFINER function may grant EXECUTE to anon',
+    );
+
+    // 72b: assign_user_to_position() atomically vacates old position and assigns new one, and rolls back on failure
+    await setAuthUid(db, null);
+    const posA = (
+      await db.query<{ id: string }>(
+        `insert into org_positions (organization_id, title, department_group, tier, holder_user_id, is_vacant, is_active, sort_order)
+         values ($1, 'Test Head A', 'OPS', 'head', $2, false, true, 901) returning id`,
+        [orgId, mgr1Id],
+      )
+    ).rows[0].id;
+    const posB = (
+      await db.query<{ id: string }>(
+        `insert into org_positions (organization_id, title, department_group, tier, holder_user_id, is_vacant, is_active, sort_order)
+         values ($1, 'Test Head B', 'OPS', 'head', null, true, true, 902) returning id`,
+        [orgId],
+      )
+    ).rows[0].id;
+    const posChild = (
+      await db.query<{ id: string }>(
+        `insert into org_positions (organization_id, title, department_group, tier, parent_position_id, holder_operator_id, is_vacant, is_active, sort_order)
+         values ($1, 'Test Child Op', 'OPS', 'staff', $2, $3, false, true, 903) returning id`,
+        [orgId, posA, opId],
+      )
+    ).rows[0].id;
+    const posSecondary = (
+      await db.query<{ id: string }>(
+        `insert into org_positions (organization_id, title, department_group, tier, parent_position_id, secondary_parent_id, is_vacant, is_active, sort_order)
+         values ($1, 'Test Dotted Lead', 'OPS', 'leadman', $2, $3, false, true, 904) returning id`,
+        [orgId, posB, posA],
+      )
+    ).rows[0].id;
+
+    // Failure mid-assignment (invalid target position) leaves original position untouched!
+    await assert.rejects(
+      runAs(adminId, () =>
+        db.query(`select assign_user_to_position($1, $2)`, [mgr1Id, '00000000-0000-4000-8000-000000000099']),
+      ),
+      /Position not found/i,
+    );
+    const posAAfterBadAssign = (
+      await db.query<{ holder_user_id: string | null; is_vacant: boolean }>(
+        `select holder_user_id, is_vacant from org_positions where id = $1`,
+        [posA],
+      )
+    ).rows[0];
+    assert.equal(posAAfterBadAssign.holder_user_id, mgr1Id, 'failed assign_user_to_position must NOT vacate prior position');
+    assert.equal(posAAfterBadAssign.is_vacant, false);
+
+    // Non-admin cannot call assign_user_to_position or restructure_org_positions
+    await assert.rejects(
+      runAs(mgr1Id, () => db.query(`select assign_user_to_position($1, $2)`, [mgr1Id, posB])),
+      /Only admins/i,
+    );
+    await assert.rejects(
+      runAs(mgr1Id, () => db.query(`select restructure_org_positions($1, $2, true)`, [posA, posB])),
+      /Only admins/i,
+    );
+
+    // Valid assign_user_to_position vacates posA and fills posB in one transaction
+    await runAs(adminId, () => db.query(`select assign_user_to_position($1, $2)`, [mgr1Id, posB]), true);
+    const [afterA, afterB] = (
+      await db.query<{ id: string; holder_user_id: string | null; is_vacant: boolean }>(
+        `select id, holder_user_id, is_vacant from org_positions where id in ($1, $2) order by sort_order`,
+        [posA, posB],
+      )
+    ).rows;
+    assert.equal(afterA.holder_user_id, null);
+    assert.equal(afterA.is_vacant, true);
+    assert.equal(afterB.holder_user_id, mgr1Id);
+    assert.equal(afterB.is_vacant, false);
+
+    // 72c: restructure_org_positions() rejects cycles (moving parent under its own child) without partial writes
+    await assert.rejects(
+      runAs(adminId, () => db.query(`select restructure_org_positions($1, $2, true)`, [posA, posChild])),
+      /target position reports under the source/i,
+    );
+    const childAfterCycleReject = (
+      await db.query<{ parent_position_id: string | null }>(`select parent_position_id from org_positions where id = $1`, [posChild])
+    ).rows[0];
+    assert.equal(childAfterCycleReject.parent_position_id, posA, 'cycle rejection must leave org chart unchanged');
+
+    // Valid restructure_org_positions() atomically moves primary child, dotted child, updates operator head, and archives source
+    const restructureRes = await runAs(
+      adminId,
+      () => db.query<{ res: { moved_count: number; secondary_moved_count: number; archived_source: boolean } }>(
+        `select restructure_org_positions($1, $2, true) as res`,
+        [posA, posB],
+      ),
+      true,
+    );
+    assert.equal(restructureRes.rows[0].res.moved_count, 1);
+    assert.equal(restructureRes.rows[0].res.secondary_moved_count, 1);
+    assert.equal(restructureRes.rows[0].res.archived_source, true);
+    const postChild = (
+      await db.query<{ parent_position_id: string | null }>(`select parent_position_id from org_positions where id = $1`, [posChild])
+    ).rows[0];
+    const postSec = (
+      await db.query<{ secondary_parent_id: string | null }>(`select secondary_parent_id from org_positions where id = $1`, [posSecondary])
+    ).rows[0];
+    const postSrc = (
+      await db.query<{ is_active: boolean; is_vacant: boolean }>(`select is_active, is_vacant from org_positions where id = $1`, [posA])
+    ).rows[0];
+    const postOpHead = (
+      await db.query<{ department_head_id: string | null }>(`select department_head_id from operators where id = $1`, [opId])
+    ).rows[0];
+    assert.equal(postChild.parent_position_id, posB);
+    assert.equal(postSec.secondary_parent_id, posB);
+    assert.equal(postSrc.is_active, false);
+    assert.equal(postSrc.is_vacant, true);
+    assert.equal(postOpHead.department_head_id, mgr1Id);
+
+    // Cleanup test org positions
+    await setAuthUid(db, null);
+    await db.query(`delete from org_positions where id in ($1, $2, $3, $4)`, [posChild, posSecondary, posA, posB]);
+
+    // 72d: service_role can invoke setup_health() for scheduled cron monitoring
+    await db.exec('begin; set local role service_role;');
+    const svcHealth = await db.query<{ h: { checks: Array<{ ok: boolean }> } }>(`select setup_health() as h`);
+    await db.exec('commit;');
+    assert.ok(svcHealth.rows[0].h.checks.length > 0 && svcHealth.rows[0].h.checks.every((c) => c.ok));
 
     for (const tbl of publicTables.rows) {
       const count = (policiesByTable.get(tbl.tablename) ?? []).length;

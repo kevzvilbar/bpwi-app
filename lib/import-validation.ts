@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 export interface LegacyOperator {
   id: string;
   name: string;
@@ -71,28 +73,8 @@ const HEX_COLOR_RE = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA
 const NAMED_COLOR_RE = /^[a-zA-Z]{3,20}$/;
 const ALLOWED_PM_STATUSES = new Set(['planned', 'done', 'postponed']);
 
-function isPlainObject(v: unknown): v is Record<string, unknown> {
-  return Boolean(v) && typeof v === 'object' && !Array.isArray(v);
-}
-
-function isNonEmptyString(v: unknown): v is string {
-  return typeof v === 'string' && v.trim().length > 0;
-}
-
-function isOptionalNullableString(v: unknown): boolean {
-  return v === undefined || v === null || typeof v === 'string';
-}
-
-function isOptionalString(v: unknown): boolean {
-  return v === undefined || typeof v === 'string';
-}
-
-function isOptionalStringArray(v: unknown): boolean {
-  return v === undefined || (Array.isArray(v) && v.every((item) => typeof item === 'string'));
-}
-
-function isValidCalendarDate(v: unknown): v is string {
-  if (typeof v !== 'string' || !DATE_KEY_RE.test(v)) return false;
+function isValidCalendarDate(v: string): boolean {
+  if (!DATE_KEY_RE.test(v)) return false;
   const [y, m, day] = v.split('-').map(Number);
   const dt = new Date(Date.UTC(y, m - 1, day));
   return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === day;
@@ -103,201 +85,257 @@ function isValidColorToken(raw: string): boolean {
   return HEX_COLOR_RE.test(trimmed) || NAMED_COLOR_RE.test(trimmed);
 }
 
-function isOptionalNullableHexColor(v: unknown): boolean {
-  if (v === undefined || v === null || v === '') return true;
-  return typeof v === 'string' && isValidColorToken(v);
-}
+const nonEmptyString = z.string().refine((s) => s.trim().length > 0);
+const optionalNullableString = z.string().nullable().optional();
+const optionalNullableColor = z
+  .string()
+  .refine((v) => v === '' || isValidColorToken(v))
+  .nullable()
+  .optional();
+const optionalColor = z
+  .string()
+  .refine((v) => v === '' || isValidColorToken(v))
+  .optional();
 
-function isOptionalHexColor(v: unknown): boolean {
-  if (v === undefined || v === '') return true;
-  return typeof v === 'string' && isValidColorToken(v);
+const operatorSchema = z.object({
+  id: nonEmptyString,
+  name: nonEmptyString,
+  role: optionalNullableString,
+  phone: optionalNullableString,
+  defaultStation: optionalNullableString,
+});
+
+const shiftSchema = z
+  .object({
+    id: nonEmptyString,
+    label: z.string(),
+    name: optionalNullableString,
+    hours: z.number().finite().nullable().optional(),
+    isOff: z.boolean().optional(),
+    bg: optionalNullableColor,
+    text: optionalNullableColor,
+  })
+  .refine((s) => s.label.trim().length > 0 || s.id === 'white', {
+    message: 'must have non-empty string id and label',
+  });
+
+const areaSchema = z.object({
+  code: nonEmptyString,
+  name: optionalNullableString,
+  isLeave: z.boolean().optional(),
+  bg: optionalNullableColor,
+  text: optionalNullableColor,
+});
+
+const scheduleCellSchema = z.object({
+  shift: z.string().optional(),
+  text: optionalNullableString,
+  onCall: optionalNullableString,
+});
+
+const pmTypeOverrideSchema = z.object({
+  label: z.string().optional(),
+  short: z.string().optional(),
+  color: optionalColor,
+});
+
+const pmCustomTypeSchema = z.object({
+  id: z.string().optional(),
+  label: z.string().optional(),
+  short: z.string().optional(),
+  color: optionalColor,
+});
+
+const pmTaskSchema = z.object({
+  id: nonEmptyString,
+  type: nonEmptyString,
+  sites: z.array(z.string()).optional(),
+  site: optionalNullableString,
+  asset: optionalNullableString,
+  assignees: z.array(z.string()).optional(),
+  date: z.string().refine(isValidCalendarDate, {
+    message: 'must use a valid YYYY-MM-DD calendar date',
+  }),
+  status: z
+    .string()
+    .refine((s) => s === '' || ALLOWED_PM_STATUSES.has(s), {
+      message: 'status must be planned, done, or postponed',
+    })
+    .nullable()
+    .optional(),
+  doneOn: optionalNullableString,
+  notes: optionalNullableString,
+});
+
+export const legacyImportPayloadSchema = z
+  .object({
+    operators: z.array(operatorSchema).optional(),
+    shifts: z.record(z.string(), shiftSchema).optional(),
+    areaLeaves: z.array(areaSchema).optional(),
+    schedule: z.record(z.string(), z.record(z.string(), scheduleCellSchema)).optional(),
+    pmTypeOverrides: z.record(z.string(), pmTypeOverrideSchema).optional(),
+    pmCustomTypes: z.array(pmCustomTypeSchema).optional(),
+    pmTasks: z.array(pmTaskSchema).optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.operators) {
+      const seen = new Set<string>();
+      for (let i = 0; i < data.operators.length; i += 1) {
+        const key = data.operators[i].id.trim();
+        if (seen.has(key)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['operators', i, 'id'],
+            message: `Duplicate operator id "${key}" in operators[${i}]`,
+          });
+          return;
+        }
+        seen.add(key);
+      }
+    }
+
+    if (data.shifts) {
+      const seen = new Set<string>();
+      for (const [key, shift] of Object.entries(data.shifts)) {
+        const sid = shift.id.trim();
+        if (seen.has(sid)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['shifts', key, 'id'],
+            message: `Duplicate shift id "${sid}" in shifts["${key}"]`,
+          });
+          return;
+        }
+        seen.add(sid);
+      }
+    }
+
+    if (data.areaLeaves) {
+      const seen = new Set<string>();
+      for (let i = 0; i < data.areaLeaves.length; i += 1) {
+        const codeKey = data.areaLeaves[i].code.trim().toUpperCase();
+        if (seen.has(codeKey)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['areaLeaves', i, 'code'],
+            message: `Duplicate area/leave code "${codeKey}" in areaLeaves[${i}]`,
+          });
+          return;
+        }
+        seen.add(codeKey);
+      }
+    }
+
+    if (data.schedule) {
+      for (const [legacyOp, days] of Object.entries(data.schedule)) {
+        for (const dateKey of Object.keys(days)) {
+          if (!isValidCalendarDate(dateKey)) {
+            ctx.addIssue({
+              code: 'custom',
+              path: ['schedule', legacyOp, dateKey],
+              message: `schedule["${legacyOp}"]["${dateKey}"] must use valid YYYY-MM-DD calendar dates`,
+            });
+            return;
+          }
+        }
+      }
+    }
+
+    if (data.pmTasks) {
+      const seen = new Set<string>();
+      for (let i = 0; i < data.pmTasks.length; i += 1) {
+        const tid = data.pmTasks[i].id.trim();
+        if (seen.has(tid)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['pmTasks', i, 'id'],
+            message: `Duplicate pmTasks id "${tid}" in pmTasks[${i}]`,
+          });
+          return;
+        }
+        seen.add(tid);
+      }
+    }
+  });
+
+function formatImportZodError(issue: z.ZodIssue): string {
+  if (issue.code === 'custom' && issue.message && issue.message !== 'Invalid input') return issue.message;
+  const p = issue.path;
+  if (p.length === 0) return 'Import payload must be a JSON object';
+
+  const section = String(p[0]);
+  if (p.length === 1) {
+    if (section === 'operators' || section === 'areaLeaves' || section === 'pmCustomTypes' || section === 'pmTasks') {
+      return `${section} must be an array`;
+    }
+    if (section === 'shifts' || section === 'schedule' || section === 'pmTypeOverrides') {
+      return `${section} must be an object map`;
+    }
+  }
+
+  if (section === 'operators') {
+    const idx = p[1];
+    const field = p[2];
+    if (field === 'id' || field === 'name' || p.length === 2) {
+      return `operators[${String(idx)}] must have non-empty string id and name`;
+    }
+    return `operators[${String(idx)}] has invalid optional field types`;
+  }
+  if (section === 'shifts') {
+    const key = String(p[1]);
+    const field = p[2];
+    if (field === 'id' || field === 'label' || p.length === 2) {
+      return `shifts["${key}"] must have non-empty string id and label`;
+    }
+    return `shifts["${key}"] has invalid field values`;
+  }
+  if (section === 'areaLeaves') {
+    const idx = String(p[1]);
+    const field = p[2];
+    if (field === 'code' || p.length === 2) {
+      return `areaLeaves[${idx}] must have a non-empty string code`;
+    }
+    return `areaLeaves[${idx}] has invalid field values`;
+  }
+  if (section === 'schedule') {
+    const opKey = String(p[1]);
+    if (p.length === 2) return `schedule["${opKey}"] must be an object of dates`;
+    return `schedule["${opKey}"]["${String(p[2])}"] has invalid cell values`;
+  }
+  if (section === 'pmTypeOverrides') {
+    return `pmTypeOverrides["${String(p[1])}"] has invalid field values`;
+  }
+  if (section === 'pmCustomTypes') {
+    return `pmCustomTypes[${String(p[1])}] has invalid field values`;
+  }
+  if (section === 'pmTasks') {
+    const idx = String(p[1]);
+    const field = p[2];
+    if (field === 'id' || field === 'type' || p.length === 2) {
+      return `pmTasks[${idx}] must have non-empty string id and type`;
+    }
+    if (field === 'date') {
+      return `pmTasks[${idx}].date must use a valid YYYY-MM-DD calendar date`;
+    }
+    if (field === 'status') {
+      return `pmTasks[${idx}].status must be planned, done, or postponed`;
+    }
+    return `pmTasks[${idx}] has invalid field types`;
+  }
+
+  return issue.message || 'Invalid import payload';
 }
 
 export function validateImportPayload(
   raw: unknown,
 ): { ok: true; data: LegacyImportPayload } | { ok: false; error: string } {
-  if (!isPlainObject(raw)) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return { ok: false, error: 'Import payload must be a JSON object' };
   }
-
-  if (raw.operators !== undefined) {
-    if (!Array.isArray(raw.operators)) {
-      return { ok: false, error: 'operators must be an array' };
-    }
-    const seenOpIds = new Set<string>();
-    for (let i = 0; i < raw.operators.length; i += 1) {
-      const op = raw.operators[i];
-      if (!isPlainObject(op) || !isNonEmptyString(op.id) || !isNonEmptyString(op.name)) {
-        return { ok: false, error: `operators[${i}] must have non-empty string id and name` };
-      }
-      const key = op.id.trim();
-      if (seenOpIds.has(key)) {
-        return { ok: false, error: `Duplicate operator id "${key}" in operators[${i}]` };
-      }
-      seenOpIds.add(key);
-      if (
-        !isOptionalNullableString(op.role) ||
-        !isOptionalNullableString(op.phone) ||
-        !isOptionalNullableString(op.defaultStation)
-      ) {
-        return { ok: false, error: `operators[${i}] has invalid optional field types` };
-      }
-    }
+  const parsed = legacyImportPayloadSchema.safeParse(raw);
+  if (!parsed.success) {
+    const first = parsed.error.issues[0];
+    return { ok: false, error: first ? formatImportZodError(first) : 'Invalid import payload' };
   }
-
-  if (raw.shifts !== undefined) {
-    if (!isPlainObject(raw.shifts)) {
-      return { ok: false, error: 'shifts must be an object map' };
-    }
-    const seenShiftIds = new Set<string>();
-    for (const [key, shift] of Object.entries(raw.shifts)) {
-      const allowEmptyWhiteLabel = isPlainObject(shift) && shift.id === 'white' && typeof shift.label === 'string';
-      if (
-        !isPlainObject(shift) ||
-        !isNonEmptyString(shift.id) ||
-        (!isNonEmptyString(shift.label) && !allowEmptyWhiteLabel)
-      ) {
-        return { ok: false, error: `shifts["${key}"] must have non-empty string id and label` };
-      }
-      const sid = shift.id.trim();
-      if (seenShiftIds.has(sid)) {
-        return { ok: false, error: `Duplicate shift id "${sid}" in shifts["${key}"]` };
-      }
-      seenShiftIds.add(sid);
-      if (
-        !isOptionalNullableString(shift.name) ||
-        !isOptionalNullableHexColor(shift.bg) ||
-        !isOptionalNullableHexColor(shift.text) ||
-        (shift.hours !== undefined && shift.hours !== null && (typeof shift.hours !== 'number' || !Number.isFinite(shift.hours))) ||
-        (shift.isOff !== undefined && typeof shift.isOff !== 'boolean')
-      ) {
-        return { ok: false, error: `shifts["${key}"] has invalid field values` };
-      }
-    }
-  }
-
-  if (raw.areaLeaves !== undefined) {
-    if (!Array.isArray(raw.areaLeaves)) {
-      return { ok: false, error: 'areaLeaves must be an array' };
-    }
-    const seenAreaCodes = new Set<string>();
-    for (let i = 0; i < raw.areaLeaves.length; i += 1) {
-      const area = raw.areaLeaves[i];
-      if (!isPlainObject(area) || !isNonEmptyString(area.code)) {
-        return { ok: false, error: `areaLeaves[${i}] must have a non-empty string code` };
-      }
-      const codeKey = area.code.trim().toUpperCase();
-      if (seenAreaCodes.has(codeKey)) {
-        return { ok: false, error: `Duplicate area/leave code "${codeKey}" in areaLeaves[${i}]` };
-      }
-      seenAreaCodes.add(codeKey);
-      if (
-        !isOptionalNullableString(area.name) ||
-        !isOptionalNullableHexColor(area.bg) ||
-        !isOptionalNullableHexColor(area.text) ||
-        (area.isLeave !== undefined && typeof area.isLeave !== 'boolean')
-      ) {
-        return { ok: false, error: `areaLeaves[${i}] has invalid field values` };
-      }
-    }
-  }
-
-  if (raw.schedule !== undefined) {
-    if (!isPlainObject(raw.schedule)) {
-      return { ok: false, error: 'schedule must be an object map' };
-    }
-    for (const [legacyOp, days] of Object.entries(raw.schedule)) {
-      if (!isPlainObject(days)) {
-        return { ok: false, error: `schedule["${legacyOp}"] must be an object of dates` };
-      }
-      for (const [dateKey, cell] of Object.entries(days)) {
-        if (!isValidCalendarDate(dateKey)) {
-          return { ok: false, error: `schedule["${legacyOp}"]["${dateKey}"] must use valid YYYY-MM-DD calendar dates` };
-        }
-        if (
-          !isPlainObject(cell) ||
-          !isOptionalString(cell.shift) ||
-          !isOptionalNullableString(cell.text) ||
-          !isOptionalNullableString(cell.onCall)
-        ) {
-          return { ok: false, error: `schedule["${legacyOp}"]["${dateKey}"] has invalid cell values` };
-        }
-      }
-    }
-  }
-
-  if (raw.pmTypeOverrides !== undefined) {
-    if (!isPlainObject(raw.pmTypeOverrides)) {
-      return { ok: false, error: 'pmTypeOverrides must be an object map' };
-    }
-    for (const [code, ov] of Object.entries(raw.pmTypeOverrides)) {
-      if (
-        !isPlainObject(ov) ||
-        !isOptionalString(ov.label) ||
-        !isOptionalString(ov.short) ||
-        !isOptionalHexColor(ov.color)
-      ) {
-        return { ok: false, error: `pmTypeOverrides["${code}"] has invalid field values` };
-      }
-    }
-  }
-
-  if (raw.pmCustomTypes !== undefined) {
-    if (!Array.isArray(raw.pmCustomTypes)) {
-      return { ok: false, error: 'pmCustomTypes must be an array' };
-    }
-    for (let i = 0; i < raw.pmCustomTypes.length; i += 1) {
-      const ct = raw.pmCustomTypes[i];
-      if (
-        !isPlainObject(ct) ||
-        !isOptionalString(ct.id) ||
-        !isOptionalString(ct.label) ||
-        !isOptionalString(ct.short) ||
-        !isOptionalHexColor(ct.color)
-      ) {
-        return { ok: false, error: `pmCustomTypes[${i}] has invalid field values` };
-      }
-    }
-  }
-
-  if (raw.pmTasks !== undefined) {
-    if (!Array.isArray(raw.pmTasks)) {
-      return { ok: false, error: 'pmTasks must be an array' };
-    }
-    const seenTaskIds = new Set<string>();
-    for (let i = 0; i < raw.pmTasks.length; i += 1) {
-      const task = raw.pmTasks[i];
-      if (!isPlainObject(task) || !isNonEmptyString(task.id) || !isNonEmptyString(task.type)) {
-        return { ok: false, error: `pmTasks[${i}] must have non-empty string id and type` };
-      }
-      const tid = task.id.trim();
-      if (seenTaskIds.has(tid)) {
-        return { ok: false, error: `Duplicate pmTasks id "${tid}" in pmTasks[${i}]` };
-      }
-      seenTaskIds.add(tid);
-      if (!isValidCalendarDate(task.date)) {
-        return { ok: false, error: `pmTasks[${i}].date must use a valid YYYY-MM-DD calendar date` };
-      }
-      if (
-        task.status !== undefined &&
-        task.status !== null &&
-        task.status !== '' &&
-        (typeof task.status !== 'string' || !ALLOWED_PM_STATUSES.has(task.status))
-      ) {
-        return { ok: false, error: `pmTasks[${i}].status must be planned, done, or postponed` };
-      }
-      if (
-        !isOptionalStringArray(task.sites) ||
-        !isOptionalStringArray(task.assignees) ||
-        !isOptionalNullableString(task.site) ||
-        !isOptionalNullableString(task.asset) ||
-        !isOptionalNullableString(task.doneOn) ||
-        !isOptionalNullableString(task.notes)
-      ) {
-        return { ok: false, error: `pmTasks[${i}] has invalid field types` };
-      }
-    }
-  }
-
-  return { ok: true, data: raw as LegacyImportPayload };
+  return { ok: true, data: parsed.data };
 }

@@ -745,3 +745,116 @@ export function findCoalescableMutationIndex<
       isOwnedByUser(item, candidate.ownerUserId),
   );
 }
+
+/** Maximum automatic retry attempts before pausing auto-sync and flagging an item as needing operator attention. */
+export const MAX_OFFLINE_SYNC_ATTEMPTS = 8;
+
+const BASE_BACKOFF_MS = 5_000;
+const MAX_BACKOFF_MS = 5 * 60_000;
+
+/** Exponential backoff delay (5s -> 10s -> 20s -> 40s -> 80s -> 160s -> 300s cap) based on failed attempt count. */
+export function computeBackoffDelayMs(attempts: number): number {
+  if (!Number.isFinite(attempts) || attempts <= 0) return 0;
+  return Math.min(MAX_BACKOFF_MS, BASE_BACKOFF_MS * Math.pow(2, Math.floor(attempts) - 1));
+}
+
+/** True when a queued item has hit the retry cap or hit an optimistic-concurrency conflict and requires manual attention. */
+export function isItemNeedsAttention(item: { attempts?: number; lastError?: string | null }): boolean {
+  if (isSyncConflictError(item.lastError)) return true;
+  return (item.attempts ?? 0) >= MAX_OFFLINE_SYNC_ATTEMPTS;
+}
+
+/**
+ * True when a queued item is eligible for automatic background retry:
+ * - Not paused for manual attention (conflict or >= MAX_OFFLINE_SYNC_ATTEMPTS)
+ * - Backoff window since `lastAttemptAt` has elapsed
+ */
+export function isItemReadyForAutoRetry(
+  item: { attempts?: number; lastAttemptAt?: string | null; lastError?: string | null },
+  nowMs = Date.now(),
+): boolean {
+  if (isItemNeedsAttention(item)) return false;
+  const attempts = item.attempts ?? 0;
+  if (attempts <= 0 || !item.lastAttemptAt) return true;
+  const lastMs = Date.parse(item.lastAttemptAt);
+  if (!Number.isFinite(lastMs)) return true;
+  return nowMs - lastMs >= computeBackoffDelayMs(attempts);
+}
+
+/** Returns the earliest valid ISO `queuedAt` timestamp across queued items, or `null`. */
+export function getOldestQueuedAt(items: ReadonlyArray<{ queuedAt?: string | null }>): string | null {
+  let oldestIso: string | null = null;
+  let oldestMs = Infinity;
+  for (const item of items) {
+    if (!item.queuedAt) continue;
+    const ms = Date.parse(item.queuedAt);
+    if (Number.isFinite(ms) && ms < oldestMs) {
+      oldestMs = ms;
+      oldestIso = item.queuedAt;
+    }
+  }
+  return oldestIso;
+}
+
+/** Formats the elapsed age of the oldest queued item for field status visibility (e.g. "just now", "14m ago", "2h 10m ago"). */
+export function formatQueueAgeLabel(oldestIso: string | null, nowMs = Date.now()): string {
+  if (!oldestIso) return '';
+  const ms = Date.parse(oldestIso);
+  if (!Number.isFinite(ms)) return '';
+  const diffSec = Math.max(0, Math.floor((nowMs - ms) / 1000));
+  if (diffSec < 60) return 'just now';
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const hours = Math.floor(diffMin / 60);
+  const remMin = diffMin % 60;
+  if (hours < 24) return remMin > 0 ? `${hours}h ${remMin}m ago` : `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  return `${days}d ago`;
+}
+
+type WebLocksLike = {
+  request: <T>(
+    name: string,
+    options: { ifAvailable?: boolean },
+    callback: (lock: unknown) => Promise<T> | T,
+  ) => Promise<T>;
+};
+
+const fallbackActiveLocks = new Set<string>();
+
+/**
+ * Coordinates outbox flushes across browser tabs/PWA windows via the Web Locks API
+ * (`navigator.locks.request(name, { ifAvailable: true })`) with a per-tab fallback when unavailable.
+ * If another tab already holds the lock, returns `fallbackResult` immediately without duplicating uploads.
+ */
+export async function withOutboxFlushLock<T>(
+  lockName: string,
+  fn: () => Promise<T>,
+  fallbackResult: T,
+  locksOverride?: WebLocksLike | null,
+): Promise<T> {
+  const locks =
+    locksOverride !== undefined
+      ? locksOverride
+      : typeof navigator !== 'undefined' && 'locks' in navigator
+        ? ((navigator as unknown as { locks?: WebLocksLike }).locks ?? null)
+        : null;
+
+  if (locks && typeof locks.request === 'function') {
+    return locks.request(lockName, { ifAvailable: true }, async (lock) => {
+      if (!lock) return fallbackResult;
+      return fn();
+    });
+  }
+
+  if (fallbackActiveLocks.has(lockName)) {
+    return fallbackResult;
+  }
+  fallbackActiveLocks.add(lockName);
+  try {
+    return await fn();
+  } finally {
+    fallbackActiveLocks.delete(lockName);
+  }
+}
+

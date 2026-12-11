@@ -257,6 +257,7 @@ export function ActivityDetailPanel({
                   const photoSrc = resolveActivityPhotoUrl(u, act.photo_storage_paths?.[idx]);
                   return (
                     <a key={idx} href={photoSrc} target="_blank" rel="noreferrer">
+                      {/* eslint-disable-next-line @next/next/no-img-element -- private authenticated/signed field evidence photo */}
                       <img src={photoSrc} alt={`Field evidence ${idx + 1}`} className="detail-photo-thumb" />
                     </a>
                   );

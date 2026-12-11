@@ -1,4 +1,3 @@
-import { timingSafeEqual } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { supabaseServer } from '@/lib/supabase/server';
@@ -6,13 +5,8 @@ import { getSupabaseEnv } from '@/lib/supabase/env';
 import { getErrorMessage } from '@/lib/error-utils';
 import { ACTIVITY_MEDIA_BUCKET, extractActivityStoragePath, isSamplePhotoPath, isStoragePathOwnedByOrg } from '@/lib/activity-media';
 import { isPhotoPurgeEligible } from '@/lib/photo-retention';
-
-function isAuthorizedBearer(header: string, secret: string): boolean {
-  if (!secret) return false;
-  const expected = Buffer.from(`Bearer ${secret}`, 'utf8');
-  const provided = Buffer.from(header, 'utf8');
-  return expected.length === provided.length && timingSafeEqual(expected, provided);
-}
+import { isAuthorizedBearer } from '@/lib/cron-auth';
+import { logError, logWarn, sendOperationalAlert } from '@/lib/logger';
 
 interface ActivityPhotoRow {
   id: string;
@@ -41,7 +35,7 @@ function collectMediaRowsAndPaths(rows: ActivityPhotoRow[], logPrefix: string) {
     const acceptPath = (candidate: string | null) => {
       if (!candidate) return;
       if (!rowOrgId || !isStoragePathOwnedByOrg(candidate, rowOrgId)) {
-        console.warn(`${logPrefix} Skipped storage path outside row org (${rowOrgId || 'unknown'}): ${candidate}`);
+        logWarn(logPrefix, `Skipped storage path outside row org (${rowOrgId || 'unknown'})`, { candidate });
         return;
       }
       pathSet.add(candidate);
@@ -70,7 +64,7 @@ async function removeStoragePathsInChunks(db: SupabaseClient, allPaths: string[]
     const chunk = allPaths.slice(i, i + 100);
     const { error: rmErr } = await db.storage.from(ACTIVITY_MEDIA_BUCKET).remove(chunk);
     if (rmErr) {
-      console.error(`${logPrefix} Storage removal failed for ${chunk.length} file(s): ${rmErr.message}`);
+      logError(logPrefix, `Storage removal failed for ${chunk.length} file(s)`, { error: rmErr.message });
       chunk.forEach((p) => failedPaths.add(p));
     } else {
       filesRemoved += chunk.length;
@@ -234,7 +228,7 @@ async function drainSamplePhotoQueue(db: SupabaseClient, orgId?: string) {
 
   const { data, error } = await query;
   if (error) {
-    console.error(`[purge-samples] Failed to read sample photo queue: ${error.message}`);
+    logError('purge-samples', 'Failed to read sample photo queue', { error: error.message });
     return { filesRemoved: 0, failedFiles: 0, queueError: true };
   }
 
@@ -251,21 +245,21 @@ async function drainSamplePhotoQueue(db: SupabaseClient, orgId?: string) {
     }
   }
   if (invalidIds.length > 0) {
-    console.warn(`[purge-samples] Dropping ${invalidIds.length} invalid or non-sample queued path(s)`);
+    logWarn('purge-samples', `Dropping ${invalidIds.length} invalid or non-sample queued path(s)`);
     await db.from('sample_photo_cleanup').delete().in('id', invalidIds);
   }
 
   const { failedPaths, filesRemoved } = await removeStoragePathsInChunks(
     db,
     [...new Set(removable.map((r) => r.storage_path))],
-    '[purge-samples]',
+    'purge-samples',
   );
 
   const doneIds = removable.filter((r) => !failedPaths.has(r.storage_path)).map((r) => r.id);
   const failedIds = removable.filter((r) => failedPaths.has(r.storage_path)).map((r) => r.id);
   if (doneIds.length > 0) {
     const { error: delErr } = await db.from('sample_photo_cleanup').delete().in('id', doneIds);
-    if (delErr) console.error(`[purge-samples] Failed to clear processed queue rows: ${delErr.message}`);
+    if (delErr) logError('purge-samples', 'Failed to clear processed queue rows', { error: delErr.message });
   }
   for (const row of removable.filter((r) => failedIds.includes(r.id))) {
     await db
@@ -284,7 +278,7 @@ async function drainSamplePhotoQueue(db: SupabaseClient, orgId?: string) {
 async function executeSamplePurge(db: SupabaseClient, orgId?: string) {
   const { data: counts, error: rpcErr } = await db.rpc('purge_expired_sample_records');
   if (rpcErr) {
-    console.error(`[purge-samples] purge_expired_sample_records RPC failed: ${rpcErr.message}`);
+    logError('purge-samples', 'purge_expired_sample_records RPC failed', { error: rpcErr.message });
   }
   const drained = await drainSamplePhotoQueue(db, orgId);
   const row = (Array.isArray(counts) ? counts[0] : counts) as Record<string, unknown> | null | undefined;
@@ -318,13 +312,9 @@ export async function GET(req: Request) {
     }
     const telemetryPiiRes = await db.rpc('purge_expired_telemetry_pii', { p_retention_days: 365 });
     if (telemetryPiiRes.error) {
-      console.error(
-        JSON.stringify({
-          type: 'cron_pii_purge_failed',
-          ts: new Date().toISOString(),
-          error: telemetryPiiRes.error.message,
-        }),
-      );
+      await sendOperationalAlert('cron_pii_purge_failed', {
+        message: telemetryPiiRes.error.message,
+      });
       return NextResponse.json(
         {
           error: `Telemetry PII purge failed: ${telemetryPiiRes.error.message}`,

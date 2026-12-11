@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthProfile, fetchAll } from '@/lib/profile';
+import { logError } from '@/lib/logger';
 import { manilaToday } from '@/lib/date';
 import { csvQuote } from '@/lib/csv';
 import { classifyPmCompletionRoles, isMissingCompletedByColumnError } from '@/lib/pm-credit';
@@ -81,7 +82,7 @@ export async function GET(req: NextRequest) {
       : tasksPrimary;
 
   if (tasksRes.error) {
-    console.error('[pm/export] Failed to query pm_tasks:', tasksRes.error);
+    logError('pm/export', 'Failed to query pm_tasks', { error: tasksRes.error });
     return NextResponse.json({ error: 'Failed to export PM schedule' }, { status: 500 });
   }
 

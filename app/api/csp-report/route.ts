@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { extractCspReports } from '@/lib/csp-report';
+import { logWarn } from '@/lib/logger';
 
 const MAX_REPORT_BYTES = 16 * 1024;
 const REPORT_WINDOW_MS = 60_000;
@@ -103,7 +104,7 @@ export async function POST(req: Request) {
       }
     }
 
-    console.warn('[csp-violation]', {
+    logWarn('csp-violation', 'Content Security Policy violation reported', {
       documentUri: docUri,
       violatedDirective:
         typeof report.violatedDirective === 'string' ? report.violatedDirective.slice(0, 120) : undefined,

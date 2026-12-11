@@ -14,6 +14,7 @@ import {
   type SetupGroupId,
   type SetupTabId,
 } from '@/lib/setup-tabs';
+import { assignUserToOrgPositionRpc, type OrgChartMutationClient } from '@/lib/org-chart-api';
 import type { Grant, Person } from '@/components/DepartmentHeads';
 import type { HolidayRow } from '@/components/HolidaysManager';
 import type {
@@ -75,17 +76,10 @@ export default function Setup(p: {
   async function assignUserToOrgPosition(userId: string, newPosId: string) {
     const sb = supabaseBrowser();
     setMsg('');
-    // Vacate any old position held by this user
-    await sb.from('org_positions').update({ holder_user_id: null, is_vacant: true }).eq('holder_user_id', userId);
-    if (newPosId) {
-      const { error } = await sb
-        .from('org_positions')
-        .update({ holder_user_id: userId, is_vacant: false })
-        .eq('id', newPosId);
-      if (error) {
-        setMsg(error.message);
-        return;
-      }
+    const { error } = await assignUserToOrgPositionRpc(sb as unknown as Pick<OrgChartMutationClient, 'rpc'>, userId, newPosId || null);
+    if (error) {
+      setMsg(error);
+      return;
     }
     setOrgPositions((prev) =>
       prev.map((pos) =>

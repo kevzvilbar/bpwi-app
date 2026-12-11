@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { supabaseServer } from '@/lib/supabase/server';
 import { SlidingWindowRateLimiter } from '@/lib/route-compute-guard';
 import { MAX_TELEMETRY_BYTES, sanitizeClientTelemetryPayload } from '@/lib/client-telemetry';
+import { sendOperationalAlert } from '@/lib/logger';
 
 // Best-effort, per-serverless-instance throttle: acceptable for this authenticated, log-only endpoint
 // that never writes to the database; do not reuse this pattern to protect anything that mutates data.
@@ -60,15 +61,12 @@ export async function POST(req: Request) {
     return new NextResponse(null, { status: 400 });
   }
 
-  console.error(
-    JSON.stringify({
-      type: 'client_telemetry',
-      ts: new Date().toISOString(),
-      orgId: prof.organization_id,
-      userId: user.id,
-      ...sanitized,
-    }),
-  );
+  await sendOperationalAlert(sanitized.event, {
+    type: 'client_telemetry',
+    orgId: prof.organization_id,
+    userId: user.id,
+    ...sanitized,
+  });
 
   return new NextResponse(null, { status: 204 });
 }

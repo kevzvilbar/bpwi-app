@@ -1,32 +1,44 @@
 # Engineering Handover — BPWI Monitoring (`bpwi-app`)
 
-**Last updated:** 8 December 2026  
+**Last updated:** 10 December 2026  
 **Product:** **Plant Operations** (`BP Waterworks, Inc.`)  
 **Stack:** Next.js 16 (App Router, React 19, strict TypeScript), Supabase (PostgreSQL, Auth, Storage, Realtime), MapLibre GL (`maplibre-gl`), Vercel
 
 This document is the day-one operational handover for incoming maintainers. It complements — without duplicating — the setup steps, security architecture, privacy rules, and full SQL catalog:
 
 - **Setup, env vars & local bootstrap:** [`README.md`](README.md)
-- **Security model, RLS, triggers & RBAC matrix:** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
+- **Security model, single-tenant architecture, RLS, triggers & RBAC matrix:** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 - **Photo retention & telemetry PII scrub policy:** [`docs/PRIVACY_AND_RETENTION.md`](docs/PRIVACY_AND_RETENTION.md)
-- **Full SQL migration index (`001`–`071`):** [`supabase/migrations/README.md`](supabase/migrations/README.md)
+- **Full SQL migration index (`001`–`072`):** [`supabase/migrations/README.md`](supabase/migrations/README.md)
 
 ---
 
 ## 1. Current Release State & Deployment Action Items
 
-- **Latest database migration:** [`supabase/migrations/071_integrity_security_hardening.sql`](supabase/migrations/071_integrity_security_hardening.sql)
-  - **Action required before deploying frontend:** Apply migrations through `071` (`071` validates `job_orders.completed_at` against `created_at` and `now()`, blocks self-verification on `daily_activities` for all roles including `admin`, restricts staff `phone_number` reads from `viewer` accounts via `list_staff_phone_numbers()`, enforces valid WGS-84 GPS bounds on `daily_activities`, and adds `setup_health()` probes for `071`; `070` makes a skipped reagent stock deduction visible as a Postgres WARNING and adds setup-health probes for `067`/`068`; `069` enforces strict Chlorine DPD Reagent usage before recording chlorine residual ppm readings across `water_sampling`, `pump_monitoring`, `chlorine_refill`, and `tank_cleaning` pre/post checks, auto-deducts `CHLORINE_REAGENT` stock, and wires DPD reagent costing into Pavia Plant; `068` lets Polymer (Cationic) dosing be logged in grams; it must be applied before the matching frontend so gram logs are not deducted as kg; `067` restores per-operator read scope on `job_orders` — operators no longer read job orders assigned only to others; `066` adds the admin-only `setup_health()` probe behind the **Setup needs attention** banner on `/activities`, which lists unapplied migrations and risky env config; `060` adds washed bag-filter ready stock; `061`–`064` add NWRB quarterly water-extraction reporting, Wakeboard well-only sources, a reading-integrity guard, and multiple permittee profiles; `065` adds `desludging` activity validation with automatic PM completion; full detail in [`supabase/migrations/README.md`](supabase/migrations/README.md). Earlier highlights: `052` enables 10-minute self-undo; `053`–`055` add site hierarchy, Pavia Plant PFD units, non-destructive seeding & genset capacity/immutable transfers; `056` adds backfilled & dual-written `location_id` FKs + `pm_task_locations`, location rename propagation, temporal `genset_assignments` with deferrable swap support via `swap_gensets()`, and event-time `genset_id` / `genset_assigned_at` reconciliation on activities & PM completions; `057` adds Pavia Plant custom meter labels, custom metering points, and the optional Belcy Bldg. 1" Commercial meter before Distribution; `058` adds saved user PNG/WebP digital signatures via `save_my_signature()` and immutable prepared/checker signature snapshots across Accomplishment Reports, Activity Logs, and Job Reports; `059` moves saved signatures into the owner-only `user_signatures` table, drops them from org-readable `user_profiles`, and binds prepared/verifier/checker stamps server-side to `auth.uid()`) via `supabase db push` or the Supabase SQL Editor.
+- **Latest database migration:** [`supabase/migrations/072_org_chart_atomic_rpcs_and_definer_hardening.sql`](supabase/migrations/072_org_chart_atomic_rpcs_and_definer_hardening.sql)
+- **Action required before deploying frontend:** Apply migrations through `072` via `supabase db push` or the Supabase SQL Editor (full index in [`supabase/migrations/README.md`](supabase/migrations/README.md)). Recent milestone summary:
+
+| Migration(s) | Key Change & Deployment Notes |
+| --- | --- |
+| `072` | Atomic org-chart RPCs (`restructure_org_positions`, `assign_user_to_position`), explicit `REVOKE EXECUTE FROM PUBLIC, anon` on remaining callable `SECURITY DEFINER` helpers, and `service_role` `setup_health()` probe for daily cron alerting. |
+| `071` | `job_orders.completed_at` bounds vs `created_at` & `now()`, anti-self-verification on `daily_activities` for all roles, `list_staff_phone_numbers()` viewer restriction, and WGS-84 GPS bounds. |
+| `069`–`070` | Enforces `CHLORINE_REAGENT` usage before Free Cl₂ readings, auto-deducts stock (with visible `WARNING` if unmapped), and wires DPD reagent costing into Pavia Plant. |
+| `068` | Polymer (Cationic) dosing in grams (`÷1000` to kg). **Apply before deploying frontend** so gram entries are not deducted as kg. |
+| `066`–`067` | Admin `setup_health()` probe (`Setup needs attention` banner) and restored per-operator `job_orders` read scope. |
+| `060`–`065` | Washed bag-filter SKUs (`060`), NWRB quarterly extraction reporting & multi-permittee profiles (`061`–`064`), and `desludging` PM auto-completion (`065`). |
+| `056`–`059` | Relational `location_id` FKs & temporal `genset_assignments` (`056`), Pavia Plant custom meters & Belcy 1" tap (`057`), and owner-only `user_signatures` with server-bound stamps (`058`–`059`). |
+| `052`–`055` | 10-min self-undo (`052`), site hierarchy & Pavia PFD units (`053`–`054`), and non-destructive seeding + atomic `transfer_genset()` (`055`). |
+
 - **Environment variables (Vercel / `.env.local`):** See [`.env.example`](.env.example) and [`README.md`](README.md) for the full table. In production, verify:
   - `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
-  - `SUPABASE_SECRET_KEY` (required for `/api/routes/compute` shared cache/rate-limit RPCs and `/api/activities/purge-photos`)
-  - `CRON_SECRET` (guards daily scheduled photo & telemetry PII purges)
-  - Optional: `OSRM_BASE_URL` (self-hosted OSRM router; otherwise Haversine legs are used unless `ALLOW_PUBLIC_OSRM_FALLBACK=true`), custom `NEXT_PUBLIC_MAP_STREET_TILE_URL` / `_SATELLITE_TILE_URL`.
+  - `SUPABASE_SECRET_KEY` (required for `/api/routes/compute` shared cache/rate-limit RPCs, `/api/activities/purge-photos`, and `/api/cron/setup-health`)
+  - `CRON_SECRET` (guards daily scheduled photo/PII purge and setup-health cron runs)
+  - Optional: `ALERT_WEBHOOK_URL` (Slack/Google Chat/webhook notifications for offline-sync errors, route `503`s, purge failures, and daily setup-health checks), `OSRM_BASE_URL`, custom `NEXT_PUBLIC_MAP_STREET_TILE_URL` / `_SATELLITE_TILE_URL`.
 - **Sign-up is invite-only by default.** The self sign-up form appears only when `NEXT_PUBLIC_ALLOW_PUBLIC_SIGNUP=true` at **build time** ([`lib/signup-policy.ts`](lib/signup-policy.ts)). The UI flag only hides the form; the server-side control is Supabase Authentication → *Allow new users to sign up*. Keep the two in agreement.
 - **Fonts are self-hosted** (`next/font/local` + `@fontsource-variable/*` in `app/layout.tsx`), so builds do not need network access to Google Fonts.
 - **Scheduled jobs:**
   - Hourly `pg_cron` (where enabled): `purge_expired_sample_records()` deletes 24h `is_sample = true` records and queues `sample-*` photo paths in `sample_photo_cleanup`.
-  - Daily Vercel Cron (`GET /api/activities/purge-photos` with `Authorization: Bearer $CRON_SECRET`): deletes expired private Storage photos, drains `sample_photo_cleanup`, and executes `purge_expired_telemetry_pii(365)` & `purge_expired_route_compute_state()`.
+  - Daily Vercel Cron (`GET /api/activities/purge-photos` & `GET /api/cron/setup-health` with `Authorization: Bearer $CRON_SECRET`): purges expired private Storage photos, drains `sample_photo_cleanup`, executes `purge_expired_telemetry_pii(365)` & `purge_expired_route_compute_state()`, and runs the daily setup-health & env audit.
 
 ---
 
@@ -82,17 +94,14 @@ npm.cmd test             # Node unit tests + full PGlite SQL migration & RLS aud
 npm.cmd run test:ui      # Vitest + Testing Library component/UI tests (jsdom)
 ```
 
-- As of 8 Dec 2026 (re-verified from a clean `npm ci`): `typecheck` passed (0 errors), `lint` passed (0 errors, 9 pre-existing warnings), `npm test` passed (**490 / 490** across **135** suites), `npm audit --omit=dev` found 0 vulnerabilities, and `npx vitest run` (`test:ui`) covers **172** tests across **35** files. Re-run these and update this line whenever the counts change.
+- As of 10 Dec 2026: `typecheck` passed (0 errors), `lint` passed (0 errors, 0 warnings), `npm test` passed (**586 / 586** across **152** suites), `bun audit --prod` found 0 vulnerabilities across production dependencies, and `npm run test:ui` covers **257** tests across **46** files. Re-run these and update this line whenever the counts change.
 
 ---
 
 ## 5. Known Tech Debt & Recommended Next Steps
 
 0. **Enable staging E2E in CI:** the authenticated workflow tests skip unless a dedicated staging Supabase project is configured. Follow [`docs/STAGING_E2E.md`](docs/STAGING_E2E.md), then set the repository variable `STAGING_E2E_ENABLED=true`; the `e2e-staging` job then runs them on every push to `main` and fails if any is skipped.
-
-1. **Inline `style={{ ... }}` consolidation:** ~2,650 inline style props remain across `app/` and `components/` (a ratchet test, [`lib/__tests__/inline-style-ratchet.test.ts`](lib/__tests__/inline-style-ratchet.test.ts), now fails if the count grows and asks you to lower its baseline when it shrinks). Besides tidiness this is what forces `style-src 'unsafe-inline'` in [`lib/csp.ts`](lib/csp.ts); retiring inline styles is the prerequisite for a stricter CSP. Migrate shared layout/card styles into [`app/styles/primitives.css`](app/styles/primitives.css), [`app/styles/shell-and-ui.css`](app/styles/shell-and-ui.css), and [`app/styles/roster-and-responsive.css`](app/styles/roster-and-responsive.css), and track the count in each PR.
-2. **Remaining native `<input type="date">` controls:** `ActivitiesMonitor.tsx` uses the unified [`DatePickerButton`](components/ui/DatePickerButton.tsx), while secondary dialogs/tabs (e.g., [`ActivitiesWaterLossTab.tsx`](components/ActivitiesWaterLossTab.tsx), [`PaviaPlantHeaderBar.tsx`](components/pavia/PaviaPlantHeaderBar.tsx), [`AccomplishmentReports.tsx`](components/AccomplishmentReports.tsx), [`InventoryModals.tsx`](components/InventoryModals.tsx)) still use browser-locale native date inputs (`MM/DD/YYYY` in `en-US` browsers). Swapping those to `DatePickerButton` would complete 100% visual date consistency.
-3. **Live browser & visual spot-checks:** Periodically verify dark/light contrast, mobile viewport heights (`390×844`), and live MapLibre vector tile rendering in Chromium after CSS edits, as Vitest runs in `jsdom` without WebGL.
-4. **ESLint warnings cleanup:** Clear the 9 pre-existing warnings (`@next/next/no-location-assign-relative-destination` on full-reload sign-out/login redirects and `@next/next/no-img-element` on activity evidence photos).
-5. **Data-access layer (started):** components call `supabaseBrowser().from(...)` directly in ~170 places (plus `select('*')` in ~15). The duplicated verify/flag/undo write with its signature-schema fallback now lives in [`lib/activity-verification-api.ts`](lib/activity-verification-api.ts) with unit tests and is the pattern to follow: pull one query/mutation at a time out of the large components (`ActivitiesMonitor`, `useActivityLoggerForm`, `Nav`) into typed functions under `lib/`, covered by fake-client tests, before adding any query-cache library.
-6. **Error monitoring:** client errors only reach `/api/telemetry/client-error` as structured logs. Add aggregation/alerting (for example a Vercel log drain or an error tracker) so silent offline-sync failures in the field are noticed.
+1. **Configure production alerting webhook:** set `ALERT_WEBHOOK_URL` in Vercel Project Settings (Slack / Google Chat / generic JSON webhook) so operational alerts from `/api/telemetry/client-error`, `/api/routes/compute` (`503`s), `/api/activities/purge-photos`, and `/api/cron/setup-health` reach the on-call channel.
+2. **Inline `style={{ ... }}` consolidation:** ratcheted downward by [`lib/__tests__/inline-style-ratchet.test.ts`](lib/__tests__/inline-style-ratchet.test.ts) (prerequisite for removing `style-src 'unsafe-inline'` in [`lib/csp.ts`](lib/csp.ts)). Migrate shared layout/card styles into [`app/styles/primitives.css`](app/styles/primitives.css) and lower `BASELINE` whenever inline styles are removed.
+3. **Data-access layer & component decomposition:** `.select('*')` is now zero across production code and direct `supabaseBrowser()` calls in `components/` are ratcheted by [`lib/__tests__/data-access-ratchet.test.ts`](lib/__tests__/data-access-ratchet.test.ts), while new files are capped at 500 lines by [`lib/__tests__/file-size-ratchet.test.ts`](lib/__tests__/file-size-ratchet.test.ts). Continue extracting large component queries (`ActivitiesMonitor`, `useActivityLoggerForm`, `Nav`) into typed `lib/*-api.ts` helpers (following [`lib/activity-verification-api.ts`](lib/activity-verification-api.ts) and [`lib/org-chart-api.ts`](lib/org-chart-api.ts)).
+4. **Live browser & visual spot-checks:** Periodically verify dark/light contrast, mobile viewport heights (`390×844`), and live MapLibre vector tile rendering in Chromium after CSS edits, as Vitest runs in `jsdom` without WebGL.

@@ -153,12 +153,55 @@ export function buildActivityDraftKey(opts: {
   return `act-draft:${opts.userId.trim() || 'anon'}:${scope}`;
 }
 
-let persistentStorageRequested = false;
+let persistentStoragePromise: Promise<boolean | null> | null = null;
+let persistentStorageState: boolean | null = null;
 
-export function requestPersistentStorage(): void {
-  if (persistentStorageRequested || typeof navigator === 'undefined') return;
-  persistentStorageRequested = true;
-  navigator.storage?.persist?.().catch(() => {});
+/**
+ * Requests persistent browser storage (`navigator.storage.persist()`) so mobile Safari / Android
+ * do not evict queued offline logs and photo blobs under storage pressure.
+ * Returns `true` if granted, `false` if denied, or `null` if the StorageManager API is unavailable.
+ */
+export function requestPersistentStorage(): Promise<boolean | null> {
+  if (typeof navigator === 'undefined' || !navigator.storage?.persist) {
+    return Promise.resolve(null);
+  }
+  if (persistentStoragePromise) return persistentStoragePromise;
+  persistentStoragePromise = navigator.storage
+    .persist()
+    .then((granted) => {
+      persistentStorageState = Boolean(granted);
+      notifyQueueChanged();
+      return persistentStorageState;
+    })
+    .catch(() => {
+      persistentStorageState = false;
+      notifyQueueChanged();
+      return false;
+    });
+  return persistentStoragePromise;
+}
+
+/** Returns the last known `navigator.storage.persist()` outcome (`true` | `false` | `null`). */
+export function getPersistentStorageState(): boolean | null {
+  return persistentStorageState;
+}
+
+/** Estimates browser storage usage and quota via `navigator.storage.estimate()`. */
+export async function getStorageEstimate(): Promise<{
+  usage: number;
+  quota: number;
+  percentUsed: number;
+} | null> {
+  if (typeof navigator === 'undefined' || !navigator.storage?.estimate) return null;
+  try {
+    const est = await navigator.storage.estimate();
+    const usage = typeof est.usage === 'number' ? est.usage : 0;
+    const quota = typeof est.quota === 'number' ? est.quota : 0;
+    const percentUsed = quota > 0 ? Math.min(100, Math.round((usage / quota) * 100)) : 0;
+    return { usage, quota, percentUsed };
+  } catch {
+    return null;
+  }
 }
 
 export function notifyQueueChanged() {

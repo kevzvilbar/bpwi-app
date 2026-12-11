@@ -41,6 +41,7 @@ export default function PendingApproval({
         const keys = await caches.keys();
         await Promise.all(keys.map((k) => caches.delete(k)));
       }
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- intentional full page reload to clear in-memory session & SW caches
       window.location.href = '/login';
     } catch {
       setSigningOut(false);

@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  computeBackoffDelayMs,
   describeQueuedActivity,
   describeQueuedMutation,
   describeQueuedReport,
@@ -9,8 +10,13 @@ import {
   findCoalescableActivityIndex,
   findCoalescableMutationIndex,
   findCoalescableReportIndex,
+  formatQueueAgeLabel,
+  getOldestQueuedAt,
+  isItemNeedsAttention,
+  isItemReadyForAutoRetry,
   isOwnedByUser,
   isSyncConflictError,
+  MAX_OFFLINE_SYNC_ATTEMPTS,
   OFFLINE_BLOB_PREFIX,
   rowAlreadyMatchesPatch,
   syncQueuedActivity,
@@ -19,6 +25,7 @@ import {
   syncQueuedPmTaskStatus,
   syncQueuedReport,
   syncQueuedShiftHandover,
+  withOutboxFlushLock,
   type PhotoUploader,
 } from '../offline-sync-core.ts';
 
@@ -762,3 +769,99 @@ describe('offline PM task, shift handover, and job order mutations', () => {
     assert.equal(f.rows.size, 1);
   });
 });
+
+describe('offline queue durability: backoff, retry cap, age, and cross-tab lock', () => {
+  it('computes exponential backoff capped at 5 minutes', () => {
+    assert.equal(computeBackoffDelayMs(0), 0);
+    assert.equal(computeBackoffDelayMs(1), 5_000);
+    assert.equal(computeBackoffDelayMs(2), 10_000);
+    assert.equal(computeBackoffDelayMs(3), 20_000);
+    assert.equal(computeBackoffDelayMs(6), 160_000);
+    assert.equal(computeBackoffDelayMs(7), 300_000);
+    assert.equal(computeBackoffDelayMs(20), 300_000);
+  });
+
+  it('pauses auto-retry during backoff window and stops permanently at MAX_OFFLINE_SYNC_ATTEMPTS without deleting', () => {
+    const t0 = Date.parse('2026-12-10T10:00:00.000Z');
+    assert.equal(isItemReadyForAutoRetry({ attempts: 0, lastAttemptAt: null }, t0), true);
+    assert.equal(isItemNeedsAttention({ attempts: 0 }), false);
+
+    // Attempt 2 -> 10s backoff
+    assert.equal(
+      isItemReadyForAutoRetry({ attempts: 2, lastAttemptAt: '2026-12-10T09:59:55.000Z' }, t0),
+      false,
+    );
+    assert.equal(
+      isItemReadyForAutoRetry({ attempts: 2, lastAttemptAt: '2026-12-10T09:59:49.000Z' }, t0),
+      true,
+    );
+
+    // Reached retry cap (8) -> needs attention & never auto-retried
+    const poison = {
+      attempts: MAX_OFFLINE_SYNC_ATTEMPTS,
+      lastAttemptAt: '2026-12-10T08:00:00.000Z',
+      lastError: 'RLS violation',
+    };
+    assert.equal(isItemNeedsAttention(poison), true);
+    assert.equal(isItemReadyForAutoRetry(poison, t0), false);
+  });
+
+  it('finds oldest queuedAt and formats concise queue age labels', () => {
+    const now = Date.parse('2026-12-10T12:00:00.000Z');
+    const oldest = getOldestQueuedAt([
+      { queuedAt: '2026-12-10T11:50:00.000Z' },
+      { queuedAt: '2026-12-10T11:30:00.000Z' },
+      { queuedAt: '2026-12-10T11:59:40.000Z' },
+    ]);
+    assert.equal(oldest, '2026-12-10T11:30:00.000Z');
+    assert.equal(formatQueueAgeLabel('2026-12-10T11:59:40.000Z', now), 'just now');
+    assert.equal(formatQueueAgeLabel('2026-12-10T11:46:00.000Z', now), '14m ago');
+    assert.equal(formatQueueAgeLabel('2026-12-10T09:45:00.000Z', now), '2h 15m ago');
+    assert.equal(formatQueueAgeLabel('2026-12-08T12:00:00.000Z', now), '2d ago');
+  });
+
+  it('withOutboxFlushLock prevents two concurrent tabs from duplicating photo uploads and row inserts', async () => {
+    const held = new Set<string>();
+    const fakeLocks = {
+      async request<T>(
+        name: string,
+        _opts: { ifAvailable?: boolean },
+        cb: (lock: unknown) => Promise<T> | T,
+      ): Promise<T> {
+        if (held.has(name)) return cb(null);
+        held.add(name);
+        try {
+          return await cb({ name });
+        } finally {
+          held.delete(name);
+        }
+      },
+    };
+
+    const f = fakeSb();
+    let photoUploads = 0;
+    const countingUpload: PhotoUploader = async (sb, org, raw, opts) => {
+      photoUploads += 1;
+      await new Promise((r) => setTimeout(r, 15));
+      return okUpload(sb, org, raw, opts);
+    };
+
+    const itemPayload = { ...payload(), photo_urls: ['data:image/webp;base64,PHOTO1'] };
+    const runTabFlush = () =>
+      withOutboxFlushLock(
+        'bpwi-outbox-flush',
+        async () => {
+          const row = await syncQueuedActivity(f.sb, 'q-tab-1', itemPayload, countingUpload);
+          return { ran: true, rowId: String(row.id) };
+        },
+        { ran: false, rowId: '' },
+        fakeLocks,
+      );
+
+    const [tab1, tab2] = await Promise.all([runTabFlush(), runTabFlush()]);
+    assert.equal([tab1.ran, tab2.ran].filter(Boolean).length, 1, 'exactly one tab should acquire the flush lock');
+    assert.equal(photoUploads, 1, 'photo should upload exactly once across concurrent tabs');
+    assert.equal(f.rows.size, 1, 'exactly one row should be inserted');
+  });
+});
+

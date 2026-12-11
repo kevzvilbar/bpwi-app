@@ -67,6 +67,7 @@ export default function PmExportModal({ currentMonth, typeFilter, statusFilter, 
     if (applyFilters && typeFilter) params.set('type', typeFilter);
     if (applyFilters && statusFilter) params.set('status', statusFilter);
     if (applyFilters && areaFilter) params.set('area', areaFilter);
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- triggers Content-Disposition attachment download from API route
     window.location.href = `/api/pm/export?${params.toString()}`;
     onClose();
   }

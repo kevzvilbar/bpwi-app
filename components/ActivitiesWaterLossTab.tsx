@@ -21,7 +21,7 @@ import {
   type WaterLossStatusFilter,
   type WaterLossTypeFilter,
 } from '@/lib/water-loss-tabulation';
-import { AlertBanner, Badge, SegmentedTabs, Sparkline, type BadgeTone } from '@/components/ui';
+import { AlertBanner, Badge, DatePickerButton, SegmentedTabs, Sparkline, type BadgeTone } from '@/components/ui';
 import { buildDailyWaterLossSeries } from '@/lib/sparklines';
 
 const PrintableWaterLossReport = dynamic(() => import('@/components/PrintableWaterLossReport'), {
@@ -285,30 +285,28 @@ export default function ActivitiesWaterLossTab({
 
           <label className="field-label" style={{ minWidth: 140 }}>
             From Date
-            <input
-              type="date"
-              className="input"
-              aria-label="From date"
+            <DatePickerButton
               value={fromDate}
-              onChange={(e) => {
-                if (!e.target.value) return;
+              today={anchorDate}
+              ariaLabel="From date"
+              showYear
+              onChange={(next) => {
                 setCustomRange(true);
-                setFromDate(e.target.value);
+                setFromDate(next);
               }}
             />
           </label>
 
           <label className="field-label" style={{ minWidth: 140 }}>
             To Date
-            <input
-              type="date"
-              className="input"
-              aria-label="To date"
+            <DatePickerButton
               value={toDate}
-              onChange={(e) => {
-                if (!e.target.value) return;
+              today={anchorDate}
+              ariaLabel="To date"
+              showYear
+              onChange={(next) => {
                 setCustomRange(true);
-                setToDate(e.target.value);
+                setToDate(next);
               }}
             />
           </label>

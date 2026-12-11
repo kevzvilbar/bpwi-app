@@ -562,6 +562,78 @@ describe('Supabase SQL migrations integrity', () => {
       );
     }
   });
+
+  it('adds atomic org-chart RPCs and explicit REVOKE EXECUTE hardening in 072', () => {
+    const sql72 = fs.readFileSync(
+      path.join(MIGRATIONS_DIR, '072_org_chart_atomic_rpcs_and_definer_hardening.sql'),
+      'utf8',
+    );
+    for (const required of [
+      'restructure_org_positions',
+      'assign_user_to_position',
+      'revoke all on function public.current_org() from public, anon',
+      'revoke all on function public.current_role_name() from public, anon',
+      'revoke all on function public.current_operator_id() from public, anon',
+      'revoke all on function public.has_edit_grant(date) from public, anon',
+      'revoke all on function public.is_approver() from public, anon',
+      'revoke all on function public.submit_change_request(uuid, text) from public, anon',
+      'definer anon execute revoked',
+    ]) {
+      assert.ok(
+        sql72.includes(required),
+        `072_org_chart_atomic_rpcs_and_definer_hardening.sql missing required construct: ${required}`,
+      );
+    }
+  });
+
+  it('revokes EXECUTE from PUBLIC/anon on every non-trigger SECURITY DEFINER function across all migrations', () => {
+    const allSql = files.map((f) => fs.readFileSync(path.join(MIGRATIONS_DIR, f), 'utf8')).join('\n');
+    const fnRegex =
+      /create\s+(?:or\s+replace\s+)?function\s+(?:public\.)?([a-z0-9_]+)\s*\(([^)]*)\)\s*returns\s+([a-z0-9_\s[\]]+)/gi;
+    const missing: string[] = [];
+    const seen = new Set<string>();
+
+    for (const f of files) {
+      const sql = fs.readFileSync(path.join(MIGRATIONS_DIR, f), 'utf8');
+      let m: RegExpExecArray | null;
+      while ((m = fnRegex.exec(sql)) !== null) {
+        const start = m.index;
+        const after = sql.slice(start);
+        const dollarMatch = after.match(/\$[a-zA-Z0-9_]*\$/);
+        let endIdx = 4000;
+        if (dollarMatch) {
+          const tag = dollarMatch[0];
+          const firstPos = after.indexOf(tag);
+          const secondPos = after.indexOf(tag, firstPos + tag.length);
+          if (secondPos > 0) {
+            const semiPos = after.indexOf(';', secondPos + tag.length);
+            endIdx = semiPos > 0 ? semiPos + 1 : secondPos + tag.length + 200;
+          }
+        }
+        const chunk = after.slice(0, endIdx);
+        if (!/security\s+definer/i.test(chunk)) continue;
+        if (/^trigger\b/i.test(m[3].trim())) continue;
+
+        const name = m[1].toLowerCase();
+        if (seen.has(name)) continue;
+        seen.add(name);
+
+        const revRe = new RegExp(
+          `revoke\\s+(?:all|execute)\\s+on\\s+function\\s+(?:public\\.)?${name}\\b[^;]*from\\s+[^;]*(?:public|anon)`,
+          'i',
+        );
+        if (!revRe.test(allSql)) {
+          missing.push(`${name} (${f})`);
+        }
+      }
+    }
+
+    assert.deepEqual(
+      missing,
+      [],
+      `Non-trigger SECURITY DEFINER functions missing REVOKE EXECUTE FROM PUBLIC/anon: ${missing.join(', ')}`,
+    );
+  });
 });
 
 describe('Migration documentation stays in sync with supabase/migrations', () => {

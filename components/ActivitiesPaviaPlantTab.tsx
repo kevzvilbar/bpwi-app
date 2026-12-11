@@ -14,6 +14,11 @@ import { enqueueOfflineActivity } from '@/lib/offline-queue';
 import type { PmLocationRow } from '@/lib/pm-locations';
 import { monthToDateRange } from '@/lib/water-loss-tabulation';
 import {
+  PAVIA_COST_RATE_COLUMNS,
+  PAVIA_DAILY_READING_COLUMNS,
+  PAVIA_PLANT_CONFIG_COLUMNS,
+} from '@/lib/query-columns';
+import {
   buildPaviaAssetHealth,
   buildPaviaPlantCsv,
   buildPaviaPlantSummary,
@@ -219,13 +224,13 @@ export default function ActivitiesPaviaPlantTab({
       ] = await Promise.all([
         sb
           .from('pavia_plant_daily_readings')
-          .select('*')
+          .select(PAVIA_DAILY_READING_COLUMNS)
           .gte('reading_date', fromDate)
           .lte('reading_date', toDate)
           .order('reading_date', { ascending: true }),
         sb
           .from('pavia_plant_daily_readings')
-          .select('*')
+          .select(PAVIA_DAILY_READING_COLUMNS)
           .lt('reading_date', fromDate)
           .order('reading_date', { ascending: false })
           .limit(1),
@@ -241,10 +246,10 @@ export default function ActivitiesPaviaPlantTab({
             .range(from, to),
         ),
         canManageCosts
-          ? sb.from('pavia_plant_cost_rates').select('*').order('effective_date', { ascending: false })
+          ? sb.from('pavia_plant_cost_rates').select(PAVIA_COST_RATE_COLUMNS).order('effective_date', { ascending: false })
           : Promise.resolve({ data: [] as PaviaCostRateRow[], error: null }),
         sb.from('consumable_items').select(itemColumns).eq('is_active', true),
-        sb.from('pavia_plant_config').select('*').limit(1),
+        sb.from('pavia_plant_config').select(PAVIA_PLANT_CONFIG_COLUMNS).limit(1),
         typeof sb.rpc === 'function'
           ? sb.rpc('get_consumable_site_balances')
           : Promise.resolve({ data: [] as ConsumableSiteBalanceRow[], error: null }),
@@ -461,7 +466,7 @@ export default function ActivitiesPaviaPlantTab({
         .from('pavia_plant_daily_readings')
         .update({ verified_by: userId, verified_at: nowIso })
         .eq('id', reading.id)
-        .select('*')
+        .select(PAVIA_DAILY_READING_COLUMNS)
         .single();
       if (error) {
         setErrMsg(error.message);

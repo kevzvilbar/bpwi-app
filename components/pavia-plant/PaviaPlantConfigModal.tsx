@@ -4,6 +4,10 @@ import { useEffect, useState } from 'react';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { getErrorMessage } from '@/lib/error-utils';
 import {
+  PAVIA_PLANT_CONFIG_COLUMNS,
+  PAVIA_PLANT_CONFIG_COLUMNS_LEGACY,
+} from '@/lib/query-columns';
+import {
   buildCustomMeterKey,
   DEFAULT_PAVIA_METER_LABELS,
   DEFAULT_PAVIA_PLANT_CONFIG,
@@ -241,7 +245,7 @@ export default function PaviaPlantConfigModal({
       let { data, error } = await supabaseBrowser()
         .from('pavia_plant_config')
         .upsert(fullPayload as never, { onConflict: 'organization_id' })
-        .select('*')
+        .select(PAVIA_PLANT_CONFIG_COLUMNS)
         .single();
 
       // Graceful fallback when migration 057 columns aren't applied yet
@@ -249,9 +253,9 @@ export default function PaviaPlantConfigModal({
         const retry = await supabaseBrowser()
           .from('pavia_plant_config')
           .upsert(basePayload, { onConflict: 'organization_id' })
-          .select('*')
+          .select(PAVIA_PLANT_CONFIG_COLUMNS_LEGACY)
           .single();
-        data = retry.data;
+        data = retry.data as typeof data;
         error = retry.error;
       }
 

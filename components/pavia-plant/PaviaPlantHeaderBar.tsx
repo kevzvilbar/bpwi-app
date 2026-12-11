@@ -9,7 +9,7 @@ import { DESLUDGING_ACTIVITY_TYPE } from '@/lib/desludging';
 import { formatShortDateRange } from '@/lib/date';
 import { STOCK_TRANSFER_ACTIVITY_TYPE } from '@/lib/stock-transfer';
 import { shiftMonth } from '@/lib/water-loss-tabulation';
-import { PageHeader, SlideOver } from '@/components/ui';
+import { DatePickerButton, PageHeader, SlideOver } from '@/components/ui';
 
 const QUICK_LOG_ACTIONS = [
   { activityType: CHEMICAL_DOSING_ACTIVITY_TYPE, label: '+ PAC / Polymer' },
@@ -52,6 +52,7 @@ export interface PaviaPlantHeaderBarProps {
 
 /** Header actions, quick-log buttons, and month/date range controls for the Pavia Plant dashboard. */
 export default function PaviaPlantHeaderBar({
+  today,
   selectedMonth,
   fromDate,
   toDate,
@@ -319,22 +320,20 @@ export default function PaviaPlantHeaderBar({
 
         {customRange ? (
           <div className="row-wrap" style={{ gap: 6, alignItems: 'center' }}>
-            <input
-              type="date"
-              className="input"
-              aria-label="From date"
+            <DatePickerButton
               value={fromDate}
-              onChange={(e) => e.target.value && onSetFromDate(e.target.value)}
-              style={{ width: 'auto' }}
+              today={today}
+              ariaLabel="From date"
+              showYear
+              onChange={onSetFromDate}
             />
             <span className="text-secondary-xs">to</span>
-            <input
-              type="date"
-              className="input"
-              aria-label="To date"
+            <DatePickerButton
               value={toDate}
-              onChange={(e) => e.target.value && onSetToDate(e.target.value)}
-              style={{ width: 'auto' }}
+              today={today}
+              ariaLabel="To date"
+              showYear
+              onChange={onSetToDate}
             />
           </div>
         ) : (

@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { buildCspHeader, generateCspNonce, reportingEndpointsHeader } from '@/lib/csp';
 import { getSupabaseEnv } from '@/lib/supabase/env';
 import { shouldBypassSessionAuth } from '@/lib/middleware-rules';
+import { logError, logWarn } from '@/lib/logger';
 
 let warnedReportOnlyInProd = false;
 
@@ -23,7 +24,7 @@ export async function proxy(req: NextRequest) {
   const isReportOnly = process.env.CSP_REPORT_ONLY === 'true';
   if (isReportOnly && process.env.NODE_ENV === 'production' && !warnedReportOnlyInProd) {
     warnedReportOnlyInProd = true;
-    console.warn('[csp] CSP_REPORT_ONLY=true is active in production; Content-Security-Policy is NOT being enforced.');
+    logWarn('csp', 'CSP_REPORT_ONLY=true is active in production; Content-Security-Policy is NOT being enforced.');
   }
 
   const cspHeaderName = isReportOnly
@@ -99,7 +100,7 @@ export async function proxy(req: NextRequest) {
 
     return res;
   } catch (err) {
-    console.error('Proxy auth error:', err);
+    logError('proxy', 'Proxy auth error', { error: err instanceof Error ? err.message : String(err) });
     if (isApiRoute) {
       return withCsp(NextResponse.json({ error: 'Authentication check failed' }, { status: 500 }));
     }

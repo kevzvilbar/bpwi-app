@@ -11,7 +11,10 @@ export function shouldBypassSessionAuth(pathname: string, method: string): boole
   ) {
     return true;
   }
-  // Vercel Cron calls GET /api/activities/purge-photos with a Bearer CRON_SECRET and no session cookie.
-  // The route handler itself strictly verifies CRON_SECRET and returns 401 otherwise.
-  return pathname === '/api/activities/purge-photos' && upper === 'GET';
+  // Vercel Cron calls GET /api/activities/purge-photos and GET /api/cron/setup-health with a Bearer CRON_SECRET
+  // and no session cookie. Both route handlers strictly verify CRON_SECRET via timingSafeEqual and return 401 otherwise.
+  return (
+    (pathname === '/api/activities/purge-photos' || pathname === '/api/cron/setup-health') &&
+    upper === 'GET'
+  );
 }

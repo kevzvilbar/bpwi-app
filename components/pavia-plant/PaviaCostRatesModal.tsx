@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { getErrorMessage } from '@/lib/error-utils';
+import { PAVIA_COST_RATE_COLUMNS } from '@/lib/query-columns';
 import { formatPhp, type PaviaCostRateRow } from '@/lib/pavia-plant-ops';
 import { AlertBanner, Badge, FormField, Modal } from '@/components/ui';
 
@@ -119,7 +120,7 @@ export default function PaviaCostRatesModal({
       const { data, error } = await supabaseBrowser()
         .from('pavia_plant_cost_rates')
         .upsert(payload, { onConflict: 'organization_id,effective_date' })
-        .select('*')
+        .select(PAVIA_COST_RATE_COLUMNS)
         .single();
 
       if (error) {
@@ -148,7 +149,7 @@ export default function PaviaCostRatesModal({
         .from('pavia_plant_cost_rates')
         .update(NULL_MATERIAL_OVERRIDES)
         .in('id', legacyIds)
-        .select('*');
+        .select(PAVIA_COST_RATE_COLUMNS);
 
       if (error) {
         setErr(error.message);

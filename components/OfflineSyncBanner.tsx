@@ -5,15 +5,19 @@ import { supabaseBrowser } from '@/lib/supabase/client';
 import { reportClientTelemetry } from '@/lib/client-telemetry';
 import { classifySyncError } from '@/lib/error-utils';
 import {
-  flushOfflineMutations,
-  flushOfflineQueue,
-  flushOfflineReports,
+  flushAllOfflineWork,
+  formatQueueAgeLabel,
   getOfflineMutations,
   getOfflineQueue,
   getOfflineReports,
+  getOldestQueuedAt,
+  getPersistentStorageState,
+  isItemNeedsAttention,
+  MAX_OFFLINE_SYNC_ATTEMPTS,
   removeOfflineItem,
   removeOfflineMutation,
   removeOfflineReport,
+  requestPersistentStorage,
   retrySingleOfflineActivity,
   retrySingleOfflineMutation,
   retrySingleOfflineReport,
@@ -40,6 +44,7 @@ export default function OfflineSyncBanner({ userId }: { userId?: string }) {
   const [confirmOverwriteId, setConfirmOverwriteId] = useState<string | null>(null);
   const [detailsOpen, setDetailsOpen] = useState<boolean>(false);
   const [statusNote, setStatusNote] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const [storagePersisted, setStoragePersisted] = useState<boolean | null>(() => getPersistentStorageState());
   const didAutoSyncOnMountRef = useRef<boolean>(false);
   const totalQueuedRef = useRef<number>(0);
   const syncingRef = useRef<boolean>(false);
@@ -53,6 +58,7 @@ export default function OfflineSyncBanner({ userId }: { userId?: string }) {
     setActs(nextActs);
     setReps(nextReps);
     setMuts(nextMuts);
+    setStoragePersisted(getPersistentStorageState());
     const total = nextActs.length + nextReps.length + nextMuts.length;
     if (total === 0) {
       setDetailsOpen(false);
@@ -62,19 +68,19 @@ export default function OfflineSyncBanner({ userId }: { userId?: string }) {
     return total;
   }, [userId]);
 
-  const syncAll = useCallback(async () => {
+  const syncAll = useCallback(async (manual = false) => {
     if (typeof navigator !== 'undefined' && !navigator.onLine) return;
     setSyncing(true);
     setStatusNote(null);
     const sb = supabaseBrowser();
-    const [actRes, repRes, mutRes] = await Promise.all([
-      flushOfflineQueue(sb, userId),
-      flushOfflineReports(sb, userId),
-      flushOfflineMutations(sb, userId),
-    ]);
+    const res = await flushAllOfflineWork(sb, userId, { manual });
     await refreshQueue();
     setSyncing(false);
+    if (res.skippedDueToLock) return;
 
+    const actRes = res.activities;
+    const repRes = res.reports;
+    const mutRes = res.mutations;
     const totalSynced = actRes.synced.length + repRes.synced + mutRes.synced;
     const totalFailed = actRes.failed + repRes.failed + mutRes.failed;
     if (totalFailed > 0) {
@@ -142,16 +148,19 @@ export default function OfflineSyncBanner({ userId }: { userId?: string }) {
   useEffect(() => {
     const isNowOnline = typeof navigator !== 'undefined' ? navigator.onLine : true;
     setOnline(isNowOnline);
+    void requestPersistentStorage().then((granted) => {
+      if (granted !== null) setStoragePersisted(granted);
+    });
     void refreshQueue().then((total) => {
       if (isNowOnline && total > 0 && !didAutoSyncOnMountRef.current) {
         didAutoSyncOnMountRef.current = true;
-        void syncAll();
+        void syncAll(false);
       }
     });
 
     const onOnline = () => {
       setOnline(true);
-      void syncAll();
+      void syncAll(false);
     };
     const onOffline = () => setOnline(false);
     const onQueueChanged = () => void refreshQueue();
@@ -159,7 +168,7 @@ export default function OfflineSyncBanner({ userId }: { userId?: string }) {
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       if (typeof navigator !== 'undefined' && !navigator.onLine) return;
       if (totalQueuedRef.current > 0 && !syncingRef.current) {
-        void syncAll();
+        void syncAll(false);
       }
     };
 
@@ -184,14 +193,13 @@ export default function OfflineSyncBanner({ userId }: { userId?: string }) {
   const repCount = reps.length;
   const mutCount = muts.length;
   const totalQueued = actCount + repCount + mutCount;
-  const failedCount =
-    acts.filter((a) => Boolean(a.lastError)).length +
-    reps.filter((r) => Boolean(r.lastError)).length +
-    muts.filter((m) => Boolean(m.lastError)).length;
-  const conflictCount =
-    acts.filter((a) => isSyncConflictError(a.lastError)).length +
-    reps.filter((r) => isSyncConflictError(r.lastError)).length +
-    muts.filter((m) => isSyncConflictError(m.lastError)).length;
+  const allItems = [...acts, ...reps, ...muts];
+  const oldestQueuedAt = getOldestQueuedAt(allItems);
+  const oldestAgeLabel = formatQueueAgeLabel(oldestQueuedAt);
+  const failedCount = allItems.filter((item) => Boolean(item.lastError)).length;
+  const needsAttentionCount = allItems.filter((item) => isItemNeedsAttention(item)).length;
+  const conflictCount = allItems.filter((item) => isSyncConflictError(item.lastError)).length;
+  const showPersistenceWarning = storagePersisted === false && (totalQueued > 0 || !online);
 
   if (online && totalQueued === 0 && !statusNote) return null;
 
@@ -278,20 +286,23 @@ export default function OfflineSyncBanner({ userId }: { userId?: string }) {
   ) {
     const busy = syncing || busyItemId === queueId;
     const isConflict = isSyncConflictError(lastError);
+    const cappedOut = (attempts ?? 0) >= MAX_OFFLINE_SYNC_ATTEMPTS;
     return (
       <div
         key={key}
         className={`sync-queue-item${isConflict ? ' has-conflict' : lastError ? ' has-error' : ''}`}
       >
         <div className="sync-queue-meta">
-          <div className="row-xs" style={{ flexWrap: 'wrap', gap: 6 }}>
+          <div className="row-wrap gap-xs">
             <span className="text-sm font-bold">{title}</span>
             {isConflict && <Badge tone="warn" size="sm">Conflict</Badge>}
+            {cappedOut && !isConflict && <Badge tone="danger" size="sm">Needs attention</Badge>}
           </div>
           <div className="text-secondary-xs">{subtitle}</div>
           {lastError && (
             <div className="field-error">
               Sync error{attempts ? ` (attempt ${attempts})` : ''}: {lastError}
+              {cappedOut ? ' — Auto-retry paused; tap Retry when ready.' : ''}
             </div>
           )}
         </div>
@@ -351,9 +362,8 @@ export default function OfflineSyncBanner({ userId }: { userId?: string }) {
           ) : (
             <button
               type="button"
-              className="btn btn-sm"
+              className="btn btn-sm btn-danger-soft"
               disabled={busy}
-              style={{ color: 'var(--danger)' }}
               onClick={() => {
                 setConfirmOverwriteId(null);
                 setConfirmDiscardId(queueId);
@@ -378,26 +388,36 @@ export default function OfflineSyncBanner({ userId }: { userId?: string }) {
             {!online ? (
               <>
                 <strong>Offline Mode:</strong> No internet signal. Field logs, reports, PM updates &amp; handovers will queue on this device
-                {totalQueued > 0 ? ` (${totalQueued} waiting)` : ''}.
+                {totalQueued > 0
+                  ? ` (${totalQueued} waiting${oldestAgeLabel ? ` · oldest ${oldestAgeLabel}` : ''})`
+                  : ''}.
               </>
             ) : failedCount > 0 ? (
               <>
                 <strong>
                   {failedCount} queued item{failedCount === 1 ? '' : 's'} need attention
                   {conflictCount > 0 ? ` (${conflictCount} conflict${conflictCount === 1 ? '' : 's'})` : ''}
+                  {needsAttentionCount > conflictCount ? ` (${needsAttentionCount - conflictCount} paused)` : ''}
                 </strong>
-                {totalQueued > failedCount ? ` (${totalQueued} total queued)` : ''}.
+                {totalQueued > failedCount ? ` (${totalQueued} total queued)` : ''}
+                {oldestAgeLabel ? ` · oldest ${oldestAgeLabel}` : ''}.
                 {statusNote?.kind === 'err' ? ` ${statusNote.text}` : ' Inspect details to retry or discard.'}
               </>
             ) : totalQueued > 0 ? (
               <>
                 <strong>{totalQueued} queued offline</strong>
+                {oldestAgeLabel ? ` · oldest ${oldestAgeLabel}` : ''}
                 {actCount > 0 ? ` · ${actCount} activit${actCount === 1 ? 'y' : 'ies'}` : ''}
                 {repCount > 0 ? ` · ${repCount} report${repCount === 1 ? '' : 's'}` : ''}
                 {mutCount > 0 ? ` · ${mutCount} field update${mutCount === 1 ? '' : 's'}` : ''} ready to sync.
               </>
             ) : (
               <strong>{statusNote?.text}</strong>
+            )}
+            {showPersistenceWarning && (
+              <span className="sync-persist-warn">
+                {' '}Device storage is not persistent — sync before clearing browser data or running low on disk space.
+              </span>
             )}
           </span>
 
@@ -413,7 +433,7 @@ export default function OfflineSyncBanner({ userId }: { userId?: string }) {
               </button>
             )}
             {online && totalQueued > 0 && (
-              <button type="button" className="btn btn-primary btn-sm" disabled={syncing} onClick={() => void syncAll()}>
+              <button type="button" className="btn btn-primary btn-sm" disabled={syncing} onClick={() => void syncAll(true)}>
                 {syncing ? 'Syncing…' : `Sync Now (${totalQueued})`}
               </button>
             )}

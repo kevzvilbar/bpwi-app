@@ -6,6 +6,7 @@ import type { DailyActivityRow, ShiftHandoverRow } from '@/lib/activity-types';
 import { getErrorMessage, isNetworkErrorMessage } from '@/lib/error-utils';
 import { enqueueOfflineMutation } from '@/lib/offline-queue';
 import { newClientId } from '@/lib/offline-sync-core';
+import { SHIFT_HANDOVER_COLUMNS } from '@/lib/query-columns';
 import { Badge, EmptyState, StatCard } from '@/components/ui';
 import { SampleBadge } from '@/components/SampleBadge';
 
@@ -115,7 +116,7 @@ export default function ShiftHandoversTab({
       const { data, error } = await sb
         .from('shift_handovers')
         .insert(payload)
-        .select('*')
+        .select(SHIFT_HANDOVER_COLUMNS)
         .single();
 
       setSavingHo(false);
@@ -145,12 +146,12 @@ export default function ShiftHandoversTab({
   }
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: 14, alignItems: 'start' }}>
-      <div style={{ display: 'grid', gap: 12, position: 'sticky', top: 68 }}>
+    <div className="ho-layout">
+      <div className="ho-sticky-col">
         {/* Daily Huddle Brief Card */}
-        <div className="card" style={{ padding: 14, display: 'grid', gap: 10 }}>
-          <strong style={{ fontSize: 15 }}>Daily Operations Huddle Brief ({date})</strong>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 8 }}>
+        <div className="card ho-card">
+          <strong className="ho-title">Daily Operations Huddle Brief ({date})</strong>
+          <div className="ho-stat-grid">
             <StatCard
               label="Field Activities Today"
               value={realDateActivities.length}
@@ -159,7 +160,7 @@ export default function ShiftHandoversTab({
             />
             <StatCard
               label="Open Alerts"
-              value={<span style={{ fontSize: 16 }}>{idleOnDutyCount} idle on-duty</span>}
+              value={<span className="ho-idle-val">{idleOnDutyCount} idle on-duty</span>}
               subtitle={`${openHighJos} high-prio JO · ${overduePms} overdue PM`}
               subtitleTone={openHighJos + overduePms > 0 ? 'warn' : 'default'}
             />
@@ -167,10 +168,10 @@ export default function ShiftHandoversTab({
         </div>
 
         {canLogHandover && (
-          <form className="card" onSubmit={handleSaveHandover} style={{ padding: 14, display: 'grid', gap: 10 }}>
-            <strong style={{ fontSize: 14.5 }}>Log Shift Handover Note</strong>
-            <div className="grid-2" style={{ gap: 8, alignItems: 'end' }}>
-              <label style={{ display: 'grid', gap: 3, fontSize: 12, fontWeight: 600 }}>
+          <form className="card ho-card" onSubmit={handleSaveHandover}>
+            <strong className="ho-subtitle">Log Shift Handover Note</strong>
+            <div className="grid-2 ho-form-grid">
+              <label className="ho-field">
                 Station / Area
                 <select className="input" value={hoAreaId} onChange={(e) => setHoAreaId(e.target.value)}>
                   <option value="">All / General</option>
@@ -179,7 +180,7 @@ export default function ShiftHandoversTab({
                   ))}
                 </select>
               </label>
-              <label style={{ display: 'grid', gap: 3, fontSize: 12, fontWeight: 600 }}>
+              <label className="ho-field">
                 Plant Status
                 <select className="input" value={hoPlantStatus} onChange={(e) => setHoPlantStatus(e.target.value as 'normal' | 'watch' | 'critical')}>
                   <option value="normal">Normal</option>
@@ -187,7 +188,7 @@ export default function ShiftHandoversTab({
                   <option value="critical">Critical Alert</option>
                 </select>
               </label>
-              <label style={{ display: 'grid', gap: 3, fontSize: 12, fontWeight: 600 }}>
+              <label className="ho-field">
                 Outgoing Operator
                 <select className="input" value={hoOutOpId} onChange={(e) => setHoOutOpId(e.target.value)}>
                   <option value="">— Select —</option>
@@ -196,7 +197,7 @@ export default function ShiftHandoversTab({
                   ))}
                 </select>
               </label>
-              <label style={{ display: 'grid', gap: 3, fontSize: 12, fontWeight: 600 }}>
+              <label className="ho-field">
                 Incoming Operator
                 <select className="input" value={hoInOpId} onChange={(e) => setHoInOpId(e.target.value)}>
                   <option value="">— Select —</option>
@@ -206,38 +207,37 @@ export default function ShiftHandoversTab({
                 </select>
               </label>
             </div>
-            <label style={{ display: 'grid', gap: 3, fontSize: 12, fontWeight: 600 }}>
+            <label className="ho-field">
               Shift Summary *
               <textarea
-                className="input"
+                className="input ho-textarea"
                 required
                 rows={2}
                 placeholder="Pump run status, tank levels, major actions completed…"
                 value={hoSummary}
                 onChange={(e) => setHoSummary(e.target.value)}
-                style={{ minHeight: 56 }}
               />
             </label>
-            <label style={{ display: 'grid', gap: 3, fontSize: 12, fontWeight: 600 }}>
+            <label className="ho-field">
               Pending / Follow-up Items
               <input className="input" value={hoPending} onChange={(e) => setHoPending(e.target.value)} placeholder="Items for incoming shift" />
             </label>
-            <label style={{ display: 'grid', gap: 3, fontSize: 12, fontWeight: 600 }}>
+            <label className="ho-field">
               Chemical / Fuel Notes
               <input className="input" value={hoChemFuel} onChange={(e) => setHoChemFuel(e.target.value)} placeholder="Chlorine stock, diesel level, etc." />
             </label>
             {sampleOnlyHandover ? (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, fontWeight: 600, padding: '6px 10px', borderRadius: 6, background: 'var(--warn-bg)', color: 'var(--warn-fg)', border: '1px solid var(--warn-border)' }}>
+              <div className="ho-sample-notice">
                 <span>Sample mode only — department head handover entries auto-delete in 24h (real handovers are logged by operators or admins).</span>
               </div>
             ) : canLogSample && (
-              <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, fontWeight: 600, padding: '6px 10px', borderRadius: 6, background: 'var(--warn-bg)', color: 'var(--warn-fg)', border: '1px solid var(--warn-border)', cursor: 'pointer' }}>
+              <label className="ho-sample-notice ho-sample-toggle">
                 <input type="checkbox" checked={hoIsSample} onChange={(e) => setHoIsSample(e.target.checked)} />
                 <span>Log as sample (auto-deletes in 24h)</span>
               </label>
             )}
-            <div style={{ display: 'flex', justifyContent: 'flex-start' }}>
-              <button type="submit" className="btn btn-primary" style={{ justifySelf: 'start' }} disabled={savingHo}>
+            <div className="ho-submit-row">
+              <button type="submit" className="btn btn-primary" disabled={savingHo}>
                 {savingHo ? 'Saving Handover…' : sampleOnlyHandover ? 'Save Sample Handover' : 'Save Handover Entry'}
               </button>
             </div>
@@ -245,8 +245,8 @@ export default function ShiftHandoversTab({
         )}
       </div>
 
-      <div className="card" style={{ padding: 14, display: 'grid', gap: 10 }}>
-        <strong style={{ fontSize: 14.5 }}>Recent Shift Handovers (Last 14 Days)</strong>
+      <div className="card ho-card">
+        <strong className="ho-subtitle">Recent Shift Handovers (Last 14 Days)</strong>
         {handovers.length === 0 ? (
           <EmptyState
             minHeight={160}
@@ -258,24 +258,17 @@ export default function ShiftHandoversTab({
             const area = h.area_code_id ? areaBy.get(h.area_code_id) : undefined;
             const outOp = h.outgoing_operator_id ? opBy.get(h.outgoing_operator_id) : undefined;
             const inOp = h.incoming_operator_id ? opBy.get(h.incoming_operator_id) : undefined;
-            const statusColor =
-              h.plant_status === 'critical' ? 'var(--danger)' : h.plant_status === 'watch' ? 'var(--warn-fg)' : 'var(--ok-fg)';
+            const statusClass =
+              h.plant_status === 'critical'
+                ? 'ho-entry ho-entry-critical'
+                : h.plant_status === 'watch'
+                  ? 'ho-entry ho-entry-watch'
+                  : 'ho-entry';
             return (
-              <div
-                key={h.id}
-                style={{
-                  padding: 10,
-                  borderRadius: 8,
-                  border: '1px solid var(--border)',
-                  borderLeft: `4px solid ${statusColor}`,
-                  display: 'grid',
-                  gap: 4,
-                  fontSize: 12.5,
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+              <div key={h.id} className={statusClass}>
+                <div className="ho-entry-head">
                   <b>{h.handover_date} · {area ? area.code : 'All Stations'}</b>
-                  <span style={{ display: 'flex', gap: 5, alignItems: 'center' }}>
+                  <span className="ho-entry-badges">
                     {h.is_sample && <SampleBadge expiresAt={h.sample_expires_at} />}
                     <Badge size="sm" tone={h.plant_status === 'critical' ? 'danger' : h.plant_status === 'watch' ? 'warn' : 'ok'}>
                       {h.plant_status.toUpperCase()}
@@ -283,13 +276,13 @@ export default function ShiftHandoversTab({
                   </span>
                 </div>
                 {(outOp || inOp) && (
-                  <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
+                  <div className="ho-entry-ops">
                     {outOp?.full_name ?? 'Outgoing'} → {inOp?.full_name ?? 'Incoming'}
                   </div>
                 )}
                 <div>{h.summary}</div>
-                {h.pending_items && <div style={{ color: 'var(--warn-fg)' }}><b>Pending:</b> {h.pending_items}</div>}
-                {h.chemical_fuel_notes && <div style={{ color: 'var(--text-secondary)' }}><b>Chem/Fuel:</b> {h.chemical_fuel_notes}</div>}
+                {h.pending_items && <div className="ho-entry-pending"><b>Pending:</b> {h.pending_items}</div>}
+                {h.chemical_fuel_notes && <div className="ho-entry-chem"><b>Chem/Fuel:</b> {h.chemical_fuel_notes}</div>}
               </div>
             );
           })

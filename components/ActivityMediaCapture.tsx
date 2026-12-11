@@ -244,6 +244,7 @@ export default function ActivityMediaCapture({
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {photos.map((ph, idx) => (
             <div key={idx} style={{ position: 'relative', width: 68, height: 68 }}>
+              {/* eslint-disable-next-line @next/next/no-img-element -- local blob/object-URL photo preview */}
               <img
                 src={ph.preview}
                 alt={`Field attachment ${idx + 1}`}

@@ -5,6 +5,7 @@ import { CHANGE_REQUEST_ITEM_COLUMNS } from '@/lib/query-columns';
 import ChangeRequests from '@/components/ChangeRequests';
 import type { ChangeRequest, ChangeRequestItem } from '@/lib/profile';
 import { cellKey, chunk, emptySnapshot, evaluateItem } from '@/lib/change-request-conflicts';
+import { logError } from '@/lib/logger';
 
 type Page<T> = PromiseLike<{ data: T[] | null; error: { message: string } | null }>;
 
@@ -70,8 +71,8 @@ export default async function RequestsPage() {
     })(),
   ]);
 
-  if (openReqRes.error) console.error('Error fetching open change requests:', openReqRes.error);
-  if (closedReqRes.error) console.error('Error fetching closed change requests:', closedReqRes.error);
+  if (openReqRes.error) logError('requests', 'Error fetching open change requests', { error: openReqRes.error });
+  if (closedReqRes.error) logError('requests', 'Error fetching closed change requests', { error: closedReqRes.error.message });
 
   const rawRequests: RawRequest[] = [
     ...openReqRes.data,
@@ -103,7 +104,7 @@ export default async function RequestsPage() {
     );
     for (const r of itemResults) {
       if (r.error) {
-        console.error('Error fetching change request items:', r.error);
+        logError('requests', 'Error fetching change request items', { error: r.error });
         loadFailed = true;
       } else {
         rawItems.push(...r.data);

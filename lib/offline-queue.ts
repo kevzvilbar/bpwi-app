@@ -7,7 +7,10 @@ import {
   findCoalescableActivityIndex,
   findCoalescableMutationIndex,
   findCoalescableReportIndex,
+  isItemNeedsAttention,
+  isItemReadyForAutoRetry,
   isOwnedByUser,
+  MAX_OFFLINE_SYNC_ATTEMPTS,
   newClientId,
   syncQueuedActivity,
   syncQueuedJobOrderStatus,
@@ -15,6 +18,7 @@ import {
   syncQueuedPmTaskStatus,
   syncQueuedReport,
   syncQueuedShiftHandover,
+  withOutboxFlushLock,
   type OfflineMutationKind,
   type PhotoUploader,
 } from './offline-sync-core';
@@ -40,7 +44,14 @@ import {
   type StoredPhotoBlobRecord,
 } from './offline-storage';
 
-export { describeSignOutOfflineWarning } from './offline-sync-core';
+export {
+  describeSignOutOfflineWarning,
+  formatQueueAgeLabel,
+  getOldestQueuedAt,
+  isItemNeedsAttention,
+  isItemReadyForAutoRetry,
+  MAX_OFFLINE_SYNC_ATTEMPTS,
+} from './offline-sync-core';
 
 export {
   buildActivityDraftKey,
@@ -49,8 +60,11 @@ export {
   deleteOfflinePhotoBlobs,
   FIELD_LAST_USER_KEY,
   getOfflinePhotoBlob,
+  getPersistentStorageState,
+  getStorageEstimate,
   loadActivityDraft,
   loadFieldReferenceSnapshot,
+  requestPersistentStorage,
   saveActivityDraft,
   saveFieldReferenceSnapshot,
   saveOfflinePhotoBlob,
@@ -262,19 +276,24 @@ export async function retrySingleOfflineActivity(
 let activityFlush: Promise<{ synced: DailyActivityRow[]; failed: number; errors: OfflineSyncFailure[] }> | null = null;
 
 /**
- * Several screens and the sync banner call this on reconnect. Concurrent runs would each push the
- * same queued item, so callers share one in-flight run.
+ * Several screens and the sync banner call this on reconnect. Concurrent runs (including across tabs)
+ * share a single exclusive lock so queued photos and retry counters never race.
  */
 export function flushOfflineQueue(
   sb: SupabaseClient,
   ownerUserId?: string | null,
+  opts?: { manual?: boolean },
 ): Promise<{
   synced: DailyActivityRow[];
   failed: number;
   errors: OfflineSyncFailure[];
 }> {
   if (activityFlush) return activityFlush;
-  activityFlush = runActivityFlush(sb, ownerUserId).finally(() => {
+  activityFlush = withOutboxFlushLock(
+    'bpwi-outbox-flush:activities',
+    () => runActivityFlush(sb, ownerUserId, opts),
+    { synced: [], failed: 0, errors: [] },
+  ).finally(() => {
     activityFlush = null;
   });
   return activityFlush;
@@ -283,12 +302,16 @@ export function flushOfflineQueue(
 async function runActivityFlush(
   sb: SupabaseClient,
   ownerUserId?: string | null,
+  opts?: { manual?: boolean },
 ): Promise<{ synced: DailyActivityRow[]; failed: number; errors: OfflineSyncFailure[] }> {
   const items = await getOfflineQueue(ownerUserId);
   const synced: DailyActivityRow[] = [];
   const errors: OfflineSyncFailure[] = [];
+  const nowMs = Date.now();
 
   for (const item of items) {
+    if (!opts?.manual && !isItemReadyForAutoRetry(item, nowMs)) continue;
+    if (opts?.manual && isItemNeedsAttention(item) && (item.attempts ?? 0) < MAX_OFFLINE_SYNC_ATTEMPTS) continue;
     const res = await retrySingleOfflineActivity(sb, item);
     if (res.row) {
       synced.push(res.row);
@@ -413,9 +436,14 @@ let reportFlush: Promise<{ synced: number; failed: number; errors: OfflineSyncFa
 export function flushOfflineReports(
   sb: SupabaseClient,
   ownerUserId?: string | null,
+  opts?: { manual?: boolean },
 ): Promise<{ synced: number; failed: number; errors: OfflineSyncFailure[] }> {
   if (reportFlush) return reportFlush;
-  reportFlush = runReportFlush(sb, ownerUserId).finally(() => {
+  reportFlush = withOutboxFlushLock(
+    'bpwi-outbox-flush:reports',
+    () => runReportFlush(sb, ownerUserId, opts),
+    { synced: 0, failed: 0, errors: [] },
+  ).finally(() => {
     reportFlush = null;
   });
   return reportFlush;
@@ -424,12 +452,16 @@ export function flushOfflineReports(
 async function runReportFlush(
   sb: SupabaseClient,
   ownerUserId?: string | null,
+  opts?: { manual?: boolean },
 ): Promise<{ synced: number; failed: number; errors: OfflineSyncFailure[] }> {
   const items = await getOfflineReports(ownerUserId);
   let synced = 0;
   const errors: OfflineSyncFailure[] = [];
+  const nowMs = Date.now();
 
   for (const item of items) {
+    if (!opts?.manual && !isItemReadyForAutoRetry(item, nowMs)) continue;
+    if (opts?.manual && isItemNeedsAttention(item) && (item.attempts ?? 0) < MAX_OFFLINE_SYNC_ATTEMPTS) continue;
     const res = await retrySingleOfflineReport(sb, item);
     if (res.ok) {
       synced += 1;
@@ -574,9 +606,14 @@ let mutationFlush: Promise<{ synced: number; failed: number; errors: OfflineSync
 export function flushOfflineMutations(
   sb: SupabaseClient,
   ownerUserId?: string | null,
+  opts?: { manual?: boolean },
 ): Promise<{ synced: number; failed: number; errors: OfflineSyncFailure[] }> {
   if (mutationFlush) return mutationFlush;
-  mutationFlush = runMutationFlush(sb, ownerUserId).finally(() => {
+  mutationFlush = withOutboxFlushLock(
+    'bpwi-outbox-flush:mutations',
+    () => runMutationFlush(sb, ownerUserId, opts),
+    { synced: 0, failed: 0, errors: [] },
+  ).finally(() => {
     mutationFlush = null;
   });
   return mutationFlush;
@@ -585,12 +622,16 @@ export function flushOfflineMutations(
 async function runMutationFlush(
   sb: SupabaseClient,
   ownerUserId?: string | null,
+  opts?: { manual?: boolean },
 ): Promise<{ synced: number; failed: number; errors: OfflineSyncFailure[] }> {
   const items = await getOfflineMutations(ownerUserId);
   let synced = 0;
   const errors: OfflineSyncFailure[] = [];
+  const nowMs = Date.now();
 
   for (const item of items) {
+    if (!opts?.manual && !isItemReadyForAutoRetry(item, nowMs)) continue;
+    if (opts?.manual && isItemNeedsAttention(item) && (item.attempts ?? 0) < MAX_OFFLINE_SYNC_ATTEMPTS) continue;
     const res = await retrySingleOfflineMutation(sb, item);
     if (res.ok) {
       synced += 1;
@@ -600,6 +641,41 @@ async function runMutationFlush(
   }
 
   return { synced, failed: errors.length, errors };
+}
+
+export interface FlushAllOfflineResult {
+  activities: { synced: DailyActivityRow[]; failed: number; errors: OfflineSyncFailure[] };
+  reports: { synced: number; failed: number; errors: OfflineSyncFailure[] };
+  mutations: { synced: number; failed: number; errors: OfflineSyncFailure[] };
+  skippedDueToLock: boolean;
+}
+
+/**
+ * Flushes all queued activities, reports, and mutations sequentially under a single cross-tab
+ * Web Lock (`bpwi-outbox-flush`) so multiple open tabs or PWA windows cannot double-upload photos
+ * or race retry counters.
+ */
+export async function flushAllOfflineWork(
+  sb: SupabaseClient,
+  ownerUserId?: string | null,
+  opts?: { manual?: boolean },
+): Promise<FlushAllOfflineResult> {
+  const empty: FlushAllOfflineResult = {
+    activities: { synced: [], failed: 0, errors: [] },
+    reports: { synced: 0, failed: 0, errors: [] },
+    mutations: { synced: 0, failed: 0, errors: [] },
+    skippedDueToLock: true,
+  };
+  return withOutboxFlushLock(
+    'bpwi-outbox-flush',
+    async () => {
+      const activities = await runActivityFlush(sb, ownerUserId, opts);
+      const reports = await runReportFlush(sb, ownerUserId, opts);
+      const mutations = await runMutationFlush(sb, ownerUserId, opts);
+      return { activities, reports, mutations, skippedDueToLock: false };
+    },
+    empty,
+  );
 }
 
 export interface OfflineWorkSummary {

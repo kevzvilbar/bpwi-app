@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 export const CLIENT_TELEMETRY_EVENTS = ['offline_sync_failed', 'route_compute_503'] as const;
 
 export type ClientTelemetryEvent = (typeof CLIENT_TELEMETRY_EVENTS)[number];
@@ -14,8 +16,6 @@ export interface ClientTelemetryPayload {
 
 export const MAX_TELEMETRY_BYTES = 4 * 1024;
 
-const ALLOWED_EVENTS = new Set<string>(CLIENT_TELEMETRY_EVENTS);
-
 function sanitizeRoute(raw: unknown): string | undefined {
   if (typeof raw !== 'string') return undefined;
   const cleaned = raw.trim().split('?')[0]?.split('#')[0]?.slice(0, 120) ?? '';
@@ -28,32 +28,43 @@ function sanitizeBoundedInt(raw: unknown, min: number, max: number): number | un
   return raw;
 }
 
+const clientTelemetrySchema = z.object({
+  event: z.enum(CLIENT_TELEMETRY_EVENTS),
+  category: z
+    .string()
+    .transform((s) => s.trim().slice(0, 48))
+    .refine((s) => s.length > 0),
+  message: z
+    .string()
+    .transform((s) => s.trim().slice(0, 300))
+    .refine((s) => s.length > 0),
+  httpStatus: z.unknown().optional(),
+  failedCount: z.unknown().optional(),
+  syncedCount: z.unknown().optional(),
+  route: z.unknown().optional(),
+});
+
 /** Validates and normalizes an untrusted client telemetry payload before server logging. */
 export function sanitizeClientTelemetryPayload(raw: unknown): ClientTelemetryPayload | null {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-  const rec = raw as Record<string, unknown>;
-
-  if (typeof rec.event !== 'string' || !ALLOWED_EVENTS.has(rec.event)) return null;
-  const category = typeof rec.category === 'string' ? rec.category.trim().slice(0, 48) : '';
-  const message = typeof rec.message === 'string' ? rec.message.trim().slice(0, 300) : '';
-  if (!category || !message) return null;
+  const parsed = clientTelemetrySchema.safeParse(raw);
+  if (!parsed.success) return null;
 
   const out: ClientTelemetryPayload = {
-    event: rec.event as ClientTelemetryEvent,
-    category,
-    message,
+    event: parsed.data.event,
+    category: parsed.data.category,
+    message: parsed.data.message,
   };
 
-  const httpStatus = sanitizeBoundedInt(rec.httpStatus, 100, 599);
+  const httpStatus = sanitizeBoundedInt(parsed.data.httpStatus, 100, 599);
   if (httpStatus !== undefined) out.httpStatus = httpStatus;
 
-  const failedCount = sanitizeBoundedInt(rec.failedCount, 0, 10_000);
+  const failedCount = sanitizeBoundedInt(parsed.data.failedCount, 0, 10_000);
   if (failedCount !== undefined) out.failedCount = failedCount;
 
-  const syncedCount = sanitizeBoundedInt(rec.syncedCount, 0, 10_000);
+  const syncedCount = sanitizeBoundedInt(parsed.data.syncedCount, 0, 10_000);
   if (syncedCount !== undefined) out.syncedCount = syncedCount;
 
-  const route = sanitizeRoute(rec.route);
+  const route = sanitizeRoute(parsed.data.route);
   if (route) out.route = route;
 
   return out;

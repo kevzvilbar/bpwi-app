@@ -82,6 +82,7 @@ function LoginForm() {
           setLoading(false);
           return;
         }
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- intentional full page reload to refresh auth cookies & RSC state
         window.location.href = '/';
       } else if (mode === 'forgot') {
         const { error } = await sb.auth.resetPasswordForEmail(email, {
@@ -102,6 +103,7 @@ function LoginForm() {
           return;
         }
         setInfo('Password updated! Redirecting…');
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- intentional full page reload to refresh auth cookies & RSC state
         window.location.href = '/';
       } else {
         if (!publicSignupEnabled) {
@@ -122,6 +124,7 @@ function LoginForm() {
           return;
         }
         if (data.session) {
+          // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- intentional full page reload to refresh auth cookies & RSC state
           window.location.href = '/';
           return;
         }

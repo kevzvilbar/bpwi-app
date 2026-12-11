@@ -17,7 +17,7 @@ import {
 } from '@/lib/accomplishment-bulk-print';
 import AccomplishmentFormSheet from '@/components/AccomplishmentFormSheet';
 import PrintableDocumentShell from '@/components/PrintableDocumentShell';
-import { AlertBanner, Badge, EmptyState, SegmentedTabs } from '@/components/ui';
+import { AlertBanner, Badge, DatePickerButton, EmptyState, SegmentedTabs } from '@/components/ui';
 
 export interface BulkPrintHeadLookup {
   full_name: string | null;
@@ -272,14 +272,12 @@ export default function BulkAccomplishmentPrintModal({
           <div className="form-grid-sm">
             <label className="field-label" style={{ fontSize: 12 }}>
               From
-              <input
-                type="date"
-                className="input"
-                aria-label="From date"
+              <DatePickerButton
                 value={fromDate}
-                onChange={(e) => {
-                  const next = e.target.value;
-                  if (!next) return;
+                today={today}
+                ariaLabel="From date"
+                showYear
+                onChange={(next) => {
                   setFromDate(next);
                   if (next > toDate) setToDate(next);
                 }}
@@ -288,14 +286,12 @@ export default function BulkAccomplishmentPrintModal({
 
             <label className="field-label" style={{ fontSize: 12 }}>
               To
-              <input
-                type="date"
-                className="input"
-                aria-label="To date"
+              <DatePickerButton
                 value={toDate}
-                onChange={(e) => {
-                  const next = e.target.value;
-                  if (!next) return;
+                today={today}
+                ariaLabel="To date"
+                showYear
+                onChange={(next) => {
                   setToDate(next);
                   if (next < fromDate) setFromDate(next);
                 }}

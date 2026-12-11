@@ -13,24 +13,38 @@ const flushOfflineQueueMock = vi.fn(async () => ({ synced: [], failed: 0, errors
 const flushOfflineReportsMock = vi.fn(async () => ({ synced: 0, failed: 0, errors: [] }));
 const flushOfflineMutationsMock = vi.fn(async () => ({ synced: 0, failed: 0, errors: [] }));
 
+const requestPersistentStorageMock = vi.fn<() => Promise<boolean | null>>(async () => true);
+
 vi.mock('@/lib/supabase/client', () => ({
   supabaseBrowser: () => ({}),
 }));
 
-vi.mock('@/lib/offline-queue', () => ({
-  getOfflineQueue: () => getOfflineQueueMock(),
-  getOfflineReports: () => getOfflineReportsMock(),
-  getOfflineMutations: () => getOfflineMutationsMock(),
-  retrySingleOfflineActivity: (...args: unknown[]) => retrySingleOfflineActivityMock(...(args as [])),
-  retrySingleOfflineReport: vi.fn(async () => ({ ok: true, error: null })),
-  retrySingleOfflineMutation: vi.fn(async () => ({ ok: true, error: null })),
-  removeOfflineItem: (...args: unknown[]) => removeOfflineItemMock(...(args as [])),
-  removeOfflineReport: vi.fn(async () => undefined),
-  removeOfflineMutation: vi.fn(async () => undefined),
-  flushOfflineQueue: () => flushOfflineQueueMock(),
-  flushOfflineReports: () => flushOfflineReportsMock(),
-  flushOfflineMutations: () => flushOfflineMutationsMock(),
-}));
+vi.mock('@/lib/offline-queue', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/offline-queue')>();
+  return {
+    ...actual,
+    getOfflineQueue: () => getOfflineQueueMock(),
+    getOfflineReports: () => getOfflineReportsMock(),
+    getOfflineMutations: () => getOfflineMutationsMock(),
+    retrySingleOfflineActivity: (...args: unknown[]) => retrySingleOfflineActivityMock(...(args as [])),
+    retrySingleOfflineReport: vi.fn(async () => ({ ok: true, error: null })),
+    retrySingleOfflineMutation: vi.fn(async () => ({ ok: true, error: null })),
+    removeOfflineItem: (...args: unknown[]) => removeOfflineItemMock(...(args as [])),
+    removeOfflineReport: vi.fn(async () => undefined),
+    removeOfflineMutation: vi.fn(async () => undefined),
+    flushOfflineQueue: () => flushOfflineQueueMock(),
+    flushOfflineReports: () => flushOfflineReportsMock(),
+    flushOfflineMutations: () => flushOfflineMutationsMock(),
+    flushAllOfflineWork: async () => ({
+      activities: await flushOfflineQueueMock(),
+      reports: await flushOfflineReportsMock(),
+      mutations: await flushOfflineMutationsMock(),
+      locked: false,
+    }),
+    getPersistentStorageState: () => null,
+    requestPersistentStorage: () => requestPersistentStorageMock(),
+  };
+});
 
 const CONFLICT_ACT: PendingOfflineActivity = {
   queueId: 'q-conflict-1',
@@ -55,6 +69,7 @@ describe('OfflineSyncBanner conflict resolution UX', () => {
     getOfflineQueueMock.mockResolvedValue([CONFLICT_ACT]);
     getOfflineReportsMock.mockResolvedValue([]);
     getOfflineMutationsMock.mockResolvedValue([]);
+    requestPersistentStorageMock.mockResolvedValue(true);
     flushOfflineQueueMock.mockResolvedValue({
       synced: [],
       failed: 1,

@@ -12,14 +12,24 @@
 - **Server API Route Handlers (`app/api/`):**
   - `GET /api/activities/photo` — Authenticated Storage proxy for private `activity-media` objects.
   - `GET` & `POST /api/activities/purge-photos` — Scheduled (`CRON_SECRET`) and manual supervisor purge for >30-day activity photos, queued 24h sample photos, and expired route-compute cache/rate state.
-  - `POST /api/csp-report` — Browser Content Security Policy violation intake.
-  - `POST /api/import` — Admin-only idempotent legacy JSON backup importer (10 MB limit, validated via `validateImportPayload`).
+  - `GET /api/cron/setup-health` — Scheduled (`CRON_SECRET`) daily schema & environment readiness probe calling `setup_health()` and dispatching an operational alert when unapplied migrations or risky production flags are detected.
+  - `POST /api/csp-report` — Browser Content Security Policy violation intake (Zod-validated).
+  - `POST /api/telemetry/client-error` — Structured client & offline-sync failure intake (Zod-validated) with webhook alerting via `ALERT_WEBHOOK_URL`.
+  - `POST /api/import` — Admin-only idempotent legacy JSON backup importer (10 MB limit, Zod-validated via `validateImportPayload`).
   - `GET /api/pm/export` — PM schedule CSV export.
   - `GET /api/reports/leave-export` — Leave summary CSV export.
-  - `POST /api/routes/compute` — OSRM / Haversine route calculation backed by Postgres shared cache and per-user rate limits (`028`/`029`).
+  - `POST /api/routes/compute` — OSRM / Haversine route calculation (Zod-validated) backed by Postgres shared cache and per-user rate limits (`028`/`029`).
 - **Offline Sync & Visibility-Aware Realtime:**
-  - Field work queued offline stores in browser IndexedDB (`bpwi-field-sync-db` in `lib/offline-storage.ts` & `lib/offline-queue.ts`): `pending_activities`, `pending_reports`, `pending_mutations` (PM task status/reopens, shift handovers, and job-order status updates), `activity_drafts`, binary `photo_blobs`, and per-user `reference_snapshots`, auto-syncing with idempotent conflict verification when connectivity returns.
+  - Field work queued offline stores in browser IndexedDB (`bpwi-field-sync-db` in `lib/offline-storage.ts` & `lib/offline-queue.ts`): `pending_activities`, `pending_reports`, `pending_mutations` (PM task status/reopens, shift handovers, and job-order status updates), `activity_drafts`, binary `photo_blobs`, and per-user `reference_snapshots`. Flushes coordinate across tabs via `navigator.locks` (`bpwi-outbox-flush`), apply exponential backoff with a max-attempt pause cap (never deleting operator work), and request persistent storage (`navigator.storage.persist()`).
   - Client islands (`ActivitiesMonitor`, `EditAccessBanner`, `MobileView`, `NotificationBell`) subscribe to Supabase Realtime channels with `visibilitychange`-aware pause/refresh behavior, including live `edit_grants` window notifications (`036`).
+
+### 1.1 Single-Tenant Tenancy Model
+
+`bpwi-app` is intentionally deployed as a **single-tenant** application for **BP Waterworks, Inc.** (`one organization per Supabase deployment`).
+
+- Every domain table carries an `organization_id` column and enforces `organization_id = current_org()` in Postgres RLS as defense-in-depth and clean schema hygiene, not as a multi-tenant SaaS boundary.
+- `handle_new_user()` (migration `032`) attaches approved sign-ups to the deployment's single organization (`ORDER BY created_at ASC LIMIT 1`) rather than accepting a tenant selector or auto-creating new organizations.
+- If a separate company or subsidiary is ever onboarded, provision a **separate Supabase project and Vercel deployment** rather than sharing a single database instance.
 
 ---
 
@@ -35,7 +45,7 @@
    - `guard_dept_head_real_log_changes()` (`035`, `042`, `043`): Fires `BEFORE INSERT OR UPDATE OR DELETE` on `daily_activities`, `job_orders`, `shift_handovers`, and `accomplishment_reports` so `manager` (department head) and `scheduler` users cannot create, edit, or delete real log records — allowing only narrow supervision updates (`status`/`verified_*`/`review_note`/`photo_hold*` on `daily_activities` for `manager`/`scheduler`; `status`/`checked_*`/`head_remarks` on `accomplishment_reports` for `manager`) while letting `manager` keep `is_sample = true` CRUD.
    - `enforce_sample_log_lifecycle()` (`034`, `037`), `touch_daily_activities_updated_at()` (`010`, `037`, `042`, `043`), and `guard_accomplishment_report_integrity()` (`037`) enforce immutable sample flags/expiry, `sample-*` photo isolation, `logged_by = auth.uid()` attribution, immutable `created_at`/`received_at` and non-admin `activity_date`, verified/checked immutability, and anti-self-review guards.
 4. **`SECURITY DEFINER` RPCs & `service_role` Isolation:**
-   - Privileged multi-table mutations and maintenance jobs run inside `SECURITY DEFINER SET search_path = public` functions (e.g., `approve_change_request` with row locking, `bootstrap_initial_org_admin`, `purge_expired_sample_records()`, `purge_expired_telemetry_pii(int)`, and route cache/rate-limit RPCs restricted to `service_role`).
+   - Privileged multi-table mutations and maintenance jobs run inside `SECURITY DEFINER SET search_path = public` functions (e.g., `approve_change_request` with row locking, `restructure_org_positions` / `assign_user_to_position` (`072`), `bootstrap_initial_org_admin`, `purge_expired_sample_records()`, `purge_expired_telemetry_pii(int)`, and route cache/rate-limit RPCs restricted to `service_role`). Every non-trigger `SECURITY DEFINER` function explicitly revokes `PUBLIC`/`anon` execute (enforced by migration & PGlite `pg_proc` tests).
 
 ---
 
@@ -75,15 +85,17 @@ All UI and helper checks derive from `computePermissions(ctx)` in `lib/permissio
 | --- | --- | --- | --- |
 | Hourly Sample Purge | `pg_cron` `bpwi-purge-expired-samples` (`15 * * * *`) | `public.purge_expired_sample_records()` (`035`, `037`) | Deletes expired 24h `is_sample` rows across 4 log tables; queues Storage paths in `sample_photo_cleanup`. Monitored by `sample_cleanup_health()`. |
 | Daily Photo, Cache & PII Purge | Vercel Cron (`vercel.json`: `0 18 * * *`) or manual `POST` | `GET /api/activities/purge-photos` (`Authorization: Bearer $CRON_SECRET`) | Calls `purge_expired_route_compute_state()`, `purge_expired_sample_records()`, drains `sample_photo_cleanup`, deletes >30d/>180d/≤365d `activity-media` objects, and runs `purge_expired_telemetry_pii(365)` to scrub expired GPS/signatures/witness & customer names (`038`, `042`). |
+| Daily Setup Health Check | Vercel Cron (`vercel.json`: `15 18 * * *`) | `GET /api/cron/setup-health` (`Authorization: Bearer $CRON_SECRET`) | Calls `setup_health()` as `service_role`, verifies production env flags, and posts a webhook alert via `ALERT_WEBHOOK_URL` if any migration or env check fails. |
 | Telemetry PII Retention (Manual Override) | On-demand SQL maintenance | `SELECT * FROM public.purge_expired_telemetry_pii(365);` (`038`, `042`, `service_role`) | Manual `service_role` invocation of the same 365-day (min 30-day) telemetry & customer PII scrub while retaining `job_orders.account_number` for billing audit. |
 
 ### 4.3 Production Environment Variables (`.env.example`)
 - **Required:**
   - `NEXT_PUBLIC_SUPABASE_URL` — Supabase project URL.
   - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` — Supabase anon/publishable key.
-  - `SUPABASE_SECRET_KEY` — Server-only `service_role` secret key (required for `/api/import`, `/api/activities/purge-photos`, and shared route cache/rate-limit RPCs).
-  - `CRON_SECRET` — Bearer secret authenticating Vercel Cron requests to `GET /api/activities/purge-photos`.
-- **Optional (Auth, CSP & Maps):**
+  - `SUPABASE_SECRET_KEY` — Server-only `service_role` secret key (required for `/api/import`, `/api/activities/purge-photos`, `/api/cron/setup-health`, and shared route cache/rate-limit RPCs).
+  - `CRON_SECRET` — Bearer secret authenticating Vercel Cron requests to `GET /api/activities/purge-photos` and `GET /api/cron/setup-health`.
+- **Optional (Alerting, Auth, CSP & Maps):**
+  - `ALERT_WEBHOOK_URL` — Server-only webhook URL (Slack, Google Chat, Discord, or generic JSON webhook) receiving operational alerts on offline-sync failures, `/api/routes/compute` `503`s, purge cron failures, and daily setup-health regressions.
   - `NEXT_PUBLIC_ALLOW_PUBLIC_SIGNUP` — Invite-only unless set to `true` (`false` by default; `organizations.allowed_signup_domains` also restricts domains). The UI flag only hides the form: disable Supabase **Allow new users to sign up** to enforce it server-side.
   - `CSP_REPORT_ONLY` — Set `false` in production (`true` emits `Content-Security-Policy-Report-Only` for diagnostics).
   - `OSRM_BASE_URL` / `ALLOW_PUBLIC_OSRM_FALLBACK` — Optional self-hosted OSRM URL. When `OSRM_BASE_URL` is unset, public demo OSRM servers are **not** used by default: `/api/routes/compute` returns straight-line Haversine legs unless `ALLOW_PUBLIC_OSRM_FALLBACK=true` is set explicitly (see `resolveRoutingPolicy()` in `lib/route-compute-guard.ts`).
