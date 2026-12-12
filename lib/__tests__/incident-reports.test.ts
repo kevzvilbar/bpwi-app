@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   INCIDENT_FORM_CODE,
   INCIDENT_SECTIONS,
@@ -251,3 +252,23 @@ describe('Incident Reports (BPHRD-F-0043) domain helpers', () => {
     assert.equal(isMissingIncidentReportsTableError({ code: '42501', message: 'permission denied' }), false);
   });
 });
+
+describe('incident report print page setup', () => {
+  const css = readFileSync(new URL('../../app/styles/incident-reports.css', import.meta.url), 'utf8');
+
+  it('uses minimal page margins and leaves the paper size to the print dialog', () => {
+    const rule = /@media print\s*\{\s*(?:\/\*[\s\S]*?\*\/\s*)?@page\s*\{([^}]*)\}/.exec(css);
+    assert.ok(rule, 'the print stylesheet declares an @page rule');
+    const body = rule[1];
+    assert.match(body, /size:\s*portrait\s*;/, 'orientation only, so A4/Letter/Legal all work');
+    const margins = /margin:\s*(\d+(?:\.\d+)?)mm\s+(\d+(?:\.\d+)?)mm/.exec(body);
+    assert.ok(margins, 'margin is given as "<top/bottom>mm <sides>mm"');
+    assert.ok(Number(margins[1]) <= 8 && Number(margins[2]) <= 10, 'margins stay minimal');
+  });
+
+  it('keeps signature blocks and section headings from splitting across pages', () => {
+    assert.match(css, /\.bphrd-signatures,\s*\.bphrd-sign-block\s*\{\s*break-inside:\s*avoid;/);
+    assert.match(css, /\.bphrd-section-heading,\s*\.bphrd-form-code\s*\{\s*break-after:\s*avoid;/);
+  });
+});
+

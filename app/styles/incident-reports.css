@@ -721,9 +721,11 @@
 }
 
 @media print {
+  /* Minimal margins so a typical report keeps its signature blocks on the same page. The paper size is
+     left to the print dialog (A4, Letter or Legal); only the orientation is fixed. */
   @page {
-    size: letter portrait;
-    margin: 12mm 14mm;
+    size: portrait;
+    margin: 8mm 10mm;
   }
 
   .modal-overlay.inc-print-modal-overlay {
