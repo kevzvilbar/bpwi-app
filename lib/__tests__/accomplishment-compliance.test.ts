@@ -1,0 +1,264 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  buildDailyAccomplishmentChecks,
+  buildInboxReportHref,
+  buildKpiAccomplishmentMatrix,
+  buildMyReportHref,
+  isPostShiftGraceElapsed,
+  parseReportDeepLinkParams,
+  resolveDeepLinkInboxState,
+} from '../accomplishment-compliance.ts';
+
+const DAY_SHIFT = { id: 'shift-day', code: '6A-2P', start_time: '06:00', end_time: '14:00', is_off: false };
+const NIGHT_SHIFT = { id: 'shift-night', code: '10P-7A', start_time: '22:00', end_time: '07:00', is_off: false };
+
+describe('isPostShiftGraceElapsed (90-minute grace window)', () => {
+  it('enforces exact 90-minute boundary for day shifts', () => {
+    // Shift ends 14:00 -> grace ends 15:30 (930 min)
+    assert.equal(
+      isPostShiftGraceElapsed({
+        date: '2026-12-10',
+        shift: DAY_SHIFT,
+        nowManilaDate: '2026-12-10',
+        nowManilaMinutes: 15 * 60 + 29,
+      }),
+      false,
+    );
+    assert.equal(
+      isPostShiftGraceElapsed({
+        date: '2026-12-10',
+        shift: DAY_SHIFT,
+        nowManilaDate: '2026-12-10',
+        nowManilaMinutes: 15 * 60 + 30,
+      }),
+      true,
+    );
+  });
+
+  it('rolls overnight shifts to next morning + 90 minutes', () => {
+    // 22:00 - 07:00 on Dec 10 ends Dec 11 at 07:00 -> grace ends Dec 11 at 08:30
+    assert.equal(
+      isPostShiftGraceElapsed({
+        date: '2026-12-10',
+        shift: NIGHT_SHIFT,
+        nowManilaDate: '2026-12-10',
+        nowManilaMinutes: 23 * 60 + 55,
+      }),
+      false,
+    );
+    assert.equal(
+      isPostShiftGraceElapsed({
+        date: '2026-12-10',
+        shift: NIGHT_SHIFT,
+        nowManilaDate: '2026-12-11',
+        nowManilaMinutes: 8 * 60 + 29,
+      }),
+      false,
+    );
+    assert.equal(
+      isPostShiftGraceElapsed({
+        date: '2026-12-10',
+        shift: NIGHT_SHIFT,
+        nowManilaDate: '2026-12-11',
+        nowManilaMinutes: 8 * 60 + 30,
+      }),
+      true,
+    );
+  });
+
+  it('defaults unscheduled logs to midnight + 90 minutes (01:30 next morning)', () => {
+    assert.equal(
+      isPostShiftGraceElapsed({
+        date: '2026-12-10',
+        shift: null,
+        nowManilaDate: '2026-12-11',
+        nowManilaMinutes: 89,
+      }),
+      false,
+    );
+    assert.equal(
+      isPostShiftGraceElapsed({
+        date: '2026-12-10',
+        shift: null,
+        nowManilaDate: '2026-12-11',
+        nowManilaMinutes: 90,
+      }),
+      true,
+    );
+  });
+});
+
+describe('buildDailyAccomplishmentChecks', () => {
+  const operators = [
+    { id: 'op-1', full_name: 'Alice Lead', position: 'Plant Operator' },
+    { id: 'op-2', full_name: 'Bob Logger', position: 'Field Tech' },
+    { id: 'op-3', full_name: 'Carl CrewOnly', position: 'Helper' },
+    { id: 'op-4', full_name: 'Dana SampleOnly', position: 'Trainee' },
+    { id: 'op-5', full_name: 'Eli Returned', position: 'Pump Operator' },
+    { id: 'op-6', full_name: 'Fay Pending', position: 'Meter Tech' },
+    { id: 'op-7', full_name: 'Gus Checked', position: 'Field Tech' },
+  ];
+  const userLinks = operators.map((op, i) => ({
+    id: `00000000-0000-0000-0000-00000000000${i + 1}`,
+    operator_id: op.id,
+    full_name: op.full_name,
+    is_active: true,
+  }));
+
+  it('includes only Lead/Logger real logs, skips sample/zero-log staff, and ranks statuses accurately', () => {
+    const { items, summary } = buildDailyAccomplishmentChecks({
+      date: '2026-12-10',
+      nowManilaDate: '2026-12-10',
+      nowManilaMinutes: 16 * 60, // 4:00 PM -> day shift (ends 14:00) is past 90m grace; night shift is in_grace
+      operators,
+      userLinks,
+      shifts: [DAY_SHIFT, NIGHT_SHIFT],
+      assignments: [
+        { operator_id: 'op-1', schedule_date: '2026-12-10', shift_type_id: DAY_SHIFT.id },
+        { operator_id: 'op-2', schedule_date: '2026-12-10', shift_type_id: NIGHT_SHIFT.id },
+        { operator_id: 'op-5', schedule_date: '2026-12-10', shift_type_id: DAY_SHIFT.id },
+        { operator_id: 'op-6', schedule_date: '2026-12-10', shift_type_id: DAY_SHIFT.id },
+        { operator_id: 'op-7', schedule_date: '2026-12-10', shift_type_id: DAY_SHIFT.id },
+      ],
+      activities: [
+        { id: 'a1', activity_date: '2026-12-10', lead_operator_id: 'op-1', logged_by: userLinks[0].id, is_sample: false },
+        { id: 'a2', activity_date: '2026-12-10', lead_operator_id: null, logged_by: userLinks[1].id, is_sample: false },
+        // Sample log for op-4 must be ignored
+        { id: 'a3', activity_date: '2026-12-10', lead_operator_id: 'op-4', logged_by: userLinks[3].id, is_sample: true },
+        { id: 'a4', activity_date: '2026-12-10', lead_operator_id: 'op-5', logged_by: userLinks[4].id, is_sample: false },
+        { id: 'a5', activity_date: '2026-12-10', lead_operator_id: 'op-6', logged_by: userLinks[5].id, is_sample: false },
+        { id: 'a6', activity_date: '2026-12-10', lead_operator_id: 'op-7', logged_by: userLinks[6].id, is_sample: false },
+      ],
+      reports: [
+        {
+          id: '11111111-1111-1111-1111-111111111115',
+          report_date: '2026-12-10',
+          operator_id: 'op-5',
+          status: 'returned',
+          head_remarks: 'Add meter serial',
+        },
+        {
+          id: '11111111-1111-1111-1111-111111111116',
+          report_date: '2026-12-10',
+          operator_id: 'op-6',
+          status: 'submitted',
+        },
+        {
+          id: '11111111-1111-1111-1111-111111111117',
+          report_date: '2026-12-10',
+          operator_id: 'op-7',
+          status: 'checked',
+        },
+      ],
+    });
+
+    // op-3 (no logs) and op-4 (sample only) must NOT appear
+    assert.equal(items.some((x) => x.operatorId === 'op-3'), false);
+    assert.equal(items.some((x) => x.operatorId === 'op-4'), false);
+
+    // Order: returned (op-5) -> missing_overdue (op-1) -> submitted (op-6) -> in_grace (op-2) -> checked (op-7)
+    assert.deepEqual(
+      items.map((x) => [x.operatorId, x.status, x.canNudge]),
+      [
+        ['op-5', 'returned', true],
+        ['op-1', 'missing_overdue', true],
+        ['op-6', 'submitted', false],
+        ['op-2', 'in_grace', false],
+        ['op-7', 'checked', false],
+      ],
+    );
+
+    // Linkable reports generate direct inbox deep-links
+    assert.equal(items[0].reportHref, '/reports?tab=inbox&report=11111111-1111-1111-1111-111111111115');
+    assert.equal(items[1].reportHref, null);
+    assert.equal(items[2].reportHref, '/reports?tab=inbox&report=11111111-1111-1111-1111-111111111116');
+    assert.equal(items[4].reportHref, '/reports?tab=inbox&report=11111111-1111-1111-1111-111111111117');
+
+    assert.deepEqual(summary, {
+      total: 5,
+      checked: 1,
+      pendingReview: 1,
+      returned: 1,
+      draft: 0,
+      missingOverdue: 1,
+      inGrace: 1,
+      needsAction: 2,
+    });
+  });
+});
+
+describe('buildKpiAccomplishmentMatrix', () => {
+  it('computes multi-day grid cells and full-window operator compliance percentages', () => {
+    const ops = [{ id: 'op-1', full_name: 'Alice Lead', position: 'Plant Operator' }];
+    const users = [{ id: '00000000-0000-0000-0000-000000000001', operator_id: 'op-1', full_name: 'Alice Lead', is_active: true }];
+    const matrix = buildKpiAccomplishmentMatrix({
+      startDate: '2026-12-04',
+      anchorDate: '2026-12-10',
+      matrixDays: 7,
+      nowManilaDate: '2026-12-11',
+      nowManilaMinutes: 10 * 60,
+      operators: ops,
+      userLinks: users,
+      shifts: [DAY_SHIFT],
+      assignments: [
+        { operator_id: 'op-1', schedule_date: '2026-12-08', shift_type_id: DAY_SHIFT.id },
+        { operator_id: 'op-1', schedule_date: '2026-12-09', shift_type_id: DAY_SHIFT.id },
+        { operator_id: 'op-1', schedule_date: '2026-12-10', shift_type_id: DAY_SHIFT.id },
+      ],
+      activities: [
+        { id: 'a1', activity_date: '2026-12-08', lead_operator_id: 'op-1', is_sample: false },
+        { id: 'a2', activity_date: '2026-12-09', lead_operator_id: 'op-1', is_sample: false },
+        { id: 'a3', activity_date: '2026-12-10', lead_operator_id: 'op-1', is_sample: false },
+      ],
+      reports: [
+        { id: '11111111-1111-1111-1111-111111111108', report_date: '2026-12-08', operator_id: 'op-1', status: 'checked' },
+        { id: '11111111-1111-1111-1111-111111111109', report_date: '2026-12-09', operator_id: 'op-1', status: 'submitted' },
+      ],
+    });
+
+    assert.equal(matrix.dates.length, 7);
+    assert.equal(matrix.rows.length, 1);
+    const stats = matrix.statsByOperatorId.get('op-1')!;
+    assert.equal(stats.loggedDays, 3);
+    assert.equal(stats.submittedDays, 2);
+    assert.equal(stats.checkedDays, 1);
+    assert.equal(stats.pendingReviewDays, 1);
+    assert.equal(stats.missingOverdueDays, 1);
+    assert.equal(stats.compliancePct, 67);
+    assert.equal(stats.latestPendingReportId, '11111111-1111-1111-1111-111111111109');
+  });
+});
+
+describe('deep-link URL builders, parser, and inbox state resolver', () => {
+  it('builds and validates safe UUID and ISO date query params', () => {
+    const repId = '11111111-1111-1111-1111-111111111111';
+    const shiftId = '22222222-2222-2222-2222-222222222222';
+    assert.equal(buildInboxReportHref(repId), `/reports?tab=inbox&report=${repId}`);
+    assert.equal(buildMyReportHref('2026-12-10', shiftId), `/reports?tab=my&date=2026-12-10&shift=${shiftId}`);
+    assert.equal(buildMyReportHref('2026-12-10', 'not-a-uuid'), '/reports?tab=my&date=2026-12-10');
+
+    const parsed = parseReportDeepLinkParams({
+      tab: 'inbox',
+      report: repId,
+      date: 'bad-date',
+      shift: 'bad-shift',
+    });
+    assert.deepEqual(parsed, { tab: 'inbox', reportId: repId, date: null, shiftId: null });
+  });
+
+  it('auto-aligns inbox filter and scope so deep-linked reports are never hidden', () => {
+    assert.deepEqual(
+      resolveDeepLinkInboxState({ status: 'returned', assigned_head_id: 'head-other' }, 'head-me', 'mine'),
+      { inboxFilter: 'all', inboxScope: 'org' },
+    );
+    assert.deepEqual(
+      resolveDeepLinkInboxState({ status: 'checked', assigned_head_id: 'head-me' }, 'head-me', 'mine'),
+      { inboxFilter: 'checked', inboxScope: 'mine' },
+    );
+    assert.deepEqual(
+      resolveDeepLinkInboxState({ status: 'submitted', assigned_head_id: 'head-me' }, 'head-me', 'mine'),
+      { inboxFilter: 'pending', inboxScope: 'mine' },
+    );
+  });
+});

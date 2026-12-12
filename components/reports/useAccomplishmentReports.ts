@@ -14,6 +14,7 @@ import {
 } from '@/lib/accomplishment-shift-window';
 import { USER_SIGNATURE_UPDATED_EVENT } from '@/components/SignaturePadModal';
 import { NAV_TAB_SYNC_EVENT, resolveReportsTab, type ReportsTabId } from '@/lib/navigation';
+import { resolveDeepLinkInboxState } from '@/lib/accomplishment-compliance';
 import {
   applyReportSigCache,
   buildAccomplishmentSavePayload,
@@ -86,8 +87,15 @@ export function useAccomplishmentReports(p: AccomplishmentReportsProps) {
     }
   }
 
-  const [inboxFilter, setInboxFilter] = useState<'pending' | 'checked' | 'all'>('pending');
-  const [inboxScope, setInboxScope] = useState<'mine' | 'org'>(p.userRole === 'manager' ? 'mine' : 'org');
+  const defaultInboxScope: 'mine' | 'org' = p.userRole === 'manager' ? 'mine' : 'org';
+  const deepLinkedReport = p.initialSelectedReportId
+    ? p.initialReports.find((r) => r.id === p.initialSelectedReportId) ?? null
+    : null;
+  const initialInboxState = deepLinkedReport
+    ? resolveDeepLinkInboxState(deepLinkedReport, p.userId, defaultInboxScope)
+    : { inboxFilter: 'pending' as const, inboxScope: defaultInboxScope };
+  const [inboxFilter, setInboxFilter] = useState<'pending' | 'checked' | 'all'>(initialInboxState.inboxFilter);
+  const [inboxScope, setInboxScope] = useState<'mine' | 'org'>(initialInboxState.inboxScope);
 
   const activeShift = shiftTypeId ? shiftsById.get(shiftTypeId) ?? null : null;
   const activeWindow = useMemo(
@@ -129,8 +137,8 @@ export function useAccomplishmentReports(p: AccomplishmentReportsProps) {
     initialMatchingReport?.prepared_by_title || myOp?.position || p.userJobTitle || 'Project & Maintenance Staff',
   );
   const [summaryNotes, setSummaryNotes] = useState<string>(initialMatchingReport?.summary_notes ?? '');
-  const [selectedInboxId, setSelectedInboxId] = useState<string | null>(null);
-  const [headRemarksInput, setHeadRemarksInput] = useState<string>('');
+  const [selectedInboxId, setSelectedInboxId] = useState<string | null>(deepLinkedReport?.id ?? null);
+  const [headRemarksInput, setHeadRemarksInput] = useState<string>(deepLinkedReport?.head_remarks ?? '');
   const [showPreview, setShowPreview] = useState<boolean>(true);
   const [bulkPrintOpen, setBulkPrintOpen] = useState<boolean>(false);
   const [profileSig, setProfileSig] = useState<string | null>(p.userSignatureData ?? null);

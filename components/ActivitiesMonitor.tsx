@@ -1,12 +1,15 @@
 'use client';
 
+import { useMemo } from 'react';
 import dynamic from 'next/dynamic';
-import { addIsoDays as addDays, fmtTimeManila, formatShortDayDate } from '@/lib/date';
+import { addIsoDays as addDays, fmtTimeManila, formatShortDayDate, manilaNowMinutes } from '@/lib/date';
 import { isValidCoordinate } from '@/lib/route-footprints';
 import { ACTIVITY_BY_ID, canDeleteActivity, canEditActivity, type DailyActivityRow } from '@/lib/activity-types';
 import { resolveActivityReviewer } from '@/lib/activity-report-parameters';
+import { buildDailyAccomplishmentChecks } from '@/lib/accomplishment-compliance';
 import ActivityFeedCard from '@/components/ActivityFeedCard';
 import { ActivityDetailFooter, ActivityDetailPanel } from '@/components/activities/ActivityDetailPanel';
+import DailyAccomplishmentChecks from '@/components/activities/DailyAccomplishmentChecks';
 import DutyMatrixSection from '@/components/activities/DutyMatrixSection';
 import MonitorAlertBar from '@/components/activities/MonitorAlertBar';
 import MonitorSummaryBand from '@/components/activities/MonitorSummaryBand';
@@ -25,6 +28,23 @@ const ShiftHandoversTab = dynamic(() => import('@/components/ShiftHandoversTab')
 
 export default function ActivitiesMonitor(p: ActivitiesMonitorProps) {
   const s = useActivitiesMonitorState(p);
+  const dailyChecks = useMemo(
+    () =>
+      p.canVerifyActivity
+        ? buildDailyAccomplishmentChecks({
+            date: p.date,
+            nowManilaDate: p.today,
+            nowManilaMinutes: p.nowManilaMinutes ?? manilaNowMinutes(),
+            operators: p.operators,
+            userLinks: p.userLinks ?? [],
+            shifts: p.shifts,
+            assignments: s.dateAssignments,
+            activities: s.activities,
+            reports: p.dailyReports ?? [],
+          })
+        : null,
+    [p.canVerifyActivity, p.date, p.today, p.nowManilaMinutes, p.operators, p.userLinks, p.shifts, s.dateAssignments, s.activities, p.dailyReports],
+  );
 
   const renderFeedCard = (act: DailyActivityRow) => (
     <ActivityFeedCard
@@ -151,6 +171,16 @@ export default function ActivitiesMonitor(p: ActivitiesMonitorProps) {
               onToggleFilterOp={s.setFilterOpId}
               onOpenNewLogger={s.openNewLogger}
               onToggleExpanded={() => s.setMatrixExpanded((prev) => !prev)}
+            />
+          )}
+
+          {p.canVerifyActivity && dailyChecks && (
+            <DailyAccomplishmentChecks
+              date={p.date}
+              items={dailyChecks.items}
+              summary={dailyChecks.summary}
+              filterOpId={s.filterOpId}
+              onToggleFilterOp={s.setFilterOpId}
             />
           )}
 

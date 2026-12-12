@@ -1,6 +1,6 @@
 # Supabase Migrations (`bpwi-app`)
 
-Migrations in this folder are strictly numbered (`001`–`077`) and verified by `npm test` (`lib/__tests__/migrations.test.ts`), which checks:
+Migrations in this folder are strictly numbered (`001`–`078`) and verified by `npm test` (`lib/__tests__/migrations.test.ts`), which checks:
 - Sequential numbering with no gaps or duplicates.
 - Documentation drift: every `001`–`NNN` range and "latest migration" reference in this file, the root `README.md`, and `HANDOVER.md` matches the newest file on disk, and every `NNN_name.sql` filename they cite exists. When you add a migration, update those references in the same PR.
 - Every newly created table enables Row Level Security (`ENABLE ROW LEVEL SECURITY`).
@@ -14,7 +14,7 @@ supabase db push
 ```
 
 ### Option B — Supabase SQL Editor (Manual Fallback)
-Run each file in ascending numeric order (`001_init.sql` → `077_incident_review_guard_and_policy_probe.sql`). All migrations are written idempotently (`IF NOT EXISTS`, `CREATE OR REPLACE`, `DROP POLICY IF EXISTS`).
+Run each file in ascending numeric order (`001_init.sql` → `078_accomplishment_reminders_and_nudge.sql`). All migrations are written idempotently (`IF NOT EXISTS`, `CREATE OR REPLACE`, `DROP POLICY IF EXISTS`).
 
 ## Optional Local Seeds
 Org-chart structural templates do not commit employee names in migrations. To assign local directory names outside version control, copy `supabase/seeds/org_chart.example.sql` to `supabase/seeds/org_chart.local.sql` (gitignored) or assign holders in `/org-chart`.
@@ -88,3 +88,4 @@ Org-chart structural templates do not commit employee names in migrations. To as
 - `075`: Fixes meter remark resolution: a repair that did not return the meter to service (or a draft/flagged log) no longer resolves; re-saving or verifying an unchanged repair or reading no longer closes a newer remark; undoing the repair or replacement reopens it; `resolved_on` keeps resolved remarks on the days they covered; deleting a user is no longer blocked; Head/Admin-only writes are re-asserted over the first draft of `074`; adds a `075` probe to `setup_health()`.
 - `077`: Blocks reviewers from changing the assignee / involved operators of a submitted incident report (`guard_incident_report_review_routing()`), and adds `setup_health()` probes for the `activity-media` incident photo insert policy (076 creates it inside a silent `exception when others` block) and the new guard.
 - `076`: Adds Incident Reports (`BPHRD-F-0043`): `public.incident_reports` table with Draft/Submitted/Returned/Noted workflow, operator-own & Head/Admin-all RLS, `guard_incident_report_row()` server-bound `user_signatures` Prepared/Noted stamping and immutability/content-freeze guards, `notify_on_incident_report()` in-app notifications, `audit_incident_reports` audit logging, `incident-*` private `activity-media` storage policies, and migration `076` probes in `setup_health()`.
+- `078`: Adds post-shift Accomplishment Report reminders (`notifications.dedupe_key` + unique partial index, `generate_accomplishment_reminders()` for Lead/Logger real logs 90 min after shift end, `sync_my_accomplishment_reminders()` self-sync wrapper), supervisor manual nudge RPC (`send_accomplishment_nudge()` with 4h cooldown), deep-linked report notifications + auto-clearing unread reminders on submission, and `078` probes in `setup_health()`.

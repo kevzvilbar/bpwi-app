@@ -13,9 +13,11 @@ const countMock = vi.fn<() => Promise<{ count: number | null; error: { message: 
 const listMock = vi.fn<() => Promise<{ data: unknown[] | null; error: { message: string } | null }>>();
 const updateEqMock = vi.fn<() => Promise<{ error: { message: string } | null }>>();
 const updateInMock = vi.fn<() => Promise<{ error: { message: string } | null }>>();
+const rpcMock = vi.fn<(fn: string) => Promise<{ data: number | null; error: { message: string } | null }>>();
 
 vi.mock('@/lib/supabase/client', () => ({
   supabaseBrowser: () => ({
+    rpc: (fn: string) => rpcMock(fn),
     from: (table: string) => {
       if (table !== 'notifications') throw new Error(`Unexpected table: ${table}`);
       return {
@@ -62,10 +64,12 @@ const SAMPLE_NOTIFS = [
 describe('NotificationBell error rollback', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    window.sessionStorage.clear();
     countMock.mockResolvedValue({ count: 2, error: null });
     listMock.mockResolvedValue({ data: SAMPLE_NOTIFS, error: null });
     updateEqMock.mockResolvedValue({ error: null });
     updateInMock.mockResolvedValue({ error: null });
+    rpcMock.mockResolvedValue({ data: 0, error: null });
   });
 
   it('rolls back single notification read state and shows alert when update fails', async () => {
@@ -122,5 +126,40 @@ describe('NotificationBell error rollback', () => {
     });
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Notifications (1 unread)' })).toBeInTheDocument();
+  });
+
+  it('syncs post-shift accomplishment reminders lazily and highlights reminder items with deep link', async () => {
+    const user = userEvent.setup();
+    listMock.mockResolvedValue({
+      data: [
+        {
+          id: 'n-rem',
+          kind: 'report_reminder',
+          title: 'Accomplishment Report Missing',
+          body: 'You logged 2 activities on 2026-12-10 — please submit your BPEMS-F-002 report.',
+          href: '/reports?tab=my&date=2026-12-10',
+          is_read: false,
+          created_at: '2026-12-10T08:30:00Z',
+        },
+      ],
+      error: null,
+    });
+    countMock.mockResolvedValue({ count: 1, error: null });
+
+    render(<NotificationBell hasUser={true} />);
+
+    await waitFor(() => {
+      expect(rpcMock).toHaveBeenCalledWith('sync_my_accomplishment_reminders');
+    });
+
+    await user.click(await screen.findByRole('button', { name: 'Notifications (1 unread)' }));
+    const reminderBtn = await screen.findByRole('button', { name: /Accomplishment Report Missing/i });
+    expect(reminderBtn.className).toContain('notif-row-reminder');
+    expect(screen.getByText(/Post-shift reminder/i)).toBeInTheDocument();
+
+    await user.click(reminderBtn);
+    await waitFor(() => {
+      expect(pushMock).toHaveBeenCalledWith('/reports?tab=my&date=2026-12-10');
+    });
   });
 });

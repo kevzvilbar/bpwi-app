@@ -10,8 +10,10 @@ import {
   type KpiOp,
   type KpiShift,
 } from '@/components/kpi/useActivitiesKpiData';
+import KpiAccomplishmentMatrix from '@/components/kpi/KpiAccomplishmentMatrix';
 import KpiOperatorScorecard from '@/components/kpi/KpiOperatorScorecard';
 import KpiGensetHealthCard from '@/components/kpi/KpiGensetHealthCard';
+import type { ComplianceUserLinkInput } from '@/lib/accomplishment-compliance';
 
 const BAR_TRACK_STYLE = { height: 8, background: 'var(--surface-muted)', borderRadius: 999, overflow: 'hidden' };
 
@@ -50,15 +52,21 @@ function BreakdownCard({
 
 export default function ActivitiesKpiTab(p: {
   anchorDate: string;
+  today?: string;
+  nowManilaMinutes?: number;
   operators: KpiOp[];
+  userLinks?: ComplianceUserLinkInput[];
   areas: KpiArea[];
   shifts: KpiShift[];
 }) {
   const [periodDays, setPeriodDays] = useState<7 | 30 | 90>(30);
   const kpi = useActivitiesKpiData({
     anchorDate: p.anchorDate,
+    today: p.today,
+    nowManilaMinutes: p.nowManilaMinutes,
     periodDays,
     operators: p.operators,
+    userLinks: p.userLinks,
     areas: p.areas,
     shifts: p.shifts,
   });
@@ -125,6 +133,8 @@ export default function ActivitiesKpiTab(p: {
           items={kpi.stationCounts}
         />
       </div>
+
+      <KpiAccomplishmentMatrix matrix={kpi.accomplishmentMatrix} />
 
       <KpiOperatorScorecard periodDays={periodDays} operatorRows={kpi.operatorRows} />
 

@@ -24,6 +24,7 @@ import {
   runMeterRemarksIncidentsAndFinalPolicyAudit,
   runSecurityHardeningAndOrgChart,
 } from './sql-integration/07-security-remarks-incidents-and-audit.ts';
+import { runAccomplishmentRemindersAndNudge } from './sql-integration/08-accomplishment-reminders-and-nudge.ts';
 
 describe('PGlite SQL migrations (all) execution & security invariants', () => {
   let ctx: SqlIntegrationContext;
@@ -86,5 +87,9 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
 
   it('enforces Pavia meter remarks, incident report lifecycle/reviewer guards, and end-state policy audit (074–077)', async () => {
     await runMeterRemarksIncidentsAndFinalPolicyAudit(ctx);
+  });
+
+  it('enforces post-shift accomplishment reminders, 90m grace window, deep links, auto-read, and supervisor nudge RPC (078)', async () => {
+    await runAccomplishmentRemindersAndNudge(ctx);
   });
 });

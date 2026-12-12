@@ -50,6 +50,7 @@ export interface AccomplishmentReportsProps {
   operatorId: string | null;
   today: string;
   initialTab?: string;
+  initialSelectedReportId?: string | null;
   initialDefaultDate?: string;
   initialDefaultShiftId?: string;
   initialAutoDetectedReason?: string | null;

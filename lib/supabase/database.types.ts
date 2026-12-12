@@ -863,6 +863,7 @@ export type Database = {
           body: string | null;
           href: string | null;
           is_read: boolean;
+          dedupe_key: string | null;
           created_at: string;
         };
         Insert: {
@@ -874,6 +875,7 @@ export type Database = {
           body?: string | null;
           href?: string | null;
           is_read?: boolean;
+          dedupe_key?: string | null;
           created_at?: string;
         };
         Update: {
@@ -885,6 +887,7 @@ export type Database = {
           body?: string | null;
           href?: string | null;
           is_read?: boolean;
+          dedupe_key?: string | null;
           created_at?: string;
         };
         Relationships: [];
@@ -2483,10 +2486,10 @@ export type Database = {
         Args: Record<PropertyKey, never>;
         Returns: Json;
       };
-      setup_health: {
-        Args: Record<PropertyKey, never>;
-        Returns: Json;
-      };
+      setup_health: { Args: Record<PropertyKey, never>; Returns: Json };
+      generate_accomplishment_reminders: { Args: { p_target_user_id?: string | null; p_now?: string }; Returns: number };
+      sync_my_accomplishment_reminders: { Args: Record<PropertyKey, never>; Returns: number };
+      send_accomplishment_nudge: { Args: { p_target_user_id: string; p_report_date: string; p_shift_type_id?: string | null; p_note?: string | null }; Returns: Json };
       list_staff_phone_numbers: {
         Args: Record<PropertyKey, never>;
         Returns: Array<{

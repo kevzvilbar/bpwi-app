@@ -9,11 +9,13 @@ import {
   fetchUnreadNotificationsCount,
   markNotificationRead,
   markNotificationsReadBatch,
+  syncMyAccomplishmentReminders,
   type NotificationRow,
 } from '@/lib/notifications-api';
 
 const COUNT_COOLDOWN_MS = 180_000;
 const ITEMS_COOLDOWN_MS = 60_000;
+const REMINDER_SYNC_COOLDOWN_MS = 15 * 60_000;
 
 export default function NotificationBell({ hasUser }: { hasUser: boolean }) {
   const router = useRouter();
@@ -25,25 +27,42 @@ export default function NotificationBell({ hasUser }: { hasUser: boolean }) {
   const boxRef = useRef<HTMLDivElement | null>(null);
   const lastCountFetchRef = useRef<number>(0);
   const lastItemsFetchRef = useRef<number>(0);
+  const lastReminderSyncRef = useRef<number>(0);
   const itemsLoadedRef = useRef<boolean>(false);
+
+  const maybeSyncReminders = useCallback(async () => {
+    if (!hasUser) return;
+    const now = Date.now();
+    if (lastReminderSyncRef.current > 0 && now - lastReminderSyncRef.current < REMINDER_SYNC_COOLDOWN_MS) {
+      return;
+    }
+    lastReminderSyncRef.current = now;
+    await syncMyAccomplishmentReminders(supabaseBrowser);
+  }, [hasUser]);
 
   const loadUnreadCount = useCallback(async () => {
     if (!hasUser) return;
     lastCountFetchRef.current = Date.now();
+    await maybeSyncReminders();
     const count = await fetchUnreadNotificationsCount(supabaseBrowser);
     if (count !== null) {
       setUnreadCount(count);
     }
-  }, [hasUser]);
+  }, [hasUser, maybeSyncReminders]);
 
   const loadNotifications = useCallback(async (force = false) => {
     if (!hasUser) return;
     const now = Date.now();
-    if (!force && itemsLoadedRef.current && now - lastItemsFetchRef.current < ITEMS_COOLDOWN_MS) {
+    const reminderDue =
+      lastReminderSyncRef.current === 0 || now - lastReminderSyncRef.current >= REMINDER_SYNC_COOLDOWN_MS;
+    if (!force && !reminderDue && itemsLoadedRef.current && now - lastItemsFetchRef.current < ITEMS_COOLDOWN_MS) {
       return;
     }
     setActionError('');
     setLoading(true);
+    if (reminderDue) {
+      await maybeSyncReminders();
+    }
     const rows = await fetchRecentNotifications(supabaseBrowser, 20);
     setLoading(false);
     if (rows) {
@@ -57,7 +76,7 @@ export default function NotificationBell({ hasUser }: { hasUser: boolean }) {
         void loadUnreadCount();
       }
     }
-  }, [hasUser, loadUnreadCount]);
+  }, [hasUser, loadUnreadCount, maybeSyncReminders]);
 
   useEffect(() => {
     if (!hasUser) return;
@@ -174,29 +193,37 @@ export default function NotificationBell({ hasUser }: { hasUser: boolean }) {
           ) : items.length === 0 ? (
             <div className="notif-empty">No notifications yet.</div>
           ) : (
-            items.map((n) => (
-              <button
-                key={n.id}
-                type="button"
-                className={`notif-row${n.is_read ? '' : ' is-unread'}`}
-                onClick={() => void markRead(n)}
-              >
-                <div className="notif-row-head">
-                  <span className={`notif-row-title${n.is_read ? '' : ' is-unread'}`}>{n.title}</span>
-                  {!n.is_read && <span className="notif-dot" />}
-                </div>
-                {n.body && <span className="notif-row-body">{n.body}</span>}
-                <span className="notif-row-time">
-                  {new Date(n.created_at).toLocaleString('en-PH', {
-                    timeZone: 'Asia/Manila',
-                    month: 'short',
-                    day: 'numeric',
-                    hour: 'numeric',
-                    minute: '2-digit',
-                  })}
-                </span>
-              </button>
-            ))
+            items.map((n) => {
+              const isReminder = n.kind === 'report_reminder' || n.kind === 'report_reminder_nudge';
+              return (
+                <button
+                  key={n.id}
+                  type="button"
+                  className={`notif-row${n.is_read ? '' : ' is-unread'}${isReminder ? ' notif-row-reminder' : ''}`}
+                  onClick={() => void markRead(n)}
+                >
+                  <div className="notif-row-head">
+                    <span className={`notif-row-title${n.is_read ? '' : ' is-unread'}`}>{n.title}</span>
+                    {!n.is_read && <span className="notif-dot" />}
+                  </div>
+                  {n.body && <span className="notif-row-body">{n.body}</span>}
+                  <span className="notif-row-time">
+                    {isReminder && (
+                      <span className="notif-reminder-cue">
+                        {n.kind === 'report_reminder_nudge' ? 'Supervisor reminder' : 'Post-shift reminder'} ·{' '}
+                      </span>
+                    )}
+                    {new Date(n.created_at).toLocaleString('en-PH', {
+                      timeZone: 'Asia/Manila',
+                      month: 'short',
+                      day: 'numeric',
+                      hour: 'numeric',
+                      minute: '2-digit',
+                    })}
+                  </span>
+                </button>
+              );
+            })
           )}
         </div>
       )}

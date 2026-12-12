@@ -12,6 +12,13 @@ export interface NotificationRow {
   created_at: string;
 }
 
+export interface AccomplishmentNudgeResult {
+  ok: boolean;
+  reason?: 'already_submitted' | 'cooldown' | 'error';
+  error?: string;
+  sentAt?: string;
+}
+
 export async function fetchUnreadNotificationsCount(
   getClient: NotificationsApiClientFactory,
 ): Promise<number | null> {
@@ -61,5 +68,53 @@ export async function markNotificationsReadBatch(
     return { ok: !error };
   } catch {
     return { ok: false };
+  }
+}
+
+/**
+ * Lazily evaluates the signed-in user's own real logs (past the 90-minute post-shift grace window)
+ * and creates idempotent missing/draft accomplishment reminders. Safe to call even before migration 078.
+ */
+export async function syncMyAccomplishmentReminders(
+  getClient: NotificationsApiClientFactory,
+): Promise<{ inserted: number }> {
+  try {
+    const { data, error } = await getClient().rpc('sync_my_accomplishment_reminders');
+    if (error) return { inserted: 0 };
+    return { inserted: typeof data === 'number' && Number.isFinite(data) ? data : 0 };
+  } catch {
+    return { inserted: 0 };
+  }
+}
+
+/** Sends a supervisor manual reminder notification via the authenticated API route. */
+export async function sendAccomplishmentNudge(payload: {
+  targetUserId: string;
+  reportDate: string;
+  shiftTypeId?: string | null;
+  note?: string | null;
+}): Promise<AccomplishmentNudgeResult> {
+  try {
+    const res = await fetch('/api/reports/nudge', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const json = (await res.json().catch(() => ({}))) as {
+      ok?: boolean;
+      reason?: 'already_submitted' | 'cooldown';
+      error?: string;
+      sentAt?: string;
+    };
+    if (res.ok && json.ok) {
+      return { ok: true, sentAt: json.sentAt };
+    }
+    return {
+      ok: false,
+      reason: json.reason ?? 'error',
+      error: json.error ?? 'Could not send reminder.',
+    };
+  } catch {
+    return { ok: false, reason: 'error', error: 'Network error while sending reminder.' };
   }
 }

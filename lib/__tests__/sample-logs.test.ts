@@ -42,7 +42,11 @@ describe('sample-logs helpers', () => {
     );
     assert.ok(kpiFnMatch, 'fetchKpiDashboardData must exist in lib/reporting-queries-api.ts');
     const isSampleFilterCount = (kpiFnMatch[0].match(/\.eq\('is_sample',\s*false\)/g) ?? []).length;
-    assert.equal(isSampleFilterCount, 3, 'fetchKpiDashboardData must filter is_sample=false on acts, gensetActs, and jobOrders queries');
+    assert.equal(
+      isSampleFilterCount,
+      4,
+      'fetchKpiDashboardData must filter is_sample=false on acts, gensetActs, jobOrders, and accomplishment_reports queries',
+    );
 
     const waterLossSrc = fs.readFileSync(path.resolve(process.cwd(), 'components/ActivitiesWaterLossTab.tsx'), 'utf8');
     assert.match(waterLossSrc, /fetchWaterLossActivities/);

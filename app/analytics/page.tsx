@@ -1,9 +1,10 @@
 import { redirect } from 'next/navigation';
 import { getProfile } from '@/lib/profile';
-import { manilaToday } from '@/lib/date';
+import { manilaNowMinutes, manilaToday } from '@/lib/date';
 import { fetchPmLocations, isMissingPmLocationsTableError, type PmLocationRow } from '@/lib/pm-locations';
 import { resolveAnalyticsTab } from '@/lib/navigation';
 import type { ActivityProfileLookup } from '@/lib/activity-report-parameters';
+import type { ComplianceUserLinkInput } from '@/lib/accomplishment-compliance';
 import AnalyticsWorkspace from '@/components/AnalyticsWorkspace';
 
 export const dynamic = 'force-dynamic';
@@ -30,7 +31,7 @@ export default async function AnalyticsPage({
       .order('sort_order'),
     p.sb
       .from('user_profiles')
-      .select('id, full_name, job_title, role')
+      .select('id, full_name, job_title, role, operator_id, is_active')
       .order('full_name'),
     p.sb
       .from('area_codes')
@@ -65,6 +66,8 @@ export default async function AnalyticsPage({
         orgName={p.orgName}
         operators={opsRes.data ?? []}
         profiles={profilesRes.error ? [] : ((profilesRes.data ?? []) as ActivityProfileLookup[])}
+        userLinks={profilesRes.error ? [] : ((profilesRes.data ?? []) as ComplianceUserLinkInput[])}
+        nowManilaMinutes={manilaNowMinutes()}
         areas={areasRes.data ?? []}
         shifts={shiftsRes.data ?? []}
         pmLocations={pmLocations}

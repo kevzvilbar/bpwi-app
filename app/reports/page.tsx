@@ -12,19 +12,36 @@ import {
   type OperatorShiftAssignmentInput,
   type ShiftTypeWindowInput,
 } from '@/lib/accomplishment-shift-window';
+import { parseReportDeepLinkParams } from '@/lib/accomplishment-compliance';
 import AccomplishmentReports from '@/components/AccomplishmentReports';
 import type { DailyActivityRow } from '@/lib/activity-types';
 import type { AccomplishmentReportRow, PaviaDailyReadingForReport } from '@/lib/accomplishment-form';
 
 export const dynamic = 'force-dynamic';
 
-export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
+export default async function ReportsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string; report?: string; date?: string; shift?: string }>;
+}) {
   const sp = await searchParams;
+  const deepLink = parseReportDeepLinkParams(sp);
   const { sb, user, role, orgId, operatorId, name, jobTitle, signatureData, canLogSampleActivity, canVerifyActivity } = await getProfile();
   const today = manilaToday();
   const nowMinutes = manilaNowMinutes();
   const ownActFilter = buildOwnActivityOrFilter(user?.id, operatorId);
-  const adjacentDates = [addIsoDays(today, -2), addIsoDays(today, -1), today, addIsoDays(today, 1)];
+  const anchorDate = deepLink.date ?? today;
+  const adjacentDates = Array.from(
+    new Set([
+      addIsoDays(today, -2),
+      addIsoDays(today, -1),
+      today,
+      addIsoDays(today, 1),
+      addIsoDays(anchorDate, -1),
+      anchorDate,
+      addIsoDays(anchorDate, 1),
+    ]),
+  );
 
   const fetchReportsQuery = (cols: string) => {
     let q = sb
@@ -71,14 +88,42 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const shiftsById = new Map(shifts.map((s) => [s.id, s]));
   const myAssignments = (myAsgRes.data ?? []) as OperatorShiftAssignmentInput[];
 
-  const defaultTarget = resolveDefaultReportTarget({
+  const computedTarget = resolveDefaultReportTarget({
     today,
     nowMinutes,
     assignments: myAssignments,
     shiftsById,
   });
+  const scheduledDeepLinkShift = deepLink.date
+    ? myAssignments.find((a) => a.schedule_date === deepLink.date)?.shift_type_id ?? ''
+    : '';
+  const defaultTarget = deepLink.date
+    ? {
+        reportDate: deepLink.date,
+        shiftTypeId:
+          (deepLink.shiftId && shiftsById.has(deepLink.shiftId) ? deepLink.shiftId : '') ||
+          (scheduledDeepLinkShift && shiftsById.has(scheduledDeepLinkShift) ? scheduledDeepLinkShift : ''),
+        autoDetectedReason: null,
+      }
+    : computedTarget;
   const defaultShift = defaultTarget.shiftTypeId ? shiftsById.get(defaultTarget.shiftTypeId) ?? null : null;
   const defaultWindow = buildShiftReportWindow(defaultTarget.reportDate, defaultShift);
+
+  const rawReports: unknown[] = [...(reportsRes.data ?? [])];
+  const migrationMissing = Boolean(reportsRes.error && /accomplishment_reports/i.test(reportsRes.error.message));
+
+  if (!migrationMissing && deepLink.reportId && !rawReports.some((r) => (r as { id?: string }).id === deepLink.reportId)) {
+    const deepRes = await sb
+      .from('accomplishment_reports')
+      .select(ACCOMPLISHMENT_REPORT_COLUMNS)
+      .eq('organization_id', orgId)
+      .eq('id', deepLink.reportId)
+      .maybeSingle();
+    if (!deepRes.error && deepRes.data) {
+      rawReports.unshift(deepRes.data);
+    }
+  }
+  const initialReportsList = rawReports as AccomplishmentReportRow[];
 
   const [actsRes, paviaRes] = await Promise.all([
     ownActFilter
@@ -109,8 +154,6 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     ? await sb.from('operators').select('id, full_name, position').eq('is_active', true).order('sort_order')
     : opsPrimary;
 
-  const migrationMissing = Boolean(reportsRes.error && /accomplishment_reports/i.test(reportsRes.error.message));
-
   const loadErrors = Array.from(
     new Set(
       [
@@ -127,6 +170,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
 
   return (
     <AccomplishmentReports
+      key={`${deepLink.reportId ?? ''}|${deepLink.date ?? ''}|${deepLink.shiftId ?? ''}`}
       orgId={orgId}
       userId={user?.id ?? ''}
       userName={name}
@@ -135,7 +179,8 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       userSignatureData={signatureData}
       operatorId={operatorId}
       today={today}
-      initialTab={sp.tab}
+      initialTab={deepLink.tab}
+      initialSelectedReportId={deepLink.reportId}
       initialDefaultDate={defaultTarget.reportDate}
       initialDefaultShiftId={defaultTarget.shiftTypeId}
       initialAutoDetectedReason={defaultTarget.autoDetectedReason}
@@ -148,7 +193,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       areas={areasRes.data ?? []}
       initialActivities={(actsRes.data ?? []) as DailyActivityRow[]}
       initialPaviaReadings={paviaRes.data}
-      initialReports={migrationMissing ? [] : ((reportsRes.data ?? []) as unknown as AccomplishmentReportRow[])}
+      initialReports={migrationMissing ? [] : initialReportsList}
       migrationMissing={migrationMissing}
       error={!migrationMissing ? loadErrors.join(' · ') : ''}
     />

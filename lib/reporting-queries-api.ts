@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AccomplishmentReportRow, PaviaDailyReadingForReport } from './accomplishment-form.ts';
+import type { ComplianceReportInput } from './accomplishment-compliance.ts';
 import type { OperatorShiftAssignmentInput } from './accomplishment-shift-window.ts';
 import type { DailyActivityRow } from './activity-types.ts';
 import { getErrorMessage } from './error-utils.ts';
@@ -8,6 +9,7 @@ import { isMissingCompletedByColumnError } from './pm-credit.ts';
 import {
   ACCOMPLISHMENT_REPORT_COLUMNS,
   ACCOMPLISHMENT_REPORT_COLUMNS_058,
+  ACCOMPLISHMENT_REPORT_COMPLIANCE_COLUMNS,
   DAILY_ACTIVITY_GENSET_COLUMNS,
   DAILY_ACTIVITY_GENSET_COLUMNS_056,
   DAILY_ACTIVITY_KPI_COLUMNS,
@@ -43,6 +45,7 @@ export type KpiActRow = {
   activity_date: string;
   activity_type: string;
   status: string;
+  logged_by?: string | null;
   lead_operator_id: string | null;
   crew_operator_ids: string[] | null;
   area_code_id: string | null;
@@ -93,6 +96,7 @@ export async function fetchKpiDashboardData(
   assignments: KpiAsgRow[];
   pmTasks: KpiPmRow[];
   jobOrders: KpiJoRow[];
+  reports: ComplianceReportInput[];
   error: string | null;
 }> {
   const sb = getClient();
@@ -122,7 +126,7 @@ export async function fetchKpiDashboardData(
       .order('activity_date', { ascending: false })
       .limit(100);
 
-  const [actsRes, gensetPrimaryRes, gensetListRes, asgRes, pmPrimaryRes, joRes] = await Promise.all([
+  const [actsRes, gensetPrimaryRes, gensetListRes, asgRes, pmPrimaryRes, joRes, reportsRes] = await Promise.all([
     fetchAllClient<KpiActRow>(async (from, to) => {
       const { data, error } = await sb
         .from('daily_activities')
@@ -160,6 +164,17 @@ export async function fetchKpiDashboardData(
         .range(from, to);
       return { data: data as KpiJoRow[] | null, error };
     }),
+    fetchAllClient<ComplianceReportInput>(async (from, to) => {
+      const { data, error } = await sb
+        .from('accomplishment_reports')
+        .select(ACCOMPLISHMENT_REPORT_COMPLIANCE_COLUMNS)
+        .eq('is_sample', false)
+        .gte('report_date', fetchStart)
+        .lte('report_date', anchorDate)
+        .order('report_date', { ascending: false })
+        .range(from, to);
+      return { data: data as ComplianceReportInput[] | null, error };
+    }),
   ]);
 
   const gensetRes =
@@ -175,7 +190,16 @@ export async function fetchKpiDashboardData(
   const firstErr =
     actsRes.error || gensetRes.error?.message || asgRes.error || pmRes.error || joRes.error || null;
   if (firstErr) {
-    return { acts: [], gensetActs: [], gensets: [], assignments: [], pmTasks: [], jobOrders: [], error: firstErr };
+    return {
+      acts: [],
+      gensetActs: [],
+      gensets: [],
+      assignments: [],
+      pmTasks: [],
+      jobOrders: [],
+      reports: [],
+      error: firstErr,
+    };
   }
 
   const rawGensetActs: unknown = gensetRes.data ?? [];
@@ -189,6 +213,7 @@ export async function fetchKpiDashboardData(
     assignments: asgRes.data,
     pmTasks: pmRes.data,
     jobOrders: joRes.data,
+    reports: reportsRes.error ? [] : reportsRes.data,
     error: null,
   };
 }

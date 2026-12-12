@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { addIsoDays as addDays } from '@/lib/date';
 import { NAV_TAB_SYNC_EVENT, resolveAnalyticsTab, type AnalyticsTabId } from '@/lib/navigation';
 import type { ActivityProfileLookup } from '@/lib/activity-report-parameters';
+import type { ComplianceUserLinkInput } from '@/lib/accomplishment-compliance';
 import type { PmLocationRow } from '@/lib/pm-locations';
 import type { KpiArea, KpiOp, KpiShift } from '@/components/kpi/useActivitiesKpiData';
 import { DatePickerButton, PageHeader, SegmentedTabs } from '@/components/ui';
@@ -21,6 +22,8 @@ export interface AnalyticsWorkspaceProps {
   orgName: string;
   operators: KpiOp[];
   profiles: ActivityProfileLookup[];
+  userLinks?: ComplianceUserLinkInput[];
+  nowManilaMinutes?: number;
   areas: Array<KpiArea & { sub_sites?: string[] }>;
   shifts: KpiShift[];
   pmLocations: PmLocationRow[];
@@ -33,6 +36,8 @@ export default function AnalyticsWorkspace({
   orgName,
   operators,
   profiles,
+  userLinks,
+  nowManilaMinutes,
   areas,
   shifts,
   pmLocations,
@@ -125,7 +130,10 @@ export default function AnalyticsWorkspace({
       {tab === 'kpis' && (
         <ActivitiesKpiTab
           anchorDate={anchorDate}
+          today={today}
+          nowManilaMinutes={nowManilaMinutes}
           operators={operators}
+          userLinks={userLinks}
           areas={areas}
           shifts={shifts}
         />

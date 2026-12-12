@@ -2,8 +2,9 @@ import { reviewWindowStart } from '@/lib/activity-review-queue';
 import { redirect } from 'next/navigation';
 import { deriveFacilityStatuses } from '@/lib/facility-outage';
 import { getProfile } from '@/lib/profile';
-import { manilaToday } from '@/lib/date';
+import { manilaNowMinutes, manilaToday } from '@/lib/date';
 import {
+  ACCOMPLISHMENT_REPORT_COMPLIANCE_COLUMNS,
   buildOwnActivityOrFilter,
   DAILY_ACTIVITY_LIST_COLUMNS,
   JOB_ORDER_COLUMNS,
@@ -11,6 +12,7 @@ import {
   PM_TASK_MONITOR_COLUMNS_LEGACY,
   SHIFT_HANDOVER_COLUMNS,
 } from '@/lib/query-columns';
+import type { ComplianceReportInput, ComplianceUserLinkInput } from '@/lib/accomplishment-compliance';
 import { isMissingCompletedByColumnError } from '@/lib/pm-credit';
 import { fetchPmLocations, isMissingPmLocationsTableError, type PmLocationRow } from '@/lib/pm-locations';
 import { type GensetRow } from '@/lib/gensets';
@@ -82,7 +84,7 @@ export default async function ActivitiesPage({
   const overdueFrom = addDays(date, -180);
   const ownActFilter = !p.canVerifyActivity ? buildOwnActivityOrFilter(p.user?.id, p.operatorId) : null;
 
-  const [areasPrimary, opsRes, staffPhonesRes, profilesRes, shiftsRes, asgRes, standbyRes, pmPrimary, actRes, openJoRes, recentClosedJoRes, hoRes, locationsRes, routeBasesRes, paviaTodayRes, recentActsTrendRes, paviaTrendRes, gensetsRes, openAsgRes, outageRes, reviewQueueRes] = await Promise.all([
+  const [areasPrimary, opsRes, staffPhonesRes, profilesRes, shiftsRes, asgRes, standbyRes, pmPrimary, actRes, openJoRes, recentClosedJoRes, hoRes, locationsRes, routeBasesRes, paviaTodayRes, recentActsTrendRes, paviaTrendRes, gensetsRes, openAsgRes, outageRes, reviewQueueRes, dailyReportsRes] = await Promise.all([
     p.sb
       .from('area_codes')
       .select('id, code, name, category, background_color, text_color, sub_sites')
@@ -95,7 +97,7 @@ export default async function ActivitiesPage({
     fetchStaffPhoneMaps(p.sb, p.role),
     p.sb
       .from('user_profiles')
-      .select('id, full_name, job_title, role')
+      .select('id, full_name, job_title, role, operator_id, is_active')
       .order('full_name'),
     p.sb
       .from('shift_types')
@@ -192,6 +194,13 @@ export default async function ActivitiesPage({
       if (ownActFilter) q = q.or(ownActFilter);
       return q;
     })(),
+    p.canVerifyActivity
+      ? p.sb
+          .from('accomplishment_reports')
+          .select(ACCOMPLISHMENT_REPORT_COMPLIANCE_COLUMNS)
+          .eq('report_date', date)
+          .eq('is_sample', false)
+      : Promise.resolve({ data: [], error: null }),
   ]);
 
   const joError = openJoRes.error ?? recentClosedJoRes.error;
@@ -307,6 +316,16 @@ export default async function ActivitiesPage({
         canViewStaffPhones(p.role),
       )}
       profiles={profilesRes.error ? [] : ((profilesRes.data ?? []) as ActivityProfileLookup[])}
+      userLinks={profilesRes.error ? [] : ((profilesRes.data ?? []) as ComplianceUserLinkInput[])}
+      dailyReports={
+        dailyReportsRes.error
+          ? []
+          : (dailyReportsRes.data ?? []).map((r) => ({
+              ...r,
+              status: r.status as ComplianceReportInput['status'],
+            }))
+      }
+      nowManilaMinutes={manilaNowMinutes()}
       shifts={shiftsRes.data ?? []}
       areas={areasRes.data ?? []}
       assignments={asgRes.data ?? []}

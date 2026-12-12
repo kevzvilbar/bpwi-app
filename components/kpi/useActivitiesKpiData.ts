@@ -25,10 +25,24 @@ import {
   hydrateGensetMonitoringDetails,
   type GensetStandbyVerdict,
 } from '@/lib/genset-monitoring';
+import { manilaNowMinutes, manilaToday } from '@/lib/date';
+import {
+  buildKpiAccomplishmentMatrix,
+  type ComplianceReportInput,
+  type ComplianceUserLinkInput,
+  type OperatorComplianceStats,
+} from '@/lib/accomplishment-compliance';
 
 export type KpiOp = { id: string; full_name: string; position: string | null };
 export type KpiArea = { id: string; code: string; name: string | null; category: string };
-export type KpiShift = { id: string; code: string; duration_hours: number; is_off: boolean };
+export type KpiShift = {
+  id: string;
+  code: string;
+  duration_hours: number;
+  is_off: boolean;
+  start_time?: string | null;
+  end_time?: string | null;
+};
 
 type KpiDataset = {
   fetchedDays: 7 | 30 | 90;
@@ -38,6 +52,7 @@ type KpiDataset = {
   assignments: KpiAsg[];
   pmTasks: KpiPm[];
   jobOrders: KpiJo[];
+  reports: ComplianceReportInput[];
 };
 
 export interface KpiOperatorRow {
@@ -57,6 +72,7 @@ export interface KpiOperatorRow {
   avgTatHours: number | null;
   onTimePct: number | null;
   totalOutput: number;
+  compliance: OperatorComplianceStats;
 }
 
 export interface KpiSummary {
@@ -137,12 +153,15 @@ function computeJoSlaStats(doneJos: KpiJo[]): { avgTatHours: number | null; onTi
 /** Loads, caches, and aggregates 7/30/90-day operational KPI scorecards and genset PMS telemetry. */
 export function useActivitiesKpiData(params: {
   anchorDate: string;
+  today?: string;
+  nowManilaMinutes?: number;
   periodDays: 7 | 30 | 90;
   operators: KpiOp[];
+  userLinks?: ComplianceUserLinkInput[];
   areas: KpiArea[];
   shifts: KpiShift[];
 }) {
-  const { anchorDate, periodDays, operators, areas, shifts } = params;
+  const { anchorDate, today, nowManilaMinutes, periodDays, operators, userLinks, areas, shifts } = params;
   const [dataset, setDataset] = useState<KpiDataset | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [errMsg, setErrMsg] = useState<string>('');
@@ -181,6 +200,7 @@ export function useActivitiesKpiData(params: {
         assignments: res.assignments,
         pmTasks: res.pmTasks,
         jobOrders: res.jobOrders,
+        reports: res.reports,
       };
       cacheRef.current = { anchorDate, dataset: nextData };
       setDataset(nextData);
@@ -221,7 +241,38 @@ export function useActivitiesKpiData(params: {
     [dataset, startDate, anchorDate],
   );
 
+  const accomplishmentMatrix = useMemo(
+    () =>
+      buildKpiAccomplishmentMatrix({
+        startDate,
+        anchorDate,
+        matrixDays: 7,
+        nowManilaDate: today ?? manilaToday(),
+        nowManilaMinutes: nowManilaMinutes ?? manilaNowMinutes(),
+        operators,
+        userLinks: userLinks ?? [],
+        shifts,
+        assignments: periodAsgs,
+        activities: periodActs,
+        reports: dataset?.reports ?? [],
+      }),
+    [startDate, anchorDate, today, nowManilaMinutes, operators, userLinks, shifts, periodAsgs, periodActs, dataset?.reports],
+  );
+
   const operatorRows = useMemo<KpiOperatorRow[]>(() => {
+    const emptyCompliance: OperatorComplianceStats = {
+      loggedDays: 0,
+      submittedDays: 0,
+      checkedDays: 0,
+      pendingReviewDays: 0,
+      returnedDays: 0,
+      draftDays: 0,
+      missingOverdueDays: 0,
+      compliancePct: null,
+      latestPendingReportId: null,
+      latestReturnedReportId: null,
+      latestCheckedReportId: null,
+    };
     const rows = operators.map((op) => {
       let dutyDays = 0;
       let dutyHours = 0;
@@ -261,12 +312,13 @@ export function useActivitiesKpiData(params: {
         avgTatHours,
         onTimePct,
         totalOutput: opActs.length + pmStats.doneCount + doneJos.length,
+        compliance: accomplishmentMatrix.statsByOperatorId.get(op.id) ?? emptyCompliance,
       };
     });
 
     rows.sort((a, b) => b.totalOutput - a.totalOutput || b.dutyDays - a.dutyDays || a.op.full_name.localeCompare(b.op.full_name));
     return rows;
-  }, [operators, periodAsgs, periodActs, periodPms, periodJos, shiftBy, nonWorkingAreaIds]);
+  }, [operators, periodAsgs, periodActs, periodPms, periodJos, shiftBy, nonWorkingAreaIds, accomplishmentMatrix]);
 
   const summary = useMemo<KpiSummary>(() => {
     const totalActs = periodActs.length;
@@ -387,5 +439,6 @@ export function useActivitiesKpiData(params: {
     gensetLogs,
     gensets: dataset?.gensets ?? [],
     gensetHealthCounts,
+    accomplishmentMatrix,
   };
 }
