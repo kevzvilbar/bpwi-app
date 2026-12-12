@@ -8,8 +8,6 @@ import {
   findActiveGensetsAtFacilityRoot,
   GENSET_STATUS_LABELS,
   isGensetHostableLocation,
-  isMissingGensetAssignmentsTableError,
-  isMissingGensetsTableError,
   normalizeGensetKey,
   resolveGensetFacilityRoot,
   type GensetAssignmentRow,
@@ -17,6 +15,13 @@ import {
   type GensetStatus,
   type GensetTransferRow,
 } from '@/lib/gensets';
+import {
+  createGenset,
+  deleteGenset,
+  fetchGensetHistory,
+  saveGensetEdit,
+  swapGensetsRpc,
+} from '@/lib/gensets-api';
 import type { PmLocationOption } from '@/lib/pm-locations';
 
 interface GensetsManagerProps {
@@ -85,30 +90,22 @@ export default function GensetsManager({
     setBusy(true);
     setErrorMsg('');
     const cleanLoc = newStatus === 'active' ? (newLocation.trim() || null) : null;
-    const { data, error } = await supabaseBrowser()
-      .from('gensets')
-      .insert({
-        organization_id: orgId,
-        control_no: ctrl,
-        kva_rating: newKva.trim() || null,
-        brand_model: newBrand.trim() || null,
-        status: newStatus,
-        current_location: cleanLoc,
-      })
-      .select('id, control_no, brand_model, kva_rating, fuel_type, status, current_location, notes')
-      .single();
+    const { data, error } = await createGenset(supabaseBrowser, {
+      orgId,
+      controlNo: ctrl,
+      kvaRating: newKva.trim() || null,
+      brandModel: newBrand.trim() || null,
+      status: newStatus,
+      currentLocation: cleanLoc,
+    });
     setBusy(false);
 
     if (error) {
-      setErrorMsg(
-        isMissingGensetsTableError(error)
-          ? 'Gensets registry table is not installed yet. Run migration 033_genset_registry.sql first.'
-          : error.message,
-      );
+      setErrorMsg(error);
       return;
     }
     if (data) {
-      setGensets((prev) => [...prev, data as GensetRow].sort((a, b) => a.control_no.localeCompare(b.control_no)));
+      setGensets((prev) => [...prev, data].sort((a, b) => a.control_no.localeCompare(b.control_no)));
     }
     setNewControlNo('');
     setNewKva('');
@@ -176,59 +173,33 @@ export default function GensetsManager({
 
     setBusy(true);
     setErrorMsg('');
-    const sb = supabaseBrowser();
-    let latestRow: GensetRow | null = original;
-
-    if (metaChanged) {
-      const { data: metaData, error: metaError } = await sb
-        .from('gensets')
-        .update({
-          control_no: ctrl,
-          kva_rating: nextKva,
-          brand_model: nextBrand,
-          notes: nextNotes,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', original.id)
-        .select('id, control_no, brand_model, kva_rating, fuel_type, status, current_location, notes')
-        .single();
-
-      if (metaError) {
-        setBusy(false);
-        setErrorMsg(metaError.message);
-        return;
-      }
-      if (metaData) latestRow = metaData as GensetRow;
-    }
-
-    if (transferChanged) {
-      const { data: rpcRes, error: rpcErr } = await sb.rpc('transfer_genset', {
-        p_genset_id: original.id,
-        p_to_location: nextLoc,
-        p_new_status: editStatus,
-        ...(isoEffectiveAt ? { p_effective_at: isoEffectiveAt } : {}),
-        p_reason: moveReason.trim() || null,
-      });
-
-      if (rpcErr) {
-        setBusy(false);
-        if (metaChanged && latestRow) {
-          setGensets((prev) =>
-            prev.map((x) => (x.id === original.id ? latestRow! : x)).sort((a, b) => a.control_no.localeCompare(b.control_no)),
-          );
-        }
-        setErrorMsg(rpcErr.message);
-        return;
-      }
-
-      const payload = (rpcRes ?? {}) as { genset?: GensetRow };
-      if (payload.genset) latestRow = payload.genset;
-    }
-
+    const { latestRow, metaSaved, error } = await saveGensetEdit(supabaseBrowser, {
+      original,
+      controlNo: ctrl,
+      kvaRating: nextKva,
+      brandModel: nextBrand,
+      notes: nextNotes,
+      status: editStatus,
+      nextLocation: nextLoc,
+      metaChanged,
+      transferChanged,
+      isoEffectiveAt,
+      reason: moveReason.trim() || null,
+    });
     setBusy(false);
+
+    if (error) {
+      if (metaSaved && latestRow) {
+        setGensets((prev) =>
+          prev.map((x) => (x.id === original.id ? latestRow : x)).sort((a, b) => a.control_no.localeCompare(b.control_no)),
+        );
+      }
+      setErrorMsg(error);
+      return;
+    }
     if (latestRow) {
       setGensets((prev) =>
-        prev.map((x) => (x.id === original.id ? latestRow! : x)).sort((a, b) => a.control_no.localeCompare(b.control_no)),
+        prev.map((x) => (x.id === original.id ? latestRow : x)).sort((a, b) => a.control_no.localeCompare(b.control_no)),
       );
     }
     setEditingId(null);
@@ -242,11 +213,11 @@ export default function GensetsManager({
     if (!canEdit || !tableReady || busy) return;
     setBusy(true);
     setErrorMsg('');
-    const { error } = await supabaseBrowser().from('gensets').delete().eq('id', g.id);
+    const { error } = await deleteGenset(supabaseBrowser, g.id);
     setBusy(false);
     setConfirmDelete(null);
     if (error) {
-      setErrorMsg(error.message);
+      setErrorMsg(error);
       return;
     }
     setGensets((prev) => prev.filter((x) => x.id !== g.id));
@@ -256,44 +227,16 @@ export default function GensetsManager({
 
   const fetchHistoryRows = async (gensetId: string) => {
     setLoadingHistory(true);
-    const sb = supabaseBrowser();
-    const asgRes = await sb
-      .from('genset_assignments')
-      .select('id, genset_id, location_id, location_name, status, effective_from, effective_to, reason, assigned_by, created_at')
-      .eq('genset_id', gensetId)
-      .order('effective_from', { ascending: false })
-      .limit(20);
-
-    if (!asgRes.error && Array.isArray(asgRes.data)) {
-      setLoadingHistory(false);
-      setAssignments(asgRes.data as GensetAssignmentRow[]);
-      setTransfers([]);
-      return;
-    }
-
-    if (asgRes.error && !isMissingGensetAssignmentsTableError(asgRes.error)) {
-      setLoadingHistory(false);
-      setErrorMsg(asgRes.error.message);
-      setAssignments([]);
-      setTransfers([]);
-      return;
-    }
-
-    const trRes = await sb
-      .from('genset_transfers')
-      .select('id, genset_id, from_location, to_location, from_status, to_status, reason, moved_by, moved_at')
-      .eq('genset_id', gensetId)
-      .order('moved_at', { ascending: false })
-      .limit(20);
+    const res = await fetchGensetHistory(supabaseBrowser, gensetId);
     setLoadingHistory(false);
-    if (trRes.error) {
-      setErrorMsg(trRes.error.message);
+    if (res.error) {
+      setErrorMsg(res.error);
       setAssignments([]);
       setTransfers([]);
       return;
     }
-    setAssignments([]);
-    setTransfers((trRes.data ?? []) as GensetTransferRow[]);
+    setAssignments(res.assignments);
+    setTransfers(res.transfers);
   };
 
   const handleSwapGensets = async (e: React.FormEvent) => {
@@ -316,26 +259,25 @@ export default function GensetsManager({
 
     setBusy(true);
     setErrorMsg('');
-    const { data, error } = await supabaseBrowser().rpc('swap_gensets', {
-      p_genset_a_id: swapAId,
-      p_genset_b_id: swapBId,
-      ...(isoEffectiveAt ? { p_effective_at: isoEffectiveAt } : {}),
-      p_reason: swapReason.trim() || null,
+    const { gensetA, gensetB, error } = await swapGensetsRpc(supabaseBrowser, {
+      gensetAId: swapAId,
+      gensetBId: swapBId,
+      isoEffectiveAt,
+      reason: swapReason.trim() || null,
     });
     setBusy(false);
 
     if (error) {
-      setErrorMsg(error.message);
+      setErrorMsg(error);
       return;
     }
 
-    const payload = (data ?? {}) as { genset_a?: GensetRow; genset_b?: GensetRow };
-    if (payload.genset_a || payload.genset_b) {
+    if (gensetA || gensetB) {
       setGensets((prev) =>
         prev
           .map((g) => {
-            if (payload.genset_a && g.id === payload.genset_a.id) return payload.genset_a;
-            if (payload.genset_b && g.id === payload.genset_b.id) return payload.genset_b;
+            if (gensetA && g.id === gensetA.id) return gensetA;
+            if (gensetB && g.id === gensetB.id) return gensetB;
             return g;
           })
           .sort((a, b) => a.control_no.localeCompare(b.control_no)),

@@ -30,19 +30,21 @@ import {
   applyMovementDeltaToBalances,
   applyMovementsToBalances,
   buildInventoryCsv,
-  buildInventoryLedgerOrFilter,
   computeInventorySummaries,
   computeInventorySummariesFromBalances,
   CONSUMABLE_CATEGORY_LABELS,
   formatInventoryQtyWithPack,
   INVENTORY_LEDGER_PAGE_SIZE,
-  MOVEMENT_SELECT_COLUMNS,
-  MOVEMENT_SELECT_COLUMNS_LEGACY,
   type ConsumableItemRow,
   type ConsumableMovementRow,
   type DbSiteBalanceRow,
   type StockStatus,
 } from '@/lib/inventory';
+import {
+  fetchConsumableMovementsPage,
+  fetchConsumableSiteBalancesRpc,
+  setConsumableItemActive,
+} from '@/lib/inventory-api';
 
 type InventoryTab = 'sites' | 'items' | 'ledger' | 'catalog';
 
@@ -111,16 +113,8 @@ export default function InventoryManager(p: InventoryManagerProps) {
 
   const refreshAuthoritativeBalances = useCallback(async () => {
     if (!dbLedgerEnabled) return;
-    const sb = supabaseBrowser();
-    if (typeof sb.rpc !== 'function') return;
-    try {
-      const { data, error } = await sb.rpc('get_consumable_site_balances');
-      if (!error && Array.isArray(data)) {
-        setBalances(data as DbSiteBalanceRow[]);
-      }
-    } catch {
-      /* keep optimistic local delta balance update */
-    }
+    const data = await fetchConsumableSiteBalancesRpc(supabaseBrowser);
+    if (data) setBalances(data);
   }, [dbLedgerEnabled]);
 
   const { sites, itemSummaries, stats } = useMemo(
@@ -183,41 +177,15 @@ export default function InventoryManager(p: InventoryManagerProps) {
   }, [sites, search, categoryFilter, lowOnly, showEmptySites]);
 
   const executeMovementsQuery = useCallback(
-    async (from: number, to: number, source: 'all' | 'auto' | 'manual', itemId: string, searchQuery: string) => {
-      const runWithCols = (cols: typeof MOVEMENT_SELECT_COLUMNS | typeof MOVEMENT_SELECT_COLUMNS_LEGACY) => {
-        let query = supabaseBrowser()
-          .from('consumable_movements')
-          .select(cols, { count: 'exact' });
-        if (source === 'auto') {
-          query = query.not('activity_id', 'is', null);
-        } else if (source === 'manual') {
-          query = query.is('activity_id', null);
-        }
-        if (itemId !== 'all') {
-          query = query.eq('item_id', itemId);
-        }
-        const token = searchQuery.trim().toLowerCase();
-        if (token) {
-          const matchingItemIds = items
-            .filter((it) => it.name.toLowerCase().includes(token))
-            .map((it) => it.id);
-          const orFilter = buildInventoryLedgerOrFilter(searchQuery, matchingItemIds);
-          if (orFilter) {
-            query = query.or(orFilter);
-          }
-        }
-        return query
-          .order('movement_date', { ascending: false })
-          .order('created_at', { ascending: false })
-          .range(from, to);
-      };
-
-      const res = await runWithCols(MOVEMENT_SELECT_COLUMNS);
-      if (res.error && /transfer_group_id|42703/i.test(`${res.error.code ?? ''} ${res.error.message ?? ''}`)) {
-        return runWithCols(MOVEMENT_SELECT_COLUMNS_LEGACY);
-      }
-      return res;
-    },
+    async (from: number, to: number, source: 'all' | 'auto' | 'manual', itemId: string, searchQuery: string) =>
+      fetchConsumableMovementsPage(supabaseBrowser, {
+        from,
+        to,
+        source,
+        itemId,
+        searchQuery,
+        items,
+      }),
     [items],
   );
 
@@ -235,7 +203,7 @@ export default function InventoryManager(p: InventoryManagerProps) {
       setLoadingLedger(true);
       setBannerErr('');
       try {
-        const { data, error, count } = await executeMovementsQuery(
+        const { rows, error, count } = await executeMovementsQuery(
           0,
           pageSize - 1,
           ledgerSource,
@@ -244,11 +212,10 @@ export default function InventoryManager(p: InventoryManagerProps) {
         );
         if (reqId !== ledgerReqIdRef.current) return;
         if (error) {
-          setBannerErr(error.message);
+          setBannerErr(error);
           return;
         }
         lastFetchedFilterKeyRef.current = ledgerFilterKey;
-        const rows = (data ?? []) as unknown as ConsumableMovementRow[];
         setMovements(rows);
         setTotalMovements(typeof count === 'number' ? count : rows.length);
       } catch (ex: unknown) {
@@ -292,19 +259,12 @@ export default function InventoryManager(p: InventoryManagerProps) {
   async function toggleItemActive(item: ConsumableItemRow) {
     if (!p.canManage) return;
     setBannerErr('');
-    try {
-      const { data, error } = await supabaseBrowser()
-        .from('consumable_items')
-        .update({ is_active: !item.is_active, updated_at: new Date().toISOString() })
-        .eq('id', item.id)
-        .select('id, organization_id, code, name, category, unit, low_stock_threshold, unit_cost, is_active, sort_order, created_at, updated_at')
-        .single();
-      if (error) { setBannerErr(error.message); return; }
-      const updated = data as ConsumableItemRow;
-      setItems((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
-    } catch (ex: unknown) {
-      setBannerErr(getErrorMessage(ex, 'Failed to update consumable'));
+    const { data, error } = await setConsumableItemActive(supabaseBrowser, item.id, !item.is_active);
+    if (error || !data) {
+      setBannerErr(error ?? 'Failed to update consumable');
+      return;
     }
+    setItems((prev) => prev.map((x) => (x.id === data.id ? data : x)));
   }
 
   async function loadMoreMovements() {
@@ -315,7 +275,7 @@ export default function InventoryManager(p: InventoryManagerProps) {
     try {
       const from = movements.length;
       const to = from + pageSize - 1;
-      const { data, error, count } = await executeMovementsQuery(
+      const { rows, error, count } = await executeMovementsQuery(
         from,
         to,
         dbLedgerEnabled ? ledgerSource : 'all',
@@ -324,10 +284,9 @@ export default function InventoryManager(p: InventoryManagerProps) {
       );
       if (reqId !== ledgerReqIdRef.current) return;
       if (error) {
-        setBannerErr(error.message);
+        setBannerErr(error);
         return;
       }
-      const rows = (data ?? []) as unknown as ConsumableMovementRow[];
       setMovements((prev) => {
         const seen = new Set(prev.map((m) => m.id));
         const fresh = rows.filter((r) => !seen.has(r.id));

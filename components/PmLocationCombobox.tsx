@@ -2,16 +2,14 @@
 
 import { useMemo, useRef, useState } from 'react';
 import { supabaseBrowser } from '@/lib/supabase/client';
-import { getErrorMessage } from '@/lib/error-utils';
 import {
   filterLocationSuggestions,
-  insertPmLocationWithFallback,
-  isMissingPmLocationsTableError,
   normalizeLocationKey,
   resolveSavedLocation,
   type PmLocationOption,
   type PmLocationRow,
 } from '@/lib/pm-locations';
+import { createPmLocation } from '@/lib/site-locations-api';
 import {
   SERVICE_AREA_CODE_OPTIONS,
   SITE_TYPE_OPTIONS,
@@ -127,8 +125,9 @@ export default function PmLocationCombobox({
           ? 'bar_pr2_prr_dhp'
           : suggestedMeta.networkGroup;
 
-    try {
-      const { data, error } = await insertPmLocationWithFallback(supabaseBrowser(), {
+    const { data, error, code } = await createPmLocation(
+      supabaseBrowser,
+      {
         organization_id: orgId,
         name: trimmed,
         sort_order: (maxSortOrder ?? -1) + 1,
@@ -137,33 +136,31 @@ export default function PmLocationCombobox({
         tank_type: tankType,
         network_group: networkGroup,
         is_active: true,
-      });
+      },
+      {
+        missingTableMessage:
+          'PM locations table is not yet installed. Run migration 027_pm_locations.sql first.',
+      },
+    );
+    setAdding(false);
 
-      if (error) {
-        if (isMissingPmLocationsTableError(error)) {
-          setAddError('PM locations table is not yet installed. Run migration 027_pm_locations.sql first.');
-        } else if (error.code === '23505') {
-          const existing = resolveSavedLocation(catalog, trimmed);
-          if (existing) {
-            pickOption(existing.name);
-          } else {
-            setAddError(`"${trimmed}" is already in Saved PM Locations.`);
-          }
+    if (error) {
+      if (code === '23505') {
+        const existing = resolveSavedLocation(catalog, trimmed);
+        if (existing) {
+          pickOption(existing.name);
         } else {
-          setAddError(error.message);
+          setAddError(`"${trimmed}" is already in Saved PM Locations.`);
         }
-        return;
+      } else {
+        setAddError(error);
       }
+      return;
+    }
 
-      if (data) {
-        const added = data as PmLocationRow;
-        onLocationAdded?.(added);
-        pickOption(added.name);
-      }
-    } catch (err: unknown) {
-      setAddError(getErrorMessage(err, 'Could not save new PM location.'));
-    } finally {
-      setAdding(false);
+    if (data) {
+      onLocationAdded?.(data);
+      pickOption(data.name);
     }
   }
 

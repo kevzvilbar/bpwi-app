@@ -3,13 +3,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { supabaseBrowser } from '@/lib/supabase/client';
-import { getErrorMessage } from '@/lib/error-utils';
 import { startHighAccuracyGpsCapture } from '@/lib/gps-accuracy';
-import {
-  computeBaseOperatorReassignments,
-  isMissingRouteBasesTableError,
-  type RouteBaseRow,
-} from '@/lib/route-bases';
+import type { RouteBaseRow } from '@/lib/route-bases';
+import { deleteRouteBase, saveRouteBase } from '@/lib/site-locations-api';
 import { parseLatLngPair } from '@/lib/route-footprints';
 import { AlertBanner, Badge } from '@/components/ui';
 
@@ -179,99 +175,24 @@ export default function RouteBasesManager({
     setBusy(true);
     setErrorMsg('');
     setStatusMsg('');
-    const sb = supabaseBrowser();
-
-    try {
-      const { targetOperatorIds, updatedOthers } = computeBaseOperatorReassignments(
-        routeBases,
-        targetId,
-        opIdsInput,
-      );
-
-      // Clear any previous default base before promoting this one so partial unique index never collides.
-      const prevDefaults = isDefaultInput
-        ? routeBases.filter((b) => b.is_default && b.id !== targetId)
-        : [];
-      for (const oldDef of prevDefaults) {
-        const { error: clearErr } = await sb
-          .from('route_bases')
-          .update({ is_default: false })
-          .eq('id', oldDef.id);
-        if (clearErr) throw new Error(clearErr.message);
-      }
-
-      // Remove newly reassigned employees from their previous base rows.
-      for (const upd of updatedOthers) {
-        const { error: moveErr } = await sb
-          .from('route_bases')
-          .update({ operator_ids: upd.operator_ids })
-          .eq('id', upd.id);
-        if (moveErr) throw new Error(moveErr.message);
-      }
-
-      let savedRow: RouteBaseRow;
-      if (targetId) {
-        const { data, error } = await sb
-          .from('route_bases')
-          .update({
-            name: cleanedName,
-            lat: coords.lat,
-            lng: coords.lng,
-            is_default: isDefaultInput,
-            operator_ids: targetOperatorIds,
-          })
-          .eq('id', targetId)
-          .select('id, name, lat, lng, is_default, operator_ids, sort_order')
-          .single();
-        if (error || !data) throw new Error(error?.message || 'Could not update starting base.');
-        savedRow = data as RouteBaseRow;
-      } else {
-        const nextSort =
-          routeBases.length > 0 ? Math.max(...routeBases.map((b) => b.sort_order)) + 1 : 0;
-        const { data, error } = await sb
-          .from('route_bases')
-          .insert({
-            organization_id: orgId,
-            name: cleanedName,
-            lat: coords.lat,
-            lng: coords.lng,
-            is_default: isDefaultInput,
-            operator_ids: targetOperatorIds,
-            sort_order: nextSort,
-          })
-          .select('id, name, lat, lng, is_default, operator_ids, sort_order')
-          .single();
-        if (error || !data) {
-          if (isMissingRouteBasesTableError(error)) {
-            throw new Error('Route bases table is not installed yet. Run migration 044_route_bases.sql first.');
-          }
-          throw new Error(error?.message || 'Could not save starting base.');
-        }
-        savedRow = data as RouteBaseRow;
-      }
-
-      const otherMap = new Map(updatedOthers.map((u) => [u.id, u.operator_ids]));
-      const clearedDefaultIds = new Set(prevDefaults.map((d) => d.id));
-      let nextList = routeBases.map((b) => {
-        if (b.id === savedRow.id) return savedRow;
-        return {
-          ...b,
-          ...(clearedDefaultIds.has(b.id) ? { is_default: false } : {}),
-          ...(otherMap.has(b.id) ? { operator_ids: otherMap.get(b.id)! } : {}),
-        };
-      });
-      if (!targetId) {
-        nextList = [...nextList, savedRow];
-      }
-      nextList.sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name));
-      onRouteBasesChange(nextList);
-      setEditingId(null);
-      setStatusMsg(`✓ Saved "${savedRow.name}".`);
-    } catch (err: unknown) {
-      setErrorMsg(getErrorMessage(err, 'Failed to save starting base.'));
-    } finally {
-      setBusy(false);
+    const { savedRow, nextList, error } = await saveRouteBase(supabaseBrowser, {
+      orgId,
+      targetId,
+      name: cleanedName,
+      lat: coords.lat,
+      lng: coords.lng,
+      isDefault: isDefaultInput,
+      operatorIds: opIdsInput,
+      existingBases: routeBases,
+    });
+    setBusy(false);
+    if (error || !savedRow || !nextList) {
+      setErrorMsg(error ?? 'Failed to save starting base.');
+      return;
     }
+    onRouteBasesChange(nextList);
+    setEditingId(null);
+    setStatusMsg(`✓ Saved "${savedRow.name}".`);
   };
 
   const handleDelete = async (row: RouteBaseRow) => {
@@ -279,10 +200,10 @@ export default function RouteBasesManager({
     setBusy(true);
     setErrorMsg('');
     setStatusMsg('');
-    const { error } = await supabaseBrowser().from('route_bases').delete().eq('id', row.id);
+    const { error } = await deleteRouteBase(supabaseBrowser, row.id);
     setBusy(false);
     if (error) {
-      setErrorMsg(error.message);
+      setErrorMsg(error);
       return;
     }
     onRouteBasesChange(routeBases.filter((b) => b.id !== row.id));

@@ -4,16 +4,20 @@ import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { subscribeVisibilityAwareChannel } from '@/lib/supabase/realtime';
-import { isMissingCompletedByColumnError } from '@/lib/pm-credit';
 import { createInitialRecurrence, generatePmRepeatDates } from '@/lib/pm-recurrence';
 import {
-  buildPmSeriesPrefix,
   buildSavedLocationCatalog,
-  expandPmTaskGroups,
   validateSelectedLocations,
   type PmLocationRow,
 } from '@/lib/pm-locations';
-import { resolveTaskAssetForLocations, type GensetRow } from '@/lib/gensets';
+import type { GensetRow } from '@/lib/gensets';
+import {
+  deletePmTaskScope,
+  reschedulePmTaskDate,
+  savePmTaskOrSeries,
+  updatePmTaskFields,
+  upsertPmActivityTypes,
+} from '@/lib/pm-planner-api';
 import {
   addPmDays as addDays,
   buildPmCalendarIcs,
@@ -358,50 +362,28 @@ export function usePmPlannerState(p: PmPlannerProps) {
     const title = isCustom ? draft.custom.trim() : (activityMeta.get(draft.typeKey)?.label ?? draft.typeKey);
     const completedBy =
       draft.status === 'done' ? (draft.completedBy.length > 0 ? draft.completedBy : draft.assignees) : [];
-    const base = {
-      organization_id: p.orgId,
-      activity_type,
-      title,
-      locations: locCheck.locations,
-      asset: resolveTaskAssetForLocations(activity_type, locCheck.locations, gensets, draft.asset),
-      assigned_operator_ids: draft.assignees,
-      status: draft.status,
-      remarks: draft.remarks.trim() || null,
-      completed_at: draft.status === 'done' ? p.today : null,
-    };
-    const writeTask = async (withCompletedBy: boolean) => {
-      const sb = supabaseBrowser();
-      const body = withCompletedBy ? { ...base, completed_by_operator_ids: completedBy } : base;
-      if (draft.id) return sb.from('pm_tasks').update({ ...body, scheduled_date: draft.date }).eq('id', draft.id);
-      const locationGroups = expandPmTaskGroups(locCheck.locations, draft.splitLocations);
-      const ts = Date.now().toString(36);
-      const rows = locationGroups.flatMap((locs, locIdx) => {
-        const series = buildPmSeriesPrefix(ts, locIdx, locationGroups.length);
-        const groupAsset = resolveTaskAssetForLocations(activity_type, locs, gensets, draft.asset);
-        return repeatDates.map((d, i) => ({
-          ...body,
-          locations: locs,
-          asset: groupAsset,
-          ...(i > 0
-            ? {
-                status: 'planned' as const,
-                completed_at: null,
-                ...(withCompletedBy ? { completed_by_operator_ids: [] as string[] } : {}),
-              }
-            : {}),
-          legacy_key: repeatDates.length > 1 ? `${series}-${i}` : null,
-          scheduled_date: d,
-        }));
-      });
-      return sb.from('pm_tasks').insert(rows);
-    };
     setBusy(true);
     setMsg('');
-    let { error } = await writeTask(true);
-    if (error && isMissingCompletedByColumnError(error)) ({ error } = await writeTask(false));
+    const { error } = await savePmTaskOrSeries(supabaseBrowser, {
+      id: draft.id,
+      orgId: p.orgId,
+      activityType: activity_type,
+      title,
+      locations: locCheck.locations,
+      splitLocations: draft.splitLocations,
+      assetInput: draft.asset,
+      gensets,
+      assignees: draft.assignees,
+      completedBy,
+      date: draft.date,
+      repeatDates,
+      today: p.today,
+      status: draft.status,
+      remarks: draft.remarks,
+    });
     setBusy(false);
     if (error) {
-      setMsg(error.message);
+      setMsg(error);
       return;
     }
     setDraft(null);
@@ -414,17 +396,14 @@ export function usePmPlannerState(p: PmPlannerProps) {
     setConfirmDel(null);
     const t = target ?? (draft?.id ? { id: draft.id, legacy_key: draft.legacy_key ?? null, date: draft.date } : null);
     if (!t) return;
-    const sb = supabaseBrowser();
-    const series = t.legacy_key?.split('-')[0];
-    let q = sb.from('pm_tasks').delete();
-    if (scope === 'one' || !series) q = q.eq('id', t.id);
-    else {
-      q = q.like('legacy_key', `${series}-%`);
-      if (scope === 'following') q = q.gte('scheduled_date', t.date);
-    }
-    const { error } = await q;
+    const { error } = await deletePmTaskScope(supabaseBrowser, {
+      scope,
+      id: t.id,
+      legacyKey: t.legacy_key,
+      date: t.date,
+    });
     if (error) {
-      setMsg(error.message);
+      setMsg(error);
       return;
     }
     setDraft(null);
@@ -449,15 +428,9 @@ export function usePmPlannerState(p: PmPlannerProps) {
           : t.completed_by_operator_ids;
     const fullPatch = { ...patch, completed_at: nextCompleted, ...(nextPerformed !== undefined ? { completed_by_operator_ids: nextPerformed } : {}) };
     setTasks((ts) => ts.map((x) => (x.id === t.id ? { ...x, ...fullPatch } : x)));
-    const sb = supabaseBrowser();
-    let { error } = await sb.from('pm_tasks').update(fullPatch).eq('id', t.id);
-    if (error && isMissingCompletedByColumnError(error)) {
-      const { completed_by_operator_ids: _drop, ...legacyPatch } = fullPatch;
-      void _drop;
-      ({ error } = await sb.from('pm_tasks').update(legacyPatch).eq('id', t.id));
-    }
+    const { error } = await updatePmTaskFields(supabaseBrowser, t.id, fullPatch);
     if (error) {
-      setMsg(error.message);
+      setMsg(error);
       router.refresh();
       return false;
     }
@@ -467,9 +440,9 @@ export function usePmPlannerState(p: PmPlannerProps) {
   async function rescheduleTask(taskId: string, newDate: string) {
     if (!p.canEdit) return;
     setTasks((ts) => ts.map((x) => (x.id === taskId ? { ...x, scheduled_date: newDate } : x)));
-    const { error } = await supabaseBrowser().from('pm_tasks').update({ scheduled_date: newDate }).eq('id', taskId);
+    const { error } = await reschedulePmTaskDate(supabaseBrowser, taskId, newDate);
     if (error) {
-      setMsg(error.message);
+      setMsg(error);
       router.refresh();
     }
   }
@@ -524,11 +497,10 @@ export function usePmPlannerState(p: PmPlannerProps) {
 
     setSavingActs(true);
     setMsg('');
-    const sb = supabaseBrowser();
-    const { error } = await sb.from('pm_activity_types').upsert(cleaned, { onConflict: 'organization_id,code' });
+    const { error } = await upsertPmActivityTypes(supabaseBrowser, cleaned);
     setSavingActs(false);
     if (error) {
-      setMsg(error.message);
+      setMsg(error);
       return;
     }
     setActTypes(cleaned);

@@ -2,7 +2,6 @@
 
 import { Fragment, useCallback, useMemo, useState } from 'react';
 import { supabaseBrowser } from '@/lib/supabase/client';
-import { getErrorMessage } from '@/lib/error-utils';
 import type { PmLocationRow } from '@/lib/pm-locations';
 import {
   buildNwrbQuarterCsv,
@@ -12,7 +11,6 @@ import {
   derivePaviaMonthlyReadingsFromDaily,
   evaluateMeterReplacementNotice,
   formatNwrbNumber,
-  isMissingNwrbSchemaError,
   resolveNwrbPeriod,
   resolveNwrbQuarterForMonth,
   type NwrbMeterReplacementRow,
@@ -25,15 +23,17 @@ import {
   type PaviaDailySnapshotForNwrb,
 } from '@/lib/nwrb-extraction';
 import {
-  NWRB_EXTRA_PROFILE_COLUMNS,
-  NWRB_SOURCE_COLUMNS,
-  NWRB_SOURCE_COLUMNS_LEGACY,
   groupSourcesByProfile,
-  isMissingNwrbProfileSchemaError,
   orderSourcesByProfile,
   resolveSourcePermittee,
   type NwrbExtraPermitteeProfile,
 } from '@/lib/nwrb-profiles';
+import {
+  fetchNwrbYearBundle,
+  seedNwrbSourcesRpc,
+  upsertNwrbMonthlyReadings,
+  upsertNwrbQuarterlySubmission,
+} from '@/lib/nwrb-api';
 import { AlertBanner, Badge, EmptyState, PageHeader, SlideOver, StatCard } from '@/components/ui';
 import NwrbSourceSetupModal from '@/components/nwrb/NwrbSourceSetupModal';
 import NwrbBatchReadingModal from '@/components/nwrb/NwrbBatchReadingModal';
@@ -110,80 +110,23 @@ export default function NwrbManager(p: NwrbManagerProps) {
   const reloadData = useCallback(async (targetYear = year) => {
     setBusy(true);
     setErrMsg('');
-    try {
-      const sb = supabaseBrowser();
-      const [permRes, srcResNew, readRes, repRes, subRes, paviaRes, profilesRes] = await Promise.all([
-        sb
-          .from('nwrb_permittee_profile')
-          .select('organization_id, permittee_name, mailing_address, contact_person, email, tel_nos, mobile_nos, fax_nos, default_prepared_by_name, default_prepared_by_title, default_submitted_by_name, default_submitted_by_title, updated_at')
-          .eq('organization_id', p.orgId)
-          .maybeSingle(),
-        sb
-          .from('nwrb_sources')
-          .select(NWRB_SOURCE_COLUMNS)
-          .eq('organization_id', p.orgId)
-          .order('sort_order')
-          .order('source_name'),
-        sb
-          .from('nwrb_monthly_readings')
-          .select('id, organization_id, source_id, reading_year, reading_month, reading_date, initial_m3, final_m3, consumption_m3, data_source, activity_id, photo_url, notes, logged_by, verified_by, verified_at')
-          .eq('organization_id', p.orgId)
-          .in('reading_year', [targetYear - 1, targetYear]),
-        sb
-          .from('nwrb_meter_replacements')
-          .select('id, organization_id, source_id, date_replaced, old_serial_no, old_final_reading_m3, new_serial_no, new_initial_reading_m3, reported_to_nwrb_at, notes')
-          .eq('organization_id', p.orgId)
-          .order('date_replaced', { ascending: false }),
-        sb
-          .from('nwrb_quarterly_submissions')
-          .select('id, organization_id, source_id, report_year, period_key, period_start, period_end, status, nwrb_ref_no, submitted_date, prepared_by, prepared_by_name, prepared_by_title, prepared_signature_data, submitted_by, submitted_by_name, submitted_by_title, submitted_signature_data, include_digital_signatures, notes')
-          .eq('organization_id', p.orgId)
-          .eq('report_year', targetYear),
-        sb
-          .from('pavia_plant_daily_readings')
-          .select('reading_date, intake_raw_m3, pre_mmf_m3, distribution_m3, meter_reset_flags')
-          .eq('organization_id', p.orgId)
-          .gte('reading_date', `${targetYear - 1}-12-01`)
-          .lte('reading_date', `${targetYear}-12-31`)
-          .order('reading_date'),
-        sb
-          .from('nwrb_permittee_profiles')
-          .select(NWRB_EXTRA_PROFILE_COLUMNS)
-          .eq('organization_id', p.orgId)
-          .order('sort_order')
-          .order('profile_name'),
-      ]);
-      // Before migration 064 the profile column does not exist: fall back to the legacy column list.
-      const srcRes = isMissingNwrbProfileSchemaError(srcResNew.error)
-        ? await sb
-            .from('nwrb_sources')
-            .select(NWRB_SOURCE_COLUMNS_LEGACY)
-            .eq('organization_id', p.orgId)
-            .order('sort_order')
-            .order('source_name')
-        : srcResNew;
-
-      if (srcRes.error && isMissingNwrbSchemaError(srcRes.error)) {
-        setSchemaMissing(true);
-        return;
-      }
-      const firstErr = permRes.error || srcRes.error || readRes.error || repRes.error || subRes.error;
-      if (firstErr) throw firstErr;
-
-      if (permRes.data) setPermittee(permRes.data as NwrbPermitteeProfile);
-      setSources((srcRes.data ?? []) as unknown as NwrbSourceRow[]);
-      setProfiles(profilesRes.error ? [] : ((profilesRes.data ?? []) as unknown as NwrbExtraPermitteeProfile[]));
-      setReadings((readRes.data ?? []) as NwrbMonthlyReadingRow[]);
-      setReplacements((repRes.data ?? []) as NwrbMeterReplacementRow[]);
-      setSubmissions((subRes.data ?? []) as NwrbQuarterlySubmissionRow[]);
-      if (!paviaRes.error && paviaRes.data) {
-        setPaviaDaily(paviaRes.data as PaviaDailySnapshotForNwrb[]);
-      }
-    } catch (err: unknown) {
-      setErrMsg(getErrorMessage(err, 'Failed to load NWRB records.'));
-    } finally {
-      setBusy(false);
+    const res = await fetchNwrbYearBundle(supabaseBrowser, p.orgId, targetYear);
+    setBusy(false);
+    if (res.schemaMissing) {
+      setSchemaMissing(true);
+      return;
     }
+    if (res.error) {
+      setErrMsg(res.error);
+      return;
+    }
+    if (res.permittee) setPermittee(res.permittee);
+    setSources(res.sources);
+    setProfiles(res.profiles);
+    setReadings(res.readings);
+    setReplacements(res.replacements);
+    setSubmissions(res.submissions);
+    if (res.paviaDaily) setPaviaDaily(res.paviaDaily);
   }, [p.orgId, year]);
 
   const activeSources = useMemo(
@@ -309,82 +252,75 @@ export default function NwrbManager(p: NwrbManagerProps) {
     setBusy(true);
     setErrMsg('');
     setInfoMsg('');
-    try {
-      const sb = supabaseBrowser();
-      const { error: upErr } = await sb
-        .from('nwrb_monthly_readings')
-        .upsert(toUpsert, { onConflict: 'source_id,reading_year,reading_month' });
-      if (upErr) throw upErr;
-      setInfoMsg(`Synced ${toUpsert.length} month(s) from Pavia Daily Readings (${col}).`);
-      await reloadData(year);
-    } catch (err: unknown) {
-      setErrMsg(getErrorMessage(err, 'Failed to sync Pavia daily readings.'));
-    } finally {
+    const { error: upErr } = await upsertNwrbMonthlyReadings(
+      supabaseBrowser,
+      toUpsert,
+      'Failed to sync Pavia daily readings.',
+    );
+    if (upErr) {
       setBusy(false);
+      setErrMsg(upErr);
+      return;
     }
+    setInfoMsg(`Synced ${toUpsert.length} month(s) from Pavia Daily Readings (${col}).`);
+    await reloadData(year);
   }
 
   async function seedSources() {
     setBusy(true);
     setErrMsg('');
     setInfoMsg('');
-    try {
-      const sb = supabaseBrowser();
-      const { data, error: rpcErr } = await sb.rpc('seed_nwrb_sources_from_locations', { p_org_id: p.orgId });
-      if (rpcErr) throw rpcErr;
-      const count = typeof data === 'number' ? data : 0;
-      setInfoMsg(count > 0 ? `Imported ${count} well/plant source(s) from Sites & Wells.` : 'All active wells and plants are already listed.');
-      await reloadData(year);
-    } catch (err: unknown) {
-      setErrMsg(getErrorMessage(err, 'Failed to seed NWRB sources.'));
-    } finally {
+    const { count, error: rpcErr } = await seedNwrbSourcesRpc(supabaseBrowser, p.orgId);
+    if (rpcErr) {
       setBusy(false);
+      setErrMsg(rpcErr);
+      return;
     }
+    setInfoMsg(
+      count > 0
+        ? `Imported ${count} well/plant source(s) from Sites & Wells.`
+        : 'All active wells and plants are already listed.',
+    );
+    await reloadData(year);
   }
 
   async function updateSubmissionStatus(source: NwrbSourceRow, nextStatus: NwrbSubmissionStatus) {
     setBusy(true);
     setErrMsg('');
     setInfoMsg('');
-    try {
-      const sb = supabaseBrowser();
-      const existing = submissions.find(
-        (s) => s.source_id === source.id && s.report_year === year && s.period_key === periodKey,
-      );
-      const stampSig = Boolean(p.userSignatureData) ? p.userSignatureData : null;
-      const srcPermittee = resolveSourcePermittee(source, permittee, profiles);
-      const { error: upErr } = await sb.from('nwrb_quarterly_submissions').upsert(
-        {
-          organization_id: p.orgId,
-          source_id: source.id,
-          report_year: year,
-          period_key: periodKey,
-          period_start: period.startDate,
-          period_end: period.endDate,
-          status: nextStatus,
-          submitted_date: nextStatus === 'submitted' ? p.today : null,
-          prepared_by: nextStatus === 'prepared' ? (p.userId || null) : existing?.prepared_by ?? null,
-          prepared_by_name: existing?.prepared_by_name || srcPermittee.default_prepared_by_name || p.userName,
-          prepared_by_title: existing?.prepared_by_title || srcPermittee.default_prepared_by_title || p.userJobTitle,
-          prepared_signature_data:
-            nextStatus === 'prepared' ? stampSig : existing?.prepared_signature_data ?? null,
-          submitted_by: nextStatus === 'submitted' ? (p.userId || null) : null,
-          submitted_by_name: existing?.submitted_by_name || srcPermittee.default_submitted_by_name || p.userName,
-          submitted_by_title: existing?.submitted_by_title || srcPermittee.default_submitted_by_title || p.userJobTitle,
-          submitted_signature_data: nextStatus === 'submitted' ? stampSig : null,
-          include_digital_signatures: Boolean(stampSig),
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: 'source_id,report_year,period_key' },
-      );
-      if (upErr) throw upErr;
-      setInfoMsg(`${source.source_name} (${periodKey} ${year}) marked as ${nextStatus}.`);
-      await reloadData(year);
-    } catch (err: unknown) {
-      setErrMsg(getErrorMessage(err, 'Failed to update submission status.'));
-    } finally {
+    const existing = submissions.find(
+      (s) => s.source_id === source.id && s.report_year === year && s.period_key === periodKey,
+    );
+    const stampSig = Boolean(p.userSignatureData) ? p.userSignatureData : null;
+    const srcPermittee = resolveSourcePermittee(source, permittee, profiles);
+    const { error: upErr } = await upsertNwrbQuarterlySubmission(supabaseBrowser, {
+      organization_id: p.orgId,
+      source_id: source.id,
+      report_year: year,
+      period_key: periodKey,
+      period_start: period.startDate,
+      period_end: period.endDate,
+      status: nextStatus,
+      submitted_date: nextStatus === 'submitted' ? p.today : null,
+      prepared_by: nextStatus === 'prepared' ? (p.userId || null) : existing?.prepared_by ?? null,
+      prepared_by_name: existing?.prepared_by_name || srcPermittee.default_prepared_by_name || p.userName,
+      prepared_by_title: existing?.prepared_by_title || srcPermittee.default_prepared_by_title || p.userJobTitle,
+      prepared_signature_data:
+        nextStatus === 'prepared' ? stampSig : existing?.prepared_signature_data ?? null,
+      submitted_by: nextStatus === 'submitted' ? (p.userId || null) : null,
+      submitted_by_name: existing?.submitted_by_name || srcPermittee.default_submitted_by_name || p.userName,
+      submitted_by_title: existing?.submitted_by_title || srcPermittee.default_submitted_by_title || p.userJobTitle,
+      submitted_signature_data: nextStatus === 'submitted' ? stampSig : null,
+      include_digital_signatures: Boolean(stampSig),
+      updated_at: new Date().toISOString(),
+    });
+    if (upErr) {
       setBusy(false);
+      setErrMsg(upErr);
+      return;
     }
+    setInfoMsg(`${source.source_name} (${periodKey} ${year}) marked as ${nextStatus}.`);
+    await reloadData(year);
   }
 
   function handleExportCsv() {

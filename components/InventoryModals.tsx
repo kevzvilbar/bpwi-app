@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react';
 import { supabaseBrowser } from '@/lib/supabase/client';
-import { getErrorMessage } from '@/lib/error-utils';
 import {
   appendCorrectionNote,
   CONSUMABLE_CATEGORY_LABELS,
@@ -11,8 +10,6 @@ import {
   formatInventoryQty,
   formatInventoryQtyWithPack,
   isPairedManualTransfer,
-  MOVEMENT_SELECT_COLUMNS,
-  MOVEMENT_SELECT_COLUMNS_LEGACY,
   MOVEMENT_TYPE_LABELS,
   normalizeInventorySiteKey,
   roundQty3,
@@ -20,12 +17,15 @@ import {
   type ConsumableItemRow,
   type ConsumableMovementRow,
 } from '@/lib/inventory';
+import {
+  deleteManualConsumableMovement,
+  insertConsumableMovements,
+  saveConsumableItem,
+  updateManualConsumableMovement,
+  type ConsumableMovementInsertRow,
+} from '@/lib/inventory-api';
 import { convertTransferQtyToBase, getTransferPackOptions } from '@/lib/stock-transfer';
 import { DatePickerButton } from '@/components/ui';
-
-function isMissingTransferGroupErr(err: { code?: string; message?: string } | null | undefined): boolean {
-  return Boolean(err && /transfer_group_id|42703/i.test(`${err.code ?? ''} ${err.message ?? ''}`));
-}
 
 export type MovementActionKind = 'delivery' | 'opening_stock' | 'adjustment' | 'manual_usage' | 'transfer';
 
@@ -113,20 +113,8 @@ export function StockMovementModal(p: StockMovementModalProps) {
 
     const cleanNote = notes.trim() || null;
     const cleanRef = referenceNo.trim() || null;
-    const sb = supabaseBrowser();
 
-    const payloads: Array<{
-      organization_id: string;
-      item_id: string;
-      site_name: string;
-      movement_type: ConsumableMovementRow['movement_type'];
-      quantity_delta: number;
-      movement_date: string;
-      transfer_group_id?: string | null;
-      reference_no: string | null;
-      notes: string | null;
-      created_by: string | null;
-    }> = [];
+    const payloads: ConsumableMovementInsertRow[] = [];
 
     if (action === 'adjustment') {
       if (parsedQty < 0) { setErr('Physical count cannot be negative.'); return; }
@@ -203,30 +191,14 @@ export function StockMovementModal(p: StockMovementModalProps) {
     }
 
     setBusy(true);
-    try {
-      const primaryRes = await sb
-        .from('consumable_movements')
-        .insert(payloads)
-        .select(MOVEMENT_SELECT_COLUMNS);
-      let rows = (primaryRes.data ?? []) as unknown as ConsumableMovementRow[];
-      let error = primaryRes.error;
-      if (isMissingTransferGroupErr(error)) {
-        const legacyPayloads = payloads.map(({ transfer_group_id: _omit, ...rest }) => rest);
-        const retryRes = await sb.from('consumable_movements').insert(legacyPayloads).select(MOVEMENT_SELECT_COLUMNS_LEGACY);
-        rows = (retryRes.data ?? []) as unknown as ConsumableMovementRow[];
-        error = retryRes.error;
-      }
-      if (error) {
-        setErr(error.message);
-        return;
-      }
-      p.onSaved(rows);
-      p.onClose();
-    } catch (ex: unknown) {
-      setErr(getErrorMessage(ex, 'Failed to save stock movement'));
-    } finally {
-      setBusy(false);
+    const { rows, error } = await insertConsumableMovements(supabaseBrowser, payloads);
+    setBusy(false);
+    if (error) {
+      setErr(error);
+      return;
     }
+    p.onSaved(rows);
+    p.onClose();
   }
 
   return (
@@ -462,48 +434,23 @@ export function ConsumableItemModal(p: ConsumableItemModalProps) {
     if (!Number.isFinite(numUnitCost) || numUnitCost < 0) { setErr('Unit cost must be 0 or greater.'); return; }
 
     setBusy(true);
-    try {
-      const sb = supabaseBrowser();
-      const roundedCost = Math.round(numUnitCost * 10000) / 10000;
-      if (p.editing) {
-        const { data, error } = await sb
-          .from('consumable_items')
-          .update({
-            name: cleanName,
-            category,
-            unit: cleanUnit,
-            low_stock_threshold: roundQty3(numThreshold),
-            unit_cost: roundedCost,
-            updated_at: new Date().toISOString(),
-          })
-          .eq('id', p.editing.id)
-          .select('id, organization_id, code, name, category, unit, low_stock_threshold, unit_cost, is_active, sort_order, created_at, updated_at')
-          .single();
-        if (error) { setErr(error.message); return; }
-        p.onSaved(data as ConsumableItemRow, true);
-      } else {
-        const { data, error } = await sb
-          .from('consumable_items')
-          .insert({
-            organization_id: p.orgId,
-            name: cleanName,
-            category,
-            unit: cleanUnit,
-            low_stock_threshold: roundQty3(numThreshold),
-            unit_cost: roundedCost,
-            sort_order: 200,
-          })
-          .select('id, organization_id, code, name, category, unit, low_stock_threshold, unit_cost, is_active, sort_order, created_at, updated_at')
-          .single();
-        if (error) { setErr(error.message); return; }
-        p.onSaved(data as ConsumableItemRow, false);
-      }
-      p.onClose();
-    } catch (ex: unknown) {
-      setErr(getErrorMessage(ex, 'Failed to save consumable item'));
-    } finally {
-      setBusy(false);
+    const roundedCost = Math.round(numUnitCost * 10000) / 10000;
+    const { data, error } = await saveConsumableItem(supabaseBrowser, {
+      orgId: p.orgId,
+      editingId: p.editing?.id ?? null,
+      name: cleanName,
+      category,
+      unit: cleanUnit,
+      lowStockThreshold: roundQty3(numThreshold),
+      unitCost: roundedCost,
+    });
+    setBusy(false);
+    if (error || !data) {
+      setErr(error ?? 'Failed to save consumable item');
+      return;
     }
+    p.onSaved(data, Boolean(p.editing));
+    p.onClose();
   }
 
   return (
@@ -707,48 +654,22 @@ export function EditMovementModal(p: EditMovementModalProps) {
     }
 
     setBusy(true);
-    try {
-      const sb = supabaseBrowser();
-      const payload = {
-        item_id: selectedItem.id,
-        site_name: cleanSite,
-        movement_type: movementType,
-        quantity_delta: nextDelta,
-        movement_date: movementDate,
-        reference_no: referenceNo.trim() || null,
-        notes: appendCorrectionNote(notes, correctionReason),
-      };
-      const primaryRes = await sb
-        .from('consumable_movements')
-        .update(payload)
-        .eq('id', m.id)
-        .is('activity_id', null)
-        .select(MOVEMENT_SELECT_COLUMNS);
-      let rows = (primaryRes.data ?? []) as unknown as ConsumableMovementRow[];
-      let error = primaryRes.error;
-      if (isMissingTransferGroupErr(error)) {
-        const retry = await sb
-          .from('consumable_movements')
-          .update(payload)
-          .eq('id', m.id)
-          .is('activity_id', null)
-          .select(MOVEMENT_SELECT_COLUMNS_LEGACY);
-        rows = (retry.data ?? []) as unknown as ConsumableMovementRow[];
-        error = retry.error;
-      }
-      if (error) { setErr(error.message); return; }
-      const updated = rows.length > 0 ? rows[0] : null;
-      if (!updated) {
-        setErr('Unable to update this entry (it may have been deleted or locked).');
-        return;
-      }
-      p.onSaved(m, updated);
-      p.onClose();
-    } catch (ex: unknown) {
-      setErr(getErrorMessage(ex, 'Failed to update stock movement'));
-    } finally {
-      setBusy(false);
+    const { updated, error } = await updateManualConsumableMovement(supabaseBrowser, m.id, {
+      item_id: selectedItem.id,
+      site_name: cleanSite,
+      movement_type: movementType,
+      quantity_delta: nextDelta,
+      movement_date: movementDate,
+      reference_no: referenceNo.trim() || null,
+      notes: appendCorrectionNote(notes, correctionReason),
+    });
+    setBusy(false);
+    if (error || !updated) {
+      setErr(error ?? 'Unable to update this entry (it may have been deleted or locked).');
+      return;
     }
+    p.onSaved(m, updated);
+    p.onClose();
   }
 
   return (
@@ -957,36 +878,18 @@ export function DeleteMovementModal(p: DeleteMovementModalProps) {
     if (!m) return;
     setErr('');
     setBusy(true);
-    try {
-      const sb = supabaseBrowser();
-      const runDelete = (cols: typeof MOVEMENT_SELECT_COLUMNS | typeof MOVEMENT_SELECT_COLUMNS_LEGACY) => {
-        const q = sb.from('consumable_movements').delete();
-        const filtered =
-          isPairedTransfer && m.transfer_group_id
-            ? q.eq('transfer_group_id', m.transfer_group_id)
-            : q.eq('id', m.id);
-        return filtered.is('activity_id', null).select(cols);
-      };
-      const primaryRes = await runDelete(MOVEMENT_SELECT_COLUMNS);
-      let deletedRows = (primaryRes.data ?? []) as unknown as ConsumableMovementRow[];
-      let error = primaryRes.error;
-      if (isMissingTransferGroupErr(error)) {
-        const retry = await runDelete(MOVEMENT_SELECT_COLUMNS_LEGACY);
-        deletedRows = (retry.data ?? []) as unknown as ConsumableMovementRow[];
-        error = retry.error;
-      }
-      if (error) { setErr(error.message); return; }
-      if (deletedRows.length === 0) {
-        setErr('Unable to delete this entry (it may have already been removed or locked).');
-        return;
-      }
-      p.onDeleted(deletedRows);
-      p.onClose();
-    } catch (ex: unknown) {
-      setErr(getErrorMessage(ex, 'Failed to delete stock movement'));
-    } finally {
-      setBusy(false);
+    const { deletedRows, error } = await deleteManualConsumableMovement(supabaseBrowser, {
+      id: m.id,
+      transferGroupId: m.transfer_group_id,
+      isPairedTransfer,
+    });
+    setBusy(false);
+    if (error) {
+      setErr(error);
+      return;
     }
+    p.onDeleted(deletedRows);
+    p.onClose();
   }
 
   return (

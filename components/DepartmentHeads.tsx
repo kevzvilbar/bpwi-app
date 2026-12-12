@@ -3,6 +3,12 @@
 import { useMemo, useState } from 'react';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { formatDateOnly, formatManila, manilaInputToIso, toManilaInput } from '@/lib/date';
+import {
+  createEditGrant,
+  revokeEditGrant,
+  setDelegatedApprover,
+  updateDepartmentHeadContact,
+} from '@/lib/setup-api';
 import { AlertBanner, Badge } from '@/components/ui';
 
 export type Person = {
@@ -26,8 +32,6 @@ export type Grant = {
   created_at: string;
 };
 
-const PERSON_COLS = 'id, full_name, role, is_active, job_title, can_approve';
-const GRANT_COLS = 'id, user_id, starts_at, ends_at, date_from, date_to, note, revoked_at, created_at';
 const DAY = 24 * 60 * 60 * 1000;
 
 type Draft = { userId: string; start: string; end: string; from: string; to: string; note: string };
@@ -79,15 +83,15 @@ export default function DepartmentHeads(p: { people: Person[]; grants: Grant[]; 
     setBusy(`c${id}`);
     setMsg('');
     const nextPhone = field(id, 'phone_number').trim() || null;
-    const { data, error } = await supabaseBrowser()
-      .from('user_profiles')
-      .update({ job_title: field(id, 'job_title').trim() || null, phone_number: nextPhone })
-      .eq('id', id)
-      .select(PERSON_COLS)
-      .single();
+    const { data, error } = await updateDepartmentHeadContact<Omit<Person, 'phone_number'>>(
+      supabaseBrowser,
+      id,
+      field(id, 'job_title').trim() || null,
+      nextPhone,
+    );
     setBusy('');
-    if (error) return setMsg(error.message);
-    setPeople((list) => list.map((x) => (x.id === id ? ({ ...(data as Omit<Person, 'phone_number'>), phone_number: nextPhone } as Person) : x)));
+    if (error || !data) return setMsg(error ?? 'Could not save contact details.');
+    setPeople((list) => list.map((x) => (x.id === id ? ({ ...data, phone_number: nextPhone } as Person) : x)));
     setEdits((e) => {
       const { [id]: _drop, ...rest } = e;
       return rest;
@@ -98,10 +102,14 @@ export default function DepartmentHeads(p: { people: Person[]; grants: Grant[]; 
   async function setApprover(id: string, value: boolean) {
     setBusy(`a${id}`);
     setMsg('');
-    const { data, error } = await supabaseBrowser().from('user_profiles').update({ can_approve: value }).eq('id', id).select(PERSON_COLS).single();
+    const { data, error } = await setDelegatedApprover<Omit<Person, 'phone_number'>>(
+      supabaseBrowser,
+      id,
+      value,
+    );
     setBusy('');
-    if (error) return setMsg(error.message);
-    setPeople((list) => list.map((x) => (x.id === id ? ({ ...(data as Omit<Person, 'phone_number'>), phone_number: x.phone_number } as Person) : x)));
+    if (error || !data) return setMsg(error ?? 'Could not update approver.');
+    setPeople((list) => list.map((x) => (x.id === id ? ({ ...data, phone_number: x.phone_number } as Person) : x)));
     flash(value ? 'Approver added' : 'Approver removed');
   }
 
@@ -137,22 +145,18 @@ export default function DepartmentHeads(p: { people: Person[]; grants: Grant[]; 
     if (draft.from && draft.to && draft.to < draft.from) return setMsg('The last editable date must not be before the first.');
 
     setBusy('grant');
-    const { data, error } = await supabaseBrowser()
-      .from('edit_grants')
-      .insert({
-        organization_id: p.orgId,
-        user_id: draft.userId,
-        starts_at: new Date(startMs).toISOString(),
-        ends_at: new Date(endMs).toISOString(),
-        date_from: draft.from || null,
-        date_to: draft.to || null,
-        note: draft.note.trim() || null,
-      })
-      .select(GRANT_COLS)
-      .single();
+    const { data, error } = await createEditGrant<Grant>(supabaseBrowser, {
+      organization_id: p.orgId,
+      user_id: draft.userId,
+      starts_at: new Date(startMs).toISOString(),
+      ends_at: new Date(endMs).toISOString(),
+      date_from: draft.from || null,
+      date_to: draft.to || null,
+      note: draft.note.trim() || null,
+    });
     setBusy('');
-    if (error) return setMsg(error.message);
-    setGrants((g) => [data as Grant, ...g]);
+    if (error || !data) return setMsg(error ?? 'Could not create edit window.');
+    setGrants((g) => [data, ...g]);
     setDraft(null);
     flash('Edit window created');
   }
@@ -160,17 +164,10 @@ export default function DepartmentHeads(p: { people: Person[]; grants: Grant[]; 
   async function revoke(g: Grant) {
     setBusy(`r${g.id}`);
     setMsg('');
-    const sb = supabaseBrowser();
-    const { data: auth } = await sb.auth.getUser();
-    const { data, error } = await sb
-      .from('edit_grants')
-      .update({ revoked_at: new Date().toISOString(), revoked_by: auth.user?.id ?? null })
-      .eq('id', g.id)
-      .select(GRANT_COLS)
-      .single();
+    const { data, error } = await revokeEditGrant<Grant>(supabaseBrowser, g.id);
     setBusy('');
-    if (error) return setMsg(error.message);
-    setGrants((list) => list.map((x) => (x.id === g.id ? (data as Grant) : x)));
+    if (error || !data) return setMsg(error ?? 'Could not revoke edit window.');
+    setGrants((list) => list.map((x) => (x.id === g.id ? data : x)));
     flash('Edit window revoked');
   }
 

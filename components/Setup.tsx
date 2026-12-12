@@ -4,7 +4,6 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { supabaseBrowser } from '@/lib/supabase/client';
-import type { Database } from '@/lib/supabase/database.types';
 import {
   getDefaultTabForSetupGroup,
   getSetupGroupForTab,
@@ -14,8 +13,13 @@ import {
   type SetupGroupId,
   type SetupTabId,
 } from '@/lib/setup-tabs';
-import { AREA_CODE_COLUMNS, SHIFT_TYPE_COLUMNS } from '@/lib/query-columns';
-import { assignUserToOrgPositionRpc, type OrgChartMutationClient } from '@/lib/org-chart-api';
+import {
+  assignSetupUserToOrgPosition,
+  deleteSetupTableRow,
+  fetchRecentAuditLogs,
+  saveOrgAllowedSignupDomains,
+  saveSetupTableRow,
+} from '@/lib/setup-api';
 import type { Grant, Person } from '@/components/DepartmentHeads';
 import type { HolidayRow } from '@/components/HolidaysManager';
 import type {
@@ -74,9 +78,8 @@ export default function Setup(p: {
   const [orgPositions, setOrgPositions] = useState<OrgPosLite[]>(p.orgPositions ?? []);
 
   async function assignUserToOrgPosition(userId: string, newPosId: string) {
-    const sb = supabaseBrowser();
     setMsg('');
-    const { error } = await assignUserToOrgPositionRpc(sb as unknown as Pick<OrgChartMutationClient, 'rpc'>, userId, newPosId || null);
+    const { error } = await assignSetupUserToOrgPosition(supabaseBrowser, userId, newPosId || null);
     if (error) {
       setMsg(error);
       return;
@@ -123,13 +126,10 @@ export default function Setup(p: {
       return;
     }
     setSignupDomainsBusy(true);
-    const { error } = await supabaseBrowser()
-      .from('organizations')
-      .update({ allowed_signup_domains: deduped })
-      .eq('id', p.orgId);
+    const { error } = await saveOrgAllowedSignupDomains(supabaseBrowser, p.orgId, deduped);
     setSignupDomainsBusy(false);
     if (error) {
-      setSignupDomainsErr(error.message);
+      setSignupDomainsErr(error);
       return;
     }
     setSignupDomainsText(deduped.join(', '));
@@ -141,17 +141,13 @@ export default function Setup(p: {
     if (!p.isAdmin || (!force && auditLoaded)) return;
     setAuditLoading(true);
     setAuditError('');
-    const { data, error } = await supabaseBrowser()
-      .from('audit_logs')
-      .select('id, created_at, user_id, action, table_name, record_id, old_value, new_value')
-      .order('created_at', { ascending: false })
-      .limit(50);
+    const { data, error } = await fetchRecentAuditLogs<AuditLog>(supabaseBrowser, 50);
     setAuditLoading(false);
     if (error) {
-      setAuditError(error.message);
+      setAuditError(error);
       return;
     }
-    setAuditLogs((data ?? []) as AuditLog[]);
+    setAuditLogs(data);
     setAuditLoaded(true);
   }, [p.isAdmin, auditLoaded]);
 
@@ -171,38 +167,16 @@ export default function Setup(p: {
     setBusy(key);
     setMsg('');
     setSavedKey('');
-    const { id, ...rest } = row;
-    const sb = supabaseBrowser();
-    type Tables = Database['public']['Tables'];
-    const OP_RETURN_COLS = 'id, full_name, position, default_station, sort_order, is_active, department_head_id';
-    const PROFILE_RETURN_COLS = 'id, full_name, role, is_active, operator_id, job_title, can_approve';
-    const runSave = async (): Promise<{ data: unknown; error: { message: string } | null }> => {
-      switch (table) {
-        case 'operators':
-          return id
-            ? sb.from('operators').update(rest as Tables['operators']['Update']).eq('id', id).select(OP_RETURN_COLS).single()
-            : sb.from('operators').insert({ ...(rest as unknown as Omit<Tables['operators']['Insert'], 'organization_id'>), organization_id: p.orgId }).select(OP_RETURN_COLS).single();
-        case 'shift_types':
-          return id
-            ? sb.from('shift_types').update(rest as Tables['shift_types']['Update']).eq('id', id).select(SHIFT_TYPE_COLUMNS).single()
-            : sb.from('shift_types').insert({ ...(rest as unknown as Omit<Tables['shift_types']['Insert'], 'organization_id'>), organization_id: p.orgId }).select(SHIFT_TYPE_COLUMNS).single();
-        case 'area_codes':
-          return id
-            ? sb.from('area_codes').update(rest as Tables['area_codes']['Update']).eq('id', id).select(AREA_CODE_COLUMNS).single()
-            : sb.from('area_codes').insert({ ...(rest as unknown as Omit<Tables['area_codes']['Insert'], 'organization_id'>), organization_id: p.orgId }).select(AREA_CODE_COLUMNS).single();
-        case 'user_profiles':
-          return id
-            ? sb.from('user_profiles').update(rest as Tables['user_profiles']['Update']).eq('id', id).select(PROFILE_RETURN_COLS).single()
-            : { data: null, error: { message: 'User profile id is required for updates.' } };
-        default:
-          return { data: null, error: { message: `Unsupported setup table: ${table}` } };
-      }
-    };
-    const res = await runSave();
+    const res = await saveSetupTableRow(
+      supabaseBrowser,
+      table,
+      p.orgId,
+      row as { id?: string } & Record<string, unknown>,
+    );
 
     setBusy('');
     if (res.error) {
-      setMsg(res.error.message);
+      setMsg(res.error);
       return;
     }
     if (res.data) {
@@ -225,21 +199,9 @@ export default function Setup(p: {
     if (!confirmDel) return;
     const { table, id, idx } = confirmDel;
     setConfirmDel(null);
-    const sb = supabaseBrowser();
-    let error: { message: string } | null = null;
-    if (table === 'operators') ({ error } = await sb.from('operators').delete().eq('id', id));
-    else if (table === 'shift_types') ({ error } = await sb.from('shift_types').delete().eq('id', id));
-    else if (table === 'area_codes') ({ error } = await sb.from('area_codes').delete().eq('id', id));
-    else error = { message: `Unsupported delete table: ${table}` };
+    const { error } = await deleteSetupTableRow(supabaseBrowser, table, id);
     if (error) {
-      const msgLower = error.message.toLowerCase();
-      setMsg(
-        msgLower.includes('foreign key') || msgLower.includes('restrict') || msgLower.includes('violates')
-          ? table === 'operators'
-            ? 'Cannot delete: this operator has schedule, standby, leave, or request history. Use Deactivate instead.'
-            : 'Cannot delete: it is still used in the schedule.'
-          : error.message,
-      );
+      setMsg(error);
       return;
     }
     if (table === 'operators') setOps((x) => x.filter((_, i) => i !== idx));
@@ -310,24 +272,16 @@ export default function Setup(p: {
       phone_number: editingOp.draft.phone_number?.trim() || null,
       default_station: editingOp.draft.default_station?.trim() || null,
     };
-    const { id, ...rest } = payload;
-    const sb = supabaseBrowser();
-    type Tables = Database['public']['Tables'];
-    const OP_RETURN_COLS = 'id, full_name, position, default_station, sort_order, is_active, department_head_id';
-    const res = id
-      ? await sb.from('operators').update(rest as Tables['operators']['Update']).eq('id', id).select(OP_RETURN_COLS).single()
-      : await sb
-          .from('operators')
-          .insert({
-            ...(rest as unknown as Omit<Tables['operators']['Insert'], 'organization_id'>),
-            organization_id: p.orgId,
-          })
-          .select(OP_RETURN_COLS)
-          .single();
+    const res = await saveSetupTableRow(
+      supabaseBrowser,
+      'operators',
+      p.orgId,
+      payload as { id?: string } & Record<string, unknown>,
+    );
 
     setBusy('');
     if (res.error) {
-      setOpFormErr(res.error.message);
+      setOpFormErr(res.error);
       return;
     }
     if (res.data) {

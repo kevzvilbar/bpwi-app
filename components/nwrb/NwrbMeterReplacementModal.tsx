@@ -2,12 +2,12 @@
 
 import { useState } from 'react';
 import { supabaseBrowser } from '@/lib/supabase/client';
-import { getErrorMessage } from '@/lib/error-utils';
 import {
   evaluateMeterReplacementNotice,
   type NwrbMeterReplacementRow,
   type NwrbSourceRow,
 } from '@/lib/nwrb-extraction';
+import { logNwrbMeterReplacement, markNwrbMeterReplacementReported } from '@/lib/nwrb-api';
 import { Badge, FormField, Modal } from '@/components/ui';
 
 export interface NwrbMeterReplacementModalProps {
@@ -70,9 +70,8 @@ export default function NwrbMeterReplacementModal({
 
     setBusy(true);
     setError('');
-    try {
-      const sb = supabaseBrowser();
-      const { error: insErr } = await sb.from('nwrb_meter_replacements').insert({
+    const { error: saveErr } = await logNwrbMeterReplacement(supabaseBrowser, {
+      row: {
         organization_id: orgId,
         source_id: sourceId,
         date_replaced: dateReplaced.trim(),
@@ -83,42 +82,29 @@ export default function NwrbMeterReplacementModal({
         reported_to_nwrb_at: reportedDate.trim() || null,
         notes: notes.trim() || null,
         created_by: userId || null,
-      });
-      if (insErr) throw insErr;
-
-      if (newSerial.trim()) {
-        const { error: srcErr } = await sb
-          .from('nwrb_sources')
-          .update({ meter_serial_no: newSerial.trim(), updated_at: new Date().toISOString() })
-          .eq('id', sourceId);
-        if (srcErr) throw srcErr;
-      }
-
-      onSaved();
-      onClose();
-    } catch (err: unknown) {
-      setError(getErrorMessage(err, 'Failed to log production meter replacement.'));
-    } finally {
-      setBusy(false);
+      },
+      sourceId,
+      newSerialTrimmed: newSerial.trim(),
+    });
+    setBusy(false);
+    if (saveErr) {
+      setError(saveErr);
+      return;
     }
+    onSaved();
+    onClose();
   }
 
   async function markReported(repId: string) {
     setBusy(true);
     setError('');
-    try {
-      const sb = supabaseBrowser();
-      const { error: updErr } = await sb
-        .from('nwrb_meter_replacements')
-        .update({ reported_to_nwrb_at: today })
-        .eq('id', repId);
-      if (updErr) throw updErr;
-      onSaved();
-    } catch (err: unknown) {
-      setError(getErrorMessage(err, 'Could not mark meter replacement as reported.'));
-    } finally {
-      setBusy(false);
+    const { error: updErr } = await markNwrbMeterReplacementReported(supabaseBrowser, repId, today);
+    setBusy(false);
+    if (updErr) {
+      setError(updErr);
+      return;
     }
+    onSaved();
   }
 
   const sourceById = new Map(sources.map((s) => [s.id, s]));

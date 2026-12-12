@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import { supabaseBrowser } from '@/lib/supabase/client';
-import { getErrorMessage } from '@/lib/error-utils';
 import type { PmLocationRow } from '@/lib/pm-locations';
 import { NWRB_DEFAULT_PROFILE_KEY, type NwrbExtraPermitteeProfile } from '@/lib/nwrb-profiles';
 import type {
@@ -12,6 +11,13 @@ import type {
   NwrbSourceKind,
   NwrbSourceRow,
 } from '@/lib/nwrb-extraction';
+import {
+  deleteNwrbExtraProfile,
+  saveNwrbExtraProfile,
+  saveNwrbSource,
+  seedNwrbSourcesRpc,
+  upsertNwrbDefaultPermittee,
+} from '@/lib/nwrb-api';
 import { FormField, Modal, SegmentedTabs } from '@/components/ui';
 
 export interface NwrbSourceSetupModalProps {
@@ -209,55 +215,38 @@ export default function NwrbSourceSetupModal({
     setBusy(true);
     setError('');
     setStatusMsg('');
-    try {
-      const sb = supabaseBrowser();
-      const row = {
-        organization_id: orgId,
-        profile_name: label,
-        permittee_name: permName.trim(),
-        mailing_address: mailingAddr.trim(),
-        contact_person: contactPerson.trim(),
-        email: email.trim(),
-        tel_nos: telNos.trim(),
-        mobile_nos: mobileNos.trim(),
-        fax_nos: faxNos.trim(),
-        default_prepared_by_name: prepName.trim(),
-        default_prepared_by_title: prepTitle.trim(),
-        default_submitted_by_name: subName.trim(),
-        default_submitted_by_title: subTitle.trim(),
-        updated_by: userId || null,
-        updated_at: new Date().toISOString(),
-      };
-      let profileId = profileKey;
-      if (isNewProfile) {
-        const { data, error: insErr } = await sb.from('nwrb_permittee_profiles').insert(row).select('id').single();
-        if (insErr) throw insErr;
-        profileId = data.id;
-      } else {
-        const { error: updErr } = await sb.from('nwrb_permittee_profiles').update(row).eq('id', profileKey);
-        if (updErr) throw updErr;
-      }
-
-      // Sources that were in this profile but are now unchecked go back to the default profile.
-      const previouslyAssigned = sources.filter((src) => src.permittee_profile_id === profileId).map((src) => src.id);
-      const toRelease = previouslyAssigned.filter((id) => !assignedSourceIds.includes(id));
-      const toAssign = assignedSourceIds.filter((id) => !previouslyAssigned.includes(id));
-      if (toRelease.length > 0) {
-        const { error: relErr } = await sb.from('nwrb_sources').update({ permittee_profile_id: null }).in('id', toRelease);
-        if (relErr) throw relErr;
-      }
-      if (toAssign.length > 0) {
-        const { error: asnErr } = await sb.from('nwrb_sources').update({ permittee_profile_id: profileId }).in('id', toAssign);
-        if (asnErr) throw asnErr;
-      }
-      setProfileKey(profileId);
-      setStatusMsg(`Saved "${label}" with ${assignedSourceIds.length} well/plant source(s).`);
-      onSaved();
-    } catch (err: unknown) {
-      setError(getErrorMessage(err, 'Could not save permittee profile.'));
-    } finally {
-      setBusy(false);
+    const row = {
+      organization_id: orgId,
+      profile_name: label,
+      permittee_name: permName.trim(),
+      mailing_address: mailingAddr.trim(),
+      contact_person: contactPerson.trim(),
+      email: email.trim(),
+      tel_nos: telNos.trim(),
+      mobile_nos: mobileNos.trim(),
+      fax_nos: faxNos.trim(),
+      default_prepared_by_name: prepName.trim(),
+      default_prepared_by_title: prepTitle.trim(),
+      default_submitted_by_name: subName.trim(),
+      default_submitted_by_title: subTitle.trim(),
+      updated_by: userId || null,
+      updated_at: new Date().toISOString(),
+    };
+    const res = await saveNwrbExtraProfile(supabaseBrowser, {
+      profileKey,
+      isNewProfile,
+      row,
+      sources,
+      assignedSourceIds,
+    });
+    setBusy(false);
+    if (res.error) {
+      setError(res.error);
+      return;
     }
+    if (res.profileId) setProfileKey(res.profileId);
+    setStatusMsg(`Saved "${label}" with ${assignedSourceIds.length} well/plant source(s).`);
+    onSaved();
   }
 
   async function deleteExtraProfile() {
@@ -270,18 +259,15 @@ export default function NwrbSourceSetupModal({
     setBusy(true);
     setError('');
     setStatusMsg('');
-    try {
-      const sb = supabaseBrowser();
-      const { error: delErr } = await sb.from('nwrb_permittee_profiles').delete().eq('id', profileKey);
-      if (delErr) throw delErr;
-      setStatusMsg('Profile deleted. Its sources now use the default profile.');
-      loadProfileIntoForm(NWRB_DEFAULT_PROFILE_KEY);
-      onSaved();
-    } catch (err: unknown) {
-      setError(getErrorMessage(err, 'Could not delete permittee profile.'));
-    } finally {
-      setBusy(false);
+    const { error: delErr } = await deleteNwrbExtraProfile(supabaseBrowser, profileKey);
+    setBusy(false);
+    if (delErr) {
+      setError(delErr);
+      return;
     }
+    setStatusMsg('Profile deleted. Its sources now use the default profile.');
+    loadProfileIntoForm(NWRB_DEFAULT_PROFILE_KEY);
+    onSaved();
   }
 
   async function savePermittee() {
@@ -292,35 +278,29 @@ export default function NwrbSourceSetupModal({
     setBusy(true);
     setError('');
     setStatusMsg('');
-    try {
-      const sb = supabaseBrowser();
-      const { error: upErr } = await sb.from('nwrb_permittee_profile').upsert(
-        {
-          organization_id: orgId,
-          permittee_name: permName.trim(),
-          mailing_address: mailingAddr.trim(),
-          contact_person: contactPerson.trim(),
-          email: email.trim(),
-          tel_nos: telNos.trim(),
-          mobile_nos: mobileNos.trim(),
-          fax_nos: faxNos.trim(),
-          default_prepared_by_name: prepName.trim(),
-          default_prepared_by_title: prepTitle.trim(),
-          default_submitted_by_name: subName.trim(),
-          default_submitted_by_title: subTitle.trim(),
-          updated_by: userId || null,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: 'organization_id' },
-      );
-      if (upErr) throw upErr;
-      setStatusMsg('Permittee profile saved.');
-      onSaved();
-    } catch (err: unknown) {
-      setError(getErrorMessage(err, 'Could not save permittee profile.'));
-    } finally {
-      setBusy(false);
+    const { error: upErr } = await upsertNwrbDefaultPermittee(supabaseBrowser, {
+      organization_id: orgId,
+      permittee_name: permName.trim(),
+      mailing_address: mailingAddr.trim(),
+      contact_person: contactPerson.trim(),
+      email: email.trim(),
+      tel_nos: telNos.trim(),
+      mobile_nos: mobileNos.trim(),
+      fax_nos: faxNos.trim(),
+      default_prepared_by_name: prepName.trim(),
+      default_prepared_by_title: prepTitle.trim(),
+      default_submitted_by_name: subName.trim(),
+      default_submitted_by_title: subTitle.trim(),
+      updated_by: userId || null,
+      updated_at: new Date().toISOString(),
+    });
+    setBusy(false);
+    if (upErr) {
+      setError(upErr);
+      return;
     }
+    setStatusMsg('Permittee profile saved.');
+    onSaved();
   }
 
   async function saveSource() {
@@ -342,78 +322,67 @@ export default function NwrbSourceSetupModal({
     setBusy(true);
     setError('');
     setStatusMsg('');
-    try {
-      const sb = supabaseBrowser();
-      const payload = {
-        organization_id: orgId,
-        location_id: locationId || null,
-        source_name: cleanName,
-        source_kind: sourceKind,
-        permit_type: permitType,
-        permit_no: permitNo.trim(),
-        purpose: purpose.trim(),
-        granted_lps: parsedLps,
-        date_issued: dateIssued.trim() || null,
-        source_location: sourceLocation.trim(),
-        nwrb_tag_no: nwrbTagNo.trim(),
-        latitude: latitude.trim(),
-        longitude: longitude.trim(),
-        permittee_override: permitteeOverride.trim() || null,
-        // Only sent once profiles exist, so saving keeps working before migration 064 is applied.
-        ...(profiles.length > 0 || sourceProfileId ? { permittee_profile_id: sourceProfileId || null } : {}),
-        meter_brand: meterBrand.trim(),
-        meter_serial_no: meterSerial.trim(),
-        meter_size: meterSize.trim(),
-        is_meter_tested: isTested === 'yes' ? true : isTested === 'no' ? false : null,
-        test_result: testResult.trim(),
-        date_tested: dateTested.trim() || null,
-        testing_lab: testingLab.trim(),
-        pavia_meter_column: paviaCol || null,
-        is_active: isActive,
-        updated_at: new Date().toISOString(),
-      };
-
-      if (selectedSourceId && selectedSourceId !== '__new__') {
-        const { error: updErr } = await sb.from('nwrb_sources').update(payload).eq('id', selectedSourceId);
-        if (updErr) throw updErr;
-      } else {
-        const { data: insData, error: insErr } = await sb
-          .from('nwrb_sources')
-          .insert(payload)
-          .select('id')
-          .single();
-        if (insErr) throw insErr;
-        if (insData?.id) setSelectedSourceId(insData.id);
-      }
-      setStatusMsg(`Saved NWRB permit & meter config for ${cleanName}.`);
-      onSaved();
-    } catch (err: unknown) {
-      setError(getErrorMessage(err, 'Could not save NWRB source.'));
-    } finally {
-      setBusy(false);
+    const payload = {
+      organization_id: orgId,
+      location_id: locationId || null,
+      source_name: cleanName,
+      source_kind: sourceKind,
+      permit_type: permitType,
+      permit_no: permitNo.trim(),
+      purpose: purpose.trim(),
+      granted_lps: parsedLps,
+      date_issued: dateIssued.trim() || null,
+      source_location: sourceLocation.trim(),
+      nwrb_tag_no: nwrbTagNo.trim(),
+      latitude: latitude.trim(),
+      longitude: longitude.trim(),
+      permittee_override: permitteeOverride.trim() || null,
+      // Only sent once profiles exist, so saving keeps working before migration 064 is applied.
+      ...(profiles.length > 0 || sourceProfileId ? { permittee_profile_id: sourceProfileId || null } : {}),
+      meter_brand: meterBrand.trim(),
+      meter_serial_no: meterSerial.trim(),
+      meter_size: meterSize.trim(),
+      is_meter_tested: isTested === 'yes' ? true : isTested === 'no' ? false : null,
+      test_result: testResult.trim(),
+      date_tested: dateTested.trim() || null,
+      testing_lab: testingLab.trim(),
+      pavia_meter_column: paviaCol || null,
+      is_active: isActive,
+      updated_at: new Date().toISOString(),
+    };
+    const res = await saveNwrbSource(supabaseBrowser, selectedSourceId, payload);
+    setBusy(false);
+    if (res.error) {
+      setError(res.error);
+      return;
     }
+    if (res.id && (!selectedSourceId || selectedSourceId === '__new__')) {
+      setSelectedSourceId(res.id);
+    }
+    setStatusMsg(`Saved NWRB permit & meter config for ${cleanName}.`);
+    onSaved();
   }
 
   async function syncFromSites() {
     setBusy(true);
     setError('');
     setStatusMsg('');
-    try {
-      const sb = supabaseBrowser();
-      const { data, error: rpcErr } = await sb.rpc('seed_nwrb_sources_from_locations', { p_org_id: orgId });
-      if (rpcErr) throw rpcErr;
-      const added = typeof data === 'number' ? data : 0;
-      setStatusMsg(
-        added > 0
-          ? `Added ${added} active well / Pavia Plant source(s).`
-          : 'All active wells & Pavia Plant are already listed.',
-      );
-      onSaved();
-    } catch (err: unknown) {
-      setError(getErrorMessage(err, 'Failed to sync from Sites & Wells.'));
-    } finally {
-      setBusy(false);
+    const { count: added, error: rpcErr } = await seedNwrbSourcesRpc(
+      supabaseBrowser,
+      orgId,
+      'Failed to sync from Sites & Wells.',
+    );
+    setBusy(false);
+    if (rpcErr) {
+      setError(rpcErr);
+      return;
     }
+    setStatusMsg(
+      added > 0
+        ? `Added ${added} active well / Pavia Plant source(s).`
+        : 'All active wells & Pavia Plant are already listed.',
+    );
+    onSaved();
   }
 
   const facilityLocations = pmLocations.filter(

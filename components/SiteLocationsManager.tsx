@@ -3,14 +3,18 @@
 import { useMemo, useState, type Dispatch, type SetStateAction } from 'react';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import {
-  insertPmLocationWithFallback,
-  isMissingPmLocationCapacityError,
-  isMissingPmLocationMetadataError,
-  isMissingPmLocationsTableError,
   normalizeLocationKey,
   type PmAreaWithSubSites,
   type PmLocationRow,
 } from '@/lib/pm-locations';
+import {
+  createPmLocation,
+  deletePmLocation,
+  mergePmLocationRpc,
+  renamePmLocation,
+  setPmLocationActive,
+  setPmLocationMaxGensets,
+} from '@/lib/site-locations-api';
 import {
   SERVICE_AREA_CODE_OPTIONS,
   SITE_TYPE_OPTIONS,
@@ -114,7 +118,7 @@ export default function SiteLocationsManager({
     const networkGroup =
       addAreaCode === 'LEG' ? 'leganes' : addAreaCode ? 'bar_pr2_prr_dhp' : inferredNewMeta.networkGroup;
 
-    const { data, error } = await insertPmLocationWithFallback(supabaseBrowser(), {
+    const { data, error } = await createPmLocation(supabaseBrowser, {
       organization_id: orgId,
       name: cleaned,
       sort_order: nextSort,
@@ -128,15 +132,11 @@ export default function SiteLocationsManager({
     setBusy(false);
 
     if (error) {
-      setErrorMsg(
-        isMissingPmLocationsTableError(error)
-          ? 'Sites & Locations table is not yet installed. Run migration 027_pm_locations.sql first.'
-          : error.message,
-      );
+      setErrorMsg(error);
       return;
     }
     if (data) {
-      setPmLocations((prev) => [...prev, data as PmLocationRow]);
+      setPmLocations((prev) => [...prev, data]);
     }
     setNewName('');
     setNewMetaOverride({});
@@ -150,17 +150,10 @@ export default function SiteLocationsManager({
     setBusy(true);
     setErrorMsg('');
     setStatusMsg('');
-    const { error } = await supabaseBrowser()
-      .from('pm_locations')
-      .update({ is_active: nextActive })
-      .eq('id', row.id);
+    const { error } = await setPmLocationActive(supabaseBrowser, row.id, nextActive);
     setBusy(false);
     if (error) {
-      setErrorMsg(
-        isMissingPmLocationMetadataError(error)
-          ? 'Apply migration 050_service_areas_and_site_topology.sql to toggle active/inactive sites.'
-          : error.message,
-      );
+      setErrorMsg(error);
       return;
     }
     setPmLocations((prev) => prev.map((l) => (l.id === row.id ? { ...l, is_active: nextActive } : l)));
@@ -173,23 +166,13 @@ export default function SiteLocationsManager({
     setBusy(true);
     setErrorMsg('');
     setStatusMsg('');
-    const { data, error } = await supabaseBrowser().rpc('merge_pm_location', {
-      p_source_id: sourceRow.id,
-      p_target_id: mergeTargetId,
-    });
+    const { data, error } = await mergePmLocationRpc(supabaseBrowser, sourceRow.id, mergeTargetId);
     setBusy(false);
     if (error) {
-      setErrorMsg(error.message);
+      setErrorMsg(error);
       return;
     }
-    const summary = (data ?? {}) as {
-      target_name?: string;
-      activities_updated?: number;
-      pm_tasks_updated?: number;
-      movements_updated?: number;
-      job_orders_updated?: number;
-      gensets_updated?: number;
-    };
+    const summary = data ?? {};
     setPmLocations((prev) => prev.filter((l) => l.id !== sourceRow.id));
     setMergeSourceId(null);
     setMergeTargetId('');
@@ -208,17 +191,10 @@ export default function SiteLocationsManager({
     setBusy(true);
     setErrorMsg('');
     setStatusMsg('');
-    const { error } = await supabaseBrowser()
-      .from('pm_locations')
-      .update({ max_active_gensets: nextCap })
-      .eq('id', row.id);
+    const { error } = await setPmLocationMaxGensets(supabaseBrowser, row.id, nextCap);
     setBusy(false);
     if (error) {
-      setErrorMsg(
-        isMissingPmLocationCapacityError(error)
-          ? 'Apply migration 055_non_destructive_seed_and_genset_hardening.sql to configure per-site genset capacity.'
-          : error.message,
-      );
+      setErrorMsg(error);
       return;
     }
     setPmLocations((prev) =>
@@ -247,14 +223,11 @@ export default function SiteLocationsManager({
 
     setBusy(true);
     setErrorMsg('');
-    const { error } = await supabaseBrowser()
-      .from('pm_locations')
-      .update({ name: cleaned })
-      .eq('id', row.id);
+    const { error } = await renamePmLocation(supabaseBrowser, row.id, cleaned);
     setBusy(false);
 
     if (error) {
-      setErrorMsg(error.message);
+      setErrorMsg(error);
       return;
     }
     setPmLocations((prev) => prev.map((l) => (l.id === row.id ? { ...l, name: cleaned } : l)));
@@ -271,10 +244,10 @@ export default function SiteLocationsManager({
     if (!canEdit || !tableReady || busy) return;
     setBusy(true);
     setErrorMsg('');
-    const { error } = await supabaseBrowser().from('pm_locations').delete().eq('id', row.id);
+    const { error } = await deletePmLocation(supabaseBrowser, row.id);
     setBusy(false);
     if (error) {
-      setErrorMsg(error.message);
+      setErrorMsg(error);
       return;
     }
     setPmLocations((prev) => prev.filter((l) => l.id !== row.id));

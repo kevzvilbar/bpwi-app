@@ -3,7 +3,6 @@
 import { useMemo, useState } from 'react';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import type { Database } from '@/lib/supabase/database.types';
-import { getErrorMessage } from '@/lib/error-utils';
 import {
   computeMonthlyConsumption,
   NWRB_MONTH_NAMES,
@@ -11,6 +10,7 @@ import {
   type NwrbMonthlyReadingRow,
   type NwrbSourceRow,
 } from '@/lib/nwrb-extraction';
+import { upsertNwrbMonthlyReadings } from '@/lib/nwrb-api';
 import { Modal } from '@/components/ui';
 
 export interface NwrbBatchReadingModalProps {
@@ -170,19 +170,18 @@ export default function NwrbBatchReadingModal({
     }
 
     setBusy(true);
-    try {
-      const sb = supabaseBrowser();
-      const { error: upErr } = await sb
-        .from('nwrb_monthly_readings')
-        .upsert(upserts, { onConflict: 'source_id,reading_year,reading_month' });
-      if (upErr) throw upErr;
-      onSaved();
-      onClose();
-    } catch (err: unknown) {
-      setError(getErrorMessage(err, 'Failed to save monthly NWRB readings.'));
-    } finally {
-      setBusy(false);
+    const { error: upErr } = await upsertNwrbMonthlyReadings(
+      supabaseBrowser,
+      upserts as unknown as Record<string, unknown>[],
+      'Failed to save monthly NWRB readings.',
+    );
+    setBusy(false);
+    if (upErr) {
+      setError(upErr);
+      return;
     }
+    onSaved();
+    onClose();
   }
 
   return (

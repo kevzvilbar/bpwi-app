@@ -4,19 +4,16 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { shouldRefreshNotifications } from '@/lib/notification-helpers';
+import {
+  fetchRecentNotifications,
+  fetchUnreadNotificationsCount,
+  markNotificationRead,
+  markNotificationsReadBatch,
+  type NotificationRow,
+} from '@/lib/notifications-api';
 
 const COUNT_COOLDOWN_MS = 180_000;
 const ITEMS_COOLDOWN_MS = 60_000;
-
-interface NotificationRow {
-  id: string;
-  kind: string;
-  title: string;
-  body: string | null;
-  href: string | null;
-  is_read: boolean;
-  created_at: string;
-}
 
 export default function NotificationBell({ hasUser }: { hasUser: boolean }) {
   const router = useRouter();
@@ -33,11 +30,8 @@ export default function NotificationBell({ hasUser }: { hasUser: boolean }) {
   const loadUnreadCount = useCallback(async () => {
     if (!hasUser) return;
     lastCountFetchRef.current = Date.now();
-    const { count, error } = await supabaseBrowser()
-      .from('notifications')
-      .select('id', { count: 'exact', head: true })
-      .eq('is_read', false);
-    if (!error && typeof count === 'number') {
+    const count = await fetchUnreadNotificationsCount(supabaseBrowser);
+    if (count !== null) {
       setUnreadCount(count);
     }
   }, [hasUser]);
@@ -50,14 +44,9 @@ export default function NotificationBell({ hasUser }: { hasUser: boolean }) {
     }
     setActionError('');
     setLoading(true);
-    const { data, error } = await supabaseBrowser()
-      .from('notifications')
-      .select('id, kind, title, body, href, is_read, created_at')
-      .order('created_at', { ascending: false })
-      .limit(20);
+    const rows = await fetchRecentNotifications(supabaseBrowser, 20);
     setLoading(false);
-    if (!error && data) {
-      const rows = data as NotificationRow[];
+    if (rows) {
       itemsLoadedRef.current = true;
       lastItemsFetchRef.current = Date.now();
       lastCountFetchRef.current = lastItemsFetchRef.current;
@@ -112,14 +101,8 @@ export default function NotificationBell({ hasUser }: { hasUser: boolean }) {
     if (!n.is_read) {
       setItems((prev) => prev.map((x) => (x.id === n.id ? { ...x, is_read: true } : x)));
       setUnreadCount((c) => Math.max(0, c - 1));
-      let writeFailed = false;
-      try {
-        const { error } = await supabaseBrowser().from('notifications').update({ is_read: true }).eq('id', n.id);
-        if (error) writeFailed = true;
-      } catch {
-        writeFailed = true;
-      }
-      if (writeFailed) {
+      const { ok } = await markNotificationRead(supabaseBrowser, n.id);
+      if (!ok) {
         setItems((prev) => prev.map((x) => (x.id === n.id ? { ...x, is_read: false } : x)));
         setUnreadCount((c) => c + 1);
         setActionError('Could not mark notification as read. Please try again.');
@@ -137,14 +120,8 @@ export default function NotificationBell({ hasUser }: { hasUser: boolean }) {
     const unreadSet = new Set(unreadIds);
     setItems((prev) => prev.map((x) => (unreadSet.has(x.id) ? { ...x, is_read: true } : x)));
     setUnreadCount((c) => Math.max(0, c - unreadIds.length));
-    let writeFailed = false;
-    try {
-      const { error } = await supabaseBrowser().from('notifications').update({ is_read: true }).in('id', unreadIds);
-      if (error) writeFailed = true;
-    } catch {
-      writeFailed = true;
-    }
-    if (writeFailed) {
+    const { ok } = await markNotificationsReadBatch(supabaseBrowser, unreadIds);
+    if (!ok) {
       setItems((prev) => prev.map((x) => (unreadSet.has(x.id) ? { ...x, is_read: false } : x)));
       setUnreadCount((c) => c + unreadIds.length);
       setActionError('Could not mark all notifications as read. Please try again.');

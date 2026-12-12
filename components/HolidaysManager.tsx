@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { formatDateOnly } from '@/lib/date';
+import { deleteHoliday, upsertHoliday, upsertHolidayBatch } from '@/lib/setup-api';
 import { AlertBanner, Badge, type BadgeTone } from '@/components/ui';
 
 export type HolidayRow = {
@@ -66,49 +67,35 @@ export default function HolidaysManager(p: {
     if (!newDate || !newName.trim()) return;
     setBusy(true);
     setMsg('');
-    const sb = supabaseBrowser();
-    const { data, error } = await sb
-      .from('holidays')
-      .upsert(
-        {
-          organization_id: p.orgId,
-          holiday_date: newDate,
-          name: newName.trim(),
-          holiday_type: newType,
-        },
-        { onConflict: 'organization_id,holiday_date' },
-      )
-      .select('id, holiday_date, name, holiday_type')
-      .single();
+    const { data, error } = await upsertHoliday<HolidayRow>(supabaseBrowser, {
+      organization_id: p.orgId,
+      holiday_date: newDate,
+      name: newName.trim(),
+      holiday_type: newType,
+    });
 
     setBusy(false);
-    if (error) {
-      setMsg(error.message);
+    if (error || !data) {
+      setMsg(error ?? 'Could not save holiday.');
       return;
     }
-    const row = data as HolidayRow;
-    setHolidays((prev) => [...prev.filter((x) => x.holiday_date !== row.holiday_date), row]);
+    setHolidays((prev) => [...prev.filter((x) => x.holiday_date !== data.holiday_date), data]);
     setNewName('');
-    setMsg(`✓ Saved holiday: ${row.name} (${row.holiday_date})`);
+    setMsg(`✓ Saved holiday: ${data.name} (${data.holiday_date})`);
   }
 
   async function handleLoadPreset() {
     const y = Number(yearFilter) || currentYear;
     setBusy(true);
     setMsg('');
-    const sb = supabaseBrowser();
     const rows = buildPhHolidays(y).map((h) => ({ ...h, organization_id: p.orgId }));
-    const { data, error } = await sb
-      .from('holidays')
-      .upsert(rows, { onConflict: 'organization_id,holiday_date' })
-      .select('id, holiday_date, name, holiday_type');
+    const { data: inserted, error } = await upsertHolidayBatch<HolidayRow>(supabaseBrowser, rows);
 
     setBusy(false);
     if (error) {
-      setMsg(error.message);
+      setMsg(error);
       return;
     }
-    const inserted = (data ?? []) as HolidayRow[];
     setHolidays((prev) => {
       const byDate = new Map(prev.map((h) => [h.holiday_date, h]));
       inserted.forEach((h) => byDate.set(h.holiday_date, h));
@@ -120,10 +107,10 @@ export default function HolidaysManager(p: {
   async function handleDelete(id: string) {
     setBusy(true);
     setMsg('');
-    const { error } = await supabaseBrowser().from('holidays').delete().eq('id', id);
+    const { error } = await deleteHoliday(supabaseBrowser, id);
     setBusy(false);
     if (error) {
-      setMsg(error.message);
+      setMsg(error);
       return;
     }
     setHolidays((prev) => prev.filter((x) => x.id !== id));
