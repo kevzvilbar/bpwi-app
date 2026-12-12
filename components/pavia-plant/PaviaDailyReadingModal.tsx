@@ -28,9 +28,17 @@ import {
   type PaviaProductTankLevels,
   type PumpDutyMode,
 } from '@/lib/pavia-plant-ops';
-import { AlertBanner, Badge, FormField, Modal } from '@/components/ui';
+import { AlertBanner, FormField, Modal } from '@/components/ui';
 import type { PaviaMeterRemarkRow } from '@/lib/pavia-meter-remarks';
-import PaviaMeterRemarkResetHint from '@/components/pavia-plant/PaviaMeterRemarkResetHint';
+import PaviaMeterInputsSection, {
+  EMPTY_METER_STRINGS,
+  METER_CONFIGS,
+  type MeterStringState,
+} from '@/components/pavia-plant/PaviaMeterInputsSection';
+import PaviaReadingExtrasSection, {
+  MAX_METER_PHOTOS,
+  type MeterPhotoEntry,
+} from '@/components/pavia-plant/PaviaReadingExtrasSection';
 
 interface PaviaDailyReadingModalProps {
   open: boolean;
@@ -48,44 +56,7 @@ interface PaviaDailyReadingModalProps {
   onSaved: (row: PaviaDailyReadingRow, opts?: { offline?: boolean }) => void;
 }
 
-interface MeterFieldConfig {
-  key: PaviaMeterKey;
-  serialKey?: keyof PaviaPlantConfigRow;
-  label: string;
-  unit: string;
-  optional?: boolean;
-  helper: string;
-}
 
-const METER_CONFIGS: readonly MeterFieldConfig[] = [
-  { key: 'power_meter_kwh', serialKey: 'power_meter_serial', label: 'Power Meter Reading *', unit: 'kWh', helper: 'Cumulative electric meter reading' },
-  { key: 'intake_raw_m3', serialKey: 'intake_meter_serial', label: 'Intake Raw Water Meter *', unit: 'm³', helper: 'Ultrasonic #1 before flocculants / clarifiers' },
-  { key: 'pre_mmf_m3', serialKey: 'pre_mmf_meter_serial', label: 'After Settling / Pre-MMF Water Meter *', unit: 'm³', helper: 'Ultrasonic #2 after Settling Tank 1–2, before MMF' },
-  { key: 'post_bf_product_m3', serialKey: 'post_bf_meter_serial', label: 'Post-BF Product Water Meter (optional)', unit: 'm³', optional: true, helper: 'FE meter after BF1–12 entering Product Tanks 1–4' },
-  { key: 'belcy_commercial_m3', serialKey: 'belcy_meter_serial', label: 'Belcy Bldg. Meter (1" Commercial) (optional)', unit: 'm³', optional: true, helper: '1" commercial tap after Product Tanks 1–4, before Mother / Distribution meter' },
-  { key: 'distribution_m3', serialKey: 'distribution_meter_serial', label: 'Distribution Water Meter *', unit: 'm³', helper: 'Mother / FE meter out to distribution network' },
-  { key: 'free_water_m3', serialKey: 'free_water_meter_serial', label: 'Free Community Water Meter *', unit: 'm³', helper: 'Outside plant community tap meter' },
-];
-
-type MeterStringState = Record<PaviaMeterKey, string>;
-
-const EMPTY_METER_STRINGS: MeterStringState = {
-  power_meter_kwh: '',
-  intake_raw_m3: '',
-  pre_mmf_m3: '',
-  post_bf_product_m3: '',
-  belcy_commercial_m3: '',
-  distribution_m3: '',
-  free_water_m3: '',
-};
-
-interface MeterPhotoEntry {
-  url: string;
-  storagePath: string | null;
-  preview: string;
-}
-
-const MAX_METER_PHOTOS = 4;
 
 export default function PaviaDailyReadingModal({
   open,
@@ -567,388 +538,43 @@ export default function PaviaDailyReadingModal({
           </AlertBanner>
         )}
 
-        <div className="stack-xs">
-          {METER_CONFIGS.map((cfg) => {
-            const customLabel = resolvePaviaMeterLabel(plantConfig, cfg.key);
-            const displayLabel = cfg.optional ? `${customLabel} (optional)` : `${customLabel} *`;
-            const prevVal = priorReading ? priorReading[cfg.key] : null;
-            const rawVal = values[cfg.key].trim();
-            const numVal = rawVal !== '' && Number.isFinite(Number(rawVal)) ? Number(rawVal) : null;
-            const spec = resetFlags[cfg.key];
-            const deltaRes = prevVal !== null && numVal !== null ? computeMeterDelta(prevVal, numVal, spec) : null;
-            const showReset = openResetKey === cfg.key || Boolean(spec?.replaced) || Boolean(deltaRes?.isNegativeAnomaly);
-            const serial = cfg.serialKey && plantConfig?.[cfg.serialKey] ? String(plantConfig[cfg.serialKey]) : null;
+        <PaviaMeterInputsSection
+          plantConfig={plantConfig}
+          priorReading={priorReading}
+          values={values}
+          setValues={setValues}
+          activeCustomMeters={activeCustomMeters}
+          customValues={customValues}
+          setCustomValues={setCustomValues}
+          resetFlags={resetFlags}
+          setResetFlags={setResetFlags}
+          openResetKey={openResetKey}
+          setOpenResetKey={setOpenResetKey}
+          openRemarksByMeter={openRemarksByMeter}
+        />
 
-            return (
-              <div key={cfg.key} className="field-subpanel stack-xs">
-                <div className="row-between-wrap">
-                  <div>
-                    <strong style={{ fontSize: 12.5 }}>{displayLabel}</strong>
-                    <div className="text-secondary-xs">
-                      {cfg.helper}
-                      {serial ? ` · S/N: ${serial}` : ''}
-                    </div>
-                  </div>
-                  <div className="row-wrap" style={{ gap: 6, alignItems: 'center' }}>
-                    {prevVal !== null && prevVal !== undefined && (
-                      <Badge tone="neutral" size="sm">
-                        Prev: {prevVal} {cfg.unit}
-                      </Badge>
-                    )}
-                    {deltaRes?.delta !== null && deltaRes?.delta !== undefined && (
-                      <Badge tone="ok" size="sm">
-                        +{deltaRes.delta} {cfg.unit}
-                      </Badge>
-                    )}
-                    {deltaRes?.isNegativeAnomaly && (
-                      <Badge tone="danger" size="sm">
-                        Lower than prev!
-                      </Badge>
-                    )}
-                  </div>
-                </div>
-
-                <div className="row-wrap" style={{ gap: 8, alignItems: 'center' }}>
-                  <input
-                    type="number"
-                    inputMode="decimal"
-                    step="any"
-                    min="0"
-                    className="input"
-                    aria-label={customLabel}
-                    placeholder={prevVal != null ? `>= ${prevVal}` : `Enter ${cfg.unit}`}
-                    value={values[cfg.key]}
-                    onChange={(e) => setValues((prev) => ({ ...prev, [cfg.key]: e.target.value }))}
-                    style={{ flex: '1 1 180px' }}
-                  />
-                  {priorReading && (
-                    <button
-                      type="button"
-                      className="btn-link text-xs"
-                      onClick={() => setOpenResetKey((k) => (k === cfg.key ? null : cfg.key))}
-                    >
-                      {spec?.replaced ? 'Reset active' : 'Meter replaced?'}
-                    </button>
-                  )}
-                </div>
-
-                <PaviaMeterRemarkResetHint remark={openRemarksByMeter?.get(cfg.key)} replaced={Boolean(spec?.replaced)} />
-                {showReset && priorReading && (
-                  <div className="stack-xs" style={{ paddingTop: 6, borderTop: '1px dashed var(--border)' }}>
-                    <label className="row-xs text-xs font-bold" style={{ gap: 6 }}>
-                      <input
-                        type="checkbox"
-                        checked={Boolean(spec?.replaced)}
-                        onChange={(e) => setResetFlags((prev) => ({ ...prev, [cfg.key]: { ...(prev[cfg.key] ?? {}), replaced: e.target.checked } }))}
-                      />
-                      <span>Meter was replaced / rolled over since {priorReading.reading_date}</span>
-                    </label>
-                    {spec?.replaced && (
-                      <div className="form-grid-sm">
-                        <FormField label="Old meter final reading">
-                          <input
-                            type="number"
-                            step="any"
-                            min="0"
-                            className="input"
-                            placeholder={prevVal != null ? String(prevVal) : '0'}
-                            value={spec.prevFinalReading ?? ''}
-                            onChange={(e) =>
-                              setResetFlags((prev) => ({
-                                ...prev,
-                                [cfg.key]: {
-                                  ...(prev[cfg.key] ?? {}),
-                                  replaced: true,
-                                  prevFinalReading: e.target.value === '' ? null : Number(e.target.value),
-                                },
-                              }))
-                            }
-                          />
-                        </FormField>
-                        <FormField label="New meter start reading">
-                          <input
-                            type="number"
-                            step="any"
-                            min="0"
-                            className="input"
-                            placeholder="0"
-                            value={spec.newStartReading ?? ''}
-                            onChange={(e) =>
-                              setResetFlags((prev) => ({
-                                ...prev,
-                                [cfg.key]: {
-                                  ...(prev[cfg.key] ?? {}),
-                                  replaced: true,
-                                  newStartReading: e.target.value === '' ? null : Number(e.target.value),
-                                },
-                              }))
-                            }
-                          />
-                        </FormField>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-
-          {activeCustomMeters.map((cm) => {
-            const prevVal = priorReading?.custom_meter_readings?.[cm.key] ?? null;
-            const rawVal = (customValues[cm.key] ?? '').trim();
-            const numVal = rawVal !== '' && Number.isFinite(Number(rawVal)) ? Number(rawVal) : null;
-            const spec = resetFlags[cm.key];
-            const deltaRes = prevVal !== null && prevVal !== undefined && numVal !== null ? computeMeterDelta(prevVal, numVal, spec) : null;
-            const showReset = openResetKey === cm.key || Boolean(spec?.replaced) || Boolean(deltaRes?.isNegativeAnomaly);
-            const helperParts = [
-              cm.pipeSize ? cm.pipeSize : null,
-              cm.countAsDelivered && cm.unit === 'm³' ? 'Counted in Total Delivered' : null,
-              cm.serial ? `S/N: ${cm.serial}` : null,
-            ].filter(Boolean);
-
-            return (
-              <div key={cm.key} className="field-subpanel stack-xs">
-                <div className="row-between-wrap">
-                  <div>
-                    <strong style={{ fontSize: 12.5 }}>
-                      {cm.name} {cm.isRequired ? '*' : '(optional)'}
-                    </strong>
-                    {helperParts.length > 0 && (
-                      <div className="text-secondary-xs">{helperParts.join(' · ')}</div>
-                    )}
-                  </div>
-                  <div className="row-wrap" style={{ gap: 6, alignItems: 'center' }}>
-                    {prevVal !== null && prevVal !== undefined && (
-                      <Badge tone="neutral" size="sm">
-                        Prev: {prevVal} {cm.unit}
-                      </Badge>
-                    )}
-                    {deltaRes?.delta !== null && deltaRes?.delta !== undefined && (
-                      <Badge tone="ok" size="sm">
-                        +{deltaRes.delta} {cm.unit}
-                      </Badge>
-                    )}
-                    {deltaRes?.isNegativeAnomaly && (
-                      <Badge tone="danger" size="sm">
-                        Lower than prev!
-                      </Badge>
-                    )}
-                  </div>
-                </div>
-
-                <div className="row-wrap" style={{ gap: 8, alignItems: 'center' }}>
-                  <input
-                    type="number"
-                    inputMode="decimal"
-                    step="any"
-                    min="0"
-                    className="input"
-                    aria-label={cm.name}
-                    placeholder={prevVal != null ? `>= ${prevVal}` : `Enter ${cm.unit}`}
-                    value={customValues[cm.key] ?? ''}
-                    onChange={(e) => setCustomValues((prev) => ({ ...prev, [cm.key]: e.target.value }))}
-                    style={{ flex: '1 1 180px' }}
-                  />
-                  {priorReading && (
-                    <button
-                      type="button"
-                      className="btn-link text-xs"
-                      onClick={() => setOpenResetKey((k) => (k === cm.key ? null : cm.key))}
-                    >
-                      {spec?.replaced ? 'Reset active' : 'Meter replaced?'}
-                    </button>
-                  )}
-                </div>
-
-                <PaviaMeterRemarkResetHint remark={openRemarksByMeter?.get(cm.key)} replaced={Boolean(spec?.replaced)} />
-                {showReset && priorReading && (
-                  <div className="stack-xs" style={{ paddingTop: 6, borderTop: '1px dashed var(--border)' }}>
-                    <label className="row-xs text-xs font-bold" style={{ gap: 6 }}>
-                      <input
-                        type="checkbox"
-                        checked={Boolean(spec?.replaced)}
-                        onChange={(e) => setResetFlags((prev) => ({ ...prev, [cm.key]: { ...(prev[cm.key] ?? {}), replaced: e.target.checked } }))}
-                      />
-                      <span>Meter was replaced / rolled over since {priorReading.reading_date}</span>
-                    </label>
-                    {spec?.replaced && (
-                      <div className="form-grid-sm">
-                        <FormField label="Old meter final reading">
-                          <input
-                            type="number"
-                            step="any"
-                            min="0"
-                            className="input"
-                            placeholder={prevVal != null ? String(prevVal) : '0'}
-                            value={spec.prevFinalReading ?? ''}
-                            onChange={(e) =>
-                              setResetFlags((prev) => ({
-                                ...prev,
-                                [cm.key]: {
-                                  ...(prev[cm.key] ?? {}),
-                                  replaced: true,
-                                  prevFinalReading: e.target.value === '' ? null : Number(e.target.value),
-                                },
-                              }))
-                            }
-                          />
-                        </FormField>
-                        <FormField label="New meter start reading">
-                          <input
-                            type="number"
-                            step="any"
-                            min="0"
-                            className="input"
-                            placeholder="0"
-                            value={spec.newStartReading ?? ''}
-                            onChange={(e) =>
-                              setResetFlags((prev) => ({
-                                ...prev,
-                                [cm.key]: {
-                                  ...(prev[cm.key] ?? {}),
-                                  replaced: true,
-                                  newStartReading: e.target.value === '' ? null : Number(e.target.value),
-                                },
-                              }))
-                            }
-                          />
-                        </FormField>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Collapsible Plant Snapshot: Tanks 1-4, Boosters Main/Spare, Clarifier Desludging */}
-        <div className="field-subpanel stack-xs">
-          <div className="row-between">
-            <strong style={{ fontSize: 12.5 }}>Optional Plant Snapshot (Tanks 1–4, Boosters &amp; Clarifiers)</strong>
-            <button type="button" className="btn-link text-xs" onClick={() => setSnapshotOpen((v) => !v)}>
-              {snapshotOpen ? 'Hide' : 'Expand'}
-            </button>
-          </div>
-          {snapshotOpen && (
-            <div className="stack-xs" style={{ paddingTop: 4 }}>
-              <div className="form-grid-sm">
-                <FormField label="Product Tank 1 (%)">
-                  <input type="number" min="0" max="100" step="any" className="input" value={tank1} onChange={(e) => setTank1(e.target.value)} placeholder="0–100" />
-                </FormField>
-                <FormField label="Product Tank 2 (%)">
-                  <input type="number" min="0" max="100" step="any" className="input" value={tank2} onChange={(e) => setTank2(e.target.value)} placeholder="0–100" />
-                </FormField>
-                <FormField label="Product Tank 3 (%)">
-                  <input type="number" min="0" max="100" step="any" className="input" value={tank3} onChange={(e) => setTank3(e.target.value)} placeholder="0–100" />
-                </FormField>
-                <FormField label="Product Tank 4 (%)">
-                  <input type="number" min="0" max="100" step="any" className="input" value={tank4} onChange={(e) => setTank4(e.target.value)} placeholder="0–100" />
-                </FormField>
-              </div>
-              <div className="form-grid-sm">
-                <FormField label="Pre-MMF Booster Running">
-                  <select className="input" value={preMmfPump ?? ''} onChange={(e) => setPreMmfPump((e.target.value || null) as PumpDutyMode)}>
-                    <option value="">Not recorded</option>
-                    <option value="main">Main Booster</option>
-                    <option value="spare">Spare Booster</option>
-                    <option value="both">Both Running</option>
-                  </select>
-                </FormField>
-                <FormField label="Distribution Booster Running">
-                  <select className="input" value={distPump ?? ''} onChange={(e) => setDistPump((e.target.value || null) as PumpDutyMode)}>
-                    <option value="">Not recorded</option>
-                    <option value="main">Main Booster</option>
-                    <option value="spare">Spare Booster</option>
-                    <option value="both">Both Running</option>
-                  </select>
-                </FormField>
-              </div>
-              <div
-                className="text-secondary-xs"
-                style={{
-                  padding: '8px 10px',
-                  borderRadius: 6,
-                  border: '1px solid var(--border-subtle)',
-                  background: 'var(--bg-subtle)',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  flexWrap: 'wrap',
-                  gap: 6,
-                }}
-              >
-                <span>
-                  <strong>Desludging ({readingDate}):</strong>{' '}
-                  Floc 1–3: {dayDesludging.floc1Runs}× / {dayDesludging.floc2Runs}× / {dayDesludging.floc3Runs}× ·{' '}
-                  Clarifier 1–2: {dayDesludging.clarifier1Runs}× / {dayDesludging.clarifier2Runs}×
-                </span>
-                <Badge
-                  tone={dayDesludging.source === 'activities' ? 'ok' : dayDesludging.source === 'legacy' ? 'info' : 'neutral'}
-                  size="sm"
-                >
-                  {dayDesludging.source === 'activities'
-                    ? 'Synced from Desludging logs'
-                    : dayDesludging.source === 'legacy'
-                      ? 'Historical snapshot'
-                      : 'Log via + Desludging'}
-                </Badge>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Optional Meter Proof Photos */}
-        <div className="field-subpanel stack-xs">
-          <div className="row-between-wrap">
-            <strong style={{ fontSize: 12.5 }}>Meter Photo Proof (optional · up to {MAX_METER_PHOTOS})</strong>
-            <label className="btn btn-sm" style={{ cursor: photos.length >= MAX_METER_PHOTOS ? 'not-allowed' : 'pointer' }}>
-              {uploadingPhoto ? 'Uploading…' : '+ Attach Photo'}
-              <input
-                type="file"
-                accept="image/*"
-                multiple
-                hidden
-                disabled={uploadingPhoto || photos.length >= MAX_METER_PHOTOS}
-                onChange={(e) => void handlePhotoUpload(e)}
-              />
-            </label>
-          </div>
-          {photos.length > 0 && (
-            <div className="row-wrap" style={{ gap: 8 }}>
-              {photos.map((ph, idx) => (
-                <div key={`${ph.url}-${idx}`} style={{ position: 'relative', width: 64, height: 64 }}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={ph.preview}
-                    alt={`Meter proof ${idx + 1}`}
-                    style={{ width: 64, height: 64, objectFit: 'cover', borderRadius: 6, border: '1px solid var(--border)' }}
-                  />
-                  <button
-                    type="button"
-                    aria-label={`Remove meter photo ${idx + 1}`}
-                    onClick={() => removePhoto(idx)}
-                    style={{
-                      position: 'absolute',
-                      top: -6,
-                      right: -6,
-                      width: 20,
-                      height: 20,
-                      borderRadius: '50%',
-                      border: '1px solid var(--border)',
-                      background: 'var(--surface)',
-                      cursor: 'pointer',
-                      fontSize: 12,
-                      fontWeight: 700,
-                    }}
-                  >
-                    ×
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+        <PaviaReadingExtrasSection
+          readingDate={readingDate}
+          snapshotOpen={snapshotOpen}
+          onToggleSnapshot={() => setSnapshotOpen((v) => !v)}
+          tank1={tank1}
+          setTank1={setTank1}
+          tank2={tank2}
+          setTank2={setTank2}
+          tank3={tank3}
+          setTank3={setTank3}
+          tank4={tank4}
+          setTank4={setTank4}
+          preMmfPump={preMmfPump}
+          setPreMmfPump={setPreMmfPump}
+          distPump={distPump}
+          setDistPump={setDistPump}
+          dayDesludging={dayDesludging}
+          photos={photos}
+          uploadingPhoto={uploadingPhoto}
+          onPhotoUpload={(e) => void handlePhotoUpload(e)}
+          onRemovePhoto={removePhoto}
+        />
 
         <FormField label="Remarks / Plant Notes (optional)">
           <textarea

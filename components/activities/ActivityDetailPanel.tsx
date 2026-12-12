@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { supabaseBrowser } from '@/lib/supabase/client';
+import { fetchActivityRevisions, type ActivityRevisionRow } from '@/lib/activity-ops-api';
 import { fmtTimeManila, formatShortDayDate } from '@/lib/date';
 import { siteHref, siteTabHref } from '@/lib/site-detail';
 import { resolvePumpVfdConfig } from '@/lib/pump-vfd';
@@ -17,17 +18,6 @@ import { Badge, DropdownMenu, type DropdownMenuItem } from '@/components/ui';
 import { SampleBadge } from '@/components/SampleBadge';
 import { canVerifyActivityRow } from '@/lib/sample-logs';
 import MiniLocationMap from '@/components/MiniLocationMap';
-
-interface ActivityRevisionRow {
-  id: string;
-  revision_no: number;
-  previous_status: string;
-  previous_review_note: string | null;
-  previous_site_or_well: string | null;
-  previous_notes: string | null;
-  previous_details: Record<string, unknown>;
-  created_at: string;
-}
 
 export interface ActivityDetailPanelProps {
   act: DailyActivityRow;
@@ -88,20 +78,9 @@ export function ActivityDetailPanel({
     if (!shouldLoadRevisions) return;
     let active = true;
     const load = async () => {
-      try {
-        const { data, error } = await supabaseBrowser()
-          .from('daily_activity_revisions')
-          .select('id, revision_no, previous_status, previous_review_note, previous_site_or_well, previous_notes, previous_details, created_at')
-          .eq('activity_id', act.id)
-          .order('revision_no', { ascending: false });
-        if (!active) return;
-        setRevResult({
-          actId: act.id,
-          rows: !error && Array.isArray(data) ? (data as unknown as ActivityRevisionRow[]) : [],
-        });
-      } catch {
-        if (active) setRevResult({ actId: act.id, rows: [] });
-      }
+      const rows = await fetchActivityRevisions(supabaseBrowser, act.id);
+      if (!active) return;
+      setRevResult({ actId: act.id, rows });
     };
     void load();
     return () => {

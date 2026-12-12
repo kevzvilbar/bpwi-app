@@ -18,7 +18,8 @@ import { formatShortDayDate, manilaToday } from '@/lib/date';
 import { formatShiftCode } from '@/lib/roster-helpers';
 import { isNetworkErrorMessage } from '@/lib/error-utils';
 import { enqueueOfflineActivity, enqueueOfflineMutation, saveFieldReferenceSnapshot } from '@/lib/offline-queue';
-import { buildPmActualPerformerIds, isMissingCompletedByColumnError } from '@/lib/pm-credit';
+import { updateMobilePmTaskStatus } from '@/lib/activity-ops-api';
+import { buildPmActualPerformerIds } from '@/lib/pm-credit';
 import type { PmLocationRow } from '@/lib/pm-locations';
 import type { GensetRow } from '@/lib/gensets';
 import { AlertBanner, Badge, SegmentedTabs } from '@/components/ui';
@@ -428,17 +429,12 @@ export default function MobileView(p: {
       return;
     }
 
-    let errText = '';
-    try {
-      const sb = supabaseBrowser();
-      let { error } = await sb.from('pm_tasks').update({ ...basePayload, completed_by_operator_ids: nextCompletedByIds }).eq('id', t.id);
-      if (error && isMissingCompletedByColumnError(error)) {
-        ({ error } = await sb.from('pm_tasks').update(basePayload).eq('id', t.id));
-      }
-      if (error) errText = error.message;
-    } catch (err: unknown) {
-      errText = err instanceof Error ? err.message : 'PM task update failed';
-    }
+    const { error: errText } = await updateMobilePmTaskStatus(
+      supabaseBrowser,
+      t.id,
+      basePayload,
+      nextCompletedByIds,
+    );
 
     if (errText) {
       if ((typeof navigator !== 'undefined' && !navigator.onLine) || isNetworkErrorMessage(errText)) {

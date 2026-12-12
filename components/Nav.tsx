@@ -5,6 +5,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { supabaseBrowser } from '@/lib/supabase/client';
+import { updateOrganizationBranding } from '@/lib/activity-ops-api';
 import CommandPalette from '@/components/CommandPalette';
 import NotificationBell from '@/components/NotificationBell';
 import { clearOfflineQueues, describeSignOutOfflineWarning, getOfflineWorkSummary, type OfflineWorkSummary } from '@/lib/offline-queue';
@@ -224,10 +225,7 @@ export default function Nav(p: {
     setTitleErr('');
     const nextTitle = appTitle.trim() || DEFAULT_APP_TITLE;
     const nextOrg = orgName.trim() || 'BP Waterworks, Inc.';
-    const { error } = await supabaseBrowser()
-      .from('organizations')
-      .update({ app_title: nextTitle, name: nextOrg })
-      .eq('id', p.orgId);
+    const { error } = await updateOrganizationBranding(supabaseBrowser, p.orgId, nextTitle, nextOrg);
     setSavingTitle(false);
     if (error) {
       setTitleErr('Could not save title. Run 005_org_title.sql if not applied yet.');

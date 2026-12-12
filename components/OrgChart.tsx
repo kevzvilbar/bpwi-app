@@ -12,11 +12,7 @@ import {
   type OrgTier,
   type OrgUserLite,
 } from '@/lib/org-chart';
-import {
-  deleteOrgPosition,
-  restructureOrgPositions,
-  saveOrgPosition,
-} from '@/lib/org-chart-api';
+import { deleteOrgPosition, restructureOrgPositions, saveOrgPosition, updateOrgChartMetaRpc } from '@/lib/org-chart-api';
 import {
   OrgAbsorbModal,
   OrgHeaderModal,
@@ -155,11 +151,11 @@ export default function OrgChart(p: Props) {
     };
     setBusy(true);
     setMsg(null);
-    const { error } = await sb.rpc('update_org_chart_meta', { p_org_id: p.orgId, p_meta: next });
+    const { error } = await updateOrgChartMetaRpc(sb, p.orgId, { ...next });
     setBusy(false);
     if (error) {
       // Keep the editor open with the typed values so nothing looks saved when it was not.
-      setMsg({ kind: 'err', text: error.message });
+      setMsg({ kind: 'err', text: error });
       return;
     }
     setMeta(next);

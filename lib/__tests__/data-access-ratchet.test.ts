@@ -14,7 +14,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const ROOT = process.cwd();
-const DIRECT_BROWSER_QUERY_BASELINE = 32;
+const DIRECT_BROWSER_QUERY_BASELINE = 18;
+const ALLOWED_INLINE_DB_COMPONENT_FILES = new Set([
+  // Offline field shell hydrates local IndexedDB caches directly from Supabase tables.
+  'components/FieldOfflineShell.tsx',
+  // Domain helper module co-located with AccomplishmentReports components.
+  'components/reports/accomplishment-api.ts',
+]);
 
 function walkCodeFiles(dir: string): string[] {
   const out: string[] = [];
@@ -67,6 +73,26 @@ describe('data-access discipline ratchet', () => {
     assert.ok(
       total <= DIRECT_BROWSER_QUERY_BASELINE,
       `Direct supabaseBrowser() calls in components/ grew to ${total} (baseline ${DIRECT_BROWSER_QUERY_BASELINE}). Extract data access to a typed lib/*-api.ts module.`,
+    );
+  });
+
+  it('contains zero inline .from("...") or .rpc("...") database queries in UI components outside documented helpers', () => {
+    const files = walkCodeFiles(path.join(ROOT, 'components'));
+    const offenders: string[] = [];
+    for (const file of files) {
+      const rel = path.relative(ROOT, file).split(path.sep).join('/');
+      if (ALLOWED_INLINE_DB_COMPONENT_FILES.has(rel)) continue;
+      const lines = fs.readFileSync(file, 'utf8').split('\n');
+      lines.forEach((line, idx) => {
+        if (/(?<!Array)\.from\(\s*['"]|\.rpc\(\s*['"]/.test(line)) {
+          offenders.push(`${rel}:${idx + 1}`);
+        }
+      });
+    }
+    assert.deepEqual(
+      offenders,
+      [],
+      `Found inline Supabase .from()/.rpc() calls in UI components; move data access into lib/*-api.ts:\n${offenders.join('\n')}`,
     );
   });
 });

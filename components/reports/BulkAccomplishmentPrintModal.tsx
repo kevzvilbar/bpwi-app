@@ -2,9 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabaseBrowser } from '@/lib/supabase/client';
-import { ACCOMPLISHMENT_REPORT_COLUMNS, ACCOMPLISHMENT_REPORT_COLUMNS_058 } from '@/lib/query-columns';
-import { isMissingSignatureSchemaError } from '@/lib/signature-utils';
-import { getErrorMessage } from '@/lib/error-utils';
+import { fetchCheckedAccomplishmentReportsForBulkPrint } from '@/lib/reporting-queries-api';
 import { formatShortDayDate } from '@/lib/date';
 import type { AccomplishmentReportRow } from '@/lib/accomplishment-form';
 import type { ShiftTypeWindowInput } from '@/lib/accomplishment-shift-window';
@@ -66,7 +64,6 @@ export default function BulkAccomplishmentPrintModal({
   headById,
   shiftsById,
 }: BulkAccomplishmentPrintModalProps) {
-  const sb = useMemo(() => supabaseBrowser(), []);
 
   const [fromDate, setFromDate] = useState<string>(() => getBulkPrintPresetRange(today, 'full_month').from);
   const [toDate, setToDate] = useState<string>(() => today);
@@ -93,70 +90,32 @@ export default function BulkAccomplishmentPrintModal({
       setLoading(true);
       setError('');
       setHitLimit(false);
-      try {
-        const buildQuery = (cols: string) => {
-          let q = sb
-            .from('accomplishment_reports')
-            .select(cols)
-            .eq('organization_id', orgId)
-            .eq('status', 'checked')
-            .eq('is_sample', false)
-            .gte('report_date', rangeFrom)
-            .lte('report_date', rangeTo)
-            .order('report_date', { ascending: true })
-            .order('prepared_by_name', { ascending: true })
-            .limit(200);
+      const { rows, error: fetchErr } = await fetchCheckedAccomplishmentReportsForBulkPrint(
+        supabaseBrowser,
+        { orgId, userId, canVerify, scope, employeeOpId, rangeFrom, rangeTo },
+      );
+      if (cancelled || reqId !== reqSeqRef.current) return;
 
-          if (!canVerify) {
-            q = q.eq('submitted_by', userId);
-          } else {
-            if (scope === 'mine') {
-              q = q.eq('assigned_head_id', userId);
-            }
-            if (employeeOpId) {
-              q = q.eq('operator_id', employeeOpId);
-            }
-          }
-          return q;
-        };
-
-        let { data, error: fetchErr } = await buildQuery(ACCOMPLISHMENT_REPORT_COLUMNS_058);
-        if (fetchErr && isMissingSignatureSchemaError(fetchErr)) {
-          const fb = await buildQuery(ACCOMPLISHMENT_REPORT_COLUMNS);
-          data = fb.data;
-          fetchErr = fb.error;
-        }
-        if (cancelled || reqId !== reqSeqRef.current) return;
-
-        if (fetchErr) {
-          setError(fetchErr.message);
-          setFetchedReports([]);
-          setSelectedIds(new Set());
-          return;
-        }
-
-        const rows = (data ?? []) as unknown as AccomplishmentReportRow[];
-        setHitLimit(rows.length >= 200);
-        setFetchedReports(rows);
-        const checkedOnly = rows.filter((r) => r.status === 'checked' && !r.is_sample);
-        setSelectedIds(new Set(checkedOnly.map((r) => r.id)));
-      } catch (err: unknown) {
-        if (cancelled || reqId !== reqSeqRef.current) return;
-        setError(getErrorMessage(err, 'Failed to load checked accomplishment reports'));
+      if (fetchErr) {
+        setError(fetchErr);
         setFetchedReports([]);
         setSelectedIds(new Set());
-      } finally {
-        if (!cancelled && reqId === reqSeqRef.current) {
-          setLoading(false);
-        }
+        setLoading(false);
+        return;
       }
+
+      setHitLimit(rows.length >= 200);
+      setFetchedReports(rows);
+      const checkedOnly = rows.filter((r) => r.status === 'checked' && !r.is_sample);
+      setSelectedIds(new Set(checkedOnly.map((r) => r.id)));
+      setLoading(false);
     }
 
     void loadCheckedReports();
     return () => {
       cancelled = true;
     };
-  }, [open, sb, orgId, userId, canVerify, scope, employeeOpId, rangeFrom, rangeTo]);
+  }, [open, orgId, userId, canVerify, scope, employeeOpId, rangeFrom, rangeTo]);
 
   const sortedReports = useMemo(
     () => sortCheckedAccomplishmentReports(fetchedReports, sortBy),

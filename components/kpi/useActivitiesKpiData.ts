@@ -3,20 +3,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import {
-  DAILY_ACTIVITY_GENSET_COLUMNS,
-  DAILY_ACTIVITY_GENSET_COLUMNS_056,
-  DAILY_ACTIVITY_KPI_COLUMNS,
-  JOB_ORDER_KPI_COLUMNS,
-  PM_TASK_KPI_COLUMNS,
-  PM_TASK_KPI_COLUMNS_LEGACY,
-} from '@/lib/query-columns';
-import {
-  formatGensetTag,
-  isMissingGensetsTableError,
-  isMissingWave2ColumnError,
-  type GensetRow,
-} from '@/lib/gensets';
-import { computeOperatorPmKpis, isMissingCompletedByColumnError } from '@/lib/pm-credit';
+  fetchKpiDashboardData,
+  type KpiActRow as KpiAct,
+  type KpiAsgRow as KpiAsg,
+  type KpiGensetActRow as KpiGensetAct,
+  type KpiJoRow as KpiJo,
+  type KpiPmRow as KpiPm,
+} from '@/lib/reporting-queries-api';
+import { formatGensetTag, type GensetRow } from '@/lib/gensets';
+import { computeOperatorPmKpis } from '@/lib/pm-credit';
 import {
   ACTIVITY_BY_ID,
   ACTIVITY_CATEGORIES,
@@ -35,43 +30,6 @@ export type KpiOp = { id: string; full_name: string; position: string | null };
 export type KpiArea = { id: string; code: string; name: string | null; category: string };
 export type KpiShift = { id: string; code: string; duration_hours: number; is_off: boolean };
 
-type KpiAsg = { operator_id: string; schedule_date: string; shift_type_id: string | null; area_code_id: string | null };
-type KpiPm = {
-  id: string;
-  scheduled_date: string;
-  completed_at: string | null;
-  status: string;
-  assigned_operator_ids: string[];
-  completed_by_operator_ids?: string[] | null;
-};
-type KpiAct = {
-  id: string;
-  activity_date: string;
-  activity_type: string;
-  status: string;
-  lead_operator_id: string | null;
-  crew_operator_ids: string[] | null;
-  area_code_id: string | null;
-};
-type KpiGensetAct = {
-  id: string;
-  activity_date: string;
-  activity_type?: string;
-  area_code_id: string | null;
-  site_or_well: string | null;
-  location_id?: string | null;
-  genset_id?: string | null;
-  genset_assigned_at?: string | null;
-  details: Record<string, unknown> | null;
-};
-type KpiJo = {
-  id: string;
-  assigned_operator_ids: string[] | null;
-  status: string;
-  created_at: string;
-  completed_at: string | null;
-  deadline: string | null;
-};
 type KpiDataset = {
   fetchedDays: 7 | 30 | 90;
   acts: KpiAct[];
@@ -176,19 +134,6 @@ function computeJoSlaStats(doneJos: KpiJo[]): { avgTatHours: number | null; onTi
   };
 }
 
-async function fetchAllClient<T>(
-  build: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
-): Promise<{ data: T[]; error: string }> {
-  const out: T[] = [];
-  for (let from = 0; ; from += 1000) {
-    const { data, error } = await build(from, from + 999);
-    if (error) return { data: out, error: error.message };
-    out.push(...(data ?? []));
-    if (!data || data.length < 1000) break;
-  }
-  return { data: out, error: '' };
-}
-
 /** Loads, caches, and aggregates 7/30/90-day operational KPI scorecards and genset PMS telemetry. */
 export function useActivitiesKpiData(params: {
   anchorDate: string;
@@ -219,99 +164,23 @@ export function useActivitiesKpiData(params: {
       setLoading(true);
       setErrMsg('');
       const fetchStart = subtractDays(anchorDate, periodDays - 1);
-      const sb = supabaseBrowser();
-
-      const fetchPmTasks = (withCompletedBy: boolean) =>
-        fetchAllClient<KpiPm>(async (from, to) => {
-          const base = withCompletedBy
-            ? sb.from('pm_tasks').select(PM_TASK_KPI_COLUMNS)
-            : sb.from('pm_tasks').select(PM_TASK_KPI_COLUMNS_LEGACY);
-          const { data, error } = await base
-            .gte('scheduled_date', fetchStart)
-            .lte('scheduled_date', anchorDate)
-            .order('scheduled_date')
-            .range(from, to);
-          return { data: data as KpiPm[] | null, error };
-        });
-
-      const fetchGensetActs = (withWave2: boolean) =>
-        sb
-          .from('daily_activities')
-          .select(withWave2 ? DAILY_ACTIVITY_GENSET_COLUMNS_056 : DAILY_ACTIVITY_GENSET_COLUMNS)
-          .eq('is_sample', false)
-          .in('activity_type', ['genset_monitoring', 'genset_fuel_refill'])
-          .gte('activity_date', fetchStart)
-          .lte('activity_date', anchorDate)
-          .order('activity_date', { ascending: false })
-          .limit(100);
-
-      const [actsRes, gensetPrimaryRes, gensetListRes, asgRes, pmPrimaryRes, joRes] = await Promise.all([
-        fetchAllClient<KpiAct>((from, to) =>
-          sb
-            .from('daily_activities')
-            .select(DAILY_ACTIVITY_KPI_COLUMNS)
-            .eq('is_sample', false)
-            .gte('activity_date', fetchStart)
-            .lte('activity_date', anchorDate)
-            .order('activity_date', { ascending: false })
-            .range(from, to),
-        ),
-        fetchGensetActs(true),
-        sb
-          .from('gensets')
-          .select('id, control_no, brand_model, kva_rating, fuel_type, status, current_location, notes')
-          .order('control_no'),
-        fetchAllClient<KpiAsg>((from, to) =>
-          sb
-            .from('schedule_assignments')
-            .select('operator_id, schedule_date, shift_type_id, area_code_id')
-            .gte('schedule_date', fetchStart)
-            .lte('schedule_date', anchorDate)
-            .order('schedule_date')
-            .range(from, to),
-        ),
-        fetchPmTasks(true),
-        fetchAllClient<KpiJo>((from, to) =>
-          sb
-            .from('job_orders')
-            .select(JOB_ORDER_KPI_COLUMNS)
-            .eq('is_sample', false)
-            .or(`completed_at.gte.${fetchStart}T00:00:00Z,created_at.gte.${fetchStart}T00:00:00Z`)
-            .order('created_at', { ascending: false })
-            .range(from, to),
-        ),
-      ]);
-
-      const gensetRes =
-        gensetPrimaryRes.error && isMissingWave2ColumnError(gensetPrimaryRes.error)
-          ? await fetchGensetActs(false)
-          : gensetPrimaryRes;
-
-      const pmRes =
-        pmPrimaryRes.error && isMissingCompletedByColumnError({ message: pmPrimaryRes.error })
-          ? await fetchPmTasks(false)
-          : pmPrimaryRes;
-
+      const res = await fetchKpiDashboardData(supabaseBrowser, fetchStart, anchorDate);
       if (!active) return;
 
-      const firstErr = actsRes.error || gensetRes.error?.message || asgRes.error || pmRes.error || joRes.error || '';
-      if (firstErr) {
-        setErrMsg(firstErr);
+      if (res.error) {
+        setErrMsg(res.error);
         setLoading(false);
         return;
       }
 
       const nextData: KpiDataset = {
         fetchedDays: periodDays,
-        acts: actsRes.data,
-        gensetActs: (gensetRes.data ?? []) as unknown as KpiGensetAct[],
-        gensets:
-          gensetListRes.error || isMissingGensetsTableError(gensetListRes.error)
-            ? []
-            : ((gensetListRes.data ?? []) as GensetRow[]),
-        assignments: asgRes.data,
-        pmTasks: pmRes.data,
-        jobOrders: joRes.data,
+        acts: res.acts,
+        gensetActs: res.gensetActs,
+        gensets: res.gensets,
+        assignments: res.assignments,
+        pmTasks: res.pmTasks,
+        jobOrders: res.jobOrders,
       };
       cacheRef.current = { anchorDate, dataset: nextData };
       setDataset(nextData);

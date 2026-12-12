@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { subscribeVisibilityAwareChannel } from '@/lib/supabase/realtime';
-import { DAILY_ACTIVITY_LIST_COLUMNS } from '@/lib/query-columns';
+import { deleteDailyActivityRow, updateActivityPhotoHold } from '@/lib/activity-ops-api';
 import { resolvePmCreditedOperators } from '@/lib/pm-credit';
 import type { PmLocationRow } from '@/lib/pm-locations';
 import type { RouteBaseRow } from '@/lib/route-bases';
@@ -407,23 +407,20 @@ export function useActivitiesMonitorState(p: ActivitiesMonitorProps) {
   async function togglePhotoHold(act: DailyActivityRow) {
     if (!p.canVerifyActivity || act.is_sample) return;
     const nextHold = !act.photo_hold;
-    const { data, error } = await sb
-      .from('daily_activities')
-      .update({ photo_hold: nextHold, photo_hold_by: nextHold ? p.userId : null, photo_hold_at: nextHold ? new Date().toISOString() : null })
-      .eq('id', act.id)
-      .select(DAILY_ACTIVITY_LIST_COLUMNS)
-      .single();
-    if (error) { showError(`Could not update photo hold: ${error.message}`); return; }
-    setActivities((prev) => prev.map((x) => (x.id === act.id ? (data as unknown as DailyActivityRow) : x)));
+    const { data, error } = await updateActivityPhotoHold(() => sb, act.id, nextHold, p.userId);
+    if (error || !data) { showError(`Could not update photo hold: ${error ?? 'no row returned'}`); return; }
+    setActivities((prev) => prev.map((x) => (x.id === act.id ? data : x)));
     showSuccess(nextHold ? 'Evidence hold placed on photos (protected up to 365 days).' : 'Evidence photo hold released.');
   }
 
   async function handleDeleteActivity(act: DailyActivityRow) {
     setDeletingAct(true);
     try {
-      const { data, error } = await sb.from('daily_activities').delete().eq('id', act.id).select('id');
-      if (error) { showError(`Could not delete activity: ${error.message}`); return; }
-      if (!data || data.length === 0) { showError('Could not delete activity: reviewed logs cannot be deleted.'); return; }
+      const { deleted, error } = await deleteDailyActivityRow(() => sb, act.id);
+      if (error || !deleted) {
+        showError(error && !error.startsWith('Could not delete') ? `Could not delete activity: ${error}` : (error ?? 'Could not delete activity: reviewed logs cannot be deleted.'));
+        return;
+      }
       setActivities((prev) => prev.filter((x) => x.id !== act.id));
       if (selectedActivityId === act.id) setSelectedActivityId(null);
       showSuccess('Activity deleted.');

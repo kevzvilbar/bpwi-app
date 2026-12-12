@@ -2,8 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { supabaseBrowser } from '@/lib/supabase/client';
-import { getErrorMessage } from '@/lib/error-utils';
-import { isMissingSignatureSchemaError } from '@/lib/signature-utils';
+import { saveUserSignatureRpc } from '@/lib/activity-ops-api';
 import SignatureCaptureControl from '@/components/SignatureCaptureControl';
 import { AlertBanner, Modal } from '@/components/ui';
 
@@ -55,28 +54,14 @@ export default function SignaturePadModal({
     const shouldSaveProfile = saveToProfile || alsoSaveProfile;
     if (shouldSaveProfile) {
       setBusy(true);
-      try {
-        const { error } = await supabaseBrowser().rpc('save_my_signature', {
-          p_signature_data: draft,
-        });
-        if (error) {
-          if (isMissingSignatureSchemaError(error)) {
-            setErr('Apply migrations 058 and 059 (059_server_bound_signatures_and_private_table.sql) in Supabase first to save profile signatures.');
-          } else {
-            setErr(error.message);
-          }
-          setBusy(false);
-          return;
-        }
-        if (typeof window !== 'undefined') {
-          window.dispatchEvent(new CustomEvent(USER_SIGNATURE_UPDATED_EVENT, { detail: draft ?? null }));
-        }
-      } catch (ex: unknown) {
-        setErr(getErrorMessage(ex, 'Failed to save signature.'));
-        setBusy(false);
+      const { error } = await saveUserSignatureRpc(supabaseBrowser, draft);
+      setBusy(false);
+      if (error) {
+        setErr(error);
         return;
-      } finally {
-        setBusy(false);
+      }
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent(USER_SIGNATURE_UPDATED_EVENT, { detail: draft ?? null }));
       }
     }
     onSaved(draft ?? null);

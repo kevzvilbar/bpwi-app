@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { supabaseBrowser } from '@/lib/supabase/client';
+import { fetchActivityRevisions, type ActivityRevisionRow } from '@/lib/activity-ops-api';
 import { fmtTimeManila } from '@/lib/date';
 import { extractGpsMetadata, formatGpsBadgeLabel } from '@/lib/gps-accuracy';
 import { resolveActivityPhotoUrl } from '@/lib/activity-media';
@@ -41,17 +42,6 @@ export interface ActivityFeedCardProps {
   onPrint: (mode: PrintPreviewMode) => void;
   onEdit: () => void;
   onDelete: () => void;
-}
-
-interface ActivityRevisionRow {
-  id: string;
-  revision_no: number;
-  previous_status: string;
-  previous_review_note: string | null;
-  previous_site_or_well: string | null;
-  previous_notes: string | null;
-  previous_details: Record<string, unknown>;
-  created_at: string;
 }
 
 /** Renders a single field activity card with telemetry, GPS badge, photos, and review actions. */
@@ -97,18 +87,8 @@ export default function ActivityFeedCard({
     if (revisions !== null) return;
     setRevLoading(true);
     try {
-      const { data, error } = await supabaseBrowser()
-        .from('daily_activity_revisions')
-        .select('id, revision_no, previous_status, previous_review_note, previous_site_or_well, previous_notes, previous_details, created_at')
-        .eq('activity_id', act.id)
-        .order('revision_no', { ascending: false });
-      if (!error && Array.isArray(data)) {
-        setRevisions(data as unknown as ActivityRevisionRow[]);
-      } else {
-        setRevisions([]);
-      }
-    } catch {
-      setRevisions([]);
+      const rows = await fetchActivityRevisions(supabaseBrowser, act.id);
+      setRevisions(rows);
     } finally {
       setRevLoading(false);
     }

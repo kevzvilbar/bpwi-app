@@ -35,11 +35,22 @@ describe('sample-logs helpers', () => {
 
   it('excludes sample rows in every KPI, badge, and report aggregate query', () => {
     const kpiSrc = fs.readFileSync(path.resolve(process.cwd(), 'components/kpi/useActivitiesKpiData.ts'), 'utf8');
-    const isSampleFilterCount = (kpiSrc.match(/\.eq\('is_sample',\s*false\)/g) ?? []).length;
-    assert.equal(isSampleFilterCount, 3, 'ActivitiesKpiTab must filter is_sample=false on acts, gensetActs, and jobOrders queries');
+    assert.match(kpiSrc, /fetchKpiDashboardData/);
+    const reportingApiSrc = fs.readFileSync(path.resolve(process.cwd(), 'lib/reporting-queries-api.ts'), 'utf8');
+    const kpiFnMatch = reportingApiSrc.match(
+      /export async function fetchKpiDashboardData[\s\S]*?(?=\nexport async function )/,
+    );
+    assert.ok(kpiFnMatch, 'fetchKpiDashboardData must exist in lib/reporting-queries-api.ts');
+    const isSampleFilterCount = (kpiFnMatch[0].match(/\.eq\('is_sample',\s*false\)/g) ?? []).length;
+    assert.equal(isSampleFilterCount, 3, 'fetchKpiDashboardData must filter is_sample=false on acts, gensetActs, and jobOrders queries');
 
     const waterLossSrc = fs.readFileSync(path.resolve(process.cwd(), 'components/ActivitiesWaterLossTab.tsx'), 'utf8');
-    assert.match(waterLossSrc, /from\('daily_activities'\)[\s\S]*?\.eq\('is_sample',\s*false\)/);
+    assert.match(waterLossSrc, /fetchWaterLossActivities/);
+    const activityOpsApiSrc = fs.readFileSync(path.resolve(process.cwd(), 'lib/activity-ops-api.ts'), 'utf8');
+    assert.match(
+      activityOpsApiSrc,
+      /export async function fetchWaterLossActivities[\s\S]*?from\('daily_activities'\)[\s\S]*?\.eq\('is_sample',\s*false\)/,
+    );
 
     const paviaTabSrc = fs.readFileSync(path.resolve(process.cwd(), 'components/ActivitiesPaviaPlantTab.tsx'), 'utf8');
     assert.match(paviaTabSrc, /fetchPaviaPlantTabData/);
@@ -63,8 +74,13 @@ describe('sample-logs helpers', () => {
     );
 
     const empGenSrc = fs.readFileSync(path.resolve(process.cwd(), 'components/EmployeeAccomplishmentGenerator.tsx'), 'utf8');
-    const empGenSampleCount = (empGenSrc.match(/\.eq\('is_sample',\s*false\)/g) ?? []).length;
-    assert.equal(empGenSampleCount, 2, 'EmployeeAccomplishmentGenerator must filter is_sample=false on activities and saved reports');
+    assert.match(empGenSrc, /fetchEmployeeAccomplishmentSources/);
+    const empFnMatch = reportingApiSrc.match(
+      /export async function fetchEmployeeAccomplishmentSources[\s\S]*?(?=\nexport async function )/,
+    );
+    assert.ok(empFnMatch, 'fetchEmployeeAccomplishmentSources must exist in lib/reporting-queries-api.ts');
+    const empGenSampleCount = (empFnMatch[0].match(/\.eq\('is_sample',\s*false\)/g) ?? []).length;
+    assert.equal(empGenSampleCount, 2, 'fetchEmployeeAccomplishmentSources must filter is_sample=false on activities and saved reports');
   });
 
   it('queues sample photo paths before deleting expired samples, so deletion never waits for the cron route', () => {

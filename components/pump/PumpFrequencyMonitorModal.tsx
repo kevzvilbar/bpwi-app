@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { supabaseBrowser } from '@/lib/supabase/client';
+import { fetchPumpFrequencyActivities } from '@/lib/activity-ops-api';
 import { addIsoDays, manilaToday } from '@/lib/date';
 import { resolvePumpVfdConfig } from '@/lib/pump-vfd';
 import {
@@ -42,33 +43,20 @@ export default function PumpFrequencyMonitorModal({ open, onClose, initialSite }
     let active = true;
     setError(false);
     void (async () => {
-      try {
-        const { data, error: err } = await supabaseBrowser()
-          .from('daily_activities')
-          .select('id, site_or_well, started_at, created_at, details')
-          .eq('activity_type', 'pump_monitoring')
-          .gte('activity_date', addIsoDays(manilaToday(), -HISTORY_DAYS))
-          .order('created_at', { ascending: true })
-          .limit(2000);
-        if (!active) return;
-        if (err || !data) {
-          setError(true);
-          return;
-        }
-        setRows(
-          (data as unknown as Array<{
-            id: string;
-            site_or_well: string | null;
-            started_at: string | null;
-            created_at: string;
-            details: Record<string, unknown> | null;
-          }>)
-            .filter((r) => r.site_or_well && resolvePumpVfdConfig(r.site_or_well).fields.length > 0)
-            .map((r) => ({ id: r.id, site: r.site_or_well!, at: r.started_at ?? r.created_at, details: r.details })),
-        );
-      } catch {
-        if (active) setError(true);
+      const { data, error: err } = await fetchPumpFrequencyActivities(
+        supabaseBrowser,
+        addIsoDays(manilaToday(), -HISTORY_DAYS),
+      );
+      if (!active) return;
+      if (err || !data) {
+        setError(true);
+        return;
       }
+      setRows(
+        data
+          .filter((r) => r.site_or_well && resolvePumpVfdConfig(r.site_or_well).fields.length > 0)
+          .map((r) => ({ id: r.id, site: r.site_or_well!, at: r.started_at ?? r.created_at, details: r.details })),
+      );
     })();
     return () => {
       active = false;

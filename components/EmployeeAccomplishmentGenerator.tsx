@@ -4,18 +4,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { getErrorMessage } from '@/lib/error-utils';
 import {
-  ACCOMPLISHMENT_REPORT_COLUMNS,
-  DAILY_ACTIVITY_REPORT_COLUMNS,
-  buildOwnActivityOrFilter,
-  fetchPaviaReadingsForReport,
-} from '@/lib/query-columns';
-import type { DailyActivityRow } from '@/lib/activity-types';
+  fetchEmployeeAccomplishmentSources,
+  fetchOperatorAdjacentAssignments,
+} from '@/lib/reporting-queries-api';
 import {
   buildEmployeeAccomplishmentEntries,
   createBlankAccomplishmentEntry,
   type AccomplishmentEntry,
   type AccomplishmentReportRow,
-  type PaviaDailyReadingForReport,
 } from '@/lib/accomplishment-form';
 import {
   buildAdjacentShiftWindows,
@@ -74,7 +70,6 @@ export default function EmployeeAccomplishmentGenerator({
   shifts = EMPTY_SHIFTS,
   areas,
 }: EmployeeAccomplishmentGeneratorProps) {
-  const sb = useMemo(() => supabaseBrowser(), []);
   const areaCodeById = useMemo(() => new Map(areas.map((a) => [a.id, a.code])), [areas]);
   const opById = useMemo(() => new Map(operators.map((o) => [o.id, o])), [operators]);
   const headById = useMemo(() => new Map(heads.map((h) => [h.id, h])), [heads]);
@@ -161,22 +156,10 @@ export default function EmployeeAccomplishmentGenerator({
 
       try {
         const adjacentDates = [addIsoDays(targetDate, -1), targetDate, addIsoDays(targetDate, 1)];
-        let assignments: OperatorShiftAssignmentInput[] = [];
-        if (shifts.length > 0) {
-          try {
-            const asgRes = await sb
-              .from('schedule_assignments')
-              .select('operator_id, schedule_date, shift_type_id')
-              .eq('organization_id', orgId)
-              .eq('operator_id', opId)
-              .in('schedule_date', adjacentDates);
-            if (!asgRes.error && Array.isArray(asgRes.data)) {
-              assignments = asgRes.data as OperatorShiftAssignmentInput[];
-            }
-          } catch {
-            // Gracefully fall back to calendar day if schedule_assignments is unavailable.
-          }
-        }
+        const assignments: OperatorShiftAssignmentInput[] =
+          shifts.length > 0
+            ? await fetchOperatorAdjacentAssignments(supabaseBrowser, orgId, opId, adjacentDates)
+            : [];
         if (reqSeqRef.current !== reqId) return;
 
         let effectiveShift: ShiftTypeWindowInput | null = null;
@@ -191,54 +174,24 @@ export default function EmployeeAccomplishmentGenerator({
         const shiftWindow = buildShiftReportWindow(targetDate, effectiveShift);
         setResolvedShiftId(effectiveShift?.id ?? '');
 
-        const opFilter = buildOwnActivityOrFilter(null, opId);
-        let actQuery = sb
-          .from('daily_activities')
-          .select(DAILY_ACTIVITY_REPORT_COLUMNS)
-          .eq('organization_id', orgId)
-          .eq('is_sample', false);
-        actQuery =
-          shiftWindow.queryDates.length === 1
-            ? actQuery.eq('activity_date', shiftWindow.queryDates[0])
-            : actQuery.in('activity_date', shiftWindow.queryDates);
-        actQuery = actQuery.order('started_at', { ascending: true });
-        if (opFilter) actQuery = actQuery.or(opFilter);
-
-        let repQuery = sb
-          .from('accomplishment_reports')
-          .select(ACCOMPLISHMENT_REPORT_COLUMNS)
-          .eq('organization_id', orgId)
-          .eq('is_sample', false)
-          .eq('operator_id', opId);
-        repQuery =
-          shiftWindow.queryDates.length === 1
-            ? repQuery.eq('report_date', targetDate)
-            : repQuery.in('report_date', adjacentDates);
-        const repPromise = repQuery.order('updated_at', { ascending: false }).limit(6);
-
-        const paviaPromise = fetchPaviaReadingsForReport<PaviaDailyReadingForReport>(sb, {
+        const sources = await fetchEmployeeAccomplishmentSources(supabaseBrowser, {
           orgId,
-          readingDate: targetDate,
-          readingDates: shiftWindow.queryDates,
-          operatorId: opId,
-          matchBy: 'operator',
+          opId,
+          targetDate,
+          queryDates: shiftWindow.queryDates,
+          adjacentDates,
         });
-
-        const [actsRes, repsRes, paviaRes] = await Promise.all([actQuery, repPromise, paviaPromise]);
         if (reqSeqRef.current !== reqId) return;
 
-        if (actsRes.error) {
-          setErrMsg(actsRes.error.message);
+        if (sources.error) {
+          setErrMsg(sources.error);
           return;
         }
-        if (paviaRes.error) {
-          setPaviaWarn(`Pavia Plant readings could not be loaded (${paviaRes.error}). Plant meter rows may be missing from this report.`);
+        if (sources.paviaError) {
+          setPaviaWarn(`Pavia Plant readings could not be loaded (${sources.paviaError}). Plant meter rows may be missing from this report.`);
         }
 
-        const fetchedReports =
-          !repsRes.error && Array.isArray(repsRes.data)
-            ? (repsRes.data as unknown as AccomplishmentReportRow[])
-            : [];
+        const fetchedReports = sources.reports;
         const foundSaved = findMatchingUserReport(fetchedReports, {
           reportDate: targetDate,
           shiftTypeId: effectiveShift?.id ?? '',
@@ -260,15 +213,14 @@ export default function EmployeeAccomplishmentGenerator({
           shiftsById,
         });
 
-        const rawActs = (actsRes.data ?? []) as DailyActivityRow[];
         const scopedActs = filterActivitiesForShiftWindow({
-          activities: rawActs,
+          activities: sources.activities,
           window: shiftWindow,
           claimedSourceIds,
           adjacentWindows,
         });
         const scopedPavia = filterPaviaReadingsForShiftWindow({
-          readings: paviaRes.data,
+          readings: sources.paviaReadings,
           window: shiftWindow,
           claimedSourceIds,
           adjacentWindows,
@@ -287,7 +239,7 @@ export default function EmployeeAccomplishmentGenerator({
         if (reqSeqRef.current === reqId) setLoading(false);
       }
     },
-    [sb, orgId, areaCodeById, shifts.length, shiftsById, applyFromLiveActivities],
+    [orgId, areaCodeById, shifts.length, shiftsById, applyFromLiveActivities],
   );
 
   useEffect(() => {

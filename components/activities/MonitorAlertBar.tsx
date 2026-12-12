@@ -4,6 +4,7 @@ import { otherDayLabel } from '@/lib/activity-review-queue';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { supabaseBrowser } from '@/lib/supabase/client';
+import { fetchSampleCleanupHealth } from '@/lib/activity-ops-api';
 import { formatManila, formatShortDayDate } from '@/lib/date';
 import {
   facilitiesNeedingAttention,
@@ -13,7 +14,7 @@ import {
 } from '@/lib/facility-outage';
 import { ACTIVITY_BY_ID, type DailyActivityRow } from '@/lib/activity-types';
 import type { ActivityResolvedReview } from '@/lib/activity-report-parameters';
-import { describeSampleCleanupHealth, type SampleCleanupHealth as CleanupHealth } from '@/lib/sample-logs';
+import { describeSampleCleanupHealth } from '@/lib/sample-logs';
 import type { SetupIssue } from '@/lib/setup-health';
 
 const STATE_LABEL: Record<FacilityPowerState, string> = {
@@ -105,13 +106,9 @@ export default function MonitorAlertBar({
     if (!isAdmin) return;
     let active = true;
     void (async () => {
-      try {
-        const { data, error } = await supabaseBrowser().rpc('sample_cleanup_health');
-        if (!active || error) return;
-        setCleanupMsg(describeSampleCleanupHealth(data as CleanupHealth | null));
-      } catch {
-        /* migration 035 not applied yet, or offline: stay silent */
-      }
+      const data = await fetchSampleCleanupHealth(supabaseBrowser);
+      if (!active || !data) return;
+      setCleanupMsg(describeSampleCleanupHealth(data));
     })();
     return () => {
       active = false;

@@ -80,7 +80,8 @@ export function applyRealtimeRecord<T extends { id: string }>(
   payload: { eventType: string; old: Record<string, unknown>; new: Record<string, unknown> },
   acceptNew?: (rec: T) => boolean,
 ): void {
-  const rec = (payload.eventType === 'DELETE' ? payload.old : payload.new) as unknown as T;
+  const rawRec: unknown = payload.eventType === 'DELETE' ? payload.old : payload.new;
+  const rec = rawRec as T;
   if (!rec?.id) return;
   if (payload.eventType === 'DELETE') {
     setList((prev) => prev.filter((x) => x.id !== rec.id));

@@ -2,6 +2,10 @@
 
 import { useMemo, useState } from 'react';
 import { supabaseBrowser } from '@/lib/supabase/client';
+import {
+  fetchExistingScheduleAssignmentsForRange,
+  upsertScheduleAssignmentsBatch,
+} from '@/lib/reporting-queries-api';
 import { findOffShift, isOffPartnerArea } from '@/lib/roster-helpers';
 import { AlertBanner } from '@/components/ui';
 
@@ -80,40 +84,34 @@ export default function Generator(p: {
     setBusy(true);
     setMsg('');
     setOk(false);
-    const sb = supabaseBrowser();
     const rawRows = build();
 
     const taken = new Set<string>();
     const existingArea = new Map<string, string | null>();
     const protectedLeaveDates = new Set<string>();
 
-    for (let from = 0; ; from += 1000) {
-      const { data, error } = await sb
-        .from('schedule_assignments')
-        .select('operator_id, schedule_date, shift_type_id, area_code_id')
-        .in('operator_id', Array.from(sel))
-        .gte('schedule_date', start)
-        .lte('schedule_date', end)
-        .order('id')
-        .range(from, from + 999);
-      if (error) {
-        setBusy(false);
-        setMsg(error.message);
-        return;
-      }
-      (data ?? []).forEach((r) => {
-        const k = `${r.operator_id}:${r.schedule_date}`;
-        if (r.shift_type_id || r.area_code_id) taken.add(k);
-        if (r.area_code_id) {
-          existingArea.set(k, r.area_code_id);
-          const a = areaBy.get(r.area_code_id);
-          if (a && ((a.category === 'leave' && a.code.toUpperCase() !== 'RD') || a.category === 'holiday')) {
-            protectedLeaveDates.add(k);
-          }
-        }
-      });
-      if (!data || data.length < 1000) break;
+    const existingRes = await fetchExistingScheduleAssignmentsForRange(
+      supabaseBrowser,
+      Array.from(sel),
+      start,
+      end,
+    );
+    if (existingRes.error) {
+      setBusy(false);
+      setMsg(existingRes.error);
+      return;
     }
+    existingRes.rows.forEach((r) => {
+      const k = `${r.operator_id}:${r.schedule_date}`;
+      if (r.shift_type_id || r.area_code_id) taken.add(k);
+      if (r.area_code_id) {
+        existingArea.set(k, r.area_code_id);
+        const a = areaBy.get(r.area_code_id);
+        if (a && ((a.category === 'leave' && a.code.toUpperCase() !== 'RD') || a.category === 'holiday')) {
+          protectedLeaveDates.add(k);
+        }
+      }
+    });
 
     let skippedProtected = 0;
     const rows: { operator_id: string; schedule_date: string; shift_type_id: string; area_code_id: string | null }[] = [];
@@ -138,18 +136,11 @@ export default function Generator(p: {
       rows.push({ ...r, shift_type_id: finalShiftId, area_code_id: finalArea });
     }
 
-    for (let i = 0; i < rows.length; i += 500) {
-      const { error } = await sb
-        .from('schedule_assignments')
-        .upsert(
-          rows.slice(i, i + 500).map((r) => ({ ...r, organization_id: p.orgId })),
-          { onConflict: 'operator_id,schedule_date' },
-        );
-      if (error) {
-        setBusy(false);
-        setMsg(`Stopped after ${i} rows: ${error.message}`);
-        return;
-      }
+    const upsertRes = await upsertScheduleAssignmentsBatch(supabaseBrowser, p.orgId, rows);
+    if (upsertRes.error) {
+      setBusy(false);
+      setMsg(upsertRes.error);
+      return;
     }
     setBusy(false);
     setOk(true);

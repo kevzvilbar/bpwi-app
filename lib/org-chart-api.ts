@@ -115,3 +115,14 @@ export async function assignUserToOrgPositionRpc(
   });
   return { error: error ? error.message : null };
 }
+
+export async function updateOrgChartMetaRpc(
+  client: Pick<OrgChartMutationClient, 'rpc'> | Pick<SupabaseClient<Database>, 'rpc'> | Pick<SupabaseClient, 'rpc'>,
+  orgId: string,
+  meta: Record<string, unknown>,
+): Promise<{ error: string | null }> {
+  const c = client as Pick<OrgChartMutationClient, 'rpc'>;
+  const { error } = await c.rpc('update_org_chart_meta', { p_org_id: orgId, p_meta: meta });
+  return { error: error ? error.message : null };
+}
+

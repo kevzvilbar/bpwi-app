@@ -3,8 +3,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { supabaseBrowser } from '@/lib/supabase/client';
+import { fetchWaterLossActivities } from '@/lib/activity-ops-api';
 import { formatShortDateRange } from '@/lib/date';
-import { DAILY_ACTIVITY_WATER_LOSS_COLUMNS } from '@/lib/query-columns';
 import type { ActivityProfileLookup } from '@/lib/activity-report-parameters';
 import {
   buildSavedLocationCatalog,
@@ -58,19 +58,6 @@ function statusTone(status: string): BadgeTone {
   if (status === 'verified') return 'ok';
   if (status === 'flagged') return 'danger';
   return 'info';
-}
-
-async function fetchAllClient<T>(
-  build: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
-): Promise<{ data: T[]; error: string }> {
-  const out: T[] = [];
-  for (let from = 0; ; from += 1000) {
-    const { data, error } = await build(from, from + 999);
-    if (error) return { data: out, error: error.message };
-    out.push(...(data ?? []));
-    if (!data || data.length < 1000) break;
-  }
-  return { data: out, error: '' };
 }
 
 export default function ActivitiesWaterLossTab({
@@ -131,20 +118,7 @@ export default function ActivitiesWaterLossTab({
     const loadRows = async () => {
       setLoading(true);
       setErrMsg('');
-      const sb = supabaseBrowser();
-      const res = await fetchAllClient<WaterLossRawRow>(async (from, to) => {
-        const { data, error } = await sb
-          .from('daily_activities')
-          .select(DAILY_ACTIVITY_WATER_LOSS_COLUMNS)
-          .eq('is_sample', false)
-          .in('activity_type', ['backwash', 'flushing'])
-          .gte('activity_date', fromDate)
-          .lte('activity_date', toDate)
-          .order('activity_date', { ascending: false })
-          .order('id', { ascending: true })
-          .range(from, to);
-        return { data: data as WaterLossRawRow[] | null, error };
-      });
+      const res = await fetchWaterLossActivities(supabaseBrowser, fromDate, toDate);
       if (!active) return;
       if (res.error) {
         setErrMsg(res.error);
