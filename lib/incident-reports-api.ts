@@ -78,7 +78,7 @@ export async function fetchIncidentReports(
       }
       return { data: null, error: error.message || 'Failed to load incident reports.' };
     }
-    return { data: (data ?? []) as unknown as IncidentReportRow[], error: null };
+    return { data: (data ?? []) as IncidentReportRow[], error: null };
   } catch (err: unknown) {
     return { data: null, error: getErrorMessage(err, 'Failed to load incident reports.') };
   }
@@ -130,7 +130,7 @@ export async function saveIncidentReport(
       }
       return { data: null, error: res.error.message || 'Failed to save incident report.' };
     }
-    return { data: res.data as unknown as IncidentReportRow, error: null };
+    return { data: res.data as IncidentReportRow, error: null };
   } catch (err: unknown) {
     return { data: null, error: getErrorMessage(err, 'Failed to save incident report.') };
   }
@@ -155,7 +155,7 @@ export async function noteIncidentReport(
     if (error) {
       return { data: null, error: error.message || 'Failed to note incident report.' };
     }
-    return { data: data as unknown as IncidentReportRow, error: null };
+    return { data: data as IncidentReportRow, error: null };
   } catch (err: unknown) {
     return { data: null, error: getErrorMessage(err, 'Failed to note incident report.') };
   }
@@ -180,7 +180,7 @@ export async function returnIncidentReport(
     if (error) {
       return { data: null, error: error.message || 'Failed to return incident report.' };
     }
-    return { data: data as unknown as IncidentReportRow, error: null };
+    return { data: data as IncidentReportRow, error: null };
   } catch (err: unknown) {
     return { data: null, error: getErrorMessage(err, 'Failed to return incident report.') };
   }

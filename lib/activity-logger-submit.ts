@@ -320,7 +320,7 @@ export async function persistActivitySubmission(
     }
     if (error) throw error;
     const savedRow: DailyActivityRow = {
-      ...(data as unknown as DailyActivityRow),
+      ...(data as DailyActivityRow),
       ...(sigData !== null ? { signature_data: sigData } : {}),
       ...(payload.prepared_signature_data !== undefined ? { prepared_signature_data: payload.prepared_signature_data } : {}),
     };
@@ -410,7 +410,7 @@ export async function persistActivitySubmission(
   const linkedWarning = warnParts.length > 0 ? `Activity saved, but ${warnParts.join('; ')}.` : undefined;
 
   const savedRow: DailyActivityRow = {
-    ...(data as unknown as DailyActivityRow),
+    ...(data as DailyActivityRow),
     ...(sigData !== null ? { signature_data: sigData } : {}),
   };
 

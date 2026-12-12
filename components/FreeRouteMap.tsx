@@ -23,7 +23,7 @@ function resolveMapStyleInput(style: FreeMapStyle): string | MapLibreGL.StyleSpe
   if (tileConfig.kind === 'vector-style') {
     return tileConfig.url;
   }
-  return buildRasterMapStyle(tileConfig) as unknown as MapLibreGL.StyleSpecification;
+  return buildRasterMapStyle(tileConfig);
 }
 
 function createPinElement(

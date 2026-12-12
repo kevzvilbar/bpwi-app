@@ -44,7 +44,7 @@ export async function insertConsumableMovements(
       .from('consumable_movements')
       .insert(payloads)
       .select(MOVEMENT_SELECT_COLUMNS);
-    let rows = (primaryRes.data ?? []) as unknown as ConsumableMovementRow[];
+    let rows = (primaryRes.data ?? []) as ConsumableMovementRow[];
     let error = primaryRes.error;
     if (isMissingTransferGroupErr(error)) {
       const legacyPayloads = payloads.map(({ transfer_group_id: _omit, ...rest }) => {
@@ -55,7 +55,7 @@ export async function insertConsumableMovements(
         .from('consumable_movements')
         .insert(legacyPayloads)
         .select(MOVEMENT_SELECT_COLUMNS_LEGACY);
-      rows = (retryRes.data ?? []) as unknown as ConsumableMovementRow[];
+      rows = (retryRes.data ?? []) as ConsumableMovementRow[];
       error = retryRes.error;
     }
     if (error) return { rows: [], error: error.message };
@@ -139,7 +139,7 @@ export async function updateManualConsumableMovement(
       .eq('id', movementId)
       .is('activity_id', null)
       .select(MOVEMENT_SELECT_COLUMNS);
-    let rows = (primaryRes.data ?? []) as unknown as ConsumableMovementRow[];
+    let rows = (primaryRes.data ?? []) as ConsumableMovementRow[];
     let error = primaryRes.error;
     if (isMissingTransferGroupErr(error)) {
       const retry = await sb
@@ -148,7 +148,7 @@ export async function updateManualConsumableMovement(
         .eq('id', movementId)
         .is('activity_id', null)
         .select(MOVEMENT_SELECT_COLUMNS_LEGACY);
-      rows = (retry.data ?? []) as unknown as ConsumableMovementRow[];
+      rows = (retry.data ?? []) as ConsumableMovementRow[];
       error = retry.error;
     }
     if (error) return { updated: null, error: error.message };
@@ -180,11 +180,13 @@ export async function deleteManualConsumableMovement(
       return filtered.is('activity_id', null).select(cols);
     };
     const primaryRes = await runDelete(MOVEMENT_SELECT_COLUMNS);
-    let deletedRows = (primaryRes.data ?? []) as unknown as ConsumableMovementRow[];
+    const primaryData: unknown = primaryRes.data;
+    let deletedRows = (primaryData ?? []) as ConsumableMovementRow[];
     let error = primaryRes.error;
     if (isMissingTransferGroupErr(error)) {
       const retry = await runDelete(MOVEMENT_SELECT_COLUMNS_LEGACY);
-      deletedRows = (retry.data ?? []) as unknown as ConsumableMovementRow[];
+      const retryData: unknown = retry.data;
+      deletedRows = (retryData ?? []) as ConsumableMovementRow[];
       error = retry.error;
     }
     if (error) return { deletedRows: [], error: error.message };
@@ -262,8 +264,9 @@ export async function fetchConsumableMovementsPage(
     res = await runWithCols(MOVEMENT_SELECT_COLUMNS_LEGACY);
   }
   if (res.error) return { rows: [], count: null, error: res.error.message };
+  const pageData: unknown = res.data;
   return {
-    rows: (res.data ?? []) as unknown as ConsumableMovementRow[],
+    rows: (pageData ?? []) as ConsumableMovementRow[],
     count: typeof res.count === 'number' ? res.count : null,
     error: null,
   };

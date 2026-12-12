@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AREA_CODE_COLUMNS, SHIFT_TYPE_COLUMNS } from './query-columns.ts';
-import { assignUserToOrgPositionRpc, type OrgChartMutationClient } from './org-chart-api.ts';
+import { assignUserToOrgPositionRpc } from './org-chart-api.ts';
 
 export type SetupApiClientFactory = () => SupabaseClient;
 
@@ -16,12 +16,7 @@ export async function assignSetupUserToOrgPosition(
   userId: string,
   newPosId: string | null,
 ): Promise<{ error: string | null }> {
-  const sb = getClient();
-  return assignUserToOrgPositionRpc(
-    sb as unknown as Pick<OrgChartMutationClient, 'rpc'>,
-    userId,
-    newPosId,
-  );
+  return assignUserToOrgPositionRpc(getClient(), userId, newPosId);
 }
 
 export async function saveOrgAllowedSignupDomains(

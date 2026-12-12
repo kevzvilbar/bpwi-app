@@ -2,21 +2,17 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabaseBrowser } from '@/lib/supabase/client';
-import type { Json } from '@/lib/supabase/database.types';
 import { currentManilaHHMM } from '@/lib/activity-logger-details';
 import { resolveActivityPhotoUrl } from '@/lib/activity-media';
 import { getErrorMessage, isNetworkErrorMessage } from '@/lib/error-utils';
-import { compressImageFile, uploadActivityPhoto } from '@/lib/image-compress';
+import { compressImageFile } from '@/lib/image-compress';
 import {
   deleteOfflinePhotoBlobs,
   enqueueOfflineMutation,
   saveOfflinePhotoBlob,
 } from '@/lib/offline-queue';
 import { extractOfflineBlobId, OFFLINE_BLOB_PREFIX } from '@/lib/offline-sync-core';
-import {
-  PAVIA_DAILY_READING_COLUMNS,
-  PAVIA_DAILY_READING_COLUMNS_LEGACY,
-} from '@/lib/query-columns';
+import { savePaviaDailyReading, uploadPaviaMeterPhoto } from '@/lib/pavia-plant-api';
 import {
   computeMeterDelta,
   getActiveCustomMeters,
@@ -245,7 +241,6 @@ export default function PaviaDailyReadingModal({
     if (files.length === 0) return;
     setUploadingPhoto(true);
     setErr('');
-    const sb = supabaseBrowser();
     const isOffline = typeof navigator !== 'undefined' && !navigator.onLine;
     for (const file of files) {
       try {
@@ -262,7 +257,7 @@ export default function PaviaDailyReadingModal({
             { url: blobId ? `${OFFLINE_BLOB_PREFIX}${blobId}` : compressed.dataUrl, storagePath: null, preview },
           ]);
         } else {
-          const res = await uploadActivityPhoto(sb, orgId, file, { filePrefix: 'pavia-meter-' });
+          const res = await uploadPaviaMeterPhoto(supabaseBrowser, orgId, file);
           if (res.storagePath) {
             setPhotos((prev) => [...prev, { url: res.url, storagePath: res.storagePath, preview: res.url }]);
           } else {
@@ -387,13 +382,13 @@ export default function PaviaDailyReadingModal({
       belcy_commercial_m3: parsedNums.belcy_commercial_m3 ?? null,
       distribution_m3: parsedNums.distribution_m3!,
       free_water_m3: parsedNums.free_water_m3!,
-      custom_meter_readings: parsedCustom as unknown as Json,
-      meter_reset_flags: resetFlags as unknown as Json,
+      custom_meter_readings: parsedCustom,
+      meter_reset_flags: resetFlags,
       meter_photo_urls: photos.map((ph) => ph.url),
       meter_photo_storage_paths: photos.map((ph) => ph.storagePath).filter((p): p is string => Boolean(p)),
-      product_tank_levels: tankLevels as unknown as Json,
-      active_pumps: activePumps as unknown as Json,
-      clarifier_desludging: clarifierDesludge as unknown as Json,
+      product_tank_levels: tankLevels,
+      active_pumps: activePumps,
+      clarifier_desludging: clarifierDesludge,
       logged_by: existingForDate?.logged_by ?? (userId || null),
       logged_by_operator_id: loggedOpId || null,
       notes: notes.trim() || null,
@@ -450,48 +445,36 @@ export default function PaviaDailyReadingModal({
 
     setBusy(true);
     try {
-      const sb = supabaseBrowser();
-      let { data, error } = await sb
-        .from('pavia_plant_daily_readings')
-        .upsert(fullPayload, { onConflict: 'organization_id,reading_date' })
-        .select(PAVIA_DAILY_READING_COLUMNS)
-        .single();
+      const legacyPayload = {
+        organization_id: orgId,
+        reading_date: readingDate,
+        reading_time: readingTime || null,
+        power_meter_kwh: parsedNums.power_meter_kwh!,
+        intake_raw_m3: parsedNums.intake_raw_m3!,
+        pre_mmf_m3: parsedNums.pre_mmf_m3!,
+        post_bf_product_m3: parsedNums.post_bf_product_m3 ?? null,
+        distribution_m3: parsedNums.distribution_m3!,
+        free_water_m3: parsedNums.free_water_m3!,
+        meter_reset_flags: resetFlags,
+        logged_by: existingForDate?.logged_by ?? (userId || null),
+        logged_by_operator_id: loggedOpId || null,
+        notes: notes.trim() || null,
+      };
+      const { data, error } = await savePaviaDailyReading(supabaseBrowser, {
+        fullPayload,
+        legacyPayload,
+      });
 
-      // Graceful fallback when migration 047 or 057 columns haven't been applied yet
-      if (error && /42703|PGRST204|belcy_commercial_m3|custom_meter_readings|meter_photo|product_tank|active_pumps|clarifier_desludging/i.test(`${error.code ?? ''} ${error.message ?? ''}`)) {
-        const legacyPayload = {
-          organization_id: orgId,
-          reading_date: readingDate,
-          reading_time: readingTime || null,
-          power_meter_kwh: parsedNums.power_meter_kwh!,
-          intake_raw_m3: parsedNums.intake_raw_m3!,
-          pre_mmf_m3: parsedNums.pre_mmf_m3!,
-          post_bf_product_m3: parsedNums.post_bf_product_m3 ?? null,
-          distribution_m3: parsedNums.distribution_m3!,
-          free_water_m3: parsedNums.free_water_m3!,
-          meter_reset_flags: resetFlags as unknown as Json,
-          logged_by: existingForDate?.logged_by ?? (userId || null),
-          logged_by_operator_id: loggedOpId || null,
-          notes: notes.trim() || null,
-        };
-        const retryRes = await sb
-          .from('pavia_plant_daily_readings')
-          .upsert(legacyPayload, { onConflict: 'organization_id,reading_date' })
-          .select(PAVIA_DAILY_READING_COLUMNS_LEGACY)
-          .single();
-        data = retryRes.data as typeof data;
-        error = retryRes.error;
-      }
-
-      if (error) {
-        if (isNetworkErrorMessage(error.message)) {
+      if (error || !data) {
+        const msg = error ?? 'Failed to save Pavia Plant daily meter reading.';
+        if (isNetworkErrorMessage(msg)) {
           await queueOffline();
           return;
         }
-        setErr(error.message);
+        setErr(msg);
         return;
       }
-      onSaved(data as PaviaDailyReadingRow, { offline: false });
+      onSaved(data, { offline: false });
       onClose();
     } catch (ex: unknown) {
       const msg = getErrorMessage(ex, 'Failed to save Pavia Plant daily meter reading.');

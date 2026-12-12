@@ -276,7 +276,7 @@ async function syncActivityItem(
       uploadQueuedPhoto,
       item.editingId ?? null,
       opts?.forceOverwrite ? null : (item.expectedUpdatedAt ?? null),
-    )) as unknown as DailyActivityRow;
+    )) as DailyActivityRow;
     await removeOfflineItem(item.queueId);
     notifyActivitySynced([row]);
     return { row, error: null };

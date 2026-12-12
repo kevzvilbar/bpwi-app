@@ -3,10 +3,10 @@
 import { useState } from 'react';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import type { DailyActivityRow, ShiftHandoverRow } from '@/lib/activity-types';
-import { getErrorMessage, isNetworkErrorMessage } from '@/lib/error-utils';
+import { isNetworkErrorMessage } from '@/lib/error-utils';
+import { insertShiftHandoverRow } from '@/lib/field-ops-api';
 import { enqueueOfflineMutation } from '@/lib/offline-queue';
 import { newClientId } from '@/lib/offline-sync-core';
-import { SHIFT_HANDOVER_COLUMNS } from '@/lib/query-columns';
 import { Badge, EmptyState, StatCard } from '@/components/ui';
 import { SampleBadge } from '@/components/SampleBadge';
 
@@ -111,38 +111,24 @@ export default function ShiftHandoversTab({
       return;
     }
 
-    try {
-      const sb = supabaseBrowser();
-      const { data, error } = await sb
-        .from('shift_handovers')
-        .insert(payload)
-        .select(SHIFT_HANDOVER_COLUMNS)
-        .single();
-
-      setSavingHo(false);
-      if (error) {
-        if (isNetworkErrorMessage(error.message)) {
-          await queueHandoverOffline();
-          return;
-        }
-        onBannerMsg(`Handover save error: ${error.message}`);
-        return;
-      }
-      onHandoverCreated(data as ShiftHandoverRow);
-      setHoSummary('');
-      setHoPending('');
-      setHoChemFuel('');
-      setHoIsSample(sampleOnlyHandover);
-      onBannerMsg('✓ Shift handover recorded.');
-    } catch (err: unknown) {
-      const message = getErrorMessage(err, 'Handover save failed');
+    const { data, error } = await insertShiftHandoverRow(supabaseBrowser, payload);
+    if (error || !data) {
+      const message = error ?? 'Handover save failed';
       if ((typeof navigator !== 'undefined' && !navigator.onLine) || isNetworkErrorMessage(message)) {
         await queueHandoverOffline();
         return;
       }
       setSavingHo(false);
       onBannerMsg(`Handover save error: ${message}`);
+      return;
     }
+    setSavingHo(false);
+    onHandoverCreated(data);
+    setHoSummary('');
+    setHoPending('');
+    setHoChemFuel('');
+    setHoIsSample(sampleOnlyHandover);
+    onBannerMsg('✓ Shift handover recorded.');
   }
 
   return (

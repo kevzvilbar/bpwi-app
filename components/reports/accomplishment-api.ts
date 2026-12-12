@@ -166,10 +166,10 @@ export async function persistAccomplishmentReport(
 
   const savePayloadOnce = (pl: Record<string, unknown>, cols: string) =>
     editingId
-      ? sb.from('accomplishment_reports').update(pl as never).eq('id', editingId).select(cols).single()
+      ? sb.from('accomplishment_reports').update(pl).eq('id', editingId).select(cols).single()
       : sb
           .from('accomplishment_reports')
-          .insert({ ...pl, id: newReportId as string } as never)
+          .insert({ ...pl, id: newReportId as string })
           .select(cols)
           .single();
 
@@ -180,14 +180,14 @@ export async function persistAccomplishmentReport(
   if (!editingId && res.error?.code === '23505') {
     res = await sb
       .from('accomplishment_reports')
-      .update(payload as never)
+      .update(payload)
       .eq('id', newReportId as string)
       .select(ACCOMPLISHMENT_REPORT_COLUMNS_058)
       .single();
     if (res.error && isMissingSignatureSchemaError(res.error)) {
       res = await sb
         .from('accomplishment_reports')
-        .update(stripSignatureColumns(payload) as never)
+        .update(stripSignatureColumns(payload))
         .eq('id', newReportId as string)
         .select(ACCOMPLISHMENT_REPORT_COLUMNS)
         .single();
@@ -197,7 +197,8 @@ export async function persistAccomplishmentReport(
   if (res.error || !res.data) {
     return { data: null, errorMessage: res.error?.message ?? 'Failed to save report.' };
   }
-  return { data: res.data as unknown as AccomplishmentReportRow, errorMessage: null };
+  const savedRow: unknown = res.data;
+  return { data: savedRow as AccomplishmentReportRow, errorMessage: null };
 }
 
 export async function persistAccomplishmentReview(
@@ -229,28 +230,26 @@ export async function persistAccomplishmentReview(
           head_remarks: opts.headRemarksInput.trim() || 'Please review and update entries.',
         };
 
-  let { data, error } = await sb
+  let res: { data: unknown; error: { message: string; code?: string } | null } = await sb
     .from('accomplishment_reports')
     .update(patch)
     .eq('id', opts.reportId)
     .select(ACCOMPLISHMENT_REPORT_COLUMNS_058)
     .single();
 
-  if (error && isMissingSignatureSchemaError(error)) {
-    const retry = await sb
+  if (res.error && isMissingSignatureSchemaError(res.error)) {
+    res = await sb
       .from('accomplishment_reports')
-      .update(stripSignatureColumns(patch) as never)
+      .update(stripSignatureColumns(patch))
       .eq('id', opts.reportId)
       .select(ACCOMPLISHMENT_REPORT_COLUMNS)
       .single();
-    data = retry.data as unknown as typeof data;
-    error = retry.error;
   }
 
-  if (error || !data) {
-    return { data: null, errorMessage: error?.message ?? 'Failed to update report.' };
+  if (res.error || !res.data) {
+    return { data: null, errorMessage: res.error?.message ?? 'Failed to update report.' };
   }
-  return { data: data as unknown as AccomplishmentReportRow, errorMessage: null };
+  return { data: res.data as AccomplishmentReportRow, errorMessage: null };
 }
 
 export async function fetchMissingReportSignatures(

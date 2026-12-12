@@ -3,8 +3,11 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { supabaseBrowser } from '@/lib/supabase/client';
-import { getErrorMessage } from '@/lib/error-utils';
-import { PAVIA_COST_RATE_COLUMNS } from '@/lib/query-columns';
+import {
+  clearLegacyPaviaMaterialOverrides,
+  deletePaviaCostRate,
+  upsertPaviaCostRate,
+} from '@/lib/pavia-plant-api';
 import { formatPhp, type PaviaCostRateRow } from '@/lib/pavia-plant-ops';
 import { AlertBanner, Badge, FormField, Modal } from '@/components/ui';
 
@@ -107,36 +110,25 @@ export default function PaviaCostRatesModal({
     }
 
     setBusy(true);
-    try {
-      const payload = {
-        organization_id: orgId,
-        effective_date: effectiveDate,
-        power_rate_per_kwh: Math.round(pRate * 10000) / 10000,
-        power_meter_multiplier: Math.round(effectiveMultiplier * 10000) / 10000,
-        ...NULL_MATERIAL_OVERRIDES,
-        notes: notes.trim() || null,
-      };
+    const payload = {
+      organization_id: orgId,
+      effective_date: effectiveDate,
+      power_rate_per_kwh: Math.round(pRate * 10000) / 10000,
+      power_meter_multiplier: Math.round(effectiveMultiplier * 10000) / 10000,
+      ...NULL_MATERIAL_OVERRIDES,
+      notes: notes.trim() || null,
+    };
 
-      const { data, error } = await supabaseBrowser()
-        .from('pavia_plant_cost_rates')
-        .upsert(payload, { onConflict: 'organization_id,effective_date' })
-        .select(PAVIA_COST_RATE_COLUMNS)
-        .single();
-
-      if (error) {
-        setErr(error.message);
-        return;
-      }
-
-      const saved = data as PaviaCostRateRow;
-      const filtered = rates.filter((r) => r.id !== saved.id && r.effective_date !== saved.effective_date);
-      onRatesUpdated([...filtered, saved].sort((a, b) => b.effective_date.localeCompare(a.effective_date)));
-      setEditingId(null);
-    } catch (ex: unknown) {
-      setErr(getErrorMessage(ex, 'Failed to save Pavia Plant power tariff.'));
-    } finally {
-      setBusy(false);
+    const { data: saved, error } = await upsertPaviaCostRate(supabaseBrowser, payload);
+    setBusy(false);
+    if (error || !saved) {
+      setErr(error ?? 'Failed to save Pavia Plant power tariff.');
+      return;
     }
+
+    const filtered = rates.filter((r) => r.id !== saved.id && r.effective_date !== saved.effective_date);
+    onRatesUpdated([...filtered, saved].sort((a, b) => b.effective_date.localeCompare(a.effective_date)));
+    setEditingId(null);
   }
 
   async function handleClearLegacyOverrides() {
@@ -144,46 +136,35 @@ export default function PaviaCostRatesModal({
     if (legacyIds.length === 0) return;
     setBusy(true);
     setErr('');
-    try {
-      const { data, error } = await supabaseBrowser()
-        .from('pavia_plant_cost_rates')
-        .update(NULL_MATERIAL_OVERRIDES)
-        .in('id', legacyIds)
-        .select(PAVIA_COST_RATE_COLUMNS);
-
-      if (error) {
-        setErr(error.message);
-        return;
-      }
-
-      const updatedById = new Map((data as PaviaCostRateRow[]).map((row) => [row.id, row]));
-      onRatesUpdated(
-        rates
-          .map((row) => updatedById.get(row.id) ?? row)
-          .sort((a, b) => b.effective_date.localeCompare(a.effective_date)),
-      );
-    } catch (ex: unknown) {
-      setErr(getErrorMessage(ex, 'Failed to clear legacy overrides.'));
-    } finally {
-      setBusy(false);
+    const { data, error } = await clearLegacyPaviaMaterialOverrides(
+      supabaseBrowser,
+      legacyIds,
+      { ...NULL_MATERIAL_OVERRIDES },
+    );
+    setBusy(false);
+    if (error) {
+      setErr(error);
+      return;
     }
+
+    const updatedById = new Map(data.map((row) => [row.id, row]));
+    onRatesUpdated(
+      rates
+        .map((row) => updatedById.get(row.id) ?? row)
+        .sort((a, b) => b.effective_date.localeCompare(a.effective_date)),
+    );
   }
 
   async function handleDelete(id: string) {
     setBusy(true);
     setErr('');
-    try {
-      const { error } = await supabaseBrowser().from('pavia_plant_cost_rates').delete().eq('id', id);
-      if (error) {
-        setErr(error.message);
-        return;
-      }
-      onRatesUpdated(rates.filter((r) => r.id !== id));
-    } catch (ex: unknown) {
-      setErr(getErrorMessage(ex, 'Failed to delete cost rate entry.'));
-    } finally {
-      setBusy(false);
+    const { error } = await deletePaviaCostRate(supabaseBrowser, id);
+    setBusy(false);
+    if (error) {
+      setErr(error);
+      return;
     }
+    onRatesUpdated(rates.filter((r) => r.id !== id));
   }
 
   const sortedRates = [...rates].sort((a, b) => b.effective_date.localeCompare(a.effective_date));

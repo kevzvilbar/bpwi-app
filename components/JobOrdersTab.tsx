@@ -19,13 +19,12 @@ import {
   JOB_ORDER_SLA_STANDARDS,
   validateJobOrderCompletedAt,
 } from '@/lib/job-order-sla';
-import { JOB_ORDER_COLUMNS } from '@/lib/query-columns';
-import { getErrorMessage, isNetworkErrorMessage } from '@/lib/error-utils';
+import { isNetworkErrorMessage } from '@/lib/error-utils';
+import { createJobOrderRow, updateJobOrderStatusRow } from '@/lib/field-ops-api';
 import { enqueueOfflineMutation } from '@/lib/offline-queue';
 import { Badge, EmptyState, SegmentedTabs } from '@/components/ui';
 import { SampleBadge } from '@/components/SampleBadge';
 import { canEditLogRow } from '@/lib/sample-logs';
-import { isMissingSignatureSchemaError, stripSignatureColumns } from '@/lib/signature-utils';
 
 type JoOp = { id: string; full_name: string };
 type JoArea = { id: string; code: string; name: string | null };
@@ -142,7 +141,6 @@ export default function JobOrdersTab({
     setSavingJo(true);
     const parsedAcct = parse12DigitAccount(joAccountNo);
 
-    const sb = supabaseBrowser();
     const insertBody = {
       organization_id: orgId,
       jo_number: 'AUTO',
@@ -164,28 +162,17 @@ export default function JobOrdersTab({
       prepared_signature_data: userSignatureData ?? null,
       is_sample: sampleOnlyDispatch ? true : (canLogSample ? joIsSample : false),
     };
-    let { data, error } = await sb
-      .from('job_orders')
-      .insert(insertBody)
-      .select(JOB_ORDER_COLUMNS)
-      .single();
-    if (error && isMissingSignatureSchemaError(error)) {
-      ({ data, error } = await sb
-        .from('job_orders')
-        .insert(stripSignatureColumns(insertBody))
-        .select(JOB_ORDER_COLUMNS)
-        .single());
-    }
+    const { data: created, error } = await createJobOrderRow(
+      supabaseBrowser,
+      insertBody,
+      userSignatureData ?? null,
+    );
 
     setSavingJo(false);
-    if (error) {
-      onBannerMsg(`Job order error: ${error.message}`);
+    if (error || !created) {
+      onBannerMsg(`Job order error: ${error ?? 'Failed to create job order'}`);
       return;
     }
-    const created = {
-      ...(data as unknown as JobOrderRow),
-      prepared_signature_data: userSignatureData ?? null,
-    };
     onJobOrderCreated(created);
     setJoModalOpen(false);
     onBannerMsg(`✓ Dispatched ${created.jo_number}.`);
@@ -246,42 +233,17 @@ export default function JobOrdersTab({
       return;
     }
 
-    try {
-      const sb = supabaseBrowser();
-      let { data, error } = await sb
-        .from('job_orders')
-        .update(updates)
-        .eq('id', jo.id)
-        .select(JOB_ORDER_COLUMNS)
-        .single();
-      if (error && isMissingSignatureSchemaError(error)) {
-        ({ data, error } = await sb
-          .from('job_orders')
-          .update(stripSignatureColumns(updates))
-          .eq('id', jo.id)
-          .select(JOB_ORDER_COLUMNS)
-          .single());
-      }
-      if (error) {
-        if (isNetworkErrorMessage(error.message)) {
-          await queueJoOffline();
-          return;
-        }
-        onBannerMsg(`Update failed: ${error.message}`);
-        return;
-      }
-      onJobOrderUpdated({
-        ...(data as unknown as JobOrderRow),
-        verified_signature_data: updates.verified_signature_data ?? null,
-      });
-    } catch (err: unknown) {
-      const message = getErrorMessage(err, 'Update failed');
+    const { data: updated, error } = await updateJobOrderStatusRow(supabaseBrowser, jo.id, updates);
+    if (error || !updated) {
+      const message = error ?? 'Update failed';
       if ((typeof navigator !== 'undefined' && !navigator.onLine) || isNetworkErrorMessage(message)) {
         await queueJoOffline();
         return;
       }
       onBannerMsg(`Update failed: ${message}`);
+      return;
     }
+    onJobOrderUpdated(updated);
   }
 
   async function confirmOverdueCompletion(e: React.FormEvent) {

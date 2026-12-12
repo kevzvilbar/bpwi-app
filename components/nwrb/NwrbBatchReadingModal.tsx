@@ -172,7 +172,7 @@ export default function NwrbBatchReadingModal({
     setBusy(true);
     const { error: upErr } = await upsertNwrbMonthlyReadings(
       supabaseBrowser,
-      upserts as unknown as Record<string, unknown>[],
+      upserts,
       'Failed to save monthly NWRB readings.',
     );
     setBusy(false);

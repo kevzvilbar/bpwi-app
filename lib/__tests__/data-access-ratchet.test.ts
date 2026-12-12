@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const ROOT = process.cwd();
-const DIRECT_BROWSER_QUERY_BASELINE = 58;
+const DIRECT_BROWSER_QUERY_BASELINE = 32;
 
 function walkCodeFiles(dir: string): string[] {
   const out: string[] = [];

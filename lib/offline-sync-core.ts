@@ -291,7 +291,8 @@ async function updateWithOptimisticConcurrency(
         .eq('id', targetEditId)
         .maybeSingle();
       if (!current.error && current.data) {
-        const cur = current.data as unknown as Row;
+        const currentData: unknown = current.data;
+        const cur = currentData as Row;
         const ambiguousCompletedJo =
           table === 'job_orders' &&
           !('completed_at' in patch) &&
@@ -303,12 +304,14 @@ async function updateWithOptimisticConcurrency(
       }
       throw new Error(CONFLICT_ERROR_MESSAGE);
     }
-    return upd.data as unknown as Row;
+    const updData: unknown = upd.data;
+    return updData as Row;
   }
   if (upd.error || !upd.data) {
     throw new Error(upd.error?.message || fallbackErrorMsg);
   }
-  return upd.data as unknown as Row;
+  const updData: unknown = upd.data;
+  return updData as Row;
 }
 
 /**
@@ -495,7 +498,7 @@ export async function syncQueuedReport(
       .select(syncReturnColumnsForTable('accomplishment_reports', true))
       .single();
   }
-  let row = ins.data as unknown as Row | null;
+  let row = ins.data as Row | null;
   if (ins.error) {
     if (ins.error.code === '23505') {
       const existing = await sb
@@ -504,7 +507,8 @@ export async function syncQueuedReport(
         .eq('id', body.id as string)
         .maybeSingle();
       if (existing.error || !existing.data) throw new Error(ins.error.message);
-      row = existing.data as unknown as Row;
+      const existingData: unknown = existing.data;
+      row = existingData as Row;
     } else {
       throw new Error(ins.error.message);
     }

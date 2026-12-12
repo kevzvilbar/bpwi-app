@@ -15,7 +15,8 @@ export function loadMapLibre(): Promise<typeof MapLibreGL> {
   if (!cachedPromise) {
     cachedPromise = import('maplibre-gl')
       .then((mod) => {
-        const maplibregl = ((mod as unknown as { default?: typeof MapLibreGL }).default ?? mod) as typeof MapLibreGL;
+        const maybeDefault = (mod as { default?: typeof MapLibreGL }).default;
+        const maplibregl: typeof MapLibreGL = maybeDefault ?? mod;
         if (typeof maplibregl.setWorkerUrl === 'function') {
           const version = typeof maplibregl.getVersion === 'function' ? maplibregl.getVersion() : '';
           const workerUrl = version

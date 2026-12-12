@@ -10,11 +10,9 @@ import { DESLUDGING_ACTIVITY_TYPE } from '@/lib/desludging';
 import { STOCK_TRANSFER_ACTIVITY_TYPE } from '@/lib/stock-transfer';
 import { PLANT_METER_REPAIR_ACTIVITY_TYPE } from '@/lib/activities/plant-meter-repair';
 import { currentManilaHHMM } from '@/lib/activity-logger-details';
-import { getErrorMessage } from '@/lib/error-utils';
 import { enqueueOfflineActivity } from '@/lib/offline-queue';
 import type { PmLocationRow } from '@/lib/pm-locations';
 import { monthToDateRange } from '@/lib/water-loss-tabulation';
-import { PAVIA_COST_RATE_COLUMNS, PAVIA_DAILY_READING_COLUMNS, PAVIA_PLANT_CONFIG_COLUMNS } from '@/lib/query-columns';
 import {
   buildPaviaAssetHealth,
   buildPaviaPlantCsv,
@@ -22,14 +20,12 @@ import {
   buildPaviaStockRunway,
   DEFAULT_PAVIA_PLANT_CONFIG,
   evaluatePaviaPlantAlerts,
-  isMissingPaviaPlantTableError,
   type PaviaCostRateRow,
   type PaviaDailyReadingRow,
   type PaviaPlantActivityRow,
   type PaviaPlantConfigRow,
 } from '@/lib/pavia-plant-ops';
-import { fetchAllPaged, fetchPaviaReadingWindow } from '@/lib/pavia-readings-api';
-import { fetchPaviaMeterRemarks } from '@/lib/pavia-meter-remarks-api';
+import { fetchPaviaPlantTabData, verifyPaviaDailyReading } from '@/lib/pavia-plant-api';
 import type { LoggerArea, LoggerAssignment, LoggerOperator, LoggerShift } from '@/components/useActivityLoggerForm';
 import PaviaPlantDashboard from '@/components/pavia-plant/PaviaPlantDashboard';
 import PaviaPlantHeaderBar from '@/components/pavia-plant/PaviaPlantHeaderBar';
@@ -77,7 +73,7 @@ const PLANT_ACTIVITY_TYPES = [
   'tank_cleaning', 'genset_fuel_refill', 'genset_monitoring',
 ] as const;
 
-interface ConsumableRunwayItemRow { id: string; code: string | null; name?: string; unit: string; low_stock_threshold: number; unit_cost?: number; }
+interface ConsumableRunwayItemRow { id: string; code: string | null; name?: string; unit: string; low_stock_threshold: number; unit_cost?: number | null; }
 interface ConsumableSiteBalanceRow { site_name: string; site_key?: string; item_id: string; balance: number; }
 
 const EMPTY_OPERATORS: LoggerOperator[] = [];
@@ -169,110 +165,34 @@ export default function ActivitiesPaviaPlantTab({
     setLoading(true);
     setErrMsg('');
     setSchemaMissing(false);
-    try {
-      const sb = supabaseBrowser();
-      const itemColumns = canManageCosts
-        ? 'id, code, name, unit, low_stock_threshold, unit_cost'
-        : 'id, code, name, unit, low_stock_threshold';
-      const [readingWindow, actsRes, ratesRes, itemsRes, configRes, balancesRes, remarksRes] = await Promise.all([
-        fetchPaviaReadingWindow(sb, fromDate, toDate),
-        fetchAllPaged<PaviaPlantActivityRow>((from, to) =>
-          sb
-            .from('daily_activities')
-            .select('id, activity_date, activity_type, status, site_or_well, started_at, completed_at, details, is_sample')
-            .eq('is_sample', false)
-            .in('activity_type', [...PLANT_ACTIVITY_TYPES])
-            .gte('activity_date', fromDate)
-            .lte('activity_date', toDate)
-            .order('activity_date', { ascending: true })
-            .range(from, to),
-        ),
-        canManageCosts
-          ? sb.from('pavia_plant_cost_rates').select(PAVIA_COST_RATE_COLUMNS).order('effective_date', { ascending: false })
-          : Promise.resolve({ data: [] as PaviaCostRateRow[], error: null }),
-        sb.from('consumable_items').select(itemColumns).eq('is_active', true),
-        sb.from('pavia_plant_config').select(PAVIA_PLANT_CONFIG_COLUMNS).limit(1),
-        typeof sb.rpc === 'function'
-          ? sb.rpc('get_consumable_site_balances')
-          : Promise.resolve({ data: [] as ConsumableSiteBalanceRow[], error: null }),
-        fetchPaviaMeterRemarks(sb),
-      ]);
-
-      const rangeReadingsRes = readingWindow.range;
-      if (
-        isMissingPaviaPlantTableError(rangeReadingsRes.error) ||
-        isMissingPaviaPlantTableError(ratesRes.error)
-      ) {
-        setSchemaMissing(true);
-        setLoading(false);
-        return;
-      }
-
-      if (rangeReadingsRes.error) {
-        setErrMsg(rangeReadingsRes.error.message);
-      } else {
-        setReadings((rangeReadingsRes.data ?? []) as PaviaDailyReadingRow[]);
-      }
-
-      setPriorReading(readingWindow.prior);
-      setNextReading(readingWindow.next);
-
-      if (actsRes.error) {
-        setErrMsg((prev) => prev || actsRes.error);
-      } else {
-        setActivities(actsRes.data);
-      }
-
-      if (canManageCosts && !ratesRes.error) {
-        setRateHistory((ratesRes.data ?? []) as PaviaCostRateRow[]);
-      } else {
-        setRateHistory([]);
-      }
-
-      if (!configRes.error && Array.isArray(configRes.data) && configRes.data[0]) {
-        setPlantConfig({
-          ...DEFAULT_PAVIA_PLANT_CONFIG,
-          ...(configRes.data[0] as PaviaPlantConfigRow),
-        });
-      } else {
-        setPlantConfig({
-          organization_id: orgId,
-          ...DEFAULT_PAVIA_PLANT_CONFIG,
-        });
-      }
-
-      if (!itemsRes.error && Array.isArray(itemsRes.data)) {
-        const parsedItems = itemsRes.data as unknown as ConsumableRunwayItemRow[];
-        setConsumableItems(parsedItems);
-        if (canManageCosts) {
-          const nextMap = new Map<string, number>();
-          for (const it of parsedItems) {
-            if (it.code && it.unit_cost != null && Number.isFinite(Number(it.unit_cost))) {
-              nextMap.set(it.code, Number(it.unit_cost));
-            }
-          }
-          setUnitCostsByCode(nextMap);
-        } else {
-          setUnitCostsByCode(new Map());
-        }
-      } else {
-        setConsumableItems([]);
-        setUnitCostsByCode(new Map());
-      }
-
-      if (!balancesRes.error && Array.isArray(balancesRes.data)) {
-        setSiteBalances(balancesRes.data as ConsumableSiteBalanceRow[]);
-      } else {
-        setSiteBalances([]);
-      }
-      if (!remarksRes.error) {
-        setRemarks(remarksRes.data);
-      }
-    } catch (ex: unknown) {
-      setErrMsg(getErrorMessage(ex, 'Failed to load Pavia Plant operations data.'));
-    } finally {
+    const bundle = await fetchPaviaPlantTabData(supabaseBrowser, {
+      orgId,
+      fromDate,
+      toDate,
+      canManageCosts,
+      plantActivityTypes: PLANT_ACTIVITY_TYPES,
+    });
+    if (bundle.schemaMissing) {
+      setSchemaMissing(true);
       setLoading(false);
+      return;
     }
+    if (bundle.error) {
+      setErrMsg(bundle.error);
+    }
+    setReadings(bundle.readings);
+    setPriorReading(bundle.priorReading);
+    setNextReading(bundle.nextReading);
+    setActivities(bundle.activities);
+    setRateHistory(bundle.rateHistory);
+    setPlantConfig(bundle.plantConfig);
+    setConsumableItems(bundle.consumableItems);
+    setUnitCostsByCode(bundle.unitCostsByCode);
+    setSiteBalances(bundle.siteBalances);
+    if (bundle.remarks) {
+      setRemarks(bundle.remarks);
+    }
+    setLoading(false);
   }, [fromDate, toDate, canManageCosts, orgId, setRemarks]);
 
   useEffect(() => {
@@ -421,26 +341,14 @@ export default function ActivitiesPaviaPlantTab({
     if (!canManageCosts) return;
     setVerifyingId(reading.id);
     setErrMsg('');
-    try {
-      const nowIso = new Date().toISOString();
-      const { data, error } = await supabaseBrowser()
-        .from('pavia_plant_daily_readings')
-        .update({ verified_by: userId, verified_at: nowIso })
-        .eq('id', reading.id)
-        .select(PAVIA_DAILY_READING_COLUMNS)
-        .single();
-      if (error) {
-        setErrMsg(error.message);
-        return;
-      }
-      const updated = data as PaviaDailyReadingRow;
-      setReadings((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
-      setBannerMsg(`✓ Verified Pavia Plant meter reading for ${updated.reading_date}.`);
-    } catch (ex: unknown) {
-      setErrMsg(getErrorMessage(ex, 'Failed to verify meter reading.'));
-    } finally {
-      setVerifyingId(null);
+    const { data: updated, error } = await verifyPaviaDailyReading(supabaseBrowser, reading.id, userId);
+    setVerifyingId(null);
+    if (error || !updated) {
+      setErrMsg(error ?? 'Failed to verify meter reading.');
+      return;
     }
+    setReadings((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
+    setBannerMsg(`✓ Verified Pavia Plant meter reading for ${updated.reading_date}.`);
   }
 
   function handleExportCsv() {

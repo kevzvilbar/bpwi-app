@@ -24,25 +24,26 @@ export interface MapTileEnvOverrides {
   satelliteAttribution?: string;
 }
 
-export interface RasterMapStyleSpecification {
+export type RasterMapStyleSpecification = {
   version: 8;
-  sources: {
-    'bpwi-raster': {
+  sources: Record<
+    string,
+    {
       type: 'raster';
       tiles: string[];
       tileSize: number;
       maxzoom: number;
       attribution: string;
-    };
-  };
+    }
+  >;
   layers: Array<{
     id: string;
     type: 'raster';
-    source: 'bpwi-raster';
+    source: string;
     minzoom: number;
     maxzoom: number;
   }>;
-}
+};
 
 export const DEFAULT_OPENFREEMAP_STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';
 export const DEFAULT_OPENFREEMAP_CLEAN_URL = 'https://tiles.openfreemap.org/styles/positron';

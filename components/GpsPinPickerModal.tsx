@@ -18,7 +18,7 @@ function resolveModalStyleSpec(style: FreeMapStyle): string | MapLibreGL.StyleSp
   if (tileConfig.kind === 'vector-style') {
     return tileConfig.url;
   }
-  return buildRasterMapStyle(tileConfig) as unknown as MapLibreGL.StyleSpecification;
+  return buildRasterMapStyle(tileConfig);
 }
 
 function createPickerElement(): HTMLDivElement {

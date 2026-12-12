@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { formatManila, formatDateOnly } from '@/lib/date';
 import type { ChangeRequest, ChangeRequestItem } from '@/lib/profile';
-import { getErrorMessage } from '@/lib/error-utils';
+import { approveChangeRequestRpc, rejectChangeRequestRpc } from '@/lib/field-ops-api';
 
 import { findOffShift, formatShiftCode, isOffPartnerArea } from '@/lib/roster-helpers';
 import { conflictLabel, describeReviewResult, toggleAllSelection, type ReviewRpcResult } from '@/lib/change-request-conflicts';
@@ -142,31 +142,26 @@ export default function ChangeRequests(p: Props) {
       [allowSelfOverride && approveIds.length > 0 ? 'Admin self-override' : null, opts.note?.trim() || null].filter(Boolean).join(' — ') || null;
     let ok = false;
 
-    try {
-      const { data, error } = await supabaseBrowser().rpc('approve_change_request', {
-        p_request_id: request.id,
-        p_item_ids: approveIds,
-        p_reject_item_ids: opts.rejectIds?.length ? opts.rejectIds : null,
-        p_review_notes: note,
-        p_force_conflicts: Boolean(opts.force),
-        p_allow_self_override: allowSelfOverride,
-      });
+    const { data, error } = await approveChangeRequestRpc<ReviewRpcResult>(supabaseBrowser, {
+      requestId: request.id,
+      approveIds,
+      rejectIds: opts.rejectIds?.length ? opts.rejectIds : null,
+      reviewNotes: note,
+      forceConflicts: Boolean(opts.force),
+      allowSelfOverride,
+    });
+    setProcessingId(null);
 
-      if (error) {
-        setActionMsg({ type: 'err', text: `Review failed: ${error.message}` });
-      } else {
-        setActionMsg(describeReviewResult(data as ReviewRpcResult | null));
-        setSelectedItems((prev) => ({ ...prev, [request.id]: new Set<string>() }));
-        // The note field was saved with this review; clearing it stops the next batch re-appending it to the
-        // request's notes. Reject-selected passes its own dialog reason instead, so a typed note is left alone.
-        if (opts.note === notes[request.id]) setNotes((prev) => ({ ...prev, [request.id]: '' }));
-        ok = true;
-        startTransition(() => router.refresh());
-      }
-    } catch (err: unknown) {
-      setActionMsg({ type: 'err', text: getErrorMessage(err, 'Network error during review') });
-    } finally {
-      setProcessingId(null);
+    if (error) {
+      setActionMsg({ type: 'err', text: `Review failed: ${error}` });
+    } else {
+      setActionMsg(describeReviewResult(data));
+      setSelectedItems((prev) => ({ ...prev, [request.id]: new Set<string>() }));
+      // The note field was saved with this review; clearing it stops the next batch re-appending it to the
+      // request's notes. Reject-selected passes its own dialog reason instead, so a typed note is left alone.
+      if (opts.note === notes[request.id]) setNotes((prev) => ({ ...prev, [request.id]: '' }));
+      ok = true;
+      startTransition(() => router.refresh());
     }
     return ok;
   }
@@ -182,19 +177,14 @@ export default function ChangeRequests(p: Props) {
     } else {
       setProcessingId(request.id);
       setActionMsg(null);
-      try {
-        const { error } = await supabaseBrowser().rpc('reject_change_request', { p_request_id: request.id, p_reason: reason });
-        if (error) {
-          setActionMsg({ type: 'err', text: `Rejection failed: ${error.message}` });
-        } else {
-          setActionMsg({ type: 'ok', text: 'Remaining items rejected.' });
-          ok = true;
-          startTransition(() => router.refresh());
-        }
-      } catch (err: unknown) {
-        setActionMsg({ type: 'err', text: getErrorMessage(err, 'Network error during rejection') });
-      } finally {
-        setProcessingId(null);
+      const { error } = await rejectChangeRequestRpc(supabaseBrowser, request.id, reason);
+      setProcessingId(null);
+      if (error) {
+        setActionMsg({ type: 'err', text: `Rejection failed: ${error}` });
+      } else {
+        setActionMsg({ type: 'ok', text: 'Remaining items rejected.' });
+        ok = true;
+        startTransition(() => router.refresh());
       }
     }
     if (ok) {

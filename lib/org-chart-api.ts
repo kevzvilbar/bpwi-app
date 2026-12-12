@@ -1,5 +1,7 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
 import type { OrgPositionRow } from './org-chart.ts';
 import { ORG_POSITION_COLUMNS } from './query-columns.ts';
+import type { Database } from './supabase/database.types.ts';
 
 export interface OrgChartMutationClient {
   rpc: (
@@ -32,14 +34,21 @@ export interface OrgChartMutationClient {
   };
 }
 
+export type OrgChartClient = OrgChartMutationClient | SupabaseClient<Database> | SupabaseClient;
+
+function asOrgMutationClient(client: OrgChartClient): OrgChartMutationClient {
+  return client as OrgChartMutationClient;
+}
+
 export async function saveOrgPosition(
-  client: OrgChartMutationClient,
+  client: OrgChartClient,
   payload: Record<string, unknown>,
   editingId?: string | null,
 ): Promise<{ data: OrgPositionRow | null; error: string | null }> {
+  const c = asOrgMutationClient(client);
   const res = editingId
-    ? await client.from('org_positions').update(payload).eq('id', editingId).select(ORG_POSITION_COLUMNS).single()
-    : await client.from('org_positions').insert(payload).select(ORG_POSITION_COLUMNS).single();
+    ? await c.from('org_positions').update(payload).eq('id', editingId).select(ORG_POSITION_COLUMNS).single()
+    : await c.from('org_positions').insert(payload).select(ORG_POSITION_COLUMNS).single();
   if (res.error || !res.data) {
     return { data: null, error: res.error?.message ?? 'Failed to save position.' };
   }
@@ -47,22 +56,24 @@ export async function saveOrgPosition(
 }
 
 export async function deleteOrgPosition(
-  client: OrgChartMutationClient,
+  client: OrgChartClient,
   posId: string,
 ): Promise<{ error: string | null }> {
-  const { error } = await client.from('org_positions').delete().eq('id', posId);
+  const c = asOrgMutationClient(client);
+  const { error } = await c.from('org_positions').delete().eq('id', posId);
   return { error: error ? error.message : null };
 }
 
 export async function restructureOrgPositions(
-  client: OrgChartMutationClient,
+  client: OrgChartClient,
   opts: { orgId: string; sourceId: string; targetId: string; archiveSource: boolean },
 ): Promise<{
   movedCount: number;
   positions: OrgPositionRow[] | null;
   error: string | null;
 }> {
-  const rpcRes = await client.rpc('restructure_org_positions', {
+  const c = asOrgMutationClient(client);
+  const rpcRes = await c.rpc('restructure_org_positions', {
     p_source_id: opts.sourceId,
     p_target_id: opts.targetId,
     p_archive_source: opts.archiveSource,
@@ -71,7 +82,7 @@ export async function restructureOrgPositions(
     return { movedCount: 0, positions: null, error: rpcRes.error.message };
   }
 
-  const refreshed = await client
+  const refreshed = await c
     .from('org_positions')
     .select(ORG_POSITION_COLUMNS)
     .eq('organization_id', opts.orgId)
@@ -93,11 +104,12 @@ export async function restructureOrgPositions(
 }
 
 export async function assignUserToOrgPositionRpc(
-  client: Pick<OrgChartMutationClient, 'rpc'>,
+  client: Pick<OrgChartMutationClient, 'rpc'> | Pick<SupabaseClient<Database>, 'rpc'> | Pick<SupabaseClient, 'rpc'>,
   userId: string,
   positionId: string | null,
 ): Promise<{ error: string | null }> {
-  const { error } = await client.rpc('assign_user_to_position', {
+  const c = client as Pick<OrgChartMutationClient, 'rpc'>;
+  const { error } = await c.rpc('assign_user_to_position', {
     p_user_id: userId,
     p_position_id: positionId || null,
   });

@@ -32,9 +32,9 @@ function normalizeResolvedVia(raw: unknown): PaviaMeterRemarkResolvedVia | null 
 }
 
 function normalizeRemarkRow(raw: unknown): PaviaMeterRemarkRow {
-  const r = raw as Record<string, unknown>;
+  const r = raw as PaviaMeterRemarkRow;
   return {
-    ...(r as unknown as PaviaMeterRemarkRow),
+    ...r,
     resolved_via: normalizeResolvedVia(r.resolved_via),
     resolution_note: typeof r.resolution_note === 'string' ? r.resolution_note : null,
   };

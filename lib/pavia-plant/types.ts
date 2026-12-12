@@ -38,7 +38,7 @@ export type PaviaCustomMeterPfdStage =
   | 'product_storage'
   | 'distribution';
 
-export interface PaviaCustomMeterDef {
+export type PaviaCustomMeterDef = {
   key: string;
   name: string;
   shortLabel?: string | null;
@@ -50,7 +50,7 @@ export interface PaviaCustomMeterDef {
   isRequired?: boolean;
   isActive: boolean;
   sortOrder: number;
-}
+};
 
 export type PaviaMeterLabels = Partial<Record<PaviaMeterKey, string>>;
 
@@ -67,32 +67,32 @@ export const DEFAULT_PAVIA_METER_LABELS: Record<
   free_water_m3: { label: 'Free Community Water Meter', shortLabel: 'Free', unit: 'm³' },
 };
 
-export interface PaviaMeterResetSpec {
+export type PaviaMeterResetSpec = {
   replaced?: boolean;
   prevFinalReading?: number | null;
   newStartReading?: number | null;
-}
+};
 
 export type PaviaMeterResetFlags = Record<string, PaviaMeterResetSpec | undefined>;
 
-export interface PaviaProductTankLevels {
+export type PaviaProductTankLevels = {
   tank1Pct?: number | null;
   tank2Pct?: number | null;
   tank3Pct?: number | null;
   tank4Pct?: number | null;
-}
+};
 
 export type PumpDutyMode = 'main' | 'spare' | 'both' | null;
 
-export interface PaviaActivePumps {
+export type PaviaActivePumps = {
   preMmfBooster?: PumpDutyMode;
   distBooster?: PumpDutyMode;
-}
+};
 
-export interface PaviaClarifierDesludging {
+export type PaviaClarifierDesludging = {
   clarifier1Runs?: number | null;
   clarifier2Runs?: number | null;
-}
+};
 
 export interface PaviaPlantConfigRow {
   id?: string;

@@ -41,8 +41,10 @@ describe('sample-logs helpers', () => {
     const waterLossSrc = fs.readFileSync(path.resolve(process.cwd(), 'components/ActivitiesWaterLossTab.tsx'), 'utf8');
     assert.match(waterLossSrc, /from\('daily_activities'\)[\s\S]*?\.eq\('is_sample',\s*false\)/);
 
-    const paviaSrc = fs.readFileSync(path.resolve(process.cwd(), 'components/ActivitiesPaviaPlantTab.tsx'), 'utf8');
-    assert.match(paviaSrc, /from\('daily_activities'\)[\s\S]*?\.eq\('is_sample',\s*false\)/);
+    const paviaTabSrc = fs.readFileSync(path.resolve(process.cwd(), 'components/ActivitiesPaviaPlantTab.tsx'), 'utf8');
+    assert.match(paviaTabSrc, /fetchPaviaPlantTabData/);
+    const paviaApiSrc = fs.readFileSync(path.resolve(process.cwd(), 'lib/pavia-plant-api.ts'), 'utf8');
+    assert.match(paviaApiSrc, /from\('daily_activities'\)[\s\S]*?\.eq\('is_sample',\s*false\)/);
 
     const profileSrc = fs.readFileSync(path.resolve(process.cwd(), 'lib/profile.ts'), 'utf8');
     assert.match(profileSrc, /from\('accomplishment_reports'\)[\s\S]*?\.eq\('is_sample',\s*false\)/);

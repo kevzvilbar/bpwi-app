@@ -16,7 +16,6 @@ import {
   deleteOrgPosition,
   restructureOrgPositions,
   saveOrgPosition,
-  type OrgChartMutationClient,
 } from '@/lib/org-chart-api';
 import {
   OrgAbsorbModal,
@@ -202,7 +201,7 @@ export default function OrgChart(p: Props) {
       sort_order: Number(editingPos.sort_order ?? 0),
     };
 
-    const res = await saveOrgPosition(sb as unknown as OrgChartMutationClient, payload, editingPos.id ?? null);
+    const res = await saveOrgPosition(sb, payload, editingPos.id ?? null);
 
     setBusy(false);
     if (res.error || !res.data) {
@@ -217,7 +216,7 @@ export default function OrgChart(p: Props) {
 
   async function deletePosition(posId: string) {
     setBusy(true);
-    const { error } = await deleteOrgPosition(sb as unknown as OrgChartMutationClient, posId);
+    const { error } = await deleteOrgPosition(sb, posId);
     setBusy(false);
     if (error) {
       setMsg({ kind: 'err', text: error });
@@ -236,7 +235,7 @@ export default function OrgChart(p: Props) {
     setBusy(true);
     setMsg(null);
     const targetHead = positions.find((x) => x.id === absorbTargetId);
-    const res = await restructureOrgPositions(sb as unknown as OrgChartMutationClient, {
+    const res = await restructureOrgPositions(sb, {
       orgId: p.orgId,
       sourceId: absorbSourceId,
       targetId: absorbTargetId,

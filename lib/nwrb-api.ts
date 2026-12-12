@@ -117,10 +117,10 @@ export async function fetchNwrbYearBundle(
     return {
       schemaMissing: false,
       permittee: (permRes.data as NwrbPermitteeProfile | null) ?? null,
-      sources: (srcRes.data ?? []) as unknown as NwrbSourceRow[],
+      sources: (srcRes.data ?? []) as NwrbSourceRow[],
       profiles: profilesRes.error
         ? []
-        : ((profilesRes.data ?? []) as unknown as NwrbExtraPermitteeProfile[]),
+        : ((profilesRes.data ?? []) as NwrbExtraPermitteeProfile[]),
       readings: (readRes.data ?? []) as NwrbMonthlyReadingRow[],
       replacements: (repRes.data ?? []) as NwrbMeterReplacementRow[],
       submissions: (subRes.data ?? []) as NwrbQuarterlySubmissionRow[],
@@ -147,7 +147,7 @@ export async function fetchNwrbYearBundle(
 
 export async function upsertNwrbMonthlyReadings(
   getClient: NwrbApiClientFactory,
-  rows: Record<string, unknown>[],
+  rows: ReadonlyArray<object>,
   fallbackMessage = 'Failed to save monthly NWRB readings.',
 ): Promise<{ error: string | null }> {
   try {

@@ -40,7 +40,7 @@ export async function updateActivityVerification(
     ({ data, error } = await run({ ...patch }));
   }
   if (error || !data) return { data: null, error: error ?? null };
-  return { data: { ...(data as unknown as DailyActivityRow), verified_signature_data: signature }, error: null };
+  return { data: { ...(data as DailyActivityRow), verified_signature_data: signature }, error: null };
 }
 
 /** Apply the same patch to many activities and return the refreshed rows. */
@@ -58,6 +58,6 @@ export async function updateActivitiesVerification(
     ({ data, error } = await run({ ...patch }));
   }
   if (error) return { data: [], error };
-  const rows = ((data ?? []) as unknown as DailyActivityRow[]).map((r) => ({ ...r, verified_signature_data: signature }));
+  const rows = ((data ?? []) as DailyActivityRow[]).map((r) => ({ ...r, verified_signature_data: signature }));
   return { data: rows, error: null };
 }

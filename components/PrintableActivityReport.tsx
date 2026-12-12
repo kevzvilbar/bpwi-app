@@ -3,8 +3,12 @@
 import { useEffect, useState } from 'react';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { ACTIVITY_BY_ID, type DailyActivityRow, type JobOrderRow } from '@/lib/activity-types';
+import {
+  fetchActivityPrintSignatures,
+  fetchJobOrderPrintSignatures,
+  fetchVerifierProfileLookup,
+} from '@/lib/field-ops-api';
 import { formatTaggedGpsPosition } from '@/lib/gps-accuracy';
-import { isMissingSignatureSchemaError } from '@/lib/signature-utils';
 import {
   computeLeakVolumeLoss,
   hydrateLeakLossDetails,
@@ -89,29 +93,15 @@ export default function PrintableActivityReport(p: {
       return;
     }
     let active = true;
-    const sb = supabaseBrowser();
-    void (async () => {
-      let res = await sb
-        .from('daily_activities')
-        .select('signature_data, prepared_signature_data, verified_signature_data')
-        .eq('id', actId)
-        .maybeSingle();
-      if (res.error && isMissingSignatureSchemaError(res.error)) {
-        res = (await sb
-          .from('daily_activities')
-          .select('signature_data')
-          .eq('id', actId)
-          .maybeSingle()) as unknown as typeof res;
-      }
+    void fetchActivityPrintSignatures(supabaseBrowser, actId).then((sigs) => {
       if (!active) return;
-      const row = res.data as Record<string, unknown> | null;
-      setFetchedSig({ id: actId, data: (row?.signature_data as string | null | undefined) ?? null });
+      setFetchedSig({ id: actId, data: sigs.signature });
       setFetchedActSigs({
         id: actId,
-        prepared: (row?.prepared_signature_data as string | null | undefined) ?? null,
-        verified: (row?.verified_signature_data as string | null | undefined) ?? null,
+        prepared: sigs.prepared,
+        verified: sigs.verified,
       });
-    })();
+    });
     return () => {
       active = false;
     };
@@ -122,20 +112,14 @@ export default function PrintableActivityReport(p: {
       return;
     }
     let active = true;
-    void supabaseBrowser()
-      .from('job_orders')
-      .select('prepared_signature_data, verified_signature_data')
-      .eq('id', joId)
-      .maybeSingle()
-      .then(({ data, error }) => {
-        if (!active || error) return;
-        const row = data as Record<string, unknown> | null;
-        setFetchedJoSigs({
-          id: joId,
-          prepared: (row?.prepared_signature_data as string | null | undefined) ?? null,
-          verified: (row?.verified_signature_data as string | null | undefined) ?? null,
-        });
+    void fetchJobOrderPrintSignatures(supabaseBrowser, joId).then((sigs) => {
+      if (!active || !sigs) return;
+      setFetchedJoSigs({
+        id: joId,
+        prepared: sigs.prepared,
+        verified: sigs.verified,
       });
+    });
     return () => {
       active = false;
     };
@@ -144,15 +128,10 @@ export default function PrintableActivityReport(p: {
   useEffect(() => {
     if (!verifiedById || hasVerifierInProps) return;
     let active = true;
-    void supabaseBrowser()
-      .from('user_profiles')
-      .select('id, full_name, job_title, role')
-      .eq('id', verifiedById)
-      .maybeSingle()
-      .then(({ data }) => {
-        if (!active || !data) return;
-        setFetchedVerifier(data as unknown as ActivityProfileLookup);
-      });
+    void fetchVerifierProfileLookup<ActivityProfileLookup>(supabaseBrowser, verifiedById).then((prof) => {
+      if (!active || !prof) return;
+      setFetchedVerifier(prof);
+    });
     return () => {
       active = false;
     };

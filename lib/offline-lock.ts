@@ -15,6 +15,15 @@ type WebLocksLike = {
 
 const fallbackActiveLocks = new Set<string>();
 
+function isWebLocksLike(value: unknown): value is WebLocksLike {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'request' in value &&
+    typeof (value as { request?: unknown }).request === 'function'
+  );
+}
+
 /**
  * Coordinates outbox flushes across browser tabs/PWA windows via the Web Locks API
  * (`navigator.locks.request(name, { ifAvailable: true })`) with a per-tab fallback when unavailable.
@@ -26,12 +35,9 @@ export async function withOutboxFlushLock<T>(
   fallbackResult: T,
   locksOverride?: WebLocksLike | null,
 ): Promise<T> {
-  const locks =
-    locksOverride !== undefined
-      ? locksOverride
-      : typeof navigator !== 'undefined' && 'locks' in navigator
-        ? ((navigator as unknown as { locks?: WebLocksLike }).locks ?? null)
-        : null;
+  const navLocks: unknown =
+    typeof navigator !== 'undefined' && 'locks' in navigator ? navigator.locks : null;
+  const locks = locksOverride !== undefined ? locksOverride : isWebLocksLike(navLocks) ? navLocks : null;
 
   if (locks && typeof locks.request === 'function') {
     return locks.request(lockName, { ifAvailable: true }, async (lock) => {

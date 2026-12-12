@@ -2,11 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { supabaseBrowser } from '@/lib/supabase/client';
-import { getErrorMessage } from '@/lib/error-utils';
-import {
-  PAVIA_PLANT_CONFIG_COLUMNS,
-  PAVIA_PLANT_CONFIG_COLUMNS_LEGACY,
-} from '@/lib/query-columns';
+import { savePaviaPlantConfig } from '@/lib/pavia-plant-api';
 import {
   buildCustomMeterKey,
   DEFAULT_PAVIA_METER_LABELS,
@@ -218,65 +214,43 @@ export default function PaviaPlantConfigModal({
     }
 
     setBusy(true);
-    try {
-      const basePayload = {
-        organization_id: orgId,
-        power_meter_multiplier: Math.round(mult * 10000) / 10000,
-        target_reading_time: targetTime ? `${targetTime}:00` : '08:00:00',
-        min_recovery_pct: Math.round(minRec * 100) / 100,
-        max_specific_energy_kwh_m3: Math.round(maxKwhM3 * 1000) / 1000,
-        max_product_turbidity_ntu: Math.round(maxNtu * 1000) / 1000,
-        max_clarifier_loss_pct: Math.round(maxLoss * 100) / 100,
-        max_pac_dose_mg_l: Math.round(maxPac * 100) / 100,
-        power_meter_serial: powerSerial.trim() || null,
-        intake_meter_serial: intakeSerial.trim() || null,
-        pre_mmf_meter_serial: preMmfSerial.trim() || null,
-        post_bf_meter_serial: postBfSerial.trim() || null,
-        distribution_meter_serial: distSerial.trim() || null,
-        free_water_meter_serial: freeSerial.trim() || null,
-      };
-      const fullPayload = {
-        ...basePayload,
-        belcy_meter_serial: belcySerial.trim() || null,
-        meter_labels: cleanedLabels,
-        custom_meters: cleanedCustom,
-      };
+    const basePayload = {
+      organization_id: orgId,
+      power_meter_multiplier: Math.round(mult * 10000) / 10000,
+      target_reading_time: targetTime ? `${targetTime}:00` : '08:00:00',
+      min_recovery_pct: Math.round(minRec * 100) / 100,
+      max_specific_energy_kwh_m3: Math.round(maxKwhM3 * 1000) / 1000,
+      max_product_turbidity_ntu: Math.round(maxNtu * 1000) / 1000,
+      max_clarifier_loss_pct: Math.round(maxLoss * 100) / 100,
+      max_pac_dose_mg_l: Math.round(maxPac * 100) / 100,
+      power_meter_serial: powerSerial.trim() || null,
+      intake_meter_serial: intakeSerial.trim() || null,
+      pre_mmf_meter_serial: preMmfSerial.trim() || null,
+      post_bf_meter_serial: postBfSerial.trim() || null,
+      distribution_meter_serial: distSerial.trim() || null,
+      free_water_meter_serial: freeSerial.trim() || null,
+    };
+    const fullPayload = {
+      ...basePayload,
+      belcy_meter_serial: belcySerial.trim() || null,
+      meter_labels: cleanedLabels,
+      custom_meters: cleanedCustom,
+    };
 
-      let { data, error } = await supabaseBrowser()
-        .from('pavia_plant_config')
-        .upsert(fullPayload as never, { onConflict: 'organization_id' })
-        .select(PAVIA_PLANT_CONFIG_COLUMNS)
-        .single();
-
-      // Graceful fallback when migration 057 columns aren't applied yet
-      if (error && /42703|PGRST204|belcy_meter_serial|meter_labels|custom_meters/i.test(`${error.code ?? ''} ${error.message ?? ''}`)) {
-        const retry = await supabaseBrowser()
-          .from('pavia_plant_config')
-          .upsert(basePayload, { onConflict: 'organization_id' })
-          .select(PAVIA_PLANT_CONFIG_COLUMNS_LEGACY)
-          .single();
-        data = retry.data as typeof data;
-        error = retry.error;
-      }
-
-      if (error) {
-        setErr(error.message);
-        return;
-      }
-
-      onSaved({
-        ...DEFAULT_PAVIA_PLANT_CONFIG,
-        ...(data as unknown as PaviaPlantConfigRow),
-        belcy_meter_serial: (data as unknown as PaviaPlantConfigRow).belcy_meter_serial ?? (belcySerial.trim() || null),
-        meter_labels: ((data as unknown as PaviaPlantConfigRow).meter_labels ?? cleanedLabels) as PaviaMeterLabels,
-        custom_meters: normalizeCustomMeters((data as unknown as PaviaPlantConfigRow).custom_meters ?? cleanedCustom),
-      });
-      onClose();
-    } catch (ex: unknown) {
-      setErr(getErrorMessage(ex, 'Failed to save Pavia Plant technical settings.'));
-    } finally {
-      setBusy(false);
+    const { data: savedConfig, error } = await savePaviaPlantConfig(supabaseBrowser, {
+      basePayload,
+      fullPayload,
+      belcySerialFallback: belcySerial.trim() || null,
+      cleanedLabels,
+      cleanedCustom,
+    });
+    setBusy(false);
+    if (error || !savedConfig) {
+      setErr(error ?? 'Failed to save Pavia Plant technical settings.');
+      return;
     }
+    onSaved(savedConfig);
+    onClose();
   }
 
   return (
