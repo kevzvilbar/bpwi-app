@@ -1,22 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
 import { supabaseBrowser } from '@/lib/supabase/client';
-import { formatShortDayDate } from '@/lib/date';
-import { siteHref } from '@/lib/site-detail';
 import { getErrorMessage } from '@/lib/error-utils';
-import {
-  AlertBanner,
-  Badge,
-  DropdownMenu,
-  EmptyState,
-  PageHeader,
-  SegmentedTabs,
-  StatStrip,
-  Toolbar,
-  type BadgeTone,
-} from '@/components/ui';
+import { SegmentedTabs } from '@/components/ui';
 import {
   ConsumableItemModal,
   DeleteMovementModal,
@@ -27,18 +14,20 @@ import {
 import InventoryLedgerTab from '@/components/InventoryLedgerTab';
 import InventoryCatalogTab from '@/components/InventoryCatalogTab';
 import {
+  InventoryHeaderAndStats,
+  InventoryItemsTab,
+  InventorySitesTab,
+} from '@/components/inventory/InventorySitesAndItemsTabs';
+import {
   applyMovementDeltaToBalances,
   applyMovementsToBalances,
   buildInventoryCsv,
   computeInventorySummaries,
   computeInventorySummariesFromBalances,
-  CONSUMABLE_CATEGORY_LABELS,
-  formatInventoryQtyWithPack,
   INVENTORY_LEDGER_PAGE_SIZE,
   type ConsumableItemRow,
   type ConsumableMovementRow,
   type DbSiteBalanceRow,
-  type StockStatus,
 } from '@/lib/inventory';
 import {
   fetchConsumableMovementsPage,
@@ -63,20 +52,6 @@ export interface InventoryManagerProps {
   userNameById: Record<string, string>;
   initialError?: string;
 }
-
-const STATUS_TONE: Record<StockStatus, BadgeTone> = {
-  ok: 'ok',
-  low: 'warn',
-  out: 'danger',
-  discrepancy: 'danger',
-};
-
-const STATUS_LABEL: Record<StockStatus, string> = {
-  ok: 'OK',
-  low: 'Low',
-  out: 'Out',
-  discrepancy: 'Discrepancy',
-};
 
 export default function InventoryManager(p: InventoryManagerProps) {
   const [items, setItems] = useState<ConsumableItemRow[]>(p.initialItems);
@@ -313,80 +288,16 @@ export default function InventoryManager(p: InventoryManagerProps) {
 
   return (
     <div className="card-pad w-full u-margin-0-auto-max-width-1280px">
-      <PageHeader
-        title="Consumables Inventory"
-        subtitle="Stock per well & pump site · Auto-synced from Chlorine, PAC/Polymer, Bag Filter, and Fuel logs"
-        actions={
-          <>
-            <button type="button" className="btn" onClick={exportCsv} disabled={filteredSites.length === 0}>
-              Export CSV
-            </button>
-            {p.canManage && p.inventoryTableReady && (
-              <>
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={() => setItemModal({ open: true, editing: null })}
-                >
-                  + Add Consumable
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() => setMoveModal({ open: true, action: 'delivery' })}
-                >
-                  + Record Stock
-                </button>
-              </>
-            )}
-          </>
-        }
-      />
-
-      {!p.inventoryTableReady && (
-        <AlertBanner tone="warn" className="mb-12">
-          <strong>Setup needed:</strong> Run Supabase migration{' '}
-          <code>039_consumables_inventory.sql</code> to create per-site consumables tables and enable automatic log syncing.
-        </AlertBanner>
-      )}
-
-      {bannerErr && (
-        <AlertBanner tone="danger" onDismiss={() => setBannerErr('')} className="mb-12">
-          {bannerErr}
-        </AlertBanner>
-      )}
-
-      <StatStrip
-        ariaLabel="Inventory summary"
-        className="mb-12"
-        items={[
-          {
-            label: 'Needs restock',
-            value: stats.activeItems === 0 ? '—' : `${stats.restockSiteCount} ${stats.restockSiteCount === 1 ? 'site' : 'sites'}`,
-            detail: stats.activeItems === 0 ? 'No stock data yet' : stats.restockSiteCount === 0 ? 'All sufficient' : `${stats.lowCount} low · ${stats.outCount} out`,
-            tone: stats.restockSiteCount > 0 ? (stats.outCount > 0 ? 'danger' : 'warn') : stats.activeItems > 0 ? 'ok' : 'default',
-            title: 'Sites with at least one low or out-of-stock item. The low and out counts are item balances across those sites.',
-          },
-          {
-            label: 'Sites with stock',
-            value: `${stats.sitesWithStock} / ${stats.totalSites}`,
-            detail: 'wells & pump stations',
-          },
-          {
-            label: 'Active consumables',
-            value: stats.activeItems,
-            detail: 'chlorine, fuel & custom',
-          },
-          ...(stats.discrepancyCount > 0
-            ? [{
-                label: 'Discrepancies',
-                value: stats.discrepancyCount,
-                detail: 'negative balance',
-                tone: 'danger' as const,
-                title: 'Balances below zero. Counted separately from restock because they are data problems, not stock levels.',
-              }]
-            : []),
-        ]}
+      <InventoryHeaderAndStats
+        canManage={p.canManage}
+        inventoryTableReady={p.inventoryTableReady}
+        bannerErr={bannerErr}
+        onDismissBannerErr={() => setBannerErr('')}
+        filteredSitesCount={filteredSites.length}
+        stats={stats}
+        onExportCsv={exportCsv}
+        onAddConsumable={() => setItemModal({ open: true, editing: null })}
+        onRecordStock={() => setMoveModal({ open: true, action: 'delivery' })}
       />
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
@@ -416,257 +327,22 @@ export default function InventoryManager(p: InventoryManagerProps) {
       </div>
 
       {tab === 'sites' && (
-        <>
-          <Toolbar>
-            <div className="mobile-scroll-tabs u-max-width-100">
-            <SegmentedTabs
-              ariaLabel="Filter category"
-              size="sm"
-              value={categoryFilter}
-              onChange={setCategoryFilter}
-              items={[
-                { id: 'all', label: 'All Items' },
-                { id: 'chlorine', label: 'Chlorine' },
-                { id: 'chemical', label: 'Chemicals' },
-                { id: 'fuel', label: 'Fuel' },
-                { id: 'other', label: 'Other' },
-              ]}
-            />
-            </div>
-            <label className="u-ab9e856">
-              <input type="checkbox" checked={lowOnly} onChange={(e) => setLowOnly(e.target.checked)} />
-              Low / Out only
-            </label>
-            <label className="u-ab9e856">
-              <input type="checkbox" checked={showEmptySites} onChange={(e) => setShowEmptySites(e.target.checked)} />
-              Show sites without stock yet ({sites.length - stats.sitesWithStock})
-            </label>
-          </Toolbar>
-
-          {filteredSites.length === 0 ? (
-            <EmptyState
-              title="No site stock records yet"
-              description={
-                p.canManage
-                  ? 'Record opening stock or a delivery for a well/pump site, or stock will update automatically as operators submit Chlorine Refill and Fuel logs.'
-                  : 'Stock balances appear here once opening stock, deliveries, or chlorine/fuel field logs are recorded.'
-              }
-              action={
-                p.canManage && p.inventoryTableReady ? (
-                  <button type="button" className="btn btn-primary" onClick={() => setMoveModal({ open: true, action: 'opening_stock' })}>
-                    + Set Opening Stock
-                  </button>
-                ) : undefined
-              }
-            />
-          ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 520px), 1fr))', gap: 12 }}>
-              {filteredSites.map((site) => (
-                <section key={site.siteKey} className="card" style={{ padding: 14, display: 'grid', gap: 10, alignContent: 'start' }}>
-                  <div className="u-f1fe4eb">
-                    <Link
-                      href={siteHref(site.siteName)}
-                      className="touch-link"
-                      style={{ fontSize: 15, fontWeight: 700, color: 'var(--text)', textDecoration: 'none' }}
-                    >
-                      {site.siteName}
-                    </Link>
-                    <div className="u-5e254db">
-                      {site.discrepancyCount > 0 && <Badge tone="danger" size="sm">{site.discrepancyCount} Discrepancy</Badge>}
-                      {site.outCount > 0 && <Badge tone="danger" size="sm">{site.outCount} Out</Badge>}
-                      {site.lowCount > 0 && <Badge tone="warn" size="sm">{site.lowCount} Low</Badge>}
-                      {site.balances.length === 0 && <Badge tone="neutral" size="sm">No stock</Badge>}
-                    </div>
-                  </div>
-
-                  {site.balances.length === 0 ? (
-                    <div className="u-29c6331">
-                      No consumables recorded at this site yet.
-                      {p.canManage && (
-                        <div style={{ marginTop: 8 }}>
-                          <button
-                            type="button"
-                            className="btn btn-sm"
-                            onClick={() => setMoveModal({ open: true, action: 'opening_stock', site: site.siteName })}
-                          >
-                            + Add Opening Stock
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="scroll-x">
-                      <table className="stock-site-table">
-                        <thead>
-                          <tr>
-                            <th>Consumable</th>
-                            <th>Stock vs. Min</th>
-                            <th>Status</th>
-                            {p.canManage && <th className="u-text-align-right">Actions</th>}
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {site.balances.map((b) => {
-                            const threshold = Math.max(0, Number(b.item.low_stock_threshold) || 0);
-                            const scaleMax = Math.max(threshold * 2, b.balance, 1);
-                            const fillPct = b.balance <= 0 ? 0 : Math.min(100, Math.max(6, Math.round((b.balance / scaleMax) * 100)));
-                            const meterTone =
-                              b.status === 'ok' ? 'is-ok' : b.status === 'low' ? 'is-warn' : 'is-danger';
-
-                            return (
-                              <tr key={b.item.id}>
-                                <td>
-                                  <div className="u-color-var-text-font-weight-700">{b.item.name}</div>
-                                  <div className="text-secondary-xs">
-                                    {CONSUMABLE_CATEGORY_LABELS[b.item.category]}
-                                    {b.lastMovementDate && (
-                                      <span title={b.lastMovementDate}> · Last {formatShortDayDate(b.lastMovementDate)}</span>
-                                    )}
-                                  </div>
-                                  {b.status === 'discrepancy' && (
-                                    <div style={{ fontSize: 11, color: 'var(--danger)', fontWeight: 600, marginTop: 2 }}>
-                                      Negative balance — missing delivery or unlogged transfer. Reconcile physical count.
-                                    </div>
-                                  )}
-                                </td>
-                                <td>
-                                  <div className="stock-meter-wrap">
-                                    <div className="row-between u-gap-6px">
-                                      <span
-                                        className="tabular-nums font-bold"
-                                        style={{ color: b.status === 'discrepancy' ? 'var(--danger)' : 'var(--text)' }}
-                                      >
-                                        {formatInventoryQtyWithPack(b.balance, b.item)}
-                                      </span>
-                                      {threshold > 0 && (
-                                        <span className="tabular-nums text-muted-xs">
-                                          Min {formatInventoryQtyWithPack(threshold, b.item)}
-                                        </span>
-                                      )}
-                                    </div>
-                                    <div
-                                      className="stock-meter-track"
-                                      role="progressbar"
-                                      aria-label={`${b.item.name} stock vs minimum`}
-                                      aria-valuemin={0}
-                                      aria-valuemax={scaleMax}
-                                      aria-valuenow={Math.max(0, b.balance)}
-                                    >
-                                      <div className={`stock-meter-fill ${meterTone}`} style={{ width: `${fillPct}%` }} />
-                                    </div>
-                                  </div>
-                                </td>
-                                <td className="u-white-space-nowrap">
-                                  <Badge tone={STATUS_TONE[b.status]} size="sm">{STATUS_LABEL[b.status]}</Badge>
-                                </td>
-                                {p.canManage && (
-                                  <td className="u-7783fdb">
-                                    <div className="u-3c242b2">
-                                      {b.status === 'discrepancy' && (
-                                        <button
-                                          type="button"
-                                          className="btn btn-xs btn-primary"
-                                          onClick={() =>
-                                            setMoveModal({
-                                              open: true,
-                                              action: 'adjustment',
-                                              site: site.siteName,
-                                              itemId: b.item.id,
-                                            })
-                                          }
-                                        >
-                                          Reconcile Count
-                                        </button>
-                                      )}
-                                      <DropdownMenu
-                                        size="xs"
-                                        label="⋯"
-                                        ariaLabel={`Actions for ${b.item.name} at ${site.siteName}`}
-                                        align="right"
-                                        items={[
-                                          {
-                                            id: 'delivery',
-                                            label: 'Deliver',
-                                            onSelect: () =>
-                                              setMoveModal({
-                                                open: true,
-                                                action: 'delivery',
-                                                site: site.siteName,
-                                                itemId: b.item.id,
-                                              }),
-                                          },
-                                          {
-                                            id: 'adjustment',
-                                            label: b.status === 'discrepancy' ? 'Reconcile Count' : 'Count',
-                                            onSelect: () =>
-                                              setMoveModal({
-                                                open: true,
-                                                action: 'adjustment',
-                                                site: site.siteName,
-                                                itemId: b.item.id,
-                                              }),
-                                          },
-                                          {
-                                            id: 'manual_usage',
-                                            label: 'Use',
-                                            onSelect: () =>
-                                              setMoveModal({
-                                                open: true,
-                                                action: 'manual_usage',
-                                                site: site.siteName,
-                                                itemId: b.item.id,
-                                              }),
-                                          },
-                                        ]}
-                                      />
-                                    </div>
-                                  </td>
-                                )}
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-                </section>
-              ))}
-            </div>
-          )}
-        </>
+        <InventorySitesTab
+          canManage={p.canManage}
+          inventoryTableReady={p.inventoryTableReady}
+          categoryFilter={categoryFilter}
+          onChangeCategoryFilter={setCategoryFilter}
+          lowOnly={lowOnly}
+          onChangeLowOnly={setLowOnly}
+          showEmptySites={showEmptySites}
+          onChangeShowEmptySites={setShowEmptySites}
+          emptySiteCount={sites.length - stats.sitesWithStock}
+          filteredSites={filteredSites}
+          onOpenMoveModal={(opts) => setMoveModal({ open: true, ...opts })}
+        />
       )}
 
-      {tab === 'items' && (
-        <div className="u-display-grid-gap-10px">
-          {itemSummaries.map((sum) => (
-            <section key={sum.item.id} className="card u-c4ef156">
-              <div className="u-5ff2624">
-                <div>
-                  <strong className="u-font-size-15px">{sum.item.name}</strong>
-                  <div className="u-567f4b5">
-                    {CONSUMABLE_CATEGORY_LABELS[sum.item.category]} · Alert below {formatInventoryQtyWithPack(sum.item.low_stock_threshold, sum.item)} per site
-                  </div>
-                </div>
-                <div className="u-text-align-right">
-                  <div style={{ fontSize: 11, color: 'var(--text-secondary)', fontWeight: 600 }}>Total Across All Sites</div>
-                  <strong className="tabular-nums" style={{ fontSize: 18 }}>{formatInventoryQtyWithPack(sum.totalBalance, sum.item)}</strong>
-                </div>
-              </div>
-              {sum.siteBalances.length === 0 ? (
-                <div className="u-567f4b5">No site balances recorded yet.</div>
-              ) : (
-                <div className="u-2075ffb">
-                  {sum.siteBalances.map((sb) => (
-                    <Badge key={sb.siteName} tone={STATUS_TONE[sb.status]} size="sm">
-                      {sb.siteName}: {formatInventoryQtyWithPack(sb.balance, sum.item)}
-                    </Badge>
-                  ))}
-                </div>
-              )}
-            </section>
-          ))}
-        </div>
-      )}
+      {tab === 'items' && <InventoryItemsTab itemSummaries={itemSummaries} />}
 
       {tab === 'ledger' && (
         <InventoryLedgerTab

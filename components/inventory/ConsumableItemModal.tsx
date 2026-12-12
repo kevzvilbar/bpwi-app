@@ -5,10 +5,10 @@ import { supabaseBrowser } from '@/lib/supabase/client';
 import {
   CONSUMABLE_CATEGORY_LABELS,
   CONSUMABLE_UNIT_OPTIONS,
-  roundQty3,
   type ConsumableCategory,
   type ConsumableItemRow,
 } from '@/lib/inventory';
+import { consumableItemFormSchema, validateWithZod } from '@/lib/form-schemas';
 import { saveConsumableItem } from '@/lib/inventory-api';
 
 export interface ConsumableItemModalProps {
@@ -43,25 +43,27 @@ export function ConsumableItemModal(p: ConsumableItemModalProps) {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setErr('');
-    const cleanName = name.trim();
-    const cleanUnit = unit.trim();
-    const numThreshold = Number(threshold || '0');
-    const numUnitCost = Number(unitCost || '0');
-    if (!cleanName) { setErr('Item name is required.'); return; }
-    if (!cleanUnit) { setErr('Unit is required.'); return; }
-    if (!Number.isFinite(numThreshold) || numThreshold < 0) { setErr('Low-stock threshold must be 0 or greater.'); return; }
-    if (!Number.isFinite(numUnitCost) || numUnitCost < 0) { setErr('Unit cost must be 0 or greater.'); return; }
+    const validated = validateWithZod(consumableItemFormSchema, {
+      name,
+      category,
+      unit,
+      threshold,
+      unitCost,
+    });
+    if (!validated.ok) {
+      setErr(validated.error);
+      return;
+    }
 
     setBusy(true);
-    const roundedCost = Math.round(numUnitCost * 10000) / 10000;
     const { data, error } = await saveConsumableItem(supabaseBrowser, {
       orgId: p.orgId,
       editingId: p.editing?.id ?? null,
-      name: cleanName,
-      category,
-      unit: cleanUnit,
-      lowStockThreshold: roundQty3(numThreshold),
-      unitCost: roundedCost,
+      name: validated.data.name,
+      category: validated.data.category,
+      unit: validated.data.unit,
+      lowStockThreshold: validated.data.lowStockThreshold,
+      unitCost: validated.data.unitCost,
     });
     setBusy(false);
     if (error || !data) {

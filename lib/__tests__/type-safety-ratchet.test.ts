@@ -6,7 +6,7 @@
  *
  * - `as any`: strictly 0.
  * - `as never`: strictly 0 (eliminated from 6 in Step 4).
- * - `as unknown as`: ratcheted at the post-Step-5 baseline (down from 73 to 13).
+ * - `as unknown as`: ratcheted at 12 (down from 73; zero remaining in components/).
  */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const ROOT = process.cwd();
-const AS_UNKNOWN_AS_BASELINE = 13;
+const AS_UNKNOWN_AS_BASELINE = 12;
 
 function walkCodeFiles(dir: string): string[] {
   const out: string[] = [];

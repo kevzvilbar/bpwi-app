@@ -6,22 +6,23 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { updateOrganizationBranding } from '@/lib/activity-ops-api';
-import CommandPalette from '@/components/CommandPalette';
+import { orgBrandingFormSchema, validateWithZod } from '@/lib/form-schemas';
 import NotificationBell from '@/components/NotificationBell';
-import { clearOfflineQueues, describeSignOutOfflineWarning, getOfflineWorkSummary, type OfflineWorkSummary } from '@/lib/offline-queue';
-import { DEFAULT_APP_TITLE, getDocumentTitle, getMobileHeaderLabel, getRoutePageLabel, normalizeAppTitleDisplay } from '@/lib/nav-title';
+import { clearOfflineQueues, getOfflineWorkSummary, type OfflineWorkSummary } from '@/lib/offline-queue';
+import { getDocumentTitle, getMobileHeaderLabel, getRoutePageLabel, normalizeAppTitleDisplay } from '@/lib/nav-title';
 import {
   getDrawerSections,
   getPrimaryNavItems,
-  isDrawerItemActive,
   isPrimaryNavActive,
   NAV_TAB_SYNC_EVENT,
   resolveWorkspaceMode,
 } from '@/lib/navigation';
-import { OPEN_INSTALL_EVENT } from '@/lib/pwa-install';
 import NavIcon from '@/components/NavIcon';
-import SignaturePadModal, { USER_SIGNATURE_UPDATED_EVENT } from '@/components/SignaturePadModal';
-import { FormField, Modal } from '@/components/ui';
+import { USER_SIGNATURE_UPDATED_EVENT } from '@/components/SignaturePadModal';
+import { NavDesktopSidebar } from '@/components/nav/NavDesktopSidebar';
+import { NavMobileDrawer } from '@/components/nav/NavMobileDrawer';
+import { NavDialogs } from '@/components/nav/NavDialogs';
+import { NavUserMenu } from '@/components/nav/NavUserMenu';
 
 export default function Nav(p: {
   role: string;
@@ -221,10 +222,14 @@ export default function Nav(p: {
   async function saveBranding(e: React.FormEvent) {
     e.preventDefault();
     if (!p.orgId) return;
-    setSavingTitle(true);
     setTitleErr('');
-    const nextTitle = appTitle.trim() || DEFAULT_APP_TITLE;
-    const nextOrg = orgName.trim() || 'BP Waterworks, Inc.';
+    const validated = validateWithZod(orgBrandingFormSchema, { appTitle, orgName });
+    if (!validated.ok) {
+      setTitleErr(validated.error);
+      return;
+    }
+    setSavingTitle(true);
+    const { appTitle: nextTitle, orgName: nextOrg } = validated.data;
     const { error } = await updateOrganizationBranding(supabaseBrowser, p.orgId, nextTitle, nextOrg);
     setSavingTitle(false);
     if (error) {
@@ -272,115 +277,27 @@ export default function Nav(p: {
 
   return (
     <>
-      <aside
-        className={`app-sidebar no-print${sidebarCollapsed ? ' is-collapsed' : ''}`}
-        aria-label="Sidebar navigation"
-      >
-        <div className="sidebar-brand">
-          <Image
-            src="/bpwi-logo.svg"
-            alt="BP Waterworks, Inc."
-            width={36}
-            height={28}
-            unoptimized
-            className="topbar-logo"
-          />
-          {!sidebarCollapsed && (
-            <div className="sidebar-brand-text">
-              <div className="topbar-title-row">
-                <span className="topbar-title">{displayAppTitle}</span>
-                {p.isAdmin && p.orgId && (
-                  <button
-                    type="button"
-                    className="topbar-edit-btn"
-                    onClick={() => {
-                      setTitleErr('');
-                      setEditingTitle(true);
-                    }}
-                    aria-label="Edit app title and company name"
-                    title="Edit title"
-                  >
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M12 20h9" />
-                      <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
-                    </svg>
-                  </button>
-                )}
-              </div>
-              <div className="topbar-subtitle">{orgName}</div>
-            </div>
-          )}
-        </div>
-
-        <nav aria-label="Main navigation" className="sidebar-nav">
-          {drawerSections.map((section) => (
-            <div key={section.id} className="sidebar-section">
-              {!sidebarCollapsed && <div className="sidebar-section-label">{section.title}</div>}
-              <div className="sidebar-nav-list">
-                {section.items.map((item) => {
-                  const isActive = isDrawerItemActive(item, path, activeTab);
-                  return (
-                    <Link
-                      key={item.id}
-                      href={item.href}
-                      className="sidebar-link"
-                      aria-current={isActive ? 'page' : undefined}
-                      title={sidebarCollapsed ? item.label : undefined}
-                      onClick={() => {
-                        if (item.matchTab) setActiveTab(item.matchTab);
-                      }}
-                    >
-                      <NavIcon name={item.icon ?? 'schedule'} />
-                      {!sidebarCollapsed && <span className="sidebar-link-label">{item.label}</span>}
-                      {(item.badgeCount ?? 0) > 0 && (
-                        <span
-                          className={`sidebar-badge${item.badgeTone === 'alert' ? ' is-alert' : ''}`}
-                          title={`${item.badgeCount} pending`}
-                        >
-                          {sidebarCollapsed ? item.badgeCount : `${item.badgeCount} pending`}
-                        </span>
-                      )}
-                    </Link>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
-        </nav>
-
-        <div className="sidebar-footer">
-          <button
-            type="button"
-            className="btn btn-sm sidebar-footer-btn"
-            onClick={toggleDark}
-            title={dark ? 'Switch to light mode' : 'Switch to dark mode'}
-            aria-pressed={dark}
-            aria-label={sidebarCollapsed ? `Dark mode: ${dark ? 'ON' : 'OFF'}` : undefined}
-          >
-            <NavIcon name={dark ? 'sun' : 'moon'} />
-            {!sidebarCollapsed && <span>Dark mode: {dark ? 'ON' : 'OFF'}</span>}
-          </button>
-          {!sidebarCollapsed && (
-            <button
-              type="button"
-              className="btn btn-sm sidebar-footer-btn"
-              onClick={toggleContrast}
-            >
-              <span>High contrast: {highContrast ? 'ON' : 'OFF'}</span>
-            </button>
-          )}
-          <button
-            type="button"
-            className="btn btn-sm sidebar-footer-btn is-signout"
-            disabled={signingOut}
-            title={sidebarCollapsed ? 'Sign out' : undefined}
-            aria-label="Sign out"
-            onClick={() => void handleSignOutClick()}
-          >
-            {!sidebarCollapsed ? (signingOut ? 'Signing out…' : 'Sign out') : '⏻'}
-          </button>
-        </div>
-      </aside>
+      <NavDesktopSidebar
+        sidebarCollapsed={sidebarCollapsed}
+        displayAppTitle={displayAppTitle}
+        orgName={orgName}
+        orgId={p.orgId}
+        isAdmin={p.isAdmin}
+        path={path}
+        activeTab={activeTab}
+        drawerSections={drawerSections}
+        dark={dark}
+        highContrast={highContrast}
+        signingOut={signingOut}
+        onEditBranding={() => {
+          setTitleErr('');
+          setEditingTitle(true);
+        }}
+        onSelectTab={setActiveTab}
+        onToggleDark={toggleDark}
+        onToggleContrast={toggleContrast}
+        onSignOut={() => void handleSignOutClick()}
+      />
 
       <header className="app-topbar no-print">
         <div className="desktop-topbar-left">
@@ -429,93 +346,27 @@ export default function Nav(p: {
             </button>
           )}
           <NotificationBell hasUser={Boolean(p.hasUser)} />
-          <div ref={userMenuRef} className="ui-dropdown desktop-only">
-            <button
-              type="button"
-              className="btn btn-sm topbar-user-menu-btn"
-              aria-haspopup="menu"
-              aria-expanded={userMenuOpen}
-              aria-label={`${displayUserName} account menu`}
-              onClick={() => setUserMenuOpen((prev) => !prev)}
-            >
-              <span className="topbar-user-avatar" aria-hidden="true" data-initials={userInitials} />
-              <span className="topbar-user-menu-name truncate">{displayUserName}</span>
-              <span aria-hidden="true" style={{ fontSize: 10, color: 'var(--text-secondary)' }}>▾</span>
-            </button>
-            {userMenuOpen && (
-              <div className="card ui-dropdown-menu align-right topbar-user-menu-panel" role="menu">
-                <div className="topbar-user-menu-header">
-                  <div className="font-bold text-sm truncate">{displayUserName}</div>
-                  <div className="row-wrap u-gap-6px-margin-top-4px">
-                    <span
-                      className={`topbar-role-pill${
-                        workspaceMode === 'field' ? ' is-field' : p.canEdit ? ' is-editor' : ''
-                      }`}
-                    >
-                      {workspaceMode === 'field' ? 'Field' : roleLabel}
-                    </span>
-                    <span className="text-secondary-xs">{workspaceLabel}</span>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="ui-dropdown-item row-between"
-                  onClick={() => {
-                    setUserMenuOpen(false);
-                    setSignatureModalOpen(true);
-                  }}
-                >
-                  <span>My Signature</span>
-                  <span className="text-secondary-xs font-bold">{mySignature ? 'Saved' : 'Not set'}</span>
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="ui-dropdown-item row-between"
-                  onClick={toggleDark}
-                >
-                  <span>Dark mode</span>
-                  <span className="text-secondary-xs font-bold">{dark ? 'ON' : 'OFF'}</span>
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="ui-dropdown-item row-between"
-                  onClick={toggleContrast}
-                >
-                  <span>High contrast</span>
-                  <span className="text-secondary-xs font-bold">{highContrast ? 'ON' : 'OFF'}</span>
-                </button>
-                {!isStandalone && (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="ui-dropdown-item"
-                    onClick={() => {
-                      setUserMenuOpen(false);
-                      window.dispatchEvent(new Event(OPEN_INSTALL_EVENT));
-                    }}
-                  >
-                    Install App
-                  </button>
-                )}
-                <div style={{ borderTop: '1px solid var(--border-light)', margin: '3px 0' }} />
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="ui-dropdown-item is-danger"
-                  disabled={signingOut}
-                  onClick={() => {
-                    setUserMenuOpen(false);
-                    void handleSignOutClick();
-                  }}
-                >
-                  {signingOut ? 'Signing out…' : 'Sign out'}
-                </button>
-              </div>
-            )}
-          </div>
+          <NavUserMenu
+            userMenuRef={userMenuRef}
+            userMenuOpen={userMenuOpen}
+            displayUserName={displayUserName}
+            userInitials={userInitials}
+            workspaceMode={workspaceMode}
+            workspaceLabel={workspaceLabel}
+            roleLabel={roleLabel}
+            canEdit={p.canEdit}
+            mySignature={mySignature}
+            dark={dark}
+            highContrast={highContrast}
+            isStandalone={isStandalone}
+            signingOut={signingOut}
+            onToggleMenu={() => setUserMenuOpen((prev) => !prev)}
+            onCloseMenu={() => setUserMenuOpen(false)}
+            onOpenSignature={() => setSignatureModalOpen(true)}
+            onToggleDark={toggleDark}
+            onToggleContrast={toggleContrast}
+            onSignOut={() => void handleSignOutClick()}
+          />
           <button
             ref={menuBtnRef}
             type="button"
@@ -554,229 +405,72 @@ export default function Nav(p: {
         })}
       </nav>
 
-      {/* Slide-out Secondary & Admin Actions Drawer */}
-      {drawerOpen && (
-        <div
-          className="drawer-overlay no-print"
-          onClick={() => {
-            setDrawerOpen(false);
-            menuBtnRef.current?.focus();
-          }}
-        >
-          <aside
-            className="drawer-panel"
-            role="dialog"
-            aria-modal="true"
-            aria-label="App menu"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="drawer-header">
-              <div className="u-min-width-0">
-                <div className="font-bold u-font-size-15px">{p.userName || 'BPWI User'}</div>
-                <div className="row-wrap" style={{ gap: 6, marginTop: 3 }}>
-                  <span className={`workspace-pill${workspaceMode === 'field' ? ' is-field' : ''}`}>
-                    {workspaceLabel}
-                  </span>
-                  <span className="text-secondary-xs font-bold" style={{ textTransform: 'uppercase' }}>
-                    {roleLabel}
-                  </span>
-                </div>
-              </div>
-              <button
-                ref={closeBtnRef}
-                className="btn"
-                onClick={() => {
-                  setDrawerOpen(false);
-                  menuBtnRef.current?.focus();
-                }}
-                aria-label="Close menu"
-              >
-                <NavIcon name="close" />
-              </button>
-            </div>
+      <NavMobileDrawer
+        open={drawerOpen}
+        userName={p.userName}
+        workspaceMode={workspaceMode}
+        workspaceLabel={workspaceLabel}
+        roleLabel={roleLabel}
+        path={path}
+        activeTab={activeTab}
+        drawerSections={drawerSections}
+        isAdmin={p.isAdmin}
+        orgId={p.orgId}
+        hasUser={p.hasUser}
+        displayAppTitle={displayAppTitle}
+        mySignature={mySignature}
+        dark={dark}
+        highContrast={highContrast}
+        isStandalone={isStandalone}
+        signingOut={signingOut}
+        closeBtnRef={closeBtnRef}
+        onClose={() => {
+          setDrawerOpen(false);
+          menuBtnRef.current?.focus();
+        }}
+        onSelectTab={setActiveTab}
+        onEditBranding={() => {
+          setDrawerOpen(false);
+          setTitleErr('');
+          setEditingTitle(true);
+        }}
+        onOpenSignature={() => {
+          setDrawerOpen(false);
+          setSignatureModalOpen(true);
+        }}
+        onToggleDark={toggleDark}
+        onToggleContrast={toggleContrast}
+        onSignOut={() => void handleSignOutClick()}
+      />
 
-            {drawerSections.map((section) => (
-              <div key={section.id} className="drawer-section">
-                <div className="drawer-section-label">{section.title}</div>
-                <div className="drawer-nav-list">
-                  {section.items.map((item) => {
-                    const isActive = isDrawerItemActive(item, path, activeTab);
-                    return (
-                      <Link
-                        key={item.id}
-                        href={item.href}
-                        className="drawer-nav-link"
-                        aria-current={isActive ? 'page' : undefined}
-                        onClick={() => {
-                          setDrawerOpen(false);
-                          if (item.matchTab) setActiveTab(item.matchTab);
-                        }}
-                      >
-                        <span>{item.label}</span>
-                        {(item.badgeCount ?? 0) > 0 && (
-                          <span className={`drawer-badge${item.badgeTone === 'alert' ? ' is-alert' : ''}`}>
-                            {item.badgeCount} pending
-                          </span>
-                        )}
-                      </Link>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
-
-            <div className="drawer-section-label u-margin-top-6px">
-              Account &amp; Appearance
-            </div>
-            <div className="stack-sm">
-              {p.isAdmin && p.orgId && (
-                <button
-                  type="button"
-                  className="btn row-between"
-                  onClick={() => {
-                    setDrawerOpen(false);
-                    setTitleErr('');
-                    setEditingTitle(true);
-                  }}
-                >
-                  <span>Edit App Title &amp; Company</span>
-                  <span className="text-secondary-xs font-bold truncate" style={{ maxWidth: 110 }}>
-                    {displayAppTitle}
-                  </span>
-                </button>
-              )}
-              {p.hasUser && (
-                <button
-                  type="button"
-                  className="btn row-between"
-                  onClick={() => {
-                    setDrawerOpen(false);
-                    setSignatureModalOpen(true);
-                  }}
-                >
-                  <span>My Signature</span>
-                  <b>{mySignature ? 'Saved' : 'Set'}</b>
-                </button>
-              )}
-              <button className="btn row-between" onClick={toggleDark}>
-                <span>Dark mode</span>
-                <b>{dark ? 'ON' : 'OFF'}</b>
-              </button>
-              <button className="btn row-between" onClick={toggleContrast}>
-                <span>High contrast</span>
-                <b>{highContrast ? 'ON' : 'OFF'}</b>
-              </button>
-              {!isStandalone && (
-                <button
-                  type="button"
-                  className="btn row-between"
-                  onClick={() => {
-                    setDrawerOpen(false);
-                    window.dispatchEvent(new Event(OPEN_INSTALL_EVENT));
-                  }}
-                >
-                  <span>Install on Phone / Device</span>
-                  <b>+</b>
-                </button>
-              )}
-            </div>
-
-            <div style={{ marginTop: 'auto', borderTop: '1px solid var(--border-light)', paddingTop: 12 }}>
-              <button
-                className="btn w-full u-color-var-danger"
-                disabled={signingOut}
-                onClick={() => void handleSignOutClick()}
-              >
-                {signingOut ? 'Signing out…' : 'Sign out'}
-              </button>
-            </div>
-          </aside>
-        </div>
-      )}
-
-      <Modal
-        open={editingTitle}
-        onClose={() => !savingTitle && setEditingTitle(false)}
-        asForm
-        onSubmit={saveBranding}
-        size="sm"
-        busy={savingTitle}
-        titleId="brand-dialog-title"
-        title="Edit App Title & Organization"
-        footer={
-          <>
-            <button type="button" className="btn" onClick={() => setEditingTitle(false)} disabled={savingTitle}>
-              Cancel
-            </button>
-            <button type="submit" className="btn btn-primary" disabled={savingTitle}>
-              {savingTitle ? 'Saving…' : 'Save'}
-            </button>
-          </>
-        }
-      >
-        <FormField label="App Title">
-          <input className="input" value={appTitle} onChange={(e) => setAppTitle(e.target.value)} required disabled={savingTitle} />
-        </FormField>
-        <FormField label="Organization Name">
-          <input className="input" value={orgName} onChange={(e) => setOrgName(e.target.value)} required disabled={savingTitle} />
-        </FormField>
-        {titleErr && (
-          <p role="alert" className="field-error u-margin-0">
-            {titleErr}
-          </p>
-        )}
-      </Modal>
-
-      <Modal
-        open={signOutConfirmSummary !== null}
-        onClose={() => !signingOut && setSignOutConfirmSummary(null)}
-        size="sm"
-        busy={signingOut}
-        titleId="signout-offline-title"
-        title="Unsaved offline work on this device"
-        footer={
-          <>
-            <button type="button" className="btn" disabled={signingOut} onClick={() => setSignOutConfirmSummary(null)}>
-              Stay signed in
-            </button>
-            <button
-              type="button"
-              className="btn btn-danger-soft"
-              disabled={signingOut}
-              onClick={() => void executeSignOut()}
-            >
-              {signingOut ? 'Signing out…' : 'Discard offline work & Sign out'}
-            </button>
-          </>
-        }
-      >
-        <p className="text-secondary-sm" style={{ margin: 0, lineHeight: 1.45 }}>
-          {signOutConfirmSummary !== null ? describeSignOutOfflineWarning(signOutConfirmSummary) : ''}
-        </p>
-      </Modal>
-
-      {p.hasUser && (
-        <CommandPalette
-          open={paletteOpen}
-          onClose={() => setPaletteOpen(false)}
-          role={p.role}
-          isAdmin={p.isAdmin}
-          canEdit={p.canEdit}
-          canApprove={Boolean(p.canApprove)}
-          canGenerate={canGenerate}
-          canVerifyActivity={canVerifyActivity}
-        />
-      )}
-
-      {p.hasUser && (
-        <SignaturePadModal
-          open={signatureModalOpen}
-          initialSignature={mySignature}
-          saveToProfile
-          onClose={() => setSignatureModalOpen(false)}
-          onSaved={(nextSig) => setMySignature(nextSig)}
-        />
-      )}
+      <NavDialogs
+        hasUser={p.hasUser}
+        role={p.role}
+        isAdmin={p.isAdmin}
+        canEdit={p.canEdit}
+        canApprove={Boolean(p.canApprove)}
+        canGenerate={canGenerate}
+        canVerifyActivity={canVerifyActivity}
+        editingTitle={editingTitle}
+        savingTitle={savingTitle}
+        appTitle={appTitle}
+        orgName={orgName}
+        titleErr={titleErr}
+        signOutConfirmSummary={signOutConfirmSummary}
+        signingOut={signingOut}
+        paletteOpen={paletteOpen}
+        signatureModalOpen={signatureModalOpen}
+        mySignature={mySignature}
+        onChangeAppTitle={setAppTitle}
+        onChangeOrgName={setOrgName}
+        onCloseEditingTitle={() => setEditingTitle(false)}
+        onSaveBranding={(e) => void saveBranding(e)}
+        onCloseSignOutConfirm={() => setSignOutConfirmSummary(null)}
+        onExecuteSignOut={() => void executeSignOut()}
+        onClosePalette={() => setPaletteOpen(false)}
+        onCloseSignature={() => setSignatureModalOpen(false)}
+        onSavedSignature={setMySignature}
+      />
     </>
   );
 }

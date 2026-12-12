@@ -17,6 +17,7 @@ import {
   deleteManualConsumableMovement,
   updateManualConsumableMovement,
 } from '@/lib/inventory-api';
+import { editStockMovementFormSchema, validateWithZod } from '@/lib/form-schemas';
 import { convertTransferQtyToBase, getTransferPackOptions } from '@/lib/stock-transfer';
 import { DatePickerButton } from '@/components/ui';
 
@@ -114,32 +115,26 @@ export function EditMovementModal(p: EditMovementModalProps) {
     e.preventDefault();
     if (!m) return;
     setErr('');
-    if (!selectedItem) { setErr('Select a valid consumable item.'); return; }
-    const cleanSite = siteName.trim().replace(/\s+/g, ' ');
-    if (!cleanSite) { setErr('Enter or pick a well / pump site.'); return; }
-    if (!hasValidNum) { setErr('Enter a valid quantity.'); return; }
-    if (!movementDate) { setErr('Movement date is required.'); return; }
-
-    let nextDelta: number;
-    if (movementType === 'adjustment') {
-      nextDelta = roundQty3(parsedQty);
-      if (nextDelta === 0) {
-        setErr('Adjustment delta cannot be 0 (delete the entry instead if it should be removed).');
-        return;
-      }
-    } else {
-      const qty = roundQty3(effectiveQty);
-      if (qty <= 0) { setErr('Quantity must be greater than 0.'); return; }
-      nextDelta = movementType === 'manual_usage' ? -qty : qty;
+    const validated = validateWithZod(editStockMovementFormSchema, {
+      movementType,
+      hasSelectedItem: Boolean(selectedItem),
+      siteName,
+      quantityInput,
+      effectiveQty,
+      movementDate,
+    });
+    if (!validated.ok || !selectedItem) {
+      setErr(validated.ok ? 'Select a valid consumable item.' : validated.error);
+      return;
     }
 
     setBusy(true);
     const { updated, error } = await updateManualConsumableMovement(supabaseBrowser, m.id, {
       item_id: selectedItem.id,
-      site_name: cleanSite,
+      site_name: validated.data.cleanSite,
       movement_type: movementType,
-      quantity_delta: nextDelta,
-      movement_date: movementDate,
+      quantity_delta: validated.data.nextDelta,
+      movement_date: validated.data.movementDate,
       reference_no: referenceNo.trim() || null,
       notes: appendCorrectionNote(notes, correctionReason),
     });

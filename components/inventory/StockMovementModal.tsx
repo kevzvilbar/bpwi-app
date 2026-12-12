@@ -14,6 +14,7 @@ import {
   insertConsumableMovements,
   type ConsumableMovementInsertRow,
 } from '@/lib/inventory-api';
+import { stockMovementFormSchema, validateWithZod } from '@/lib/form-schemas';
 import { convertTransferQtyToBase, getTransferPackOptions } from '@/lib/stock-transfer';
 import { DatePickerButton } from '@/components/ui';
 
@@ -96,20 +97,27 @@ export function StockMovementModal(p: StockMovementModalProps) {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setErr('');
-    if (!selectedItem) { setErr('Create or activate a consumable item first.'); return; }
-    const cleanSite = siteName.trim().replace(/\s+/g, ' ');
-    if (!cleanSite) { setErr('Enter or pick a well / pump site.'); return; }
-    if (!hasValidNum) { setErr('Enter a valid quantity.'); return; }
+    const validated = validateWithZod(stockMovementFormSchema, {
+      action,
+      hasSelectedItem: Boolean(selectedItem),
+      siteName,
+      destSiteName,
+      quantityInput,
+      effectiveQty,
+      currentBalance: currentBal,
+      movementDate: movementDate || p.today,
+      referenceNo,
+      notes,
+    });
+    if (!validated.ok || !selectedItem) {
+      setErr(validated.ok ? 'Create or activate a consumable item first.' : validated.error);
+      return;
+    }
 
-    const cleanNote = notes.trim() || null;
-    const cleanRef = referenceNo.trim() || null;
-
+    const { cleanSite, cleanDest, parsedQty: validParsedQty, qty, adjDelta: delta, cleanNote, cleanRef } = validated.data;
     const payloads: ConsumableMovementInsertRow[] = [];
 
     if (action === 'adjustment') {
-      if (parsedQty < 0) { setErr('Physical count cannot be negative.'); return; }
-      const delta = computeCountAdjustmentDelta(currentBal, parsedQty);
-      if (delta === 0) { setErr('Physical count already matches the current balance.'); return; }
       payloads.push({
         organization_id: p.orgId,
         item_id: selectedItem.id,
@@ -118,23 +126,15 @@ export function StockMovementModal(p: StockMovementModalProps) {
         quantity_delta: delta,
         movement_date: movementDate || p.today,
         reference_no: cleanRef,
-        notes: cleanNote ?? `Physical count set to ${formatInventoryQty(parsedQty, selectedItem.unit)}`,
+        notes: cleanNote ?? `Physical count set to ${formatInventoryQty(validParsedQty, selectedItem.unit)}`,
         created_by: p.userId || null,
       });
     } else if (action === 'transfer') {
-      const cleanDest = destSiteName.trim().replace(/\s+/g, ' ');
-      const qty = roundQty3(effectiveQty);
-      if (qty <= 0) { setErr('Transfer quantity must be greater than 0.'); return; }
-      if (!cleanDest) { setErr('Enter a destination site for the transfer.'); return; }
-      if (normalizeInventorySiteKey(cleanDest) === normalizeInventorySiteKey(cleanSite)) {
-        setErr('Source and destination sites must be different.');
-        return;
-      }
       const transferGroupId =
         typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : null;
       const packTag =
         activePackPreset && activePackPreset.factor > 1
-          ? `${parsedQty} × ${activePackPreset.shortLabel}${Math.abs(parsedQty) === 1 ? '' : 's'}`
+          ? `${validParsedQty} × ${activePackPreset.shortLabel}${Math.abs(validParsedQty) === 1 ? '' : 's'}`
           : '';
       const outNoteBase = cleanNote ? `${cleanNote} (To: ${cleanDest})` : `Transferred to ${cleanDest}`;
       const inNoteBase = cleanNote ? `${cleanNote} (From: ${cleanSite})` : `Transferred from ${cleanSite}`;
@@ -165,8 +165,6 @@ export function StockMovementModal(p: StockMovementModalProps) {
         },
       );
     } else {
-      const qty = roundQty3(effectiveQty);
-      if (qty <= 0) { setErr('Quantity must be greater than 0.'); return; }
       payloads.push({
         organization_id: p.orgId,
         item_id: selectedItem.id,

@@ -3,6 +3,8 @@
  * for Incident Reports. Intentionally free of `@/` imports for fast `node:test` execution.
  */
 
+import { incidentReportSubmitSchema, validateWithZod } from './form-schemas.ts';
+
 export type IncidentReportStatus = 'draft' | 'submitted' | 'returned' | 'noted';
 export type IncidentStatusFilter = 'all' | 'pending' | 'returned' | 'noted' | 'draft';
 export type IncidentScopeTab = 'inbox' | 'mine';
@@ -253,27 +255,21 @@ export function draftFromIncidentRow(row: IncidentReportRow): IncidentReportDraf
 }
 
 export function validateIncidentForSubmit(draft: IncidentReportDraftInput): IncidentValidationResult {
-  const errors: Partial<Record<keyof IncidentReportDraftInput, string>> = {};
-  if (!draft.involved_employees.trim()) {
-    errors.involved_employees = 'Enter the name(s) of involved employee(s).';
+  const res = validateWithZod(incidentReportSubmitSchema, {
+    involved_employees: draft.involved_employees ?? '',
+    incident_date: draft.incident_date ?? '',
+    incident_details: draft.incident_details ?? '',
+    incident_causes: draft.incident_causes ?? '',
+    immediate_action_plan: draft.immediate_action_plan ?? '',
+  });
+  if (res.ok) {
+    return { valid: true, errors: {}, summary: '' };
   }
-  if (!/^\d{4}-\d{2}-\d{2}$/.test((draft.incident_date ?? '').trim())) {
-    errors.incident_date = 'Select the date of the incident.';
-  }
-  if (!draft.incident_details.trim()) {
-    errors.incident_details = 'Describe how the incident happened and what took place.';
-  }
-  if (!draft.incident_causes.trim()) {
-    errors.incident_causes = 'Provide the possible source or origin of the incident.';
-  }
-  if (!draft.immediate_action_plan.trim()) {
-    errors.immediate_action_plan = 'State the immediate solutions or actions taken.';
-  }
-  const firstMsg = Object.values(errors)[0] ?? '';
+  const errors = res.fieldErrors as Partial<Record<keyof IncidentReportDraftInput, string>>;
   return {
-    valid: Object.keys(errors).length === 0,
+    valid: false,
     errors,
-    summary: firstMsg,
+    summary: res.error,
   };
 }
 
