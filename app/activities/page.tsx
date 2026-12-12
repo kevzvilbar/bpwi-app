@@ -1,3 +1,4 @@
+import { reviewWindowStart } from '@/lib/activity-review-queue';
 import { redirect } from 'next/navigation';
 import { deriveFacilityStatuses } from '@/lib/facility-outage';
 import { getProfile } from '@/lib/profile';
@@ -81,7 +82,7 @@ export default async function ActivitiesPage({
   const overdueFrom = addDays(date, -180);
   const ownActFilter = !p.canVerifyActivity ? buildOwnActivityOrFilter(p.user?.id, p.operatorId) : null;
 
-  const [areasPrimary, opsRes, staffPhonesRes, profilesRes, shiftsRes, asgRes, standbyRes, pmPrimary, actRes, openJoRes, recentClosedJoRes, hoRes, locationsRes, routeBasesRes, paviaTodayRes, recentActsTrendRes, paviaTrendRes, gensetsRes, openAsgRes, outageRes] = await Promise.all([
+  const [areasPrimary, opsRes, staffPhonesRes, profilesRes, shiftsRes, asgRes, standbyRes, pmPrimary, actRes, openJoRes, recentClosedJoRes, hoRes, locationsRes, routeBasesRes, paviaTodayRes, recentActsTrendRes, paviaTrendRes, gensetsRes, openAsgRes, outageRes, reviewQueueRes] = await Promise.all([
     p.sb
       .from('area_codes')
       .select('id, code, name, category, background_color, text_color, sub_sites')
@@ -176,6 +177,21 @@ export default async function ActivitiesPage({
       .lte('activity_date', date)
       .order('created_at', { ascending: false })
       .limit(300),
+    // Flagged + resubmitted logs from the last 14 days (any day, not just the one on screen) so nothing
+    // needing correction or re-review is hidden by navigating to another date.
+    (() => {
+      let q = p.sb
+        .from('daily_activities')
+        .select(DAILY_ACTIVITY_LIST_COLUMNS)
+        .gte('activity_date', reviewWindowStart(today))
+        .lte('activity_date', today)
+        .or('status.eq.flagged,and(status.eq.submitted,review_note.not.is.null)')
+        .order('activity_date', { ascending: true })
+        .order('created_at', { ascending: true })
+        .limit(200);
+      if (ownActFilter) q = q.or(ownActFilter);
+      return q;
+    })(),
   ]);
 
   const joError = openJoRes.error ?? recentClosedJoRes.error;
@@ -297,6 +313,7 @@ export default async function ActivitiesPage({
       standby={standbyRes.data ?? []}
       pmTasks={pmTasksData}
       activities={actRes.error ? [] : ((actRes.data ?? []) as DailyActivityRow[])}
+      reviewQueue={reviewQueueRes.error ? [] : ((reviewQueueRes.data ?? []) as DailyActivityRow[])}
       jobOrders={mergedJobOrders}
       handovers={hoRes.error ? [] : ((hoRes.data ?? []) as ShiftHandoverRow[])}
       pmLocations={pmLocations}

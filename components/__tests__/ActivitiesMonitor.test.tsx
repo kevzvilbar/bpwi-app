@@ -384,6 +384,67 @@ describe('ActivitiesMonitor Stage 1 & Stage 2 upgrades', () => {
     expect(screen.getAllByRole('button', { name: 'Fix & Resubmit' }).length).toBeGreaterThanOrEqual(1);
   });
 
+  it('keeps a flagged log from an earlier day in the operator banner with its date', () => {
+    renderMonitor({
+      role: 'operator',
+      isAdmin: false,
+      canVerifyActivity: false,
+      canLogActivity: true,
+      userId: 'user-op',
+      operatorId: 'op-1',
+      activities: [],
+      reviewQueue: [
+        {
+          ...BASE_ACTIVITIES[0],
+          id: 'act-old-flag',
+          activity_date: '2026-12-01',
+          logged_by: 'user-op',
+          status: 'flagged',
+          review_note: 'Photo is blurry',
+        },
+      ],
+    });
+    expect(screen.getByText(/Flagged log/i)).toBeInTheDocument();
+    expect(screen.getByText(/\(Dec 1\)/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Fix & Resubmit' })).toBeInTheDocument();
+  });
+
+  it('tells reviewers how many corrected logs wait for a re-check, including from other days', () => {
+    renderMonitor({
+      reviewQueue: [
+        {
+          ...BASE_ACTIVITIES[0],
+          id: 'act-revised',
+          activity_date: '2026-12-02',
+          logged_by: 'u-op-1',
+          status: 'submitted',
+          review_note: 'Flagged earlier: recheck pressure',
+        },
+      ],
+    });
+    const alertRegion = screen.getByRole('status', { name: 'Operations alerts' });
+    expect(within(alertRegion).getByText(/1 corrected log waiting for your re-check/i)).toBeInTheDocument();
+    expect(within(alertRegion).getByText(/Dec 2/)).toBeInTheDocument();
+    expect(within(alertRegion).getByRole('button', { name: /Review \(1\)/ })).toBeInTheDocument();
+  });
+
+  it('lists flagged logs before other logs for the day', () => {
+    renderMonitor({
+      role: 'admin',
+      isAdmin: true,
+      canVerifyActivity: true,
+      userId: 'u-admin',
+      activities: [
+        BASE_ACTIVITIES[0],
+        { ...BASE_ACTIVITIES[1], status: 'flagged', review_note: 'Redo sample' },
+      ],
+    });
+    const flaggedRow = screen.getAllByText(/Main Booster/)[0];
+    const normalRow = screen.getAllByText(/Well 1 Pump/)[0];
+    expect(flaggedRow.compareDocumentPosition(normalRow) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Flagged \(1\)$/ })).toBeInTheDocument();
+  });
+
   it('prevents an admin from verifying their own log via row button, bulk checkbox, or SlideOver footer', async () => {
     const user = userEvent.setup();
     renderMonitor({

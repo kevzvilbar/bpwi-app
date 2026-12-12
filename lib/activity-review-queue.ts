@@ -1,0 +1,73 @@
+import type { DailyActivityRow } from './activity-types.ts';
+import { canEditActivity } from './activity-types.ts';
+import { canVerifyActivityRow } from './sample-logs.ts';
+
+/** Flagged logs stay editable for the 14-day backdate window, so the review queue looks back that far. */
+export const REVIEW_WINDOW_DAYS = 14;
+
+type ReviewRow = Pick<DailyActivityRow, 'id' | 'status' | 'review_note' | 'activity_date'> &
+  Partial<Pick<DailyActivityRow, 'created_at' | 'logged_by' | 'is_sample'>>;
+
+/** A log an operator corrected after it was flagged: back to `submitted`, supervisor note still attached. */
+export function isRevisedLog(a: Pick<DailyActivityRow, 'status' | 'review_note'>): boolean {
+  return a.status === 'submitted' && Boolean(a.review_note);
+}
+
+/** 0 = flagged (needs the operator), 1 = revised (needs the reviewer), 2 = everything else. */
+export function reviewRank(a: Pick<DailyActivityRow, 'status' | 'review_note'>): 0 | 1 | 2 {
+  if (a.status === 'flagged') return 0;
+  return isRevisedLog(a) ? 1 : 2;
+}
+
+/** Flagged first, then revised, then the rest. Stable: ties keep the incoming order. */
+export function sortForReview<T extends Pick<DailyActivityRow, 'status' | 'review_note'>>(rows: readonly T[]): T[] {
+  return rows
+    .map((row, index) => ({ row, index, rank: reviewRank(row) }))
+    .sort((x, y) => x.rank - y.rank || x.index - y.index)
+    .map((x) => x.row);
+}
+
+function byOldestFirst(a: ReviewRow, b: ReviewRow): number {
+  return (
+    a.activity_date.localeCompare(b.activity_date) ||
+    String(a.created_at ?? '').localeCompare(String(b.created_at ?? '')) ||
+    a.id.localeCompare(b.id)
+  );
+}
+
+/** Rows that should be in the review queue at all (used for the server query and realtime). */
+export function needsReviewAttention(a: Pick<DailyActivityRow, 'status' | 'review_note'>): boolean {
+  return a.status === 'flagged' || isRevisedLog(a);
+}
+
+/** Merge the live day list over the 14-day queue snapshot so edits made on screen win. Deduped by id. */
+export function mergeReviewRows<T extends ReviewRow>(queue: readonly T[], live: readonly T[]): T[] {
+  const byId = new Map<string, T>();
+  for (const r of queue) byId.set(r.id, r);
+  for (const r of live) byId.set(r.id, r);
+  return [...byId.values()];
+}
+
+/** Flagged logs this user can fix, oldest first (oldest is closest to leaving the edit window). */
+export function flaggedForMe<T extends ReviewRow>(rows: readonly T[], userId: string | null | undefined, isAdmin: boolean): T[] {
+  return rows
+    .filter((a) => a.status === 'flagged' && canEditActivity({ logged_by: a.logged_by ?? null, status: a.status }, userId, isAdmin))
+    .sort(byOldestFirst);
+}
+
+/** Revised logs this reviewer can re-verify (never their own), oldest first. */
+export function revisedForReviewer<T extends ReviewRow>(rows: readonly T[], canVerify: boolean, userId: string | null | undefined): T[] {
+  return rows.filter((a) => isRevisedLog(a) && canVerifyActivityRow(a, canVerify, userId)).sort(byOldestFirst);
+}
+
+/** First day (inclusive) of the review window ending at `today` (YYYY-MM-DD). */
+export function reviewWindowStart(today: string, days = REVIEW_WINDOW_DAYS): string {
+  const d = new Date(`${today}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - days);
+  return d.toISOString().slice(0, 10);
+}
+
+/** True when `date` is inside the review window ending at `today`. */
+export function inReviewWindow(date: string, today: string, days = REVIEW_WINDOW_DAYS): boolean {
+  return date >= reviewWindowStart(today, days) && date <= today;
+}

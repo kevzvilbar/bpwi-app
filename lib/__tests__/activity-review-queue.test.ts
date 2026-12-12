@@ -1,0 +1,93 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  flaggedForMe,
+  inReviewWindow,
+  isRevisedLog,
+  mergeReviewRows,
+  needsReviewAttention,
+  reviewWindowStart,
+  revisedForReviewer,
+  sortForReview,
+} from '../activity-review-queue.ts';
+
+type Row = {
+  id: string;
+  status: 'draft' | 'submitted' | 'verified' | 'flagged';
+  review_note: string | null;
+  activity_date: string;
+  created_at: string;
+  logged_by: string;
+  is_sample: boolean;
+};
+const row = (id: string, over: Partial<Row> = {}): Row => ({
+  id,
+  status: 'submitted',
+  review_note: null,
+  activity_date: '2026-12-10',
+  created_at: `2026-12-10T0${id.length}:00:00Z`,
+  logged_by: 'op',
+  is_sample: false,
+  ...over,
+});
+
+describe('review queue helpers', () => {
+  it('classifies revised logs as submitted with a supervisor note still attached', () => {
+    assert.equal(isRevisedLog(row('a', { review_note: 'fix pressure' })), true);
+    assert.equal(isRevisedLog(row('b')), false);
+    assert.equal(isRevisedLog(row('c', { status: 'flagged', review_note: 'x' })), false);
+    assert.equal(needsReviewAttention(row('d', { status: 'flagged' })), true);
+    assert.equal(needsReviewAttention(row('e', { status: 'verified', review_note: 'old' })), false);
+  });
+
+  it('sorts flagged first, then revised, keeping the original order within each group', () => {
+    const rows = [
+      row('s1'),
+      row('r1', { review_note: 'n' }),
+      row('f1', { status: 'flagged' }),
+      row('v1', { status: 'verified' }),
+      row('f2', { status: 'flagged' }),
+      row('r2', { review_note: 'n' }),
+    ];
+    assert.deepEqual(sortForReview(rows).map((r) => r.id), ['f1', 'f2', 'r1', 'r2', 's1', 'v1']);
+    assert.deepEqual(rows.map((r) => r.id), ['s1', 'r1', 'f1', 'v1', 'f2', 'r2'], 'input is not mutated');
+  });
+
+  it('lists only flagged logs the user can fix, oldest day first', () => {
+    const rows = [
+      row('new', { status: 'flagged', activity_date: '2026-12-11', logged_by: 'op' }),
+      row('old', { status: 'flagged', activity_date: '2026-12-03', logged_by: 'op' }),
+      row('theirs', { status: 'flagged', logged_by: 'someone-else' }),
+      row('fine', { status: 'submitted', logged_by: 'op' }),
+    ];
+    assert.deepEqual(flaggedForMe(rows, 'op', false).map((r) => r.id), ['old', 'new']);
+    assert.deepEqual(flaggedForMe(rows, 'admin', true).map((r) => r.id), ['old', 'theirs', 'new']);
+    assert.deepEqual(flaggedForMe(rows, null, false), []);
+  });
+
+  it('lists revised logs for reviewers, never their own and never to non-reviewers', () => {
+    const rows = [
+      row('a', { review_note: 'n', activity_date: '2026-12-09', logged_by: 'op' }),
+      row('mine', { review_note: 'n', logged_by: 'boss' }),
+      row('sample', { review_note: 'n', is_sample: true }),
+    ];
+    assert.deepEqual(revisedForReviewer(rows, true, 'boss').map((r) => r.id), ['a']);
+    assert.deepEqual(revisedForReviewer(rows, false, 'boss'), []);
+  });
+
+  it('lets live edits override the server snapshot so fixed logs leave the queue', () => {
+    const snapshot = [row('x', { status: 'flagged', activity_date: '2026-12-03' })];
+    const live = [row('x', { status: 'submitted', review_note: 'fixed', activity_date: '2026-12-03' })];
+    const merged = mergeReviewRows(snapshot, live);
+    assert.equal(merged.length, 1);
+    assert.deepEqual(flaggedForMe(merged, 'op', false), []);
+    assert.deepEqual(revisedForReviewer(merged, true, 'boss').map((r) => r.id), ['x']);
+  });
+
+  it('computes the 14-day review window', () => {
+    assert.equal(reviewWindowStart('2026-12-12'), '2026-11-28');
+    assert.equal(inReviewWindow('2026-11-28', '2026-12-12'), true);
+    assert.equal(inReviewWindow('2026-11-27', '2026-12-12'), false);
+    assert.equal(inReviewWindow('2026-12-13', '2026-12-12'), false);
+  });
+});

@@ -21,7 +21,10 @@ import type { LinkedJobOrder } from '@/components/ActivityLoggerModal';
 import ActivityFeedCard, { type PrintPreviewMode } from '@/components/ActivityFeedCard';
 import { ActivityDetailFooter, ActivityDetailPanel } from '@/components/activities/ActivityDetailPanel';
 import DutyMatrixSection from '@/components/activities/DutyMatrixSection';
+import ActivityStatusChips, { type ActivityStatusFilter } from '@/components/activities/ActivityStatusChips';
 import MonitorAlertBar from '@/components/activities/MonitorAlertBar';
+import { useReviewQueue } from '@/components/activities/useReviewQueue';
+import { inReviewWindow, isRevisedLog, sortForReview } from '@/lib/activity-review-queue';
 import { useActivityRowGestures } from '@/components/activities/useActivityRowGestures';
 import { AlertBanner, Badge, DatePickerButton, EmptyState, PageHeader, SegmentedTabs, SlideOver, Sparkline } from '@/components/ui';
 import type { SparklinePoint } from '@/lib/sparklines';
@@ -84,6 +87,8 @@ export default function ActivitiesMonitor(p: {
   standby: MonStandby[];
   pmTasks: MonPm[];
   activities: DailyActivityRow[];
+  /** Flagged + resubmitted logs from the last 14 days (any day), for the review banner. */
+  reviewQueue?: DailyActivityRow[];
   jobOrders: JobOrderRow[];
   handovers: ShiftHandoverRow[];
   pmLocations?: PmLocationRow[];
@@ -156,7 +161,7 @@ export default function ActivitiesMonitor(p: {
   const [filterAreaId, setFilterAreaId] = useState('');
   const [filterType, setFilterType] = useState('');
   const [filterOpId, setFilterOpId] = useState(p.initialOpId ?? '');
-  const [filterStatus, setFilterStatus] = useState<'all' | 'submitted' | 'verified' | 'flagged'>('all');
+  const [filterStatus, setFilterStatus] = useState<ActivityStatusFilter>('all');
   const [activityView, setActivityView] = useState<'list' | 'cards'>('list');
   const [selectedActivityId, setSelectedActivityId] = useState<string | null>(null);
   const [matrixExpanded, setMatrixExpanded] = useState(false);
@@ -219,12 +224,12 @@ export default function ActivitiesMonitor(p: {
       channelName: 'bpwi-activities-hub',
       onReconnect: () => router.refresh(),
       listeners: [
-        { table: 'daily_activities', onEvent: (pl) => applyRealtimeRecord(setActivities, pl, (rec) => rec.activity_date === p.date) },
+        { table: 'daily_activities', onEvent: (pl) => applyRealtimeRecord(setActivities, pl, (rec) => rec.activity_date === p.date || inReviewWindow(rec.activity_date, p.today)) },
         { table: 'job_orders', onEvent: (pl) => applyRealtimeRecord(setJobOrders, pl) },
         { table: 'shift_handovers', onEvent: (pl) => applyRealtimeRecord(setHandovers, pl) },
       ],
     });
-  }, [p.date, router]);
+  }, [p.date, p.today, router]);
 
   useEffect(() => {
     const onSynced = (ev: Event) => {
@@ -295,10 +300,11 @@ export default function ActivitiesMonitor(p: {
   );
 
   const filteredActivities = useMemo(() => {
-    return dateActivities.filter((a) => {
+    // Flagged first, then revised (waiting on a re-check), then the rest in their original order.
+    return sortForReview(dateActivities).filter((a) => {
       if (filterAreaId && a.area_code_id !== filterAreaId) return false;
       if (filterType && a.activity_type !== filterType) return false;
-      if (filterStatus !== 'all' && a.status !== filterStatus) return false;
+      if (filterStatus === 'revised' ? !isRevisedLog(a) : filterStatus !== 'all' && a.status !== filterStatus) return false;
       if (filterOpId && a.lead_operator_id !== filterOpId && !(a.crew_operator_ids ?? []).includes(filterOpId)) return false;
       return true;
     });
@@ -598,13 +604,15 @@ export default function ActivitiesMonitor(p: {
     setLoggerLeadOpId(leadOpId);
     setLoggerOpen(true);
   };
-  const myFlagged = useMemo(
-    () =>
-      tab === 'monitor'
-        ? dateActivities.filter((a) => a.status === 'flagged' && canEditActivity(a, p.userId, p.isAdmin))
-        : [],
-    [tab, dateActivities, p.userId, p.isAdmin],
-  );
+  const { flaggedMine: myFlagged, revisedToReview } = useReviewQueue({
+    enabled: tab === 'monitor',
+    snapshot: p.reviewQueue ?? [],
+    live: activities,
+    userId: p.userId,
+    isAdmin: p.isAdmin,
+    canVerify: p.canVerifyActivity,
+  });
+  const revisedCount = dateActivities.filter(isRevisedLog).length;
   const firstFlaggedReviewer = useMemo(
     () => (myFlagged.length > 0 ? resolveActivityReviewer(myFlagged[0], profileById) : null),
     [myFlagged, profileById],
@@ -686,7 +694,10 @@ export default function ActivitiesMonitor(p: {
           setEditingActivity(act);
           setLoggerOpen(true);
         }}
-        onShowFlagged={() => setFilterStatus('flagged')}
+        revisedToReview={revisedToReview}
+        currentDate={p.date}
+        onShowFlagged={() => { setFilterStatus('flagged'); if (myFlagged[0] && myFlagged[0].activity_date !== p.date) navigateDate(myFlagged[0].activity_date); }}
+        onShowRevised={() => { setFilterStatus('revised'); if (revisedToReview[0] && revisedToReview[0].activity_date !== p.date) navigateDate(revisedToReview[0].activity_date); }}
       />
       {banner && <AlertBanner tone={banner.tone} onDismiss={() => setBanner(null)}>{banner.text}</AlertBanner>}
 
@@ -768,26 +779,7 @@ export default function ActivitiesMonitor(p: {
           )}
 
           <div className="card card-pad-sm activity-filter-bar mobile-toolbar-compact" role="region" aria-label="Filter activity logs">
-            <div className="activity-status-chips" role="group" aria-label="Filter by status">
-              {(
-                [
-                  { id: 'all', label: 'All' },
-                  { id: 'submitted', label: 'Submitted' },
-                  { id: 'verified', label: 'Verified' },
-                  { id: 'flagged', label: 'Flagged' },
-                ] as const
-              ).map((st) => (
-                <button
-                  key={st.id}
-                  type="button"
-                  className={`filter-chip${filterStatus === st.id ? ' is-active' : ''}`}
-                  aria-pressed={filterStatus === st.id}
-                  onClick={() => setFilterStatus(st.id)}
-                >
-                  {st.label}
-                </button>
-              ))}
-            </div>
+            <ActivityStatusChips value={filterStatus} onChange={setFilterStatus} counts={{ flagged: flaggedCount, revised: revisedCount }} />
 
             <div className="activity-select-chips">
               <div className={`filter-chip-select${filterAreaId ? ' is-active' : ''}`}>

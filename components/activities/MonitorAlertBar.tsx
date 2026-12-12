@@ -48,6 +48,19 @@ export interface MonitorAlertBarProps {
   firstFlaggedReviewer: ActivityResolvedReview | null;
   onFixFlagged: (act: DailyActivityRow) => void;
   onShowFlagged: () => void;
+  /** Resubmitted logs (fixed after a flag) waiting for this reviewer to re-check, across the review window. */
+  revisedToReview?: readonly DailyActivityRow[];
+  /** Day currently on screen, so the bar can say when a log is from another day. */
+  currentDate?: string;
+  onShowRevised?: () => void;
+}
+
+/** "Dec 8" from a YYYY-MM-DD string; empty when the log is on the day already on screen. */
+function otherDayLabel(date: string, currentDate?: string): string {
+  if (!currentDate || date === currentDate) return '';
+  const d = new Date(`${date}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 }
 
 /**
@@ -68,6 +81,9 @@ export default function MonitorAlertBar({
   firstFlaggedReviewer,
   onFixFlagged,
   onShowFlagged,
+  revisedToReview = [],
+  currentDate,
+  onShowRevised,
 }: MonitorAlertBarProps) {
   const [setupIssues, setSetupIssues] = useState<SetupIssue[]>([]);
   const [cleanupMsg, setCleanupMsg] = useState<string | null>(null);
@@ -138,12 +154,14 @@ export default function MonitorAlertBar({
             </b>{' '}
             {firstLabel}
             {first.site_or_well ? ` — ${first.site_or_well}` : ''}
+            {otherDayLabel(first.activity_date, currentDate) ? ` (${otherDayLabel(first.activity_date, currentDate)})` : ''}
             {first.review_note ? ` · "${first.review_note}"` : ' — needs correction.'}
           </span>
         ) : (
           <span>
             <b>{myFlagged.length} flagged logs need correction.</b>
-            {first.review_note ? ` Latest note: "${first.review_note}"` : ''}
+            {otherDayLabel(first.activity_date, currentDate) ? ` Oldest is from ${otherDayLabel(first.activity_date, currentDate)}.` : ''}
+            {first.review_note ? ` Oldest note: "${first.review_note}"` : ''}
           </span>
         ),
       action:
@@ -164,6 +182,27 @@ export default function MonitorAlertBar({
             Show Flagged ({myFlagged.length})
           </button>
         ),
+    });
+  }
+
+  if (revisedToReview.length > 0) {
+    const firstRevised = revisedToReview[0];
+    const day = otherDayLabel(firstRevised.activity_date, currentDate);
+    items.push({
+      id: 'revised-logs',
+      tone: 'warn',
+      priority: 1.5,
+      summary: (
+        <span>
+          <b>{revisedToReview.length} corrected log{revisedToReview.length === 1 ? '' : 's'} waiting for your re-check.</b>
+          {day ? ` Oldest is from ${day}.` : ''}
+        </span>
+      ),
+      action: onShowRevised ? (
+        <button type="button" className="btn btn-xs btn-primary" onClick={onShowRevised}>
+          Review ({revisedToReview.length})
+        </button>
+      ) : undefined,
     });
   }
 

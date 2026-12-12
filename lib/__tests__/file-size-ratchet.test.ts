@@ -22,7 +22,7 @@ const GRANDFATHERED_CEILINGS: Record<string, number> = {
   'lib/pavia-plant-ops.ts': 1813,
   'components/AccomplishmentReports.tsx': 1287,
   'components/useActivityLoggerForm.ts': 1283,
-  'components/ActivitiesMonitor.tsx': 1217,
+  'components/ActivitiesMonitor.tsx': 1209,
   'lib/activities/plant.ts': 1199,
   'components/nwrb/NwrbManager.tsx': 1089,
   'components/InventoryModals.tsx': 1035,
