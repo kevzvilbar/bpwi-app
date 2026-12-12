@@ -28,10 +28,13 @@ export const dynamic = 'force-dynamic';
 
 export default async function SiteDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ site: string }>;
+  searchParams: Promise<{ tab?: string | string[] }>;
 }) {
   const { site: rawSite } = await params;
+  const { tab: rawTab } = await searchParams;
   const siteName = decodeSiteParam(rawSite);
   if (!siteName) notFound();
 
@@ -201,6 +204,7 @@ export default async function SiteDetailPage({
   return (
     <SiteDetailView
       siteName={siteName}
+      initialTab={Array.isArray(rawTab) ? rawTab[0] : rawTab}
       today={today}
       allSites={allSites}
       activities={siteActivities}

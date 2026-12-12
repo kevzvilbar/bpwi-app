@@ -20,7 +20,9 @@ import {
 } from '@/lib/inventory';
 import { buildDailyChlorineUseSeries, buildDailyCountSeries } from '@/lib/sparklines';
 import { isPaviaPlantSite } from '@/lib/chemical-dosing';
-import { extractSitePhotos, matchesSiteName, siteHref } from '@/lib/site-detail';
+import { buildSiteDetailTabs, extractSitePhotos, matchesSiteName, resolveSiteDetailTab, siteHref, type SiteDetailTabId } from '@/lib/site-detail';
+import { resolvePumpVfdConfig } from '@/lib/pump-vfd';
+import SitePumpFrequencyPanel from '@/components/pump/SitePumpFrequencyPanel';
 import { formatSiteTypeBadge, SERVICE_AREAS, type RealServiceAreaCode } from '@/lib/site-topology';
 import PaviaProcessFlowDiagram from '@/components/pavia-plant/PaviaProcessFlowDiagram';
 import WaterQualityTrendChart from '@/components/WaterQualityTrendChart';
@@ -86,9 +88,9 @@ export interface SiteDetailViewProps {
   movements: ConsumableMovementRow[];
   pmTasks: SitePmTask[];
   siteMeta?: SiteDetailMeta;
+  /** `?tab=` from the URL (deep link). */
+  initialTab?: string;
 }
-
-type SiteTab = 'overview' | 'activities' | 'stock' | 'maintenance' | 'photos';
 
 const STOCK_TONE: Record<StockStatus, BadgeTone> = {
   ok: 'ok',
@@ -116,9 +118,11 @@ export default function SiteDetailView({
   movements,
   pmTasks,
   siteMeta,
+  initialTab,
 }: SiteDetailViewProps) {
   const router = useRouter();
-  const [tab, setTab] = useState<SiteTab>('overview');
+  const hasPumpFrequency = resolvePumpVfdConfig(siteName).fields.length > 0;
+  const [tab, setTab] = useState<SiteDetailTabId>(() => resolveSiteDetailTab(initialTab, hasPumpFrequency));
   const [wqRange, setWqRange] = useState<'30d' | '90d' | 'all'>('90d');
 
   const opById = useMemo(() => new Map(operators.map((o) => [o.id, o])), [operators]);
@@ -498,13 +502,7 @@ export default function SiteDetailView({
           ariaLabel="Site detail sections"
           value={tab}
           onChange={setTab}
-          items={[
-            { id: 'overview', label: 'Overview' },
-            { id: 'activities', label: `Activities (${activities.length})` },
-            { id: 'stock', label: `Stock (${stockBalances.length})` },
-            { id: 'maintenance', label: `PM (${pmTasks.length})` },
-            { id: 'photos', label: `Photos (${photos.length})` },
-          ]}
+          items={buildSiteDetailTabs({ activities: activities.length, stock: stockBalances.length, pm: pmTasks.length, photos: photos.length }, hasPumpFrequency)}
         />
       </div>
 
@@ -760,6 +758,8 @@ export default function SiteDetailView({
           {renderMaintenanceBlock()}
         </section>
       )}
+
+      {tab === 'pump-frequency' && hasPumpFrequency && <SitePumpFrequencyPanel siteName={siteName} activities={activities} />}
 
       {tab === 'photos' && (
         <section className="card card-pad stack-sm">

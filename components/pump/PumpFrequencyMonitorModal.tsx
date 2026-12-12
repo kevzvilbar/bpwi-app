@@ -6,16 +6,14 @@ import { addIsoDays, manilaToday } from '@/lib/date';
 import { resolvePumpVfdConfig } from '@/lib/pump-vfd';
 import {
   buildPumpFreqTimeline,
-  formatHz,
   summarizeLatest,
   type PumpFreqSource,
 } from '@/lib/pump-freq-timeline';
 import { EmptyState, SegmentedTabs, SlideOver } from '@/components/ui';
-import PumpFrequencyChart, { formatPumpTime } from '@/components/pump/PumpFrequencyChart';
+import PumpFrequencyReadout from '@/components/pump/PumpFrequencyReadout';
 
 const HISTORY_DAYS = 30;
 const TOOLBAR_STYLE = { gap: 8, alignItems: 'center' } as const;
-const VALUE_STYLE = { fontSize: 'var(--text-xl)' } as const;
 const DEFAULT_SITE = 'Pavia Plant';
 const RANGES = [
   { id: '1', label: '24 hours' },
@@ -150,26 +148,7 @@ export default function PumpFrequencyMonitorModal({ open, onClose, initialSite }
           />
         ) : (
           <>
-            <div className="grid-3">
-              {latest.map((l) => (
-                <div key={l.key} className="field-subpanel stack-xs">
-                  <div className="text-secondary-xs">{l.label}</div>
-                  <div className="font-bold" style={VALUE_STYLE}>{l.hz === null ? '—' : `${formatHz(l.hz)} Hz`}</div>
-                  <div className="text-secondary-xs">
-                    {l.hz === null
-                      ? 'No readings in this period'
-                      : l.lastChangeAt === null
-                        ? 'No change in this period'
-                        : `Changed ${formatPumpTime(l.lastChangeAt)}`}
-                  </div>
-                </div>
-              ))}
-            </div>
-            {timeline && timeline.range ? (
-              <PumpFrequencyChart timeline={timeline} />
-            ) : (
-              <EmptyState compact title="No readings in this period." description="Try a longer range." />
-            )}
+            <PumpFrequencyReadout timeline={timeline} latest={latest} />
           </>
         )}
       </div>

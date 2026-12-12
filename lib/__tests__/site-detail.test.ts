@@ -1,11 +1,14 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  buildSiteDetailTabs,
   decodeSiteParam,
   extractSitePhotos,
   groupSiteDirectory,
   matchesSiteName,
+  resolveSiteDetailTab,
   siteHref,
+  siteTabHref,
   summarizeSiteDirectory,
 } from '../site-detail.ts';
 
@@ -113,5 +116,22 @@ describe('site-detail helpers', () => {
     assert.deepEqual(grouped.networks[0].areas[0].zones.map((z) => z.siteName), ['BAR Phase 1']);
     assert.equal(grouped.networks[1].id, 'leganes');
     assert.equal(grouped.networks[1].areas[0].code, 'LEG');
+  });
+
+  it('resolves the site tab from ?tab= and only offers the pump tab for VFD sites', () => {
+    assert.equal(resolveSiteDetailTab('pump-frequency', true), 'pump-frequency');
+    assert.equal(resolveSiteDetailTab(' Pump-Frequency ', true), 'pump-frequency');
+    assert.equal(resolveSiteDetailTab('pump-frequency', false), 'overview');
+    assert.equal(resolveSiteDetailTab(['stock', 'photos'], false), 'stock');
+    assert.equal(resolveSiteDetailTab('nonsense', true), 'overview');
+    assert.equal(resolveSiteDetailTab(undefined, true), 'overview');
+  });
+
+  it('builds tab links and labels, adding Pump frequency last when the site has VFDs', () => {
+    assert.equal(siteTabHref('BAR Well 3', 'pump-frequency'), '/sites/BAR%20Well%203?tab=pump-frequency');
+    assert.equal(siteTabHref('BAR Well 3', 'overview'), '/sites/BAR%20Well%203');
+    const counts = { activities: 4, stock: 2, pm: 1, photos: 0 };
+    assert.deepEqual(buildSiteDetailTabs(counts, false).map((t) => t.label), ['Overview', 'Activities (4)', 'Stock (2)', 'PM (1)', 'Photos (0)']);
+    assert.equal(buildSiteDetailTabs(counts, true).at(-1)?.id, 'pump-frequency');
   });
 });

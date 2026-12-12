@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { fmtTimeManila, formatShortDayDate } from '@/lib/date';
-import { siteHref } from '@/lib/site-detail';
+import { siteHref, siteTabHref } from '@/lib/site-detail';
+import { resolvePumpVfdConfig } from '@/lib/pump-vfd';
 import { extractGpsMetadata, formatGpsBadgeLabel } from '@/lib/gps-accuracy';
 import { resolveActivityPhotoUrl } from '@/lib/activity-media';
 import { isValidCoordinate } from '@/lib/route-footprints';
@@ -143,9 +144,19 @@ export function ActivityDetailPanel({
           <span className="detail-meta-label">Site / Well</span>
           <span className="detail-meta-value">
             {act.site_or_well ? (
-              <Link href={siteHref(act.site_or_well)} style={{ color: 'var(--accent)', textDecoration: 'none' }}>
-                {act.site_or_well}
-              </Link>
+              <>
+                <Link href={siteHref(act.site_or_well)} style={{ color: 'var(--accent)', textDecoration: 'none' }}>
+                  {act.site_or_well}
+                </Link>
+                {act.activity_type === 'pump_monitoring' && resolvePumpVfdConfig(act.site_or_well).fields.length > 0 && (
+                  <>
+                    {' · '}
+                    <Link href={siteTabHref(act.site_or_well, 'pump-frequency')} className="text-secondary-xs">
+                      Pump frequency history
+                    </Link>
+                  </>
+                )}
+              </>
             ) : (
               area?.name || area?.code || 'Unassigned'
             )}

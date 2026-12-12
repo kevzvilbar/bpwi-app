@@ -97,6 +97,40 @@ export function siteHref(siteName: string): string {
   return `/sites/${encodeURIComponent(siteName.trim())}`;
 }
 
+export type SiteDetailTabId = 'overview' | 'activities' | 'stock' | 'maintenance' | 'photos' | 'pump-frequency';
+
+const SITE_DETAIL_TAB_IDS: readonly SiteDetailTabId[] = ['overview', 'activities', 'stock', 'maintenance', 'photos', 'pump-frequency'];
+
+/** Tab for `?tab=` on /sites/[site]. Unknown values fall back to Overview; the pump tab only exists for VFD sites. */
+export function resolveSiteDetailTab(
+  raw: string | string[] | null | undefined,
+  hasPumpFrequency: boolean,
+): SiteDetailTabId {
+  const value = (Array.isArray(raw) ? raw[0] : raw)?.trim().toLowerCase() ?? '';
+  const tab = SITE_DETAIL_TAB_IDS.find((t) => t === value);
+  if (!tab || (tab === 'pump-frequency' && !hasPumpFrequency)) return 'overview';
+  return tab;
+}
+
+/** Link straight to one tab of a site page (Overview is the bare site URL). */
+export function siteTabHref(siteName: string, tab: SiteDetailTabId): string {
+  return tab === 'overview' ? siteHref(siteName) : `${siteHref(siteName)}?tab=${tab}`;
+}
+
+export function buildSiteDetailTabs(
+  counts: { activities: number; stock: number; pm: number; photos: number },
+  hasPumpFrequency: boolean,
+): { id: SiteDetailTabId; label: string }[] {
+  return [
+    { id: 'overview', label: 'Overview' },
+    { id: 'activities', label: `Activities (${counts.activities})` },
+    { id: 'stock', label: `Stock (${counts.stock})` },
+    { id: 'maintenance', label: `PM (${counts.pm})` },
+    { id: 'photos', label: `Photos (${counts.photos})` },
+    ...(hasPumpFrequency ? [{ id: 'pump-frequency' as const, label: 'Pump frequency' }] : []),
+  ];
+}
+
 export function decodeSiteParam(raw: string | undefined | null): string {
   if (!raw) return '';
   try {
