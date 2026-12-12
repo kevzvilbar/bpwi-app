@@ -390,3 +390,61 @@ a.acc-status-tag:hover {
     padding: 6px 10px;
   }
 }
+
+/*
+ * Phone layout for Daily Accomplishment checks (appended after the base 720px block so it wins):
+ * filters scroll inside their own track beside Hide/Show, and each person is one row with the
+ * Nudge/Review action and the status tag on the same line as the name.
+ */
+@media (max-width: 720px) {
+  .acc-checks-card {
+    min-width: 0;
+    padding: 12px;
+    gap: 8px;
+  }
+  .acc-checks-header {
+    min-width: 0;
+  }
+  .acc-checks-controls {
+    flex: 1 1 100%;
+    flex-wrap: nowrap;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .acc-filter-group {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+    /* Soft right edge so a clipped tab reads as "scrolls", not "cut off". */
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent);
+  }
+  .acc-filter-group::-webkit-scrollbar {
+    display: none;
+  }
+
+  .acc-check-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+    padding: 10px 2px;
+  }
+  .acc-check-person {
+    flex: 1 1 140px;
+    order: 1;
+  }
+  .acc-check-row > div:nth-child(2) {
+    order: 3;
+  }
+  .acc-check-actions {
+    grid-column: auto;
+    order: 2;
+    justify-content: flex-end;
+  }
+  .acc-check-remark {
+    flex: 1 1 100%;
+    order: 4;
+  }
+}
