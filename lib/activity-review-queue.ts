@@ -48,6 +48,19 @@ export function mergeReviewRows<T extends ReviewRow>(queue: readonly T[], live: 
   return [...byId.values()];
 }
 
+/**
+ * Apply one realtime update for a log on another day to the 14-day review list: keep it only while it still
+ * needs attention (flagged or revised) and is inside the window, otherwise drop it. Returns `prev` unchanged
+ * (same reference) when nothing changes, so React skips a re-render.
+ */
+export function applyReviewRealtime<T extends ReviewRow>(prev: T[], rec: T, today: string): T[] {
+  const has = prev.some((x) => x.id === rec.id);
+  if (!inReviewWindow(rec.activity_date, today) || !needsReviewAttention(rec)) {
+    return has ? prev.filter((x) => x.id !== rec.id) : prev;
+  }
+  return has ? prev.map((x) => (x.id === rec.id ? rec : x)) : [...prev, rec];
+}
+
 /** Flagged logs this user can fix, oldest first (oldest is closest to leaving the edit window). */
 export function flaggedForMe<T extends ReviewRow>(rows: readonly T[], userId: string | null | undefined, isAdmin: boolean): T[] {
   return rows

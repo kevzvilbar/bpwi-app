@@ -267,7 +267,10 @@ export async function fetchMissingReportSignatures(
     return fallback;
   }
   if (!error && Array.isArray(data)) {
+    // Seed every requested id: a report the query returns no row for (deleted, or hidden by RLS) must still
+    // count as "looked up", otherwise the caller's effect keeps refetching it forever.
     const map: Record<string, { prepared: string | null; checked: string | null }> = {};
+    for (const id of ids) map[id] = { prepared: null, checked: null };
     for (const row of data as Array<{ id: string; prepared_signature_data?: string | null; checked_signature_data?: string | null }>) {
       map[row.id] = {
         prepared: row.prepared_signature_data ?? null,

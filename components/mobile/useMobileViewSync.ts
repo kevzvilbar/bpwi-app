@@ -7,7 +7,7 @@ import { USER_SIGNATURE_UPDATED_EVENT } from '@/components/SignaturePadModal';
 import type { MobileArea, MobileOp, MobileShift } from '@/components/MobileActivitiesAndSchedule';
 import type { MobileActType, MobileTask } from '@/components/MobileTaskCard';
 import type { DailyActivityRow } from '@/lib/activity-types';
-import { inReviewWindow } from '@/lib/activity-review-queue';
+import { applyReviewRealtime } from '@/lib/activity-review-queue';
 import { manilaToday } from '@/lib/date';
 import { saveFieldReferenceSnapshot } from '@/lib/offline-queue';
 import type { PmLocationRow } from '@/lib/pm-locations';
@@ -247,11 +247,7 @@ export function useMobileViewSync(p: UseMobileViewSyncParams) {
               return;
             }
             if (rec.activity_date !== date) {
-              if (inReviewWindow(rec.activity_date, today)) {
-                setReviewRows((prev) =>
-                  prev.some((x) => x.id === rec.id) ? prev.map((x) => (x.id === rec.id ? rec : x)) : [...prev, rec],
-                );
-              }
+              setReviewRows((prev) => applyReviewRealtime(prev, rec, today));
               return;
             }
             setActivities((prev) =>

@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  applyReviewRealtime,
   flaggedForMe,
   inReviewWindow,
   isRevisedLog,
@@ -100,5 +101,31 @@ describe('review queue helpers', () => {
     assert.equal(otherDayLabel('not-a-date', '2026-12-06'), '');
     const kept = pruneReviewWindow([{ activity_date: '2026-11-01' }, { activity_date: '2026-12-02' }], '2026-12-06');
     assert.deepEqual(kept, [{ activity_date: '2026-12-02' }]);
+  });
+});
+
+describe('applyReviewRealtime', () => {
+  const today = '2026-12-12';
+  const flagged = row('f', { status: 'flagged', review_note: 'fix', activity_date: '2026-12-10' });
+
+  it('adds a flagged or revised log from another day and replaces one already listed', () => {
+    const added = applyReviewRealtime([], flagged, today);
+    assert.deepEqual(added.map((r) => r.id), ['f']);
+    const revised = { ...flagged, status: 'submitted' as const };
+    assert.equal(applyReviewRealtime(added, revised, today)[0].status, 'submitted');
+    assert.equal(applyReviewRealtime(added, revised, today).length, 1);
+  });
+
+  it('ignores ordinary updates and returns the same list so nothing re-renders', () => {
+    const list = [flagged];
+    const plain = row('p', { status: 'verified', activity_date: '2026-12-09' });
+    assert.equal(applyReviewRealtime(list, plain, today), list);
+    assert.equal(applyReviewRealtime(list, row('q', { activity_date: '2026-12-09' }), today), list);
+  });
+
+  it('drops a log once it is verified or leaves the 14-day window', () => {
+    assert.deepEqual(applyReviewRealtime([flagged], { ...flagged, status: 'verified' }, today), []);
+    const old = row('o', { status: 'flagged', activity_date: '2026-11-01' });
+    assert.deepEqual(applyReviewRealtime([old], old, today), []);
   });
 });

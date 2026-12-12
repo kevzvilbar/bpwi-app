@@ -71,7 +71,7 @@ export type SubmitActivityLoggerParams = {
   setErrMsg: (msg: string) => void;
 };
 
-export async function submitActivityLoggerForm(params: SubmitActivityLoggerParams): Promise<void> {
+async function runActivityLoggerSubmit(params: SubmitActivityLoggerParams): Promise<void> {
   const {
     props: p,
     activityType,
@@ -330,5 +330,19 @@ export async function submitActivityLoggerForm(params: SubmitActivityLoggerParam
     if (looksOffline && (await queueOffline())) return;
     setSubmitting(false);
     setErrMsg(message);
+  }
+}
+
+/**
+ * Save the logger form. Anything that throws outside the inner try/catch (building the payload, or the
+ * offline queue failing because browser storage is full or blocked) must still release the form,
+ * otherwise "Saving…" stays on screen and the operator cannot retry.
+ */
+export async function submitActivityLoggerForm(params: SubmitActivityLoggerParams): Promise<void> {
+  try {
+    await runActivityLoggerSubmit(params);
+  } catch (err: unknown) {
+    params.setSubmitting(false);
+    params.setErrMsg(getErrorMessage(err, 'Save failed'));
   }
 }
