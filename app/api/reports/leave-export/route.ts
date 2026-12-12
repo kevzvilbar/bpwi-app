@@ -3,6 +3,7 @@ import { getAuthProfile, fetchAll } from '@/lib/profile';
 import { manilaYear } from '@/lib/date';
 import { csvQuote } from '@/lib/csv';
 import { logError } from '@/lib/logger';
+import { parseLeaveExportQuery } from '@/lib/api-schemas';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -16,8 +17,11 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  const yParam = req.nextUrl.searchParams.get('y') ?? '';
-  const year = /^\d{4}$/.test(yParam) ? Number(yParam) : manilaYear();
+  const parsedYear = parseLeaveExportQuery(req.nextUrl.searchParams, manilaYear());
+  if (!parsedYear.ok) {
+    return NextResponse.json({ error: parsedYear.error }, { status: 400 });
+  }
+  const { year } = parsedYear;
 
   const [ops, areas, shifts, holRes] = await Promise.all([
     sb.from('operators').select('id, full_name').eq('is_active', true).order('sort_order'),

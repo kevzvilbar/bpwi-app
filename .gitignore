@@ -14,3 +14,6 @@ public/maplibre-gl-worker.mjs
 public/assets/aistudio/
 # npm is the package manager (CI uses package-lock.json)
 bun.lock
+# Local diff/patch artifacts
+*.patch
+

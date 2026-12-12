@@ -11,9 +11,6 @@ const securityHeaders = [
 
 const nextConfig = {
   poweredByHeader: false,
-  // Type checking runs in `npm run build` via `npm run typecheck`, which raises the V8 stack size.
-  // Next's built-in check uses the default stack and overflows ("Maximum call stack size exceeded") on this codebase.
-  typescript: { ignoreBuildErrors: true },
   async headers() {
     return [
       {

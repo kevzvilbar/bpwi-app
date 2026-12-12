@@ -4,6 +4,7 @@ import { logError } from '@/lib/logger';
 import { manilaToday } from '@/lib/date';
 import { csvQuote } from '@/lib/csv';
 import { classifyPmCompletionRoles, isMissingCompletedByColumnError } from '@/lib/pm-credit';
+import { parsePmExportQuery } from '@/lib/api-schemas';
 
 const PRESET_LABELS: Record<string, string> = {
   FLUSH: 'Line Flushing',
@@ -13,8 +14,6 @@ const PRESET_LABELS: Record<string, string> = {
   LEVEL: 'Water Level Monitoring',
 };
 
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-
 export async function GET(req: NextRequest) {
   const { sb, user, isAdmin, isManager } = await getAuthProfile();
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -22,23 +21,13 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Only admins and department heads can export PM schedules' }, { status: 403 });
   }
 
-  const sp = req.nextUrl.searchParams;
   const today = manilaToday();
   const year = today.slice(0, 4);
-  const from = DATE_RE.test(sp.get('from') ?? '') ? sp.get('from')! : `${year}-01-01`;
-  const to = DATE_RE.test(sp.get('to') ?? '') ? sp.get('to')! : `${year}-12-31`;
-  if (to < from) {
-    return NextResponse.json({ error: 'End date must be on or after start date' }, { status: 400 });
+  const parsed = parsePmExportQuery(req.nextUrl.searchParams, year);
+  if (!parsed.ok) {
+    return NextResponse.json({ error: parsed.error }, { status: 400 });
   }
-
-  const typeFilter = (sp.get('type') ?? '').trim();
-  const statusFilter = (sp.get('status') ?? '').trim();
-  const validStatuses = new Set<'planned' | 'done' | 'postponed'>(['planned', 'done', 'postponed']);
-  const typedStatusFilter = validStatuses.has(statusFilter as 'planned' | 'done' | 'postponed')
-    ? (statusFilter as 'planned' | 'done' | 'postponed')
-    : null;
-  const areaFilter = (sp.get('area') ?? '').trim();
-  const rawLabel = (sp.get('label') ?? `${from}_to_${to}`).replace(/[^a-zA-Z0-9_-]/g, '-');
+  const { from, to, typeFilter, statusFilter: typedStatusFilter, areaFilter, safeLabel: rawLabel } = parsed.data;
 
   type PmExportRow = {
     scheduled_date: string;
@@ -65,7 +54,6 @@ export async function GET(req: NextRequest) {
       q = q.gte('scheduled_date', from).lte('scheduled_date', to).order('scheduled_date', { ascending: true }).range(start, end);
       if (typeFilter) q = q.eq('activity_type', typeFilter);
       if (typedStatusFilter) q = q.eq('status', typedStatusFilter);
-      else if (statusFilter) return { data: [], error: null };
       const { data, error } = await q;
       return { data: data as PmExportRow[] | null, error };
     });

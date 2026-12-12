@@ -4,8 +4,8 @@ import { getErrorMessage } from '@/lib/error-utils';
 import {
   ACTIVITY_MEDIA_BUCKET,
   getActivityPhotoContentType,
-  isValidActivityStoragePath,
 } from '@/lib/activity-media';
+import { parsePhotoProxyQuery } from '@/lib/api-schemas';
 import { buildPhotoCacheHeaders } from '@/lib/photo-proxy';
 
 const MAX_PHOTO_PROXY_BYTES = 10 * 1024 * 1024;
@@ -16,11 +16,11 @@ const MAX_PHOTO_PROXY_BYTES = 10 * 1024 * 1024;
 export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
-    const storagePath = (searchParams.get('path') ?? '').trim();
-
-    if (!isValidActivityStoragePath(storagePath)) {
-      return NextResponse.json({ error: 'Invalid photo path' }, { status: 400 });
+    const parsedQuery = parsePhotoProxyQuery(searchParams);
+    if (!parsedQuery.ok) {
+      return NextResponse.json({ error: parsedQuery.error }, { status: 400 });
     }
+    const storagePath = parsedQuery.path;
 
     const me = await supabaseServer();
     const {
