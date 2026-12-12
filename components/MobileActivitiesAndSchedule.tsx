@@ -123,7 +123,7 @@ export default function MobileActivitiesAndSchedule({
     };
 
     return (
-      <div style={{ display: 'grid', gap: 10 }}>
+      <div className="u-display-grid-gap-10px">
         {!canLogActivity && (
           <div className="card" style={{ padding: '8px 12px', fontSize: 12.5, color: 'var(--text-secondary)' }}>
             {canLogSampleActivity ? (
@@ -162,7 +162,7 @@ export default function MobileActivitiesAndSchedule({
                     borderLeft: `4px solid ${def?.color ?? 'var(--accent)'}`,
                   }}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                  <div className="u-f1fe4eb">
                     <span
                       style={{
                         background: def?.color ?? 'var(--primary)',
@@ -183,12 +183,12 @@ export default function MobileActivitiesAndSchedule({
                       </span>
                     </span>
                   </div>
-                  <div style={{ fontSize: 13.5, fontWeight: 700 }}>
+                  <div className="u-font-size-13-5px-font-weight-700">
                     {area ? `${area.code}${area.name ? ` · ${area.name}` : ''}` : 'Unassigned Station'}
                     {act.site_or_well ? ` — ${act.site_or_well}` : ''}
                   </div>
-                  {act.block_lot && <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Location: {act.block_lot}</div>}
-                  <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                  {act.block_lot && <div className="u-567f4b5">Location: {act.block_lot}</div>}
+                  <div className="u-567f4b5">
                     Lead: <b>{lead?.full_name ?? 'Unspecified'}</b>
                     {crewNames.length > 0 && <> · Crew: {crewNames.join(', ')}</>}
                   </div>
@@ -197,7 +197,7 @@ export default function MobileActivitiesAndSchedule({
                       Meter Test: {String(avgErr)}% ({String(act.details?.verdict ?? '')} · {String(act.details?.recommendation ?? '')})
                     </div>
                   )}
-                  {act.notes && <div style={{ fontSize: 12.5, color: 'var(--text)' }}>{act.notes}</div>}
+                  {act.notes && <div className="u-color-var-text-font-size-12-5px">{act.notes}</div>}
                   {reviewer && (
                     <div
                       className="row-xs"
@@ -290,18 +290,17 @@ export default function MobileActivitiesAndSchedule({
   }
 
   return (
-    <div style={{ display: 'grid', gap: 12 }}>
+    <div className="u-display-grid-gap-12px">
       <div className="card" style={{ padding: 8, display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', maxWidth: 420 }}>
         <button type="button" className="btn" aria-label="Previous day" onClick={() => onNavigateDate(addDays(date, -1))}>
           ‹
         </button>
         <input
           type="date"
-          className="input"
+          className="input u-flex-1-1-140px-min-width-0"
           aria-label="Select date"
           value={date}
           onChange={(e) => e.target.value && onNavigateDate(e.target.value)}
-          style={{ flex: '1 1 140px', minWidth: 0 }}
         />
         <button type="button" className="btn" aria-label="Next day" onClick={() => onNavigateDate(addDays(date, 1))}>
           ›
@@ -331,12 +330,12 @@ export default function MobileActivitiesAndSchedule({
                 borderLeft: standbyType ? '4px solid var(--violet)' : undefined,
               }}
             >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start', gap: 8 }}>
+              <div className="u-185d626">
                 <div>
                   <div style={{ fontWeight: 700, fontSize: 15 }}>{op.full_name}</div>
-                  {op.position && <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{op.position}</div>}
+                  {op.position && <div className="u-567f4b5">{op.position}</div>}
                 </div>
-                <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                <div className="u-4c4b74f">
                   {standbyType && (
                     <Badge tone="violet" size="sm">
                       STANDBY · {standbyType}
@@ -377,15 +376,14 @@ export default function MobileActivitiesAndSchedule({
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12.5, color: 'var(--text-secondary)' }}>
               <span>Station: <b>{area?.code ?? (isOnDuty ? DEFAULT_STATION_CODE : op.default_station ?? '—')}</b></span>
               {op.phone_number && (
-                <div style={{ display: 'flex', gap: 6 }}>
+                <div className="u-display-flex-gap-6px">
                   <a
                     href={`tel:${op.phone_number}`}
-                    className="btn btn-primary"
-                    style={{ textDecoration: 'none', fontWeight: 700 }}
+                    className="btn btn-primary u-e074833"
                   >
                     Call
                   </a>
-                  <a href={`sms:${op.phone_number}`} className="btn" style={{ textDecoration: 'none', fontWeight: 700 }}>
+                  <a href={`sms:${op.phone_number}`} className="btn u-e074833">
                     SMS
                   </a>
                 </div>

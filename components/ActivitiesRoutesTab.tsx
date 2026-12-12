@@ -299,7 +299,7 @@ export default function ActivitiesRoutesTab(p: {
       <div className="card card-pad stack-md">
         <div className="row-between-wrap">
           <div>
-            <strong style={{ fontSize: 15 }}>Daily Field Footprints &amp; Travel Distance ({p.date})</strong>
+            <strong className="u-font-size-15px">Daily Field Footprints &amp; Travel Distance ({p.date})</strong>
             <div className="text-secondary-sm">
               Plots chronological GPS check-ins on the map and estimates road distance using configured OSRM routing.
             </div>
@@ -494,10 +494,10 @@ export default function ActivitiesRoutesTab(p: {
 
       {effectiveOpId && (
         <div className="routes-desktop-split">
-          <div className="card card-pad-sm stack-sm" style={{ minWidth: 0 }}>
+          <div className="card card-pad-sm stack-sm u-min-width-0">
             <div className="row-between-wrap">
               <div>
-                <strong style={{ fontSize: 14 }}>
+                <strong className="u-font-size-14px">
                   Route Map — {selectedOp?.full_name ?? 'Operator'} ({footprint.stops.length} plotted point{footprint.stops.length === 1 ? '' : 's'})
                 </strong>
                 <div className="text-secondary-xs">Click any numbered pin to inspect the activity log</div>

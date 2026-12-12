@@ -75,9 +75,9 @@ export function ConsumableItemModal(p: ConsumableItemModalProps) {
   return (
     <div className="modal-overlay" onClick={p.onClose}>
       <div className="modal-sheet" role="dialog" aria-modal="true" aria-label={p.editing ? 'Edit consumable item' : 'Add consumable item'} onClick={(e) => e.stopPropagation()}>
-        <h3 style={{ margin: '0 0 10px' }}>{p.editing ? 'Edit Consumable Item' : 'Add Consumable Item'}</h3>
-        <form onSubmit={(e) => void submit(e)} style={{ display: 'grid', gap: 10 }}>
-          <label style={{ fontSize: 12, fontWeight: 600, display: 'grid', gap: 4 }}>
+        <h3 className="u-margin-0-0-10px">{p.editing ? 'Edit Consumable Item' : 'Add Consumable Item'}</h3>
+        <form onSubmit={(e) => void submit(e)} className="u-display-grid-gap-10px">
+          <label className="u-b054456">
             Item Name
             <input
               className="input"
@@ -88,8 +88,8 @@ export function ConsumableItemModal(p: ConsumableItemModalProps) {
               required
             />
           </label>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 8 }}>
-            <label style={{ fontSize: 12, fontWeight: 600, minWidth: 0, display: 'grid', gap: 4 }}>
+          <div className="u-0c6b826">
+            <label className="u-a4f12bb">
               Category
               <select
                 className="input"
@@ -102,7 +102,7 @@ export function ConsumableItemModal(p: ConsumableItemModalProps) {
                 ))}
               </select>
             </label>
-            <label style={{ fontSize: 12, fontWeight: 600, minWidth: 0, display: 'grid', gap: 4 }}>
+            <label className="u-a4f12bb">
               Unit
               <input
                 className="input"
@@ -120,8 +120,8 @@ export function ConsumableItemModal(p: ConsumableItemModalProps) {
               <option key={u} value={u} />
             ))}
           </datalist>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 8 }}>
-            <label style={{ fontSize: 12, fontWeight: 600, display: 'grid', gap: 4 }}>
+          <div className="u-0c6b826">
+            <label className="u-b054456">
               Low-Stock Alert Threshold (per site, 0 = none)
               <input
                 className="input"
@@ -133,7 +133,7 @@ export function ConsumableItemModal(p: ConsumableItemModalProps) {
                 onChange={(e) => setThreshold(e.target.value)}
               />
             </label>
-            <label style={{ fontSize: 12, fontWeight: 600, display: 'grid', gap: 4 }}>
+            <label className="u-b054456">
               Unit Cost (₱ per {unit.trim() || 'unit'})
               <input
                 className="input"
@@ -146,8 +146,8 @@ export function ConsumableItemModal(p: ConsumableItemModalProps) {
               />
             </label>
           </div>
-          {err && <div role="alert" style={{ fontSize: 12.5, color: 'var(--danger)' }}>{err}</div>}
-          <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 4 }}>
+          {err && <div role="alert" className="u-bf1a38e">{err}</div>}
+          <div className="u-dd5acde">
             <button type="button" className="btn" onClick={p.onClose} disabled={busy}>Cancel</button>
             <button type="submit" className="btn btn-primary" disabled={busy}>
               {busy ? 'Saving…' : p.editing ? 'Save Changes' : 'Add Consumable'}

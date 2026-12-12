@@ -36,11 +36,11 @@ export default function RouteStopsList({
     <>
       {stops.length > 0 && (
         <div className="card card-pad stack-md">
-          <strong style={{ fontSize: 14 }}>Chronological Stop Itinerary &amp; Leg Distances</strong>
+          <strong className="u-font-size-14px">Chronological Stop Itinerary &amp; Leg Distances</strong>
           <div className="responsive-table-wrap scroll-x">
             <table className="data-table data-table-sticky">
               <thead>
-                <tr style={{ textAlign: 'left', whiteSpace: 'nowrap' }}>
+                <tr className="u-6663581">
                   <th>#</th>
                   <th>Time</th>
                   <th>Stop / Activity</th>
@@ -83,17 +83,17 @@ export default function RouteStopsList({
                           {stop.kind === 'activity' ? stop.sequence : 'HQ'}
                         </span>
                       </td>
-                      <td className="tabular-nums" style={{ whiteSpace: 'nowrap' }}>
+                      <td className="tabular-nums u-white-space-nowrap">
                         {stop.timestamp ? fmtTimeManila(stop.timestamp) : stop.kind === 'base_start' ? 'Depart' : 'Return'}
                       </td>
                       <td>
                         <div className="font-bold">{stop.label}</div>
                         {stop.sublabel && <div className="text-secondary-xs">{stop.sublabel}</div>}
                       </td>
-                      <td style={{ whiteSpace: 'nowrap' }}>
+                      <td className="u-white-space-nowrap">
                         {stop.kind !== 'activity' ? 'Base HQ' : stop.roleInActivity === 'lead' ? 'Lead' : 'Crew'}
                       </td>
-                      <td className="mono-xs" style={{ whiteSpace: 'nowrap' }}>
+                      <td className="mono-xs u-white-space-nowrap">
                         <a
                           href={`https://www.openstreetmap.org/?mlat=${stop.lat}&mlon=${stop.lng}#map=17/${stop.lat}/${stop.lng}`}
                           target="_blank"
@@ -113,17 +113,17 @@ export default function RouteStopsList({
                           (GMaps)
                         </a>
                       </td>
-                      <td className="text-right font-bold tabular-nums" style={{ whiteSpace: 'nowrap' }}>
+                      <td className="text-right font-bold tabular-nums u-white-space-nowrap">
                         {idx === 0 ? 'Start' : roadLeg ? formatDistanceKm(roadLeg.distanceMeters) : '—'}
                       </td>
-                      <td className="text-right tabular-nums" style={{ whiteSpace: 'nowrap' }}>
+                      <td className="text-right tabular-nums u-white-space-nowrap">
                         {idx === 0
                           ? '—'
                           : roadLeg && computedRoute?.source === 'osrm'
                             ? formatDuration(roadLeg.durationSeconds)
                             : '—'}
                       </td>
-                      <td className="text-right text-secondary-sm tabular-nums" style={{ whiteSpace: 'nowrap' }}>
+                      <td className="text-right text-secondary-sm tabular-nums u-white-space-nowrap">
                         {idx === 0 ? '—' : formatDistanceKm(straightLeg)}
                       </td>
                     </tr>
@@ -159,7 +159,7 @@ export default function RouteStopsList({
                     cursor: 'pointer',
                   }}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                  <div className="u-f1fe4eb">
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
                       <span
                         className="text-center font-bold"
@@ -176,8 +176,8 @@ export default function RouteStopsList({
                       >
                         {stop.kind === 'activity' ? stop.sequence : 'HQ'}
                       </span>
-                      <div style={{ minWidth: 0 }}>
-                        <div className="font-bold" style={{ fontSize: 13 }}>{stop.label}</div>
+                      <div className="u-min-width-0">
+                        <div className="font-bold u-font-size-13px">{stop.label}</div>
                         {stop.sublabel && <div className="text-secondary-xs">{stop.sublabel}</div>}
                       </div>
                     </div>
@@ -206,14 +206,13 @@ export default function RouteStopsList({
                       <div className="tabular-nums text-secondary-sm">{idx === 0 ? '—' : formatDistanceKm(straightLeg)}</div>
                     </div>
                   </div>
-                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <div className="u-1a87edb">
                     <a
                       href={`https://www.openstreetmap.org/?mlat=${stop.lat}&mlon=${stop.lng}#map=17/${stop.lat}/${stop.lng}`}
                       target="_blank"
                       rel="noopener noreferrer"
                       onClick={(e) => e.stopPropagation()}
-                      className="btn btn-sm mono-xs"
-                      style={{ textDecoration: 'none' }}
+                      className="btn btn-sm mono-xs u-text-decoration-none"
                     >
                       OSM {stop.lat.toFixed(4)}, {stop.lng.toFixed(4)} ↗
                     </a>
@@ -222,8 +221,7 @@ export default function RouteStopsList({
                       target="_blank"
                       rel="noopener noreferrer"
                       onClick={(e) => e.stopPropagation()}
-                      className="btn btn-sm"
-                      style={{ textDecoration: 'none' }}
+                      className="btn btn-sm u-text-decoration-none"
                     >
                       Open GMaps ↗
                     </a>
@@ -238,7 +236,7 @@ export default function RouteStopsList({
       {unmappedActivities.length > 0 && (
         <AlertBanner tone="warn">
           <div className="stack-sm">
-            <strong style={{ fontSize: 13 }}>
+            <strong className="u-font-size-13px">
               {unmappedActivities.length} Activity Log{unmappedActivities.length === 1 ? '' : 's'} Without GPS (Excluded from Map &amp; Distance)
             </strong>
             <div className="stack-xs text-sm">

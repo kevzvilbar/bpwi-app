@@ -97,13 +97,13 @@ export default function SetupReferenceTabs({
       return (
         <>
           {shifts.map((s, i) => (
-            <div key={s.id ?? `msn${i}`} className="card" style={{ padding: 12, display: 'grid', gap: 8 }}>
-              <div style={{ display: 'flex', gap: 8, alignItems: 'end' }}>
+            <div key={s.id ?? `msn${i}`} className="card u-18487b8">
+              <div className="u-a2ffe2c">
                 <label style={{ fontSize: 12, width: 90 }}>
                   Code
                   <input className="input" value={s.code} onChange={(e) => updShift(i, { code: e.target.value })} />
                 </label>
-                <label style={{ fontSize: 12, flex: 1, minWidth: 0 }}>
+                <label className="u-1828bc0">
                   Description
                   <input className="input" value={s.description ?? ''} onChange={(e) => updShift(i, { description: e.target.value })} />
                 </label>
@@ -112,36 +112,36 @@ export default function SetupReferenceTabs({
                 </span>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(125px, 1fr))', gap: 8 }}>
-                <label style={{ fontSize: 12, minWidth: 0 }}>
+                <label className="u-font-size-12px-min-width-0">
                   Start
                   <input className="input" type="time" value={s.start_time?.slice(0, 5) ?? ''} onChange={(e) => updShift(i, { start_time: e.target.value || null })} />
                 </label>
-                <label style={{ fontSize: 12, minWidth: 0 }}>
+                <label className="u-font-size-12px-min-width-0">
                   End
                   <input className="input" type="time" value={s.end_time?.slice(0, 5) ?? ''} onChange={(e) => updShift(i, { end_time: e.target.value || null })} />
                 </label>
-                <label style={{ fontSize: 12, minWidth: 0 }}>
+                <label className="u-font-size-12px-min-width-0">
                   Hrs
                   <input className="input" type="number" step="0.5" value={s.duration_hours} onChange={(e) => updShift(i, { duration_hours: +e.target.value })} />
                 </label>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-                <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-                  <label style={{ fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+              <div className="u-5ff2624">
+                <div className="u-786cae1">
+                  <label className="u-1fb75b2">
                     BG <ColorSwatchInput v={s.background_color} on={(c) => updShift(i, { background_color: c })} />
                   </label>
-                  <label style={{ fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                  <label className="u-1fb75b2">
                     Text <ColorSwatchInput v={s.text_color} on={(c) => updShift(i, { text_color: c })} />
                   </label>
-                  <label style={{ fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                  <label className="u-1fb75b2">
                     <input type="checkbox" checked={s.is_off} onChange={(e) => updShift(i, { is_off: e.target.checked })} /> Off
                   </label>
                 </div>
-                <div style={{ display: 'flex', gap: 6 }}>
+                <div className="u-display-flex-gap-6px">
                   <button className="btn btn-primary" disabled={!s.code.trim() || busy === `s${i}`} onClick={() => saveRow('shift_types', s, i, `s${i}`, setShifts)}>
                     {saveLabel(`s${i}`)}
                   </button>
-                  <button className="btn" style={{ color: 'var(--danger)' }} onClick={() => requestDelete('shift_types', s.id, i, s.code || 'this shift', setShifts)}>
+                  <button className="btn u-color-var-danger" onClick={() => requestDelete('shift_types', s.id, i, s.code || 'this shift', setShifts)}>
                     Delete
                   </button>
                 </div>
@@ -158,13 +158,13 @@ export default function SetupReferenceTabs({
     return (
       <>
         {areas.map((a, i) => (
-          <div key={a.id ?? `man${i}`} className="card" style={{ padding: 12, display: 'grid', gap: 8 }}>
-            <div style={{ display: 'flex', gap: 8, alignItems: 'end' }}>
+          <div key={a.id ?? `man${i}`} className="card u-18487b8">
+            <div className="u-a2ffe2c">
               <label style={{ fontSize: 12, width: 84 }}>
                 Code
                 <input className="input" value={a.code} onChange={(e) => updArea(i, { code: e.target.value })} />
               </label>
-              <label style={{ fontSize: 12, flex: 1, minWidth: 0 }}>
+              <label className="u-1828bc0">
                 Name
                 <input className="input" value={a.name ?? ''} onChange={(e) => updArea(i, { name: e.target.value })} />
               </label>
@@ -172,32 +172,32 @@ export default function SetupReferenceTabs({
                 {a.code || '?'}
               </span>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-              <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                <select className="input" style={{ width: 'auto' }} value={a.category} onChange={(e) => updArea(i, { category: e.target.value })}>
+            <div className="u-5ff2624">
+              <div className="u-1a87edb">
+                <select className="input u-width-auto" value={a.category} onChange={(e) => updArea(i, { category: e.target.value })}>
                   <option value="station">Station</option>
                   <option value="leave">Leave</option>
                   <option value="rest">Rest</option>
                   <option value="holiday">Holiday</option>
                 </select>
-                <label style={{ fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                <label className="u-1fb75b2">
                   BG <ColorSwatchInput v={a.background_color} on={(c) => updArea(i, { background_color: c })} />
                 </label>
-                <label style={{ fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                <label className="u-1fb75b2">
                   Text <ColorSwatchInput v={a.text_color} on={(c) => updArea(i, { text_color: c })} />
                 </label>
               </div>
-              <div style={{ display: 'flex', gap: 6 }}>
+              <div className="u-display-flex-gap-6px">
                 <button className="btn btn-primary" disabled={!a.code.trim() || busy === `a${i}`} onClick={() => saveRow('area_codes', a, i, `a${i}`, setAreas)}>
                   {saveLabel(`a${i}`)}
                 </button>
-                <button className="btn" style={{ color: 'var(--danger)' }} onClick={() => requestDelete('area_codes', a.id, i, a.code || 'this area code', setAreas)}>
+                <button className="btn u-color-var-danger" onClick={() => requestDelete('area_codes', a.id, i, a.code || 'this area code', setAreas)}>
                   Delete
                 </button>
               </div>
             </div>
             {a.category === 'station' && (
-              <label style={{ fontSize: 12 }}>
+              <label className="u-font-size-12px">
                 Sub-sites / Wells (comma-separated, optional)
                 <input
                   className="input"
@@ -284,8 +284,7 @@ export default function SetupReferenceTabs({
                   {saveLabel(`s${i}`)}
                 </button>{' '}
                 <button
-                  className="btn"
-                  style={{ padding: '4px 9px', color: 'var(--danger)' }}
+                  className="btn u-color-var-danger-padding-4px-9px"
                   onClick={() => requestDelete('shift_types', s.id, i, s.code || 'this shift', setShifts)}
                 >
                   Delete
@@ -372,8 +371,7 @@ export default function SetupReferenceTabs({
                 {saveLabel(`a${i}`)}
               </button>{' '}
               <button
-                className="btn"
-                style={{ padding: '4px 9px', color: 'var(--danger)' }}
+                className="btn u-color-var-danger-padding-4px-9px"
                 onClick={() => requestDelete('area_codes', a.id, i, a.code || 'this area code', setAreas)}
               >
                 Delete

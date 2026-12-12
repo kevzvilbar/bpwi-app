@@ -194,7 +194,7 @@ export default function PaviaPlantDailyLogSection({
     <div className="card card-pad stack-sm">
       <div className="row-between-wrap">
         <div>
-          <strong style={{ fontSize: 14 }}>
+          <strong className="u-font-size-14px">
             Daily Operations &amp; Meter Log ({visibleRows.length} day{visibleRows.length === 1 ? '' : 's'})
           </strong>
           <div className="text-secondary-xs">
@@ -236,7 +236,7 @@ export default function PaviaPlantDailyLogSection({
                 <div key={`card-${d.date}`} className="field-subpanel stack-xs">
                   <div className="row-between-wrap">
                     <strong title={d.date}>{formatShortDayDate(d.date)}</strong>
-                    <div className="row-wrap" style={{ gap: 6 }}>
+                    <div className="row-wrap u-gap-6px">
                       {photoCount > 0 && (
                         <Badge tone="info" size="sm">
                           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -301,7 +301,7 @@ export default function PaviaPlantDailyLogSection({
                       {formatPhp(d.costPerProducedM3)}
                     </div>
                   )}
-                  <div className="row-wrap" style={{ gap: 6 }}>
+                  <div className="row-wrap u-gap-6px">
                     {canEditRow && d.reading && (
                       <button type="button" className="btn btn-sm" onClick={() => onOpenReadingModal(d.date)}>
                         Edit Meters

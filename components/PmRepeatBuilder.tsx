@@ -85,7 +85,7 @@ export default function PmRepeatBuilder({
       {/* Top Row: Repeat Preset + Ends Mode */}
       <div style={{ display: 'grid', gridTemplateColumns: isRepeating ? 'repeat(auto-fit, minmax(210px, 1fr))' : '1fr', gap: 10 }}>
         <label style={{ fontSize: 12.5, display: 'grid', gap: 4, alignContent: 'start' }}>
-          <span style={{ fontWeight: 700, color: 'var(--text)' }}>Repeat</span>
+          <span className="u-color-var-text-font-weight-700">Repeat</span>
           <select
             aria-label="Repeat preset"
             className="input"
@@ -108,9 +108,9 @@ export default function PmRepeatBuilder({
         </label>
 
         {isRepeating && (
-          <div style={{ display: 'grid', gap: 4, alignContent: 'start' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-              <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text)' }}>Ends</span>
+          <div className="u-6b113ab">
+            <div className="u-f0f6648">
+              <span className="u-a65ae36">Ends</span>
               <div
                 role="group"
                 aria-label="Repeat end mode"
@@ -146,7 +146,7 @@ export default function PmRepeatBuilder({
             </div>
 
             {recurrence.endMode === 'date' ? (
-              <div style={{ display: 'grid', gap: 6 }}>
+              <div className="u-display-grid-gap-6px">
                 <input
                   type="date"
                   aria-label="Repeat until date"
@@ -155,7 +155,7 @@ export default function PmRepeatBuilder({
                   min={startDate}
                   onChange={(e) => patch({ until: e.target.value })}
                 />
-                <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                <div className="u-5e254db">
                   {(
                     [
                       ['3m', '+3 mo'],
@@ -185,7 +185,7 @@ export default function PmRepeatBuilder({
                 </div>
               </div>
             ) : (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <div className="u-82c46bc">
                 <input
                   type="number"
                   aria-label="Number of occurrences"
@@ -215,8 +215,8 @@ export default function PmRepeatBuilder({
             gap: 8,
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text)' }}>Repeat every</span>
+          <div className="u-1a87edb">
+            <span className="u-a65ae36">Repeat every</span>
             <input
               type="number"
               aria-label="Custom repeat interval"
@@ -232,8 +232,7 @@ export default function PmRepeatBuilder({
             />
             <select
               aria-label="Custom repeat unit"
-              className="input"
-              style={{ width: 'auto' }}
+              className="input u-width-auto"
               value={recurrence.customUnit}
               onChange={(e) => {
                 const nextUnit = e.target.value as PmCustomUnit;
@@ -254,7 +253,7 @@ export default function PmRepeatBuilder({
           </div>
 
           {recurrence.customUnit === 'day' && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            <div className="u-e773c31">
               <span style={{ fontSize: 11.5, color: 'var(--text-muted)', fontWeight: 600 }}>Quick intervals:</span>
               {PM_DAY_INTERVAL_PRESETS.map((days) => {
                 const active = recurrence.customInterval === days;
@@ -278,9 +277,9 @@ export default function PmRepeatBuilder({
           )}
 
           {recurrence.customUnit === 'week' && (
-            <div style={{ display: 'grid', gap: 4 }}>
+            <div className="u-display-grid-gap-4px">
               <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text-secondary)' }}>Repeat on:</span>
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              <div className="u-2075ffb">
                 {PM_WEEKDAY_INITIALS.map((initial, dow) => {
                   const active = recurrence.customWeekDays.includes(dow);
                   return (
@@ -312,7 +311,7 @@ export default function PmRepeatBuilder({
           )}
 
           {recurrence.customUnit === 'month' && (
-            <div style={{ display: 'grid', gap: 6 }}>
+            <div className="u-display-grid-gap-6px">
               <label style={{ display: 'grid', gap: 4, fontSize: 11.5, fontWeight: 700, color: 'var(--text-secondary)' }}>
                 Monthly pattern:
                 <select
@@ -329,12 +328,11 @@ export default function PmRepeatBuilder({
               </label>
 
               {(recurrence.customMonthMode === 'nth' || recurrence.customMonthMode === 'last') && (
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                <div className="u-e773c31">
                   {recurrence.customMonthMode === 'nth' && (
                     <select
                       aria-label="Weekday ordinal in month"
-                      className="input"
-                      style={{ width: 'auto' }}
+                      className="input u-width-auto"
                       value={recurrence.customMonthNth}
                       onChange={(e) => patch({ customMonthNth: Number(e.target.value) as 1 | 2 | 3 | 4 | 5 })}
                     >
@@ -347,8 +345,7 @@ export default function PmRepeatBuilder({
                   )}
                   <select
                     aria-label="Weekday in month"
-                    className="input"
-                    style={{ width: 'auto' }}
+                    className="input u-width-auto"
                     value={recurrence.customMonthDow}
                     onChange={(e) => patch({ customMonthDow: Number(e.target.value) })}
                   >
@@ -378,7 +375,7 @@ export default function PmRepeatBuilder({
             borderTop: '1px solid var(--border-light)',
           }}
         >
-          <label htmlFor="pm-sunday-rule" style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)' }}>
+          <label htmlFor="pm-sunday-rule" className="u-c289188">
             If a date falls on Sunday:
           </label>
           <select
@@ -405,8 +402,8 @@ export default function PmRepeatBuilder({
           No valid dates generated — ensure the end date is on or after the start date (or adjust the Sunday skip rule).
         </div>
       ) : (
-        <div style={{ display: 'grid', gap: 6 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        <div className="u-display-grid-gap-6px">
+          <div className="u-5ff2624">
             <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--teal)' }}>
               {ruleLabel} → {dates.length} {dates.length === 1 ? 'task' : 'tasks'}
               {recurrence.endMode === 'count' ? ` • ends ${formatPmShortChipDate(dates[dates.length - 1], startYear)}` : ''}

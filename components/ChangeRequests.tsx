@@ -61,7 +61,7 @@ function statusTone(status: string): BadgeTone {
   }
 }
 
-const dash = <span style={{ color: 'var(--text-muted)' }}>—</span>;
+const dash = <span className="u-color-var-text-muted">—</span>;
 
 export default function ChangeRequests(p: Props) {
   const router = useRouter();
@@ -203,7 +203,7 @@ export default function ChangeRequests(p: Props) {
   // ---------- renderers ----------
 
   function renderShiftBadge(shiftId: string | null | undefined, areaId: string | null | undefined, emptyLabel = 'Off / Cleared') {
-    if (!shiftId && !areaId) return <span style={{ color: 'var(--text-muted)' }}>{emptyLabel}</span>;
+    if (!shiftId && !areaId) return <span className="u-color-var-text-muted">{emptyLabel}</span>;
     const s = shiftId ? shiftMap.get(shiftId) : null;
     const a = areaId ? areaMap.get(areaId) : null;
     const isOffArea = Boolean(a && isOffPartnerArea({ code: a.code, category: a.category ?? '' }));
@@ -226,8 +226,8 @@ export default function ChangeRequests(p: Props) {
         }}
       >
         {formatShiftCode(effShift?.code) || 'Off'}
-        {a && !isOffArea && <span style={{ opacity: 0.85 }}>· {a.code}</span>}
-        {a && isOffArea && effShift && formatShiftCode(effShift.code) !== a.code && <span style={{ opacity: 0.85 }}>· {a.code}</span>}
+        {a && !isOffArea && <span className="u-opacity-0-85">· {a.code}</span>}
+        {a && isOffArea && effShift && formatShiftCode(effShift.code) !== a.code && <span className="u-opacity-0-85">· {a.code}</span>}
       </span>
     );
   }
@@ -241,7 +241,7 @@ export default function ChangeRequests(p: Props) {
   /** Renders a state snapshot (original or live) for any target table. */
   function renderSnapshot(item: ChangeRequestItem, s: Snap | null | undefined, emptyLabel: string): ReactNode {
     if (item.target_table === 'schedule_assignments') return renderShiftBadge(s?.shift_type_id, s?.area_code_id, emptyLabel);
-    if (item.target_table === 'standby_assignments') return s?.standby_type ? <strong>{s.standby_type}</strong> : <span style={{ color: 'var(--text-muted)' }}>{emptyLabel}</span>;
+    if (item.target_table === 'standby_assignments') return s?.standby_type ? <strong>{s.standby_type}</strong> : <span className="u-color-var-text-muted">{emptyLabel}</span>;
     if (!s || Object.keys(s).length === 0) return dash;
     if (item.target_table === 'pm_tasks') {
       const who = names(s.assigned_operator_ids);
@@ -263,7 +263,7 @@ export default function ChangeRequests(p: Props) {
   }
 
   function renderProposed(item: ChangeRequestItem): ReactNode {
-    if (item.action === 'delete') return <span style={{ color: 'var(--danger)', fontWeight: 700 }}>Delete{item.target_table === 'schedule_assignments' ? ' assignment' : ''}</span>;
+    if (item.action === 'delete') return <span className="u-color-var-danger-font-weight-700">Delete{item.target_table === 'schedule_assignments' ? ' assignment' : ''}</span>;
     return renderSnapshot(
       item,
       {
@@ -291,7 +291,7 @@ export default function ChangeRequests(p: Props) {
   }
 
   function renderLive(item: ChangeRequestItem): ReactNode {
-    if (item.conflict_reason === 'target_missing') return <span style={{ color: 'var(--danger)', fontWeight: 700 }}>Deleted</span>;
+    if (item.conflict_reason === 'target_missing') return <span className="u-color-var-danger-font-weight-700">Deleted</span>;
     return renderSnapshot(item, item.live_state as Snap | null, 'Empty cell');
   }
 
@@ -348,7 +348,7 @@ export default function ChangeRequests(p: Props) {
       />
 
       {p.liveCheckFailed && (
-        <div style={{ marginBottom: 12 }}>
+        <div className="u-margin-bottom-12px">
           <AlertBanner tone="warn">
             Live conflict check is unavailable right now, so conflicts are not highlighted here. The server still checks every item when you approve.
           </AlertBanner>
@@ -356,7 +356,7 @@ export default function ChangeRequests(p: Props) {
       )}
 
       {p.loadFailed && (
-        <div style={{ marginBottom: 12 }}>
+        <div className="u-margin-bottom-12px">
           <AlertBanner tone="danger">
             Some change requests or their items could not be loaded, so review actions are turned off to avoid acting on an incomplete list. Use Refresh to try again.
           </AlertBanner>
@@ -364,7 +364,7 @@ export default function ChangeRequests(p: Props) {
       )}
 
       {actionMsg && (
-        <div ref={msgRef} style={{ marginBottom: 16 }}>
+        <div ref={msgRef} className="u-margin-bottom-16px">
           <AlertBanner
             tone={actionMsg.type === 'ok' ? 'ok' : actionMsg.type === 'warn' ? 'warn' : 'danger'}
           >
@@ -374,7 +374,7 @@ export default function ChangeRequests(p: Props) {
       )}
 
       {/* Tabs */}
-      <div className="mobile-scroll-tabs" style={{ marginBottom: 16 }}>
+      <div className="mobile-scroll-tabs u-margin-bottom-16px">
         <SegmentedTabs
           ariaLabel="Change request status filter"
           value={tab}
@@ -415,7 +415,7 @@ export default function ChangeRequests(p: Props) {
                 {/* Request Header */}
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
                   <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <div className="u-1a87edb">
                       <span style={{ fontWeight: 800, fontSize: 15, color: 'var(--text)' }}>{req.requester_name || 'Department Head'}</span>
                       <Badge size="sm" tone="neutral">
                         {((req.requester_role === 'manager' ? 'Department Head' : req.requester_role) ?? '').toUpperCase()}
@@ -429,9 +429,9 @@ export default function ChangeRequests(p: Props) {
                       Submitted {req.submitted_at ? formatManila(req.submitted_at) : formatManila(req.created_at)}
                       {req.reviewed_at && ` · Last reviewed ${formatManila(req.reviewed_at)} by ${req.reviewed_by_name || 'Admin'}`}
                     </div>
-                    <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
+                    <div className="u-6c37eb9">
                       {items.length} item{items.length === 1 ? '' : 's'}: {approvedN} approved · {rejectedN} rejected · {openItems.length} open
-                      {conflictCount > 0 && <strong style={{ color: 'var(--warn-fg)' }}> · {conflictCount} in conflict</strong>}
+                      {conflictCount > 0 && <strong className="u-color-var-warn-fg"> · {conflictCount} in conflict</strong>}
                     </div>
 
                     {req.note && (
@@ -472,8 +472,7 @@ export default function ChangeRequests(p: Props) {
                         <>
                           <button
                             type="button"
-                            className="btn btn-primary"
-                            style={{ fontWeight: 700 }}
+                            className="btn btn-primary u-font-weight-700"
                             onClick={() => runReview(req, { approveIds: selectedOpenIds, note: notes[req.id] })}
                             disabled={busy}
                           >
@@ -481,8 +480,7 @@ export default function ChangeRequests(p: Props) {
                           </button>
                           <button
                             type="button"
-                            className="btn"
-                            style={{ background: 'transparent', color: 'var(--danger)', borderColor: 'var(--danger-border)' }}
+                            className="btn u-28c0f52"
                             onClick={() => openRejectDialog({ request: req, itemIds: selectedOpenIds, count: selectedOpenIds.length })}
                             disabled={busy}
                           >
@@ -493,8 +491,7 @@ export default function ChangeRequests(p: Props) {
 
                       <button
                         type="button"
-                        className="btn"
-                        style={{ background: 'transparent', color: 'var(--danger)', borderColor: 'var(--danger-border)' }}
+                        className="btn u-28c0f52"
                         onClick={() => openRejectDialog({ request: req, itemIds: null, count: openItems.length })}
                         disabled={busy}
                       >
@@ -519,7 +516,7 @@ export default function ChangeRequests(p: Props) {
 
                 {/* Items Table (Desktop) */}
                 <div className="responsive-table-wrap scroll-x" style={{ border: '1px solid var(--border-light)', borderRadius: 6 }}>
-                  <table className="data-table data-table-sticky" style={{ textAlign: 'left' }}>
+                  <table className="data-table data-table-sticky u-text-align-left">
                     <thead>
                       <tr style={{ background: 'var(--surface-muted)', borderBottom: '1px solid var(--border)' }}>
                         {canAct && (
@@ -532,12 +529,12 @@ export default function ChangeRequests(p: Props) {
                             />
                           </th>
                         )}
-                        <th style={{ padding: '6px 8px' }}>Category</th>
-                        <th style={{ padding: '6px 8px' }}>Operator</th>
-                        <th style={{ padding: '6px 8px' }}>Date</th>
-                        <th style={{ padding: '6px 8px' }}>When proposed</th>
-                        <th style={{ padding: '6px 8px' }}>Proposed change</th>
-                        <th style={{ padding: '6px 8px' }}>Status</th>
+                        <th className="u-padding-6px-8px">Category</th>
+                        <th className="u-padding-6px-8px">Operator</th>
+                        <th className="u-padding-6px-8px">Date</th>
+                        <th className="u-padding-6px-8px">When proposed</th>
+                        <th className="u-padding-6px-8px">Proposed change</th>
+                        <th className="u-padding-6px-8px">Status</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -557,7 +554,7 @@ export default function ChangeRequests(p: Props) {
                             }}
                           >
                             {canAct && (
-                              <td style={{ padding: '6px 8px' }}>
+                              <td className="u-padding-6px-8px">
                                 {isItemOpen ? (
                                   <input
                                     type="checkbox"
@@ -570,13 +567,13 @@ export default function ChangeRequests(p: Props) {
                             )}
                             <td style={{ padding: '6px 8px', fontWeight: 600 }}>{categoryLabel(item.target_table)}</td>
                             <td style={{ padding: '6px 8px', fontWeight: 700 }}>{opName}</td>
-                            <td style={{ padding: '6px 8px', whiteSpace: 'nowrap' }}>{renderDate(item)}</td>
-                            <td style={{ padding: '6px 8px' }}>{renderSnapshot(item, item.original_state as Snap | null, 'Empty cell')}</td>
-                            <td style={{ padding: '6px 8px' }}>
+                            <td className="u-d65a6fb">{renderDate(item)}</td>
+                            <td className="u-padding-6px-8px">{renderSnapshot(item, item.original_state as Snap | null, 'Empty cell')}</td>
+                            <td className="u-padding-6px-8px">
                               {renderProposed(item)}
                               {item.notes && <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>Note: {item.notes}</div>}
                             </td>
-                            <td style={{ padding: '6px 8px' }}>
+                            <td className="u-padding-6px-8px">
                               {isConflict ? (
                                 <div style={{ display: 'grid', gap: 4, justifyItems: 'start' }}>
                                   <span style={{ color: 'var(--warn-fg)', fontWeight: 700 }}>
@@ -590,14 +587,14 @@ export default function ChangeRequests(p: Props) {
                                   )}
                                 </div>
                               ) : item.status === 'approved' ? (
-                                <span style={{ color: 'var(--ok-fg)', fontWeight: 700 }}>Approved</span>
+                                <span className="u-color-var-ok-fg-font-weight-700">Approved</span>
                               ) : item.status === 'rejected' ? (
                                 <div>
-                                  <span style={{ color: 'var(--danger)', fontWeight: 700 }}>Rejected</span>
+                                  <span className="u-color-var-danger-font-weight-700">Rejected</span>
                                   {item.rejection_reason && <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>{item.rejection_reason}</div>}
                                 </div>
                               ) : (
-                                <span style={{ color: 'var(--text-secondary)' }}>Pending</span>
+                                <span className="u-color-var-text-secondary">Pending</span>
                               )}
                             </td>
                           </tr>

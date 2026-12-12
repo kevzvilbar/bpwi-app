@@ -101,7 +101,7 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
         footer={
           <div className="stack-sm w-full">
             {f.errMsg && (
-              <p role="alert" className="text-danger-sm font-bold" style={{ margin: 0 }}>
+              <p role="alert" className="text-danger-sm font-bold u-margin-0">
                 {f.errMsg}
               </p>
             )}
@@ -162,12 +162,12 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
           </AlertBanner>
         )}
 
-        <div className="grid-auto-md" style={{ alignItems: 'start' }}>
+        <div className="grid-auto-md u-align-items-start">
           <FormField
             label="Activity Type *"
             hint={
               p.linkedPmTask ? (
-                <span style={{ color: 'var(--accent)', fontWeight: 600 }}>
+                <span className="u-color-var-accent-font-weight-600">
                   Auto-matched from PM: &ldquo;{p.linkedPmTask.title}&rdquo;
                 </span>
               ) : undefined
@@ -240,7 +240,7 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
           );
         })()}
 
-        <div className="grid-auto-sm" style={{ alignItems: 'start' }}>
+        <div className="grid-auto-sm u-align-items-start">
           {f.isPaviaOnlyActivity ? (
             <FormField
               label="Site / Well / Location *"
@@ -463,8 +463,8 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
             gap: 8,
           }}
         >
-          <div className="row-wrap" style={{ gap: 8, alignItems: 'center' }}>
-            <span style={{ fontSize: 12, fontWeight: 700 }}>Prepared Signature (Profile):</span>
+          <div className="row-wrap u-align-items-center-gap-8px">
+            <span className="u-font-size-12px-font-weight-700">Prepared Signature (Profile):</span>
             {f.preparedSig ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
@@ -484,7 +484,7 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
               <span className="text-secondary-xs">Not attached (uses printed name)</span>
             )}
           </div>
-          <div className="row-wrap" style={{ gap: 6 }}>
+          <div className="row-wrap u-gap-6px">
             <button type="button" className="btn btn-xs" onClick={() => setSigModalOpen(true)}>
               {f.preparedSig ? 'Change Signature' : '+ Attach Signature'}
             </button>

@@ -18,7 +18,7 @@ export default function RequestsLoading() {
 
       {Array.from({ length: 3 }).map((_, i) => (
         <div key={i} className="card card-pad stack-sm">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <div className="u-5ff2624">
             <Skeleton width="min(240px, 70%)" height={20} />
             <Skeleton width={76} height={22} radius={999} />
           </div>

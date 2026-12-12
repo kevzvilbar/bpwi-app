@@ -51,11 +51,11 @@ export default function PmGensetsModal({
         onClick={(e) => e.stopPropagation()}
         style={{ maxWidth: 680, maxHeight: '88vh', overflowY: 'auto', display: 'grid', gap: 12 }}
       >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          <h2 id="pm-manage-gensets-title" style={{ margin: 0, fontSize: 16 }}>
+        <div className="u-5ff2624">
+          <h2 id="pm-manage-gensets-title" className="u-font-size-16px-margin-0">
             Manage Gensets &amp; Site Assignments
           </h2>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div className="u-82c46bc">
             <Link
               href="/sites?tab=gensets"
               className="btn btn-sm"

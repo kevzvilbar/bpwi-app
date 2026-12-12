@@ -163,7 +163,7 @@ export default function PaviaPlantHeaderBar({
       {showQuickLog && (
         <div className="field-subpanel stack-xs desktop-only">
           <div className="text-secondary-xs font-bold">Unified Daily Check-In (Pavia Plant)</div>
-          <div className="row-wrap" style={{ gap: 6 }}>
+          <div className="row-wrap u-gap-6px">
             {PRIMARY_QUICK_LOG_ACTIONS.map((qa) => (
               <button
                 key={qa.activityType}
@@ -200,7 +200,7 @@ export default function PaviaPlantHeaderBar({
           {showQuickLog && (
             <div className="stack-xs">
               <div className="text-secondary-xs font-bold">Unified Daily Check-In</div>
-              <div className="grid-2" style={{ gap: 8 }}>
+              <div className="grid-2 u-gap-8px">
                 {PRIMARY_QUICK_LOG_ACTIONS.map((qa) => (
                   <button
                     key={qa.activityType}
@@ -324,8 +324,8 @@ export default function PaviaPlantHeaderBar({
         </div>
       </SlideOver>
 
-      <div className="row-wrap" style={{ gap: 10, alignItems: 'flex-end' }}>
-        <div className="row-wrap" style={{ gap: 4, alignItems: 'center' }}>
+      <div className="row-wrap u-align-items-flex-end-gap-10px">
+        <div className="row-wrap u-align-items-center-gap-4px">
           <button
             type="button"
             className="btn btn-sm"
@@ -336,11 +336,10 @@ export default function PaviaPlantHeaderBar({
           </button>
           <input
             type="month"
-            className="input"
+            className="input u-width-auto"
             aria-label="Monitoring month"
             value={selectedMonth}
             onChange={(e) => e.target.value && onApplyMonth(e.target.value)}
-            style={{ width: 'auto' }}
           />
           <button
             type="button"
@@ -353,7 +352,7 @@ export default function PaviaPlantHeaderBar({
         </div>
 
         {customRange ? (
-          <div className="row-wrap" style={{ gap: 6, alignItems: 'center' }}>
+          <div className="row-wrap u-align-items-center-gap-6px">
             <DatePickerButton
               value={fromDate}
               today={today}

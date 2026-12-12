@@ -182,7 +182,7 @@ export default function DepartmentHeads(p: { people: Person[]; grants: Grant[]; 
         </AlertBanner>
       )}
       {(msg || ok) && (
-        <div aria-live="polite" style={{ fontSize: 12.5 }}>
+        <div aria-live="polite" className="u-font-size-12-5px">
           {msg && (
             <span role="alert" style={{ color: 'var(--danger)', fontWeight: 600 }}>
               {msg}
@@ -192,21 +192,21 @@ export default function DepartmentHeads(p: { people: Person[]; grants: Grant[]; 
         </div>
       )}
 
-      <section className="card" style={{ padding: 14, display: 'grid', gap: 10 }}>
+      <section className="card u-62f5963">
         <div>
-          <h2 style={{ margin: 0, fontSize: 16 }}>Department heads ({heads.length})</h2>
-          <p style={{ margin: '4px 0 0', fontSize: 12.5, color: 'var(--text-secondary)' }}>
+          <h2 className="u-font-size-16px-margin-0">Department heads ({heads.length})</h2>
+          <p className="u-a56827f">
             Department heads are not on the roster. They are read-only until you open an edit window for them, and they appear on the Call Sheet as
             escalation contacts. To add one, set their role to <b>department head</b> under Users &amp; roles and activate the account.
           </p>
         </div>
-        {heads.length === 0 && <p style={{ margin: 0, fontSize: 13, color: 'var(--text-secondary)' }}>No department heads yet.</p>}
+        {heads.length === 0 && <p className="u-4882067">No department heads yet.</p>}
         {heads.map((h) => {
           const live = liveFor(h.id);
           const dirty = edits[h.id] !== undefined;
           return (
             <div key={h.id} style={{ border: '1px solid var(--border)', borderRadius: 10, padding: 12, display: 'grid', gap: 10 }}>
-              <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+              <div className="u-1a87edb">
                 <strong>{h.full_name || 'Unnamed user'}</strong>
                 {!h.is_active && <Badge size="sm" tone="warn">Pending approval</Badge>}
                 {live ? (
@@ -215,8 +215,8 @@ export default function DepartmentHeads(p: { people: Person[]; grants: Grant[]; 
                   <Badge size="sm" tone="neutral">Read-only</Badge>
                 )}
               </div>
-              <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))' }}>
-                <label style={{ fontSize: 12 }}>
+              <div className="u-262af04">
+                <label className="u-font-size-12px">
                   Job title
                   <input
                     className="input"
@@ -225,7 +225,7 @@ export default function DepartmentHeads(p: { people: Person[]; grants: Grant[]; 
                     onChange={(e) => setField(h.id, 'job_title', e.target.value)}
                   />
                 </label>
-                <label style={{ fontSize: 12 }}>
+                <label className="u-font-size-12px">
                   Phone (shown on the Call Sheet)
                   <input
                     className="input"
@@ -237,7 +237,7 @@ export default function DepartmentHeads(p: { people: Person[]; grants: Grant[]; 
                   />
                 </label>
               </div>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <div className="u-180d237">
                 <button className="btn btn-primary" disabled={!dirty || busy === `c${h.id}`} onClick={() => saveContact(h.id)}>
                   {busy === `c${h.id}` ? 'Saving…' : 'Save details'}
                 </button>
@@ -251,40 +251,40 @@ export default function DepartmentHeads(p: { people: Person[]; grants: Grant[]; 
       </section>
 
       {draft && (
-        <section className="card" style={{ padding: 14, display: 'grid', gap: 10 }} aria-label="New edit window">
-          <h2 style={{ margin: 0, fontSize: 16 }}>New edit window for {draftHead?.full_name || 'department head'}</h2>
-          <p style={{ margin: 0, fontSize: 12.5, color: 'var(--text-secondary)' }}>
+        <section className="card u-62f5963" aria-label="New edit window">
+          <h2 className="u-font-size-16px-margin-0">New edit window for {draftHead?.full_name || 'department head'}</h2>
+          <p className="u-0831616">
             Times are Manila time. Inside the window they can change schedule, standby, leave and PM tasks directly, without approval. The server ends the
             window automatically, and you can revoke it at any time.
           </p>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <div className="u-2075ffb">
             <button className="btn" onClick={() => preset('hours')}>Next 8 hours</button>
             <button className="btn" onClick={() => preset('today')}>Rest of today</button>
             <button className="btn" onClick={() => preset('week')}>Next 7 days</button>
           </div>
-          <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))' }}>
-            <label style={{ fontSize: 12 }}>
+          <div className="u-262af04">
+            <label className="u-font-size-12px">
               Opens
               <input className="input" type="datetime-local" value={draft.start} onChange={(e) => setDraft({ ...draft, start: e.target.value })} />
             </label>
-            <label style={{ fontSize: 12 }}>
+            <label className="u-font-size-12px">
               Closes
               <input className="input" type="datetime-local" value={draft.end} onChange={(e) => setDraft({ ...draft, end: e.target.value })} />
             </label>
-            <label style={{ fontSize: 12 }}>
+            <label className="u-font-size-12px">
               Editable dates from (optional)
               <input className="input" type="date" value={draft.from} onChange={(e) => setDraft({ ...draft, from: e.target.value })} />
             </label>
-            <label style={{ fontSize: 12 }}>
+            <label className="u-font-size-12px">
               Editable dates to (optional)
               <input className="input" type="date" value={draft.to} onChange={(e) => setDraft({ ...draft, to: e.target.value })} />
             </label>
           </div>
-          <label style={{ fontSize: 12 }}>
+          <label className="u-font-size-12px">
             Note (optional)
             <input className="input" placeholder="e.g. Covering December roster while scheduler is on leave" value={draft.note} onChange={(e) => setDraft({ ...draft, note: e.target.value })} />
           </label>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <div className="u-180d237">
             <button className="btn btn-primary" disabled={busy === 'grant'} onClick={submitDraft}>
               {busy === 'grant' ? 'Creating…' : 'Create edit window'}
             </button>
@@ -293,10 +293,10 @@ export default function DepartmentHeads(p: { people: Person[]; grants: Grant[]; 
         </section>
       )}
 
-      <section className="card" style={{ padding: 14, display: 'grid', gap: 8 }}>
-        <h2 style={{ margin: 0, fontSize: 16 }}>Edit windows</h2>
+      <section className="card u-c4ef156">
+        <h2 className="u-font-size-16px-margin-0">Edit windows</h2>
         {grants.length === 0 ? (
-          <p style={{ margin: 0, fontSize: 13, color: 'var(--text-secondary)' }}>No edit windows yet.</p>
+          <p className="u-4882067">No edit windows yet.</p>
         ) : (
           <>
             <div className="responsive-table-wrap scroll-x">
@@ -314,13 +314,13 @@ export default function DepartmentHeads(p: { people: Person[]; grants: Grant[]; 
                     const live = st === 'Active' || st === 'Upcoming';
                     return (
                       <tr key={g.id}>
-                        <td style={{ padding: '6px 8px' }}>{nameOf.get(g.user_id)}</td>
-                        <td style={{ padding: '6px 8px', whiteSpace: 'nowrap' }}>
+                        <td className="u-padding-6px-8px">{nameOf.get(g.user_id)}</td>
+                        <td className="u-d65a6fb">
                           {formatManila(g.starts_at)} → {formatManila(g.ends_at)}
                         </td>
-                        <td style={{ padding: '6px 8px', whiteSpace: 'nowrap' }}>{rangeText(g)}</td>
-                        <td style={{ padding: '6px 8px' }}>{g.note ?? '—'}</td>
-                        <td style={{ padding: '6px 8px' }}>
+                        <td className="u-d65a6fb">{rangeText(g)}</td>
+                        <td className="u-padding-6px-8px">{g.note ?? '—'}</td>
+                        <td className="u-padding-6px-8px">
                           <Badge size="sm" tone={st === 'Active' ? 'ok' : st === 'Upcoming' ? 'info' : 'neutral'}>
                             {st}
                           </Badge>
@@ -355,21 +355,21 @@ export default function DepartmentHeads(p: { people: Person[]; grants: Grant[]; 
                       background: 'var(--surface-muted)',
                     }}
                   >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                      <strong style={{ fontSize: 13.5 }}>{nameOf.get(g.user_id)}</strong>
+                    <div className="u-5ff2624">
+                      <strong className="u-font-size-13-5px">{nameOf.get(g.user_id)}</strong>
                       <Badge size="sm" tone={st === 'Active' ? 'ok' : st === 'Upcoming' ? 'info' : 'neutral'}>
                         {st}
                       </Badge>
                     </div>
-                    <div style={{ fontSize: 12.5, color: 'var(--text)' }}>
-                      <span style={{ color: 'var(--text-secondary)' }}>Window (Manila): </span>
+                    <div className="u-color-var-text-font-size-12-5px">
+                      <span className="u-color-var-text-secondary">Window (Manila): </span>
                       {formatManila(g.starts_at)} → {formatManila(g.ends_at)}
                     </div>
-                    <div style={{ fontSize: 12.5, color: 'var(--text)' }}>
-                      <span style={{ color: 'var(--text-secondary)' }}>Editable dates: </span>
+                    <div className="u-color-var-text-font-size-12-5px">
+                      <span className="u-color-var-text-secondary">Editable dates: </span>
                       {rangeText(g)}
                     </div>
-                    <div style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
+                    <div className="u-29c6331">
                       Note: {g.note ?? '—'}
                     </div>
                     {live && (
@@ -390,10 +390,10 @@ export default function DepartmentHeads(p: { people: Person[]; grants: Grant[]; 
         </p>
       </section>
 
-      <section className="card" style={{ padding: 14, display: 'grid', gap: 8 }}>
+      <section className="card u-c4ef156">
         <div>
-          <h2 style={{ margin: 0, fontSize: 16 }}>Delegated approvers</h2>
-          <p style={{ margin: '4px 0 0', fontSize: 12.5, color: 'var(--text-secondary)' }}>
+          <h2 className="u-font-size-16px-margin-0">Delegated approvers</h2>
+          <p className="u-a56827f">
             Admins always approve. Tick anyone else who may also approve department-head changes. This takes effect with the upcoming approval queue; only
             admins can grant edit windows.
           </p>
@@ -407,8 +407,8 @@ export default function DepartmentHeads(p: { people: Person[]; grants: Grant[]; 
               onChange={(e) => setApprover(u.id, e.target.checked)}
             />
             <span>
-              {u.full_name || u.id.slice(0, 8)} <span style={{ color: 'var(--text-secondary)' }}>· {u.role === 'manager' ? 'department head' : u.role}</span>
-              {u.role === 'admin' && <span style={{ color: 'var(--text-secondary)' }}> · always</span>}
+              {u.full_name || u.id.slice(0, 8)} <span className="u-color-var-text-secondary">· {u.role === 'manager' ? 'department head' : u.role}</span>
+              {u.role === 'admin' && <span className="u-color-var-text-secondary"> · always</span>}
             </span>
           </label>
         ))}

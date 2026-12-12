@@ -136,10 +136,10 @@ export default function TankCleaningFields({
   ];
 
   return (
-    <div style={{ display: 'grid', gap: 10 }}>
+    <div className="u-display-grid-gap-10px">
       {/* Header / Tank Metadata & Timeline */}
       <div className="card" style={{ ...SECTION_STYLE, borderColor: 'var(--accent)' }}>
-        <strong style={{ fontSize: 12.5, color: 'var(--text)' }}>
+        <strong className="u-color-var-text-font-size-12-5px">
           Tank Cleaning &amp; Sanitation Details
         </strong>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 8, alignItems: 'end' }}>
@@ -178,7 +178,7 @@ export default function TankCleaningFields({
           </div>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 8, alignItems: 'end' }}>
-          <div className="grid-2" style={{ gap: 8, alignItems: 'end' }}>
+          <div className="grid-2 u-align-items-end-gap-8px">
             <label style={LABEL_STYLE}>
               Date Started
               <input
@@ -198,7 +198,7 @@ export default function TankCleaningFields({
               />
             </label>
           </div>
-          <div className="grid-2" style={{ gap: 8, alignItems: 'end' }}>
+          <div className="grid-2 u-align-items-end-gap-8px">
             <label style={LABEL_STYLE}>
               Date Finished
               <input
@@ -222,14 +222,7 @@ export default function TankCleaningFields({
         <div style={{ ...LABEL_STYLE, maxWidth: 320 }}>
           <span>Total Downtime (auto-computed)</span>
           <div
-            className="input"
-            style={{
-              background: 'var(--surface-muted)',
-              color: 'var(--text-secondary)',
-              fontSize: 12,
-              display: 'flex',
-              alignItems: 'center',
-            }}
+            className="input u-4c52b31"
           >
             {value.totalDowntime ||
               computeTankDowntime(
@@ -246,12 +239,12 @@ export default function TankCleaningFields({
 
       {/* Section 2: Scope of Work */}
       <div className="card" style={SECTION_STYLE}>
-        <strong style={{ fontSize: 12, color: 'var(--text)' }}>
+        <strong className="u-color-var-text-font-size-12px">
           2. Scope of Work &amp; Execution Summary
         </strong>
         <div style={{ display: 'grid', gap: 6, fontSize: 12, color: 'var(--text)' }}>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+            <label className="u-0aef788">
               <input
                 type="checkbox"
                 checked={value.scopeSystemIsolation}
@@ -268,7 +261,7 @@ export default function TankCleaningFields({
               <span>Bypass Line Engaged</span>
             </label>
           </div>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+          <label className="u-0aef788">
             <input
               type="checkbox"
               checked={value.scopeDrainingSludge}
@@ -276,7 +269,7 @@ export default function TankCleaningFields({
             />
             <span>Draining &amp; Sludge Removal</span>
           </label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+          <label className="u-0aef788">
             <input
               type="checkbox"
               checked={value.scopeSurfaceScrubbing}
@@ -284,8 +277,8 @@ export default function TankCleaningFields({
             />
             <span>Surface Scrubbing &amp; Pressure Washing</span>
           </label>
-          <div style={{ display: 'grid', gap: 6 }}>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+          <div className="u-display-grid-gap-6px">
+            <label className="u-0aef788">
               <input
                 type="checkbox"
                 checked={value.scopeDisinfection}
@@ -313,7 +306,7 @@ export default function TankCleaningFields({
               </div>
             )}
           </div>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+          <label className="u-0aef788">
             <input
               type="checkbox"
               checked={value.scopeFlushingRefilling}
@@ -321,7 +314,7 @@ export default function TankCleaningFields({
             />
             <span>Flushing &amp; Potable Water Refilling</span>
           </label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+          <label className="u-0aef788">
             <input
               type="checkbox"
               checked={value.scopeCommissioning}
@@ -334,8 +327,8 @@ export default function TankCleaningFields({
 
       {/* Section 3: Water Quality & Disinfection Log */}
       <div className="card" style={SECTION_STYLE}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
-          <strong style={{ fontSize: 12, color: 'var(--text)' }}>
+        <div className="u-3ee4d83">
+          <strong className="u-color-var-text-font-size-12px">
             3. Water Quality &amp; Disinfection Log (PNSDW Verification)
           </strong>
           <span
@@ -349,10 +342,10 @@ export default function TankCleaningFields({
           </span>
         </div>
 
-        <div style={{ display: 'grid', gap: 8 }}>
+        <div className="u-display-grid-gap-8px">
           <div style={{ padding: 8, borderRadius: 8, border: '1px solid var(--border-light)', background: 'var(--surface-muted)', display: 'grid', gap: 6, fontSize: 11 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-              <strong style={{ color: 'var(--text)', fontSize: 12 }}>Free Cl₂ (0.30–1.50 mg/L / ppm)</strong>
+            <div className="u-3ee4d83">
+              <strong className="u-color-var-text-font-size-12px">Free Cl₂ (0.30–1.50 mg/L / ppm)</strong>
               <span style={verdictBadgeStyle(evalRes.chlorine)}>{evalRes.chlorine}</span>
             </div>
             <div className="form-grid-sm">
@@ -384,7 +377,7 @@ export default function TankCleaningFields({
                   : CHLORINE_REAGENT_LOCK_HINT}
               </div>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 }}>
+            <div className="u-d110ddf">
               <input
                 className="input"
                 type="number"
@@ -418,23 +411,23 @@ export default function TankCleaningFields({
           </div>
 
           <div style={{ padding: 8, borderRadius: 8, border: '1px solid var(--border-light)', background: 'var(--surface-muted)', display: 'grid', gap: 6, fontSize: 11 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-              <strong style={{ color: 'var(--text)', fontSize: 12 }}>Turbidity (≤ 5.0 NTU)</strong>
+            <div className="u-f0f6648">
+              <strong className="u-color-var-text-font-size-12px">Turbidity (≤ 5.0 NTU)</strong>
               <span style={verdictBadgeStyle(evalRes.turbidity)}>{evalRes.turbidity}</span>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6, alignItems: 'center' }}>
+            <div className="u-8010d4c">
               <input className="input" placeholder="Pre" value={value.turbidityPre} onChange={(e) => patch({ turbidityPre: e.target.value })} />
-              <span style={{ textAlign: 'center', color: 'var(--text-muted)' }}>N/A</span>
+              <span className="u-91f6ff1">N/A</span>
               <input className="input" placeholder="Post (e.g. 0.4)" value={value.turbidityPost} onChange={(e) => patch({ turbidityPost: e.target.value })} />
             </div>
           </div>
 
           <div style={{ padding: 8, borderRadius: 8, border: '1px solid var(--border-light)', background: 'var(--surface-muted)', display: 'grid', gap: 6, fontSize: 11 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-              <strong style={{ color: 'var(--text)', fontSize: 12 }}>pH Level (6.5–8.5)</strong>
+            <div className="u-f0f6648">
+              <strong className="u-color-var-text-font-size-12px">pH Level (6.5–8.5)</strong>
               <span style={verdictBadgeStyle(evalRes.ph)}>{evalRes.ph}</span>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 }}>
+            <div className="u-d110ddf">
               <input className="input" placeholder="Pre" value={value.phPre} onChange={(e) => patch({ phPre: e.target.value })} />
               <input className="input" placeholder="Disinfect" value={value.phDisinfection} onChange={(e) => patch({ phDisinfection: e.target.value })} />
               <input className="input" placeholder="Post (e.g. 7.2)" value={value.phPost} onChange={(e) => patch({ phPost: e.target.value })} />
@@ -442,13 +435,13 @@ export default function TankCleaningFields({
           </div>
 
           <div style={{ padding: 8, borderRadius: 8, border: '1px solid var(--border-light)', background: 'var(--surface-muted)', display: 'grid', gap: 6, fontSize: 11 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-              <strong style={{ color: 'var(--text)', fontSize: 12 }}>Odor &amp; Appearance</strong>
+            <div className="u-f0f6648">
+              <strong className="u-color-var-text-font-size-12px">Odor &amp; Appearance</strong>
               <span style={verdictBadgeStyle(evalRes.odor)}>{evalRes.odor}</span>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6, alignItems: 'center' }}>
+            <div className="u-8010d4c">
               <input className="input" placeholder="Pre (e.g. Silt)" value={value.odorPre} onChange={(e) => patch({ odorPre: e.target.value })} />
-              <span style={{ textAlign: 'center', color: 'var(--text-muted)' }}>N/A</span>
+              <span className="u-91f6ff1">N/A</span>
               <input className="input" placeholder="Post (Clear / Odorless)" value={value.odorPost} onChange={(e) => patch({ odorPost: e.target.value })} />
             </div>
           </div>
@@ -483,10 +476,10 @@ export default function TankCleaningFields({
 
       {/* Section 4: Physical Inspection & Conclusion */}
       <div className="card" style={SECTION_STYLE}>
-        <strong style={{ fontSize: 12, color: 'var(--text)' }}>
+        <strong className="u-color-var-text-font-size-12px">
           4. Physical Inspection &amp; Observations
         </strong>
-        <div style={{ display: 'grid', gap: 8 }}>
+        <div className="u-display-grid-gap-8px">
           {inspectionItems.map((item) => (
             <div
               key={item.condKey}
@@ -546,7 +539,7 @@ export default function TankCleaningFields({
 
       {/* Section 6 & 7: Photo Documentation Captions & Signatories */}
       <div className="card" style={SECTION_STYLE}>
-        <strong style={{ fontSize: 12, color: 'var(--text)' }}>
+        <strong className="u-color-var-text-font-size-12px">
           6. Photo Captions &amp; 7. Sign-Off Details
         </strong>
         <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
@@ -575,7 +568,7 @@ export default function TankCleaningFields({
         <div style={GRID_STYLE}>
           <div style={LABEL_STYLE}>
             <span>Prepared By (Lead Operator)</span>
-            <div className="input" style={{ background: 'var(--surface-muted)', color: 'var(--text-secondary)', fontSize: 12, display: 'flex', alignItems: 'center' }}>
+            <div className="input u-4c52b31">
               {leadOpName || 'Auto-filled from Lead Operator above'}
             </div>
           </div>

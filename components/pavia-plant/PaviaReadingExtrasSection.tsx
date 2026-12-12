@@ -71,13 +71,13 @@ export default function PaviaReadingExtrasSection({
       {/* Collapsible Plant Snapshot: Tanks 1-4, Boosters Main/Spare, Clarifier Desludging */}
       <div className="field-subpanel stack-xs">
         <div className="row-between">
-          <strong style={{ fontSize: 12.5 }}>Optional Plant Snapshot (Tanks 1–4, Boosters &amp; Clarifiers)</strong>
+          <strong className="u-font-size-12-5px">Optional Plant Snapshot (Tanks 1–4, Boosters &amp; Clarifiers)</strong>
           <button type="button" className="btn-link text-xs" onClick={onToggleSnapshot}>
             {snapshotOpen ? 'Hide' : 'Expand'}
           </button>
         </div>
         {snapshotOpen && (
-          <div className="stack-xs" style={{ paddingTop: 4 }}>
+          <div className="stack-xs u-padding-top-4px">
             <div className="form-grid-sm">
               <FormField label="Product Tank 1 (%)">
                 <input type="number" min="0" max="100" step="any" className="input" value={tank1} onChange={(e) => setTank1(e.target.value)} placeholder="0–100" />
@@ -147,7 +147,7 @@ export default function PaviaReadingExtrasSection({
       {/* Optional Meter Proof Photos */}
       <div className="field-subpanel stack-xs">
         <div className="row-between-wrap">
-          <strong style={{ fontSize: 12.5 }}>Meter Photo Proof (optional · up to {MAX_METER_PHOTOS})</strong>
+          <strong className="u-font-size-12-5px">Meter Photo Proof (optional · up to {MAX_METER_PHOTOS})</strong>
           <label className="btn btn-sm" style={{ cursor: photos.length >= MAX_METER_PHOTOS ? 'not-allowed' : 'pointer' }}>
             {uploadingPhoto ? 'Uploading…' : '+ Attach Photo'}
             <input
@@ -161,7 +161,7 @@ export default function PaviaReadingExtrasSection({
           </label>
         </div>
         {photos.length > 0 && (
-          <div className="row-wrap" style={{ gap: 8 }}>
+          <div className="row-wrap u-gap-8px">
             {photos.map((ph, idx) => (
               <div key={`${ph.url}-${idx}`} style={{ position: 'relative', width: 64, height: 64 }}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}

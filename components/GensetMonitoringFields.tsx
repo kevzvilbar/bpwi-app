@@ -90,7 +90,7 @@ export default function GensetMonitoringFields({ fields, setFields }: GensetMoni
   return (
     <div className="card" style={{ padding: 12, display: 'grid', gap: 10, borderColor: 'var(--warn-border)' }}>
       {/* Header & Unit Fuel Toggle */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+      <div className="u-5ff2624">
         <strong style={{ fontSize: 13, color: 'var(--warn-fg)' }}>
           Genset Monitoring &amp; Weekly PMS Inspection
         </strong>
@@ -123,7 +123,7 @@ export default function GensetMonitoringFields({ fields, setFields }: GensetMoni
 
       {/* Section 1: Exercise Run & Fuel Level */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 8, alignItems: 'end' }}>
-        <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
+        <label className="u-1a3adb1">
           Run Cause
           <select
             className="input"
@@ -135,7 +135,7 @@ export default function GensetMonitoringFields({ fields, setFields }: GensetMoni
             <option value="Power Outage">Power Outage</option>
           </select>
         </label>
-        <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
+        <label className="u-1a3adb1">
           Exercise / Run Mode
           <select
             className="input"
@@ -152,7 +152,7 @@ export default function GensetMonitoringFields({ fields, setFields }: GensetMoni
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 8, alignItems: 'end' }}>
-        <div style={{ display: 'grid', gap: 3, fontSize: 12 }}>
+        <div className="u-1a3adb1">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 4 }}>
             <span>Run Duration (mins)</span>
             {!isSkippedRun && (
@@ -191,7 +191,7 @@ export default function GensetMonitoringFields({ fields, setFields }: GensetMoni
             onChange={(e) => patchGenset({ runDurationMin: e.target.value })}
           />
         </div>
-        <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
+        <label className="u-1a3adb1">
           Hour Meter (hrs)
           <input
             className="input"
@@ -202,7 +202,7 @@ export default function GensetMonitoringFields({ fields, setFields }: GensetMoni
             onChange={(e) => patchBase({ runningHours: e.target.value })}
           />
         </label>
-        <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
+        <label className="u-1a3adb1">
           Initial Fuel (L / %)
           <input
             className="input"
@@ -212,7 +212,7 @@ export default function GensetMonitoringFields({ fields, setFields }: GensetMoni
             onChange={(e) => patchBase({ gensetInitialFuel: e.target.value })}
           />
         </label>
-        <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
+        <label className="u-1a3adb1">
           Final Fuel (L / %)
           <input
             className="input"
@@ -239,8 +239,8 @@ export default function GensetMonitoringFields({ fields, setFields }: GensetMoni
       )}
 
       {/* Section 2: Fluid Levels & Battery */}
-      <div className="grid-2" style={{ gap: 8, alignItems: 'end' }}>
-        <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
+      <div className="grid-2 u-align-items-end-gap-8px">
+        <label className="u-1a3adb1">
           Engine Oil Level
           <select
             className="input"
@@ -254,7 +254,7 @@ export default function GensetMonitoringFields({ fields, setFields }: GensetMoni
             ))}
           </select>
         </label>
-        <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
+        <label className="u-1a3adb1">
           Coolant / Radiator
           <select
             className="input"
@@ -268,7 +268,7 @@ export default function GensetMonitoringFields({ fields, setFields }: GensetMoni
             ))}
           </select>
         </label>
-        <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
+        <label className="u-1a3adb1">
           Battery &amp; Cranking
           <select
             className="input"
@@ -282,7 +282,7 @@ export default function GensetMonitoringFields({ fields, setFields }: GensetMoni
             ))}
           </select>
         </label>
-        <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
+        <label className="u-1a3adb1">
           Battery Voltage (V, opt.)
           <input
             className="input"
@@ -297,7 +297,7 @@ export default function GensetMonitoringFields({ fields, setFields }: GensetMoni
 
       {/* Section 3: Mechanical / Exhaust Observations & Optional Output */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 8, alignItems: 'end' }}>
-        <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
+        <label className="u-1a3adb1">
           Leaks Observed
           <select
             className="input"
@@ -311,7 +311,7 @@ export default function GensetMonitoringFields({ fields, setFields }: GensetMoni
             ))}
           </select>
         </label>
-        <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
+        <label className="u-1a3adb1">
           Noise / Vibration
           <select
             className="input"
@@ -325,7 +325,7 @@ export default function GensetMonitoringFields({ fields, setFields }: GensetMoni
             ))}
           </select>
         </label>
-        <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
+        <label className="u-1a3adb1">
           Exhaust Smoke
           <select
             className="input"
@@ -340,8 +340,8 @@ export default function GensetMonitoringFields({ fields, setFields }: GensetMoni
           </select>
         </label>
       </div>
-      <div className="grid-2" style={{ gap: 8, alignItems: 'end' }}>
-        <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
+      <div className="grid-2 u-align-items-end-gap-8px">
+        <label className="u-1a3adb1">
           Output Voltage (V, opt.)
           <input
             className="input"
@@ -352,7 +352,7 @@ export default function GensetMonitoringFields({ fields, setFields }: GensetMoni
             onChange={(e) => patchGenset({ outputVoltageV: e.target.value })}
           />
         </label>
-        <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
+        <label className="u-1a3adb1">
           Frequency (Hz, opt.)
           <input
             className="input"
@@ -365,7 +365,7 @@ export default function GensetMonitoringFields({ fields, setFields }: GensetMoni
         </label>
       </div>
 
-      <label style={{ display: 'grid', gap: 3, fontSize: 12 }}>
+      <label className="u-1a3adb1">
         Additional Observations / Maintenance Needed (optional)
         <input
           className="input"
@@ -386,7 +386,7 @@ export default function GensetMonitoringFields({ fields, setFields }: GensetMoni
           fontSize: 12,
         }}
       >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+        <div className="u-3ee4d83">
           <span style={{ fontWeight: 800, letterSpacing: '0.02em' }}>
             Standby Status: {health.verdictLabel.toUpperCase()}
           </span>

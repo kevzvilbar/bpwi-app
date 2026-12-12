@@ -86,7 +86,7 @@ export default function SitesWorkspace({
   }
 
   return (
-    <div className="card-pad w-full stack-md" style={{ maxWidth: 1280, margin: '0 auto' }}>
+    <div className="card-pad w-full stack-md u-margin-0-auto-max-width-1280px">
       <PageHeader
         title="Sites &amp; Wells"
         subtitle={`Facility directory, canonical site topology & genset assignments (${formatShortDayDate(today)})`}
@@ -97,7 +97,7 @@ export default function SitesWorkspace({
         }
       />
 
-      <div className="mobile-scroll-tabs" style={{ maxWidth: '100%' }}>
+      <div className="mobile-scroll-tabs u-max-width-100">
         <SegmentedTabs
           ariaLabel="Sites workspace sections"
           size="sm"

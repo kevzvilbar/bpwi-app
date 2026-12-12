@@ -28,8 +28,8 @@ export default function PmActivityTypesModal({
       onClick={() => !savingActs && setEditActsOpen(false)}
     >
       <div className="modal-sheet" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 640, display: 'grid', gap: 12 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-          <h2 id="edit-acts-title" style={{ margin: 0, fontSize: 17 }}>
+        <div className="u-5ff2624">
+          <h2 id="edit-acts-title" className="u-font-size-17px-margin-0">
             Edit PM Activity Names &amp; Colors
           </h2>
           <button
@@ -64,7 +64,7 @@ export default function PmActivityTypesModal({
                 border: '1px solid var(--border-light)',
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              <div className="u-f1fe4eb">
                 <input
                   type="color"
                   aria-label={`Color for ${a.label}`}
@@ -92,10 +92,9 @@ export default function PmActivityTypesModal({
                   {a.short_label || a.label || a.code}
                 </span>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 8 }}>
+              <div className="u-05c4c76">
                 <input
-                  className="input"
-                  style={{ minWidth: 0 }}
+                  className="input u-min-width-0"
                   aria-label="Full activity name"
                   placeholder="Full name (e.g. Line Flushing)"
                   value={a.label}
@@ -104,8 +103,7 @@ export default function PmActivityTypesModal({
                   }
                 />
                 <input
-                  className="input"
-                  style={{ minWidth: 0 }}
+                  className="input u-min-width-0"
                   aria-label="Short pill label"
                   placeholder="Pill label (e.g. Flushing)"
                   value={a.short_label}
@@ -118,7 +116,7 @@ export default function PmActivityTypesModal({
           ))}
         </div>
 
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+        <div className="u-116a793">
           <button className="btn" onClick={() => setEditActsOpen(false)} disabled={savingActs}>
             Cancel
           </button>

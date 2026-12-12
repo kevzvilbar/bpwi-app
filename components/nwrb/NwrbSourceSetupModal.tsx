@@ -419,7 +419,7 @@ export default function NwrbSourceSetupModal({
       }
     >
       <div className="stack-md">
-        <div className="row-between-wrap" style={{ gap: 8 }}>
+        <div className="row-between-wrap u-gap-8px">
           <SegmentedTabs
             ariaLabel="NWRB setup section"
             size="sm"
@@ -488,7 +488,7 @@ export default function NwrbSourceSetupModal({
                 <input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
               </FormField>
             </div>
-            <div className="grid-3" style={{ gap: 10 }}>
+            <div className="grid-3 u-gap-10px">
               <FormField label="Tel. No/s.">
                 <input className="input" value={telNos} onChange={(e) => setTelNos(e.target.value)} />
               </FormField>
@@ -549,7 +549,7 @@ export default function NwrbSourceSetupModal({
                         ? profiles.find((x) => x.id === src.permittee_profile_id)
                         : null;
                     return (
-                      <label key={src.id} className="row-xs" style={{ gap: 8, cursor: 'pointer', fontSize: 13 }}>
+                      <label key={src.id} className="row-xs u-bd02d9c">
                         <input
                           type="checkbox"
                           checked={assignedSourceIds.includes(src.id)}
@@ -581,7 +581,7 @@ export default function NwrbSourceSetupModal({
           </div>
         ) : (
           <div className="stack-sm">
-            <div className="row-between-wrap" style={{ gap: 8 }}>
+            <div className="row-between-wrap u-gap-8px">
               <FormField label="Select Source to Edit or Add New">
                 <select
                   className="input"
@@ -614,7 +614,7 @@ export default function NwrbSourceSetupModal({
               </FormField>
             </div>
 
-            <div className="grid-3" style={{ gap: 10 }}>
+            <div className="grid-3 u-gap-10px">
               <FormField label="Water Source Type">
                 <select className="input" value={sourceKind} onChange={(e) => setSourceKind(e.target.value as NwrbSourceKind)}>
                   <option value="groundwater">Groundwater (Well)</option>
@@ -632,7 +632,7 @@ export default function NwrbSourceSetupModal({
               </FormField>
             </div>
 
-            <div className="grid-3" style={{ gap: 10 }}>
+            <div className="grid-3 u-gap-10px">
               <FormField label="Purpose">
                 <input className="input" value={purpose} onChange={(e) => setPurpose(e.target.value)} placeholder="Domestic / Municipal" />
               </FormField>
@@ -648,7 +648,7 @@ export default function NwrbSourceSetupModal({
               <input className="input" value={sourceLocation} onChange={(e) => setSourceLocation(e.target.value)} placeholder="Barangay, Municipality, Province" />
             </FormField>
 
-            <div className="grid-3" style={{ gap: 10 }}>
+            <div className="grid-3 u-gap-10px">
               <FormField label="NWRB Tag No.">
                 <input className="input" value={nwrbTagNo} onChange={(e) => setNwrbTagNo(e.target.value)} />
               </FormField>
@@ -662,7 +662,7 @@ export default function NwrbSourceSetupModal({
 
             <div className="field-subpanel stack-xs">
               <strong className="text-sm">Measuring Device (Production Meter / Flow Meter)</strong>
-              <div className="grid-3" style={{ gap: 10 }}>
+              <div className="grid-3 u-gap-10px">
                 <FormField label="Brand">
                   <input className="input" value={meterBrand} onChange={(e) => setMeterBrand(e.target.value)} />
                 </FormField>
@@ -673,7 +673,7 @@ export default function NwrbSourceSetupModal({
                   <input className="input" value={meterSize} onChange={(e) => setMeterSize(e.target.value)} placeholder='e.g. 4"' />
                 </FormField>
               </div>
-              <div className="grid-3" style={{ gap: 10 }}>
+              <div className="grid-3 u-gap-10px">
                 <FormField label="Is the Meter Tested?">
                   <select className="input" value={isTested} onChange={(e) => setIsTested(e.target.value as 'unknown' | 'yes' | 'no')}>
                     <option value="unknown">Not specified</option>
@@ -719,7 +719,7 @@ export default function NwrbSourceSetupModal({
               </FormField>
             </div>
 
-            <label className="row-xs" style={{ gap: 8, cursor: 'pointer', fontSize: 13 }}>
+            <label className="row-xs u-bd02d9c">
               <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />
               <span>Source active in quarterly extraction matrix</span>
             </label>

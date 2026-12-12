@@ -117,22 +117,21 @@ export default function HolidaysManager(p: {
   }
 
   return (
-    <div style={{ display: 'grid', gap: 12 }}>
-      <div className="card" style={{ padding: 14, display: 'grid', gap: 10 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+    <div className="u-display-grid-gap-12px">
+      <div className="card u-62f5963">
+        <div className="u-7d76e46">
           <div>
-            <strong style={{ fontSize: 15 }}>Organization Holiday Calendar</strong>
-            <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+            <strong className="u-font-size-15px">Organization Holiday Calendar</strong>
+            <div className="u-567f4b5">
               Holidays highlight on the Roster &amp; PM Planner and automatically track Holiday Shifts Worked in Reports without overwriting 24/7 plant shifts.
             </div>
           </div>
-          <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+          <div className="u-e773c31">
             <select
-              className="input"
+              className="input u-width-auto"
               aria-label="Filter holidays by year"
               value={yearFilter}
               onChange={(e) => setYearFilter(e.target.value)}
-              style={{ width: 'auto' }}
             >
               <option value={String(currentYear - 1)}>{currentYear - 1}</option>
               <option value={String(currentYear)}>{currentYear}</option>
@@ -177,17 +176,17 @@ export default function HolidaysManager(p: {
       <div className="card responsive-table-wrap scroll-x">
         <table className="data-table data-table-sticky">
           <thead>
-            <tr style={{ textAlign: 'left' }}>
+            <tr className="u-text-align-left">
               <th style={{ padding: '7px 12px' }}>Date</th>
-              <th style={{ padding: '7px 10px' }}>Holiday Name</th>
-              <th style={{ padding: '7px 10px' }}>Classification</th>
-              {p.isAdmin && <th style={{ padding: '7px 12px', textAlign: 'right' }}>Actions</th>}
+              <th className="u-padding-7px-10px">Holiday Name</th>
+              <th className="u-padding-7px-10px">Classification</th>
+              {p.isAdmin && <th className="u-e0085ff">Actions</th>}
             </tr>
           </thead>
           <tbody>
             {visible.length === 0 ? (
               <tr>
-                <td colSpan={p.isAdmin ? 4 : 3} style={{ padding: 20, textAlign: 'center', color: 'var(--text-secondary)' }}>
+                <td colSpan={p.isAdmin ? 4 : 3} className="u-326984a">
                   No holidays configured for this selection.
                 </td>
               </tr>
@@ -200,11 +199,11 @@ export default function HolidaysManager(p: {
                       {h.holiday_date} <span style={{ fontWeight: 400, color: 'var(--text-secondary)', fontSize: 11.5 }}>({formatDateOnly(h.holiday_date)})</span>
                     </td>
                     <td style={{ padding: '7px 10px', fontWeight: 600 }}>{h.name}</td>
-                    <td style={{ padding: '7px 10px' }}>
+                    <td className="u-padding-7px-10px">
                       <Badge tone={tm.tone} size="sm">{tm.label}</Badge>
                     </td>
                     {p.isAdmin && (
-                      <td style={{ padding: '7px 12px', textAlign: 'right' }}>
+                      <td className="u-e0085ff">
                         <button
                           type="button"
                           className="btn"
@@ -226,17 +225,17 @@ export default function HolidaysManager(p: {
 
       <div className="responsive-cards">
         {visible.length === 0 ? (
-          <div className="card" style={{ padding: 20, textAlign: 'center', color: 'var(--text-secondary)', fontSize: 13 }}>
+          <div className="card u-f5360f4">
             No holidays configured for this selection.
           </div>
         ) : (
           visible.map((h) => {
             const tm = TYPE_META[h.holiday_type] ?? TYPE_META.regular;
             return (
-              <div key={`m-${h.id}`} className="card" style={{ padding: 12, display: 'grid', gap: 8 }}>
+              <div key={`m-${h.id}`} className="card u-18487b8">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8, flexWrap: 'wrap' }}>
-                  <div style={{ minWidth: 0 }}>
-                    <div className="tabular-nums" style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)' }}>
+                  <div className="u-min-width-0">
+                    <div className="tabular-nums u-c289188">
                       {h.holiday_date} ({formatDateOnly(h.holiday_date)})
                     </div>
                     <div style={{ fontSize: 14, fontWeight: 700, marginTop: 2 }}>{h.name}</div>
@@ -244,13 +243,12 @@ export default function HolidaysManager(p: {
                   <Badge tone={tm.tone} size="sm">{tm.label}</Badge>
                 </div>
                 {p.isAdmin && (
-                  <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                  <div className="u-b95a4ce">
                     <button
                       type="button"
-                      className="btn"
+                      className="btn u-color-var-danger"
                       disabled={busy}
                       onClick={() => void handleDelete(h.id)}
-                      style={{ color: 'var(--danger)' }}
                     >
                       Remove
                     </button>

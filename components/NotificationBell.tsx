@@ -164,7 +164,7 @@ export default function NotificationBell({ hasUser }: { hasUser: boolean }) {
           </div>
 
           {actionError && (
-            <div className="text-danger-sm" role="alert" style={{ padding: '4px 6px' }}>
+            <div className="text-danger-sm u-padding-4px-6px" role="alert">
               {actionError}
             </div>
           )}

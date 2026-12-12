@@ -295,7 +295,7 @@ export default function RosterMobileViews(p: {
 
       {/* 1. DAY VIEW (Default on mobile) */}
       {view === 'day' && (
-        <div style={{ display: 'grid', gap: 8 }}>
+        <div className="u-display-grid-gap-8px">
           <div className="mobile-day-strip-row">
             <button type="button" className="mobile-day-nav-btn" onClick={() => stepDay(-1, true)} aria-label="Previous day">
               ‹
@@ -337,11 +337,11 @@ export default function RosterMobileViews(p: {
             const myPillLabel = formatRosterCellLabel(effShift, a, { emptyLabel: p.canEdit ? 'Assign' : '—' });
             return (
               <div className="mobile-roster-you-card">
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontWeight: 700, fontSize: 14, color: 'var(--text)' }}>
+                <div className="u-min-width-0">
+                  <div className="u-39a008d">
                     You · {myPillLabel}
                   </div>
-                  <div style={{ fontSize: 12, color: 'var(--text-secondary)' }} className="truncate">
+                  <div className="truncate u-567f4b5">
                     {formatShortMobileDate(activeDate, '', p.today)} · {myOp.full_name}
                   </div>
                 </div>
@@ -409,7 +409,7 @@ export default function RosterMobileViews(p: {
                   className={`mobile-roster-row${sb ? ' is-standby' : ''}`}
                 >
                   <div style={{ minWidth: 0, flex: '1 1 120px' }}>
-                    <div style={{ fontWeight: 700, fontSize: 14, color: 'var(--text)' }} className="truncate">
+                    <div className="truncate u-39a008d">
                       {op.full_name}
                       {op.id === p.operatorId && (
                         <span style={{ marginLeft: 6, fontSize: 12, fontWeight: 700, color: 'var(--accent)' }}>(Me)</span>
@@ -454,7 +454,7 @@ export default function RosterMobileViews(p: {
       {/* 2. WEEK VIEW (Horizontally swipeable) */}
       {view === 'week' && (
         <div
-          style={{ display: 'grid', gap: 8 }}
+          className="u-display-grid-gap-8px"
           onTouchStart={(e) => {
             swipeStartX.current = e.touches[0].clientX;
           }}
@@ -470,7 +470,7 @@ export default function RosterMobileViews(p: {
             <button className="btn btn-sm" onClick={() => stepWeek(-1)}>
               ‹ Prev
             </button>
-            <span style={{ fontSize: 12.5, fontWeight: 700 }}>
+            <span className="u-font-size-12-5px-font-weight-700">
               {weekDays[0]?.date ? formatShortDayDate(weekDays[0].date) : ''} – {weekDays[weekDays.length - 1]?.date ? formatShortDayDate(weekDays[weekDays.length - 1].date) : ''}
             </span>
             <button className="btn btn-sm" onClick={() => stepWeek(1)}>
@@ -480,7 +480,7 @@ export default function RosterMobileViews(p: {
 
           {p.operators.map((op) => (
             <div key={op.id} className="card" style={{ padding: 10, display: 'grid', gap: 6 }}>
-              <div style={{ fontWeight: 700, fontSize: 13.5 }}>{op.full_name}</div>
+              <div className="u-font-size-13-5px-font-weight-700">{op.full_name}</div>
               <div style={{ display: 'grid', gridTemplateColumns: `repeat(${weekDays.length}, 1fr)`, gap: 4 }}>
                 {weekDays.map((d) => {
                   const k = cellKey(op.id, d.date);
@@ -500,7 +500,7 @@ export default function RosterMobileViews(p: {
                       className={`mobile-week-cell ${vis.isWorking ? 'is-work' : 'is-off'}${sb ? ' is-standby' : ''}${isOffArea ? ' cell-leave' : ''}`}
                       style={{ ...shiftAccentVars(vis), cursor: p.canEdit ? 'pointer' : 'default' }}
                     >
-                      <span style={{ fontSize: 12, color: 'var(--text-secondary)', fontWeight: 600 }}>{d.dowLabel} {d.dayNum}</span>
+                      <span className="u-aa21358">{d.dowLabel} {d.dayNum}</span>
                       <span>{cellShort}</span>
                     </button>
                   );
@@ -513,7 +513,7 @@ export default function RosterMobileViews(p: {
 
       {/* 3. MONTHLY CALENDAR VIEW */}
       {view === 'month' && (
-        <div style={{ display: 'grid', gap: 10 }}>
+        <div className="u-display-grid-gap-10px">
           <div
             className="card"
             style={{
@@ -561,8 +561,8 @@ export default function RosterMobileViews(p: {
                     cursor: 'pointer',
                   }}
                 >
-                  <span style={{ fontSize: 12.5, fontWeight: 700 }}>{d.dayNum}</span>
-                  <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                  <span className="u-font-size-12-5px-font-weight-700">{d.dayNum}</span>
+                  <span className="u-567f4b5">
                     {dutyCnt}d{sbCnt ? ` · ${sbCnt} SB` : ''}
                   </span>
                 </button>
@@ -570,7 +570,7 @@ export default function RosterMobileViews(p: {
             })}
           </div>
 
-          <div style={{ fontWeight: 700, fontSize: 13.5 }}>Assignments for {formatShortDayDate(activeDate)}</div>
+          <div className="u-font-size-13-5px-font-weight-700">Assignments for {formatShortDayDate(activeDate)}</div>
           <div className="card mobile-roster-list">
             {p.operators.map((op) => {
               const k = cellKey(op.id, activeDate);
@@ -586,7 +586,7 @@ export default function RosterMobileViews(p: {
                   key={op.id}
                   className={`mobile-roster-row${sb ? ' is-standby' : ''}`}
                 >
-                  <span style={{ fontWeight: 600, fontSize: 13.5 }} className="truncate">{op.full_name}</span>
+                  <span className="truncate u-font-size-13-5px-font-weight-600">{op.full_name}</span>
                   <div className="mobile-roster-row-actions">
                     {sb && <Badge tone="violet" size="sm">{sb.standby_type}</Badge>}
                     <button
@@ -608,7 +608,7 @@ export default function RosterMobileViews(p: {
 
       {/* 4. OPERATOR TIMELINE VIEW */}
       {view === 'timeline' && (
-        <div style={{ display: 'grid', gap: 8 }}>
+        <div className="u-display-grid-gap-8px">
           <select
             className="input"
             aria-label="Select operator for timeline"
@@ -642,8 +642,8 @@ export default function RosterMobileViews(p: {
                     className={`mobile-roster-row${sb ? ' is-standby' : ''}`}
                     style={d.date === p.today ? { boxShadow: 'inset 3px 0 0 0 var(--accent)' } : undefined}
                   >
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ fontWeight: 700, fontSize: 13 }}>
+                    <div className="u-min-width-0">
+                      <div className="u-font-size-13px-font-weight-700">
                         {formatShortDayDate(d.date)}
                       </div>
                       {effShift?.description && (

@@ -130,7 +130,7 @@ export default function RosterGrid(p: RosterGridProps) {
           borderBottom: '1px solid #475569',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div className="u-786cae1">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/bpwi-logo.svg" alt="BPWI Logo" style={{ width: 34, height: 26, objectFit: 'contain' }} />
           <div>
@@ -179,13 +179,13 @@ export default function RosterGrid(p: RosterGridProps) {
                 {/* Sticks just right of the operator column so the month stays readable while scrolling the days */}
                 <span style={{ position: 'sticky', left: 212, display: 'inline-block' }}>{p.monthLabel}</span>
               </th>
-              <th rowSpan={2} className="sticky-corner-stat sticky-col-duty roster-total-col" style={{ background: 'var(--header-bg)', color: 'var(--header-fg)', width: 42, minWidth: 42, textAlign: 'center' }}>
+              <th rowSpan={2} className="sticky-corner-stat sticky-col-duty roster-total-col u-72f1f73">
                 Duty
               </th>
               <th rowSpan={2} className="sticky-corner-stat sticky-col-oc roster-total-col" style={{ background: '#4c1d95', color: '#f5f3ff', width: 42, minWidth: 42, textAlign: 'center' }}>
                 OC
               </th>
-              <th rowSpan={2} className="sticky-corner-stat sticky-col-hours roster-total-col" style={{ background: 'var(--header-bg)', color: 'var(--header-fg)', width: 42, minWidth: 42, textAlign: 'center' }}>
+              <th rowSpan={2} className="sticky-corner-stat sticky-col-hours roster-total-col u-72f1f73">
                 Hrs
               </th>
               <th rowSpan={2} className="sticky-corner-stat sticky-col-off roster-total-col" style={{ background: 'var(--header-bg)', color: 'rgba(248, 250, 252, 0.85)', width: 42, minWidth: 42, textAlign: 'center' }}>
@@ -547,19 +547,19 @@ export default function RosterGrid(p: RosterGridProps) {
 
       {/* Legend Strip */}
       <div className="no-print" style={{ marginTop: 8, display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'center', fontSize: 12, color: 'var(--text-secondary)' }}>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+        <span className="u-9f4ce97">
           <span style={{ width: 14, height: 14, borderRadius: 3, background: 'var(--surface)', border: '1px solid var(--border)', boxShadow: 'inset 3px 0 0 0 var(--accent)', display: 'inline-block' }} />
           Shift color bar = Working shift
         </span>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+        <span className="u-9f4ce97">
           <span style={{ width: 8, height: 8, borderRadius: 999, background: 'var(--violet)', display: 'inline-block' }} />
           Violet dot = Standby (OC/DWP/ERP)
         </span>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+        <span className="u-9f4ce97">
           <span className="cell-leave" style={{ width: 14, height: 14, borderRadius: 3, backgroundColor: 'var(--surface-muted)', border: '1px solid var(--border)', display: 'inline-block' }} />
           Muted / stripe = Off / Rest / Leave / Holiday
         </span>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+        <span className="u-9f4ce97">
           <span style={{ width: 8, height: 8, borderRadius: 2, background: 'var(--teal)', display: 'inline-block' }} />
           Teal / Rose dot = PM scheduled / overdue
         </span>

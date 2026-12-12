@@ -340,7 +340,7 @@ export default function OrgChart(p: Props) {
           </span>
         </div>
 
-        <div className="row-wrap" style={{ marginLeft: 'auto' }}>
+        <div className="row-wrap u-margin-left-auto">
           {p.canEdit && (
             <>
               <button
@@ -488,7 +488,7 @@ export default function OrgChart(p: Props) {
                     <span>Support group</span>
                     <span>Advisory &amp; control</span>
                   </div>
-                  <div className="row-wrap" style={{ gap: 6 }}>{supportGroup.map((s) => renderPersonCard(s, true))}</div>
+                  <div className="row-wrap u-gap-6px">{supportGroup.map((s) => renderPersonCard(s, true))}</div>
                 </div>
               </div>
             )}
@@ -520,7 +520,7 @@ export default function OrgChart(p: Props) {
                 {headLeadmen.length > 0 && (
                   <>
                     <StemDown />
-                    <div className="row-sm" style={{ justifyContent: 'center' }}>
+                    <div className="row-sm u-justify-content-center">
                       {headLeadmen.map((lm) => (
                         <div key={lm.id} className="w-full" style={{ minWidth: 0, width: '100%' }}>
                           {renderPersonCard(lm, true)}

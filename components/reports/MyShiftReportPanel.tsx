@@ -54,8 +54,8 @@ type Props = {
 
 export default function MyShiftReportPanel(p: Props) {
   return (
-    <div style={{ display: 'grid', gap: 12 }}>
-      <div className="no-print card mobile-toolbar-compact" style={{ padding: 14, display: 'grid', gap: 12 }}>
+    <div className="u-display-grid-gap-12px">
+      <div className="no-print card mobile-toolbar-compact u-f0bc706">
         {p.activeReportForMy?.status === 'returned' && p.activeReportForMy.head_remarks && (
           <div style={{ padding: '8px 12px', borderRadius: 6, background: 'var(--danger-bg)', border: '1px solid var(--danger-border)', color: 'var(--danger-fg)', fontSize: 12.5 }}>
             <strong>Returned by Head:</strong> {p.activeReportForMy.head_remarks}
@@ -63,7 +63,7 @@ export default function MyShiftReportPanel(p: Props) {
         )}
 
         <div className="report-meta-grid--structured">
-          <div className="field-label report-meta-span-3" style={{ fontSize: 12 }}>
+          <div className="field-label report-meta-span-3 u-font-size-12px">
             <span>Report Date</span>
             <DatePickerButton
               value={p.reportDate}
@@ -77,7 +77,7 @@ export default function MyShiftReportPanel(p: Props) {
             />
           </div>
 
-          <label className="field-label report-meta-span-4" style={{ fontSize: 12 }}>
+          <label className="field-label report-meta-span-4 u-font-size-12px">
             Shift
             <select
               className="input"
@@ -102,7 +102,7 @@ export default function MyShiftReportPanel(p: Props) {
             </select>
           </label>
 
-          <label className="field-label report-meta-span-5" style={{ fontSize: 12 }}>
+          <label className="field-label report-meta-span-5 u-font-size-12px">
             Assigned Department Head *
             <select
               className="input"
@@ -119,7 +119,7 @@ export default function MyShiftReportPanel(p: Props) {
             </select>
           </label>
 
-          <label className="field-label report-meta-span-6" style={{ fontSize: 12 }}>
+          <label className="field-label report-meta-span-6 u-font-size-12px">
             Prepared By
             <input
               className="input"
@@ -129,7 +129,7 @@ export default function MyShiftReportPanel(p: Props) {
             />
           </label>
 
-          <label className="field-label report-meta-span-6" style={{ fontSize: 12 }}>
+          <label className="field-label report-meta-span-6 u-font-size-12px">
             Designation / Title
             <input
               className="input"
@@ -140,8 +140,8 @@ export default function MyShiftReportPanel(p: Props) {
           </label>
 
           <div className="report-meta-span-12 report-sig-strip">
-            <div className="row-wrap" style={{ gap: 8, alignItems: 'center' }}>
-              <span style={{ fontSize: 12, fontWeight: 700 }}>
+            <div className="row-wrap u-align-items-center-gap-8px">
+              <span className="u-font-size-12px-font-weight-700">
                 {p.isLocked ? 'Prepared Signature' : 'Prepared Signature (Profile, Optional)'}
               </span>
               {(p.isLocked ? (p.activeReportForMy?.prepared_signature_data ?? null) : p.preparedSig) ? (
@@ -156,7 +156,7 @@ export default function MyShiftReportPanel(p: Props) {
               )}
             </div>
             {!p.isLocked && (
-              <div className="row-wrap" style={{ gap: 6 }}>
+              <div className="row-wrap u-gap-6px">
                 <button
                   type="button"
                   className="btn btn-xs"
@@ -203,9 +203,9 @@ export default function MyShiftReportPanel(p: Props) {
           {p.autoShiftHint ? ` · ${p.autoShiftHint}` : ''}
         </div>
 
-        <div className="row-between-wrap" style={{ gap: 8 }}>
-          <div className="row-xs" style={{ gap: 8 }}>
-            <strong style={{ fontSize: 13 }}>Activity Entries</strong>
+        <div className="row-between-wrap u-gap-8px">
+          <div className="row-xs u-gap-8px">
+            <strong className="u-font-size-13px">Activity Entries</strong>
             <Badge tone="neutral" size="sm">{p.entries.length}</Badge>
           </div>
           <div className="mobile-action-grid">

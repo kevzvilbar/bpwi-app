@@ -25,8 +25,8 @@ export default function AccomplishmentReports(p: AccomplishmentReportsProps) {
     <div className="card-pad w-full" style={{ maxWidth: 1360, margin: '0 auto', display: 'grid', gap: 12 }}>
       {/* Top Toolbar */}
       <div className="no-print card mobile-toolbar-compact" style={{ padding: '10px 14px', display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-        <div style={{ display: 'flex', flexDirection: 'column' }}>
-          <h1 className="page-title" style={{ fontSize: 15 }}>Daily Accomplishment Reports</h1>
+        <div className="u-6b4bbac">
+          <h1 className="page-title u-font-size-15px">Daily Accomplishment Reports</h1>
           <span style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
             BPEMS-F-002 · End-of-Shift Technical &amp; Project Report
           </span>
@@ -49,7 +49,7 @@ export default function AccomplishmentReports(p: AccomplishmentReportsProps) {
           />
         )}
 
-        <div className="mobile-action-grid" style={{ marginLeft: 'auto' }}>
+        <div className="mobile-action-grid u-margin-left-auto">
           {p.canVerify && (
             <a
               href="/api/reports/leave-export"

@@ -164,7 +164,7 @@ export default function WellPulloutFields({
     placeholders?: readonly [string, string, string],
     compactCols = false,
   ) => (
-    <div style={{ display: 'grid', gap: 4 }}>
+    <div className="u-display-grid-gap-4px">
       <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text)' }}>{title}</span>
       <div
         style={{
@@ -256,10 +256,10 @@ export default function WellPulloutFields({
     .join(' · ');
 
   return (
-    <div style={{ display: 'grid', gap: 10 }}>
+    <div className="u-display-grid-gap-10px">
       {/* Section 1 */}
       <div className="card" style={{ ...SECTION_STYLE, borderColor: 'var(--accent)' }}>
-        <strong style={{ fontSize: 12, color: 'var(--text)' }}>
+        <strong className="u-color-var-text-font-size-12px">
           1. To Be Filled Up By Contractor / Site Coordinator
         </strong>
         <div style={GRID_3_STYLE}>
@@ -277,7 +277,7 @@ export default function WellPulloutFields({
 
       {/* Section 2 */}
       <div className="card" style={SECTION_STYLE}>
-        <strong style={{ fontSize: 12, color: 'var(--text)' }}>
+        <strong className="u-color-var-text-font-size-12px">
           2. Before Pull Out of Pump and Motor
         </strong>
         <div style={GRID_3_STYLE}>
@@ -309,10 +309,10 @@ export default function WellPulloutFields({
 
       {/* Section 3 */}
       <div className="card" style={SECTION_STYLE}>
-        <strong style={{ fontSize: 12, color: 'var(--text)' }}>
+        <strong className="u-color-var-text-font-size-12px">
           3. After Pull Out of Pump and Motor
         </strong>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(155px, 1fr))', gap: 8, alignItems: 'end' }}>
+        <div className="u-4f536db">
           {renderInputs([
             { key: 'afterPulloutTime', label: 'Time Completed (Pull-Out)', type: 'time' },
             { key: 'afterPulloutRemarks', label: 'Remarks', placeholder: 'e.g. MOTOR IN GOOD CONDITION. PUMP FOR REPLACEMENT.' },
@@ -358,7 +358,7 @@ export default function WellPulloutFields({
 
       {/* Section 4 */}
       <div className="card" style={SECTION_STYLE}>
-        <strong style={{ fontSize: 12, color: 'var(--text)' }}>
+        <strong className="u-color-var-text-font-size-12px">
           4. Before Installation Pump and Motor
         </strong>
         <div style={GRID_3_STYLE}>
@@ -370,7 +370,7 @@ export default function WellPulloutFields({
         </div>
         <div style={SUBHEADER_STYLE}>Installed Pump &amp; Motor Details</div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, fontSize: 11.5, color: 'var(--text)' }}>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+          <label className="u-0aef788">
             <input
               type="checkbox"
               checked={samePumpAsPulled}
@@ -390,7 +390,7 @@ export default function WellPulloutFields({
             />
             <span>Reinstall same Pump from Section 3</span>
           </label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+          <label className="u-0aef788">
             <input
               type="checkbox"
               checked={sameMotorAsPulled}
@@ -415,7 +415,7 @@ export default function WellPulloutFields({
           {samePumpAsPulled ? (
             <div style={LABEL_STYLE}>
               <span>Installed Pump (from Section 3)</span>
-              <div className="input" style={{ background: 'var(--surface-muted)', color: 'var(--text-secondary)', fontSize: 12, display: 'flex', alignItems: 'center' }}>
+              <div className="input u-4c52b31">
                 {[value.pulledPumpBrand, value.pulledPumpModel, value.pulledPumpStockNo].filter(Boolean).join(' · ') || 'Fill Pump Details in Section 3'}
               </div>
             </div>
@@ -430,7 +430,7 @@ export default function WellPulloutFields({
           {sameMotorAsPulled ? (
             <div style={LABEL_STYLE}>
               <span>Installed Motor (from Section 3)</span>
-              <div className="input" style={{ background: 'var(--surface-muted)', color: 'var(--text-secondary)', fontSize: 12, display: 'flex', alignItems: 'center' }}>
+              <div className="input u-4c52b31">
                 {[value.pulledMotorBrand, value.pulledMotorHpVoltPhase, value.pulledMotorSerialNo].filter(Boolean).join(' · ') || 'Fill Motor Details in Section 3'}
               </div>
             </div>
@@ -444,7 +444,7 @@ export default function WellPulloutFields({
           {renderEquipStatus('Motor Status', 'installMotorStatus')}
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 10 }}>
-          <div style={{ display: 'grid', gap: 6, padding: 8, borderRadius: 8, border: '1px solid var(--border-light)' }}>
+          <div className="u-36aadf9">
             {renderTriplet(
               'Before Splicing IR (≥ 100 MΩ)',
               ['motorIrBeforeSpliceL1', 'motorIrBeforeSpliceL2', 'motorIrBeforeSpliceL3'],
@@ -454,7 +454,7 @@ export default function WellPulloutFields({
             )}
             {autoBadge(accept.beforeSplice, accept.beforeSplice === 'OK')}
           </div>
-          <div style={{ display: 'grid', gap: 6, padding: 8, borderRadius: 8, border: '1px solid var(--border-light)' }}>
+          <div className="u-36aadf9">
             {renderTriplet(
               'After Splicing IR (≥ 2 MΩ)',
               ['splicedIrL1', 'splicedIrL2', 'splicedIrL3'],
@@ -474,8 +474,8 @@ export default function WellPulloutFields({
 
       {/* Section 5 */}
       <div className="card" style={SECTION_STYLE}>
-        <strong style={{ fontSize: 12, color: 'var(--text)' }}>5. After Installation</strong>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(155px, 1fr))', gap: 8, alignItems: 'end' }}>
+        <strong className="u-color-var-text-font-size-12px">5. After Installation</strong>
+        <div className="u-4f536db">
           {renderInputs([
             { key: 'afterInstallTime', label: 'Time Tested (Post-Install)', type: 'time' },
             { key: 'afterInstallRemarks', label: 'Remarks', placeholder: 'e.g. ALL GOOD. NO LEAKS AFTER ACTIVITY COMPLETION.' },
@@ -508,7 +508,7 @@ export default function WellPulloutFields({
           ['231', '233', '235'],
         )}
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', fontSize: 11 }}>
-          <span style={{ color: 'var(--text-muted)' }}>Auto-checked acceptance:</span>
+          <span className="u-color-var-text-muted">Auto-checked acceptance:</span>
           {autoBadge(`IR ≥ 2 MΩ: ${accept.ir2Meg || '—'}`, accept.ir2Meg === 'YES')}
           {autoBadge(`Current unbalance ≤ 14%: ${accept.currentUnbalance || '—'}`, accept.currentUnbalance === 'YES')}
           {autoBadge(`Voltage ±10% of 230 V: ${accept.voltageVariation || '—'}`, accept.voltageVariation === 'YES')}
@@ -555,21 +555,14 @@ export default function WellPulloutFields({
 
       {/* Section 6 & 7 */}
       <div className="card" style={SECTION_STYLE}>
-        <strong style={{ fontSize: 12, color: 'var(--text)' }}>
+        <strong className="u-color-var-text-font-size-12px">
           6. Results of Operation &amp; 7. Over All Remarks / Signatories
         </strong>
         <div style={GRID_3_STYLE}>
           <div style={LABEL_STYLE}>
             <span>6. Duration (auto-computed)</span>
             <div
-              className="input"
-              style={{
-                background: 'var(--surface-muted)',
-                color: 'var(--text-secondary)',
-                fontSize: 12,
-                display: 'flex',
-                alignItems: 'center',
-              }}
+              className="input u-4c52b31"
             >
               {value.operationDuration ||
                 computePulloutDuration(
@@ -589,26 +582,18 @@ export default function WellPulloutFields({
         <label style={LABEL_STYLE}>
           7. Over All Remarks (also saved as Field Notes)
           <textarea
-            className="input"
+            className="input u-min-height-54px"
             rows={2}
             value={value.overallRemarks}
             placeholder="e.g. PUMP REPLACED. ALL GOOD AFTER INSTALLATION"
             onChange={(e) => setField('overallRemarks', e.target.value)}
-            style={{ minHeight: 54 }}
           />
         </label>
         <div style={GRID_3_STYLE}>
           <div style={LABEL_STYLE}>
             <span>Performed by (Contractor / Crew)</span>
             <div
-              className="input"
-              style={{
-                background: 'var(--surface-muted)',
-                color: 'var(--text-secondary)',
-                fontSize: 12,
-                display: 'flex',
-                alignItems: 'center',
-              }}
+              className="input u-4c52b31"
             >
               {performedBySummary || value.performedByContractor || 'Auto-filled from Lead Operator & Crew'}
             </div>

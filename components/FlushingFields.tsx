@@ -297,8 +297,7 @@ export default function FlushingFields({ fields, setFields }: FlushingFieldsProp
             {showCustomMu && (
               <FormField label="Custom μ (0.01 – 1.00)" className="w-full">
                 <input
-                  className="input"
-                  style={{ maxWidth: 180 }}
+                  className="input u-max-width-180px"
                   type="number"
                   min="0.01"
                   max="1"
@@ -357,7 +356,7 @@ export default function FlushingFields({ fields, setFields }: FlushingFieldsProp
             <span>{summary.computedPointCount} of {summary.blowOffPoints.length} point(s) computed</span>
           </div>
           {summary.hasHighPressureDropWarning && (
-            <div className="text-xs" style={{ color: 'var(--warn-fg)' }}>
+            <div className="text-xs u-color-var-warn-fg">
               Note: Verify residual operating pressure right at the open blow-off — static system pressure on ≥40 mm outlets overestimates discharge when main pressure drops during flushing.
             </div>
           )}

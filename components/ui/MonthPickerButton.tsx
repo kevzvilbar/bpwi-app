@@ -56,16 +56,7 @@ export function MonthPickerButton({
         onChange={(e) => {
           if (e.target.value) onChange(e.target.value);
         }}
-        style={{
-          position: 'absolute',
-          inset: 0,
-          width: '100%',
-          height: '100%',
-          opacity: 0,
-          cursor: 'pointer',
-          border: 0,
-          margin: 0,
-        }}
+        className="u-8b49879"
       />
     </span>
   );

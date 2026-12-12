@@ -98,11 +98,10 @@ export default function InventoryLedgerTab(p: InventoryLedgerTabProps) {
           ]}
         />
         <select
-          className="input"
+          className="input u-7527bef"
           aria-label="Filter ledger by item"
           value={p.ledgerItemId}
           onChange={(e) => p.onChangeLedgerItemId(e.target.value)}
-          style={{ flex: '1 1 200px', maxWidth: 300, minWidth: 0 }}
         >
           <option value="all">All Consumables</option>
           {p.items.map((it) => (
@@ -144,8 +143,8 @@ export default function InventoryLedgerTab(p: InventoryLedgerTabProps) {
                   }}
                 >
                   <div className="row-between" style={{ alignItems: 'flex-start' }}>
-                    <div style={{ minWidth: 0 }}>
-                      <div className="font-bold" style={{ fontSize: 13 }}>{m.site_name}</div>
+                    <div className="u-min-width-0">
+                      <div className="font-bold u-font-size-13px">{m.site_name}</div>
                       <div className="text-secondary-xs">{it?.name ?? 'Unknown item'}</div>
                     </div>
                     <div
@@ -191,15 +190,15 @@ export default function InventoryLedgerTab(p: InventoryLedgerTabProps) {
           <div className="responsive-table-wrap scroll-x">
             <table className="data-table data-table-sticky">
               <thead>
-                <tr style={{ textAlign: 'left' }}>
+                <tr className="u-text-align-left">
                   <th>Date</th>
                   <th>Site / Well</th>
                   <th>Consumable</th>
                   <th>Type</th>
-                  <th style={{ textAlign: 'right' }}>Change</th>
+                  <th className="u-text-align-right">Change</th>
                   <th>Ref / By</th>
                   <th>Notes</th>
-                  {p.canManage && <th style={{ textAlign: 'right' }}>Actions</th>}
+                  {p.canManage && <th className="u-text-align-right">Actions</th>}
                 </tr>
               </thead>
               <tbody>
@@ -217,10 +216,10 @@ export default function InventoryLedgerTab(p: InventoryLedgerTabProps) {
                   const who = m.created_by ? (p.userNameById[m.created_by] ?? 'Staff') : '';
                   return (
                     <tr key={m.id}>
-                      <td className="tabular-nums" style={{ whiteSpace: 'nowrap' }} title={m.movement_date}>
+                      <td className="tabular-nums u-white-space-nowrap" title={m.movement_date}>
                         {formatShortDayDate(m.movement_date)}
                       </td>
-                      <td style={{ fontWeight: 600 }}>{m.site_name}</td>
+                      <td className="u-font-weight-600">{m.site_name}</td>
                       <td>{it?.name ?? 'Unknown item'}</td>
                       <td>
                         <Badge tone={isAuto ? 'info' : isPositive ? 'ok' : 'warn'} size="sm">
@@ -239,12 +238,12 @@ export default function InventoryLedgerTab(p: InventoryLedgerTabProps) {
                         {isPositive ? '+' : ''}
                         {formatInventoryQtyWithPack(Number(m.quantity_delta), it)}
                       </td>
-                      <td style={{ color: 'var(--text-secondary)' }}>
+                      <td className="u-color-var-text-secondary">
                         {[m.reference_no, who].filter(Boolean).join(' · ') || '—'}
                       </td>
-                      <td style={{ color: 'var(--text-secondary)' }}>{m.notes ?? '—'}</td>
+                      <td className="u-color-var-text-secondary">{m.notes ?? '—'}</td>
                       {p.canManage && (
-                        <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                        <td className="u-7783fdb">
                           {renderRowActions(m)}
                         </td>
                       )}
@@ -256,7 +255,7 @@ export default function InventoryLedgerTab(p: InventoryLedgerTabProps) {
           </div>
 
           {p.movementsCount < p.totalMovements && (
-            <div className="row-between-wrap" style={{ paddingTop: 4 }}>
+            <div className="row-between-wrap u-padding-top-4px">
               <span className="text-secondary-xs">
                 Showing {p.movementsCount} of {p.totalMovements} movements
               </span>

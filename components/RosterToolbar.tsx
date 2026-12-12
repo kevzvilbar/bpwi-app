@@ -126,7 +126,7 @@ export default function RosterToolbar(p: RosterToolbarProps) {
         )}
 
         <div className="desktop-only" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', fontSize: 11.5 }}>
-          <strong style={{ color: 'var(--text)' }} title={p.today}>Today ({formatShortDayDate(p.today)}):</strong>
+          <strong className="u-color-var-text" title={p.today}>Today ({formatShortDayDate(p.today)}):</strong>
           <Badge tone="ok" size="sm">{p.todayCoverage.duty} On Duty</Badge>
           <Badge tone="violet" size="sm">{p.todayCoverage.sb} Standby</Badge>
           <Badge tone="neutral" size="sm">{p.todayCoverage.off} Off</Badge>
@@ -312,7 +312,7 @@ export default function RosterToolbar(p: RosterToolbarProps) {
         >
           <strong style={{ color: 'var(--text-secondary)', textTransform: 'uppercase', fontSize: 10.5 }}>Shift Legend:</strong>
           {p.shifts.map((s) => (
-            <span key={s.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+            <span key={s.id} className="u-9f4ce97">
               <span
                 style={{
                   background: s.background_color,
@@ -326,10 +326,10 @@ export default function RosterToolbar(p: RosterToolbarProps) {
               >
                 {formatShiftCode(s.code)}
               </span>
-              <span style={{ color: 'var(--text-secondary)' }}>{s.description ?? (s.is_off ? 'Off' : 'Duty')}</span>
+              <span className="u-color-var-text-secondary">{s.description ?? (s.is_off ? 'Off' : 'Duty')}</span>
             </span>
           ))}
-          <span style={{ color: 'var(--text-secondary)' }}>· Duty cells without an area code show <b>{DEFAULT_STATION_CODE}</b></span>
+          <span className="u-color-var-text-secondary">· Duty cells without an area code show <b>{DEFAULT_STATION_CODE}</b></span>
         </div>
       )}
 
@@ -398,10 +398,10 @@ export default function RosterToolbar(p: RosterToolbarProps) {
                   marginRight: 2,
                 }}
               >
-                <option value="direct" style={{ background: 'var(--surface)', color: 'var(--text)' }}>
+                <option value="direct" className="u-48ab9f6">
                   {primaryModeLabel}
                 </option>
-                <option value="copy" style={{ background: 'var(--surface)', color: 'var(--text)' }}>
+                <option value="copy" className="u-48ab9f6">
                   Copy &amp; Paste Mode
                 </option>
               </select>
@@ -466,7 +466,7 @@ export default function RosterToolbar(p: RosterToolbarProps) {
             );
           })}
 
-          <span style={{ width: 1, height: 18, background: 'var(--border)', margin: '0 3px' }} />
+          <span className="u-f03c4ac" />
           <span style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Area / Leave:</span>
           <button
             className="chip-btn"
@@ -522,7 +522,7 @@ export default function RosterToolbar(p: RosterToolbarProps) {
             );
           })}
 
-          <span style={{ width: 1, height: 18, background: 'var(--border)', margin: '0 3px' }} />
+          <span className="u-f03c4ac" />
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
             <button
               className="btn"
@@ -618,7 +618,7 @@ export default function RosterToolbar(p: RosterToolbarProps) {
             <strong>Active Edit Window:</strong> edits now apply directly to the live schedule. You still have{' '}
             <b>{p.draftItems.length}</b> unsubmitted draft proposal item{p.draftItems.length === 1 ? '' : 's'} saved from before this window.
           </span>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <div className="u-2075ffb">
             <Link href="/requests" className="btn" style={{ padding: '3px 10px', fontSize: 12, textDecoration: 'none' }}>
               View Requests
             </Link>

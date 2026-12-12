@@ -359,7 +359,7 @@ export default function NwrbManager(p: NwrbManagerProps) {
               >
                 More
               </button>
-              <div className="row-wrap desktop-only-flex" style={{ gap: 6 }}>
+              <div className="row-wrap desktop-only-flex u-gap-6px">
                 {p.canLogReadings && !schemaMissing && activeSources.length > 0 && (
                   <button
                     type="button"

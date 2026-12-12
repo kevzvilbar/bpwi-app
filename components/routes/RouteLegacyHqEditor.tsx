@@ -120,9 +120,9 @@ export default function RouteLegacyHqEditor({
             </AlertBanner>
           )}
           <div className="text-sm font-bold">Plant / Base HQ Coordinates (saved in this browser)</div>
-          <div className="row-wrap" style={{ alignItems: 'end' }}>
+          <div className="row-wrap u-align-items-end">
             {hqInputs.map((f) => (
-              <label key={f.label} className="field-label" style={{ flex: '1 1 140px', minWidth: 0 }}>
+              <label key={f.label} className="field-label u-flex-1-1-140px-min-width-0">
                 <span>{f.label}</span>
                 <input
                   className="input"

@@ -261,18 +261,18 @@ export default function EmployeeAccomplishmentGenerator({
         : null;
 
   return (
-    <div style={{ display: 'grid', gap: 12 }}>
+    <div className="u-display-grid-gap-12px">
       {/* Generator Controls */}
-      <div className="no-print card mobile-toolbar-compact" style={{ padding: 14, display: 'grid', gap: 12 }}>
-        <div className="row-between-wrap" style={{ gap: 10 }}>
+      <div className="no-print card mobile-toolbar-compact u-f0bc706">
+        <div className="row-between-wrap u-gap-10px">
           <div>
-            <strong style={{ fontSize: 14 }}>Generate Employee BPEMS-F-002 Report</strong>
+            <strong className="u-font-size-14px">Generate Employee BPEMS-F-002 Report</strong>
             <div className="text-secondary-xs">
               Select any employee and date to pull their logged activities (Lead + Co-Operator/Crew), edit if needed, and print.
             </div>
           </div>
 
-          <div className="row-wrap" style={{ gap: 8 }}>
+          <div className="row-wrap u-gap-8px">
             <button
               type="button"
               className="btn btn-sm"
@@ -302,7 +302,7 @@ export default function EmployeeAccomplishmentGenerator({
         </div>
 
         <div className="report-meta-grid">
-          <label style={{ fontSize: 12, display: 'grid', gap: 4 }}>
+          <label className="u-4ec7f2f">
             Employee *
             <select
               className="input"
@@ -319,7 +319,7 @@ export default function EmployeeAccomplishmentGenerator({
             </select>
           </label>
 
-          <label style={{ fontSize: 12, display: 'grid', gap: 4 }}>
+          <label className="u-4ec7f2f">
             Report Date
             <input
               type="date"
@@ -357,7 +357,7 @@ export default function EmployeeAccomplishmentGenerator({
             </label>
           )}
 
-          <label style={{ fontSize: 12, display: 'grid', gap: 4 }}>
+          <label className="u-4ec7f2f">
             Prepared By
             <input
               className="input"
@@ -368,7 +368,7 @@ export default function EmployeeAccomplishmentGenerator({
             />
           </label>
 
-          <label style={{ fontSize: 12, display: 'grid', gap: 4 }}>
+          <label className="u-4ec7f2f">
             Designation / Title
             <input
               className="input"
@@ -379,7 +379,7 @@ export default function EmployeeAccomplishmentGenerator({
             />
           </label>
 
-          <label style={{ fontSize: 12, display: 'grid', gap: 4 }}>
+          <label className="u-4ec7f2f">
             Checked By
             <input
               className="input"
@@ -390,7 +390,7 @@ export default function EmployeeAccomplishmentGenerator({
             />
           </label>
 
-          <label style={{ fontSize: 12, display: 'grid', gap: 4 }}>
+          <label className="u-4ec7f2f">
             Checked By Title
             <input
               className="input"
@@ -405,20 +405,20 @@ export default function EmployeeAccomplishmentGenerator({
         {errMsg && <AlertBanner tone="danger">{errMsg}</AlertBanner>}
         {paviaWarn && <AlertBanner tone="warn">{paviaWarn}</AlertBanner>}
         {!errMsg && infoMsg && selectedOpId && (
-          <div style={{ fontSize: 12, color: 'var(--text-secondary)', fontWeight: 600 }}>
+          <div className="u-aa21358">
             {infoMsg}
           </div>
         )}
 
         {savedReport && selectedOpId && (
           <AlertBanner tone="info">
-            <div className="row-between-wrap" style={{ gap: 8 }}>
+            <div className="row-between-wrap u-gap-8px">
               <span>
                 <b>{selectedOp?.full_name ?? 'Employee'}</b> already has a saved{' '}
                 <b>{savedReport.status.toUpperCase()}</b> report for {reportDate} ({savedReport.entries.length} row
                 {savedReport.entries.length === 1 ? '' : 's'}).
               </span>
-              <div className="row-wrap" style={{ gap: 6 }}>
+              <div className="row-wrap u-gap-6px">
                 <button
                   type="button"
                   className={`btn btn-sm ${sourceMode === 'saved' ? 'btn-primary' : ''}`}
@@ -445,7 +445,7 @@ export default function EmployeeAccomplishmentGenerator({
 
         {selectedOpId && (
           <>
-            <div className="row-between-wrap" style={{ gap: 8 }}>
+            <div className="row-between-wrap u-gap-8px">
               <button
                 type="button"
                 className="btn btn-sm"

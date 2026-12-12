@@ -167,7 +167,7 @@ function LoginForm() {
             <h1 style={{ fontSize: 20, fontWeight: 700, letterSpacing: '-0.025em', margin: '2px 0 0', color: 'var(--text)' }}>Plant Operations Schedule</h1>
           </div>
         </div>
-        <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: '0 0 14px' }}>
+        <p className="u-1c94fe4">
           {mode === 'signin'
             ? 'Sign in to manage schedules, field activity logs, maintenance, and job orders.'
             : mode === 'signup'
@@ -219,13 +219,13 @@ function LoginForm() {
         )}
 
         {configWarning && (
-          <div style={{ marginBottom: 14 }}>
+          <div className="u-margin-bottom-14px">
             <AlertBanner tone="danger">
               <div>{configWarning}</div>
               {(!isConfigured || urlError === 'missing_config') && (
                 <details style={{ marginTop: 6, fontSize: 12, color: 'var(--danger-fg)' }}>
                   <summary style={{ cursor: 'pointer', fontWeight: 600 }}>Administrator setup details</summary>
-                  <div style={{ marginTop: 4 }}>
+                  <div className="u-margin-top-4px">
                     Set <code>NEXT_PUBLIC_SUPABASE_URL</code> and <code>NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY</code> (or{' '}
                     <code>NEXT_PUBLIC_SUPABASE_ANON_KEY</code>) in Vercel / <code>.env.local</code>, then redeploy.
                   </div>
@@ -236,14 +236,14 @@ function LoginForm() {
         )}
 
         {info && (
-          <div style={{ marginBottom: 14 }}>
+          <div className="u-margin-bottom-14px">
             <AlertBanner tone="ok">{info}</AlertBanner>
           </div>
         )}
 
-        <form onSubmit={submit} style={{ display: 'grid', gap: 12 }}>
+        <form onSubmit={submit} className="u-display-grid-gap-12px">
           {mode === 'signup' && (
-            <label style={{ display: 'grid', gap: 4, fontSize: 13, fontWeight: 500 }}>
+            <label className="u-ad498c7">
               Full name
               <input
                 className="input"
@@ -255,13 +255,13 @@ function LoginForm() {
                 required
                 disabled={loading}
               />
-              <span style={{ fontSize: 12, fontWeight: 400, color: 'var(--text-muted)' }}>
+              <span className="u-f5964ec">
                 Enter your full name as listed on the employee roster so an admin can validate and approve your account.
               </span>
             </label>
           )}
           {mode !== 'reset' && (
-            <label style={{ display: 'grid', gap: 4, fontSize: 13, fontWeight: 500 }}>
+            <label className="u-ad498c7">
               Email
               <input
                 className="input"
@@ -276,8 +276,8 @@ function LoginForm() {
             </label>
           )}
           {mode !== 'forgot' && (
-            <label style={{ display: 'grid', gap: 4, fontSize: 13, fontWeight: 500 }}>
-              <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <label className="u-ad498c7">
+              <span className="u-2efdb64">
                 <span>{mode === 'reset' ? 'New password' : 'Password'}</span>
                 {mode === 'signin' && (
                   <button
@@ -301,14 +301,14 @@ function LoginForm() {
                 disabled={loading}
               />
               {(mode === 'signup' || mode === 'reset') && (
-                <span style={{ fontSize: 12, fontWeight: 400, color: 'var(--text-muted)' }}>
+                <span className="u-f5964ec">
                   Minimum 12 characters.
                 </span>
               )}
             </label>
           )}
           {(mode === 'signup' || mode === 'reset') && (
-            <label style={{ display: 'grid', gap: 4, fontSize: 13, fontWeight: 500 }}>
+            <label className="u-ad498c7">
               Confirm password
               <input
                 className="input"
@@ -352,10 +352,10 @@ function LoginForm() {
           )}
         </form>
         <div style={{ marginTop: 14, fontSize: 12, color: 'var(--text-muted)', lineHeight: 1.45 }}>
-          <p style={{ margin: 0 }}>
+          <p className="u-margin-0">
             Internal BP Waterworks, Inc. operations platform. Access and logs are governed by company data privacy policy.
           </p>
-          <details style={{ marginTop: 6 }}>
+          <details className="u-margin-top-6px">
             <summary style={{ cursor: 'pointer', fontWeight: 600, color: 'var(--text-secondary)' }}>
               Data privacy &amp; photo retention notice
             </summary>

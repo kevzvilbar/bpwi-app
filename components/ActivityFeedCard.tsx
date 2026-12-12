@@ -96,8 +96,7 @@ export default function ActivityFeedCard({
 
   return (
     <div
-      className="card card-pad stack-sm"
-      style={{ display: 'flex', flexDirection: 'column' }}
+      className="card card-pad stack-sm u-6b4bbac"
     >
       <div className="row-between">
         <span className="badge">
@@ -259,7 +258,7 @@ export default function ActivityFeedCard({
 
       {/* Photo thumbnails or purged notice */}
       {act.photos_purged_at ? (
-        <div className="text-muted-xs" style={{ fontStyle: 'italic' }}>
+        <div className="text-muted-xs u-font-style-italic">
           Photos auto-purged after storage retention ({act.photos_purged_at.slice(0, 10)}).
         </div>
       ) : Array.isArray(act.photo_urls) && act.photo_urls.length > 0 ? (
@@ -280,7 +279,7 @@ export default function ActivityFeedCard({
             })}
           </div>
           {act.photo_hold || act.status === 'flagged' ? (
-            <span className="text-secondary-xs" style={{ color: 'var(--warn-fg)' }}>
+            <span className="text-secondary-xs u-color-var-warn-fg">
               {act.photo_hold ? 'Protected by supervisor evidence hold (max 365d)' : 'Flagged log exempt from auto-purge (max 365d)'}
             </span>
           ) : (
@@ -363,7 +362,7 @@ export default function ActivityFeedCard({
               </button>
             )}
             {canDelete && (
-              <div style={{ marginLeft: 'auto' }}>
+              <div className="u-margin-left-auto">
                 <DropdownMenu
                   label="⋯"
                   ariaLabel="More log actions"
@@ -377,7 +376,7 @@ export default function ActivityFeedCard({
       </div>
 
       {isFlagging && (
-        <div className="row-wrap" style={{ gap: 6, marginTop: 4 }}>
+        <div className="row-wrap u-gap-6px-margin-top-4px">
           <input
             className="input flex-1"
             placeholder="Reason for flagging…"

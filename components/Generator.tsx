@@ -161,20 +161,20 @@ export default function Generator(p: {
     <div style={{ padding: 14, maxWidth: 860, margin: '0 auto' }}>
       <div className="card" style={{ padding: 18, display: 'grid', gap: 12 }}>
         <h1 className="page-title">Generate Schedule</h1>
-        <p style={{ margin: 0, fontSize: 13, color: 'var(--text-secondary)' }}>
+        <p className="u-4882067">
           Repeat a shift cycle across a date range. Use shift codes separated by spaces; use <code>-</code> to leave a day blank.
         </p>
 
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          <label style={{ fontSize: 13, flex: '1 1 160px' }}>
+          <label className="u-flex-1-1-160px-font-size-13px">
             From <input type="date" className="input" value={start} onChange={(e) => setStart(e.target.value)} />
           </label>
-          <label style={{ fontSize: 13, flex: '1 1 160px' }}>
+          <label className="u-flex-1-1-160px-font-size-13px">
             To <input type="date" className="input" value={end} onChange={(e) => setEnd(e.target.value)} />
           </label>
         </div>
 
-        <label style={{ fontSize: 13 }}>
+        <label className="u-font-size-13px">
           Cycle pattern
           <input className="input" placeholder="e.g. 10-7 10-7 12-8 12-8 OFF" value={pattern} onChange={(e) => setPattern(e.target.value)} />
         </label>
@@ -209,7 +209,7 @@ export default function Generator(p: {
         </div>
 
         {unknown.length > 0 && (
-          <span role="alert" style={{ color: 'var(--danger)', fontSize: 12.5 }}>
+          <span role="alert" className="u-bf1a38e">
             Unknown shift code(s): {unknown.join(', ')}
           </span>
         )}
@@ -319,11 +319,11 @@ export default function Generator(p: {
           </div>
         )}
 
-        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+        <div className="u-240e353">
           <button className="btn btn-primary" disabled={!valid || busy} onClick={() => setConfirmOpen(true)}>
             {busy ? 'Generating…' : 'Generate'}
           </button>
-          <span style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
+          <span className="u-29c6331">
             {valid
               ? `${previewCount} assignments over ${days} days`
               : days > 400
@@ -339,14 +339,14 @@ export default function Generator(p: {
 
       {confirmOpen && (
         <div className="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="gen-confirm-title" onClick={() => setConfirmOpen(false)}>
-          <div className="modal-sheet" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 420, display: 'grid', gap: 12 }}>
-            <h2 id="gen-confirm-title" style={{ margin: 0, fontSize: 17 }}>
+          <div className="modal-sheet u-7407f33" onClick={(e) => e.stopPropagation()}>
+            <h2 id="gen-confirm-title" className="u-font-size-17px-margin-0">
               Confirm Schedule Generation
             </h2>
-            <p style={{ margin: 0, fontSize: 13.5, color: 'var(--text-secondary)' }}>
+            <p className="u-607090a">
               Generate <b>{previewCount}</b> assignments for <b>{sel.size}</b> operators ({mode === 'fill' ? 'filling empty days only' : 'overwriting existing days'})?
             </p>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+            <div className="u-116a793">
               <button className="btn" onClick={() => setConfirmOpen(false)}>
                 Cancel
               </button>

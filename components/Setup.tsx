@@ -415,13 +415,13 @@ export default function Setup(p: {
       <div hidden={tab === 'heads' || tab === 'holidays'}>
       {tab === 'users' && p.isAdmin && (
         <div className="card" style={{ padding: 12, marginBottom: 10, display: 'grid', gap: 6 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <strong style={{ fontSize: 13 }}>Sign-Up Access &amp; Domain Allowlist</strong>
-            <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+          <div className="u-5ff2624">
+            <strong className="u-font-size-13px">Sign-Up Access &amp; Domain Allowlist</strong>
+            <span className="u-567f4b5">
               Optional email domain restriction for single-org self sign-up (leave empty to allow any domain when sign-ups are enabled).
             </span>
           </div>
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          <div className="u-1a87edb">
             <input
               className="input"
               style={{ flex: '1 1 260px', minWidth: 200 }}
@@ -444,7 +444,7 @@ export default function Setup(p: {
             </button>
           </div>
           {signupDomainsErr && (
-            <div role="alert" style={{ fontSize: 12, color: 'var(--danger)' }}>
+            <div role="alert" className="u-color-var-danger-font-size-12px">
               {signupDomainsErr}
             </div>
           )}
@@ -458,12 +458,11 @@ export default function Setup(p: {
         <Toolbar>
           <input
             type="search"
-            className="input"
+            className="input u-7527bef"
             aria-label="Filter operators"
             placeholder="Filter by name, position, station, head…"
             value={opSearch}
             onChange={(e) => setOpSearch(e.target.value)}
-            style={{ flex: '1 1 200px', maxWidth: 300, minWidth: 0 }}
           />
           <div className="row-xs" role="group" aria-label="Filter operators by status">
             <ChipButton active={opStatusFilter === 'all'} size="xs" onClick={() => setOpStatusFilter('all')}>
@@ -476,7 +475,7 @@ export default function Setup(p: {
               Inactive ({inactiveOpsCount})
             </ChipButton>
           </div>
-          <span className="text-secondary-xs" style={{ marginLeft: 'auto' }}>
+          <span className="text-secondary-xs u-margin-left-auto">
             Use Deactivate to preserve schedule &amp; leave history.
           </span>
         </Toolbar>
@@ -492,7 +491,7 @@ export default function Setup(p: {
               filteredOperators.map(({ o, i }) => (
                 <div key={o.id ?? `mn${i}`} className="card card-pad-sm stack-xs">
                   <div className="row-between">
-                    <div className="row-xs" style={{ minWidth: 0 }}>
+                    <div className="row-xs u-min-width-0">
                       <span className="text-muted-xs font-bold">#{i + 1}</span>
                       <strong className="truncate">{o.full_name}</strong>
                     </div>
@@ -508,7 +507,7 @@ export default function Setup(p: {
                       Head: {headLabelMap.get(o.department_head_id) ?? 'Assigned'}
                     </div>
                   )}
-                  <div className="row-between-wrap" style={{ paddingTop: 4 }}>
+                  <div className="row-between-wrap u-padding-top-4px">
                     <span className="text-muted-xs">Order #{o.sort_order}</span>
                     <div className="row-xs">
                       <Button size="sm" variant="primary" onClick={() => openEditOperatorDrawer(o, i)}>
@@ -604,7 +603,7 @@ export default function Setup(p: {
             <tbody>
               {filteredOperators.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="text-center text-secondary-sm" style={{ padding: 20 }}>
+                  <td colSpan={9} className="text-center text-secondary-sm u-padding-20px">
                     No operators match your current search or filter.
                   </td>
                 </tr>
@@ -625,7 +624,7 @@ export default function Setup(p: {
                         {o.is_active ? 'Active' : 'Inactive'}
                       </Badge>
                     </td>
-                    <td className="text-right" style={{ whiteSpace: 'nowrap' }}>
+                    <td className="text-right u-white-space-nowrap">
                       <div className="row-xs" style={{ justifyContent: 'flex-end' }}>
                         <Button size="sm" onClick={() => openEditOperatorDrawer(o, i)}>
                           Edit
@@ -842,16 +841,16 @@ export default function Setup(p: {
           aria-labelledby="del-dialog-title"
           onClick={() => setConfirmDel(null)}
         >
-          <div className="modal-sheet" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 400, display: 'grid', gap: 12 }}>
-            <h2 id="del-dialog-title" style={{ margin: 0, fontSize: 16 }}>
+          <div className="modal-sheet u-e875932" onClick={(e) => e.stopPropagation()}>
+            <h2 id="del-dialog-title" className="u-font-size-16px-margin-0">
               Delete {confirmDel.label}?
             </h2>
-            <p style={{ margin: 0, fontSize: 13, color: 'var(--text-secondary)' }}>
+            <p className="u-4882067">
               {confirmDel.table === 'operators'
                 ? 'Permanently deletes this operator only if they have no schedule, standby, leave, or request history. Keep them deactivated instead to preserve historical records.'
                 : 'Schedule entries using this item may be affected.'}
             </p>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+            <div className="u-116a793">
               <button className="btn" onClick={() => setConfirmDel(null)}>
                 Cancel
               </button>

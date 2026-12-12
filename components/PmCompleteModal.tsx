@@ -148,7 +148,7 @@ export default function PmCompleteModal({
         style={{ maxWidth: 500, display: 'grid', gap: 12 }}
       >
         <div>
-          <h2 id="pm-complete-title" style={{ margin: 0, fontSize: 17 }}>
+          <h2 id="pm-complete-title" className="u-font-size-17px-margin-0">
             {mode === 'edit' ? 'Edit Actual Performers' : 'Who actually performed this PM?'}
           </h2>
           <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginTop: 3 }}>
@@ -162,14 +162,14 @@ export default function PmCompleteModal({
         </div>
 
         {/* Section 1: Planned Assignees */}
-        <div style={{ display: 'grid', gap: 6 }}>
+        <div className="u-display-grid-gap-6px">
           <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase' }}>
             Planned Assignees ({plannedIds.length})
           </div>
           {plannedIds.length === 0 ? (
-            <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>No personnel were pre-assigned.</div>
+            <div className="u-94a5240">No personnel were pre-assigned.</div>
           ) : (
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            <div className="u-2075ffb">
               {plannedIds.map((id) => {
                 const checked = selectedSet.has(id);
                 const isMe = id === currentOperatorId;
@@ -217,13 +217,13 @@ export default function PmCompleteModal({
 
         {/* Section 2: Unlisted Personnel / Substitutes */}
         {requireCurrentOperator ? (
-          <div style={{ display: 'grid', gap: 6 }}>
+          <div className="u-display-grid-gap-6px">
             {currentOperatorId && !plannedSet.has(currentOperatorId) && (
               <>
                 <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase' }}>
                   Substitute Performer (You)
                 </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                <div className="u-2075ffb">
                   <span
                     style={{
                       display: 'inline-flex',
@@ -256,7 +256,7 @@ export default function PmCompleteModal({
             </div>
           </div>
         ) : (
-          <div style={{ display: 'grid', gap: 6 }}>
+          <div className="u-display-grid-gap-6px">
             <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase' }}>
               Add Unlisted Personnel / Substitutes
             </div>
@@ -283,7 +283,7 @@ export default function PmCompleteModal({
               }}
             >
               {unlistedOperators.length === 0 ? (
-                <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>No matching personnel.</span>
+                <span className="u-94a5240">No matching personnel.</span>
               ) : (
                 unlistedOperators.map((o) => {
                   const checked = selectedSet.has(o.id);
@@ -361,7 +361,7 @@ export default function PmCompleteModal({
                 </div>
               )}
               {roles.absentPlannedIds.length > 0 && (
-                <div style={{ color: 'var(--text-secondary)' }}>
+                <div className="u-color-var-text-secondary">
                   Planned not participating (0 Done credit): {roles.absentPlannedIds.map(nameOf).join(', ')}
                 </div>
               )}
@@ -385,7 +385,7 @@ export default function PmCompleteModal({
           />
         </label>
 
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+        <div className="u-116a793">
           <button type="button" className="btn" onClick={onCancel} disabled={busy}>
             Cancel
           </button>

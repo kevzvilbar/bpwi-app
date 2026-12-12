@@ -54,11 +54,10 @@ function WaterQualityInputsBlock({
 
   return (
     <div
-      className="stack-xs"
-      style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--border-subtle)' }}
+      className="stack-xs u-a977768"
     >
-      <div className="row-between-wrap" style={{ gap: 6 }}>
-        <div className="text-secondary-xs" style={{ fontWeight: 600 }}>
+      <div className="row-between-wrap u-gap-6px">
+        <div className="text-secondary-xs u-font-weight-600">
           {isPavia ? 'Water Quality — Turbidity & TDS (Pavia Raw vs. Product)' : 'Water Quality — Turbidity & TDS'}
         </div>
         <div className="text-secondary-xs tabular-nums">
@@ -139,7 +138,7 @@ function WaterQualityInputsBlock({
           )}
         </div>
       ) : (
-        <div className="form-grid-sm" style={{ gap: 10 }}>
+        <div className="form-grid-sm u-gap-10px">
           <FormField label="Turbidity (NTU)">
             <input
               className="input tabular-nums"
@@ -259,8 +258,8 @@ export function PumpMonitoringFields({ fields, setFields, siteOrWell }: PlantFie
       </div>
       <WaterQualityInputsBlock fields={fields} patch={patch} siteOrWell={siteOrWell} />
       {vfdFields.length > 0 && (
-        <div className="stack-xs" style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--border-subtle)' }}>
-          <div className="text-secondary-xs" style={{ fontWeight: 600 }}>
+        <div className="stack-xs u-a977768">
+          <div className="text-secondary-xs u-font-weight-600">
             VFD Controller Set Frequency (optional, 0–60 Hz)
           </div>
           <div className={vfdFields.length >= 3 ? 'grid-3' : vfdFields.length === 2 ? 'form-grid-sm' : 'form-grid-xs'} style={{ gap: 10 }}>

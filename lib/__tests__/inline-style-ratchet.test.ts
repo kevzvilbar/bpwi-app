@@ -10,7 +10,7 @@ import path from 'node:path';
  *  - Went down? Great: lower BASELINE below to the new count so the gain cannot silently regress.
  * Counts source lines containing `style={{` in .tsx files under app/ and components/ (tests excluded).
  */
-const BASELINE = 2497;
+const BASELINE = 1403;
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {

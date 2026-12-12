@@ -25,7 +25,7 @@ export default function NwrbLoading() {
       </div>
 
       {/* Period / permittee filter toolbar */}
-      <div className="card card-pad-sm" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+      <div className="card card-pad-sm u-1a87edb">
         <Skeleton width={110} height={34} />
         <Skeleton width={150} height={34} />
         <Skeleton width={180} height={34} style={{ flex: '1 1 160px' }} />

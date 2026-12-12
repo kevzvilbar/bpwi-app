@@ -228,9 +228,9 @@ export default function PaviaCostRatesModal({
           />
         </FormField>
 
-        <div className="card card-pad-sm stack-xs" style={{ background: 'var(--surface-muted)' }}>
-          <div className="row-between-wrap" style={{ gap: 8 }}>
-            <div className="row-xs" style={{ gap: 6 }}>
+        <div className="card card-pad-sm stack-xs u-background-var-surface-muted">
+          <div className="row-between-wrap u-gap-8px">
+            <div className="row-xs u-gap-6px">
               <span className="text-secondary-xs font-bold">Power Meter Multiplier (CT/PT):</span>
               <Badge tone="info" size="sm">×{effectiveMultiplier}</Badge>
             </div>
@@ -241,13 +241,13 @@ export default function PaviaCostRatesModal({
             )}
           </div>
 
-          <div className="row-between-wrap" style={{ gap: 8 }}>
+          <div className="row-between-wrap u-gap-8px">
             <span className="text-secondary-xs font-bold">Consumables Inventory Unit Costs (Live):</span>
             <Link href="/inventory" className="btn btn-xs" onClick={onClose}>
               Edit in Inventory ↗
             </Link>
           </div>
-          <div className="row-wrap" style={{ gap: 6 }}>
+          <div className="row-wrap u-gap-6px">
             {INVENTORY_COST_ITEMS.map((item) => {
               const cost = unitCostsByCode.get(item.code) ?? 0;
               return (
@@ -261,7 +261,7 @@ export default function PaviaCostRatesModal({
 
         {legacyCount > 0 && (
           <AlertBanner tone="warn">
-            <div className="row-between-wrap" style={{ gap: 8 }}>
+            <div className="row-between-wrap u-gap-8px">
               <span className="text-xs">
                 {legacyCount} saved rate {legacyCount === 1 ? 'entry still has' : 'entries still have'} static material overrides that block Consumables Inventory prices.
               </span>
@@ -278,7 +278,7 @@ export default function PaviaCostRatesModal({
         )}
 
         {sortedRates.length > 0 && (
-          <div className="stack-xs" style={{ marginTop: 4 }}>
+          <div className="stack-xs u-margin-top-4px">
             <strong className="text-xs">Effective Tariff History</strong>
             <div className="scroll-x">
               <table className="data-table">
@@ -287,7 +287,7 @@ export default function PaviaCostRatesModal({
                     <th>Effective</th>
                     <th>Power Tariff</th>
                     <th>Note / Source</th>
-                    <th style={{ textAlign: 'right' }}>Actions</th>
+                    <th className="u-text-align-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -298,12 +298,12 @@ export default function PaviaCostRatesModal({
                         <td className="tabular-nums">{r.effective_date}</td>
                         <td className="tabular-nums">{formatPhp(Number(r.power_rate_per_kwh))}/kWh</td>
                         <td className="text-secondary-xs">
-                          <div className="row-wrap" style={{ gap: 6 }}>
+                          <div className="row-wrap u-gap-6px">
                             <span>{r.notes || 'Uses Consumables Inventory'}</span>
                             {hasLegacy && <Badge tone="warn" size="sm">Legacy overrides</Badge>}
                           </div>
                         </td>
-                        <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                        <td className="u-7783fdb">
                           <button type="button" className="btn btn-sm" onClick={() => loadIntoForm(r)}>
                             Edit
                           </button>{' '}

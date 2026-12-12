@@ -248,14 +248,14 @@ export default function GpsPinPickerModal(p: {
         onClick={(e) => e.stopPropagation()}
         style={{ maxWidth: 820, width: '100%', display: 'grid', gap: 10 }}
       >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+        <div className="u-5ff2624">
           <div>
             <h2 style={{ margin: 0, fontSize: 16.5 }}>{p.title ?? 'Pin Exact Location on Map'}</h2>
             <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
               Tap or drag the blue pin directly over the structure, well, or meter.
             </div>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div className="u-82c46bc">
             <SegmentedTabs
               ariaLabel="Pin picker map style"
               size="sm"
@@ -299,8 +299,8 @@ export default function GpsPinPickerModal(p: {
           }}
         />
 
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-          <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+        <div className="u-5ff2624">
+          <div className="u-567f4b5">
             {picked ? (
               <span>
                 Selected pin: <b className="tabular-nums">{picked.lat}, {picked.lng}</b> · Tagged as <b>Map Pin</b>
@@ -309,7 +309,7 @@ export default function GpsPinPickerModal(p: {
               <span>Click anywhere on the map to place a pin.</span>
             )}
           </div>
-          <div style={{ display: 'flex', gap: 8 }}>
+          <div className="u-display-flex-gap-8px">
             <button type="button" className="btn" onClick={p.onClose}>
               Cancel
             </button>

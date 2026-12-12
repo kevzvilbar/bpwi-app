@@ -5,15 +5,14 @@ export default function Loading() {
     <PageSkeletonShell label="Loading schedule" maxWidth={1440}>
       {/* Action & Filter Toolbar */}
       <div
-        className="card card-pad-sm"
-        style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}
+        className="card card-pad-sm u-7d76e46"
       >
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+        <div className="u-82c46bc">
           <Skeleton width={34} height={34} />
           <Skeleton width={136} height={34} />
           <Skeleton width={34} height={34} />
         </div>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <div className="u-180d237">
           <Skeleton width={88} height={32} radius={999} />
           <Skeleton width={88} height={32} radius={999} />
           <Skeleton width={88} height={32} radius={999} />
@@ -21,7 +20,7 @@ export default function Loading() {
       </div>
 
       {/* Paint Palette Bar (desktop only) */}
-      <div className="card card-pad-sm desktop-only" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+      <div className="card card-pad-sm desktop-only u-2075ffb">
         <Skeleton width={110} height={26} radius={999} />
         {Array.from({ length: 8 }).map((_, i) => (
           <Skeleton key={i} width={44} height={26} radius={6} />
@@ -43,14 +42,14 @@ export default function Loading() {
 
       {/* Mobile Day/Week Schedule Cards Skeleton */}
       <div className="mobile-only-schedule">
-        <div className="card card-pad-sm" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+        <div className="card card-pad-sm u-f1fe4eb">
           <Skeleton width={36} height={36} />
           <Skeleton width={140} height={20} />
           <Skeleton width={36} height={36} />
         </div>
         {Array.from({ length: 5 }).map((_, i) => (
           <div key={i} className="card card-pad-sm stack-xs">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+            <div className="u-f1fe4eb">
               <Skeleton width="52%" height={17} />
               <Skeleton width={76} height={22} radius={999} />
             </div>

@@ -110,8 +110,7 @@ export default function DutyMatrixSection({
         {dutyMatrix.length > 0 && (
           <button
             type="button"
-            className="btn btn-xs"
-            style={{ flexShrink: 0 }}
+            className="btn btn-xs u-flex-shrink-0"
             aria-expanded={matrixExpanded}
             onClick={onToggleExpanded}
           >
@@ -136,9 +135,9 @@ export default function DutyMatrixSection({
                   borderColor: isFiltered ? 'var(--accent)' : 'var(--border-light)',
                 }}
               >
-                <div className="row-between" style={{ alignItems: 'start' }}>
-                  <div style={{ minWidth: 0 }}>
-                    <div className="font-bold" style={{ fontSize: 13 }}>{row.op.full_name}</div>
+                <div className="row-between u-align-items-start">
+                  <div className="u-min-width-0">
+                    <div className="font-bold u-font-size-13px">{row.op.full_name}</div>
                     <div className="text-secondary-xs">
                       {row.shift ? formatShiftCode(row.shift.code) : 'Unscheduled'} ·{' '}
                       {row.area ? row.area.code : row.isOnDuty ? DEFAULT_STATION_CODE : '—'}
@@ -155,13 +154,12 @@ export default function DutyMatrixSection({
                       : '0 logs'}
                   </Badge>
                 </div>
-                <div className="row-between text-secondary-xs" style={{ gap: 6 }}>
-                  <span style={{ whiteSpace: 'nowrap' }}>Last: {row.lastTimestamp ? fmtTimeManila(row.lastTimestamp) : '—'}</span>
+                <div className="row-between text-secondary-xs u-gap-6px">
+                  <span className="u-white-space-nowrap">Last: {row.lastTimestamp ? fmtTimeManila(row.lastTimestamp) : '—'}</span>
                   <div className="row-xs" style={{ flexWrap: 'nowrap', flexShrink: 0 }}>
                     <button
                       type="button"
-                      className="btn btn-xs"
-                      style={{ whiteSpace: 'nowrap' }}
+                      className="btn btn-xs u-white-space-nowrap"
                       onClick={() => onToggleFilterOp(isFiltered ? '' : row.op.id)}
                     >
                       {isFiltered ? 'Clear' : 'Filter Feed'}
@@ -169,8 +167,7 @@ export default function DutyMatrixSection({
                     {canLogForThisOp && (
                       <button
                         type="button"
-                        className="btn btn-xs"
-                        style={{ whiteSpace: 'nowrap' }}
+                        className="btn btn-xs u-white-space-nowrap"
                         onClick={() => onOpenNewLogger(row.op.id)}
                       >
                         + Log

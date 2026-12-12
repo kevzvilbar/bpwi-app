@@ -58,7 +58,7 @@ export function RosterContextMenu({
     >
       <div style={{ padding: '5px 10px', borderBottom: '1px solid var(--border-light)', fontSize: 11, fontWeight: 700, color: 'var(--text-secondary)', display: 'flex', justifyContent: 'space-between' }}>
         <span>CELL ACTIONS</span>
-        <span style={{ color: 'var(--accent)' }}>
+        <span className="u-color-var-accent">
           {ctxMenu.opName.split(' ')[0]} · {ctxMenu.date.slice(5)}
         </span>
       </div>
@@ -111,15 +111,15 @@ export function RosterFillConfirmModal({
       aria-labelledby="fill-dialog-title"
       onClick={onCancel}
     >
-      <div className="modal-sheet" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 420, display: 'grid', gap: 12 }}>
-        <h2 id="fill-dialog-title" style={{ margin: 0, fontSize: 17 }}>
+      <div className="modal-sheet u-7407f33" onClick={(e) => e.stopPropagation()}>
+        <h2 id="fill-dialog-title" className="u-font-size-17px-margin-0">
           Fill schedule to month end?
         </h2>
-        <p style={{ margin: 0, fontSize: 13.5, color: 'var(--text-secondary)' }}>
+        <p className="u-607090a">
           This will copy <b>{confirmFill.opName}</b>&apos;s assignment from <b>{confirmFill.date}</b> across{' '}
           <b>{confirmFill.count}</b> days through the end of {monthLabel}. You can undo this with <code>Ctrl+Z</code>.
         </p>
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+        <div className="u-116a793">
           <button className="btn" onClick={onCancel}>
             Cancel
           </button>
@@ -155,7 +155,7 @@ export function RosterImportJsonModal({
         <h2 id="import-dialog-title" style={{ margin: '0 0 6px', fontSize: 17 }}>
           Import Legacy JSON Backup
         </h2>
-        <p style={{ margin: '0 0 14px', fontSize: 13, color: 'var(--text-secondary)' }}>
+        <p className="u-1c94fe4">
           Select a JSON backup exported from the standalone HTML app. Existing records are safely upserted.
         </p>
         <input type="file" accept=".json,application/json" onChange={onFileChange} disabled={importing} />
@@ -186,18 +186,17 @@ export function RosterProposeBar({
 }) {
   return (
     <aside className="no-print propose-bar" aria-label="Pending proposal submission bar">
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+      <div className="u-82c46bc">
         <span style={{ width: 10, height: 10, borderRadius: '50%', background: 'var(--warn-fg)', display: 'inline-block', flexShrink: 0 }} />
         <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)' }}>
           Propose Mode: {count} change{count === 1 ? '' : 's'} queued
         </span>
       </div>
-      <div style={{ display: 'flex', gap: 8 }}>
+      <div className="u-display-flex-gap-8px">
         <button
           type="button"
-          className="btn btn-primary"
+          className="btn btn-primary u-1bddf69"
           onClick={onOpenSubmit}
-          style={{ padding: '6px 14px', fontSize: 12.5 }}
         >
           Submit for Approval
         </button>
@@ -238,10 +237,10 @@ export function RosterSubmitProposalModal({
       onClick={() => !isSubmitting && onCancel()}
     >
       <div className="modal-sheet" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 440, display: 'grid', gap: 12 }}>
-        <h2 id="submit-proposal-title" style={{ margin: 0, fontSize: 17 }}>
+        <h2 id="submit-proposal-title" className="u-font-size-17px-margin-0">
           Submit Schedule Proposal
         </h2>
-        <p style={{ margin: 0, fontSize: 13, color: 'var(--text-secondary)' }}>
+        <p className="u-4882067">
           You have queued <strong>{count}</strong> change{count === 1 ? '' : 's'}. Admins and delegated approvers will review and approve them before they take effect on the live schedule.
         </p>
         <div>
@@ -250,21 +249,19 @@ export function RosterSubmitProposalModal({
           </label>
           <textarea
             id="submit-note-input"
-            className="input"
+            className="input u-width-100"
             rows={3}
             placeholder="e.g. Schedule adjustments for pump maintenance coverage"
             value={submitNote}
             onChange={(e) => onChangeNote(e.target.value)}
-            style={{ width: '100%' }}
           />
         </div>
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
+        <div className="u-dd5acde">
           <button
             type="button"
-            className="btn"
+            className="btn u-1bddf69"
             disabled={isSubmitting}
             onClick={onCancel}
-            style={{ padding: '6px 14px', fontSize: 12.5 }}
           >
             Cancel
           </button>

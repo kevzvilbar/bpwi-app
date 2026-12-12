@@ -312,7 +312,7 @@ export default function InventoryManager(p: InventoryManagerProps) {
   }
 
   return (
-    <div className="card-pad w-full" style={{ maxWidth: 1280, margin: '0 auto' }}>
+    <div className="card-pad w-full u-margin-0-auto-max-width-1280px">
       <PageHeader
         title="Consumables Inventory"
         subtitle="Stock per well & pump site · Auto-synced from Chlorine, PAC/Polymer, Bag Filter, and Fuel logs"
@@ -390,7 +390,7 @@ export default function InventoryManager(p: InventoryManagerProps) {
       />
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
-        <div className="mobile-scroll-tabs" style={{ maxWidth: '100%' }}>
+        <div className="mobile-scroll-tabs u-max-width-100">
           <SegmentedTabs
             ariaLabel="Inventory views"
             value={tab}
@@ -406,12 +406,11 @@ export default function InventoryManager(p: InventoryManagerProps) {
         {(tab === 'sites' || tab === 'ledger') && (
           <input
             type="search"
-            className="input"
+            className="input u-7527bef"
             aria-label="Search site or consumable"
             placeholder="Search site or item…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            style={{ flex: '1 1 200px', maxWidth: 300, minWidth: 0 }}
           />
         )}
       </div>
@@ -419,7 +418,7 @@ export default function InventoryManager(p: InventoryManagerProps) {
       {tab === 'sites' && (
         <>
           <Toolbar>
-            <div className="mobile-scroll-tabs" style={{ maxWidth: '100%' }}>
+            <div className="mobile-scroll-tabs u-max-width-100">
             <SegmentedTabs
               ariaLabel="Filter category"
               size="sm"
@@ -434,11 +433,11 @@ export default function InventoryManager(p: InventoryManagerProps) {
               ]}
             />
             </div>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, cursor: 'pointer' }}>
+            <label className="u-ab9e856">
               <input type="checkbox" checked={lowOnly} onChange={(e) => setLowOnly(e.target.checked)} />
               Low / Out only
             </label>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, cursor: 'pointer' }}>
+            <label className="u-ab9e856">
               <input type="checkbox" checked={showEmptySites} onChange={(e) => setShowEmptySites(e.target.checked)} />
               Show sites without stock yet ({sites.length - stats.sitesWithStock})
             </label>
@@ -464,7 +463,7 @@ export default function InventoryManager(p: InventoryManagerProps) {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 520px), 1fr))', gap: 12 }}>
               {filteredSites.map((site) => (
                 <section key={site.siteKey} className="card" style={{ padding: 14, display: 'grid', gap: 10, alignContent: 'start' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                  <div className="u-f1fe4eb">
                     <Link
                       href={siteHref(site.siteName)}
                       className="touch-link"
@@ -472,7 +471,7 @@ export default function InventoryManager(p: InventoryManagerProps) {
                     >
                       {site.siteName}
                     </Link>
-                    <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                    <div className="u-5e254db">
                       {site.discrepancyCount > 0 && <Badge tone="danger" size="sm">{site.discrepancyCount} Discrepancy</Badge>}
                       {site.outCount > 0 && <Badge tone="danger" size="sm">{site.outCount} Out</Badge>}
                       {site.lowCount > 0 && <Badge tone="warn" size="sm">{site.lowCount} Low</Badge>}
@@ -481,7 +480,7 @@ export default function InventoryManager(p: InventoryManagerProps) {
                   </div>
 
                   {site.balances.length === 0 ? (
-                    <div style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
+                    <div className="u-29c6331">
                       No consumables recorded at this site yet.
                       {p.canManage && (
                         <div style={{ marginTop: 8 }}>
@@ -503,7 +502,7 @@ export default function InventoryManager(p: InventoryManagerProps) {
                             <th>Consumable</th>
                             <th>Stock vs. Min</th>
                             <th>Status</th>
-                            {p.canManage && <th style={{ textAlign: 'right' }}>Actions</th>}
+                            {p.canManage && <th className="u-text-align-right">Actions</th>}
                           </tr>
                         </thead>
                         <tbody>
@@ -517,7 +516,7 @@ export default function InventoryManager(p: InventoryManagerProps) {
                             return (
                               <tr key={b.item.id}>
                                 <td>
-                                  <div style={{ fontWeight: 700, color: 'var(--text)' }}>{b.item.name}</div>
+                                  <div className="u-color-var-text-font-weight-700">{b.item.name}</div>
                                   <div className="text-secondary-xs">
                                     {CONSUMABLE_CATEGORY_LABELS[b.item.category]}
                                     {b.lastMovementDate && (
@@ -532,7 +531,7 @@ export default function InventoryManager(p: InventoryManagerProps) {
                                 </td>
                                 <td>
                                   <div className="stock-meter-wrap">
-                                    <div className="row-between" style={{ gap: 6 }}>
+                                    <div className="row-between u-gap-6px">
                                       <span
                                         className="tabular-nums font-bold"
                                         style={{ color: b.status === 'discrepancy' ? 'var(--danger)' : 'var(--text)' }}
@@ -557,12 +556,12 @@ export default function InventoryManager(p: InventoryManagerProps) {
                                     </div>
                                   </div>
                                 </td>
-                                <td style={{ whiteSpace: 'nowrap' }}>
+                                <td className="u-white-space-nowrap">
                                   <Badge tone={STATUS_TONE[b.status]} size="sm">{STATUS_LABEL[b.status]}</Badge>
                                 </td>
                                 {p.canManage && (
-                                  <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                                  <td className="u-7783fdb">
+                                    <div className="u-3c242b2">
                                       {b.status === 'discrepancy' && (
                                         <button
                                           type="button"
@@ -638,25 +637,25 @@ export default function InventoryManager(p: InventoryManagerProps) {
       )}
 
       {tab === 'items' && (
-        <div style={{ display: 'grid', gap: 10 }}>
+        <div className="u-display-grid-gap-10px">
           {itemSummaries.map((sum) => (
-            <section key={sum.item.id} className="card" style={{ padding: 14, display: 'grid', gap: 8 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+            <section key={sum.item.id} className="card u-c4ef156">
+              <div className="u-5ff2624">
                 <div>
-                  <strong style={{ fontSize: 15 }}>{sum.item.name}</strong>
-                  <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                  <strong className="u-font-size-15px">{sum.item.name}</strong>
+                  <div className="u-567f4b5">
                     {CONSUMABLE_CATEGORY_LABELS[sum.item.category]} · Alert below {formatInventoryQtyWithPack(sum.item.low_stock_threshold, sum.item)} per site
                   </div>
                 </div>
-                <div style={{ textAlign: 'right' }}>
+                <div className="u-text-align-right">
                   <div style={{ fontSize: 11, color: 'var(--text-secondary)', fontWeight: 600 }}>Total Across All Sites</div>
                   <strong className="tabular-nums" style={{ fontSize: 18 }}>{formatInventoryQtyWithPack(sum.totalBalance, sum.item)}</strong>
                 </div>
               </div>
               {sum.siteBalances.length === 0 ? (
-                <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>No site balances recorded yet.</div>
+                <div className="u-567f4b5">No site balances recorded yet.</div>
               ) : (
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                <div className="u-2075ffb">
                   {sum.siteBalances.map((sb) => (
                     <Badge key={sb.siteName} tone={STATUS_TONE[sb.status]} size="sm">
                       {sb.siteName}: {formatInventoryQtyWithPack(sb.balance, sum.item)}

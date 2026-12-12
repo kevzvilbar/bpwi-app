@@ -126,7 +126,7 @@ export default function StockTransferFields({
       </FormField>
 
       {quickChips.length > 0 && (
-        <div className="row-wrap" style={{ gap: 6, alignItems: 'center' }}>
+        <div className="row-wrap u-align-items-center-gap-6px">
           <span className="text-secondary-xs">Quick pick destination:</span>
           {quickChips.map((site) => (
             <ChipButton
@@ -157,7 +157,7 @@ export default function StockTransferFields({
             <div key={`${idx}-${spec.code}`} className="field-subpanel stack-xs">
               <div className="row-between-wrap">
                 <span className="text-xs font-bold">Item #{idx + 1}</span>
-                <div className="row-wrap" style={{ gap: 6, alignItems: 'center' }}>
+                <div className="row-wrap u-align-items-center-gap-6px">
                   {preview && <Badge tone="ok" size="sm">{preview}</Badge>}
                   {lines.length > 1 && (
                     <button type="button" className="btn-link text-xs" onClick={() => removeLine(idx)}>

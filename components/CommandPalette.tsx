@@ -131,7 +131,7 @@ function CommandPaletteInner({
             strokeLinecap="round"
             strokeLinejoin="round"
             aria-hidden="true"
-            style={{ color: 'var(--text-secondary)', flexShrink: 0 }}
+            className="u-da91f64"
           >
             <circle cx="11" cy="11" r="8" />
             <line x1="21" y1="21" x2="16.65" y2="16.65" />
@@ -184,7 +184,7 @@ function CommandPaletteInner({
             (() => {
               let runningIdx = 0;
               return groups.map((group) => (
-                <div key={group.category} style={{ display: 'grid', gap: 2 }}>
+                <div key={group.category} className="u-display-grid-gap-2px">
                   <div className="cmdk-group-label">{group.label}</div>
                   {group.items.map((item) => {
                     const idx = runningIdx++;
@@ -199,8 +199,8 @@ function CommandPaletteInner({
                         onMouseEnter={() => setActiveIdx(idx)}
                         onClick={() => selectItem(item)}
                       >
-                        <span style={{ minWidth: 0 }}>
-                          <div style={{ fontSize: 13.5, fontWeight: 600 }} className="truncate">
+                        <span className="u-min-width-0">
+                          <div className="truncate u-font-size-13-5px-font-weight-600">
                             {item.title}
                           </div>
                           {item.subtitle && (

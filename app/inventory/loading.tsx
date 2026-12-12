@@ -19,7 +19,7 @@ export default function InventoryLoading() {
 
       <TabsSkeleton widths={[104, 96, 118, 92]} />
 
-      <div className="card card-pad-sm" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+      <div className="card card-pad-sm u-1a87edb">
         <Skeleton width="min(260px, 100%)" height={34} style={{ flex: '1 1 180px' }} />
         <Skeleton width={110} height={32} radius={999} />
         <Skeleton width={110} height={32} radius={999} />
@@ -28,7 +28,7 @@ export default function InventoryLoading() {
       <div className="skeleton-card-grid">
         {Array.from({ length: 6 }).map((_, i) => (
           <div key={i} className="card card-pad stack-sm">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+            <div className="u-f1fe4eb">
               <Skeleton width="58%" height={18} />
               <Skeleton width={68} height={20} radius={999} />
             </div>

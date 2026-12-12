@@ -58,7 +58,7 @@ export default function PaviaAssetHealthBoard({
       <div className="card card-pad stack-sm">
         <div className="row-between-wrap">
           <div>
-            <strong style={{ fontSize: 14 }}>Pavia Plant Stock Runway (&ldquo;Days Left&rdquo;)</strong>
+            <strong className="u-font-size-14px">Pavia Plant Stock Runway (&ldquo;Days Left&rdquo;)</strong>
             <div className="text-secondary-xs">
               Current Pavia Plant stock balance ÷ average daily burn in the selected period.
             </div>
@@ -73,8 +73,8 @@ export default function PaviaAssetHealthBoard({
         >
           {stockRunway.map((item) => (
             <div key={item.code} className="field-subpanel stack-xs">
-              <div className="row-between-wrap" style={{ gap: 6 }}>
-                <strong style={{ fontSize: 12.5 }}>{item.label}</strong>
+              <div className="row-between-wrap u-gap-6px">
+                <strong className="u-font-size-12-5px">{item.label}</strong>
                 <Badge tone={RUNWAY_TONE[item.status]} size="sm">
                   {item.status === 'out'
                     ? 'Out'
@@ -104,7 +104,7 @@ export default function PaviaAssetHealthBoard({
       {/* Equipment Train Health Board */}
       <div className="card card-pad stack-sm">
         <div>
-          <strong style={{ fontSize: 14 }}>Equipment Health (MMF, Bag Filters &amp; Boosters)</strong>
+          <strong className="u-font-size-14px">Equipment Health (MMF, Bag Filters &amp; Boosters)</strong>
           <div className="text-secondary-xs">
             Live status from Backwash logs, Bag Filter swaps, and daily Plant Snapshots. Tank levels and clarifier
             desludge counts are shown on the flow diagram above.
@@ -122,7 +122,7 @@ export default function PaviaAssetHealthBoard({
           {assetHealth.mmfUnits.map((mmf) => (
             <div key={mmf.unitName} className="field-subpanel stack-xs">
               <div className="row-between-wrap">
-                <strong style={{ fontSize: 13 }}>{mmf.unitName}</strong>
+                <strong className="u-font-size-13px">{mmf.unitName}</strong>
                 <Badge tone={mmf.runs > 0 ? 'info' : 'neutral'} size="sm">
                   {mmf.runs} BW
                 </Badge>
@@ -142,7 +142,7 @@ export default function PaviaAssetHealthBoard({
 
         {/* BF1-BF12 grouped by MMF train */}
         <div className="stack-xs">
-          <strong style={{ fontSize: 12.5 }}>Bag Filter Housings (BF1–BF12)</strong>
+          <strong className="u-font-size-12-5px">Bag Filter Housings (BF1–BF12)</strong>
           <div
             style={{
               display: 'grid',
@@ -152,17 +152,17 @@ export default function PaviaAssetHealthBoard({
           >
             {PAVIA_BAG_FILTER_HOUSING_GROUPS.map((grp) => (
               <div key={grp.unitLabel} className="field-subpanel stack-xs">
-                <span className="text-secondary-xs" style={{ fontWeight: 700 }}>
+                <span className="text-secondary-xs u-font-weight-700">
                   {grp.unitLabel} Train
                 </span>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 }}>
+                <div className="u-d110ddf">
                   {grp.housings.map((tag) => {
                     const info = bfById.get(tag);
                     const mode = info?.lastMode ?? 'unlogged';
                     return (
                       <div key={tag} className="bf-housing-tile">
                         <div className="row-between-wrap" style={{ gap: '3px 4px', alignItems: 'center' }}>
-                          <strong style={{ fontSize: 12 }}>{tag}</strong>
+                          <strong className="u-font-size-12px">{tag}</strong>
                           <Badge tone={BF_TONE[mode]} size="sm">
                             {mode === 'unlogged'
                               ? '—'
@@ -173,7 +173,7 @@ export default function PaviaAssetHealthBoard({
                                   : 'Mix'}
                           </Badge>
                         </div>
-                        <span className="text-secondary-xs" style={{ fontSize: 12 }}>
+                        <span className="text-secondary-xs u-font-size-12px">
                           {info?.lastChangedDate ? info.lastChangedDate.slice(5) : 'No log'}
                         </span>
                       </div>
@@ -187,7 +187,7 @@ export default function PaviaAssetHealthBoard({
 
         {/* Booster / spare alternation (tank levels and desludge counts live on the PFD) */}
         <div className="field-subpanel stack-xs">
-          <strong style={{ fontSize: 12.5 }}>Booster &amp; Spare Pump Alternation</strong>
+          <strong className="u-font-size-12-5px">Booster &amp; Spare Pump Alternation</strong>
           <div className="text-secondary-xs tabular-nums">
             Pre-MMF: <strong>{fmtMode(assetHealth.preMmfPumpCounts.latest)}</strong> (Main{' '}
             {assetHealth.preMmfPumpCounts.main}d · Spare {assetHealth.preMmfPumpCounts.spare}d)

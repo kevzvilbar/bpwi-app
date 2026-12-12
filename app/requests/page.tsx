@@ -216,7 +216,7 @@ export default async function RequestsPage() {
   });
 
   return (
-    <div style={{ display: 'grid', gap: 12 }}>
+    <div className="u-display-grid-gap-12px">
       {profile.isAdmin && (
         <div style={{ maxWidth: 1100, width: '100%', margin: '0 auto', padding: '14px 14px 0' }}>
           <div
@@ -231,7 +231,7 @@ export default async function RequestsPage() {
               borderLeft: profile.pendingUsersCount > 0 ? '4px solid #f59e0b' : '4px solid var(--border)',
             }}
           >
-            <span style={{ fontSize: 13 }}>
+            <span className="u-font-size-13px">
               {profile.pendingUsersCount > 0 ? (
                 <>
                   <strong>{profile.pendingUsersCount} new user sign-up{profile.pendingUsersCount === 1 ? '' : 's'}</strong> waiting for account approval &amp; role assignment.

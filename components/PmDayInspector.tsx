@@ -65,7 +65,7 @@ export default function PmDayInspector({
     >
       <div>
         <h2 style={{ margin: 0, fontSize: 15, color: 'var(--text)' }}>{heading}</h2>
-        <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
+        <div className="u-6c37eb9">
           {dayTasks.length} PM {dayTasks.length === 1 ? 'task' : 'tasks'} · {dayRel}
         </div>
         {holiday && (
@@ -100,7 +100,7 @@ export default function PmDayInspector({
       </div>
 
       {dayStandby.length > 0 && (
-        <div style={{ display: 'grid', gap: 4 }}>
+        <div className="u-display-grid-gap-4px">
           {dayStandby.map((sb) => {
             const op = opBy.get(sb.operator_id);
             if (!op) return null;
@@ -156,7 +156,7 @@ export default function PmDayInspector({
                   background: 'var(--surface-muted)',
                 }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                <div className="u-f0f6648">
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontWeight: 700, fontSize: 12.5, color: 'var(--text)' }}>
                     <span style={{ width: 8, height: 8, borderRadius: '50%', background: color, display: 'inline-block' }} />
                     {meta?.label ?? t.title}
@@ -176,11 +176,11 @@ export default function PmDayInspector({
                 </div>
 
                 {t.locations.length > 0 && (
-                  <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{t.locations.join(', ')}</div>
+                  <div className="u-567f4b5">{t.locations.join(', ')}</div>
                 )}
 
                 {/* Crew Chips */}
-                <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                <div className="u-5e254db">
                   {t.assigned_operator_ids.map((id) => {
                     const op = opBy.get(id);
                     if (!op) return null;
@@ -249,7 +249,7 @@ export default function PmDayInspector({
                     <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center' }}>
                       <span style={{ color: 'var(--text-secondary)', fontWeight: 700 }}>Performed by:</span>
                       {roles.creditedIds.length === 0 ? (
-                        <span style={{ color: 'var(--text-muted)' }}>None recorded</span>
+                        <span className="u-color-var-text-muted">None recorded</span>
                       ) : (
                         roles.creditedIds.map((id) => {
                           const op = opBy.get(id);
@@ -281,7 +281,7 @@ export default function PmDayInspector({
                 )}
 
                 {canEdit && (
-                  <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+                  <div className="u-0669e6a">
                     <select
                       aria-label={`Status for ${meta?.label ?? t.title}`}
                       className="btn"
@@ -325,7 +325,7 @@ export default function PmDayInspector({
                 )}
 
                 {canEdit && (
-                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  <div className="u-2075ffb">
                     {t.status === 'done' && onRequestComplete && (
                       <button
                         type="button"
@@ -339,8 +339,7 @@ export default function PmDayInspector({
                       Edit
                     </button>
                     <button
-                      className="btn btn-xs"
-                      style={{ color: 'var(--danger)' }}
+                      className="btn btn-xs u-color-var-danger"
                       onClick={() => onRemoveTask({ id: t.id, legacy_key: t.legacy_key, date: t.scheduled_date })}
                     >
                       Delete

@@ -20,16 +20,16 @@ export default function GlobalError({
         }}
       >
         <h2 style={{ margin: 0, fontSize: 17, color: 'var(--danger)' }}>Unable to load this page</h2>
-        <p style={{ margin: 0, fontSize: 13.5, color: 'var(--text-secondary)' }}>
+        <p className="u-607090a">
           We couldn&apos;t load the latest schedule data right now. Please check your connection and try again.
         </p>
         {error.message && (
-          <details style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+          <details className="u-94a5240">
             <summary style={{ cursor: 'pointer' }}>Technical details</summary>
-            <div style={{ marginTop: 4 }}>{error.message}</div>
+            <div className="u-margin-top-4px">{error.message}</div>
           </details>
         )}
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <div className="u-180d237">
           <button className="btn btn-primary" onClick={reset}>
             Try again
           </button>

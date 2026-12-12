@@ -118,9 +118,9 @@ export default function ActivityMediaCapture({
 
   return (
     <div style={{ display: 'grid', gap: 8, padding: 10, borderRadius: 8, border: '1px solid var(--border)' }}>
-      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-          <button type="button" className="btn" onClick={handleStartGps} style={{ fontSize: 12 }}>
+      <div className="u-3ee4d83">
+        <div className="u-e773c31">
+          <button type="button" className="btn u-font-size-12px" onClick={handleStartGps}>
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
               <circle cx="12" cy="10" r="3" />
@@ -133,12 +133,11 @@ export default function ActivityMediaCapture({
           </button>
           <button
             type="button"
-            className="btn"
+            className="btn u-font-size-12px"
             onClick={() => {
               stopGpsCapture();
               setPinModalOpen(true);
             }}
-            style={{ fontSize: 12 }}
           >
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6" />
@@ -234,14 +233,14 @@ export default function ActivityMediaCapture({
       <div style={{ fontSize: 12, color: 'var(--text-secondary)', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
         <span>{helperNote ?? 'GPS location is required to save a log and is captured only when you tap a location button · Photos auto-delete after 30 days (180d for meter tests & leak repairs) · Telemetry governed by BPWI RA 10173 retention policy.'}</span>
         {savedBytesTotal > 0 && (
-          <span style={{ color: 'var(--ok-fg)', fontWeight: 700 }}>
+          <span className="u-color-var-ok-fg-font-weight-700">
             Saved {(savedBytesTotal / 1024).toFixed(0)} KB
           </span>
         )}
       </div>
 
       {photos.length > 0 && (
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <div className="u-180d237">
           {photos.map((ph, idx) => (
             <div key={idx} style={{ position: 'relative', width: 68, height: 68 }}>
               {/* eslint-disable-next-line @next/next/no-img-element -- local blob/object-URL photo preview */}

@@ -120,9 +120,9 @@ function SiteFacilityCard({ entry }: { entry: SiteDirectoryEntry }) {
       href={siteHref(entry.siteName)}
       className={`card site-card${!entry.isActive ? ' is-inactive' : ''}`}
     >
-      <div className="row-between-wrap" style={{ gap: 6 }}>
+      <div className="row-between-wrap u-gap-6px">
         <strong style={{ fontSize: 14.5, color: 'var(--text)' }}>{entry.siteName}</strong>
-        <div className="row-xs" style={{ gap: 4 }}>
+        <div className="row-xs u-gap-4px">
           {!entry.isActive && <Badge size="sm" tone="neutral">Inactive</Badge>}
           <Badge size="sm" tone={entry.siteType === 'plant' ? 'info' : 'neutral'}>{typeBadge}</Badge>
           {entry.serviceAreaCode && <Badge size="sm" tone="neutral">{entry.serviceAreaCode}</Badge>}
@@ -151,7 +151,7 @@ function SiteFacilityCard({ entry }: { entry: SiteDirectoryEntry }) {
       )}
 
       {status.worst && (
-        <div className="row-wrap" style={{ gap: 6 }}>
+        <div className="row-wrap u-gap-6px">
           <Badge size="sm" tone={status.worst.tone}>{status.worst.label}</Badge>
         </div>
       )}
@@ -225,7 +225,7 @@ export default function SiteDirectoryView({ entries, today, embedded = false }: 
       )}
 
       <Toolbar>
-        <div className="mobile-scroll-tabs" style={{ maxWidth: '100%' }}>
+        <div className="mobile-scroll-tabs u-max-width-100">
         <SegmentedTabs
           ariaLabel="Filter sites"
           size="sm"
@@ -287,7 +287,7 @@ export default function SiteDirectoryView({ entries, today, embedded = false }: 
           {grouped.plants.length > 0 && (
             <section className="site-dir-section" aria-label="Treatment Plants">
               <div className="site-dir-head">
-                <strong style={{ fontSize: 15 }}>Treatment Plants</strong>
+                <strong className="u-font-size-15px">Treatment Plants</strong>
                 <span className="text-secondary-xs">Independent plant facilities (not a subdivision service area)</span>
               </div>
               <div className="site-grid">
@@ -301,17 +301,17 @@ export default function SiteDirectoryView({ entries, today, embedded = false }: 
           {grouped.networks.map((net) => (
             <section key={net.id} className="site-dir-section" aria-label={net.label}>
               <div className="site-dir-head">
-                <strong style={{ fontSize: 15 }}>{net.label}</strong>
+                <strong className="u-font-size-15px">{net.label}</strong>
                 <span className="text-secondary-xs">{net.subtitle}</span>
               </div>
 
               <div className="stack-md">
                 {net.areas.map((area) => (
                   <div key={area.code} className="card card-pad site-area-card stack-sm">
-                    <div className="row-between-wrap" style={{ gap: 8 }}>
-                      <div className="row-xs" style={{ gap: 8 }}>
+                    <div className="row-between-wrap u-gap-8px">
+                      <div className="row-xs u-gap-8px">
                         <Badge size="sm" tone="info">{area.code}</Badge>
-                        <strong style={{ fontSize: 14.5 }}>{area.name}</strong>
+                        <strong className="u-font-size-14-5px">{area.name}</strong>
                       </div>
                       <span className="text-secondary-xs tabular-nums">
                         {area.facilities.length} facilit{area.facilities.length === 1 ? 'y' : 'ies'}
@@ -336,7 +336,7 @@ export default function SiteDirectoryView({ entries, today, embedded = false }: 
                         <div className="site-zone-strip">
                           {area.zones.map((z) => (
                             <Link key={z.siteKey} href={siteHref(z.siteName)} className="site-zone-pill">
-                              <span style={{ fontWeight: 700 }}>{z.siteName}</span>
+                              <span className="u-font-weight-700">{z.siteName}</span>
                               <span className="text-secondary-xs tabular-nums">
                                 {z.activityCount} log{z.activityCount === 1 ? '' : 's'}
                                 {z.openPmCount > 0 ? ` · ${z.openPmCount} PM` : ''}
@@ -355,7 +355,7 @@ export default function SiteDirectoryView({ entries, today, embedded = false }: 
           {grouped.unassigned.length > 0 && (
             <section className="site-dir-section" aria-label="Other Saved Sites">
               <div className="site-dir-head">
-                <strong style={{ fontSize: 15 }}>Other / Custom Locations</strong>
+                <strong className="u-font-size-15px">Other / Custom Locations</strong>
                 <span className="text-secondary-xs">Saved or historical locations not assigned to a service area</span>
               </div>
               <div className="site-grid">

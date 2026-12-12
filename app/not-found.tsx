@@ -10,10 +10,10 @@ export default function NotFound() {
         <h1 className="page-title" style={{ fontSize: 20 }}>
           We couldn&apos;t find that page
         </h1>
-        <p style={{ margin: 0, fontSize: 13.5, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+        <p className="u-5498348">
           The link may have moved or been mistyped. Jump back to the monthly roster or open your daily tasks.
         </p>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
+        <div className="u-2860d41">
           <Link href="/" className="btn btn-primary" style={{ textDecoration: 'none' }}>
             Back to Schedule
           </Link>

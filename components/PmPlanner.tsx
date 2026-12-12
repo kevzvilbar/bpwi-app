@@ -47,7 +47,7 @@ export default function PmPlanner(p: PmPlannerProps) {
       {/* Top Toolbar */}
       <div className="no-print card card-pad-sm stack-sm pm-toolbar-compact" style={{ marginBottom: 8 }}>
         {/* Row 1: Date navigation + Primary CTA */}
-        <div className="row-between" style={{ gap: 6, flexWrap: 'wrap' }}>
+        <div className="row-between u-flex-wrap-wrap-gap-6px">
           <div className="row-xs" style={{ flexWrap: 'nowrap', gap: 4, minWidth: 0, flex: '1 1 auto' }}>
             <button className="btn" onClick={() => pm.go(-1)} title="Previous" aria-label="Previous period">
               ‹
@@ -72,7 +72,7 @@ export default function PmPlanner(p: PmPlannerProps) {
         </div>
 
         {/* Row 2: View Toggle + Compact Actions / Filters */}
-        <div className="row-between pm-toolbar-row2" style={{ gap: 6, flexWrap: 'wrap' }}>
+        <div className="row-between pm-toolbar-row2 u-flex-wrap-wrap-gap-6px">
           <div className="segmented-tabs segmented-tabs-sm" role="tablist" aria-label="Calendar view">
             {(['month', 'week'] as const).map((v) => (
               <button
@@ -97,13 +97,13 @@ export default function PmPlanner(p: PmPlannerProps) {
               {pm.filtersOpen ? 'Hide Filters' : `Filters${activeFilterCount ? ` (${activeFilterCount})` : ''}`}
             </button>
             <div className={pm.filtersOpen ? 'row-wrap' : 'row-wrap desktop-only'} style={{ maxWidth: '100%', minWidth: 0 }}>
-              <select aria-label="Filter PM tasks by status" className="btn" style={{ minWidth: 0, maxWidth: '100%' }} value={pm.statusFilter} onChange={(e) => pm.setStatusFilter(e.target.value)}>
+              <select aria-label="Filter PM tasks by status" className="btn u-max-width-100-min-width-0" value={pm.statusFilter} onChange={(e) => pm.setStatusFilter(e.target.value)}>
                 <option value="">All statuses</option>
                 <option value="planned">Planned</option>
                 <option value="done">Done</option>
                 <option value="postponed">Postponed</option>
               </select>
-              <select aria-label="Filter PM tasks by area or site" className="btn" style={{ minWidth: 0, maxWidth: '100%' }} value={pm.areaFilter} onChange={(e) => pm.setAreaFilter(e.target.value)}>
+              <select aria-label="Filter PM tasks by area or site" className="btn u-max-width-100-min-width-0" value={pm.areaFilter} onChange={(e) => pm.setAreaFilter(e.target.value)}>
                 <option value="">All areas</option>
                 {pm.allLocations.map((l) => (
                   <option key={l} value={l}>
@@ -220,7 +220,7 @@ export default function PmPlanner(p: PmPlannerProps) {
             <div className="pm-progress-fill" style={{ width: `${completionPct}%` }} />
           </div>
           <div className="row-between-wrap text-secondary-xs">
-            <div className="row-wrap" style={{ gap: 10 }}>
+            <div className="row-wrap u-gap-10px">
               <span>
                 <strong style={{ color: 'var(--ok-fg)' }}>●</strong> <b>{pm.counts.done}/{pm.counts.total}</b> done
               </span>
@@ -229,8 +229,8 @@ export default function PmPlanner(p: PmPlannerProps) {
               </span>
             </div>
             {pm.nextTask && (
-              <span className="truncate pm-next-line" style={{ maxWidth: '100%' }}>
-                <strong style={{ color: 'var(--accent)' }}>Next:</strong> <b>{formatShortDay(pm.nextTask.scheduled_date)}</b>{' '}
+              <span className="truncate pm-next-line u-max-width-100">
+                <strong className="u-color-var-accent">Next:</strong> <b>{formatShortDay(pm.nextTask.scheduled_date)}</b>{' '}
                 {PRESETS[pm.nextTask.activity_type]?.short ?? pm.nextTask.title}
                 {pm.nextTask.locations.length ? ` · ${pm.nextTask.locations[0]}` : ''}
               </span>
@@ -336,7 +336,7 @@ export default function PmPlanner(p: PmPlannerProps) {
                     className="pm-desktop-pill pm-holiday-banner truncate"
                     title={`${hol.name} (${hol.holiday_type.replace(/_/g, ' ')})`}
                   >
-                    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0 }}>
+                    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="u-flex-shrink-0">
                       <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
                     </svg>
                     <span className="truncate">{hol.name}</span>

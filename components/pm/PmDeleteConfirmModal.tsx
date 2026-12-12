@@ -22,18 +22,18 @@ export default function PmDeleteConfirmModal({
       aria-labelledby="pm-del-title"
       onClick={onCancelDelete}
     >
-      <div className="modal-sheet" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 400, display: 'grid', gap: 12 }}>
-        <h2 id="pm-del-title" style={{ margin: 0, fontSize: 16 }}>
+      <div className="modal-sheet u-e875932" onClick={(e) => e.stopPropagation()}>
+        <h2 id="pm-del-title" className="u-font-size-16px-margin-0">
           {confirmDel.scope === 'one'
             ? 'Delete this task?'
             : confirmDel.scope === 'series'
               ? 'Delete the entire series?'
               : 'Delete this and following tasks?'}
         </h2>
-        <p style={{ margin: 0, fontSize: 13, color: 'var(--text-secondary)' }}>
+        <p className="u-4882067">
           This action cannot be undone.
         </p>
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+        <div className="u-116a793">
           <button className="btn" onClick={onCancelDelete}>
             Cancel
           </button>

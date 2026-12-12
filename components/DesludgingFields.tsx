@@ -75,8 +75,8 @@ export default function DesludgingFields({ fields, setFields }: DesludgingFields
       </div>
 
       <div className="stack-xs">
-        <div className="row-between-wrap" style={{ gap: 6 }}>
-          <span className="text-secondary-xs" style={{ fontWeight: 700 }}>
+        <div className="row-between-wrap u-gap-6px">
+          <span className="text-secondary-xs u-font-weight-700">
             Flocculation Tanks (1–3) *
           </span>
           <button
@@ -87,7 +87,7 @@ export default function DesludgingFields({ fields, setFields }: DesludgingFields
             {allFlocSelected ? 'Clear Floc Tanks' : 'Select All 3 Floc'}
           </button>
         </div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+        <div className="u-2075ffb">
           {FLOC_UNITS.map((u) => (
             <ChipButton
               key={u.id}
@@ -101,8 +101,8 @@ export default function DesludgingFields({ fields, setFields }: DesludgingFields
       </div>
 
       <div className="stack-xs">
-        <div className="row-between-wrap" style={{ gap: 6 }}>
-          <span className="text-secondary-xs" style={{ fontWeight: 700 }}>
+        <div className="row-between-wrap u-gap-6px">
+          <span className="text-secondary-xs u-font-weight-700">
             Clarifiers (1–2) *
           </span>
           <button
@@ -113,7 +113,7 @@ export default function DesludgingFields({ fields, setFields }: DesludgingFields
             {bothClarifiersSelected ? 'Clear Clarifiers' : 'Select Both Clarifiers'}
           </button>
         </div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+        <div className="u-2075ffb">
           {CLARIFIER_UNITS.map((u) => (
             <ChipButton
               key={u.id}
@@ -126,7 +126,7 @@ export default function DesludgingFields({ fields, setFields }: DesludgingFields
         </div>
       </div>
 
-      <div className="grid-3" style={{ gap: 10 }}>
+      <div className="grid-3 u-gap-10px">
         <FormField label="Desludge Runs / Cycles">
           <input
             className="input"

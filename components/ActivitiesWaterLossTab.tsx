@@ -202,14 +202,14 @@ export default function ActivitiesWaterLossTab({
     <div className="stack-md">
       {/* Controls & Filter Toolbar */}
       <div className="card card-pad stack-sm">
-        <div className="row-between-wrap" style={{ gap: 10 }}>
+        <div className="row-between-wrap u-gap-10px">
           <div>
-            <strong style={{ fontSize: 15 }}>Water Loss Tabulation — Backwash &amp; Flushing</strong>
+            <strong className="u-font-size-15px">Water Loss Tabulation — Backwash &amp; Flushing</strong>
             <div className="text-secondary-xs">
               Real submitted field logs only (24h sample logs excluded). Separate or filter by location, Backwash, or Flushing.
             </div>
           </div>
-          <div className="row-wrap" style={{ gap: 8 }}>
+          <div className="row-wrap u-gap-8px">
             <button
               type="button"
               className="btn btn-sm"
@@ -229,8 +229,8 @@ export default function ActivitiesWaterLossTab({
           </div>
         </div>
 
-        <div className="row-wrap" style={{ gap: 10, alignItems: 'flex-end' }}>
-          <div className="row-wrap" style={{ gap: 4, alignItems: 'center' }}>
+        <div className="row-wrap u-align-items-flex-end-gap-10px">
+          <div className="row-wrap u-align-items-center-gap-4px">
             <button
               type="button"
               className="btn btn-sm"
@@ -257,7 +257,7 @@ export default function ActivitiesWaterLossTab({
             </button>
           </div>
 
-          <label className="field-label" style={{ minWidth: 140 }}>
+          <label className="field-label u-min-width-140px">
             From Date
             <DatePickerButton
               value={fromDate}
@@ -271,7 +271,7 @@ export default function ActivitiesWaterLossTab({
             />
           </label>
 
-          <label className="field-label" style={{ minWidth: 140 }}>
+          <label className="field-label u-min-width-140px">
             To Date
             <DatePickerButton
               value={toDate}
@@ -286,9 +286,9 @@ export default function ActivitiesWaterLossTab({
           </label>
         </div>
 
-        <div className="row-wrap" style={{ gap: 10, alignItems: 'flex-end' }}>
-          <div style={{ display: 'grid', gap: 4 }}>
-            <span className="text-secondary-xs" style={{ fontWeight: 700 }}>
+        <div className="row-wrap u-align-items-flex-end-gap-10px">
+          <div className="u-display-grid-gap-4px">
+            <span className="text-secondary-xs u-font-weight-700">
               Activity Type
             </span>
             <SegmentedTabs
@@ -357,10 +357,10 @@ export default function ActivitiesWaterLossTab({
       {!loading && !errMsg && (
         <>
           {/* KPI Summary Cards */}
-          <div className="grid-auto-md" style={{ gap: 10 }}>
+          <div className="grid-auto-md u-gap-10px">
             <div className="card card-pad stack-xs">
               <span className="text-secondary-xs">Total Water Loss</span>
-              <strong style={{ fontSize: 24 }} className="tabular-nums">
+              <strong className="tabular-nums u-font-size-24px">
                 {totals.totalVolumeM3.toFixed(2)} m³
               </strong>
               <span className="text-secondary-xs">
@@ -392,7 +392,7 @@ export default function ActivitiesWaterLossTab({
 
             <div className="card card-pad stack-xs">
               <span className="text-secondary-xs">Locations Active</span>
-              <strong style={{ fontSize: 24 }} className="tabular-nums">
+              <strong className="tabular-nums u-font-size-24px">
                 {totals.locationCount}
               </strong>
               <span
@@ -407,10 +407,10 @@ export default function ActivitiesWaterLossTab({
           </div>
 
           {/* Summary by Location Table */}
-          <div className="card stack-sm" style={{ overflow: 'hidden' }}>
+          <div className="card stack-sm u-overflow-hidden">
             <div className="card-pad-sm row-between-wrap" style={CARD_HEADER_BORDER}>
               <div>
-                <strong style={{ fontSize: 14 }}>Water Loss by Location ({tabulation.byLocation.length})</strong>
+                <strong className="u-font-size-14px">Water Loss by Location ({tabulation.byLocation.length})</strong>
                 <div className="text-secondary-xs">
                   Click any location row to filter or isolate detailed logs for that site.
                 </div>
@@ -427,10 +427,10 @@ export default function ActivitiesWaterLossTab({
                 No Backwash or Flushing logs found for {formatShortDateRange(fromDate, toDate)} matching your filters.
               </div>
             ) : (
-              <div style={{ overflowX: 'auto' }}>
+              <div className="u-overflow-x-auto">
                 <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 680 }}>
                   <thead>
-                    <tr style={{ background: 'var(--surface-muted)' }}>
+                    <tr className="u-background-var-surface-muted">
                       <th style={TH_STYLE}>Location / Site</th>
                       <th style={TH_STYLE}>Station</th>
                       <th style={{ ...TH_STYLE, textAlign: 'right' }}>BW Runs</th>
@@ -514,7 +514,7 @@ export default function ActivitiesWaterLossTab({
                     })}
                   </tbody>
                   <tfoot>
-                    <tr style={{ background: 'var(--surface-muted)', fontWeight: 800 }}>
+                    <tr className="u-4deefd0">
                       <td style={TD_STYLE}>Grand Total</td>
                       <td style={TD_STYLE}>{totals.locationCount} loc</td>
                       <td style={{ ...TD_STYLE, textAlign: 'right' }} className="tabular-nums">
@@ -546,9 +546,9 @@ export default function ActivitiesWaterLossTab({
           </div>
 
           {/* Detailed Log Table */}
-          <div className="card stack-sm" style={{ overflow: 'hidden' }}>
+          <div className="card stack-sm u-overflow-hidden">
             <div className="card-pad-sm row-between-wrap" style={CARD_HEADER_BORDER}>
-              <strong style={{ fontSize: 14 }}>Detailed Backwash &amp; Flushing Logs ({tabulation.entries.length})</strong>
+              <strong className="u-font-size-14px">Detailed Backwash &amp; Flushing Logs ({tabulation.entries.length})</strong>
               <span className="text-secondary-xs">
                 {formatShortDateRange(fromDate, toDate)}
               </span>
@@ -557,10 +557,10 @@ export default function ActivitiesWaterLossTab({
             {tabulation.entries.length === 0 ? (
               <div className="card-pad text-secondary-sm">No detailed entries match the current filters.</div>
             ) : (
-              <div style={{ overflowX: 'auto' }}>
+              <div className="u-overflow-x-auto">
                 <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 740 }}>
                   <thead>
-                    <tr style={{ background: 'var(--surface-muted)' }}>
+                    <tr className="u-background-var-surface-muted">
                       <th style={TH_STYLE}>Date</th>
                       <th style={TH_STYLE}>Type</th>
                       <th style={TH_STYLE}>Location / Site</th>
@@ -588,7 +588,7 @@ export default function ActivitiesWaterLossTab({
                         </td>
                         <td style={TD_STYLE}>{entry.leadOperatorName}</td>
                         <td style={TD_STYLE}>
-                          <div style={{ fontWeight: 600 }}>{entry.methodLabel}</div>
+                          <div className="u-font-weight-600">{entry.methodLabel}</div>
                           {entry.basisDetail && (
                             <div className="text-secondary-xs">{entry.basisDetail}</div>
                           )}
@@ -600,7 +600,7 @@ export default function ActivitiesWaterLossTab({
                           {entry.volumeM3 !== null ? entry.volumeM3.toFixed(2) : '—'}
                         </td>
                         <td style={TD_STYLE}>
-                          <div style={{ display: 'grid', gap: 2 }}>
+                          <div className="u-display-grid-gap-2px">
                             <Badge tone={statusTone(entry.status)}>{entry.status}</Badge>
                             {entry.verifiedByName && (
                               <span className="text-secondary-xs">{entry.verifiedByName}</span>
@@ -611,7 +611,7 @@ export default function ActivitiesWaterLossTab({
                     ))}
                   </tbody>
                   <tfoot>
-                    <tr style={{ background: 'var(--surface-muted)', fontWeight: 800 }}>
+                    <tr className="u-4deefd0">
                       <td colSpan={6} style={TD_STYLE}>
                         Filtered Total ({totals.totalRuns} run{totals.totalRuns === 1 ? '' : 's'})
                       </td>

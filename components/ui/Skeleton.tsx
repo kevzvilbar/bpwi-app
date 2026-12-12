@@ -162,7 +162,7 @@ export function FieldWorkspaceSkeleton({ label = 'Loading field workspace' }: { 
       <div className="mobile-only-block">
         {Array.from({ length: 4 }).map((_, i) => (
           <div key={i} className="card card-pad-sm stack-xs">
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+            <div className="u-debc821">
               <Skeleton width={104} height={20} radius={999} />
               <Skeleton width={64} height={18} radius={999} />
             </div>

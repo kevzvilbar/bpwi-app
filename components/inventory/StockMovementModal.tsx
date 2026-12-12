@@ -194,9 +194,9 @@ export function StockMovementModal(p: StockMovementModalProps) {
   return (
     <div className="modal-overlay" onClick={p.onClose}>
       <div className="modal-sheet" role="dialog" aria-modal="true" aria-label="Record stock movement" onClick={(e) => e.stopPropagation()}>
-        <h3 style={{ margin: '0 0 10px' }}>Record Stock Movement</h3>
-        <form onSubmit={(e) => void submit(e)} style={{ display: 'grid', gap: 10 }}>
-          <label style={{ fontSize: 12, fontWeight: 600, display: 'grid', gap: 4 }}>
+        <h3 className="u-margin-0-0-10px">Record Stock Movement</h3>
+        <form onSubmit={(e) => void submit(e)} className="u-display-grid-gap-10px">
+          <label className="u-b054456">
             Action
             <select
               className="input"
@@ -210,8 +210,8 @@ export function StockMovementModal(p: StockMovementModalProps) {
             </select>
           </label>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 8 }}>
-            <label style={{ fontSize: 12, fontWeight: 600, display: 'grid', gap: 4 }}>
+          <div className="u-9393df0">
+            <label className="u-b054456">
               {action === 'transfer' ? 'From Site / Well' : 'Well / Pump Site'}
               <input
                 className="input"
@@ -224,7 +224,7 @@ export function StockMovementModal(p: StockMovementModalProps) {
               />
             </label>
             {action === 'transfer' && (
-              <label style={{ fontSize: 12, fontWeight: 600, display: 'grid', gap: 4 }}>
+              <label className="u-b054456">
                 To Site / Well
                 <input
                   className="input"
@@ -237,7 +237,7 @@ export function StockMovementModal(p: StockMovementModalProps) {
                 />
               </label>
             )}
-            <label style={{ fontSize: 12, fontWeight: 600, display: 'grid', gap: 4 }}>
+            <label className="u-b054456">
               Consumable Item
               <select
                 className="input"
@@ -297,8 +297,8 @@ export function StockMovementModal(p: StockMovementModalProps) {
             </div>
           )}
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 8 }}>
-            <label style={{ fontSize: 12, fontWeight: 600, minWidth: 0, display: 'grid', gap: 4 }}>
+          <div className="u-05c4c76">
+            <label className="u-a4f12bb">
               {action === 'adjustment'
                 ? `Physical Count (${selectedItem?.unit ?? ''})`
                 : packOptions.length > 1
@@ -317,7 +317,7 @@ export function StockMovementModal(p: StockMovementModalProps) {
               />
             </label>
             {packOptions.length > 1 && selectedItem && (
-              <label style={{ fontSize: 12, fontWeight: 600, minWidth: 0, display: 'grid', gap: 4 }}>
+              <label className="u-a4f12bb">
                 Pack / Unit {hasValidNum && activePackPreset && activePackPreset.factor > 1 ? `(= ${formatInventoryQty(effectiveQty, selectedItem.unit)})` : ''}
                 <select
                   className="input"
@@ -333,7 +333,7 @@ export function StockMovementModal(p: StockMovementModalProps) {
                 </select>
               </label>
             )}
-            <label style={{ fontSize: 12, fontWeight: 600, minWidth: 0, display: 'grid', gap: 4 }}>
+            <label className="u-a4f12bb">
               Date
               <DatePickerButton
                 value={movementDate}
@@ -345,8 +345,8 @@ export function StockMovementModal(p: StockMovementModalProps) {
             </label>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 8 }}>
-            <label style={{ fontSize: 12, fontWeight: 600, minWidth: 0, display: 'grid', gap: 4 }}>
+          <div className="u-0c6b826">
+            <label className="u-a4f12bb">
               DR / Receipt # (optional)
               <input
                 className="input"
@@ -356,7 +356,7 @@ export function StockMovementModal(p: StockMovementModalProps) {
                 placeholder="DR-2026-001"
               />
             </label>
-            <label style={{ fontSize: 12, fontWeight: 600, minWidth: 0, display: 'grid', gap: 4 }}>
+            <label className="u-a4f12bb">
               Notes (optional)
               <input
                 className="input"
@@ -368,9 +368,9 @@ export function StockMovementModal(p: StockMovementModalProps) {
             </label>
           </div>
 
-          {err && <div role="alert" style={{ fontSize: 12.5, color: 'var(--danger)' }}>{err}</div>}
+          {err && <div role="alert" className="u-bf1a38e">{err}</div>}
 
-          <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 4 }}>
+          <div className="u-dd5acde">
             <button type="button" className="btn" onClick={p.onClose} disabled={busy}>Cancel</button>
             <button type="submit" className="btn btn-primary" disabled={busy}>
               {busy ? 'Saving…' : 'Save Movement'}

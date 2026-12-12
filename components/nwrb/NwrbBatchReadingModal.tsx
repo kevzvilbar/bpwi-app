@@ -205,7 +205,7 @@ export default function NwrbBatchReadingModal({
       }
     >
       <div className="stack-sm">
-        <div className="row-between-wrap" style={{ gap: 8 }}>
+        <div className="row-between-wrap u-gap-8px">
           <label className="row-xs" style={{ gap: 8, fontSize: 13, fontWeight: 600 }}>
             <span>Month ({year}):</span>
             <select
@@ -233,7 +233,7 @@ export default function NwrbBatchReadingModal({
         )}
 
         <div className="responsive-table-wrap">
-          <table className="ui-datatable" style={{ width: '100%' }}>
+          <table className="ui-datatable u-width-100">
             <thead>
               <tr>
                 <th>Source</th>
@@ -310,7 +310,7 @@ export default function NwrbBatchReadingModal({
                     </td>
                     <td className="tabular-nums font-bold">
                       {preview?.hasWarning ? (
-                        <span style={{ color: 'var(--danger-fg)' }}>Check</span>
+                        <span className="u-color-var-danger-fg">Check</span>
                       ) : preview?.consumptionM3 !== null && preview?.consumptionM3 !== undefined ? (
                         `${preview.consumptionM3.toLocaleString('en-US', {
                           minimumFractionDigits: 2,

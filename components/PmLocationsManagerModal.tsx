@@ -52,11 +52,11 @@ export default function PmLocationsManagerModal({
         onClick={(e) => e.stopPropagation()}
         style={{ maxWidth: 600, maxHeight: '88vh', overflowY: 'auto', display: 'grid', gap: 12 }}
       >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          <h2 id="pm-manage-locs-title" style={{ margin: 0, fontSize: 16 }}>
+        <div className="u-5ff2624">
+          <h2 id="pm-manage-locs-title" className="u-font-size-16px-margin-0">
             Manage Sites &amp; Locations
           </h2>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div className="u-82c46bc">
             <Link
               href="/sites?tab=locations"
               className="btn btn-sm"

@@ -17,8 +17,8 @@ export default function SitesLoading() {
       <TabsSkeleton widths={[106, 138, 152]} />
 
       {/* Filter toolbar */}
-      <div className="card card-pad-sm" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+      <div className="card card-pad-sm u-1a87edb">
+        <div className="u-2075ffb">
           <Skeleton width={70} height={30} radius={7} />
           <Skeleton width={92} height={30} radius={7} />
           <Skeleton width={76} height={30} radius={7} />
@@ -31,7 +31,7 @@ export default function SitesLoading() {
       <div className="site-grid">
         {Array.from({ length: 6 }).map((_, i) => (
           <div key={i} className="card card-pad stack-xs" style={{ minHeight: 132 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+            <div className="u-f1fe4eb">
               <Skeleton width="55%" height={18} />
               <Skeleton width={68} height={20} radius={999} />
             </div>

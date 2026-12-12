@@ -274,9 +274,9 @@ function PhotoStorageMaintenanceCard() {
         gap: 8,
       }}
     >
-      <div style={{ display: 'grid', gap: 2 }}>
-        <strong style={{ fontSize: 13 }}>Photo Storage Maintenance (30d / 180d Retention)</strong>
-        <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+      <div className="u-display-grid-gap-2px">
+        <strong className="u-font-size-13px">Photo Storage Maintenance (30d / 180d Retention)</strong>
+        <span className="u-567f4b5">
           {purgeMsg || 'Manually purge expired activity evidence photos and drain sample cleanup queues.'}
         </span>
       </div>
@@ -334,8 +334,8 @@ export default function SetupUsersAndAudit({
               });
             };
             return (
-              <div key={u.id} className="card" style={{ padding: 12, display: 'grid', gap: 8 }}>
-                <label style={{ fontSize: 12 }}>
+              <div key={u.id} className="card u-18487b8">
+                <label className="u-font-size-12px">
                   Full name{' '}
                   {isSelf && <span style={{ color: 'var(--accent)', fontWeight: 700 }}>(You)</span>}
                   {!u.is_active && (
@@ -345,8 +345,8 @@ export default function SetupUsersAndAudit({
                   )}
                   <input className="input" value={u.full_name ?? ''} placeholder="Full name" onChange={(e) => updUser(i, { full_name: e.target.value })} />
                 </label>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(155px, 1fr))', gap: 8 }}>
-                  <label style={{ fontSize: 12, minWidth: 0 }}>
+                <div className="u-bf2d2df">
+                  <label className="u-font-size-12px-min-width-0">
                     Role
                     <select
                       className="input"
@@ -362,7 +362,7 @@ export default function SetupUsersAndAudit({
                       <option value="viewer">viewer</option>
                     </select>
                   </label>
-                  <label style={{ fontSize: 12, minWidth: 0 }}>
+                  <label className="u-font-size-12px-min-width-0">
                     Linked Operator
                     <select className="input" value={u.operator_id ?? ''} onChange={(e) => updUser(i, { operator_id: e.target.value || null })}>
                       <option value="">(unlinked)</option>
@@ -378,7 +378,7 @@ export default function SetupUsersAndAudit({
                     </select>
                   </label>
                 </div>
-                <label style={{ fontSize: 12, minWidth: 0 }}>
+                <label className="u-font-size-12px-min-width-0">
                   Org Position (Auto-Chart)
                   <select
                     className="input"
@@ -417,7 +417,7 @@ export default function SetupUsersAndAudit({
                     </button>
                   </div>
                 )}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div className="u-2efdb64">
                   <label
                     style={{ fontSize: 13, display: 'inline-flex', alignItems: 'center', gap: 6, opacity: isSelf ? 0.65 : 1 }}
                     title={isSelf ? 'You cannot demote or deactivate your own admin account' : undefined}
@@ -445,11 +445,11 @@ export default function SetupUsersAndAudit({
       <>
         <PhotoStorageMaintenanceCard />
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-          <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+          <span className="u-567f4b5">
             {auditLoading ? 'Loading recent changes…' : `Showing latest ${auditLogs.length} audit entries`}
           </span>
           {onRefreshAudit && (
-            <button type="button" className="btn" style={{ padding: '4px 10px', fontSize: 12 }} disabled={auditLoading} onClick={onRefreshAudit}>
+            <button type="button" className="btn u-font-size-12px-padding-4px-10px" disabled={auditLoading} onClick={onRefreshAudit}>
               {auditLoading ? 'Loading…' : '↻ Refresh'}
             </button>
           )}
@@ -458,21 +458,21 @@ export default function SetupUsersAndAudit({
           <div className="card" style={{ padding: 10, color: 'var(--danger)', fontSize: 12.5 }}>{auditError}</div>
         )}
         {auditLoading && auditLogs.length === 0 ? (
-          <div className="card" style={{ padding: 20, textAlign: 'center', color: 'var(--text-secondary)', fontSize: 13 }}>
+          <div className="card u-f5360f4">
             Loading activity log…
           </div>
         ) : auditLogs.length === 0 ? (
-          <div className="card" style={{ padding: 20, textAlign: 'center', color: 'var(--text-secondary)', fontSize: 13 }}>
+          <div className="card u-f5360f4">
             No recent activity recorded yet.
           </div>
         ) : (
           auditLogs.map((log) => (
             <div key={log.id} className="card" style={{ padding: 12, display: 'grid', gap: 4, fontSize: 12.5 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                <span style={{ fontWeight: 700 }}>{log.user_id ? userNameMap.get(log.user_id) ?? 'System' : 'System'}</span>
+              <div className="u-f1fe4eb">
+                <span className="u-font-weight-700">{log.user_id ? userNameMap.get(log.user_id) ?? 'System' : 'System'}</span>
                 <span style={{ fontSize: 11, color: 'var(--text-secondary)' }}>{formatManilaTimestamp(log.created_at)}</span>
               </div>
-              <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+              <div className="u-e773c31">
                 <span
                   style={{
                     padding: '1px 7px',
@@ -509,7 +509,7 @@ export default function SetupUsersAndAudit({
         <tbody>
           {users.length === 0 ? (
             <tr>
-              <td colSpan={7} style={{ padding: 20, textAlign: 'center', color: 'var(--text-secondary)' }}>
+              <td colSpan={7} className="u-326984a">
                 No user profiles found.
               </td>
             </tr>
@@ -572,7 +572,7 @@ export default function SetupUsersAndAudit({
                     </select>
                   </td>
                   <td style={{ ...SETUP_CELL_STYLE, width: 220 }}>
-                    <div style={{ display: 'grid', gap: 4 }}>
+                    <div className="u-display-grid-gap-4px">
                       <select
                         style={SETUP_INPUT_STYLE}
                         value={u.operator_id ?? ''}
@@ -667,12 +667,12 @@ export default function SetupUsersAndAudit({
     <div>
       <PhotoStorageMaintenanceCard />
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: '8px 10px', borderBottom: '1px solid var(--border-light)' }}>
-        <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+        <span className="u-567f4b5">
           {auditLoading ? 'Loading recent changes…' : `Showing latest ${auditLogs.length} audit entries`}
           {auditError && <span style={{ color: 'var(--danger)', marginLeft: 8 }}>{auditError}</span>}
         </span>
         {onRefreshAudit && (
-          <button type="button" className="btn" style={{ padding: '4px 10px', fontSize: 12 }} disabled={auditLoading} onClick={onRefreshAudit}>
+          <button type="button" className="btn u-font-size-12px-padding-4px-10px" disabled={auditLoading} onClick={onRefreshAudit}>
             {auditLoading ? 'Loading…' : '↻ Refresh'}
           </button>
         )}
@@ -690,13 +690,13 @@ export default function SetupUsersAndAudit({
         <tbody>
           {auditLoading && auditLogs.length === 0 ? (
             <tr>
-              <td colSpan={5} style={{ padding: 20, textAlign: 'center', color: 'var(--text-secondary)' }}>
+              <td colSpan={5} className="u-326984a">
                 Loading activity log…
               </td>
             </tr>
           ) : auditLogs.length === 0 ? (
             <tr>
-              <td colSpan={5} style={{ padding: 20, textAlign: 'center', color: 'var(--text-secondary)' }}>
+              <td colSpan={5} className="u-326984a">
                 No recent activity recorded yet.
               </td>
             </tr>

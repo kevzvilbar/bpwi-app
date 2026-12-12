@@ -197,13 +197,13 @@ export default function SiteDetailView({
               className="card-pad-sm stack-xs"
               style={{ borderRadius: 8, border: '1px solid var(--border-light)', background: 'var(--surface)' }}
             >
-              <div className="row-between-wrap" style={{ gap: 6 }}>
+              <div className="row-between-wrap u-gap-6px">
                 <div className="row-xs">
                   <span
                     aria-hidden="true"
                     style={{ width: 7, height: 7, borderRadius: 999, background: def?.color ?? 'var(--primary)' }}
                   />
-                  <strong style={{ fontSize: 13 }}>{def?.label ?? act.activity_type}</strong>
+                  <strong className="u-font-size-13px">{def?.label ?? act.activity_type}</strong>
                   {act.site_or_well && !matchesSiteName(act.site_or_well, siteName) && (
                     <Link href={siteHref(act.site_or_well)} style={{ textDecoration: 'none' }}>
                       <Badge size="sm" tone="info">{act.site_or_well}</Badge>
@@ -222,7 +222,7 @@ export default function SiteDetailView({
               </div>
               <div className="text-secondary-xs">Lead: {leadName ?? 'Unspecified'}</div>
               {telemetry.length > 0 && (
-                <div className="text-xs tabular-nums" style={{ color: 'var(--text-secondary)' }}>
+                <div className="text-xs tabular-nums u-color-var-text-secondary">
                   {telemetry.slice(0, 3).join(' · ')}
                 </div>
               )}
@@ -293,7 +293,7 @@ export default function SiteDetailView({
               return (
                 <tr key={b.item.id}>
                   <td>
-                    <div style={{ fontWeight: 700 }}>{b.item.name}</div>
+                    <div className="u-font-weight-700">{b.item.name}</div>
                     <div className="text-secondary-xs">
                       {CONSUMABLE_CATEGORY_LABELS[b.item.category]}
                       {b.lastMovementDate ? ` · Last ${formatShortDayDate(b.lastMovementDate)}` : ''}
@@ -301,7 +301,7 @@ export default function SiteDetailView({
                   </td>
                   <td>
                     <div className="stock-meter-wrap">
-                      <div className="row-between" style={{ gap: 6 }}>
+                      <div className="row-between u-gap-6px">
                         <span className="tabular-nums font-bold">
                           {formatInventoryQtyWithPack(b.balance, b.item)}
                         </span>
@@ -316,7 +316,7 @@ export default function SiteDetailView({
                       </div>
                     </div>
                   </td>
-                  <td style={{ whiteSpace: 'nowrap' }}>
+                  <td className="u-white-space-nowrap">
                     <Badge tone={STOCK_TONE[b.status]} size="sm">{STOCK_LABEL[b.status]}</Badge>
                   </td>
                 </tr>
@@ -346,7 +346,7 @@ export default function SiteDetailView({
               className="card-pad-sm row-between-wrap"
               style={{ borderRadius: 8, border: '1px solid var(--border-light)', background: 'var(--surface)', gap: 8 }}
             >
-              <div style={{ minWidth: 0 }}>
+              <div className="u-min-width-0">
                 <div style={{ fontWeight: 600, fontSize: 13 }}>{t.title}</div>
                 <div className="text-secondary-xs">
                   {formatShortDayDate(t.scheduled_date)}
@@ -400,7 +400,7 @@ export default function SiteDetailView({
   const isPaviaPlant = isPaviaPlantSite(siteName);
 
   return (
-    <div className="card-pad w-full stack-md" style={{ maxWidth: 1280, margin: '0 auto' }}>
+    <div className="card-pad w-full stack-md u-margin-0-auto-max-width-1280px">
       <PageHeader
         title={siteName}
         badges={
@@ -438,7 +438,7 @@ export default function SiteDetailView({
           </span>
         }
         actions={
-          <div className="row-wrap" style={{ gap: 6 }}>
+          <div className="row-wrap u-gap-6px">
             {allSites.length > 1 && (
               <select
                 className="input"
@@ -509,15 +509,15 @@ export default function SiteDetailView({
       {tab === 'overview' && (
         <div className="site-hub-grid">
           {isPaviaPlant && (
-            <div style={{ gridColumn: '1 / -1' }}>
+            <div className="u-grid-column-1-1">
               <PaviaProcessFlowDiagram showOpsDashboardLink />
             </div>
           )}
 
           {childSites.length > 0 && (
-            <section className="card card-pad stack-sm" style={{ gridColumn: '1 / -1' }}>
+            <section className="card card-pad stack-sm u-grid-column-1-1">
               <div className="row-between">
-                <strong style={{ fontSize: 14.5 }}>Attached Assets ({childSites.length})</strong>
+                <strong className="u-font-size-14-5px">Attached Assets ({childSites.length})</strong>
                 <span className="text-secondary-xs">Pumphouses, tanks &amp; child units roll stock up to this facility</span>
               </div>
               <div className="site-child-chips">
@@ -528,7 +528,7 @@ export default function SiteDetailView({
                     className={`site-child-pill is-link${!ch.isActive ? ' is-inactive' : ''}`}
                     title={ch.notes ?? ch.name}
                   >
-                    <span style={{ fontWeight: 700 }}>{ch.name}</span>
+                    <span className="u-font-weight-700">{ch.name}</span>
                     <span className="text-secondary-xs">
                       {formatSiteTypeBadge({
                         name: ch.name,
@@ -545,17 +545,17 @@ export default function SiteDetailView({
           )}
 
           {/* Water Quality Trends — Turbidity & TDS with PNSDW Limits */}
-          <section className="stack-sm" style={{ gridColumn: '1 / -1' }} aria-label="Water Quality Trends">
-            <div className="card card-pad-sm row-between-wrap" style={{ gap: 8 }}>
+          <section className="stack-sm u-grid-column-1-1" aria-label="Water Quality Trends">
+            <div className="card card-pad-sm row-between-wrap u-gap-8px">
               <div>
-                <strong style={{ fontSize: 14.5 }}>Water Quality Trends (Turbidity &amp; TDS)</strong>
+                <strong className="u-font-size-14-5px">Water Quality Trends (Turbidity &amp; TDS)</strong>
                 <div className="text-secondary-xs tabular-nums">
                   {waterQuality.isPavia
                     ? `Raw vs. Product readings · PNSDW ≤ ${PNSDW_MAX_TURBIDITY_NTU.toFixed(1)} NTU (Target ≤ ${DEFAULT_PAVIA_TARGET_TURBIDITY_NTU.toFixed(1)}) · TDS ≤ ${PNSDW_MAX_TDS_PPM} ppm`
                     : `Pump House Monitoring & Water Quality Sampling · PNSDW limits ≤ ${PNSDW_MAX_TURBIDITY_NTU.toFixed(1)} NTU · ≤ ${PNSDW_MAX_TDS_PPM} ppm`}
                 </div>
               </div>
-              <div className="row-xs" role="group" aria-label="Water quality date window" style={{ gap: 4 }}>
+              <div className="row-xs u-gap-4px" role="group" aria-label="Water quality date window">
                 {(['30d', '90d', 'all'] as const).map((r) => (
                   <ChipButton
                     key={r}
@@ -638,7 +638,7 @@ export default function SiteDetailView({
 
           <section className="card card-pad stack-sm">
             <div className="row-between">
-              <strong style={{ fontSize: 14.5 }}>Recent Activity</strong>
+              <strong className="u-font-size-14-5px">Recent Activity</strong>
               {activities.length > 6 && (
                 <button type="button" className="btn btn-xs" onClick={() => setTab('activities')}>
                   View all ({activities.length})
@@ -650,7 +650,7 @@ export default function SiteDetailView({
 
           <section className="card card-pad stack-sm">
             <div className="row-between">
-              <strong style={{ fontSize: 14.5 }}>Consumables &amp; Stock</strong>
+              <strong className="u-font-size-14-5px">Consumables &amp; Stock</strong>
               <Link href="/inventory" className="btn btn-xs">Open Inventory</Link>
             </div>
             {renderStockBlock()}
@@ -658,7 +658,7 @@ export default function SiteDetailView({
 
           <section className="card card-pad stack-sm">
             <div className="row-between">
-              <strong style={{ fontSize: 14.5 }}>PM Maintenance</strong>
+              <strong className="u-font-size-14-5px">PM Maintenance</strong>
               <Link href="/pm" className="btn btn-xs">PM Plan</Link>
             </div>
             {renderMaintenanceBlock(6)}
@@ -666,7 +666,7 @@ export default function SiteDetailView({
 
           <section className="card card-pad stack-sm">
             <div className="row-between">
-              <strong style={{ fontSize: 14.5 }}>Field Photos</strong>
+              <strong className="u-font-size-14-5px">Field Photos</strong>
               {photos.length > 8 && (
                 <button type="button" className="btn btn-xs" onClick={() => setTab('photos')}>
                   View all ({photos.length})
@@ -677,9 +677,9 @@ export default function SiteDetailView({
           </section>
 
           {gpsPoints.length > 0 && (
-            <section className="card card-pad stack-sm" style={{ gridColumn: '1 / -1' }}>
-              <div className="row-between-wrap" style={{ gap: 8 }}>
-                <strong style={{ fontSize: 14.5 }}>Site Location Map</strong>
+            <section className="card card-pad stack-sm u-grid-column-1-1">
+              <div className="row-between-wrap u-gap-8px">
+                <strong className="u-font-size-14-5px">Site Location Map</strong>
                 <span className="text-secondary-xs tabular-nums">
                   {gpsPoints.length} logged GPS point{gpsPoints.length === 1 ? '' : 's'}
                 </span>
@@ -696,7 +696,7 @@ export default function SiteDetailView({
 
       {tab === 'activities' && (
         <section className="card card-pad stack-sm">
-          <strong style={{ fontSize: 15 }}>Field Activity History (Last 90 Days)</strong>
+          <strong className="u-font-size-15px">Field Activity History (Last 90 Days)</strong>
           {renderActivitiesBlock()}
         </section>
       )}
@@ -705,7 +705,7 @@ export default function SiteDetailView({
         <div className="stack-md">
           <section className="card card-pad stack-sm">
             <div className="row-between">
-              <strong style={{ fontSize: 15 }}>Current Site Stock</strong>
+              <strong className="u-font-size-15px">Current Site Stock</strong>
               <Link href="/inventory" className="btn btn-sm">Manage Stock</Link>
             </div>
             {renderStockBlock()}
@@ -713,7 +713,7 @@ export default function SiteDetailView({
 
           {movements.length > 0 && (
             <section className="card card-pad stack-sm">
-              <strong style={{ fontSize: 15 }}>Recent Stock Movements</strong>
+              <strong className="u-font-size-15px">Recent Stock Movements</strong>
               <div className="scroll-x">
                 <table className="data-table">
                   <thead>
@@ -721,7 +721,7 @@ export default function SiteDetailView({
                       <th>Date</th>
                       <th>Consumable</th>
                       <th>Type</th>
-                      <th style={{ textAlign: 'right' }}>Change</th>
+                      <th className="u-text-align-right">Change</th>
                       <th>Notes</th>
                     </tr>
                   </thead>
@@ -732,7 +732,7 @@ export default function SiteDetailView({
                       return (
                         <tr key={m.id}>
                           <td className="tabular-nums">{formatShortDayDate(m.movement_date)}</td>
-                          <td style={{ fontWeight: 600 }}>{it?.name ?? 'Unknown item'}</td>
+                          <td className="u-font-weight-600">{it?.name ?? 'Unknown item'}</td>
                           <td>{MOVEMENT_TYPE_LABELS[m.movement_type]}</td>
                           <td
                             className="tabular-nums font-bold"
@@ -754,7 +754,7 @@ export default function SiteDetailView({
 
       {tab === 'maintenance' && (
         <section className="card card-pad stack-sm">
-          <strong style={{ fontSize: 15 }}>PM Maintenance Schedule</strong>
+          <strong className="u-font-size-15px">PM Maintenance Schedule</strong>
           {renderMaintenanceBlock()}
         </section>
       )}
@@ -763,7 +763,7 @@ export default function SiteDetailView({
 
       {tab === 'photos' && (
         <section className="card card-pad stack-sm">
-          <strong style={{ fontSize: 15 }}>Field Evidence Photos</strong>
+          <strong className="u-font-size-15px">Field Evidence Photos</strong>
           {renderPhotosBlock()}
         </section>
       )}

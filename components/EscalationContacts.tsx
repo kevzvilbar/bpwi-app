@@ -9,7 +9,7 @@ export default function EscalationContacts({ contacts }: { contacts: EscalationC
   return (
     <section className="card" style={{ padding: 12, marginBottom: 10, display: 'grid', gap: 8 }} aria-label="Management escalation contacts">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
-        <strong style={{ fontSize: 14 }}>Management escalation</strong>
+        <strong className="u-font-size-14px">Management escalation</strong>
         <span style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>Not on the shift roster · reachable any time</span>
       </div>
       <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))' }}>
@@ -19,7 +19,7 @@ export default function EscalationContacts({ contacts }: { contacts: EscalationC
             style={{ border: '1px solid var(--border)', borderRadius: 10, padding: 10, display: 'grid', gap: 6, background: 'var(--surface-muted)' }}
           >
             <div>
-              <div style={{ fontWeight: 700, fontSize: 14, color: 'var(--text)' }}>{c.full_name || 'Unnamed'}</div>
+              <div className="u-39a008d">{c.full_name || 'Unnamed'}</div>
               <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>{c.job_title || 'Department Head'}</div>
             </div>
             {c.phone_number ? (
@@ -35,12 +35,12 @@ export default function EscalationContacts({ contacts }: { contacts: EscalationC
                 >
                   Call {c.phone_number}
                 </a>
-                <a href={`sms:${c.phone_number}`} className="btn" style={{ textDecoration: 'none', fontWeight: 700 }}>
+                <a href={`sms:${c.phone_number}`} className="btn u-e074833">
                   SMS
                 </a>
               </div>
             ) : (
-              <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>No phone number on file.</div>
+              <div className="u-567f4b5">No phone number on file.</div>
             )}
           </div>
         ))}

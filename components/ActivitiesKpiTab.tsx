@@ -28,14 +28,14 @@ function BreakdownCard({
 }) {
   return (
     <div className="card card-pad stack-sm">
-      <strong style={{ fontSize: 13.5 }}>{title}</strong>
+      <strong className="u-font-size-13-5px">{title}</strong>
       {items.length === 0 ? (
         <span className="text-secondary-sm">{emptyText}</span>
       ) : (
         items.map((item) => (
           <div key={item.key} className="stack-xs">
-            <div className="row-between" style={{ fontSize: 12 }}>
-              <span style={{ fontWeight: 600 }}>{item.label}</span>
+            <div className="row-between u-font-size-12px">
+              <span className="u-font-weight-600">{item.label}</span>
               <span className="tabular-nums font-bold">{item.count}</span>
             </div>
             <div style={BAR_TRACK_STYLE}>
@@ -67,7 +67,7 @@ export default function ActivitiesKpiTab(p: {
     <div className="stack-md">
       <div className="row-between-wrap">
         <div>
-          <strong style={{ fontSize: 15 }}>Performance &amp; Telemetry Scorecards</strong>
+          <strong className="u-font-size-15px">Performance &amp; Telemetry Scorecards</strong>
           <div className="text-secondary-sm">
             Window: <b>{formatShortDayDate(kpi.startDate)}</b> to <b>{formatShortDayDate(p.anchorDate)}</b>
             {kpi.loading && <span className="font-bold" style={{ marginLeft: 8, color: 'var(--accent)' }}>Loading window…</span>}

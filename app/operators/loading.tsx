@@ -16,7 +16,7 @@ export default function OperatorsLoading() {
 
       <TabsSkeleton widths={[108, 102, 114, 96, 94, 118]} />
 
-      <div className="card card-pad-sm" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+      <div className="card card-pad-sm u-1a87edb">
         <Skeleton width="min(260px, 100%)" height={34} style={{ flex: '1 1 180px' }} />
         <Skeleton width={72} height={28} radius={999} />
         <Skeleton width={78} height={28} radius={999} />

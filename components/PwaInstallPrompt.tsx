@@ -138,7 +138,7 @@ export default function PwaInstallPrompt() {
             <span>
               <strong>Install BPWI Ops</strong> {platform === 'desktop' ? 'on this device' : 'on your phone'} for one-tap home screen access &amp; offline field logging.
             </span>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <div className="u-3c242b2">
               <button
                 type="button"
                 className="btn btn-primary btn-sm"
@@ -160,12 +160,12 @@ export default function PwaInstallPrompt() {
 
       {guideOpen && (
         <div className="modal-overlay no-print" role="dialog" aria-modal="true" aria-labelledby="pwa-install-guide-title" onClick={() => setGuideOpen(false)}>
-          <div className="modal-sheet" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 420, display: 'grid', gap: 12 }}>
-            <h2 id="pwa-install-guide-title" style={{ margin: 0, fontSize: 17 }}>
+          <div className="modal-sheet u-7407f33" onClick={(e) => e.stopPropagation()}>
+            <h2 id="pwa-install-guide-title" className="u-font-size-17px-margin-0">
               Install BPWI Ops {platform === 'desktop' ? 'on this device' : 'on your phone'}
             </h2>
             {platform === 'ios' ? (
-              <ol style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 8, fontSize: 13.5, color: 'var(--text-secondary)', lineHeight: 1.45 }}>
+              <ol className="u-fb189f9">
                 <li>
                   Open this site in <strong>Safari</strong> and tap the <strong>Share</strong> icon (square with upward arrow) at the bottom or top toolbar.
                 </li>
@@ -174,7 +174,7 @@ export default function PwaInstallPrompt() {
                 </li>
               </ol>
             ) : (
-              <ol style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 8, fontSize: 13.5, color: 'var(--text-secondary)', lineHeight: 1.45 }}>
+              <ol className="u-fb189f9">
                 <li>
                   Open your browser menu (<strong>⋮</strong> in Chrome/Edge on Android, or the install icon in desktop Chrome/Edge address bar).
                 </li>
@@ -183,7 +183,7 @@ export default function PwaInstallPrompt() {
                 </li>
               </ol>
             )}
-            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+            <div className="u-b95a4ce">
               <button type="button" className="btn btn-primary" onClick={() => setGuideOpen(false)}>
                 Got it
               </button>

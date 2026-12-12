@@ -91,23 +91,23 @@ export default function NwrbComplianceMatrix({
     <>
       <div className="card card-pad-sm stack-sm nwrb-desktop-table">
         <div className="responsive-table-wrap">
-          <table className="ui-datatable" style={{ width: '100%' }}>
+          <table className="ui-datatable u-width-100">
             <thead>
               <tr>
                 <th>Source &amp; Permit</th>
                 {periodKey !== 'YTD' && periodKey !== 'CUSTOM' ? (
                   includedMonths.map((m) => (
-                    <th key={m} style={{ textAlign: 'right' }}>
+                    <th key={m} className="u-text-align-right">
                       {MONTH_SHORT_NAMES[m - 1]} (m³)
                     </th>
                   ))
                 ) : (
-                  <th style={{ textAlign: 'right' }}>Months Logged</th>
+                  <th className="u-text-align-right">Months Logged</th>
                 )}
-                <th style={{ textAlign: 'right' }}>Period Total (m³)</th>
-                <th style={{ textAlign: 'right' }}>Granted Limit</th>
+                <th className="u-text-align-right">Period Total (m³)</th>
+                <th className="u-text-align-right">Granted Limit</th>
                 <th>Status</th>
-                <th style={{ textAlign: 'right' }}>Actions</th>
+                <th className="u-text-align-right">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -155,21 +155,21 @@ export default function NwrbComplianceMatrix({
 
                       {periodKey !== 'YTD' && periodKey !== 'CUSTOM' ? (
                         periodRows.map((mr) => (
-                          <td key={mr.monthNumber} className="tabular-nums" style={{ textAlign: 'right' }}>
+                          <td key={mr.monthNumber} className="tabular-nums u-text-align-right">
                             {mr.consumptionM3 !== null ? formatNwrbNumber(mr.consumptionM3, 2) : '—'}
                           </td>
                         ))
                       ) : (
-                        <td className="tabular-nums" style={{ textAlign: 'right' }}>
+                        <td className="tabular-nums u-text-align-right">
                           {filledCount} / {expectedCount}
                         </td>
                       )}
 
-                      <td className="tabular-nums font-bold" style={{ textAlign: 'right' }}>
+                      <td className="tabular-nums font-bold u-text-align-right">
                         {formatNwrbNumber(totalM3, 2) || '0.00'}
                       </td>
 
-                      <td className="tabular-nums" style={{ textAlign: 'right' }}>
+                      <td className="tabular-nums u-text-align-right">
                         {grantedMaxM3 !== null ? (
                           <div>
                             <Badge tone={utilPct !== null && utilPct > 100 ? 'danger' : 'ok'} size="sm">
@@ -185,7 +185,7 @@ export default function NwrbComplianceMatrix({
                         <Badge tone={statusTone} size="sm">{statusLabel}</Badge>
                       </td>
 
-                      <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                      <td className="u-7783fdb">
                         <div className="row-xs" style={{ gap: 4, justifyContent: 'flex-end' }}>
                           <button
                             type="button"
@@ -284,7 +284,7 @@ export default function NwrbComplianceMatrix({
               <div className="card nwrb-source-card">
                 <div className="row-between-wrap" style={{ gap: 8, alignItems: 'flex-start' }}>
                   <div style={{ minWidth: 0, flex: '1 1 auto' }}>
-                    <div className="font-bold" style={{ fontSize: 15 }}>{source.source_name}</div>
+                    <div className="font-bold u-font-size-15px">{source.source_name}</div>
                     <div className="text-secondary-xs">
                       {source.source_kind === 'surfacewater' ? 'Surfacewater' : 'Groundwater'} ·{' '}
                       {source.permit_no ? `WP ${source.permit_no}` : 'Permit not set'}
@@ -298,10 +298,10 @@ export default function NwrbComplianceMatrix({
                   <div className="nwrb-month-mini-grid">
                     {periodRows.map((mr) => (
                       <div key={mr.monthNumber} className="nwrb-month-mini-cell">
-                        <span className="text-muted-xs" style={{ fontWeight: 700 }}>
+                        <span className="text-muted-xs u-font-weight-700">
                           {MONTH_SHORT_NAMES[mr.monthNumber - 1]}
                         </span>
-                        <span className="tabular-nums font-bold" style={{ fontSize: 13 }}>
+                        <span className="tabular-nums font-bold u-font-size-13px">
                           {mr.consumptionM3 !== null ? `${formatNwrbNumber(mr.consumptionM3, 2)} m³` : '—'}
                         </span>
                       </div>
@@ -316,7 +316,7 @@ export default function NwrbComplianceMatrix({
                 <div className="nwrb-source-totals-row">
                   <div>
                     <span className="text-secondary-xs">Period Total </span>
-                    <strong className="tabular-nums" style={{ fontSize: 14 }}>
+                    <strong className="tabular-nums u-font-size-14px">
                       {formatNwrbNumber(totalM3, 2) || '0.00'} m³
                     </strong>
                   </div>

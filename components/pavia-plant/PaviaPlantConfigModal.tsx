@@ -486,7 +486,7 @@ export default function PaviaPlantConfigModal({
                 </FormField>
                 <div className="stack-xs" style={{ paddingBottom: 4 }}>
                   {newMeterUnit === 'm³' && (
-                    <label className="row-xs text-xs" style={{ gap: 6 }}>
+                    <label className="row-xs text-xs u-gap-6px">
                       <input
                         type="checkbox"
                         checked={newMeterDelivered}
@@ -495,7 +495,7 @@ export default function PaviaPlantConfigModal({
                       <span>Count toward Total Delivered Water</span>
                     </label>
                   )}
-                  <label className="row-xs text-xs" style={{ gap: 6 }}>
+                  <label className="row-xs text-xs u-gap-6px">
                     <input
                       type="checkbox"
                       checked={newMeterRequired}
@@ -529,7 +529,7 @@ export default function PaviaPlantConfigModal({
                   }}
                 >
                   <div className="row-between-wrap">
-                    <div className="row-wrap" style={{ gap: 6 }}>
+                    <div className="row-wrap u-gap-6px">
                       <strong className="text-xs">{cm.name}</strong>
                       <Badge size="sm" tone={cm.isActive ? 'info' : 'neutral'}>{cm.unit}</Badge>
                       {cm.countAsDelivered && cm.unit === 'm³' && <Badge size="sm" tone="ok">Delivered Water</Badge>}

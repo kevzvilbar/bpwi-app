@@ -93,7 +93,7 @@ export default function EditAccessBanner(p: { active: Grant | null; next: Grant 
     >
       <div style={{ maxWidth: 1440, margin: '0 auto' }}>
         {p.active ? (
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
+          <div className="u-3ee4d83">
             <div>
               <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: 'var(--ok-fg)', marginRight: 6 }} />
               Edit window open until {formatManila(p.active.ends_at)} ({remaining(Date.parse(p.active.ends_at) - now)}) · Dates: {rangeText(p.active)}
@@ -101,7 +101,7 @@ export default function EditAccessBanner(p: { active: Grant | null; next: Grant 
             </div>
           </div>
         ) : (
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
+          <div className="u-3ee4d83">
             <div>
               <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: 'var(--status-pending)', marginRight: 6 }} />
               <strong>Propose mode:</strong> Outside an edit window, changes queue as pending requests for admin review.

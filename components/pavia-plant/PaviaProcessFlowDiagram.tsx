@@ -209,10 +209,10 @@ export default function PaviaProcessFlowDiagram({
       className="card card-pad stack-sm pfd-board"
       aria-label="Pavia Plant Process Flow Diagram"
     >
-      <div className="row-between-wrap" style={{ gap: 8 }}>
+      <div className="row-between-wrap u-gap-8px">
         <div>
-          <div className="row-wrap" style={{ gap: 6 }}>
-            <strong style={{ fontSize: 14 }}>Pavia Plant Process Flow Diagram (Sheet No. 1)</strong>
+          <div className="row-wrap u-gap-6px">
+            <strong className="u-font-size-14px">Pavia Plant Process Flow Diagram (Sheet No. 1)</strong>
             <Badge size="sm" tone="info">8-Stage Treatment Train</Badge>
           </div>
           <div className="text-secondary-xs">
@@ -237,7 +237,7 @@ export default function PaviaProcessFlowDiagram({
                 <div className={`pfd-stage-card${isFiltration ? ' is-wide' : ''}`}>
                   <div className="pfd-stage-head">
                     <span className="pfd-stage-step tabular-nums">{stage.step}</span>
-                    <div style={{ minWidth: 0 }}>
+                    <div className="u-min-width-0">
                       <div className="pfd-stage-title">{stage.title}</div>
                       <div className="pfd-stage-sub">{stage.subtitle}</div>
                     </div>
@@ -265,7 +265,7 @@ export default function PaviaProcessFlowDiagram({
                           </div>
                         );
                       })}
-                      <div className="pfd-unit kind-meter" style={{ gridColumn: '1 / -1' }}>
+                      <div className="pfd-unit kind-meter u-grid-column-1-1">
                         <span className="pfd-unit-name">
                           {resolvePaviaMeterLabel(plantConfig, 'post_bf_product_m3', { short: true })}
                         </span>
@@ -280,7 +280,7 @@ export default function PaviaProcessFlowDiagram({
                         .map((cm) => {
                           const total = waterTotals?.customMeterTotals?.[cm.key];
                           return (
-                            <div key={cm.key} className="pfd-unit kind-meter" style={{ gridColumn: '1 / -1' }}>
+                            <div key={cm.key} className="pfd-unit kind-meter u-grid-column-1-1">
                               <span className="pfd-unit-name">{cm.name}</span>
                               <span className="pfd-unit-meta tabular-nums">
                                 {total != null ? `${fmtVol(total)} ${cm.unit}` : cm.pipeSize || cm.unit}

@@ -77,8 +77,8 @@ export default function PmTaskEditorModal({
       aria-labelledby="pm-dialog-title"
       onClick={() => !busy && setDraft(null)}
     >
-      <div className="modal-sheet" onClick={(e) => e.stopPropagation()} style={{ display: 'grid', gap: 10 }}>
-        <h2 id="pm-dialog-title" style={{ margin: 0, fontSize: 17 }}>
+      <div className="modal-sheet u-display-grid-gap-10px" onClick={(e) => e.stopPropagation()}>
+        <h2 id="pm-dialog-title" className="u-font-size-17px-margin-0">
           {draft.id ? 'Edit task' : 'Schedule PM task'}
         </h2>
         {modalError && (
@@ -97,7 +97,7 @@ export default function PmTaskEditorModal({
             {modalError}
           </div>
         )}
-        <label style={{ fontSize: 13, display: 'grid', gap: 4 }}>
+        <label className="u-4d65a16">
           Activity
           <select
             className="input"
@@ -179,24 +179,15 @@ export default function PmTaskEditorModal({
               gap: 6,
             }}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-              <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)' }}>
+            <div className="u-f1fe4eb">
+              <span className="u-c289188">
                 Assigned Gensets by Site
               </span>
               {canEdit && onOpenManageGensets && (
                 <button
                   type="button"
                   onClick={onOpenManageGensets}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    padding: 0,
-                    fontSize: 12,
-                    fontWeight: 700,
-                    color: 'var(--teal)',
-                    cursor: 'pointer',
-                    textDecoration: 'underline',
-                  }}
+                  className="u-344ff5e"
                 >
                   Manage gensets
                 </button>
@@ -207,7 +198,7 @@ export default function PmTaskEditorModal({
                 Select a site above to auto-tag its assigned genset Control #.
               </div>
             ) : (
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+              <div className="u-0669e6a">
                 {draft.locations.map((loc) => {
                   const assigned = findActiveGensetAtLocation(gensets, loc);
                   return (
@@ -231,7 +222,7 @@ export default function PmTaskEditorModal({
             )}
           </div>
         )}
-        <label style={{ fontSize: 13, display: 'grid', gap: 4 }}>
+        <label className="u-4d65a16">
           {draft.typeKey === 'GENSET' ? 'Asset / Genset Control #' : 'Asset'}{' '}
           <input
             className="input"
@@ -244,8 +235,8 @@ export default function PmTaskEditorModal({
             onChange={(e) => setDraft({ ...draft, asset: e.target.value })}
           />
         </label>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <label style={{ fontSize: 13, flex: '1 1 160px', minWidth: 0, display: 'grid', gap: 4 }}>
+        <div className="u-180d237">
+          <label className="u-7185b56">
             Date{' '}
             <input
               type="date"
@@ -263,7 +254,7 @@ export default function PmTaskEditorModal({
               }}
             />
           </label>
-          <label style={{ fontSize: 13, flex: '1 1 160px', minWidth: 0, display: 'grid', gap: 4 }}>
+          <label className="u-7185b56">
             Status
             <select
               className="input"
@@ -291,7 +282,7 @@ export default function PmTaskEditorModal({
             Holiday Note: {holidayByDate.get(draft.date)!.name} ({holidayByDate.get(draft.date)!.holiday_type.replace(/_/g, ' ')}) falls on this date.
           </div>
         )}
-        <fieldset style={{ border: '1px solid var(--border-light)', borderRadius: 8, maxHeight: 120, overflow: 'auto', fontSize: 12 }}>
+        <fieldset className="u-887443d">
           <legend>Planned Assignees</legend>
           {operators.map((o) => {
             const cReason = getOperatorConflict(draft.date, o.id);
@@ -326,7 +317,7 @@ export default function PmTaskEditorModal({
           })}
         </fieldset>
         {draft.status === 'done' && (
-          <fieldset style={{ border: '1px solid var(--border-light)', borderRadius: 8, maxHeight: 120, overflow: 'auto', fontSize: 12 }}>
+          <fieldset className="u-887443d">
             <legend>Actual Performers (Credited for KPI)</legend>
             {operators.map((o) => {
               const isPlanned = draft.assignees.includes(o.id);
@@ -379,7 +370,7 @@ export default function PmTaskEditorModal({
             <i>Inspection Only</i> if already run on outage); check oil, coolant/battery, fuel level, leaks, noise &amp; smoke.
           </div>
         )}
-        <label style={{ fontSize: 13, display: 'grid', gap: 4 }}>
+        <label className="u-4d65a16">
           Remarks{' '}
           <input
             className="input"
@@ -415,25 +406,25 @@ export default function PmTaskEditorModal({
             holidayByDate={holidayByDate}
           />
         )}
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'space-between' }}>
-          <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+        <div className="u-f50ada0">
+          <span className="u-2075ffb">
             {draft.id && (
-              <button className="btn" style={{ color: 'var(--danger)' }} onClick={() => onRequestRemove('one')}>
+              <button className="btn u-color-var-danger" onClick={() => onRequestRemove('one')}>
                 Delete
               </button>
             )}
             {draft.id && draft.legacy_key?.startsWith('S') && (
               <>
-                <button className="btn" style={{ color: 'var(--danger)' }} onClick={() => onRequestRemove('following')}>
+                <button className="btn u-color-var-danger" onClick={() => onRequestRemove('following')}>
                   Delete this &amp; following
                 </button>
-                <button className="btn" style={{ color: 'var(--danger)' }} onClick={() => onRequestRemove('series')}>
+                <button className="btn u-color-var-danger" onClick={() => onRequestRemove('series')}>
                   Delete series
                 </button>
               </>
             )}
           </span>
-          <span style={{ display: 'flex', gap: 6 }}>
+          <span className="u-display-flex-gap-6px">
             <button className="btn" onClick={() => setDraft(null)} disabled={busy}>
               Cancel
             </button>

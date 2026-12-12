@@ -50,8 +50,8 @@ export function ChangeRequestRejectDialog({
         if (!busy) onCancel();
       }}
     >
-      <div className="modal-sheet" onClick={(e) => e.stopPropagation()} style={{ display: 'grid', gap: 12 }}>
-        <h2 id="reject-dialog-title" style={{ fontSize: 17, margin: 0 }}>
+      <div className="modal-sheet u-display-grid-gap-12px" onClick={(e) => e.stopPropagation()}>
+        <h2 id="reject-dialog-title" className="u-font-size-17px-margin-0">
           {rejectDialog.itemIds
             ? `Reject ${rejectDialog.count} selected item${rejectDialog.count === 1 ? '' : 's'}`
             : `Reject ${rejectDialog.count} open item${rejectDialog.count === 1 ? '' : 's'}`}
@@ -79,7 +79,7 @@ export function ChangeRequestRejectDialog({
           onChange={(e) => onChangeReason(e.target.value)}
         />
         {dialogError}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+        <div className="u-116a793">
           <button type="button" className="btn" disabled={busy} onClick={onCancel}>
             Cancel
           </button>
@@ -128,7 +128,7 @@ export function ChangeRequestOverrideDialog({
   const missing = item.conflict_reason === 'target_missing';
   const row = (label: string, body: ReactNode) => (
     <div className="override-diff-row">
-      <span style={{ color: 'var(--text-secondary)' }}>{label}</span>
+      <span className="u-color-var-text-secondary">{label}</span>
       <span>{body}</span>
     </div>
   );
@@ -141,8 +141,8 @@ export function ChangeRequestOverrideDialog({
       aria-labelledby="override-dialog-title"
       onClick={() => !busy && onCancel()}
     >
-      <div className="modal-sheet" onClick={(e) => e.stopPropagation()} style={{ display: 'grid', gap: 12 }}>
-        <h2 id="override-dialog-title" style={{ fontSize: 17, margin: 0 }}>
+      <div className="modal-sheet u-display-grid-gap-12px" onClick={(e) => e.stopPropagation()}>
+        <h2 id="override-dialog-title" className="u-font-size-17px-margin-0">
           {missing ? 'Discard this item?' : 'Override live change?'}
         </h2>
         <p style={DLG_TEXT_STYLE}>
@@ -153,7 +153,7 @@ export function ChangeRequestOverrideDialog({
         {row(missing ? 'Requested' : 'Will be applied', renderProposed(item))}
         <p style={DLG_TEXT_STYLE}>{overrideExplanation(item.conflict_reason)}</p>
         {dialogError}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+        <div className="u-116a793">
           <button type="button" className="btn" disabled={busy} onClick={onCancel}>
             Cancel
           </button>

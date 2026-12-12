@@ -49,7 +49,7 @@ export function DatePickerButton({
         strokeLinecap="round"
         strokeLinejoin="round"
         aria-hidden="true"
-        style={{ color: 'var(--text-secondary)', flexShrink: 0 }}
+        className="u-da91f64"
       >
         <rect x="3" y="4" width="18" height="18" rx="2" />
         <line x1="16" y1="2" x2="16" y2="6" />
@@ -66,16 +66,7 @@ export function DatePickerButton({
         onChange={(e) => {
           if (e.target.value) onChange(e.target.value);
         }}
-        style={{
-          position: 'absolute',
-          inset: 0,
-          width: '100%',
-          height: '100%',
-          opacity: 0,
-          cursor: 'pointer',
-          border: 0,
-          margin: 0,
-        }}
+        className="u-8b49879"
       />
     </span>
   );

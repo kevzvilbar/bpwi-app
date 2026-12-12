@@ -10,11 +10,11 @@ export default function RoutesTeamOverview(p: {
   onSelectOperator: (operatorId: string) => void;
 }) {
   return (
-    <div className="card" style={{ padding: 14, display: 'grid', gap: 10 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+    <div className="card u-62f5963">
+      <div className="u-5ff2624">
         <div>
-          <strong style={{ fontSize: 14 }}>Team Daily Footprint Overview ({p.date})</strong>
-          <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+          <strong className="u-font-size-14px">Team Daily Footprint Overview ({p.date})</strong>
+          <div className="u-567f4b5">
             Click any staff member to inspect their route and leg breakdown on the map above.
           </div>
         </div>
@@ -22,13 +22,13 @@ export default function RoutesTeamOverview(p: {
       <div className="responsive-table-wrap scroll-x">
         <table className="data-table data-table-sticky">
           <thead>
-            <tr style={{ textAlign: 'left', whiteSpace: 'nowrap' }}>
-              <th style={{ padding: '7px 8px' }}>Operator</th>
-              <th style={{ padding: '7px 8px', textAlign: 'right' }}>GPS Stops</th>
-              <th style={{ padding: '7px 8px', textAlign: 'right' }}>No-GPS Logs</th>
-              <th style={{ padding: '7px 8px' }}>Active Window</th>
-              <th style={{ padding: '7px 8px', textAlign: 'right' }}>Straight-Line Est.</th>
-              <th style={{ padding: '7px 8px', textAlign: 'right' }}>Action</th>
+            <tr className="u-6663581">
+              <th className="u-padding-7px-8px">Operator</th>
+              <th className="u-padding-7px-8px-text-align-right">GPS Stops</th>
+              <th className="u-padding-7px-8px-text-align-right">No-GPS Logs</th>
+              <th className="u-padding-7px-8px">Active Window</th>
+              <th className="u-padding-7px-8px-text-align-right">Straight-Line Est.</th>
+              <th className="u-padding-7px-8px-text-align-right">Action</th>
             </tr>
           </thead>
           <tbody>
@@ -44,8 +44,8 @@ export default function RoutesTeamOverview(p: {
                     cursor: 'pointer',
                   }}
                 >
-                  <td style={{ padding: '7px 8px' }}>
-                    <div style={{ fontWeight: 700 }}>{row.fullName}</div>
+                  <td className="u-padding-7px-8px">
+                    <div className="u-font-weight-700">{row.fullName}</div>
                     {row.position && (
                       <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>{row.position}</div>
                     )}
@@ -73,7 +73,7 @@ export default function RoutesTeamOverview(p: {
                   <td className="tabular-nums" style={{ padding: '7px 8px', textAlign: 'right', fontWeight: 600, whiteSpace: 'nowrap' }}>
                     {formatDistanceKm(row.straightLineMeters)}
                   </td>
-                  <td style={{ padding: '7px 8px', textAlign: 'right' }}>
+                  <td className="u-padding-7px-8px-text-align-right">
                     <button
                       type="button"
                       className={`btn btn-sm ${isCurrent ? 'btn-primary' : ''}`}
@@ -107,9 +107,9 @@ export default function RoutesTeamOverview(p: {
                 cursor: 'pointer',
               }}
             >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+              <div className="u-f1fe4eb">
                 <div>
-                  <div style={{ fontWeight: 700, fontSize: 13 }}>{row.fullName}</div>
+                  <div className="u-font-size-13px-font-weight-700">{row.fullName}</div>
                   {row.position && (
                     <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>{row.position}</div>
                   )}

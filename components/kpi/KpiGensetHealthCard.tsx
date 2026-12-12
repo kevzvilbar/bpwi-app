@@ -49,8 +49,8 @@ export default function KpiGensetHealthCard({ gensetLogs, gensetHealthCounts, ge
   return (
     <div className="card">
       <div className="card-pad-sm row-between-wrap" style={CARD_HEADER_BORDER}>
-        <strong style={{ fontSize: 14 }}>Recent Genset Fuel &amp; PMS Logs</strong>
-        <div className="row-wrap" style={{ gap: 6, alignItems: 'center' }}>
+        <strong className="u-font-size-14px">Recent Genset Fuel &amp; PMS Logs</strong>
+        <div className="row-wrap u-align-items-center-gap-6px">
           {gensets.length > 0 && (
             <select
               className="input"
@@ -79,7 +79,7 @@ export default function KpiGensetHealthCard({ gensetLogs, gensetHealthCounts, ge
       <div className="responsive-table-wrap scroll-x">
         <table className="data-table data-table-sticky">
           <thead>
-            <tr style={{ textAlign: 'left', whiteSpace: 'nowrap' }}>
+            <tr className="u-6663581">
               <th>Date</th>
               <th>Station / Unit</th>
               <th>Cause / Mode</th>
@@ -94,22 +94,22 @@ export default function KpiGensetHealthCard({ gensetLogs, gensetHealthCounts, ge
           <tbody>
             {filteredLogs.map((g) => (
               <tr key={g.id}>
-                <td className="tabular-nums" style={{ whiteSpace: 'nowrap' }}>{g.date}</td>
-                <td style={{ fontWeight: 600 }}>
+                <td className="tabular-nums u-white-space-nowrap">{g.date}</td>
+                <td className="u-font-weight-600">
                   {g.station} · {g.site}
                   {g.gensetTag && (
                     <span style={{ display: 'block', fontSize: 11, color: 'var(--accent)' }}>{g.gensetTag}</span>
                   )}
                 </td>
                 <td>{g.cause}</td>
-                <td className="tabular-nums text-right" style={{ whiteSpace: 'nowrap' }}>{g.initialFuel ?? '—'}</td>
+                <td className="tabular-nums text-right u-white-space-nowrap">{g.initialFuel ?? '—'}</td>
                 <td
                   className="tabular-nums text-right"
                   style={{ whiteSpace: 'nowrap', color: g.refilledLiters !== null ? 'var(--ok-fg)' : undefined, fontWeight: g.refilledLiters !== null ? 700 : undefined }}
                 >
                   {g.refilledLiters !== null ? `+${g.refilledLiters}` : '—'}
                 </td>
-                <td className="tabular-nums text-right font-bold" style={{ whiteSpace: 'nowrap' }}>{g.finalFuel ?? '—'}</td>
+                <td className="tabular-nums text-right font-bold u-white-space-nowrap">{g.finalFuel ?? '—'}</td>
                 <td className="text-xs">
                   {g.runSummary || g.oilLevel ? (
                     <>
@@ -119,7 +119,7 @@ export default function KpiGensetHealthCard({ gensetLogs, gensetHealthCounts, ge
                     </>
                   ) : '—'}
                 </td>
-                <td className="tabular-nums text-right" style={{ whiteSpace: 'nowrap' }}>{g.runningHours ?? '—'}</td>
+                <td className="tabular-nums text-right u-white-space-nowrap">{g.runningHours ?? '—'}</td>
                 <td title={g.findingsText || undefined}>
                   {g.standbyLabel && g.standbyVerdict ? (
                     <Badge tone={STANDBY_TONES[g.standbyVerdict]} size="sm">{g.standbyLabel}</Badge>
@@ -137,9 +137,9 @@ export default function KpiGensetHealthCard({ gensetLogs, gensetHealthCounts, ge
             className="card"
             style={{ padding: 10, display: 'grid', gap: 6, background: 'var(--surface-muted)' }}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start', gap: 8 }}>
+            <div className="u-185d626">
               <div>
-                <div className="font-bold" style={{ fontSize: 13 }}>
+                <div className="font-bold u-font-size-13px">
                   {g.station} · {g.site}
                   {g.gensetTag ? ` · ${g.gensetTag}` : ''}
                 </div>

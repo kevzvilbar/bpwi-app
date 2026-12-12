@@ -144,13 +144,13 @@ export default function MiniLocationMap({
           className="gps-locator-box"
           style={{ height: '100%', border: 'none', borderRadius: 0 }}
         >
-          <div className="row-sm" style={{ gap: 10 }}>
+          <div className="row-sm u-gap-10px">
             <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
               <circle cx="12" cy="10" r="3" />
             </svg>
             <div>
-              <div className="font-bold text-sm" style={{ color: 'var(--text)' }}>
+              <div className="font-bold text-sm u-color-var-text">
                 {primary.label}
               </div>
               <div className="text-secondary-xs tabular-nums">
@@ -169,7 +169,7 @@ export default function MiniLocationMap({
           </a>
         </div>
       ) : (
-        <div ref={containerRef} style={{ width: '100%', height: '100%' }} />
+        <div ref={containerRef} className="u-height-100-width-100" />
       )}
     </div>
   );

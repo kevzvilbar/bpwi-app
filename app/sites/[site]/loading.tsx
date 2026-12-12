@@ -22,7 +22,7 @@ export default function SiteDetailLoading() {
       <div className="skeleton-card-grid">
         {Array.from({ length: 4 }).map((_, i) => (
           <div key={i} className="card card-pad stack-sm">
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+            <div className="u-debc821">
               <Skeleton width="52%" height={18} />
               <Skeleton width={72} height={20} radius={999} />
             </div>

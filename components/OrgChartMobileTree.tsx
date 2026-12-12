@@ -71,8 +71,7 @@ export default function OrgChartMobileTree({
           {editMode && canEdit && (
             <button
               type="button"
-              className="no-print btn btn-sm"
-              style={{ flexShrink: 0 }}
+              className="no-print btn btn-sm u-flex-shrink-0"
               onClick={(e) => {
                 e.stopPropagation();
                 onOpenHeaderEditor();
@@ -88,7 +87,7 @@ export default function OrgChartMobileTree({
           )}
         </div>
         {(meta.legend1 || meta.legend2) && (
-          <div className="row-wrap" style={{ gap: 6 }}>
+          <div className="row-wrap u-gap-6px">
             {meta.legend1 && <span className="badge badge-info">{meta.legend1}</span>}
             {meta.legend2 && <span className="badge badge-warn">{meta.legend2}</span>}
           </div>
@@ -96,26 +95,26 @@ export default function OrgChartMobileTree({
       </div>
 
       {/* Tier 1: Executive + Support Group + Direct Staff */}
-      <div className="card" style={{ padding: 12, display: 'grid', gap: 10 }}>
+      <div className="card u-8b82064">
         <div className="section-eyebrow">EXECUTIVE</div>
-        <div style={{ display: 'grid', gap: 8 }}>
+        <div className="u-display-grid-gap-8px">
           {executives.map((ex) => renderPersonCard(ex, false, false))}
         </div>
 
         {supportGroup.length > 0 && (
           <div style={{ ...ORG_S.supportBox, padding: 10, display: 'grid', gap: 6 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <div className="u-5ff2624">
               <span className="font-bold text-secondary-xs">SUPPORT GROUP</span>
-              <span className="text-secondary-xs" style={{ fontStyle: 'italic' }}>Advisory &amp; Control</span>
+              <span className="text-secondary-xs u-font-style-italic">Advisory &amp; Control</span>
             </div>
-            <div style={{ display: 'grid', gap: 6 }}>
+            <div className="u-display-grid-gap-6px">
               {supportGroup.map((s) => renderPersonCard(s, true))}
             </div>
           </div>
         )}
 
         {execDirectStaff.length > 0 && (
-          <div style={{ display: 'grid', gap: 6 }}>
+          <div className="u-display-grid-gap-6px">
             <div className="section-eyebrow">DIRECT REPORTS</div>
             {execDirectStaff.map((s) => renderPersonCard(s, true))}
           </div>
@@ -128,7 +127,7 @@ export default function OrgChartMobileTree({
         const lineage = lineageOf(head.color_theme);
         const lineageVars = { '--lineage': lineage.bg, '--lineage-ink': lineage.ink } as CSSProperties;
         return (
-          <div key={`m-${head.id}`} className="card" style={{ padding: 12, display: 'grid', gap: 10 }}>
+          <div key={`m-${head.id}`} className="card u-8b82064">
             {renderPersonCard(head, false, false, { staffCount: countHeadTeam(groups, headLeadmen.length) })}
 
             {headLeadmen.length > 0 && (
@@ -185,7 +184,7 @@ export default function OrgChartMobileTree({
       {orphanStaff.length > 0 && (
         <div className="card" style={{ padding: 12, display: 'grid', gap: 8, borderStyle: 'dashed' }}>
           <div className="section-eyebrow">UNASSIGNED / OTHER NODES</div>
-          <div style={{ display: 'grid', gap: 6 }}>
+          <div className="u-display-grid-gap-6px">
             {orphanStaff.map((s) => renderPersonCard(s, true))}
           </div>
         </div>

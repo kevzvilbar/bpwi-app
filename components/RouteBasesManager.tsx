@@ -215,14 +215,14 @@ export default function RouteBasesManager({
 
   return (
     <div className="card-pad-sm stack-sm" style={CARD_STYLE}>
-      <div className="row-between-wrap" style={{ gap: 8 }}>
+      <div className="row-between-wrap u-gap-8px">
         <div>
-          <strong style={{ fontSize: 13.5 }}>Shared Starting Bases &amp; Employee Groups</strong>
+          <strong className="u-font-size-13-5px">Shared Starting Bases &amp; Employee Groups</strong>
           <div className="text-secondary-xs">
             Assign groups of field staff to different plants/offices. Unassigned employees use the default base.
           </div>
         </div>
-        <div className="row-wrap" style={{ gap: 6 }}>
+        <div className="row-wrap u-gap-6px">
           {canManage && tableReady && editingId === null && (
             <button type="button" className="btn btn-primary btn-sm" onClick={startCreate}>
               + Add Starting Base
@@ -252,7 +252,7 @@ export default function RouteBasesManager({
           No shared starting bases configured yet.
         </div>
       ) : (
-        <div style={{ display: 'grid', gap: 8 }}>
+        <div className="u-display-grid-gap-8px">
           {routeBases.map((base) => {
             const assignedNames = (base.operator_ids ?? [])
               .map((id) => opNameById.get(id))
@@ -260,19 +260,18 @@ export default function RouteBasesManager({
             return (
               <div
                 key={base.id}
-                className="card card-pad-xs stack-xs"
-                style={{ background: 'var(--surface)' }}
+                className="card card-pad-xs stack-xs u-background-var-surface"
               >
-                <div className="row-between-wrap" style={{ gap: 8 }}>
-                  <div className="row-wrap" style={{ gap: 6, alignItems: 'center' }}>
-                    <strong style={{ fontSize: 13 }}>{base.name}</strong>
+                <div className="row-between-wrap u-gap-8px">
+                  <div className="row-wrap u-align-items-center-gap-6px">
+                    <strong className="u-font-size-13px">{base.name}</strong>
                     {base.is_default && <Badge tone="ok">Default fallback</Badge>}
                     <span className="text-secondary-xs" style={{ fontFamily: 'monospace' }}>
                       {base.lat.toFixed(5)}, {base.lng.toFixed(5)}
                     </span>
                   </div>
                   {canManage && tableReady && (
-                    <div className="row-wrap" style={{ gap: 6 }}>
+                    <div className="row-wrap u-gap-6px">
                       <button
                         type="button"
                         className="btn btn-sm"
@@ -283,8 +282,7 @@ export default function RouteBasesManager({
                       </button>
                       <button
                         type="button"
-                        className="btn btn-sm"
-                        style={{ color: 'var(--danger)' }}
+                        className="btn btn-sm u-color-var-danger"
                         disabled={busy}
                         onClick={() => void handleDelete(base)}
                       >
@@ -308,12 +306,12 @@ export default function RouteBasesManager({
 
       {/* Add / Edit form */}
       {canManage && tableReady && editingId !== null && (
-        <div className="card card-pad-sm stack-sm" style={{ background: 'var(--surface)' }}>
-          <strong style={{ fontSize: 13 }}>
+        <div className="card card-pad-sm stack-sm u-background-var-surface">
+          <strong className="u-font-size-13px">
             {editingId === 'new' ? 'New Starting Base' : 'Edit Starting Base'}
           </strong>
 
-          <div className="row-wrap" style={{ alignItems: 'end', gap: 8 }}>
+          <div className="row-wrap u-align-items-end-gap-8px">
             <label className="field-label" style={{ flex: '1 1 180px', minWidth: 0 }}>
               <span>Base Name *</span>
               <input
@@ -324,7 +322,7 @@ export default function RouteBasesManager({
                 placeholder="e.g. Pavia Plant or Wakeboard Plant"
               />
             </label>
-            <label className="field-label" style={{ flex: '1 1 130px', minWidth: 0 }}>
+            <label className="field-label u-flex-1-1-130px-min-width-0">
               <span>Latitude *</span>
               <input
                 className="input"
@@ -335,7 +333,7 @@ export default function RouteBasesManager({
                 placeholder="e.g. 10.775100"
               />
             </label>
-            <label className="field-label" style={{ flex: '1 1 130px', minWidth: 0 }}>
+            <label className="field-label u-flex-1-1-130px-min-width-0">
               <span>Longitude *</span>
               <input
                 className="input"
@@ -348,7 +346,7 @@ export default function RouteBasesManager({
             </label>
           </div>
 
-          <div className="row-wrap" style={{ gap: 6 }}>
+          <div className="row-wrap u-gap-6px">
             <button type="button" className="btn btn-sm" onClick={captureGps}>
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
@@ -401,7 +399,7 @@ export default function RouteBasesManager({
 
           <div className="stack-xs">
             <span className="field-label">Assign Employees to This Starting Base ({opIdsInput.length} selected)</span>
-            <div className="row-wrap" style={{ gap: 6 }}>
+            <div className="row-wrap u-gap-6px">
               {operators.map((op) => {
                 const selected = opIdsInput.includes(op.id);
                 const prevBase = operatorCurrentBaseMap.get(op.id);
@@ -429,7 +427,7 @@ export default function RouteBasesManager({
             </div>
           </div>
 
-          <div className="row-wrap" style={{ gap: 8 }}>
+          <div className="row-wrap u-gap-8px">
             <button
               type="button"
               className="btn btn-primary btn-sm"

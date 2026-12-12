@@ -50,8 +50,8 @@ export default function ConfirmDialog({
       aria-labelledby="confirm-dialog-title"
       onClick={() => !busy && onCancel()}
     >
-      <div className="modal-sheet" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 420, display: 'grid', gap: 12 }}>
-        <h2 id="confirm-dialog-title" style={{ margin: 0, fontSize: 17 }}>
+      <div className="modal-sheet u-7407f33" onClick={(e) => e.stopPropagation()}>
+        <h2 id="confirm-dialog-title" className="u-font-size-17px-margin-0">
           {title}
         </h2>
         <p style={{ margin: 0, fontSize: 13.5, color: 'var(--text-secondary)', lineHeight: 1.45 }}>

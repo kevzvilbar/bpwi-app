@@ -120,9 +120,9 @@ export default function PmLocationPicker({
   };
 
   return (
-    <div style={{ display: 'grid', gap: 6 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-        <label htmlFor="pm-loc-combobox" style={{ fontSize: 13 }}>
+    <div className="u-display-grid-gap-6px">
+      <div className="u-f1fe4eb">
+        <label htmlFor="pm-loc-combobox" className="u-font-size-13px">
           Locations / areas{' '}
           <span
             style={{
@@ -138,16 +138,7 @@ export default function PmLocationPicker({
           <button
             type="button"
             onClick={onOpenManage}
-            style={{
-              background: 'none',
-              border: 'none',
-              padding: 0,
-              fontSize: 12,
-              fontWeight: 700,
-              color: 'var(--teal)',
-              cursor: 'pointer',
-              textDecoration: 'underline',
-            }}
+            className="u-344ff5e"
           >
             Manage sites
           </button>
@@ -156,7 +147,7 @@ export default function PmLocationPicker({
 
       {/* Selected location chips */}
       {selected.length > 0 && (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+        <div className="u-0669e6a">
           {selected.map((loc) => {
             const k = normalizeLocationKey(loc);
             const isLegacyOnly = !catalogKeys.has(k) && legacyKeys.has(k);
@@ -205,7 +196,7 @@ export default function PmLocationPicker({
       )}
 
       {/* Searchable autocomplete input + floating suggestion list */}
-      <div style={{ position: 'relative' }}>
+      <div className="u-position-relative">
         <input
           ref={inputRef}
           id="pm-loc-combobox"
@@ -256,7 +247,7 @@ export default function PmLocationPicker({
             }}
           >
             {suggestions.length === 0 ? (
-              <div style={{ padding: '8px 10px', fontSize: 12, color: 'var(--text-muted)' }}>
+              <div className="u-28edf42">
                 No matching saved sites{scopeLabel ? ` (${scopeLabel})` : ''}. Add one via Manage list or switch Activity.
               </div>
             ) : (

@@ -208,7 +208,7 @@ export default function PmLocationCombobox({
   return (
     <div
       ref={containerRef}
-      style={{ display: 'grid', gap: 4, alignContent: 'start' }}
+      className="u-6b113ab"
       onBlur={(e) => {
         if (!containerRef.current?.contains(e.relatedTarget as Node | null)) {
           setOpen(false);
@@ -219,7 +219,7 @@ export default function PmLocationCombobox({
         Well / Pump / Site *
       </label>
 
-      <div style={{ position: 'relative' }}>
+      <div className="u-position-relative">
         <input
           ref={inputRef}
           id={id}
@@ -382,13 +382,13 @@ export default function PmLocationCombobox({
             })}
 
             {!canManage && trimmed.length > 0 && suggestions.length === 0 && !exactMatch && (
-              <div style={{ padding: '8px 10px', fontSize: 12, color: 'var(--text-muted)' }}>
+              <div className="u-28edf42">
                 No saved location matches &quot;{trimmed}&quot;. Pick an existing Saved PM Location or ask an Admin / Scheduler to add it.
               </div>
             )}
 
             {suggestions.length === 0 && !trimmed && (
-              <div style={{ padding: '8px 10px', fontSize: 12, color: 'var(--text-muted)' }}>
+              <div className="u-28edf42">
                 {canManage
                   ? `No matching saved sites${scopeLabel ? ` (${scopeLabel})` : ''}. Type a site name above to add it with its type and area.`
                   : `No matching saved sites${scopeLabel ? ` (${scopeLabel})` : ''}. Ask an Admin / Scheduler to add matching locations.`}
@@ -407,11 +407,10 @@ export default function PmLocationCombobox({
                   border: '1px dashed var(--teal)',
                 }}
               >
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                <div className="u-e773c31">
                   <select
                     aria-label="New Site Type"
-                    className="input"
-                    style={{ fontSize: 12, padding: '4px 6px', flex: '1 1 130px', minWidth: 0 }}
+                    className="input u-9faf2d7"
                     value={effectiveSiteType}
                     onChange={(e) =>
                       setInlineMetaOverride({
@@ -429,8 +428,7 @@ export default function PmLocationCombobox({
                   </select>
                   <select
                     aria-label="New Site Area"
-                    className="input"
-                    style={{ fontSize: 12, padding: '4px 6px', flex: '1 1 130px', minWidth: 0 }}
+                    className="input u-9faf2d7"
                     value={effectiveAreaCode}
                     onChange={(e) =>
                       setInlineMetaOverride({

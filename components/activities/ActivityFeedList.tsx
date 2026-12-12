@@ -111,7 +111,7 @@ export default function ActivityFeedList(p: Props) {
           )}
         </div>
 
-        <div className="row-xs" role="group" aria-label="Activity feed layout" style={{ marginLeft: 'auto' }}>
+        <div className="row-xs u-margin-left-auto" role="group" aria-label="Activity feed layout">
           <button
             type="button"
             className={`btn btn-xs${p.activityView === 'list' ? ' btn-primary' : ''}`}
@@ -193,7 +193,7 @@ export default function ActivityFeedList(p: Props) {
               <span>Site</span>
               <span>Lead</span>
               <span>Status</span>
-              <span style={{ textAlign: 'right' }}>Actions</span>
+              <span className="u-text-align-right">Actions</span>
             </div>
             {p.filteredActivities.map((act, rowIdx) => {
               const def = ACTIVITY_BY_ID[act.activity_type];

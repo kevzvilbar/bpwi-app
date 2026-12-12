@@ -80,14 +80,14 @@ export default function PmExportModal({ currentMonth, typeFilter, statusFilter, 
         onClick={(e) => e.stopPropagation()}
       >
         <div>
-          <strong style={{ fontSize: 15 }}>Export PM Schedule (CSV)</strong>
-          <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
+          <strong className="u-font-size-15px">Export PM Schedule (CSV)</strong>
+          <div className="u-6c37eb9">
             Choose the timeframe to include in your CSV export.
           </div>
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: preset === 'month' || preset === 'custom' ? 'minmax(0, 1fr)' : 'minmax(0, 1fr) 110px', gap: 8 }}>
-          <label style={{ fontSize: 12, minWidth: 0, display: 'grid', gap: 4 }}>
+          <label className="u-83870b9">
             Timeframe
             <select
               aria-label="Export timeframe"
@@ -108,7 +108,7 @@ export default function PmExportModal({ currentMonth, typeFilter, statusFilter, 
           </label>
 
           {preset !== 'month' && preset !== 'custom' && (
-            <label style={{ fontSize: 12, minWidth: 0, display: 'grid', gap: 4 }}>
+            <label className="u-83870b9">
               Year
               <select aria-label="Export year" className="input" value={year} onChange={(e) => setYear(Number(e.target.value))}>
                 {yearOptions.map((y) => (
@@ -120,12 +120,12 @@ export default function PmExportModal({ currentMonth, typeFilter, statusFilter, 
         </div>
 
         {preset === 'custom' && (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 8 }}>
-            <label style={{ fontSize: 12, minWidth: 0, display: 'grid', gap: 4 }}>
+          <div className="u-05c4c76">
+            <label className="u-83870b9">
               From Date
               <input type="date" className="input" value={customFrom} onChange={(e) => setCustomFrom(e.target.value)} />
             </label>
-            <label style={{ fontSize: 12, minWidth: 0, display: 'grid', gap: 4 }}>
+            <label className="u-83870b9">
               To Date
               <input type="date" className="input" value={customTo} onChange={(e) => setCustomTo(e.target.value)} />
             </label>
@@ -153,7 +153,7 @@ export default function PmExportModal({ currentMonth, typeFilter, statusFilter, 
         </div>
 
         {hasActiveFilters && (
-          <label style={{ fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <label className="u-88715a1">
             <input
               type="checkbox"
               checked={applyFilters}

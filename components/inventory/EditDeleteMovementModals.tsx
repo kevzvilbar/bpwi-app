@@ -161,8 +161,8 @@ export function EditMovementModal(p: EditMovementModalProps) {
         aria-label="Edit manual stock movement"
         onClick={(e) => e.stopPropagation()}
       >
-        <h3 style={{ margin: '0 0 10px' }}>Edit Manual Stock Entry</h3>
-        <form onSubmit={(e) => void submit(e)} style={{ display: 'grid', gap: 10 }}>
+        <h3 className="u-margin-0-0-10px">Edit Manual Stock Entry</h3>
+        <form onSubmit={(e) => void submit(e)} className="u-display-grid-gap-10px">
           <div style={{ fontSize: 12, color: 'var(--text-secondary)', padding: '7px 10px', borderRadius: 6, background: 'var(--surface-muted)', display: 'grid', gap: 3 }}>
             <div>
               Original: <b>{Number(m.quantity_delta) > 0 ? '+' : ''}{formatInventoryQtyWithPack(Number(m.quantity_delta), prevItem)}</b> at <b>{m.site_name}</b> ({m.movement_date})
@@ -182,7 +182,7 @@ export function EditMovementModal(p: EditMovementModalProps) {
             )}
           </div>
 
-          <label style={{ fontSize: 12, fontWeight: 600, display: 'grid', gap: 4 }}>
+          <label className="u-b054456">
             Movement Type
             <select
               className="input"
@@ -196,8 +196,8 @@ export function EditMovementModal(p: EditMovementModalProps) {
             </select>
           </label>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 8 }}>
-            <label style={{ fontSize: 12, fontWeight: 600, display: 'grid', gap: 4 }}>
+          <div className="u-9393df0">
+            <label className="u-b054456">
               Well / Pump Site
               <input
                 className="input"
@@ -208,7 +208,7 @@ export function EditMovementModal(p: EditMovementModalProps) {
                 required
               />
             </label>
-            <label style={{ fontSize: 12, fontWeight: 600, display: 'grid', gap: 4 }}>
+            <label className="u-b054456">
               Consumable Item
               <select
                 className="input"
@@ -237,8 +237,8 @@ export function EditMovementModal(p: EditMovementModalProps) {
             ))}
           </datalist>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(155px, 1fr))', gap: 8 }}>
-            <label style={{ fontSize: 12, fontWeight: 600, minWidth: 0, display: 'grid', gap: 4 }}>
+          <div className="u-bf2d2df">
+            <label className="u-a4f12bb">
               {movementType === 'adjustment'
                 ? `Adjustment Delta (${selectedItem?.unit ?? ''})`
                 : packOptions.length > 1
@@ -256,7 +256,7 @@ export function EditMovementModal(p: EditMovementModalProps) {
               />
             </label>
             {packOptions.length > 1 && selectedItem && (
-              <label style={{ fontSize: 12, fontWeight: 600, minWidth: 0, display: 'grid', gap: 4 }}>
+              <label className="u-a4f12bb">
                 Pack / Unit {hasValidNum && activePackPreset && activePackPreset.factor > 1 ? `(= ${formatInventoryQty(effectiveQty, selectedItem.unit)})` : ''}
                 <select
                   className="input"
@@ -272,7 +272,7 @@ export function EditMovementModal(p: EditMovementModalProps) {
                 </select>
               </label>
             )}
-            <label style={{ fontSize: 12, fontWeight: 600, minWidth: 0, display: 'grid', gap: 4 }}>
+            <label className="u-a4f12bb">
               Date
               <DatePickerButton
                 value={movementDate}
@@ -283,8 +283,8 @@ export function EditMovementModal(p: EditMovementModalProps) {
             </label>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 8 }}>
-            <label style={{ fontSize: 12, fontWeight: 600, minWidth: 0, display: 'grid', gap: 4 }}>
+          <div className="u-0c6b826">
+            <label className="u-a4f12bb">
               DR / Receipt # (optional)
               <input
                 className="input"
@@ -294,7 +294,7 @@ export function EditMovementModal(p: EditMovementModalProps) {
                 placeholder="DR-2026-001"
               />
             </label>
-            <label style={{ fontSize: 12, fontWeight: 600, minWidth: 0, display: 'grid', gap: 4 }}>
+            <label className="u-a4f12bb">
               Notes (optional)
               <input
                 className="input"
@@ -306,7 +306,7 @@ export function EditMovementModal(p: EditMovementModalProps) {
             </label>
           </div>
 
-          <label style={{ fontSize: 12, fontWeight: 600, display: 'grid', gap: 4 }}>
+          <label className="u-b054456">
             Correction Reason (optional, appended to audit notes)
             <input
               className="input"
@@ -317,9 +317,9 @@ export function EditMovementModal(p: EditMovementModalProps) {
             />
           </label>
 
-          {err && <div role="alert" style={{ fontSize: 12.5, color: 'var(--danger)' }}>{err}</div>}
+          {err && <div role="alert" className="u-bf1a38e">{err}</div>}
 
-          <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 4 }}>
+          <div className="u-dd5acde">
             <button type="button" className="btn" onClick={p.onClose} disabled={busy}>Cancel</button>
             <button type="submit" className="btn btn-primary" disabled={busy}>
               {busy ? 'Saving…' : 'Save Correction'}
@@ -381,19 +381,19 @@ export function DeleteMovementModal(p: DeleteMovementModalProps) {
         aria-label="Delete manual stock movement"
         onClick={(e) => e.stopPropagation()}
       >
-        <h3 style={{ margin: '0 0 10px' }}>
+        <h3 className="u-margin-0-0-10px">
           {isPairedTransfer ? 'Delete Paired Stock Transfer?' : 'Delete Manual Stock Entry?'}
         </h3>
-        <div style={{ display: 'grid', gap: 10 }}>
+        <div className="u-display-grid-gap-10px">
           <div style={{ padding: '10px 12px', borderRadius: 8, background: 'var(--surface-muted)', border: '1px solid var(--border-light)', fontSize: 12.5, display: 'grid', gap: 4 }}>
             <div><b>{m.site_name}</b> · {p.item?.name ?? 'Consumable'}</div>
-            <div style={{ color: 'var(--text-secondary)' }}>
+            <div className="u-color-var-text-secondary">
               {MOVEMENT_TYPE_LABELS[m.movement_type]} · {m.movement_date} ·{' '}
               <strong style={{ color: isPositive ? 'var(--ok-fg)' : 'var(--danger)' }}>
                 {isPositive ? '+' : ''}{formatInventoryQtyWithPack(Number(m.quantity_delta), p.item)}
               </strong>
             </div>
-            {m.reference_no && <div style={{ color: 'var(--text-secondary)' }}>Ref: {m.reference_no}</div>}
+            {m.reference_no && <div className="u-color-var-text-secondary">Ref: {m.reference_no}</div>}
           </div>
 
           <p style={{ margin: 0, fontSize: 12.5, color: 'var(--text-secondary)', lineHeight: 1.45 }}>
@@ -402,9 +402,9 @@ export function DeleteMovementModal(p: DeleteMovementModalProps) {
               : 'Deleting this manual entry will reverse its effect on site stock balance and record the deletion in the audit log.'}
           </p>
 
-          {err && <div role="alert" style={{ fontSize: 12.5, color: 'var(--danger)' }}>{err}</div>}
+          {err && <div role="alert" className="u-bf1a38e">{err}</div>}
 
-          <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 4 }}>
+          <div className="u-dd5acde">
             <button type="button" className="btn" onClick={p.onClose} disabled={busy}>Cancel</button>
             <button type="button" className="btn btn-danger" onClick={() => void confirmDelete()} disabled={busy}>
               {busy ? 'Deleting…' : isPairedTransfer ? 'Delete Transfer Legs' : 'Delete Entry'}

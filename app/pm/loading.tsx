@@ -10,7 +10,7 @@ export default function PmLoading() {
       />
 
       {/* Category filter chip strip */}
-      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+      <div className="u-2075ffb">
         {Array.from({ length: 6 }).map((_, i) => (
           <Skeleton key={i} width={88 + (i % 3) * 18} height={28} radius={999} />
         ))}

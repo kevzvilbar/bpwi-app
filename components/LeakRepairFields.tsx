@@ -283,8 +283,7 @@ export default function LeakRepairFields({
             {customMuMode && (
               <FormField label="Custom μ (0.01 – 1.00)">
                 <input
-                  className="input"
-                  style={{ maxWidth: 180 }}
+                  className="input u-max-width-180px"
                   type="number"
                   min="0.01"
                   max="1"
@@ -337,7 +336,7 @@ export default function LeakRepairFields({
                   {computed.deltaPa.toFixed(2)} Pa
                 </div>
                 {computed.highPressureDropWarning && (
-                  <div className="text-xs" style={{ color: 'var(--warn-fg)' }}>
+                  <div className="text-xs u-color-var-warn-fg">
                     Note: Verify residual operating pressure at the break — nominal static pressure on large ruptures (≥40 mm) overestimates flow if upstream pressure drops.
                   </div>
                 )}

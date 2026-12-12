@@ -91,13 +91,13 @@ export default function PaviaMeterInputsSection({
           <div key={cfg.key} className="field-subpanel stack-xs">
             <div className="row-between-wrap">
               <div>
-                <strong style={{ fontSize: 12.5 }}>{displayLabel}</strong>
+                <strong className="u-font-size-12-5px">{displayLabel}</strong>
                 <div className="text-secondary-xs">
                   {cfg.helper}
                   {serial ? ` · S/N: ${serial}` : ''}
                 </div>
               </div>
-              <div className="row-wrap" style={{ gap: 6, alignItems: 'center' }}>
+              <div className="row-wrap u-align-items-center-gap-6px">
                 {prevVal !== null && prevVal !== undefined && (
                   <Badge tone="neutral" size="sm">
                     Prev: {prevVal} {cfg.unit}
@@ -116,18 +116,17 @@ export default function PaviaMeterInputsSection({
               </div>
             </div>
 
-            <div className="row-wrap" style={{ gap: 8, alignItems: 'center' }}>
+            <div className="row-wrap u-align-items-center-gap-8px">
               <input
                 type="number"
                 inputMode="decimal"
                 step="any"
                 min="0"
-                className="input"
+                className="input u-flex-1-1-180px"
                 aria-label={customLabel}
                 placeholder={prevVal != null ? `>= ${prevVal}` : `Enter ${cfg.unit}`}
                 value={values[cfg.key]}
                 onChange={(e) => setValues((prev) => ({ ...prev, [cfg.key]: e.target.value }))}
-                style={{ flex: '1 1 180px' }}
               />
               {priorReading && (
                 <button
@@ -142,8 +141,8 @@ export default function PaviaMeterInputsSection({
 
             <PaviaMeterRemarkResetHint remark={openRemarksByMeter?.get(cfg.key)} replaced={Boolean(spec?.replaced)} />
             {showReset && priorReading && (
-              <div className="stack-xs" style={{ paddingTop: 6, borderTop: '1px dashed var(--border)' }}>
-                <label className="row-xs text-xs font-bold" style={{ gap: 6 }}>
+              <div className="stack-xs u-564929d">
+                <label className="row-xs text-xs font-bold u-gap-6px">
                   <input
                     type="checkbox"
                     checked={Boolean(spec?.replaced)}
@@ -218,14 +217,14 @@ export default function PaviaMeterInputsSection({
           <div key={cm.key} className="field-subpanel stack-xs">
             <div className="row-between-wrap">
               <div>
-                <strong style={{ fontSize: 12.5 }}>
+                <strong className="u-font-size-12-5px">
                   {cm.name} {cm.isRequired ? '*' : '(optional)'}
                 </strong>
                 {helperParts.length > 0 && (
                   <div className="text-secondary-xs">{helperParts.join(' · ')}</div>
                 )}
               </div>
-              <div className="row-wrap" style={{ gap: 6, alignItems: 'center' }}>
+              <div className="row-wrap u-align-items-center-gap-6px">
                 {prevVal !== null && prevVal !== undefined && (
                   <Badge tone="neutral" size="sm">
                     Prev: {prevVal} {cm.unit}
@@ -244,18 +243,17 @@ export default function PaviaMeterInputsSection({
               </div>
             </div>
 
-            <div className="row-wrap" style={{ gap: 8, alignItems: 'center' }}>
+            <div className="row-wrap u-align-items-center-gap-8px">
               <input
                 type="number"
                 inputMode="decimal"
                 step="any"
                 min="0"
-                className="input"
+                className="input u-flex-1-1-180px"
                 aria-label={cm.name}
                 placeholder={prevVal != null ? `>= ${prevVal}` : `Enter ${cm.unit}`}
                 value={customValues[cm.key] ?? ''}
                 onChange={(e) => setCustomValues((prev) => ({ ...prev, [cm.key]: e.target.value }))}
-                style={{ flex: '1 1 180px' }}
               />
               {priorReading && (
                 <button
@@ -270,8 +268,8 @@ export default function PaviaMeterInputsSection({
 
             <PaviaMeterRemarkResetHint remark={openRemarksByMeter?.get(cm.key)} replaced={Boolean(spec?.replaced)} />
             {showReset && priorReading && (
-              <div className="stack-xs" style={{ paddingTop: 6, borderTop: '1px dashed var(--border)' }}>
-                <label className="row-xs text-xs font-bold" style={{ gap: 6 }}>
+              <div className="stack-xs u-564929d">
+                <label className="row-xs text-xs font-bold u-gap-6px">
                   <input
                     type="checkbox"
                     checked={Boolean(spec?.replaced)}

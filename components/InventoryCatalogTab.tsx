@@ -18,7 +18,7 @@ interface InventoryCatalogTabProps {
 /** Displays consumable definitions, thresholds, and archive/restore actions. */
 export default function InventoryCatalogTab(p: InventoryCatalogTabProps) {
   return (
-    <div className="card" style={{ padding: 12, display: 'grid', gap: 10 }}>
+    <div className="card u-8b82064">
       {p.items.length === 0 ? (
         <EmptyState title="No consumables defined yet" />
       ) : (
@@ -37,8 +37,8 @@ export default function InventoryCatalogTab(p: InventoryCatalogTabProps) {
                 }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: 13.5, fontWeight: 700 }}>{it.name}</div>
+                  <div className="u-min-width-0">
+                    <div className="u-font-size-13-5px-font-weight-700">{it.name}</div>
                     <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
                       {CONSUMABLE_CATEGORY_LABELS[it.category]} · Unit: {it.unit} · Min {formatInventoryQtyWithPack(Number(it.low_stock_threshold), it)}
                       {p.canManage && (
@@ -51,7 +51,7 @@ export default function InventoryCatalogTab(p: InventoryCatalogTabProps) {
                   </Badge>
                 </div>
                 {p.canManage && (
-                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <div className="u-180d237">
                     <button type="button" className="btn btn-sm" onClick={() => p.onEditItem(it)}>
                       Edit
                     </button>
@@ -67,27 +67,27 @@ export default function InventoryCatalogTab(p: InventoryCatalogTabProps) {
           <div className="responsive-table-wrap scroll-x">
             <table className="data-table data-table-sticky">
               <thead>
-                <tr style={{ textAlign: 'left' }}>
+                <tr className="u-text-align-left">
                   <th>Consumable</th>
                   <th>Category</th>
                   <th>Unit</th>
                   <th>Low Threshold / Site</th>
-                  {p.canManage && <th style={{ textAlign: 'right' }}>Unit Cost (₱)</th>}
+                  {p.canManage && <th className="u-text-align-right">Unit Cost (₱)</th>}
                   <th>Status</th>
-                  {p.canManage && <th style={{ textAlign: 'right' }}>Actions</th>}
+                  {p.canManage && <th className="u-text-align-right">Actions</th>}
                 </tr>
               </thead>
               <tbody>
                 {p.items.map((it) => (
                   <tr key={it.id}>
-                    <td style={{ fontWeight: 700 }}>{it.name}</td>
+                    <td className="u-font-weight-700">{it.name}</td>
                     <td>{CONSUMABLE_CATEGORY_LABELS[it.category]}</td>
                     <td>{it.unit}</td>
                     <td className="tabular-nums">
                       {formatInventoryQtyWithPack(Number(it.low_stock_threshold), it)}
                     </td>
                     {p.canManage && (
-                      <td className="tabular-nums" style={{ textAlign: 'right' }}>
+                      <td className="tabular-nums u-text-align-right">
                         {formatPhpCurrency(Number(it.unit_cost ?? 0))}
                       </td>
                     )}
@@ -97,7 +97,7 @@ export default function InventoryCatalogTab(p: InventoryCatalogTabProps) {
                       </Badge>
                     </td>
                     {p.canManage && (
-                      <td style={{ textAlign: 'right' }}>
+                      <td className="u-text-align-right">
                         <div style={{ display: 'inline-flex', gap: 6 }}>
                           <button type="button" className="btn btn-sm" onClick={() => p.onEditItem(it)}>
                             Edit

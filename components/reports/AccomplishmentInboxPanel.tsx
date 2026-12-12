@@ -59,9 +59,9 @@ export default function AccomplishmentInboxPanel({
   onOpenBulkPrint,
 }: AccomplishmentInboxPanelProps) {
   return (
-    <div style={{ display: 'grid', gap: 12 }}>
-      <div className="no-print card mobile-toolbar-compact" style={{ padding: 12, display: 'grid', gap: 10 }}>
-        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+    <div className="u-display-grid-gap-12px">
+      <div className="no-print card mobile-toolbar-compact u-8b82064">
+        <div className="u-240e353">
           <div className="mobile-filter-pair">
             <span className="section-eyebrow">Scope</span>
             <SegmentedTabs
@@ -92,8 +92,7 @@ export default function AccomplishmentInboxPanel({
           {onOpenBulkPrint && (
             <button
               type="button"
-              className="btn btn-sm"
-              style={{ marginLeft: 'auto' }}
+              className="btn btn-sm u-margin-left-auto"
               onClick={onOpenBulkPrint}
             >
               Bulk Print Checked
@@ -107,7 +106,7 @@ export default function AccomplishmentInboxPanel({
             title={inboxFilter === 'pending' ? 'No reports pending review' : 'No accomplishment reports in this filter'}
             description="Switch to All Submitted to browse past shift reports or draft a BPEMS-F-002 report."
             action={(
-              <div className="row-wrap" style={{ justifyContent: 'center' }}>
+              <div className="row-wrap u-justify-content-center">
                 {inboxFilter !== 'all' && (
                   <button type="button" className="btn btn-primary btn-sm" onClick={() => onChangeFilter('all')}>
                     All Submitted
@@ -127,7 +126,7 @@ export default function AccomplishmentInboxPanel({
             )}
           />
         ) : (
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <div className="u-180d237">
             {inboxReports.map((r) => {
               const isSel = selectedInboxReport?.id === r.id;
               const headName = r.assigned_head_id ? headById.get(r.assigned_head_id)?.full_name : null;
@@ -179,8 +178,7 @@ export default function AccomplishmentInboxPanel({
               </button>
               <button
                 type="button"
-                className="btn"
-                style={{ color: 'var(--danger)' }}
+                className="btn u-color-var-danger"
                 disabled={busy}
                 onClick={() => onReviewReport(selectedInboxReport, 'returned')}
               >

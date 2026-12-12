@@ -79,7 +79,7 @@ export default function MobileTaskCard({
       className="card card-pad-sm stack-sm"
       style={{ borderLeft: `4px solid ${isOverdue ? 'var(--danger)' : color}` }}
     >
-      <div className="row-between-wrap" style={{ gap: 6 }}>
+      <div className="row-between-wrap u-gap-6px">
         <span
           className="badge"
           style={{
@@ -105,7 +105,7 @@ export default function MobileTaskCard({
         </Badge>
       </div>
 
-      {t.locations.length > 0 && <div className="font-bold" style={{ fontSize: 14 }}>{t.locations.join(', ')}</div>}
+      {t.locations.length > 0 && <div className="font-bold u-font-size-14px">{t.locations.join(', ')}</div>}
       {t.asset && <div className="text-secondary-sm">Asset: {t.asset}</div>}
       <div className="text-secondary-sm">
         {isDone ? 'Planned: ' : 'Assigned: '}
@@ -114,7 +114,7 @@ export default function MobileTaskCard({
 
       {isDone && (
         <div className="stack-xs text-sm" style={{ gap: 2 }}>
-          <div className="row-wrap" style={{ gap: 4 }}>
+          <div className="row-wrap u-gap-4px">
             <span className="text-secondary-sm">Performed by:</span>
             {roles.creditedIds.length === 0 ? (
               <span className="text-muted-sm">Not recorded</span>
@@ -165,7 +165,7 @@ export default function MobileTaskCard({
                 </svg>
                 Log &amp; Complete
               </button>
-              <div className="row-wrap" style={{ gap: 6 }}>
+              <div className="row-wrap u-gap-6px">
                 <button
                   type="button"
                   className="btn flex-1"
@@ -186,7 +186,7 @@ export default function MobileTaskCard({
               </div>
             </div>
           ) : (
-            <div className="row-wrap" style={{ gap: 6 }}>
+            <div className="row-wrap u-gap-6px">
               <button
                 type="button"
                 className="btn"

@@ -446,7 +446,7 @@ export default function Nav(p: {
               <div className="card ui-dropdown-menu align-right topbar-user-menu-panel" role="menu">
                 <div className="topbar-user-menu-header">
                   <div className="font-bold text-sm truncate">{displayUserName}</div>
-                  <div className="row-wrap" style={{ gap: 6, marginTop: 4 }}>
+                  <div className="row-wrap u-gap-6px-margin-top-4px">
                     <span
                       className={`topbar-role-pill${
                         workspaceMode === 'field' ? ' is-field' : p.canEdit ? ' is-editor' : ''
@@ -571,8 +571,8 @@ export default function Nav(p: {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="drawer-header">
-              <div style={{ minWidth: 0 }}>
-                <div className="font-bold" style={{ fontSize: 15 }}>{p.userName || 'BPWI User'}</div>
+              <div className="u-min-width-0">
+                <div className="font-bold u-font-size-15px">{p.userName || 'BPWI User'}</div>
                 <div className="row-wrap" style={{ gap: 6, marginTop: 3 }}>
                   <span className={`workspace-pill${workspaceMode === 'field' ? ' is-field' : ''}`}>
                     {workspaceLabel}
@@ -625,7 +625,7 @@ export default function Nav(p: {
               </div>
             ))}
 
-            <div className="drawer-section-label" style={{ marginTop: 6 }}>
+            <div className="drawer-section-label u-margin-top-6px">
               Account &amp; Appearance
             </div>
             <div className="stack-sm">
@@ -683,9 +683,8 @@ export default function Nav(p: {
 
             <div style={{ marginTop: 'auto', borderTop: '1px solid var(--border-light)', paddingTop: 12 }}>
               <button
-                className="btn w-full"
+                className="btn w-full u-color-var-danger"
                 disabled={signingOut}
-                style={{ color: 'var(--danger)' }}
                 onClick={() => void handleSignOutClick()}
               >
                 {signingOut ? 'Signing out…' : 'Sign out'}
@@ -722,7 +721,7 @@ export default function Nav(p: {
           <input className="input" value={orgName} onChange={(e) => setOrgName(e.target.value)} required disabled={savingTitle} />
         </FormField>
         {titleErr && (
-          <p role="alert" className="field-error" style={{ margin: 0 }}>
+          <p role="alert" className="field-error u-margin-0">
             {titleErr}
           </p>
         )}

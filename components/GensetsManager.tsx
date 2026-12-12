@@ -347,7 +347,7 @@ export default function GensetsManager({
   };
 
   return (
-    <div style={{ display: 'grid', gap: 10 }}>
+    <div className="u-display-grid-gap-10px">
       <style>{`
         .genset-site-field { grid-column: span 2; }
         @media (max-width: 480px) {
@@ -393,9 +393,9 @@ export default function GensetsManager({
           className="card"
           style={{ padding: 10, display: 'grid', gap: 8, background: 'var(--surface-muted)' }}
         >
-          <div style={{ fontSize: 12.5, fontWeight: 700 }}>Register Genset</div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(155px, 1fr))', gap: 8 }}>
-            <label className="field-label" style={{ minWidth: 0 }}>
+          <div className="u-font-size-12-5px-font-weight-700">Register Genset</div>
+          <div className="u-bf2d2df">
+            <label className="field-label u-min-width-0">
               Control #
               <input
                 className="input"
@@ -406,7 +406,7 @@ export default function GensetsManager({
                 disabled={busy}
               />
             </label>
-            <label className="field-label" style={{ minWidth: 0 }}>
+            <label className="field-label u-min-width-0">
               kVA Rating
               <input
                 className="input"
@@ -417,7 +417,7 @@ export default function GensetsManager({
                 disabled={busy}
               />
             </label>
-            <label className="field-label" style={{ minWidth: 0 }}>
+            <label className="field-label u-min-width-0">
               Brand / Model
               <input
                 className="input"
@@ -428,7 +428,7 @@ export default function GensetsManager({
                 disabled={busy}
               />
             </label>
-            <label className="field-label" style={{ minWidth: 0 }}>
+            <label className="field-label u-min-width-0">
               Status
               <select
                 className="input"
@@ -448,7 +448,7 @@ export default function GensetsManager({
                 ))}
               </select>
             </label>
-            <label className="field-label genset-site-field" style={{ minWidth: 0 }}>
+            <label className="field-label genset-site-field u-min-width-0">
               Assigned site
               <select
                 className="input"
@@ -461,11 +461,11 @@ export default function GensetsManager({
               </select>
             </label>
           </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <div className="u-5ff2624">
             <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
               Active gensets require an allowed host site (respecting each facility&apos;s capacity). Non-active units stay in Yard / Standby.
             </span>
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            <div className="u-2075ffb">
               {gensets.filter((x) => x.status === 'active' && Boolean(x.current_location)).length >= 2 && (
                 <button
                   type="button"
@@ -499,9 +499,9 @@ export default function GensetsManager({
           className="card"
           style={{ padding: 10, display: 'grid', gap: 8, borderColor: 'var(--accent)', background: 'var(--surface)' }}
         >
-          <div style={{ fontSize: 12.5, fontWeight: 700 }}>Atomic Swap Between Two Active Sites</div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 8 }}>
-            <label className="field-label" style={{ minWidth: 0 }}>
+          <div className="u-font-size-12-5px-font-weight-700">Atomic Swap Between Two Active Sites</div>
+          <div className="u-05c4c76">
+            <label className="field-label u-min-width-0">
               First Active Unit
               <select
                 className="input"
@@ -520,7 +520,7 @@ export default function GensetsManager({
                   ))}
               </select>
             </label>
-            <label className="field-label" style={{ minWidth: 0 }}>
+            <label className="field-label u-min-width-0">
               Second Active Unit
               <select
                 className="input"
@@ -539,7 +539,7 @@ export default function GensetsManager({
                   ))}
               </select>
             </label>
-            <label className="field-label" style={{ minWidth: 0 }}>
+            <label className="field-label u-min-width-0">
               Swap effective date/time (optional)
               <input
                 type="datetime-local"
@@ -550,7 +550,7 @@ export default function GensetsManager({
                 disabled={busy}
               />
             </label>
-            <label className="field-label" style={{ minWidth: 0 }}>
+            <label className="field-label u-min-width-0">
               Swap reason (optional)
               <input
                 className="input"
@@ -562,7 +562,7 @@ export default function GensetsManager({
               />
             </label>
           </div>
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6 }}>
+          <div className="u-5f9384d">
             <button type="button" className="btn" disabled={busy} onClick={() => setSwapOpen(false)}>
               Cancel
             </button>
@@ -577,7 +577,7 @@ export default function GensetsManager({
         </form>
       )}
 
-      <div style={{ display: 'grid', gap: 8 }}>
+      <div className="u-display-grid-gap-8px">
         {gensets.length === 0 ? (
           <div style={{ fontSize: 12.5, color: 'var(--text-muted)', textAlign: 'center', padding: '14px 0' }}>
             No gensets registered yet.
@@ -593,12 +593,12 @@ export default function GensetsManager({
             return (
               <div key={g.id} className="card" style={{ padding: 10, display: 'grid', gap: 8 }}>
                 {!isEditing ? (
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                    <div style={{ display: 'grid', gap: 2 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                        <strong style={{ fontSize: 13.5 }}>{g.control_no}</strong>
-                        {g.kva_rating && <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>· {g.kva_rating}</span>}
-                        {g.brand_model && <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>· {g.brand_model}</span>}
+                  <div className="u-5ff2624">
+                    <div className="u-display-grid-gap-2px">
+                      <div className="u-e773c31">
+                        <strong className="u-font-size-13-5px">{g.control_no}</strong>
+                        {g.kva_rating && <span className="u-567f4b5">· {g.kva_rating}</span>}
+                        {g.brand_model && <span className="u-94a5240">· {g.brand_model}</span>}
                         <span
                           style={{
                             fontSize: 11,
@@ -612,18 +612,18 @@ export default function GensetsManager({
                           {GENSET_STATUS_LABELS[g.status]}
                         </span>
                       </div>
-                      <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                      <div className="u-567f4b5">
                         Site: <b>{g.current_location || 'Yard / Unassigned'}</b>
                         {g.notes ? ` · ${g.notes}` : ''}
                       </div>
                     </div>
-                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                      <button type="button" className="btn" style={{ padding: '4px 9px', fontSize: 12 }} onClick={() => void loadHistory(g.id)}>
+                    <div className="u-2075ffb">
+                      <button type="button" className="btn u-font-size-12px-padding-4px-9px" onClick={() => void loadHistory(g.id)}>
                         {showHistory ? 'Hide history' : 'History'}
                       </button>
                       {canEdit && tableReady && (
                         <>
-                          <button type="button" className="btn" style={{ padding: '4px 9px', fontSize: 12 }} onClick={() => startEdit(g)}>
+                          <button type="button" className="btn u-font-size-12px-padding-4px-9px" onClick={() => startEdit(g)}>
                             Move / Edit
                           </button>
                           <button
@@ -640,21 +640,21 @@ export default function GensetsManager({
                     </div>
                   </div>
                 ) : (
-                  <div style={{ display: 'grid', gap: 8 }}>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(155px, 1fr))', gap: 8 }}>
-                      <label className="field-label" style={{ minWidth: 0 }}>
+                  <div className="u-display-grid-gap-8px">
+                    <div className="u-bf2d2df">
+                      <label className="field-label u-min-width-0">
                         Control #
                         <input className="input" aria-label="Edit Control #" value={editControlNo} onChange={(e) => setEditControlNo(e.target.value)} disabled={busy} />
                       </label>
-                      <label className="field-label" style={{ minWidth: 0 }}>
+                      <label className="field-label u-min-width-0">
                         kVA Rating
                         <input className="input" aria-label="Edit kVA" placeholder="kVA" value={editKva} onChange={(e) => setEditKva(e.target.value)} disabled={busy} />
                       </label>
-                      <label className="field-label" style={{ minWidth: 0 }}>
+                      <label className="field-label u-min-width-0">
                         Brand / Model
                         <input className="input" aria-label="Edit Brand" placeholder="Brand / Model" value={editBrand} onChange={(e) => setEditBrand(e.target.value)} disabled={busy} />
                       </label>
-                      <label className="field-label" style={{ minWidth: 0 }}>
+                      <label className="field-label u-min-width-0">
                         Status
                         <select
                           className="input"
@@ -674,7 +674,7 @@ export default function GensetsManager({
                           ))}
                         </select>
                       </label>
-                      <label className="field-label genset-site-field" style={{ minWidth: 0 }}>
+                      <label className="field-label genset-site-field u-min-width-0">
                         Assigned site
                         <select
                           className="input"
@@ -690,7 +690,7 @@ export default function GensetsManager({
                     <div style={{ display: 'grid', gridTemplateColumns: transferChanged ? 'repeat(auto-fit, minmax(175px, 1fr))' : '1fr', gap: 8 }}>
                       {transferChanged && (
                         <>
-                          <label className="field-label" style={{ minWidth: 0 }}>
+                          <label className="field-label u-min-width-0">
                             Effective date/time (optional)
                             <input
                               type="datetime-local"
@@ -701,7 +701,7 @@ export default function GensetsManager({
                               disabled={busy}
                             />
                           </label>
-                          <label className="field-label" style={{ minWidth: 0 }}>
+                          <label className="field-label u-min-width-0">
                             Transfer / status reason (optional)
                             <input
                               className="input"
@@ -714,7 +714,7 @@ export default function GensetsManager({
                           </label>
                         </>
                       )}
-                      <label className="field-label" style={{ minWidth: 0 }}>
+                      <label className="field-label u-min-width-0">
                         Notes (optional)
                         <input
                           className="input"
@@ -725,7 +725,7 @@ export default function GensetsManager({
                         />
                       </label>
                     </div>
-                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6 }}>
+                    <div className="u-5f9384d">
                       <button type="button" className="btn" disabled={busy} onClick={() => setEditingId(null)}>
                         Cancel
                       </button>
@@ -740,10 +740,10 @@ export default function GensetsManager({
                   <div style={{ borderTop: '1px solid var(--border-light)', paddingTop: 6, fontSize: 12, display: 'grid', gap: 4 }}>
                     <strong style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>Assignment &amp; Relocation History</strong>
                     {loadingHistory ? (
-                      <span style={{ color: 'var(--text-muted)' }}>Loading…</span>
+                      <span className="u-color-var-text-muted">Loading…</span>
                     ) : assignments.length > 0 ? (
                       assignments.map((asg) => (
-                        <div key={asg.id} style={{ color: 'var(--text-secondary)' }}>
+                        <div key={asg.id} className="u-color-var-text-secondary">
                           <span>
                             {asg.effective_from.slice(0, 10)} → {asg.effective_to ? asg.effective_to.slice(0, 10) : 'Present'}:
                           </span>{' '}
@@ -752,13 +752,13 @@ export default function GensetsManager({
                         </div>
                       ))
                     ) : transfers.length === 0 ? (
-                      <span style={{ color: 'var(--text-muted)' }}>No relocations or status changes recorded yet.</span>
+                      <span className="u-color-var-text-muted">No relocations or status changes recorded yet.</span>
                     ) : (
                       transfers.map((tr) => {
                         const locMoved = (tr.from_location ?? '') !== (tr.to_location ?? '');
                         const statusMoved = tr.from_status && tr.to_status && tr.from_status !== tr.to_status;
                         return (
-                          <div key={tr.id} style={{ color: 'var(--text-secondary)' }}>
+                          <div key={tr.id} className="u-color-var-text-secondary">
                             <span>{tr.moved_at.slice(0, 10)}:</span>{' '}
                             {locMoved ? (
                               <>

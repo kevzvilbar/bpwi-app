@@ -431,9 +431,8 @@ export default function FreeRouteMap(p: {
   return (
     <div
       ref={containerRef}
-      className="bpwi-map-container"
+      className="bpwi-map-container u-height-100-width-100"
       aria-label="Daily field activity route map"
-      style={{ width: '100%', height: '100%' }}
     />
   );
 }

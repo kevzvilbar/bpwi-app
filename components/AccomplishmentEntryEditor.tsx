@@ -13,7 +13,7 @@ export default function AccomplishmentEntryEditor({ entries, isLocked, onUpdate,
   return (
     <>
       {/* Mobile Stacked Card Editor (<= 640px) */}
-      <div className="responsive-cards mobile-toolbar-compact" style={{ gap: 10 }}>
+      <div className="responsive-cards mobile-toolbar-compact u-gap-10px">
         {entries.map((row, idx) => (
           <div
             key={`m-${row.id}`}
@@ -26,8 +26,8 @@ export default function AccomplishmentEntryEditor({ entries, isLocked, onUpdate,
               gap: 8,
             }}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <strong style={{ fontSize: 12 }}>
+            <div className="u-2efdb64">
+              <strong className="u-font-size-12px">
                 Entry #{idx + 1}{row.source_activity_id ? ' · Synced' : ''}
               </strong>
               {!isLocked && (
@@ -45,8 +45,7 @@ export default function AccomplishmentEntryEditor({ entries, isLocked, onUpdate,
               <label style={{ fontSize: 11.5, minWidth: 0 }}>
                 Form Column
                 <select
-                  className="input"
-                  style={{ minWidth: 0 }}
+                  className="input u-min-width-0"
                   disabled={isLocked}
                   value={row.column_id ?? '__others__'}
                   onChange={(e) => {
@@ -125,11 +124,11 @@ export default function AccomplishmentEntryEditor({ entries, isLocked, onUpdate,
               <th style={{ minWidth: 185 }}>Form Column</th>
               <th style={{ width: 92 }} title="Others (Specify) code">Code</th>
               <th style={{ width: 140 }}>Project / Site</th>
-              <th style={{ width: 68 }}>PH</th>
-              <th style={{ width: 68 }}>BLK</th>
-              <th style={{ width: 68 }}>LOT</th>
-              <th style={{ width: 100 }}>Started</th>
-              <th style={{ width: 100 }}>Finished</th>
+              <th className="u-width-68px">PH</th>
+              <th className="u-width-68px">BLK</th>
+              <th className="u-width-68px">LOT</th>
+              <th className="u-width-100px">Started</th>
+              <th className="u-width-100px">Finished</th>
               <th style={{ minWidth: 220 }}>Remarks</th>
               <th style={{ width: 42 }}></th>
             </tr>

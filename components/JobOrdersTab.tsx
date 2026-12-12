@@ -257,7 +257,7 @@ export default function JobOrdersTab({
   }
 
   return (
-    <div style={{ display: 'grid', gap: 12 }}>
+    <div className="u-display-grid-gap-12px">
       <div className="card" style={{ padding: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
         <SegmentedTabs
           ariaLabel="Job order filter"
@@ -271,7 +271,7 @@ export default function JobOrdersTab({
           ]}
         />
         {canManageJo && (
-          <button type="button" className="btn btn-primary" onClick={openDispatchModal} style={{ fontWeight: 700 }}>
+          <button type="button" className="btn btn-primary u-font-weight-700" onClick={openDispatchModal}>
             {sampleOnlyDispatch ? '+ Dispatch Sample JO' : '+ Dispatch Job Order'}
           </button>
         )}
@@ -324,9 +324,9 @@ export default function JobOrdersTab({
                   borderLeft: `4px solid ${jo.priority === 'high' ? 'var(--danger)' : jo.priority === 'medium' ? 'var(--warn-fg)' : 'var(--accent)'}`,
                 }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                  <strong style={{ fontSize: 13.5 }}>{jo.jo_number}</strong>
-                  <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                <div className="u-f1fe4eb">
+                  <strong className="u-font-size-13-5px">{jo.jo_number}</strong>
+                  <div className="u-4c4b74f">
                     {jo.is_sample && <SampleBadge expiresAt={jo.sample_expires_at} />}
                     <Badge size="sm" tone={jo.priority === 'high' ? 'danger' : jo.priority === 'medium' ? 'warn' : 'info'}>
                       {jo.priority.toUpperCase()}
@@ -338,31 +338,31 @@ export default function JobOrdersTab({
                 </div>
 
                 <div style={{ fontSize: 14.5, fontWeight: 700 }}>{jo.title}</div>
-                <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                <div className="u-567f4b5">
                   {area ? `${area.code}${area.name ? ` · ${area.name}` : ''}` : 'General'}
                   {jo.site_or_well ? ` · ${jo.site_or_well}` : ''}
                   {jo.block_lot ? ` · ${jo.block_lot}` : ''}
                 </div>
                 {(jo.account_number || jo.account_name) && (
-                  <div style={{ fontSize: 12 }}>
+                  <div className="u-font-size-12px">
                     Customer: <b>{[jo.account_number, jo.account_name].filter(Boolean).join(' · ')}</b>
                   </div>
                 )}
-                <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                <div className="u-567f4b5">
                   Assigned: <b>{crew.length > 0 ? crew.join(', ') : 'Unassigned'}</b>
                 </div>
-                {jo.description && <div style={{ fontSize: 12.5 }}>{jo.description}</div>}
+                {jo.description && <div className="u-font-size-12-5px">{jo.description}</div>}
                 {jo.tat_justification && (
                   <div style={{ fontSize: 12, padding: '5px 8px', borderRadius: 6, background: 'var(--warn-bg)', color: 'var(--warn-fg)' }}>
                     <b>TAT Justification:</b> {jo.tat_justification}
                   </div>
                 )}
                 <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', display: 'grid', gap: 2 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
+                  <div className="u-f50ada0">
                     <span>SLA Target: <b>{slaTargetText}</b></span>
                     <span style={{ color: slaDetailColor, fontWeight: 700 }}>{slaStatus.detailLabel}</span>
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
+                  <div className="u-f50ada0">
                     <span>Deadline: {jo.deadline ? fmtDateTimeManila(jo.deadline) : 'None'}</span>
                     {tatHours && <span>Actual TAT: <b>{tatHours} hrs</b></span>}
                   </div>
@@ -372,15 +372,14 @@ export default function JobOrdersTab({
                   {canLogActivity && (jo.status === 'pending' || jo.status === 'in_progress') && (
                     <button
                       type="button"
-                      className="btn btn-primary"
+                      className="btn btn-primary u-font-size-12px-font-weight-700"
                       onClick={() => onFulfillJobOrder(jo)}
-                      style={{ fontSize: 12, fontWeight: 700 }}
                     >
                       Fulfill &amp; Log Activity
                     </button>
                   )}
                   {jo.status === 'pending' && canEditThisJo && (
-                    <button type="button" className="btn" onClick={() => void updateJobOrderStatus(jo, 'in_progress')} style={{ fontSize: 12 }}>
+                    <button type="button" className="btn u-font-size-12px" onClick={() => void updateJobOrderStatus(jo, 'in_progress')}>
                       Start Work
                     </button>
                   )}
@@ -401,7 +400,7 @@ export default function JobOrdersTab({
                       Complete JO
                     </button>
                   )}
-                  <button type="button" className="btn" onClick={() => onPrintJobOrder(jo)} style={{ fontSize: 12 }}>
+                  <button type="button" className="btn u-font-size-12px" onClick={() => onPrintJobOrder(jo)}>
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                       <polyline points="6 9 6 2 18 2 18 9" />
                       <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
@@ -420,8 +419,8 @@ export default function JobOrdersTab({
       {overdueModalJo && (
         <div className="modal-overlay no-print" role="dialog" aria-modal="true" onClick={() => !completingJo && setOverdueModalJo(null)}>
           <form className="modal-sheet" onClick={(e) => e.stopPropagation()} onSubmit={confirmOverdueCompletion} style={{ maxWidth: 440, display: 'grid', gap: 10 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h2 style={{ margin: 0, fontSize: 16 }}>Complete Past-SLA Job Order</h2>
+            <div className="u-2efdb64">
+              <h2 className="u-font-size-16px-margin-0">Complete Past-SLA Job Order</h2>
               <button type="button" className="btn" onClick={() => setOverdueModalJo(null)} disabled={completingJo}>✕</button>
             </div>
             <p style={{ margin: 0, fontSize: 12.5, color: 'var(--warn-fg)', background: 'var(--warn-bg)', padding: '8px 10px', borderRadius: 6 }}>
@@ -438,7 +437,7 @@ export default function JobOrdersTab({
                 style={{ minHeight: 72 }}
               />
             </label>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+            <div className="u-116a793">
               <button type="button" className="btn" onClick={() => setOverdueModalJo(null)} disabled={completingJo}>Cancel</button>
               <button type="submit" className="btn btn-primary" disabled={completingJo}>
                 {completingJo ? 'Completing…' : 'Mark Completed'}
@@ -470,11 +469,11 @@ export default function JobOrdersTab({
                 background: 'var(--surface)',
               }}
             >
-              <h2 style={{ margin: 0, fontSize: 17 }}>Dispatch Field Job Order</h2>
+              <h2 className="u-font-size-17px-margin-0">Dispatch Field Job Order</h2>
               <button type="button" className="btn" onClick={() => setJoModalOpen(false)} aria-label="Close">✕</button>
             </div>
             <div style={{ flex: '1 1 auto', overflowY: 'auto', minHeight: 0, padding: '14px 18px', display: 'grid', gap: 10 }}>
-            <label style={{ display: 'grid', gap: 3, fontSize: 12.5, fontWeight: 600 }}>
+            <label className="u-d9f0580">
               Job Order Task / SLA Standard
               <select className="input" value={joSlaId} onChange={(e) => applySlaPreset(e.target.value)}>
                 {JOB_ORDER_SLA_STANDARDS.map((s) => (
@@ -490,7 +489,7 @@ export default function JobOrdersTab({
                 Standard SLA: <b>{activeSla.label}</b> — {activeSla.description} (Default priority: <b>{activeSla.defaultPriority.toUpperCase()}</b>). Deadline &amp; hours remain editable below.
               </div>
             )}
-            <label style={{ display: 'grid', gap: 3, fontSize: 12.5, fontWeight: 600 }}>
+            <label className="u-d9f0580">
               Job Title *
               <input
                 className="input"
@@ -500,8 +499,8 @@ export default function JobOrdersTab({
                 placeholder={activeSla ? `e.g. ${activeSla.label} at Block 4 Lot 9` : 'Describe the job order task…'}
               />
             </label>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 8 }}>
-              <label style={{ display: 'grid', gap: 3, fontSize: 12, fontWeight: 600 }}>
+            <div className="u-262af04">
+              <label className="u-bb13ec8">
                 Linked Activity Type
                 <select className="input" value={joActivityType} onChange={(e) => setJoActivityType(e.target.value)}>
                   {ACTIVITY_CATEGORIES.map((cat: ActivityCategory) => (
@@ -513,7 +512,7 @@ export default function JobOrdersTab({
                   ))}
                 </select>
               </label>
-              <label style={{ display: 'grid', gap: 3, fontSize: 12, fontWeight: 600 }}>
+              <label className="u-bb13ec8">
                 Priority
                 <select className="input" value={joPriority} onChange={(e) => setJoPriority(e.target.value as 'low' | 'medium' | 'high')}>
                   <option value="low">Low</option>
@@ -522,8 +521,8 @@ export default function JobOrdersTab({
                 </select>
               </label>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 8 }}>
-              <label style={{ display: 'grid', gap: 3, fontSize: 12, fontWeight: 600 }}>
+            <div className="u-262af04">
+              <label className="u-bb13ec8">
                 Account # (12-char auto-parse)
                 <input
                   className="input"
@@ -539,11 +538,11 @@ export default function JobOrdersTab({
                   placeholder="Optional 12-char account #"
                 />
               </label>
-              <label style={{ display: 'grid', gap: 3, fontSize: 12, fontWeight: 600 }}>
+              <label className="u-bb13ec8">
                 Account Name
                 <input className="input" value={joAccountName} onChange={(e) => setJoAccountName(e.target.value)} />
               </label>
-              <label style={{ display: 'grid', gap: 3, fontSize: 12, fontWeight: 600 }}>
+              <label className="u-bb13ec8">
                 Area / Station
                 <select className="input" value={joAreaId} onChange={(e) => setJoAreaId(e.target.value)}>
                   <option value="">— Select Station —</option>
@@ -552,15 +551,15 @@ export default function JobOrdersTab({
                   ))}
                 </select>
               </label>
-              <label style={{ display: 'grid', gap: 3, fontSize: 12, fontWeight: 600 }}>
+              <label className="u-bb13ec8">
                 Block &amp; Lot / Site
                 <input className="input" value={joBlockLot} onChange={(e) => setJoBlockLot(e.target.value)} placeholder="e.g. Block 004 Lot 009" />
               </label>
-              <label style={{ display: 'grid', gap: 3, fontSize: 12, fontWeight: 600 }}>
+              <label className="u-bb13ec8">
                 Deadline (Manila Time)
                 <input className="input" type="datetime-local" value={joDeadline} onChange={(e) => setJoDeadline(e.target.value)} />
               </label>
-              <label style={{ display: 'grid', gap: 3, fontSize: 12, fontWeight: 600 }}>
+              <label className="u-bb13ec8">
                 SLA Response Hours
                 <input className="input" type="number" step="0.5" value={joEstHours} onChange={(e) => setJoEstHours(e.target.value)} />
               </label>
@@ -593,9 +592,9 @@ export default function JobOrdersTab({
                 })}
               </div>
             </div>
-            <label style={{ display: 'grid', gap: 3, fontSize: 12, fontWeight: 600 }}>
+            <label className="u-bb13ec8">
               Instructions / Description
-              <textarea className="input" rows={2} value={joDesc} onChange={(e) => setJoDesc(e.target.value)} style={{ minHeight: 54 }} />
+              <textarea className="input u-min-height-54px" rows={2} value={joDesc} onChange={(e) => setJoDesc(e.target.value)} />
             </label>
             {sampleOnlyDispatch ? (
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, fontWeight: 600, padding: '6px 10px', borderRadius: 6, background: 'var(--warn-bg)', color: 'var(--warn-fg)', border: '1px solid var(--warn-border)' }}>

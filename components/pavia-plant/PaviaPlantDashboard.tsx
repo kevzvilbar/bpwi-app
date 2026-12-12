@@ -199,8 +199,8 @@ export default function PaviaPlantDashboard({
       {/* Daily Meter Reading Compliance Strip */}
       <div className="card card-pad-sm stack-xs">
         <div className="row-between-wrap">
-          <div className="row-wrap" style={{ alignItems: 'center', gap: 8 }}>
-            <strong style={{ fontSize: 13.5 }}>Daily Meter Reading Compliance</strong>
+          <div className="row-wrap u-align-items-center-gap-8px">
+            <strong className="u-font-size-13-5px">Daily Meter Reading Compliance</strong>
             <Badge tone={compliance.todayLogged ? 'ok' : 'warn'}>
               {compliance.todayLogged ? 'Today Logged' : `Reading Due (${formatShortDayDate(today)})`}
             </Badge>
@@ -215,7 +215,7 @@ export default function PaviaPlantDashboard({
 
         {compliance.missingDates.length > 0 && (
           <div className="stack-xs">
-            <div className="row-between-wrap" style={{ gap: 8 }}>
+            <div className="row-between-wrap u-gap-8px">
               <button
                 type="button"
                 className="pavia-collapsible-toggle"
@@ -229,7 +229,7 @@ export default function PaviaPlantDashboard({
               </button>
             </div>
             {missingOpen && (
-              <div className="row-wrap" style={{ alignItems: 'center', gap: 6 }}>
+              <div className="row-wrap u-align-items-center-gap-6px">
                 {compliance.missingDates.slice(0, 8).map((md) => (
                   <ChipButton
                     key={md}
@@ -256,11 +256,7 @@ export default function PaviaPlantDashboard({
     <>
       {/* Primary KPI Grid */}
       <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))',
-          gap: 10,
-        }}
+        className="u-6f82f3b"
       >
         <StatCard
           label="Distribution Volume"
@@ -378,8 +374,8 @@ export default function PaviaPlantDashboard({
       {/* Stock Runway & Live PFD Equipment Train Health */}
       {assetHealth && (
         <div className="stack-xs">
-          <div className="row-between-wrap card card-pad-sm" style={{ gap: 8 }}>
-            <strong style={{ fontSize: 13.5 }}>Process Train Health &amp; Stock Runway</strong>
+          <div className="row-between-wrap card card-pad-sm u-gap-8px">
+            <strong className="u-font-size-13-5px">Process Train Health &amp; Stock Runway</strong>
             <button
               type="button"
               className="pavia-collapsible-toggle"
@@ -422,14 +418,14 @@ export default function PaviaPlantDashboard({
       {/* Heads & Admin Only: Production Cost KPI Cards */}
       {canManageCosts && (
         <div className="card card-pad stack-sm" style={{ borderColor: 'var(--accent)' }}>
-          <div className="row-between-wrap" style={{ gap: 8 }}>
+          <div className="row-between-wrap u-gap-8px">
             <div>
-              <strong style={{ fontSize: 14 }}>Production Cost Summary (Heads &amp; Admin Only)</strong>
+              <strong className="u-font-size-14px">Production Cost Summary (Heads &amp; Admin Only)</strong>
               <div className="text-secondary-xs">
                 Production Cost = Chemicals + Grid Power + Genset Diesel. New 5 µm Bag Filters shown separately; Washed/Recycled = ₱0.
               </div>
             </div>
-            <div className="row-xs" style={{ gap: 6 }}>
+            <div className="row-xs u-gap-6px">
               <Badge tone="info" size="sm">Confidential · Heads &amp; Admin</Badge>
               <button
                 type="button"
@@ -443,11 +439,7 @@ export default function PaviaPlantDashboard({
           </div>
           {costsOpen && (
           <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))',
-              gap: 10,
-            }}
+            className="u-6f82f3b"
           >
             <StatCard
               label="Production Cost (Chem + Energy)"
@@ -480,9 +472,9 @@ export default function PaviaPlantDashboard({
 
       {/* Water Quality Trend Charts — Turbidity & TDS vs PNSDW */}
       <div className="stack-xs">
-        <div className="row-between-wrap card card-pad-sm" style={{ gap: 8 }}>
+        <div className="row-between-wrap card card-pad-sm u-gap-8px">
           <div>
-            <strong style={{ fontSize: 13.5 }}>Water Quality Trends — Turbidity &amp; TDS (PNSDW)</strong>
+            <strong className="u-font-size-13-5px">Water Quality Trends — Turbidity &amp; TDS (PNSDW)</strong>
             <div className="text-secondary-xs tabular-nums">
               Raw vs. Product readings from Pump House Monitoring &amp; Water Quality Sampling · PNSDW ≤{' '}
               {PNSDW_MAX_TURBIDITY_NTU.toFixed(1)} NTU · ≤ {PNSDW_MAX_TDS_PPM} ppm
@@ -537,8 +529,8 @@ export default function PaviaPlantDashboard({
         </AlertBanner>
       ) : (
         <div className="stack-xs">
-          <div className="row-between-wrap card card-pad-sm" style={{ gap: 8 }}>
-            <strong style={{ fontSize: 13.5 }}>Daily Production, Power &amp; Cost Charts ({chartDays.length}d)</strong>
+          <div className="row-between-wrap card card-pad-sm u-gap-8px">
+            <strong className="u-font-size-13-5px">Daily Production, Power &amp; Cost Charts ({chartDays.length}d)</strong>
             <button
               type="button"
               className="pavia-collapsible-toggle"

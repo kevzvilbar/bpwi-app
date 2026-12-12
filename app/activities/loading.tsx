@@ -30,7 +30,7 @@ export default function ActivitiesLoading() {
       <div className="skeleton-card-grid">
         {Array.from({ length: 4 }).map((_, i) => (
           <div key={i} className="card card-pad stack-xs">
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+            <div className="u-debc821">
               <Skeleton width={124} height={22} radius={999} />
               <Skeleton width={68} height={20} radius={999} />
             </div>

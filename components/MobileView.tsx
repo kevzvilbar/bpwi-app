@@ -538,12 +538,12 @@ export default function MobileView(p: {
         </AlertBanner>
       )}
 
-      <div className="card card-pad-sm row-between-wrap mobile-toolbar-compact" style={{ gap: 8 }}>
-        <div className="row-wrap" style={{ gap: 8, alignItems: 'center' }}>
+      <div className="card card-pad-sm row-between-wrap mobile-toolbar-compact u-gap-8px">
+        <div className="row-wrap u-align-items-center-gap-8px">
           <span style={{ fontSize: 15, fontWeight: 700, color: 'var(--text)' }}>{myGreeting}</span>
           <Badge tone={myIsOff && !myStandby ? 'neutral' : 'info'} size="sm">{myShiftLabel}</Badge>
         </div>
-        <div className="row-xs" style={{ gap: 6 }}>
+        <div className="row-xs u-gap-6px">
           {p.syncStatus?.online && (
             <button
               type="button"
@@ -646,7 +646,7 @@ export default function MobileView(p: {
           {(!p.syncStatus.online || p.syncStatus.syncError) ? (
             <span>
               · Last updated: <b>{formatShortDayDate(p.syncStatus.snapshotDate)}</b> · <b>{p.syncStatus.savedLabel}</b>
-              {p.syncStatus.syncError ? <span style={{ color: 'var(--danger)' }}> · {p.syncStatus.syncError}</span> : null}
+              {p.syncStatus.syncError ? <span className="u-color-var-danger"> · {p.syncStatus.syncError}</span> : null}
             </span>
           ) : (
             <span className="sr-only">
@@ -711,7 +711,7 @@ export default function MobileView(p: {
               <Link href="/activities?tab=handovers" className="field-quick-pill">Handover</Link>
             </div>
           )}
-          <div className="row-wrap" style={{ gap: 6 }}>
+          <div className="row-wrap u-gap-6px">
             <input
               type="search"
               className="input"
@@ -779,7 +779,7 @@ export default function MobileView(p: {
           <div className="kanban-board desktop-only-kanban">
             {kanbanColumns.map((col) => (
               <section key={col.ariaLabel} className="kanban-col" aria-label={col.ariaLabel}>
-                <div className="row-between" style={{ padding: '4px 6px' }}>
+                <div className="row-between u-padding-4px-6px">
                   <strong style={{ fontSize: 14, color: col.titleColor }}>{col.title}</strong>
                   <Badge tone={col.tone} size="sm">{col.items.length}</Badge>
                 </div>

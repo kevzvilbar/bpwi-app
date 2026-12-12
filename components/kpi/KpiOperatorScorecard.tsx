@@ -15,12 +15,12 @@ export default function KpiOperatorScorecard({ periodDays, operatorRows }: KpiOp
   return (
     <div className="card">
       <div className="card-pad-sm" style={CARD_HEADER_BORDER}>
-        <strong style={{ fontSize: 14 }}>Employee Performance Leaderboard ({periodDays}-Day Window)</strong>
+        <strong className="u-font-size-14px">Employee Performance Leaderboard ({periodDays}-Day Window)</strong>
       </div>
       <div className="responsive-table-wrap scroll-x">
         <table className="data-table data-table-sticky">
           <thead>
-            <tr style={{ textAlign: 'left', whiteSpace: 'nowrap' }}>
+            <tr className="u-6663581">
               <th>Operator</th>
               <th className="text-right">Duty Days / Hrs</th>
               <th className="text-right">Activities (Verified)</th>
@@ -32,7 +32,7 @@ export default function KpiOperatorScorecard({ periodDays, operatorRows }: KpiOp
           <tbody>
             {operatorRows.length === 0 ? (
               <tr>
-                <td colSpan={6} className="text-center text-secondary-sm" style={{ padding: 20 }}>
+                <td colSpan={6} className="text-center text-secondary-sm u-padding-20px">
                   No operator KPI data found for this {periodDays}-day window.
                 </td>
               </tr>
@@ -43,13 +43,12 @@ export default function KpiOperatorScorecard({ periodDays, operatorRows }: KpiOp
                     <div className="font-bold">{r.op.full_name}</div>
                     {r.op.position && <div className="text-secondary-xs">{r.op.position}</div>}
                   </td>
-                  <td className="tabular-nums text-right" style={{ whiteSpace: 'nowrap' }}>{r.dutyDays}d / {r.dutyHours}h</td>
-                  <td className="tabular-nums text-right font-bold" style={{ whiteSpace: 'nowrap' }}>
+                  <td className="tabular-nums text-right u-white-space-nowrap">{r.dutyDays}d / {r.dutyHours}h</td>
+                  <td className="tabular-nums text-right font-bold u-white-space-nowrap">
                     {r.actCount} <span className="text-secondary-xs" style={{ fontWeight: 400 }}>({r.verifiedActs} ✓)</span>
                   </td>
                   <td
-                    className="tabular-nums text-right"
-                    style={{ whiteSpace: 'nowrap' }}
+                    className="tabular-nums text-right u-white-space-nowrap"
                     title={`Planned & Done: ${r.plannedDonePms} · Unlisted Substitute Done: ${r.substituteDonePms} · Assigned Not Participating: ${r.missedAssignedPms}`}
                   >
                     {r.donePms}/{r.assignedPms}{' '}
@@ -59,11 +58,11 @@ export default function KpiOperatorScorecard({ periodDays, operatorRows }: KpiOp
                       </span>
                     )}
                     {r.substituteDonePms > 0 && (
-                      <span style={{ marginLeft: 4 }}><Badge tone="warn" size="sm">+{r.substituteDonePms} sub</Badge></span>
+                      <span className="u-margin-left-4px"><Badge tone="warn" size="sm">+{r.substituteDonePms} sub</Badge></span>
                     )}
                   </td>
-                  <td className="tabular-nums text-right" style={{ whiteSpace: 'nowrap' }}>{r.doneJos}/{r.assignedJos}</td>
-                  <td className="tabular-nums text-right" style={{ whiteSpace: 'nowrap' }}>
+                  <td className="tabular-nums text-right u-white-space-nowrap">{r.doneJos}/{r.assignedJos}</td>
+                  <td className="tabular-nums text-right u-white-space-nowrap">
                     {r.avgTatHours !== null ? `${r.avgTatHours}h` : '—'}
                     {r.onTimePct !== null && (
                       <span className="font-bold" style={{ marginLeft: 4, fontSize: 11, color: r.onTimePct >= 80 ? 'var(--ok-fg)' : 'var(--danger)' }}>
@@ -86,8 +85,8 @@ export default function KpiOperatorScorecard({ periodDays, operatorRows }: KpiOp
           operatorRows.map((r) => (
             <div key={r.op.id} className="card kpi-leader-card">
               <div className="kpi-leader-head">
-                <div style={{ minWidth: 0 }}>
-                  <div className="font-bold truncate" style={{ fontSize: 13.5 }}>{r.op.full_name}</div>
+                <div className="u-min-width-0">
+                  <div className="font-bold truncate u-font-size-13-5px">{r.op.full_name}</div>
                   {r.op.position && <div className="text-secondary-xs truncate">{r.op.position}</div>}
                 </div>
                 <div className="tabular-nums text-right" style={{ fontSize: 12.5, flexShrink: 0 }} title="Activities logged (verified)">
@@ -110,7 +109,7 @@ export default function KpiOperatorScorecard({ periodDays, operatorRows }: KpiOp
                       </span>
                     )}
                     {r.substituteDonePms > 0 && (
-                      <span style={{ marginLeft: 4 }}><Badge tone="warn" size="sm">+{r.substituteDonePms} sub</Badge></span>
+                      <span className="u-margin-left-4px"><Badge tone="warn" size="sm">+{r.substituteDonePms} sub</Badge></span>
                     )}
                   </div>
                 </div>

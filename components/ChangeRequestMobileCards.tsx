@@ -96,7 +96,7 @@ export default function ChangeRequestMobileCards({
               background: isConflict ? 'var(--warn-bg)' : isSelected ? 'rgba(59, 130, 246, 0.08)' : 'var(--surface-muted)',
             }}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <div className="u-5ff2624">
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', minWidth: 0 }}>
                 {canAct && isItemOpen && (
                   <label style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minWidth: 32, minHeight: 32, cursor: 'pointer' }}>
@@ -121,9 +121,9 @@ export default function ChangeRequestMobileCards({
               )}
             </div>
 
-            <div style={{ display: 'grid', gap: 2 }}>
+            <div className="u-display-grid-gap-2px">
               <div style={{ fontWeight: 700, fontSize: 13.5, color: 'var(--text)' }}>{opName}</div>
-              <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{renderDate(item)}</div>
+              <div className="u-567f4b5">{renderDate(item)}</div>
             </div>
 
             <div
@@ -137,11 +137,11 @@ export default function ChangeRequestMobileCards({
                 fontSize: 12.5,
               }}
             >
-              <div style={{ display: 'grid', gap: 2 }}>
+              <div className="u-display-grid-gap-2px">
                 <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-secondary)' }}>When proposed</span>
                 <div>{renderSnapshot(item, item.original_state as ChangeRequestSnap | null, 'Empty cell')}</div>
               </div>
-              <div style={{ display: 'grid', gap: 2 }}>
+              <div className="u-display-grid-gap-2px">
                 <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-secondary)' }}>Proposed change</span>
                 <div>{renderProposed(item)}</div>
                 {item.notes && <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>Note: {item.notes}</div>}
@@ -149,19 +149,18 @@ export default function ChangeRequestMobileCards({
             </div>
 
             {isConflict && (
-              <div style={{ display: 'grid', gap: 6 }}>
+              <div className="u-display-grid-gap-6px">
                 <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--warn-fg)' }}>{mobileConflictNote}</div>
                 {item.conflict_reason && (
-                  <div style={{ fontSize: 12 }}>
-                    <span style={{ color: 'var(--text-secondary)' }}>Now: </span>
+                  <div className="u-font-size-12px">
+                    <span className="u-color-var-text-secondary">Now: </span>
                     {renderLive(item)}
                   </div>
                 )}
                 {canAct && (
                   <button
                     type="button"
-                    className="btn"
-                    style={{ width: '100%' }}
+                    className="btn u-width-100"
                     disabled={busy}
                     onClick={() => onOpenOverrideDialog({ request, item })}
                   >
@@ -172,7 +171,7 @@ export default function ChangeRequestMobileCards({
             )}
 
             {item.status === 'rejected' && item.rejection_reason && (
-              <div style={{ fontSize: 12, color: 'var(--danger)' }}>
+              <div className="u-color-var-danger-font-size-12px">
                 Reason: {item.rejection_reason}
               </div>
             )}

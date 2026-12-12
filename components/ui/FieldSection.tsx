@@ -25,7 +25,7 @@ export function FieldSection({
       <div className="field-section-header">
         <strong className="field-section-title">{title}</strong>
         {(badge || action) && (
-          <div className="row-wrap" style={{ gap: 6 }}>
+          <div className="row-wrap u-gap-6px">
             {badge}
             {action}
           </div>

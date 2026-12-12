@@ -95,7 +95,7 @@ export function ActivityDetailPanel({
   return (
     <div className="stack-md">
       {/* Status & Context Badges */}
-      <div className="row-between-wrap" style={{ gap: 6 }}>
+      <div className="row-between-wrap u-gap-6px">
         <span className="badge">
           <span
             aria-hidden="true"
@@ -103,7 +103,7 @@ export function ActivityDetailPanel({
           />
           {def?.label ?? act.activity_type}
         </span>
-        <div className="row-wrap" style={{ gap: 6 }}>
+        <div className="row-wrap u-gap-6px">
           {act.is_sample && <SampleBadge expiresAt={act.sample_expires_at} />}
           {act.photo_hold && !act.photos_purged_at && (
             <Badge size="sm" tone="warn">Evidence hold</Badge>
@@ -158,13 +158,13 @@ export function ActivityDetailPanel({
           </span>
         </div>
         {crewNames.length > 0 && (
-          <div className="detail-meta-item" style={{ gridColumn: '1 / -1' }}>
+          <div className="detail-meta-item u-grid-column-1-1">
             <span className="detail-meta-label">Crew Tagged</span>
             <span className="detail-meta-value">{crewNames.join(', ')}</span>
           </div>
         )}
         {act.block_lot && (
-          <div className="detail-meta-item" style={{ gridColumn: '1 / -1' }}>
+          <div className="detail-meta-item u-grid-column-1-1">
             <span className="detail-meta-label">Block / Lot / Reference</span>
             <span className="detail-meta-value">{act.block_lot}</span>
           </div>
@@ -199,10 +199,10 @@ export function ActivityDetailPanel({
           className="card-pad-sm stack-xs"
           style={{ borderRadius: 8, background: 'var(--danger-bg)', border: '1px solid var(--danger-border)' }}
         >
-          <label className="detail-section-title" htmlFor={`flag-reason-${act.id}`} style={{ color: 'var(--danger-fg)' }}>
+          <label className="detail-section-title u-color-var-danger-fg" htmlFor={`flag-reason-${act.id}`}>
             Reason for flagging
           </label>
-          <div className="row-wrap" style={{ gap: 6 }}>
+          <div className="row-wrap u-gap-6px">
             <input
               id={`flag-reason-${act.id}`}
               className="input flex-1"
@@ -237,7 +237,7 @@ export function ActivityDetailPanel({
             Field Photos{Array.isArray(act.photo_urls) && act.photo_urls.length > 0 ? ` (${act.photo_urls.length})` : ''}
           </span>
           {act.photos_purged_at ? (
-            <div className="text-muted-xs" style={{ fontStyle: 'italic' }}>
+            <div className="text-muted-xs u-font-style-italic">
               Photos auto-purged after retention ({formatShortDayDate(act.photos_purged_at.slice(0, 10))}).
             </div>
           ) : (
@@ -254,7 +254,7 @@ export function ActivityDetailPanel({
                 })}
               </div>
               {act.photo_hold || act.status === 'flagged' ? (
-                <span className="text-secondary-xs" style={{ color: 'var(--warn-fg)' }}>
+                <span className="text-secondary-xs u-color-var-warn-fg">
                   {act.photo_hold ? 'Protected by supervisor evidence hold (max 365d)' : 'Flagged log exempt from auto-purge (max 365d)'}
                 </span>
               ) : (
@@ -281,7 +281,7 @@ export function ActivityDetailPanel({
               : 'info';
         return (
           <div className="detail-section">
-            <div className="row-between-wrap" style={{ gap: 6 }}>
+            <div className="row-between-wrap u-gap-6px">
               <span className="detail-section-title">Location Map</span>
               <div className="row-xs">
                 {gpsLabel && <Badge size="sm" tone={gpsTone}>{gpsLabel}</Badge>}
@@ -289,8 +289,7 @@ export function ActivityDetailPanel({
                   href={`https://maps.google.com/?q=${act.gps_lat},${act.gps_lng}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="text-xs font-bold tabular-nums"
-                  style={{ color: 'var(--accent)' }}
+                  className="text-xs font-bold tabular-nums u-color-var-accent"
                 >
                   {act.gps_lat}, {act.gps_lng} ↗
                 </a>
@@ -308,7 +307,7 @@ export function ActivityDetailPanel({
               height={170}
               title={`GPS map preview for ${act.site_or_well || area?.code || 'activity'}`}
             />
-            <div className="row-between-wrap text-secondary-xs" style={{ gap: 6 }}>
+            <div className="row-between-wrap text-secondary-xs u-gap-6px">
               <span className="tabular-nums">
                 Lat {act.gps_lat.toFixed(5)} · Lng {act.gps_lng.toFixed(5)}
               </span>
@@ -317,7 +316,7 @@ export function ActivityDetailPanel({
                   href={`https://www.openstreetmap.org/?mlat=${act.gps_lat}&mlon=${act.gps_lng}#map=17/${act.gps_lat}/${act.gps_lng}`}
                   target="_blank"
                   rel="noreferrer"
-                  style={{ color: 'var(--accent)', fontWeight: 600 }}
+                  className="u-color-var-accent-font-weight-600"
                 >
                   OpenStreetMap ↗
                 </a>
@@ -325,7 +324,7 @@ export function ActivityDetailPanel({
                   href={`https://maps.google.com/?q=${act.gps_lat},${act.gps_lng}`}
                   target="_blank"
                   rel="noreferrer"
-                  style={{ color: 'var(--accent)', fontWeight: 600 }}
+                  className="u-color-var-accent-font-weight-600"
                 >
                   Google Maps ↗
                 </a>
@@ -435,7 +434,7 @@ export function ActivityDetailFooter({
 
   return (
     <div className="row-between-wrap" style={{ width: '100%', gap: 8 }}>
-      <div className="row-wrap" style={{ gap: 6 }}>
+      <div className="row-wrap u-gap-6px">
         {canVerifyThisRow && (
           <button type="button" className="btn btn-primary btn-sm" onClick={onVerify}>
             Verify

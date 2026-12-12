@@ -197,7 +197,7 @@ export default function NwrbMeterReplacementModal({
                 const notice = evaluateMeterReplacementNotice(rep, today);
                 const srcName = sourceById.get(rep.source_id)?.source_name ?? 'Unknown Source';
                 return (
-                  <div key={rep.id} className="field-subpanel row-between-wrap" style={{ gap: 8 }}>
+                  <div key={rep.id} className="field-subpanel row-between-wrap u-gap-8px">
                     <div>
                       <div className="font-bold text-sm">
                         {srcName} · {rep.date_replaced}
@@ -207,7 +207,7 @@ export default function NwrbMeterReplacementModal({
                         {rep.new_serial_no || '—'} ({rep.new_initial_reading_m3 ?? '—'} m³)
                       </div>
                     </div>
-                    <div className="row-xs" style={{ gap: 6 }}>
+                    <div className="row-xs u-gap-6px">
                       {notice.status === 'reported' ? (
                         <Badge tone="ok" size="sm">Reported {rep.reported_to_nwrb_at}</Badge>
                       ) : notice.status === 'overdue' ? (
