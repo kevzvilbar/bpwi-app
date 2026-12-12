@@ -10,7 +10,7 @@ import { formatShortDateRange } from '@/lib/date';
 import { STOCK_TRANSFER_ACTIVITY_TYPE } from '@/lib/stock-transfer';
 import { PLANT_METER_REPAIR_ACTIVITY_TYPE } from '@/lib/activities/plant-meter-repair';
 import { shiftMonth } from '@/lib/water-loss-tabulation';
-import { DatePickerButton, PageHeader, SlideOver } from '@/components/ui';
+import { DatePickerButton, DropdownMenu, PageHeader, SlideOver } from '@/components/ui';
 
 const QUICK_LOG_ACTIONS = [
   { activityType: CHEMICAL_DOSING_ACTIVITY_TYPE, label: '+ PAC / Polymer' },
@@ -23,6 +23,17 @@ const QUICK_LOG_ACTIONS = [
   { activityType: 'genset_fuel_refill', label: '+ Genset Fuel' },
   { activityType: PLANT_METER_REPAIR_ACTIVITY_TYPE, label: '+ Meter Repair' },
 ] as const;
+
+// The four logs plant operators file most often stay one tap away; the rest sit behind a single "+ Log activity"
+// menu (desktop) or an "Other activities" group (phone sheet) so nine equal buttons stop competing for attention.
+const PRIMARY_QUICK_LOG_TYPES: ReadonlySet<string> = new Set([
+  CHEMICAL_DOSING_ACTIVITY_TYPE,
+  CHLORINE_REFILL_ACTIVITY_TYPE,
+  'backwash',
+  'water_sampling',
+]);
+const PRIMARY_QUICK_LOG_ACTIONS = QUICK_LOG_ACTIONS.filter((qa) => PRIMARY_QUICK_LOG_TYPES.has(qa.activityType));
+const OTHER_QUICK_LOG_ACTIONS = QUICK_LOG_ACTIONS.filter((qa) => !PRIMARY_QUICK_LOG_TYPES.has(qa.activityType));
 
 export interface PaviaPlantHeaderBarProps {
   today: string;
@@ -159,7 +170,7 @@ export default function PaviaPlantHeaderBar({
         <div className="field-subpanel stack-xs desktop-only">
           <div className="text-secondary-xs font-bold">Unified Daily Check-In (Pavia Plant)</div>
           <div className="row-wrap" style={{ gap: 6 }}>
-            {QUICK_LOG_ACTIONS.map((qa) => (
+            {PRIMARY_QUICK_LOG_ACTIONS.map((qa) => (
               <button
                 key={qa.activityType}
                 type="button"
@@ -169,6 +180,17 @@ export default function PaviaPlantHeaderBar({
                 {qa.label}
               </button>
             ))}
+            <DropdownMenu
+              label="+ Log activity"
+              ariaLabel="Log another Pavia Plant activity"
+              align="left"
+              size="sm"
+              items={OTHER_QUICK_LOG_ACTIONS.map((qa) => ({
+                id: qa.activityType,
+                label: qa.label.replace(/^\+\s*/, ''),
+                onSelect: () => onQuickLog(qa.activityType),
+              }))}
+            />
           </div>
         </div>
       )}
@@ -185,11 +207,27 @@ export default function PaviaPlantHeaderBar({
             <div className="stack-xs">
               <div className="text-secondary-xs font-bold">Unified Daily Check-In</div>
               <div className="grid-2" style={{ gap: 8 }}>
-                {QUICK_LOG_ACTIONS.map((qa) => (
+                {PRIMARY_QUICK_LOG_ACTIONS.map((qa) => (
                   <button
                     key={qa.activityType}
                     type="button"
                     className="btn"
+                    onClick={() => {
+                      setMoreOpen(false);
+                      onQuickLog(qa.activityType);
+                    }}
+                  >
+                    {qa.label}
+                  </button>
+                ))}
+              </div>
+              <div className="text-secondary-xs font-bold">Other activities</div>
+              <div className="pavia-sheet-grid">
+                {OTHER_QUICK_LOG_ACTIONS.map((qa) => (
+                  <button
+                    key={qa.activityType}
+                    type="button"
+                    className="btn btn-sm"
                     onClick={() => {
                       setMoreOpen(false);
                       onQuickLog(qa.activityType);

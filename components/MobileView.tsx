@@ -647,14 +647,6 @@ export default function MobileView(p: {
           <span className="tabular-nums font-bold">
             {myOpenCount} open · {myLogsCount} logged
           </span>
-          {p.paviaTodayReadingLogged === false && (p.canLogActivity || p.canVerifyActivity) && (
-            <>
-              <span aria-hidden="true">·</span>
-              <Link href="/pavia-plant" className="field-summary-status-link">
-                Pavia meters due
-              </Link>
-            </>
-          )}
           {(!p.syncStatus.online || p.syncStatus.syncError) ? (
             <span>
               · Last updated: <b>{formatShortDayDate(p.syncStatus.snapshotDate)}</b> · <b>{p.syncStatus.savedLabel}</b>
@@ -670,15 +662,19 @@ export default function MobileView(p: {
       {!p.syncStatus && (
         <div className="field-summary-status-line">
           <span className="tabular-nums font-bold">{myOpenCount} open · {myLogsCount} logged</span>
-          {p.paviaTodayReadingLogged === false && (p.canLogActivity || p.canVerifyActivity) && (
-            <>
-              <span aria-hidden="true">·</span>
-              <Link href="/pavia-plant" className="field-summary-status-link">
-                Pavia meters due
-              </Link>
-            </>
-          )}
         </div>
+      )}
+
+      {p.paviaTodayReadingLogged === false && (p.canLogActivity || p.canVerifyActivity) && (
+        <Link href="/pavia-plant?log=1" className="pavia-due-cta" aria-label="Pavia meters due. Log today's meter readings">
+          <span className="pavia-due-cta-text">
+            <strong>Pavia meters due</strong>
+            <span className="text-secondary-xs">Log today&apos;s daily meter readings</span>
+          </span>
+          <span className="pavia-due-cta-action" aria-hidden="true">
+            Log now →
+          </span>
+        </Link>
       )}
 
       <div className="card card-pad-sm stack-xs mobile-toolbar-compact">

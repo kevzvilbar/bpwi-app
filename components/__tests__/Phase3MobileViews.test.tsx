@@ -90,7 +90,7 @@ describe('Phase 3 mobile density & sheet refinements', () => {
     );
 
     expect(screen.getByText('Hi, Exo')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Pavia meters due' })).toHaveAttribute('href', '/pavia-plant');
+    expect(screen.getByRole('link', { name: /Pavia meters due/ })).toHaveAttribute('href', '/pavia-plant?log=1');
     expect(screen.getByRole('button', { name: 'Log Activity for Next Task' })).toBeInTheDocument();
 
     // Notes input stays hidden on cards until user clicks "+ Notes"
