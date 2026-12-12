@@ -7,7 +7,8 @@ import {
   INCIDENT_SECTIONS,
   formatIncidentPrintDate,
   formatIncidentPrintTime,
-  splitTextIntoRuledLines,
+  incidentRuleCount,
+  normalizeRuledText,
   type IncidentReportRow,
 } from '@/lib/incident-reports';
 import { resolveActivityPhotoUrl } from '@/lib/activity-media';
@@ -93,18 +94,20 @@ export default function IncidentReportPrintSheet({
         </div>
 
         {INCIDENT_SECTIONS.map((sec) => {
-          const lines = splitTextIntoRuledLines(report[sec.key], sec.minLines, 90);
+          const text = normalizeRuledText(report[sec.key]);
           return (
             <section key={sec.key} className="bphrd-section">
               <p className="bphrd-section-heading">
                 {sec.label} {sec.prompt}
               </p>
-              <div className="bphrd-ruled-lines">
-                {lines.map((line, idx) => (
-                  <div key={`${sec.key}-${idx}`} className="bphrd-ruled-line">
-                    {line || '\u00A0'}
-                  </div>
-                ))}
+              {/* The text wraps at the full width of the line; the rules are drawn behind it and clipped to its height. */}
+              <div className="bphrd-ruled" data-min-lines={sec.minLines}>
+                <div className="bphrd-ruled__rules" aria-hidden="true">
+                  {Array.from({ length: incidentRuleCount(text, sec.minLines) }, (_, i) => (
+                    <i key={i} />
+                  ))}
+                </div>
+                <div className="bphrd-ruled__text">{text}</div>
               </div>
             </section>
           );

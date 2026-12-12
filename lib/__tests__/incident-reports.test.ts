@@ -14,7 +14,8 @@ import {
   formatIncidentPrintTime,
   getIncidentReviewCapability,
   isMissingIncidentReportsTableError,
-  splitTextIntoRuledLines,
+  incidentRuleCount,
+  normalizeRuledText,
   validateIncidentForSubmit,
   type IncidentReportDraftInput,
   type IncidentReportRow,
@@ -204,19 +205,23 @@ describe('Incident Reports (BPHRD-F-0043) domain helpers', () => {
     assert.equal(formatIncidentPrintTime('2:45 PM'), '2:45 PM');
   });
 
-  it('wraps long narrative paragraphs onto ruled paper lines and pads to minimum rows', () => {
-    const emptyLines = splitTextIntoRuledLines('', 5, 90);
-    assert.equal(emptyLines.length, 5);
-    assert.ok(emptyLines.every((l) => l === ''));
-
-    const wrapped = splitTextIntoRuledLines(
-      'First line paragraph.\nSecond paragraph with enough words to force wrapping across more than one ruled line on the paper form.',
-      4,
-      45,
+  it('cleans narrative text but keeps line breaks and leaves wrapping to the browser', () => {
+    assert.equal(normalizeRuledText(null), '');
+    assert.equal(normalizeRuledText('   \r\n  '), '');
+    assert.equal(
+      normalizeRuledText('  First   line \u00A0here.\r\n\r\n  Second\tparagraph  '),
+      'First line here.\n\nSecond paragraph',
     );
-    assert.ok(wrapped.length >= 4);
-    assert.equal(wrapped[0], 'First line paragraph.');
-    assert.ok(wrapped.every((line) => line.length <= 45));
+    const long = 'word '.repeat(80).trim();
+    assert.equal(normalizeRuledText(long), long, 'a long paragraph is not split into short lines');
+  });
+
+  it('draws at least the minimum rule lines and enough to cover long text', () => {
+    assert.equal(incidentRuleCount('', 5), 5);
+    assert.equal(incidentRuleCount('short', 4), 4);
+    const paragraphs = Array.from({ length: 12 }, () => 'x'.repeat(120)).join('\n');
+    assert.ok(incidentRuleCount(paragraphs, 5) >= 12 * 3, 'covers every wrapped line');
+    assert.equal(incidentRuleCount('y'.repeat(100000), 3), 400, 'capped');
   });
 
   it('filters reports by scope, status, and search query', () => {

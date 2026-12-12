@@ -351,63 +351,30 @@ export function formatIncidentPrintTime(rawTime: string | null | undefined): str
 }
 
 /**
- * Wraps narrative text into individual ruled-line strings for the verbatim BPHRD-F-0043 form,
- * preserving explicit line breaks and padding up to `minLines` so blank or short forms retain
- * the exact ruled-line structure of the paper template.
+ * Cleans narrative text for the ruled-line areas of the verbatim BPHRD-F-0043 form: normalises line
+ * endings, collapses runs of spaces inside each line and trims the ends, while keeping every explicit
+ * line break (a blank line stays a blank ruled line). It does not wrap: the browser wraps the text at
+ * the real width of the rule, so the words always run the full length of the line on screen and in print.
  */
-export function splitTextIntoRuledLines(
-  text: string | null | undefined,
-  minLines: number,
-  maxCharsPerLine = 92,
-): string[] {
-  const normalized = (text ?? '').replace(/\r\n/g, '\n').trim();
-  const lines: string[] = [];
+export function normalizeRuledText(text: string | null | undefined): string {
+  return (text ?? '')
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .map((line) => line.replace(/[ \t\u00A0]+/g, ' ').trim())
+    .join('\n')
+    .trim();
+}
 
-  if (normalized) {
-    const paragraphs = normalized.split('\n');
-    for (const para of paragraphs) {
-      const trimmed = para.trim();
-      if (!trimmed) {
-        lines.push('');
-        continue;
-      }
-      const words = trimmed.split(/\s+/);
-      let current = '';
-      for (const word of words) {
-        if (!current) {
-          if (word.length <= maxCharsPerLine) {
-            current = word;
-          } else {
-            for (let i = 0; i < word.length; i += maxCharsPerLine) {
-              const chunk = word.slice(i, i + maxCharsPerLine);
-              if (i + maxCharsPerLine < word.length) lines.push(chunk);
-              else current = chunk;
-            }
-          }
-        } else if (current.length + 1 + word.length <= maxCharsPerLine) {
-          current = `${current} ${word}`;
-        } else {
-          lines.push(current);
-          if (word.length <= maxCharsPerLine) {
-            current = word;
-          } else {
-            current = '';
-            for (let i = 0; i < word.length; i += maxCharsPerLine) {
-              const chunk = word.slice(i, i + maxCharsPerLine);
-              if (i + maxCharsPerLine < word.length) lines.push(chunk);
-              else current = chunk;
-            }
-          }
-        }
-      }
-      if (current) lines.push(current);
-    }
-  }
-
-  while (lines.length < minLines) {
-    lines.push('');
-  }
-  return lines;
+/**
+ * How many rule lines to draw behind a narrative: at least `minLines`, and enough to cover the text even on
+ * the narrowest sheet (50 characters per line is far below what a line really holds). The rules are clipped
+ * to the text height, so drawing more than needed is invisible.
+ */
+export function incidentRuleCount(normalizedText: string, minLines: number): number {
+  const upperBound = normalizedText
+    .split('\n')
+    .reduce((sum, para) => sum + Math.max(1, Math.ceil(para.length / 50)), 0);
+  return Math.min(400, Math.max(minLines, upperBound));
 }
 
 export function isMissingIncidentReportsTableError(err: unknown): boolean {

@@ -127,6 +127,19 @@ describe('IncidentReportPrintSheet (verbatim BPHRD-F-0043)', () => {
     expect(screen.getByAltText('Incident evidence photo 1')).toBeInTheDocument();
   });
 
+  it('renders each narrative as one full-width block, not as short pre-split lines', () => {
+    const paragraph = 'The unidentified individual cut the fence and carried the oxygen tank outside the plant. '.repeat(4).trim();
+    const { container } = render(
+      <IncidentReportPrintSheet report={{ ...sampleReport, incident_details: `${paragraph}\n\nSecond paragraph.` }} />,
+    );
+    const blocks = Array.from(container.querySelectorAll<HTMLElement>('.bphrd-ruled'));
+    expect(blocks.map((b) => b.dataset.minLines)).toEqual(['5', '4', '4', '3']);
+    const text = blocks[0].querySelector('.bphrd-ruled__text');
+    expect(text?.textContent).toBe(`${paragraph}\n\nSecond paragraph.`);
+    expect(blocks[3].querySelectorAll('.bphrd-ruled__rules i').length).toBeGreaterThanOrEqual(3);
+    expect(container.querySelectorAll('.bphrd-ruled-line')).toHaveLength(0);
+  });
+
   it('omits Page 2 photo annex when includePhotos is false', () => {
     render(<IncidentReportPrintSheet report={sampleReport} includePhotos={false} />);
     expect(screen.queryByText('INCIDENT PHOTO EVIDENCE')).not.toBeInTheDocument();

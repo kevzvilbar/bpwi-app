@@ -530,19 +530,46 @@
   line-height: 1.35;
 }
 
-.bphrd-ruled-lines {
-  display: grid;
-  gap: 0;
+/* Narrative area: the browser wraps the text at the full width of the rule, and the rules are real
+   elements behind it (one per line box, clipped to the text height), so they run edge to edge and stay
+   crisp vector lines in print. A CSS gradient would be printed as a blurry low-resolution bitmap.
+   A blank line in the text stays a blank ruled line; short or empty answers still show their minimum rows. */
+.bphrd-ruled {
+  --bphrd-rule-h: 22px;
+  --bphrd-lines: 3;
+  position: relative;
+  overflow: hidden;
+  min-height: calc(var(--bphrd-lines) * var(--bphrd-rule-h));
+}
+.bphrd-ruled[data-min-lines='1'] { --bphrd-lines: 1; }
+.bphrd-ruled[data-min-lines='2'] { --bphrd-lines: 2; }
+.bphrd-ruled[data-min-lines='3'] { --bphrd-lines: 3; }
+.bphrd-ruled[data-min-lines='4'] { --bphrd-lines: 4; }
+.bphrd-ruled[data-min-lines='5'] { --bphrd-lines: 5; }
+.bphrd-ruled[data-min-lines='6'] { --bphrd-lines: 6; }
+.bphrd-ruled[data-min-lines='7'] { --bphrd-lines: 7; }
+.bphrd-ruled[data-min-lines='8'] { --bphrd-lines: 8; }
+
+.bphrd-ruled__rules {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.bphrd-ruled__rules i {
+  display: block;
+  box-sizing: border-box;
+  height: var(--bphrd-rule-h);
+  border-bottom: 1px solid #000000;
 }
 
-.bphrd-ruled-line {
-  min-height: 22px;
-  border-bottom: 1px solid #000000;
-  padding: 3px 2px 1px;
+.bphrd-ruled__text {
+  position: relative;
+  padding: 0 2px;
   font-size: 12.5px;
-  line-height: 1.35;
+  line-height: var(--bphrd-rule-h);
   color: #000000;
-  word-break: break-word;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .bphrd-form-code {
@@ -754,4 +781,20 @@
     margin-top: 0 !important;
     padding-top: 4mm !important;
   }
+
+  /* Keep a typical report on one page and never split a heading from its text or a signature block. */
+  .bphrd-sheet { font-size: 12px; }
+  .bphrd-header { margin-bottom: 12px; }
+  .bphrd-meta-block { margin-bottom: 10px; }
+  .bphrd-desc-row { margin-bottom: 10px; }
+  .bphrd-section { margin-bottom: 10px; }
+  .bphrd-ruled { --bphrd-rule-h: 20px; break-inside: avoid; }
+  .bphrd-section-heading,
+  .bphrd-form-code { break-after: avoid; }
+  .bphrd-signatures,
+  .bphrd-sign-block { break-inside: avoid; }
+  .bphrd-form-code { margin: 2px 0 4px; }
+  .bphrd-signatures { gap: 8px; margin-top: 0; }
+  .bphrd-sign-stage { min-height: 34px; }
+  .bphrd-sign-heading { margin-bottom: 2px; }
 }
