@@ -35,7 +35,8 @@ import PaviaPlantDashboard from '@/components/pavia-plant/PaviaPlantDashboard';
 import PaviaPlantHeaderBar from '@/components/pavia-plant/PaviaPlantHeaderBar';
 import PaviaPlantDailyLogSection from '@/components/pavia-plant/PaviaPlantDailyLogSection';
 import { usePaviaMeterRemarks } from '@/components/pavia-plant/usePaviaMeterRemarks';
-import { AlertBanner } from '@/components/ui';
+import { AlertBanner, SegmentedTabs } from '@/components/ui';
+import PaviaMeterRemarkStrip from '@/components/pavia-plant/PaviaMeterRemarkStrip';
 
 const PaviaDailyReadingModal = dynamic(() => import('@/components/pavia-plant/PaviaDailyReadingModal'), { ssr: false });
 const PumpFrequencyMonitorModal = dynamic(() => import('@/components/pump/PumpFrequencyMonitorModal'), { ssr: false });
@@ -145,6 +146,10 @@ export default function ActivitiesPaviaPlantTab({
   const [localPmLocations, setLocalPmLocations] = useState<PmLocationRow[]>(pmLocations);
   const [printOpen, setPrintOpen] = useState<boolean>(false);
   const [verifyingId, setVerifyingId] = useState<string | null>(null);
+  // Heads/Admins get an Analysis tab; operators only see the status view, with today's log ahead of the KPIs.
+  const [paviaView, setPaviaView] = useState<'status' | 'analysis'>('status');
+  const canViewAnalysis = canManageCosts;
+  const activeView = canViewAnalysis ? paviaView : 'status';
   const remarksCtrl = usePaviaMeterRemarks({ orgId, userId, canConfirmRemarks: canManageCosts, getClient: supabaseBrowser, onBanner: setBannerMsg });
   const { setRemarks } = remarksCtrl;
 
@@ -488,7 +493,31 @@ export default function ActivitiesPaviaPlantTab({
         </AlertBanner>
       )}
 
+      <PaviaMeterRemarkStrip
+        remarks={remarksCtrl.remarks}
+        plantConfig={plantConfig}
+        canConfirmRemarks={canManageCosts}
+        canLogRepair={canLogRepair}
+        onInspectRemark={remarksCtrl.openInspectRemark}
+        onLogMeterRepair={openMeterRepairLogger}
+      />
+
+      {canViewAnalysis && (
+        <SegmentedTabs
+          ariaLabel="Pavia Plant views"
+          size="sm"
+          value={paviaView}
+          onChange={setPaviaView}
+          items={[
+            { id: 'status', label: 'Plant status & log' },
+            { id: 'analysis', label: 'Analysis' },
+          ]}
+        />
+      )}
+
       <PaviaPlantDashboard
+        view={activeView}
+        logFirst={!canViewAnalysis}
         summary={summary}
         alerts={alerts}
         stockRunway={stockRunway}
@@ -498,24 +527,26 @@ export default function ActivitiesPaviaPlantTab({
         canLogReadings={canLogReadings && !schemaMissing}
         canManageCosts={canManageCosts}
         onLogMissingDate={openReadingModal}
-      />
-
-      <PaviaPlantDailyLogSection
-        visibleRows={visibleRows}
-        plantConfig={plantConfig}
-        loading={loading}
-        canLogReadings={canLogReadings}
-        canManageCosts={canManageCosts}
-        verifyingId={verifyingId}
-        onOpenReadingModal={openReadingModal}
-        onVerifyReading={(reading) => void handleVerifyReading(reading)}
-        operatingDayAlignment
-        remarks={remarksCtrl.remarks}
-        canConfirmRemarks={canManageCosts}
-        canLogRepair={canLogRepair}
-        onConfirmFlag={remarksCtrl.openConfirmFlag}
-        onInspectRemark={remarksCtrl.openInspectRemark}
-        onLogMeterRepair={openMeterRepairLogger}
+        logSlot={
+          <PaviaPlantDailyLogSection
+            hideRemarkStrip
+            visibleRows={visibleRows}
+            plantConfig={plantConfig}
+            loading={loading}
+            canLogReadings={canLogReadings}
+            canManageCosts={canManageCosts}
+            verifyingId={verifyingId}
+            onOpenReadingModal={openReadingModal}
+            onVerifyReading={(reading) => void handleVerifyReading(reading)}
+            operatingDayAlignment
+            remarks={remarksCtrl.remarks}
+            canConfirmRemarks={canManageCosts}
+            canLogRepair={canLogRepair}
+            onConfirmFlag={remarksCtrl.openConfirmFlag}
+            onInspectRemark={remarksCtrl.openInspectRemark}
+            onLogMeterRepair={openMeterRepairLogger}
+          />
+        }
       />
 
       <PaviaMeterRemarkModal

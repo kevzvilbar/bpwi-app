@@ -280,7 +280,8 @@ describe('ActivitiesPaviaPlantTab', () => {
     customReadingOverride = null;
   });
 
-  it('shows production costs (Chem + Grid Power + Genset Diesel), New bag filter line at ₱0 for washed, Plant Settings, and Cost & Tariff Rates for Heads/Admin', async () => {
+  it('shows production costs (Chem + Grid Power + Genset Diesel), New bag filter line at ₱0 for washed, and the Plant settings menu for Heads/Admin', async () => {
+    const user = userEvent.setup();
     render(
       <ActivitiesPaviaPlantTab
         anchorDate="2026-12-03"
@@ -294,12 +295,21 @@ describe('ActivitiesPaviaPlantTab', () => {
       />,
     );
 
+    // Heads/Admins open on the status view; cost cards live on the Analysis tab.
     await waitFor(() => {
-      expect(screen.getByText('Production Cost Summary (Heads & Admin Only)')).toBeInTheDocument();
+      expect(screen.getByText('Clarifier / Settling Loss')).toBeInTheDocument();
     });
+    expect(screen.queryByText('Production Cost Summary (Heads & Admin Only)')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: 'Analysis' }));
+    expect(await screen.findByText('Production Cost Summary (Heads & Admin Only)')).toBeInTheDocument();
+    expect(screen.queryByText('Clarifier / Settling Loss')).not.toBeInTheDocument();
 
-    expect(screen.getByRole('button', { name: /Cost & Tariff Rates/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Plant Settings/i })).toBeInTheDocument();
+    // Config, rates and the pump monitor sit behind one "Plant settings" menu, not separate header buttons.
+    expect(screen.queryByRole('button', { name: /Cost & Tariff Rates/i })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Plant settings and monitors/i }));
+    expect(await screen.findByRole('menuitem', { name: 'Plant configuration' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Cost & tariff rates' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
     // 1000 PAC + 400 Poly + 2000 Grid Power + 600 Diesel (10 L * ₱60) = ₱4,000.00
     expect(screen.getAllByText('₱4,000.00').length).toBeGreaterThan(0);
     expect(screen.getAllByText('₱600.00').length).toBeGreaterThan(0); // 2 new bags * 300; 4 washed = ₱0
@@ -349,7 +359,12 @@ describe('ActivitiesPaviaPlantTab', () => {
     const itemSelectCols = selectedColsByTable.find((x) => x.table === 'consumable_items')?.cols ?? '';
     expect(itemSelectCols).not.toContain('unit_cost');
     expect(screen.queryByRole('button', { name: /Cost & Tariff Rates/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Plant Settings/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Plant settings/i })).not.toBeInTheDocument();
+    // Operators get no Analysis tab, and today's log comes before the KPI grid.
+    expect(screen.queryByRole('tab', { name: 'Analysis' })).not.toBeInTheDocument();
+    const logHeading = screen.getByText(/Daily Operations & Meter Log/i);
+    const kpi = screen.getByText('Clarifier / Settling Loss');
+    expect(logHeading.compareDocumentPosition(kpi) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.queryByText(/Production Cost Summary/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/₱/)).not.toBeInTheDocument();
 

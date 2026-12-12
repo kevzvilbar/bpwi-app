@@ -39,6 +39,7 @@ export default function Nav(p: {
   pendingRequestsCount?: number;
   pendingReportsCount?: number;
   pendingIncidentsCount?: number;
+  pendingPaviaRemarksCount?: number;
   initialSignatureData?: string | null;
   hasUser?: boolean;
 }) {
@@ -213,6 +214,7 @@ export default function Nav(p: {
     pendingRequestsCount: p.pendingRequestsCount,
     pendingReportsCount: p.pendingReportsCount,
     pendingIncidentsCount: p.pendingIncidentsCount,
+    pendingPaviaRemarksCount: p.pendingPaviaRemarksCount,
   });
 
   async function saveBranding(e: React.FormEvent) {

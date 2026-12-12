@@ -288,3 +288,26 @@ describe('navigation workspace & role helpers', () => {
     assert.match(combined, /\.field-tools-collapsible:not\(\.is-open\)/);
   });
 });
+
+describe('Pavia open-remark badge', () => {
+  const ctx = (over: Partial<Parameters<typeof getDrawerSections>[0]> = {}) => ({
+    role: 'manager',
+    isAdmin: false,
+    canGenerate: false,
+    canApprove: false,
+    canVerifyActivity: true,
+    ...over,
+  });
+  const paviaItem = (sections: ReturnType<typeof getDrawerSections>) =>
+    sections.flatMap((s) => s.items).find((i) => i.id === 'ops-pavia');
+
+  it('puts the open-remark count on the Pavia Plant Ops drawer item for Heads/Admins', () => {
+    const item = paviaItem(getDrawerSections(ctx({ pendingPaviaRemarksCount: 3 })));
+    assert.equal(item?.badgeCount, 3);
+    assert.equal(item?.badgeTone, 'alert');
+  });
+
+  it('shows no badge when nothing is open', () => {
+    assert.ok(!paviaItem(getDrawerSections(ctx({ pendingPaviaRemarksCount: 0 })))?.badgeCount);
+  });
+});

@@ -94,6 +94,8 @@ export interface PaviaPlantDailyLogSectionProps {
   onConfirmFlag?: (flag: PaviaMeterFlag, date: string) => void;
   onInspectRemark?: (remark: PaviaMeterRemarkRow) => void;
   onLogMeterRepair?: (meterKey: string) => void;
+  /** The page renders the open-remark strip itself (pinned under the header), so the log must not repeat it. */
+  hideRemarkStrip?: boolean;
 }
 
 /** Daily Pavia Plant operations and meter ledger (responsive mobile cards + desktop sticky table). */
@@ -113,6 +115,7 @@ export default function PaviaPlantDailyLogSection({
   onConfirmFlag,
   onInspectRemark,
   onLogMeterRepair,
+  hideRemarkStrip = false,
 }: PaviaPlantDailyLogSectionProps) {
   const activeCustomMeters = getActiveCustomMeters(plantConfig);
   const lblPower = resolvePaviaMeterLabel(plantConfig, 'power_meter_kwh', { short: true });
@@ -211,14 +214,16 @@ export default function PaviaPlantDailyLogSection({
         />
       ) : (
         <>
-          <PaviaMeterRemarkStrip
-            remarks={remarks}
-            plantConfig={plantConfig}
-            canConfirmRemarks={canConfirmRemarks}
-            canLogRepair={canLogRepair}
-            onInspectRemark={onInspectRemark}
-            onLogMeterRepair={onLogMeterRepair}
-          />
+          {!hideRemarkStrip && (
+            <PaviaMeterRemarkStrip
+              remarks={remarks}
+              plantConfig={plantConfig}
+              canConfirmRemarks={canConfirmRemarks}
+              canLogRepair={canLogRepair}
+              onInspectRemark={onInspectRemark}
+              onLogMeterRepair={onLogMeterRepair}
+            />
+          )}
 
           {/* Mobile Cards */}
           <div className="responsive-cards">

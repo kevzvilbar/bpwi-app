@@ -202,7 +202,7 @@ export const getProfile = cache(async () => {
   const nowMs = Date.now();
   const canApprove = auth.canApprove;
 
-  const [grantsRes, usersCountRes, reqCountRes, repCountRes, incCountRes] = await Promise.all([
+  const [grantsRes, usersCountRes, reqCountRes, repCountRes, incCountRes, remarkCountRes] = await Promise.all([
     user && isManager
       ? sb
           .from('edit_grants')
@@ -238,6 +238,14 @@ export const getProfile = cache(async () => {
           .eq('organization_id', orgId)
           .eq('status', 'submitted')
       : Promise.resolve({ count: 0, error: null }),
+    // Meter remarks a Head/Admin already confirmed that are not resolved or repaired yet (a broken meter).
+    user && orgId && isActive && ['admin', 'manager'].includes(role)
+      ? sb
+          .from('pavia_meter_remarks')
+          .select('id', { count: 'exact', head: true })
+          .eq('organization_id', orgId)
+          .is('resolved_at', null)
+      : Promise.resolve({ count: 0, error: null }),
   ]);
 
   // Department heads are read-only unless an admin has opened an edit window for them. The database
@@ -263,6 +271,8 @@ export const getProfile = cache(async () => {
   const pendingRequestsCount = reqCountRes.count ?? 0;
   const pendingReportsCount = !('error' in repCountRes && repCountRes.error) ? (repCountRes.count ?? 0) : 0;
   const pendingIncidentsCount = !('error' in incCountRes && incCountRes.error) ? (incCountRes.count ?? 0) : 0;
+  // Ignored when the table is missing (migration 074 not applied yet): no badge, no error.
+  const pendingPaviaRemarksCount = !('error' in remarkCountRes && remarkCountRes.error) ? (remarkCountRes.count ?? 0) : 0;
 
   return {
     sb,
@@ -273,6 +283,7 @@ export const getProfile = cache(async () => {
     pendingRequestsCount,
     pendingReportsCount,
     pendingIncidentsCount,
+    pendingPaviaRemarksCount,
     orgId,
     orgName,
     appTitle,

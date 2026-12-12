@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { formatShortDayDate } from '@/lib/date';
 import { buildDailyMeterSeries } from '@/lib/sparklines';
 import {
@@ -35,6 +35,11 @@ interface PaviaPlantDashboardProps {
   canLogReadings: boolean;
   canManageCosts: boolean;
   onLogMissingDate: (date: string) => void;
+  /** `status` = alerts, compliance, KPIs, runway; `analysis` = cost, water-quality and production charts. */
+  view?: 'all' | 'status' | 'analysis';
+  /** Daily log shown in the status view; `logFirst` puts it ahead of the KPI grid (operators). */
+  logSlot?: ReactNode;
+  logFirst?: boolean;
 }
 
 /**
@@ -51,6 +56,9 @@ export default function PaviaPlantDashboard({
   canLogReadings,
   canManageCosts,
   onLogMissingDate,
+  view = 'all',
+  logSlot,
+  logFirst = false,
 }: PaviaPlantDashboardProps) {
   const { totals, compliance, days } = summary;
   const [missingOpen, setMissingOpen] = useState(false);
@@ -153,8 +161,11 @@ export default function PaviaPlantDashboard({
         ? 'warn'
         : 'default';
 
-  return (
-    <div className="stack-md">
+  const showStatus = view !== 'analysis';
+  const showAnalysis = view !== 'status';
+
+  const statusTop = (
+    <>
       {/* Operational Anomaly Alerts (non-cost, visible to all roles) */}
       {alerts.length > 0 && (
         <div className="stack-xs pavia-alert-stack" data-expanded={alertsExpanded ? 'true' : 'false'}>
@@ -239,6 +250,10 @@ export default function PaviaPlantDashboard({
         )}
       </div>
 
+    </>
+  );
+  const statusKpis = (
+    <>
       {/* Primary KPI Grid */}
       <div
         style={{
@@ -360,6 +375,50 @@ export default function PaviaPlantDashboard({
         })()}
       </div>
 
+      {/* Stock Runway & Live PFD Equipment Train Health */}
+      {assetHealth && (
+        <div className="stack-xs">
+          <div className="row-between-wrap card card-pad-sm" style={{ gap: 8 }}>
+            <strong style={{ fontSize: 13.5 }}>Process Train Health &amp; Stock Runway</strong>
+            <button
+              type="button"
+              className="pavia-collapsible-toggle"
+              aria-expanded={processOpen}
+              onClick={() => setProcessOpen((v) => !v)}
+            >
+              {processOpen ? 'Hide Process Flow' : 'Show Process Flow'}
+            </button>
+          </div>
+          {processOpen && (
+            <PaviaAssetHealthBoard
+              stockRunway={stockRunway}
+              assetHealth={assetHealth}
+              plantConfig={plantConfig}
+              waterTotals={{
+                intakeRawM3: totals.intakeRawM3,
+                preMmfM3: totals.preMmfM3,
+                postBfProductM3: totals.postBfProductM3,
+                postBfDaysCount: totals.postBfDaysCount,
+                belcyCommercialM3: totals.belcyCommercialM3,
+                belcyCommercialDaysCount: totals.belcyCommercialDaysCount,
+                distributionM3: totals.distributionM3,
+                freeWaterM3: totals.freeWaterM3,
+                customMeterTotals: totals.customMeterTotals,
+                pacKg: totals.pacKg,
+                polymerKg: totals.polymerKg,
+                chlorineGranKg: totals.chlorineGranKg,
+                chlorineLiqL: totals.chlorineLiqL,
+                backwashM3: totals.backwashM3,
+              }}
+            />
+          )}
+        </div>
+      )}
+
+    </>
+  );
+  const analysisBlocks = (
+    <>
       {/* Heads & Admin Only: Production Cost KPI Cards */}
       {canManageCosts && (
         <div className="card card-pad stack-sm" style={{ borderColor: 'var(--accent)' }}>
@@ -415,46 +474,6 @@ export default function PaviaPlantDashboard({
               subtitle={`PAC ${formatPhp(totals.pacCostPhp)} · Poly ${formatPhp(totals.polymerCostPhp)} · Cl₂ ${formatPhp(totals.chlorineCostPhp)}${totals.chlorineReagentCostPhp > 0 ? ` · DPD ${formatPhp(totals.chlorineReagentCostPhp)}` : ''}`}
             />
           </div>
-          )}
-        </div>
-      )}
-
-      {/* Stock Runway & Live PFD Equipment Train Health */}
-      {assetHealth && (
-        <div className="stack-xs">
-          <div className="row-between-wrap card card-pad-sm" style={{ gap: 8 }}>
-            <strong style={{ fontSize: 13.5 }}>Process Train Health &amp; Stock Runway</strong>
-            <button
-              type="button"
-              className="pavia-collapsible-toggle"
-              aria-expanded={processOpen}
-              onClick={() => setProcessOpen((v) => !v)}
-            >
-              {processOpen ? 'Hide Process Flow' : 'Show Process Flow'}
-            </button>
-          </div>
-          {processOpen && (
-            <PaviaAssetHealthBoard
-              stockRunway={stockRunway}
-              assetHealth={assetHealth}
-              plantConfig={plantConfig}
-              waterTotals={{
-                intakeRawM3: totals.intakeRawM3,
-                preMmfM3: totals.preMmfM3,
-                postBfProductM3: totals.postBfProductM3,
-                postBfDaysCount: totals.postBfDaysCount,
-                belcyCommercialM3: totals.belcyCommercialM3,
-                belcyCommercialDaysCount: totals.belcyCommercialDaysCount,
-                distributionM3: totals.distributionM3,
-                freeWaterM3: totals.freeWaterM3,
-                customMeterTotals: totals.customMeterTotals,
-                pacKg: totals.pacKg,
-                polymerKg: totals.polymerKg,
-                chlorineGranKg: totals.chlorineGranKg,
-                chlorineLiqL: totals.chlorineLiqL,
-                backwashM3: totals.backwashM3,
-              }}
-            />
           )}
         </div>
       )}
@@ -532,6 +551,16 @@ export default function PaviaPlantDashboard({
           {chartsOpen && <PaviaChartsPanel days={chartDays} canManageCosts={canManageCosts} today={today} plantConfig={plantConfig} />}
         </div>
       )}
+    </>
+  );
+
+  return (
+    <div className="stack-md">
+      {showStatus && statusTop}
+      {showStatus && logFirst && logSlot}
+      {showStatus && statusKpis}
+      {showStatus && !logFirst && logSlot}
+      {showAnalysis && analysisBlocks}
     </div>
   );
 }

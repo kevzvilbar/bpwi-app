@@ -64,6 +64,8 @@ export interface NavRoleContext {
   pendingRequestsCount?: number;
   pendingReportsCount?: number;
   pendingIncidentsCount?: number;
+  /** Confirmed Pavia meter remarks still open (Heads/Admins only; 0 for everyone else). */
+  pendingPaviaRemarksCount?: number;
 }
 
 export type ActivitiesTabId = 'monitor' | 'routes' | 'job-orders' | 'handovers';
@@ -192,7 +194,15 @@ export function getDrawerSections(ctx: NavRoleContext): DrawerSection[] {
       title: 'Assets & Maintenance',
       items: [
         { id: 'ops-sites', href: '/sites', matchPath: '/sites', label: 'Sites & Wells', icon: 'sites' },
-        { id: 'ops-pavia', href: '/pavia-plant', matchPath: '/pavia-plant', label: 'Pavia Plant Ops', icon: 'plant' },
+        {
+          id: 'ops-pavia',
+          href: '/pavia-plant',
+          matchPath: '/pavia-plant',
+          label: 'Pavia Plant Ops',
+          icon: 'plant',
+          badgeCount: ctx.pendingPaviaRemarksCount,
+          badgeTone: 'alert',
+        },
         { id: 'ops-pm', href: '/pm', matchPath: '/pm', label: 'PM Plan Calendar', icon: 'pm' },
         { id: 'ops-inventory', href: '/inventory', matchPath: '/inventory', label: 'Consumables Inventory', icon: 'inventory' },
       ],

@@ -121,30 +121,24 @@ export default function PaviaPlantHeaderBar({
               More
             </button>
             <span className="desktop-only-flex">
-              {canManageCosts && (
-                <>
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    disabled={schemaMissing}
-                    onClick={onOpenConfig}
-                  >
-                    Plant Settings
+              {canManageCosts ? (
+                // Occasional Head/Admin set-up tasks live in one menu so the header keeps only daily actions.
+                <DropdownMenu
+                  label="Plant settings"
+                  ariaLabel="Plant settings and monitors"
+                  size="sm"
+                  items={[
+                    { id: 'config', label: 'Plant configuration', disabled: schemaMissing, onSelect: onOpenConfig },
+                    { id: 'rates', label: 'Cost & tariff rates', disabled: schemaMissing, onSelect: onOpenRates },
+                    { id: 'pump', label: 'Pump frequency monitor', hidden: !onOpenPumpMonitor, onSelect: () => onOpenPumpMonitor?.() },
+                  ]}
+                />
+              ) : (
+                onOpenPumpMonitor && (
+                  <button type="button" className="btn btn-sm" onClick={onOpenPumpMonitor}>
+                    Pump Frequency
                   </button>
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    disabled={schemaMissing}
-                    onClick={onOpenRates}
-                  >
-                    Cost &amp; Tariff Rates
-                  </button>
-                </>
-              )}
-              {onOpenPumpMonitor && (
-                <button type="button" className="btn btn-sm" onClick={onOpenPumpMonitor}>
-                  Pump Frequency
-                </button>
+                )
               )}
               <button type="button" className="btn btn-sm" disabled={loading} onClick={onExportCsv}>
                 Export CSV
