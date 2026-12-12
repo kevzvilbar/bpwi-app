@@ -13,7 +13,7 @@ export const DAILY_ACTIVITY_REPORT_COLUMNS =
 
 /** Ultra-slim columns needed for 7/30/90-day KPI aggregations (excludes details JSONB, photos, notes, signatures). */
 export const DAILY_ACTIVITY_KPI_COLUMNS =
-  'id, activity_date, activity_type, status, logged_by, lead_operator_id, crew_operator_ids, area_code_id';
+  'id, activity_date, activity_type, status, logged_by, lead_operator_id, crew_operator_ids, area_code_id, shift_type_id, started_at, completed_at, created_at';
 
 /** Minimal columns needed for recent genset fuel telemetry rows in the KPI tab. */
 export const DAILY_ACTIVITY_GENSET_COLUMNS =
@@ -61,7 +61,7 @@ export const ACCOMPLISHMENT_REPORT_COLUMNS_058 =
 
 /** Slim accomplishment report columns used for daily compliance monitoring and KPI scorecards. */
 export const ACCOMPLISHMENT_REPORT_COMPLIANCE_COLUMNS =
-  'id, report_date, shift_type_id, operator_id, submitted_by, status, head_remarks, submitted_at, checked_at, prepared_by_name, is_sample';
+  'id, report_date, shift_type_id, operator_id, submitted_by, status, head_remarks, submitted_at, checked_at, prepared_by_name, is_sample, entries';
 
 export const PAVIA_READING_REPORT_COLUMNS =
   'id, reading_date, reading_time, power_meter_kwh, intake_raw_m3, pre_mmf_m3, post_bf_product_m3, distribution_m3, free_water_m3, clarifier_desludging, logged_by, logged_by_operator_id, notes, created_at';

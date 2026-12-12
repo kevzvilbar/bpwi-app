@@ -1,6 +1,6 @@
 /**
  * Pure domain builders for Daily Accomplishment Report (BPEMS-F-002) compliance checks
- * and multi-day KPI Analytics matrices.
+ * and multi-day KPI Analytics matrices with full shift-window attribution.
  *
  * Intentionally zero `@/` imports so Node's native test runner executes it directly.
  */
@@ -8,7 +8,12 @@
 import {
   addIsoDateDays,
   buildInboxReportHref,
+  DISPLAY_URGENCY_RANK,
   isPostShiftGraceElapsed,
+  pickHigherPriorityReport,
+  resolveActivityOperatingDate,
+  summarizeDailyChecks,
+  toAreaSet,
   type AccomplishmentComplianceStatus,
   type ComplianceActivityInput,
   type ComplianceAssignmentInput,
@@ -25,72 +30,37 @@ import {
 
 export * from './accomplishment-compliance-types.ts';
 
-const REPORT_STATUS_RANK: Record<ComplianceReportInput['status'], number> = {
-  checked: 4,
-  submitted: 3,
-  returned: 2,
-  draft: 1,
-};
-
-const DISPLAY_URGENCY_RANK: Record<AccomplishmentComplianceStatus, number> = {
-  returned: 0,
-  missing_overdue: 1,
-  draft: 2,
-  submitted: 3,
-  in_grace: 4,
-  checked: 5,
-};
-
-function pickHigherPriorityReport(
-  current: ComplianceReportInput | null,
-  candidate: ComplianceReportInput,
-): ComplianceReportInput {
-  if (!current) return candidate;
-  const curRank = REPORT_STATUS_RANK[current.status];
-  const candRank = REPORT_STATUS_RANK[candidate.status];
-  if (candRank !== curRank) return candRank > curRank ? candidate : current;
-  const curTime = current.checked_at ?? current.submitted_at ?? '';
-  const candTime = candidate.checked_at ?? candidate.submitted_at ?? '';
-  return candTime >= curTime ? candidate : current;
+interface ComplianceIndexes {
+  opById: Map<string, ComplianceOperatorInput>;
+  shiftById: Map<string, ComplianceShiftInput>;
+  userById: Map<string, ComplianceUserLinkInput>;
+  activeUserByOpId: Map<string, ComplianceUserLinkInput>;
+  assignmentsByOpDate: Map<string, ComplianceAssignmentInput>;
+  nonWorkingAreaIds: ReadonlySet<string>;
+  /** Key: `${personKey}|${sourceActivityId}` -> highest-priority report claiming that activity. */
+  claimedReportByPersonAct: Map<string, ComplianceReportInput>;
 }
 
-export function summarizeDailyChecks(items: readonly DailyAccomplishmentCheckItem[]): DailyComplianceSummary {
-  const s: DailyComplianceSummary = {
-    total: items.length,
-    checked: 0,
-    pendingReview: 0,
-    returned: 0,
-    draft: 0,
-    missingOverdue: 0,
-    inGrace: 0,
-    needsAction: 0,
-  };
-  for (const item of items) {
-    if (item.status === 'checked') s.checked += 1;
-    else if (item.status === 'submitted') s.pendingReview += 1;
-    else if (item.status === 'returned') s.returned += 1;
-    else if (item.status === 'draft') s.draft += 1;
-    else if (item.status === 'missing_overdue') s.missingOverdue += 1;
-    else if (item.status === 'in_grace') s.inGrace += 1;
-  }
-  s.needsAction = s.missingOverdue + s.draft + s.returned;
-  return s;
+function resolvePersonKey(
+  operatorId: string | null | undefined,
+  userId: string | null | undefined,
+  userById: ReadonlyMap<string, ComplianceUserLinkInput>,
+): { key: string | null; operatorId: string | null } {
+  const resolvedOpId = operatorId ?? (userId ? userById.get(userId)?.operator_id ?? null : null);
+  const key = resolvedOpId ? `op:${resolvedOpId}` : userId ? `user:${userId}` : null;
+  return { key, operatorId: resolvedOpId };
 }
 
-export function buildDailyAccomplishmentChecks(opts: {
-  date: string;
-  nowManilaDate: string;
-  nowManilaMinutes: number;
+function buildComplianceIndexes(opts: {
   operators: readonly ComplianceOperatorInput[];
   userLinks: readonly ComplianceUserLinkInput[];
   shifts: readonly ComplianceShiftInput[];
   assignments: readonly ComplianceAssignmentInput[];
-  activities: readonly ComplianceActivityInput[];
   reports: readonly ComplianceReportInput[];
-}): { items: DailyAccomplishmentCheckItem[]; summary: DailyComplianceSummary } {
+  nonWorkingAreaIds?: ReadonlySet<string> | readonly string[];
+}): ComplianceIndexes {
   const opById = new Map(opts.operators.map((o) => [o.id, o]));
   const shiftById = new Map(opts.shifts.map((s) => [s.id, s]));
-
   const activeUserByOpId = new Map<string, ComplianceUserLinkInput>();
   const userById = new Map<string, ComplianceUserLinkInput>();
   for (const u of opts.userLinks) {
@@ -100,37 +70,79 @@ export function buildDailyAccomplishmentChecks(opts: {
     }
   }
 
-  const assignmentByOp = new Map<string, ComplianceAssignmentInput>();
+  const assignmentsByOpDate = new Map<string, ComplianceAssignmentInput>();
   for (const a of opts.assignments) {
-    if (a.schedule_date === opts.date) {
-      assignmentByOp.set(a.operator_id, a);
+    assignmentsByOpDate.set(`${a.operator_id}|${a.schedule_date}`, a);
+  }
+
+  const claimedReportByPersonAct = new Map<string, ComplianceReportInput>();
+  for (const rep of opts.reports) {
+    if (rep.is_sample || !Array.isArray(rep.entries) || rep.entries.length === 0) continue;
+    const { key } = resolvePersonKey(rep.operator_id, rep.submitted_by, userById);
+    if (!key) continue;
+    for (const entry of rep.entries) {
+      const srcId = typeof entry?.source_activity_id === 'string' ? entry.source_activity_id.trim() : '';
+      if (!srcId) continue;
+      const claimKey = `${key}|${srcId}`;
+      const existing = claimedReportByPersonAct.get(claimKey) ?? null;
+      claimedReportByPersonAct.set(claimKey, pickHigherPriorityReport(existing, rep));
     }
   }
 
-  type Bucket = {
-    key: string;
-    operatorId: string | null;
-    userId: string | null;
-    name: string;
-    position: string | null;
-    actIds: Set<string>;
-    report: ComplianceReportInput | null;
-    fallbackShiftId: string | null;
+  return {
+    opById,
+    shiftById,
+    userById,
+    activeUserByOpId,
+    assignmentsByOpDate,
+    nonWorkingAreaIds: toAreaSet(opts.nonWorkingAreaIds),
+    claimedReportByPersonAct,
   };
+}
 
-  const buckets = new Map<string, Bucket>();
+interface AttributedDayBucket {
+  key: string;
+  operatorId: string | null;
+  userId: string | null;
+  name: string;
+  position: string | null;
+  actIds: Set<string>;
+  report: ComplianceReportInput | null;
+  fallbackShiftId: string | null;
+}
 
-  const ensureBucket = (operatorId: string | null, userId: string | null, fallbackName?: string | null): Bucket | null => {
-    const resolvedOpId = operatorId ?? (userId ? userById.get(userId)?.operator_id ?? null : null);
+function buildBucketsByOperatingDate(opts: {
+  indexes: ComplianceIndexes;
+  activities: readonly ComplianceActivityInput[];
+  reports: readonly ComplianceReportInput[];
+  targetDate?: string;
+}): Map<string, Map<string, AttributedDayBucket>> {
+  const { indexes, activities, reports, targetDate } = opts;
+  const byDate = new Map<string, Map<string, AttributedDayBucket>>();
+
+  const ensureBucket = (
+    ymd: string,
+    operatorId: string | null,
+    userId: string | null,
+    fallbackName?: string | null,
+  ): AttributedDayBucket | null => {
+    if (targetDate && ymd !== targetDate) return null;
+    const resolvedOpId = operatorId ?? (userId ? indexes.userById.get(userId)?.operator_id ?? null : null);
     const resolvedUser =
-      (userId ? userById.get(userId) : undefined) ??
-      (resolvedOpId ? activeUserByOpId.get(resolvedOpId) : undefined);
+      (userId ? indexes.userById.get(userId) : undefined) ??
+      (resolvedOpId ? indexes.activeUserByOpId.get(resolvedOpId) : undefined);
     const resolvedUserId = resolvedUser && resolvedUser.is_active !== false ? resolvedUser.id : null;
-    const op = resolvedOpId ? opById.get(resolvedOpId) : undefined;
+    const op = resolvedOpId ? indexes.opById.get(resolvedOpId) : undefined;
     const key = resolvedOpId ? `op:${resolvedOpId}` : resolvedUserId ? `user:${resolvedUserId}` : null;
     if (!key) return null;
 
-    let b = buckets.get(key);
+    let dayMap = byDate.get(ymd);
+    if (!dayMap) {
+      dayMap = new Map<string, AttributedDayBucket>();
+      byDate.set(ymd, dayMap);
+    }
+
+    let b = dayMap.get(key);
     if (!b) {
       b = {
         key,
@@ -142,53 +154,90 @@ export function buildDailyAccomplishmentChecks(opts: {
         report: null,
         fallbackShiftId: null,
       };
-      buckets.set(key, b);
+      dayMap.set(key, b);
     } else if (!b.userId && resolvedUserId) {
       b.userId = resolvedUserId;
     }
     return b;
   };
 
-  // Attribute strictly real (non-sample) logs to Lead Operator OR Logger (never crew-only).
-  for (const act of opts.activities) {
-    if (act.is_sample || act.activity_date !== opts.date) continue;
-    const seenKeys = new Set<string>();
+  const attributePersonActivity = (
+    act: ComplianceActivityInput,
+    operatorId: string | null,
+    userId: string | null,
+    seenPersonKeys: Set<string>,
+  ) => {
+    const resolved = resolvePersonKey(operatorId, userId, indexes.userById);
+    if (!resolved.key || seenPersonKeys.has(resolved.key)) return;
+    seenPersonKeys.add(resolved.key);
 
+    const claimed = indexes.claimedReportByPersonAct.get(`${resolved.key}|${act.id}`);
+    const opDate = resolveActivityOperatingDate({
+      activity: act,
+      operatorId: resolved.operatorId,
+      assignmentsByOpDate: indexes.assignmentsByOpDate,
+      shiftsById: indexes.shiftById,
+      nonWorkingAreaIds: indexes.nonWorkingAreaIds,
+      claimedReportDate: claimed?.report_date ?? null,
+    });
+
+    const b = ensureBucket(opDate.date, operatorId, userId);
+    if (!b) return;
+    b.actIds.add(act.id);
+    if (!b.fallbackShiftId && (opDate.matchedShiftId || act.shift_type_id)) {
+      b.fallbackShiftId = opDate.matchedShiftId ?? act.shift_type_id ?? null;
+    }
+  };
+
+  // Attribute strictly real (non-sample) logs to Lead Operator OR Logger (never crew-only) on their operating shift date.
+  for (const act of activities) {
+    if (act.is_sample) continue;
+    const seenPersonKeys = new Set<string>();
     if (act.lead_operator_id) {
-      const b = ensureBucket(act.lead_operator_id, null);
-      if (b) {
-        b.actIds.add(act.id);
-        if (!b.fallbackShiftId && act.shift_type_id) b.fallbackShiftId = act.shift_type_id;
-        seenKeys.add(b.key);
-      }
+      attributePersonActivity(act, act.lead_operator_id, null, seenPersonKeys);
     }
     if (act.logged_by) {
-      const b = ensureBucket(null, act.logged_by);
-      if (b && !seenKeys.has(b.key)) {
-        b.actIds.add(act.id);
-        if (!b.fallbackShiftId && act.shift_type_id) b.fallbackShiftId = act.shift_type_id;
-      }
+      attributePersonActivity(act, null, act.logged_by, seenPersonKeys);
     }
   }
 
-  // Attach non-sample reports for this date (also surface submitted/checked/returned reports even with 0 activities).
-  for (const rep of opts.reports) {
-    if (rep.is_sample || rep.report_date !== opts.date) continue;
-    const resolvedOpId = rep.operator_id ?? (rep.submitted_by ? userById.get(rep.submitted_by)?.operator_id ?? null : null);
-    const key = resolvedOpId ? `op:${resolvedOpId}` : rep.submitted_by ? `user:${rep.submitted_by}` : null;
+  // Attach non-sample reports (also surface submitted/checked/returned reports even when 0 activities matched).
+  for (const rep of reports) {
+    if (rep.is_sample) continue;
+    if (targetDate && rep.report_date !== targetDate) continue;
+    const { key } = resolvePersonKey(rep.operator_id, rep.submitted_by, indexes.userById);
     if (!key) continue;
-    const existing = buckets.get(key);
+    const existing = byDate.get(rep.report_date)?.get(key);
     const shouldIncludeWithoutLogs = rep.status !== 'draft';
-    const b = existing ?? (shouldIncludeWithoutLogs ? ensureBucket(rep.operator_id ?? null, rep.submitted_by ?? null, rep.prepared_by_name) : null);
+    const b =
+      existing ??
+      (shouldIncludeWithoutLogs
+        ? ensureBucket(rep.report_date, rep.operator_id ?? null, rep.submitted_by ?? null, rep.prepared_by_name)
+        : null);
     if (!b) continue;
     b.report = pickHigherPriorityReport(b.report, rep);
   }
 
+  return byDate;
+}
+
+function finalizeDayItems(opts: {
+  date: string;
+  buckets: ReadonlyMap<string, AttributedDayBucket> | undefined;
+  indexes: ComplianceIndexes;
+  nowManilaDate: string;
+  nowManilaMinutes: number;
+}): DailyAccomplishmentCheckItem[] {
+  if (!opts.buckets || opts.buckets.size === 0) return [];
   const items: DailyAccomplishmentCheckItem[] = [];
-  for (const b of buckets.values()) {
-    const asgShiftId = b.operatorId ? assignmentByOp.get(b.operatorId)?.shift_type_id ?? null : null;
+
+  for (const b of opts.buckets.values()) {
+    const asg = b.operatorId ? opts.indexes.assignmentsByOpDate.get(`${b.operatorId}|${opts.date}`) : undefined;
+    const asgIsWorking =
+      asg && !(asg.area_code_id && opts.indexes.nonWorkingAreaIds.has(asg.area_code_id));
+    const asgShiftId = asgIsWorking ? asg.shift_type_id ?? null : null;
     const shiftId = b.report?.shift_type_id ?? asgShiftId ?? b.fallbackShiftId ?? null;
-    const shift = shiftId ? shiftById.get(shiftId) ?? null : null;
+    const shift = shiftId ? opts.indexes.shiftById.get(shiftId) ?? null : null;
     const graceElapsed = isPostShiftGraceElapsed({
       date: opts.date,
       shift,
@@ -196,12 +245,11 @@ export function buildDailyAccomplishmentChecks(opts: {
       nowManilaMinutes: opts.nowManilaMinutes,
     });
 
-    let status: AccomplishmentComplianceStatus;
-    if (b.report) {
-      status = b.report.status;
-    } else {
-      status = graceElapsed ? 'missing_overdue' : 'in_grace';
-    }
+    const status: AccomplishmentComplianceStatus = b.report
+      ? b.report.status
+      : graceElapsed
+        ? 'missing_overdue'
+        : 'in_grace';
 
     const linkableReport =
       b.report && (b.report.status === 'checked' || b.report.status === 'submitted' || b.report.status === 'returned')
@@ -238,6 +286,45 @@ export function buildDailyAccomplishmentChecks(opts: {
       a.name.localeCompare(b.name),
   );
 
+  return items;
+}
+
+export function buildDailyAccomplishmentChecks(opts: {
+  date: string;
+  nowManilaDate: string;
+  nowManilaMinutes: number;
+  operators: readonly ComplianceOperatorInput[];
+  userLinks: readonly ComplianceUserLinkInput[];
+  shifts: readonly ComplianceShiftInput[];
+  assignments: readonly ComplianceAssignmentInput[];
+  activities: readonly ComplianceActivityInput[];
+  reports: readonly ComplianceReportInput[];
+  nonWorkingAreaIds?: ReadonlySet<string> | readonly string[];
+}): { items: DailyAccomplishmentCheckItem[]; summary: DailyComplianceSummary } {
+  const indexes = buildComplianceIndexes({
+    operators: opts.operators,
+    userLinks: opts.userLinks,
+    shifts: opts.shifts,
+    assignments: opts.assignments,
+    reports: opts.reports,
+    nonWorkingAreaIds: opts.nonWorkingAreaIds,
+  });
+
+  const byDate = buildBucketsByOperatingDate({
+    indexes,
+    activities: opts.activities,
+    reports: opts.reports,
+    targetDate: opts.date,
+  });
+
+  const items = finalizeDayItems({
+    date: opts.date,
+    buckets: byDate.get(opts.date),
+    indexes,
+    nowManilaDate: opts.nowManilaDate,
+    nowManilaMinutes: opts.nowManilaMinutes,
+  });
+
   return { items, summary: summarizeDailyChecks(items) };
 }
 
@@ -253,6 +340,7 @@ export function buildKpiAccomplishmentMatrix(opts: {
   assignments: readonly ComplianceAssignmentInput[];
   activities: readonly ComplianceActivityInput[];
   reports: readonly ComplianceReportInput[];
+  nonWorkingAreaIds?: ReadonlySet<string> | readonly string[];
 }): KpiAccomplishmentMatrix {
   const matrixLen = Math.max(1, opts.matrixDays ?? 7);
   const dates: string[] = [];
@@ -261,37 +349,26 @@ export function buildKpiAccomplishmentMatrix(opts: {
     if (d >= opts.startDate) dates.push(d);
   }
 
+  const indexes = buildComplianceIndexes({
+    operators: opts.operators,
+    userLinks: opts.userLinks,
+    shifts: opts.shifts,
+    assignments: opts.assignments,
+    reports: opts.reports,
+    nonWorkingAreaIds: opts.nonWorkingAreaIds,
+  });
+
+  // Attribute every activity once across the buffered assignment/report window, then slice to [startDate, anchorDate].
+  const byDate = buildBucketsByOperatingDate({
+    indexes,
+    activities: opts.activities,
+    reports: opts.reports,
+  });
+
   const allDatesSet = new Set<string>(dates);
-  const actsByDate = new Map<string, ComplianceActivityInput[]>();
-  for (const a of opts.activities) {
-    if (a.is_sample || a.activity_date < opts.startDate || a.activity_date > opts.anchorDate) continue;
-    allDatesSet.add(a.activity_date);
-    const list = actsByDate.get(a.activity_date) ?? [];
-    list.push(a);
-    actsByDate.set(a.activity_date, list);
-  }
-
-  const repsByDate = new Map<string, ComplianceReportInput[]>();
-  for (const r of opts.reports) {
-    if (r.is_sample || r.report_date < opts.startDate || r.report_date > opts.anchorDate) continue;
-    allDatesSet.add(r.report_date);
-    const list = repsByDate.get(r.report_date) ?? [];
-    list.push(r);
-    repsByDate.set(r.report_date, list);
-  }
-
-  const asgByDate = new Map<string, ComplianceAssignmentInput[]>();
-  for (const a of opts.assignments) {
-    if (a.schedule_date < opts.startDate || a.schedule_date > opts.anchorDate) continue;
-    const list = asgByDate.get(a.schedule_date) ?? [];
-    list.push(a);
-    asgByDate.set(a.schedule_date, list);
-  }
-
-  const activeUserByOp = new Map<string, string>();
-  for (const u of opts.userLinks) {
-    if (u.operator_id && u.is_active !== false && !activeUserByOp.has(u.operator_id)) {
-      activeUserByOp.set(u.operator_id, u.id);
+  for (const d of byDate.keys()) {
+    if (d >= opts.startDate && d <= opts.anchorDate) {
+      allDatesSet.add(d);
     }
   }
 
@@ -320,16 +397,12 @@ export function buildKpiAccomplishmentMatrix(opts: {
 
   const sortedAllDates = Array.from(allDatesSet).sort();
   for (const d of sortedAllDates) {
-    const { items } = buildDailyAccomplishmentChecks({
+    const items = finalizeDayItems({
       date: d,
+      buckets: byDate.get(d),
+      indexes,
       nowManilaDate: opts.nowManilaDate,
       nowManilaMinutes: opts.nowManilaMinutes,
-      operators: opts.operators,
-      userLinks: opts.userLinks,
-      shifts: opts.shifts,
-      assignments: asgByDate.get(d) ?? [],
-      activities: actsByDate.get(d) ?? [],
-      reports: repsByDate.get(d) ?? [],
     });
 
     for (const item of items) {
@@ -381,11 +454,10 @@ export function buildKpiAccomplishmentMatrix(opts: {
   for (const op of opts.operators) {
     const cells = matrixCellsByOp.get(op.id);
     if (!cells) continue;
-    const hasAnyCell = dates.some((d) => Boolean(cells[d]));
-    if (!hasAnyCell) continue;
+    if (!dates.some((d) => Boolean(cells[d]))) continue;
     rows.push({
       operatorId: op.id,
-      userId: activeUserByOp.get(op.id) ?? null,
+      userId: indexes.activeUserByOpId.get(op.id)?.id ?? null,
       name: op.full_name,
       position: op.position ?? null,
       cells,

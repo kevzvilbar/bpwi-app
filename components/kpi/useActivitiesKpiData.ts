@@ -38,6 +38,7 @@ export type KpiArea = { id: string; code: string; name: string | null; category:
 export type KpiShift = {
   id: string;
   code: string;
+  description?: string | null;
   duration_hours: number;
   is_off: boolean;
   start_time?: string | null;
@@ -252,11 +253,12 @@ export function useActivitiesKpiData(params: {
         operators,
         userLinks: userLinks ?? [],
         shifts,
-        assignments: periodAsgs,
-        activities: periodActs,
+        assignments: dataset?.assignments ?? [],
+        activities: dataset?.acts ?? [],
         reports: dataset?.reports ?? [],
+        nonWorkingAreaIds,
       }),
-    [startDate, anchorDate, today, nowManilaMinutes, operators, userLinks, shifts, periodAsgs, periodActs, dataset?.reports],
+    [startDate, anchorDate, today, nowManilaMinutes, operators, userLinks, shifts, dataset?.assignments, dataset?.acts, dataset?.reports, nonWorkingAreaIds],
   );
 
   const operatorRows = useMemo<KpiOperatorRow[]>(() => {

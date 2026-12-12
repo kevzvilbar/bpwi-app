@@ -3,6 +3,7 @@ import type { AccomplishmentReportRow, PaviaDailyReadingForReport } from './acco
 import type { ComplianceReportInput } from './accomplishment-compliance.ts';
 import type { OperatorShiftAssignmentInput } from './accomplishment-shift-window.ts';
 import type { DailyActivityRow } from './activity-types.ts';
+import { addIsoDays } from './date.ts';
 import { getErrorMessage } from './error-utils.ts';
 import { isMissingGensetsTableError, isMissingWave2ColumnError, type GensetRow } from './gensets.ts';
 import { isMissingCompletedByColumnError } from './pm-credit.ts';
@@ -49,6 +50,10 @@ export type KpiActRow = {
   lead_operator_id: string | null;
   crew_operator_ids: string[] | null;
   area_code_id: string | null;
+  shift_type_id?: string | null;
+  started_at?: string | null;
+  completed_at?: string | null;
+  created_at?: string | null;
 };
 
 export type KpiGensetActRow = {
@@ -100,6 +105,8 @@ export async function fetchKpiDashboardData(
   error: string | null;
 }> {
   const sb = getClient();
+  const bufferedStart = addIsoDays(fetchStart, -1);
+  const bufferedEnd = addIsoDays(anchorDate, 1);
 
   const fetchPmTasks = (withCompletedBy: boolean) =>
     fetchAllClient<KpiPmRow>(async (from, to) => {
@@ -132,8 +139,8 @@ export async function fetchKpiDashboardData(
         .from('daily_activities')
         .select(DAILY_ACTIVITY_KPI_COLUMNS)
         .eq('is_sample', false)
-        .gte('activity_date', fetchStart)
-        .lte('activity_date', anchorDate)
+        .gte('activity_date', bufferedStart)
+        .lte('activity_date', bufferedEnd)
         .order('activity_date', { ascending: false })
         .range(from, to);
       return { data: data as KpiActRow[] | null, error };
@@ -147,8 +154,8 @@ export async function fetchKpiDashboardData(
       const { data, error } = await sb
         .from('schedule_assignments')
         .select('operator_id, schedule_date, shift_type_id, area_code_id')
-        .gte('schedule_date', fetchStart)
-        .lte('schedule_date', anchorDate)
+        .gte('schedule_date', bufferedStart)
+        .lte('schedule_date', bufferedEnd)
         .order('schedule_date')
         .range(from, to);
       return { data: data as KpiAsgRow[] | null, error };
@@ -169,8 +176,8 @@ export async function fetchKpiDashboardData(
         .from('accomplishment_reports')
         .select(ACCOMPLISHMENT_REPORT_COMPLIANCE_COLUMNS)
         .eq('is_sample', false)
-        .gte('report_date', fetchStart)
-        .lte('report_date', anchorDate)
+        .gte('report_date', bufferedStart)
+        .lte('report_date', bufferedEnd)
         .order('report_date', { ascending: false })
         .range(from, to);
       return { data: data as ComplianceReportInput[] | null, error };

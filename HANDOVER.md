@@ -9,17 +9,18 @@ This document is the day-one operational handover for incoming maintainers. It c
 - **Setup, env vars & local bootstrap:** [`README.md`](README.md)
 - **Security model, single-tenant architecture, RLS, triggers & RBAC matrix:** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 - **Photo retention & telemetry PII scrub policy:** [`docs/PRIVACY_AND_RETENTION.md`](docs/PRIVACY_AND_RETENTION.md)
-- **Full SQL migration index (`001`–`078`):** [`supabase/migrations/README.md`](supabase/migrations/README.md)
+- **Full SQL migration index (`001`–`079`):** [`supabase/migrations/README.md`](supabase/migrations/README.md)
 
 ---
 
 ## 1. Current Release State & Deployment Action Items
 
-- **Latest database migration:** [`supabase/migrations/078_accomplishment_reminders_and_nudge.sql`](supabase/migrations/078_accomplishment_reminders_and_nudge.sql)
-- **Action required before deploying frontend:** Apply migrations through `078` via `supabase db push` or the Supabase SQL Editor (full index in [`supabase/migrations/README.md`](supabase/migrations/README.md)). Recent milestone summary:
+- **Latest database migration:** [`supabase/migrations/079_shift_window_accomplishment_reminders.sql`](supabase/migrations/079_shift_window_accomplishment_reminders.sql)
+- **Action required before deploying frontend:** Apply migrations through `079` via `supabase db push` or the Supabase SQL Editor (full index in [`supabase/migrations/README.md`](supabase/migrations/README.md)). Recent milestone summary:
 
 | Migration(s) | Key Change & Deployment Notes |
 | --- | --- |
+| `079` | Shift-window attribution in `generate_accomplishment_reminders()` (1-hour early-in / 90-minute post-shift window, Rest Day spillover to adjacent working shifts, `area_codes` off-category filtering, and `entries[].source_activity_id` deduplication) plus `setup_health()` probe. |
 | `078` | Post-shift Accomplishment Report reminders (`notifications.dedupe_key`, `generate_accomplishment_reminders()`, `sync_my_accomplishment_reminders()`), supervisor manual nudge RPC (`send_accomplishment_nudge()` with 4h cooldown), deep-linked report notifications, and auto-clearing on submission. |
 | `077` | Incident-report review guard: reviewers can no longer change a submitted report's assignee or involved operators; `setup_health()` now probes the incident photo upload policy that 076 could silently skip. |
 | `076` | Incident Reports (`BPHRD-F-0043`): `incident_reports` table with operator-own / Head-Admin-all RLS, server-bound `user_signatures` Prepared/Noted stamps, immutable noted records, notifications, `incident-*` private storage policies, and `setup_health()` probes. |

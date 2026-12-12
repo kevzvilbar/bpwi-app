@@ -262,3 +262,209 @@ describe('deep-link URL builders, parser, and inbox state resolver', () => {
     );
   });
 });
+
+describe('shift-window attribution (1h early-in, 90m late-out, overnight & Rest Day spillover)', () => {
+  const EVENING_SHIFT = {
+    id: 'shift-eve',
+    code: '4P-12M',
+    description: '4PM-12MN',
+    start_time: '16:00',
+    end_time: '00:00',
+    is_off: false,
+  };
+  const MIDNIGHT_SHIFT = {
+    id: 'shift-mid',
+    code: '12M-8A',
+    description: '12MN-8AM',
+    start_time: '00:00',
+    end_time: '08:00',
+    is_off: false,
+  };
+  const DESC_ONLY_NIGHT = {
+    id: 'shift-desc-night',
+    code: 'N1',
+    description: '10PM-7AM',
+    start_time: null,
+    end_time: null,
+    is_off: false,
+  };
+  const OFF_SHIFT = { id: 'shift-off', code: 'RD', start_time: null, end_time: null, is_off: true };
+  const REST_AREA_ID = 'area-rest';
+
+  const toledo = { id: 'op-toledo', full_name: 'Rheynante Toledo', position: 'Water Supply Specialist' };
+  const toledoUser = {
+    id: '00000000-0000-0000-0000-000000000099',
+    operator_id: toledo.id,
+    full_name: toledo.full_name,
+    is_active: true,
+  };
+
+  it('attributes past-midnight logs from Tue evening shift to Tue instead of flagging Wed Rest Day as MIS', () => {
+    const matrix = buildKpiAccomplishmentMatrix({
+      startDate: '2026-12-06',
+      anchorDate: '2026-12-12',
+      matrixDays: 7,
+      nowManilaDate: '2026-12-12',
+      nowManilaMinutes: 14 * 60,
+      operators: [toledo],
+      userLinks: [toledoUser],
+      shifts: [EVENING_SHIFT, OFF_SHIFT],
+      nonWorkingAreaIds: new Set([REST_AREA_ID]),
+      assignments: [
+        { operator_id: toledo.id, schedule_date: '2026-12-08', shift_type_id: EVENING_SHIFT.id },
+        // Wed Dec 9 marked Rest Day both by off-shift and by rest-category area code
+        { operator_id: toledo.id, schedule_date: '2026-12-09', shift_type_id: OFF_SHIFT.id, area_code_id: REST_AREA_ID },
+      ],
+      activities: [
+        {
+          id: 'act-tue-main',
+          activity_date: '2026-12-08',
+          lead_operator_id: toledo.id,
+          started_at: '2026-12-08T18:30:00+08:00',
+          is_sample: false,
+        },
+        // Logged at 00:35 AM on Wed Dec 9 (within 90m late-out window of Tue 4P-12M shift)
+        {
+          id: 'act-wed-0035',
+          activity_date: '2026-12-09',
+          lead_operator_id: toledo.id,
+          started_at: '2026-12-09T00:35:00+08:00',
+          is_sample: false,
+        },
+        // Extended duty wrap-up at 02:15 AM on Wed Dec 9 (within Rest Day 180m spillover)
+        {
+          id: 'act-wed-0215',
+          activity_date: '2026-12-09',
+          lead_operator_id: toledo.id,
+          started_at: '2026-12-09T02:15:00+08:00',
+          is_sample: false,
+        },
+      ],
+      reports: [
+        {
+          id: '11111111-1111-1111-1111-111111111108',
+          report_date: '2026-12-08',
+          operator_id: toledo.id,
+          status: 'checked',
+        },
+      ],
+    });
+
+    const row = matrix.rows[0];
+    assert.equal(row.cells['2026-12-08']?.status, 'checked');
+    assert.equal(row.cells['2026-12-08']?.logCount, 3);
+    assert.equal(row.cells['2026-12-09'] ?? null, null, 'Wed Rest Day must NOT show MIS for Tue post-midnight logs');
+    assert.equal(row.stats.loggedDays, 1);
+    assert.equal(row.stats.submittedDays, 1);
+    assert.equal(row.stats.compliancePct, 100);
+  });
+
+  it('attributes 1-hour early-in logs before midnight shift to next day and leaves Rest Day clean', () => {
+    const matrix = buildKpiAccomplishmentMatrix({
+      startDate: '2026-12-08',
+      anchorDate: '2026-12-09',
+      matrixDays: 2,
+      nowManilaDate: '2026-12-10',
+      nowManilaMinutes: 10 * 60,
+      operators: [toledo],
+      userLinks: [toledoUser],
+      shifts: [MIDNIGHT_SHIFT, OFF_SHIFT],
+      assignments: [
+        { operator_id: toledo.id, schedule_date: '2026-12-08', shift_type_id: OFF_SHIFT.id },
+        { operator_id: toledo.id, schedule_date: '2026-12-09', shift_type_id: MIDNIGHT_SHIFT.id },
+      ],
+      activities: [
+        // 45 minutes early at 11:15 PM on Tue Rest Day before Wed 12MN-8AM shift
+        {
+          id: 'act-early-in',
+          activity_date: '2026-12-08',
+          lead_operator_id: toledo.id,
+          created_at: '2026-12-08T23:15:00+08:00',
+          is_sample: false,
+        },
+      ],
+      reports: [
+        {
+          id: '11111111-1111-1111-1111-111111111109',
+          report_date: '2026-12-09',
+          operator_id: toledo.id,
+          status: 'checked',
+        },
+      ],
+    });
+
+    const row = matrix.rows[0];
+    assert.equal(row.cells['2026-12-08'] ?? null, null, 'Tue Rest Day must NOT show MIS for 11:15 PM early-in');
+    assert.equal(row.cells['2026-12-09']?.status, 'checked');
+    assert.equal(row.stats.compliancePct, 100);
+  });
+
+  it('honors claimed source_activity_id for long OT, still flags genuine daytime Rest Day call-outs, and ignores cross-day created_at on backdated logs', () => {
+    const matrix = buildKpiAccomplishmentMatrix({
+      startDate: '2026-12-07',
+      anchorDate: '2026-12-09',
+      matrixDays: 3,
+      nowManilaDate: '2026-12-10',
+      nowManilaMinutes: 12 * 60,
+      operators: [toledo],
+      userLinks: [toledoUser],
+      shifts: [DAY_SHIFT, DESC_ONLY_NIGHT, OFF_SHIFT],
+      assignments: [
+        { operator_id: toledo.id, schedule_date: '2026-12-07', shift_type_id: DAY_SHIFT.id },
+        { operator_id: toledo.id, schedule_date: '2026-12-08', shift_type_id: DESC_ONLY_NIGHT.id },
+        { operator_id: toledo.id, schedule_date: '2026-12-09', shift_type_id: OFF_SHIFT.id },
+      ],
+      activities: [
+        // Backdated Dec 7 log typed in on Dec 8 during shift — created_at date != activity_date, so stays on Dec 7
+        {
+          id: 'act-backdated',
+          activity_date: '2026-12-07',
+          lead_operator_id: toledo.id,
+          created_at: '2026-12-08T22:30:00+08:00',
+          is_sample: false,
+        },
+        // 5-hour extended OT on Dec 9 at 12:00 PM claimed explicitly in Dec 8's submitted report
+        {
+          id: 'act-claimed-ot',
+          activity_date: '2026-12-09',
+          lead_operator_id: toledo.id,
+          started_at: '2026-12-09T12:00:00+08:00',
+          is_sample: false,
+        },
+        // Unclaimed genuine daytime emergency call-out at 15:00 on Wed Rest Day (well outside 10PM-7AM window)
+        {
+          id: 'act-real-callout',
+          activity_date: '2026-12-09',
+          lead_operator_id: toledo.id,
+          started_at: '2026-12-09T15:00:00+08:00',
+          is_sample: false,
+        },
+      ],
+      reports: [
+        {
+          id: '11111111-1111-1111-1111-111111111107',
+          report_date: '2026-12-07',
+          operator_id: toledo.id,
+          status: 'checked',
+        },
+        {
+          id: '11111111-1111-1111-1111-111111111108',
+          report_date: '2026-12-08',
+          operator_id: toledo.id,
+          status: 'checked',
+          entries: [{ source_activity_id: 'act-claimed-ot' }],
+        },
+      ],
+    });
+
+    const row = matrix.rows[0];
+    assert.equal(row.cells['2026-12-07']?.status, 'checked');
+    assert.equal(row.cells['2026-12-07']?.logCount, 1);
+    assert.equal(row.cells['2026-12-08']?.status, 'checked');
+    assert.equal(row.cells['2026-12-08']?.logCount, 1);
+    // Genuine unclaimed afternoon call-out on Rest Day is still tracked
+    assert.equal(row.cells['2026-12-09']?.status, 'missing_overdue');
+    assert.equal(row.cells['2026-12-09']?.logCount, 1);
+  });
+});
+

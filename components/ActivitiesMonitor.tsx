@@ -28,6 +28,15 @@ const ShiftHandoversTab = dynamic(() => import('@/components/ShiftHandoversTab')
 
 export default function ActivitiesMonitor(p: ActivitiesMonitorProps) {
   const s = useActivitiesMonitorState(p);
+  const nonWorkingAreaIds = useMemo(
+    () =>
+      new Set(
+        p.areas
+          .filter((a) => a.category === 'leave' || a.category === 'rest' || a.category === 'holiday')
+          .map((a) => a.id),
+      ),
+    [p.areas],
+  );
   const dailyChecks = useMemo(
     () =>
       p.canVerifyActivity
@@ -38,12 +47,29 @@ export default function ActivitiesMonitor(p: ActivitiesMonitorProps) {
             operators: p.operators,
             userLinks: p.userLinks ?? [],
             shifts: p.shifts,
-            assignments: s.dateAssignments,
-            activities: s.activities,
+            assignments: p.complianceAssignments?.length ? p.complianceAssignments : s.dateAssignments,
+            activities: p.adjacentComplianceActivities?.length
+              ? [...s.activities, ...p.adjacentComplianceActivities]
+              : s.activities,
             reports: p.dailyReports ?? [],
+            nonWorkingAreaIds,
           })
         : null,
-    [p.canVerifyActivity, p.date, p.today, p.nowManilaMinutes, p.operators, p.userLinks, p.shifts, s.dateAssignments, s.activities, p.dailyReports],
+    [
+      p.canVerifyActivity,
+      p.date,
+      p.today,
+      p.nowManilaMinutes,
+      p.operators,
+      p.userLinks,
+      p.shifts,
+      p.complianceAssignments,
+      p.adjacentComplianceActivities,
+      s.dateAssignments,
+      s.activities,
+      p.dailyReports,
+      nonWorkingAreaIds,
+    ],
   );
 
   const renderFeedCard = (act: DailyActivityRow) => (

@@ -8,7 +8,11 @@ import type { ActivitiesTabId } from '@/lib/navigation';
 import type { ActivityProfileLookup } from '@/lib/activity-report-parameters';
 import type { PrintPreviewMode } from '@/components/ActivityFeedCard';
 import type { SparklinePoint } from '@/lib/sparklines';
-import type { ComplianceReportInput, ComplianceUserLinkInput } from '@/lib/accomplishment-compliance';
+import type {
+  ComplianceActivityInput,
+  ComplianceReportInput,
+  ComplianceUserLinkInput,
+} from '@/lib/accomplishment-compliance';
 
 export type MonOp = { id: string; full_name: string; position: string | null; phone_number: string | null; default_station: string | null };
 export type MonShift = { id: string; code: string; description: string | null; duration_hours: number; start_time: string | null; end_time: string | null; background_color: string; text_color: string; is_off: boolean };
@@ -54,6 +58,8 @@ export type ActivitiesMonitorProps = {
   profiles?: ActivityProfileLookup[];
   userLinks?: ComplianceUserLinkInput[];
   dailyReports?: ComplianceReportInput[];
+  complianceAssignments?: MonAsg[];
+  adjacentComplianceActivities?: ComplianceActivityInput[];
   nowManilaMinutes?: number;
   shifts: MonShift[];
   areas: MonArea[];

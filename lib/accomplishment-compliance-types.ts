@@ -1,11 +1,26 @@
 /**
- * Types, shift grace math, status labels, and validated deep-link helpers for
- * Accomplishment Report (BPEMS-F-002) compliance monitoring.
+ * Types, shift-window operating-date attribution, grace-window math, status labels,
+ * and validated deep-link helpers for Accomplishment Report (BPEMS-F-002) compliance.
  *
  * Intentionally zero `@/` imports so Node's native test runner executes it directly.
  */
 
-export const POST_SHIFT_GRACE_MINUTES = 90;
+import {
+  buildShiftReportWindow,
+  EARLY_IN_GRACE_MINUTES,
+  LATE_OUT_GRACE_MINUTES,
+  POST_SHIFT_AUTO_SELECT_MINUTES,
+  resolveShiftScheduleTimes,
+  type ShiftReportWindow,
+} from './accomplishment-shift-window.ts';
+
+export const POST_SHIFT_GRACE_MINUTES = LATE_OUT_GRACE_MINUTES;
+export const EARLY_SHIFT_GRACE_MINUTES = EARLY_IN_GRACE_MINUTES;
+
+const MINUTE_MS = 60_000;
+const REST_DAY_EARLY_SPILLOVER_MINUTES = 120;
+const REST_DAY_EXPLICIT_SHIFT_EARLY_MINUTES = 180;
+const REST_DAY_EXPLICIT_SHIFT_LATE_MINUTES = 240;
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -25,6 +40,13 @@ export interface ComplianceActivityInput {
   lead_operator_id?: string | null;
   is_sample?: boolean | null;
   shift_type_id?: string | null;
+  started_at?: string | null;
+  completed_at?: string | null;
+  created_at?: string | null;
+}
+
+export interface ComplianceReportEntryRef {
+  source_activity_id?: string | null;
 }
 
 export interface ComplianceReportInput {
@@ -39,6 +61,7 @@ export interface ComplianceReportInput {
   checked_at?: string | null;
   prepared_by_name?: string | null;
   is_sample?: boolean | null;
+  entries?: readonly ComplianceReportEntryRef[] | null;
 }
 
 export interface ComplianceOperatorInput {
@@ -57,6 +80,7 @@ export interface ComplianceUserLinkInput {
 export interface ComplianceShiftInput {
   id: string;
   code: string;
+  description?: string | null;
   start_time?: string | null;
   end_time?: string | null;
   is_off?: boolean | null;
@@ -66,6 +90,7 @@ export interface ComplianceAssignmentInput {
   operator_id: string;
   schedule_date: string;
   shift_type_id?: string | null;
+  area_code_id?: string | null;
 }
 
 export interface DailyAccomplishmentCheckItem {
@@ -159,10 +184,125 @@ export function addIsoDateDays(ymd: string, delta: number): string {
   return dt.toISOString().slice(0, 10);
 }
 
+const MANILA_OFFSET_MS = 8 * 60 * 60 * 1000;
+
+export function resolveComplianceEventMs(
+  act: Pick<ComplianceActivityInput, 'activity_date' | 'started_at' | 'completed_at' | 'created_at'>,
+): number {
+  for (const iso of [act.started_at, act.completed_at]) {
+    if (!iso) continue;
+    const ms = Date.parse(iso);
+    if (Number.isFinite(ms)) return ms;
+  }
+  if (act.created_at) {
+    const ms = Date.parse(act.created_at);
+    if (Number.isFinite(ms)) {
+      const createdManilaDate = new Date(ms + MANILA_OFFSET_MS).toISOString().slice(0, 10);
+      if (createdManilaDate === act.activity_date) return ms;
+    }
+  }
+  return Number.NaN;
+}
+
+function distanceToCoreMs(ms: number, w: ShiftReportWindow): number {
+  if (ms >= w.coreStartMs && ms <= w.coreEndMs) return 0;
+  if (ms < w.coreStartMs) return w.coreStartMs - ms;
+  return ms - w.coreEndMs;
+}
+
+/**
+ * Attributes a real activity to its operating shift date (`YYYY-MM-DD`) rather than blindly using
+ * calendar `activity_date`, matching BPEMS-F-002's 60-min early-in + 90-min late-out shift window
+ * and handling overnight / extended duty spillover onto adjacent Rest Days.
+ */
+export function resolveActivityOperatingDate(opts: {
+  activity: ComplianceActivityInput;
+  operatorId: string | null;
+  assignmentsByOpDate: ReadonlyMap<string, ComplianceAssignmentInput>;
+  shiftsById: ReadonlyMap<string, ComplianceShiftInput>;
+  nonWorkingAreaIds: ReadonlySet<string>;
+  claimedReportDate?: string | null;
+}): { date: string; matchedShiftId: string | null } {
+  const { activity, operatorId, assignmentsByOpDate, shiftsById, nonWorkingAreaIds, claimedReportDate } = opts;
+
+  if (claimedReportDate && isValidIsoDate(claimedReportDate)) {
+    return { date: claimedReportDate, matchedShiftId: activity.shift_type_id ?? null };
+  }
+
+  const eventMs = resolveComplianceEventMs(activity);
+  if (!operatorId || !Number.isFinite(eventMs) || !isValidIsoDate(activity.activity_date)) {
+    return { date: activity.activity_date, matchedShiftId: activity.shift_type_id ?? null };
+  }
+
+  const dPrev = addIsoDateDays(activity.activity_date, -1);
+  const dSame = activity.activity_date;
+  const dNext = addIsoDateDays(activity.activity_date, 1);
+
+  const getWorkingWindow = (ymd: string): ShiftReportWindow | null => {
+    const asg = assignmentsByOpDate.get(`${operatorId}|${ymd}`);
+    if (!asg?.shift_type_id) return null;
+    if (asg.area_code_id && nonWorkingAreaIds.has(asg.area_code_id)) return null;
+    const shift = shiftsById.get(asg.shift_type_id);
+    if (!shift || shift.is_off) return null;
+    const w = buildShiftReportWindow(ymd, shift, {
+      earlyGraceMinutes: EARLY_IN_GRACE_MINUTES,
+      lateGraceMinutes: LATE_OUT_GRACE_MINUTES,
+    });
+    return w.mode === 'shift_window' ? w : null;
+  };
+
+  const wPrev = getWorkingWindow(dPrev);
+  const wSame = getWorkingWindow(dSame);
+  const wNext = getWorkingWindow(dNext);
+
+  const candidates = [wPrev, wSame, wNext].filter(
+    (w): w is ShiftReportWindow => w !== null && eventMs >= w.windowStartMs && eventMs <= w.windowEndMs,
+  );
+
+  if (candidates.length > 0) {
+    candidates.sort((a, b) => {
+      const aMatch = activity.shift_type_id && a.shiftId === activity.shift_type_id ? 1 : 0;
+      const bMatch = activity.shift_type_id && b.shiftId === activity.shift_type_id ? 1 : 0;
+      if (aMatch !== bMatch) return bMatch - aMatch;
+      const aDist = distanceToCoreMs(eventMs, a);
+      const bDist = distanceToCoreMs(eventMs, b);
+      if (aDist !== bDist) return aDist - bDist;
+      return a.coreStartMs - b.coreStartMs;
+    });
+    return { date: candidates[0].reportDate, matchedShiftId: candidates[0].shiftId };
+  }
+
+  // Rest-day / off-day boundary spillover: when today has no working shift, attribute late post-shift
+  // wrap-ups from yesterday's shift (up to 3h, or 4h with explicit shift tag) or early check-ins
+  // for tomorrow's shift (up to 2h, or 3h with explicit shift tag) to that working shift.
+  if (!wSame) {
+    if (wPrev && eventMs >= wPrev.coreStartMs) {
+      const maxLateMin =
+        activity.shift_type_id && activity.shift_type_id === wPrev.shiftId
+          ? REST_DAY_EXPLICIT_SHIFT_LATE_MINUTES
+          : POST_SHIFT_AUTO_SELECT_MINUTES;
+      if (eventMs <= wPrev.coreEndMs + maxLateMin * MINUTE_MS) {
+        return { date: wPrev.reportDate, matchedShiftId: wPrev.shiftId };
+      }
+    }
+    if (wNext && eventMs <= wNext.coreEndMs) {
+      const maxEarlyMin =
+        activity.shift_type_id && activity.shift_type_id === wNext.shiftId
+          ? REST_DAY_EXPLICIT_SHIFT_EARLY_MINUTES
+          : REST_DAY_EARLY_SPILLOVER_MINUTES;
+      if (eventMs >= wNext.coreStartMs - maxEarlyMin * MINUTE_MS) {
+        return { date: wNext.reportDate, matchedShiftId: wNext.shiftId };
+      }
+    }
+  }
+
+  return { date: activity.activity_date, matchedShiftId: activity.shift_type_id ?? null };
+}
+
 /**
  * Evaluates whether the 90-minute post-shift grace window has elapsed in Asia/Manila wall-clock time.
- * Overnight shifts (`end_time <= start_time`) naturally roll their shift end to `date + 1 day`.
- * Unscheduled/ad-hoc logs default to midnight (`date + 1 day` 00:00 + 90m = 01:30 next morning).
+ * Uses `resolveShiftScheduleTimes()` so shifts with hours in `description`/`code` work identically
+ * to shifts with explicit `start_time`/`end_time` columns.
  */
 export function isPostShiftGraceElapsed(opts: {
   date: string;
@@ -172,13 +312,14 @@ export function isPostShiftGraceElapsed(opts: {
   graceMinutes?: number;
 }): boolean {
   const grace = opts.graceMinutes ?? POST_SHIFT_GRACE_MINUTES;
-  const startMin = opts.shift && !opts.shift.is_off ? parseClockMinutes(opts.shift.start_time) : null;
-  const endMin = opts.shift && !opts.shift.is_off ? parseClockMinutes(opts.shift.end_time) : null;
+  const resolved = resolveShiftScheduleTimes(opts.shift);
 
   let shiftEndAbsMin: number;
   const dayStartMin = isoDateToEpochMinutes(opts.date);
-  if (startMin !== null && endMin !== null) {
-    shiftEndAbsMin = endMin > startMin ? dayStartMin + endMin : dayStartMin + 1440 + endMin;
+  if (resolved) {
+    shiftEndAbsMin = resolved.crossesMidnight
+      ? dayStartMin + 1440 + resolved.endMinutes
+      : dayStartMin + resolved.endMinutes;
   } else {
     shiftEndAbsMin = dayStartMin + 1440;
   }
@@ -261,3 +402,61 @@ export function formatComplianceStatusShort(status: AccomplishmentComplianceStat
       return 'GRC';
   }
 }
+
+export const REPORT_STATUS_RANK: Record<ComplianceReportInput['status'], number> = {
+  checked: 4,
+  submitted: 3,
+  returned: 2,
+  draft: 1,
+};
+
+export const DISPLAY_URGENCY_RANK: Record<AccomplishmentComplianceStatus, number> = {
+  returned: 0,
+  missing_overdue: 1,
+  draft: 2,
+  submitted: 3,
+  in_grace: 4,
+  checked: 5,
+};
+
+export function pickHigherPriorityReport(
+  current: ComplianceReportInput | null,
+  candidate: ComplianceReportInput,
+): ComplianceReportInput {
+  if (!current) return candidate;
+  const curRank = REPORT_STATUS_RANK[current.status];
+  const candRank = REPORT_STATUS_RANK[candidate.status];
+  if (candRank !== curRank) return candRank > curRank ? candidate : current;
+  const curTime = current.checked_at ?? current.submitted_at ?? '';
+  const candTime = candidate.checked_at ?? candidate.submitted_at ?? '';
+  return candTime >= curTime ? candidate : current;
+}
+
+export function summarizeDailyChecks(items: readonly DailyAccomplishmentCheckItem[]): DailyComplianceSummary {
+  const s: DailyComplianceSummary = {
+    total: items.length,
+    checked: 0,
+    pendingReview: 0,
+    returned: 0,
+    draft: 0,
+    missingOverdue: 0,
+    inGrace: 0,
+    needsAction: 0,
+  };
+  for (const item of items) {
+    if (item.status === 'checked') s.checked += 1;
+    else if (item.status === 'submitted') s.pendingReview += 1;
+    else if (item.status === 'returned') s.returned += 1;
+    else if (item.status === 'draft') s.draft += 1;
+    else if (item.status === 'missing_overdue') s.missingOverdue += 1;
+    else if (item.status === 'in_grace') s.inGrace += 1;
+  }
+  s.needsAction = s.missingOverdue + s.draft + s.returned;
+  return s;
+}
+
+export function toAreaSet(nonWorkingAreaIds?: ReadonlySet<string> | readonly string[]): ReadonlySet<string> {
+  if (!nonWorkingAreaIds) return new Set<string>();
+  return nonWorkingAreaIds instanceof Set ? nonWorkingAreaIds : new Set(nonWorkingAreaIds);
+}
+

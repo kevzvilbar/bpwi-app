@@ -12,7 +12,12 @@ import {
   PM_TASK_MONITOR_COLUMNS_LEGACY,
   SHIFT_HANDOVER_COLUMNS,
 } from '@/lib/query-columns';
-import type { ComplianceReportInput, ComplianceUserLinkInput } from '@/lib/accomplishment-compliance';
+import type {
+  ComplianceActivityInput,
+  ComplianceReportEntryRef,
+  ComplianceReportInput,
+  ComplianceUserLinkInput,
+} from '@/lib/accomplishment-compliance';
 import { isMissingCompletedByColumnError } from '@/lib/pm-credit';
 import { fetchPmLocations, isMissingPmLocationsTableError, type PmLocationRow } from '@/lib/pm-locations';
 import { type GensetRow } from '@/lib/gensets';
@@ -84,7 +89,11 @@ export default async function ActivitiesPage({
   const overdueFrom = addDays(date, -180);
   const ownActFilter = !p.canVerifyActivity ? buildOwnActivityOrFilter(p.user?.id, p.operatorId) : null;
 
-  const [areasPrimary, opsRes, staffPhonesRes, profilesRes, shiftsRes, asgRes, standbyRes, pmPrimary, actRes, openJoRes, recentClosedJoRes, hoRes, locationsRes, routeBasesRes, paviaTodayRes, recentActsTrendRes, paviaTrendRes, gensetsRes, openAsgRes, outageRes, reviewQueueRes, dailyReportsRes] = await Promise.all([
+  const prevDate = addDays(date, -1);
+  const nextDate = addDays(date, 1);
+  const complianceDates = [prevDate, date, nextDate];
+
+  const [areasPrimary, opsRes, staffPhonesRes, profilesRes, shiftsRes, asgRes, standbyRes, pmPrimary, actRes, openJoRes, recentClosedJoRes, hoRes, locationsRes, routeBasesRes, paviaTodayRes, recentActsTrendRes, paviaTrendRes, gensetsRes, openAsgRes, outageRes, reviewQueueRes, dailyReportsRes, adjacentActsRes] = await Promise.all([
     p.sb
       .from('area_codes')
       .select('id, code, name, category, background_color, text_color, sub_sites')
@@ -103,10 +112,15 @@ export default async function ActivitiesPage({
       .from('shift_types')
       .select('id, code, description, duration_hours, start_time, end_time, background_color, text_color, is_off')
       .order('code'),
-    p.sb
-      .from('schedule_assignments')
-      .select('operator_id, schedule_date, shift_type_id, area_code_id')
-      .eq('schedule_date', date),
+    p.canVerifyActivity
+      ? p.sb
+          .from('schedule_assignments')
+          .select('operator_id, schedule_date, shift_type_id, area_code_id')
+          .in('schedule_date', complianceDates)
+      : p.sb
+          .from('schedule_assignments')
+          .select('operator_id, schedule_date, shift_type_id, area_code_id')
+          .eq('schedule_date', date),
     p.sb.from('standby_assignments').select('operator_id, standby_type').eq('schedule_date', date),
     p.sb
       .from('pm_tasks')
@@ -198,7 +212,14 @@ export default async function ActivitiesPage({
       ? p.sb
           .from('accomplishment_reports')
           .select(ACCOMPLISHMENT_REPORT_COMPLIANCE_COLUMNS)
-          .eq('report_date', date)
+          .in('report_date', complianceDates)
+          .eq('is_sample', false)
+      : Promise.resolve({ data: [], error: null }),
+    p.canVerifyActivity
+      ? p.sb
+          .from('daily_activities')
+          .select('id, activity_date, logged_by, lead_operator_id, shift_type_id, started_at, completed_at, created_at, is_sample')
+          .in('activity_date', [prevDate, nextDate])
           .eq('is_sample', false)
       : Promise.resolve({ data: [], error: null }),
   ]);
@@ -323,12 +344,17 @@ export default async function ActivitiesPage({
           : (dailyReportsRes.data ?? []).map((r) => ({
               ...r,
               status: r.status as ComplianceReportInput['status'],
+              entries: Array.isArray(r.entries) ? (r.entries as ComplianceReportEntryRef[]) : null,
             }))
+      }
+      complianceAssignments={asgRes.data ?? []}
+      adjacentComplianceActivities={
+        adjacentActsRes.error ? [] : ((adjacentActsRes.data ?? []) as ComplianceActivityInput[])
       }
       nowManilaMinutes={manilaNowMinutes()}
       shifts={shiftsRes.data ?? []}
       areas={areasRes.data ?? []}
-      assignments={asgRes.data ?? []}
+      assignments={(asgRes.data ?? []).filter((a) => a.schedule_date === date)}
       standby={standbyRes.data ?? []}
       pmTasks={pmTasksData}
       activities={actRes.error ? [] : ((actRes.data ?? []) as DailyActivityRow[])}

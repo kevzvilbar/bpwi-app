@@ -240,7 +240,7 @@ export async function runAccomplishmentRemindersAndNudge(ctx: SqlIntegrationCont
   assert.equal(nudgeAlready.ok, false);
   assert.equal(nudgeAlready.reason, 'already_submitted');
 
-  // Cleanup test records
+  // Cleanup 078 test records before 079 shift-window scenarios
   await setAuthUid(db, null);
   await db.query(`delete from accomplishment_reports where id = $1`, [reportId]);
   await db.query(`delete from daily_activities where id in ($1, $2, $3)`, [realActId, sampleActId, nightActId]);
@@ -256,5 +256,193 @@ export async function runAccomplishmentRemindersAndNudge(ctx: SqlIntegrationCont
      where kind in ('report_reminder', 'report_reminder_nudge', 'report_submitted')
        and (dedupe_key like $1 or dedupe_key like $2 or href like $3)`,
     [`acc_reminder:${testDate}:%`, `acc_nudge:${testDate}:%`, `%${reportId}%`],
+  );
+
+  // 79a–79c: Shift-window attribution in generate_accomplishment_reminders() (migration 079)
+  const eveShiftId = (
+    await db.query<{ id: string }>(
+      `insert into shift_types (organization_id, code, description, start_time, end_time, duration_hours, is_off)
+       values ($1, 'E079', '4PM-12MN', '16:00', '00:00', 8, false)
+       returning id`,
+      [orgId],
+    )
+  ).rows[0].id;
+  const midShiftId = (
+    await db.query<{ id: string }>(
+      `insert into shift_types (organization_id, code, description, start_time, end_time, duration_hours, is_off)
+       values ($1, 'M079', '12MN-8AM', '00:00', '08:00', 8, false)
+       returning id`,
+      [orgId],
+    )
+  ).rows[0].id;
+  const offShiftId = (
+    await db.query<{ id: string }>(
+      `insert into shift_types (organization_id, code, description, start_time, end_time, duration_hours, is_off)
+       values ($1, 'R079', 'Rest Day 079', null, null, 0, true)
+       returning id`,
+      [orgId],
+    )
+  ).rows[0].id;
+
+  const tueDate = '2026-12-08';
+  const wedDate = '2026-12-09';
+  // subOpId: Tue 16:00-00:00, Wed Rest Day. opId: Tue Rest Day, Wed 00:00-08:00.
+  await db.query(
+    `insert into schedule_assignments (organization_id, operator_id, schedule_date, shift_type_id)
+     values
+       ($1, $2, $3, $4),
+       ($1, $2, $5, $6),
+       ($1, $7, $3, $6),
+       ($1, $7, $5, $8)
+     on conflict (operator_id, schedule_date) do update set shift_type_id = excluded.shift_type_id`,
+    [orgId, subOpId, tueDate, eveShiftId, wedDate, offShiftId, opId, midShiftId],
+  );
+
+  // 79a: subOpId logs past midnight at 00:35 AM and extended OT at 02:15 AM on Wed Rest Day (activity_date = Wed),
+  // plus a 5-hour OT log at 05:00 AM claimed via entries[].source_activity_id in Tue's submitted report.
+  const pastMidActId = (
+    await runAs(
+      subUserId,
+      () =>
+        db.query<{ id: string }>(
+          `insert into daily_activities (
+             organization_id, logged_by, lead_operator_id, activity_type, activity_date, started_at, site_or_well, details, is_sample
+           ) values ($1, $2, $3, 'pump_monitoring', $4, '2026-12-09T00:35:00+08:00'::timestamptz, 'Pavia Plant', '{}'::jsonb, false)
+           returning id`,
+          [orgId, subUserId, subOpId, wedDate],
+        ),
+      true,
+    )
+  ).rows[0].id;
+
+  const extendedOtActId = (
+    await runAs(
+      subUserId,
+      () =>
+        db.query<{ id: string }>(
+          `insert into daily_activities (
+             organization_id, logged_by, lead_operator_id, activity_type, activity_date, started_at, site_or_well, details, is_sample
+           ) values ($1, $2, $3, 'pump_monitoring', $4, '2026-12-09T02:15:00+08:00'::timestamptz, 'Pavia Plant', '{}'::jsonb, false)
+           returning id`,
+          [orgId, subUserId, subOpId, wedDate],
+        ),
+      true,
+    )
+  ).rows[0].id;
+
+  const claimedOtActId = (
+    await runAs(
+      subUserId,
+      () =>
+        db.query<{ id: string }>(
+          `insert into daily_activities (
+             organization_id, logged_by, lead_operator_id, activity_type, activity_date, started_at, site_or_well, details, is_sample
+           ) values ($1, $2, $3, 'pump_monitoring', $4, '2026-12-09T05:00:00+08:00'::timestamptz, 'Pavia Plant', '{}'::jsonb, false)
+           returning id`,
+          [orgId, subUserId, subOpId, wedDate],
+        ),
+      true,
+    )
+  ).rows[0].id;
+
+  // subOpId submits Tue's accomplishment report (claiming claimedOtActId in entries)
+  const tueReportId = (
+    await runAs(
+      subUserId,
+      () =>
+        db.query<{ id: string }>(
+          `insert into accomplishment_reports (
+             organization_id, report_date, shift_type_id, operator_id, submitted_by,
+             assigned_head_id, prepared_by_name, status, entries, is_sample
+           ) values (
+             $1, $2, $3, $4, $5, $6, 'Substitute Op', 'submitted',
+             jsonb_build_array(jsonb_build_object('time', '05:00', 'task', 'Extended OT wrap', 'source_activity_id', $7::text)),
+             false
+           ) returning id`,
+          [orgId, tueDate, eveShiftId, subOpId, subUserId, mgr1Id, claimedOtActId],
+        ),
+      true,
+    )
+  ).rows[0].id;
+
+  // 79b: opId logs 45m early at 23:15 on Tue Rest Day before Wed 00:00-08:00 shift, and submits Wed's report
+  const earlyInActId = (
+    await runAs(
+      assignedUserId,
+      () =>
+        db.query<{ id: string }>(
+          `insert into daily_activities (
+             organization_id, logged_by, lead_operator_id, activity_type, activity_date, started_at, site_or_well, details, is_sample
+           ) values ($1, $2, $3, 'pump_monitoring', $4, '2026-12-08T23:15:00+08:00'::timestamptz, 'Pavia Plant', '{}'::jsonb, false)
+           returning id`,
+          [orgId, assignedUserId, opId, tueDate],
+        ),
+      true,
+    )
+  ).rows[0].id;
+
+  const wedReportId = (
+    await runAs(
+      assignedUserId,
+      () =>
+        db.query<{ id: string }>(
+          `insert into accomplishment_reports (
+             organization_id, report_date, shift_type_id, operator_id, submitted_by,
+             assigned_head_id, prepared_by_name, status, entries, is_sample
+           ) values (
+             $1, $2, $3, $4, $5, $6, 'Assigned Op', 'submitted',
+             '[{"time":"23:15","task":"Early handover check"}]'::jsonb,
+             false
+           ) returning id`,
+          [orgId, wedDate, midShiftId, opId, assignedUserId, mgr1Id],
+        ),
+      true,
+    )
+  ).rows[0].id;
+
+  // Neither operator should receive a false Rest Day reminder on Thu morning (2026-12-10 10:00 Manila)
+  await setAuthUid(db, null);
+  const subRestReminders = (
+    await db.query<{ cnt: number }>(
+      `select generate_accomplishment_reminders($1, '2026-12-10T10:00:00+08:00'::timestamptz) as cnt`,
+      [subUserId],
+    )
+  ).rows[0].cnt;
+  assert.equal(
+    subRestReminders,
+    0,
+    'past-midnight, Rest Day spillover, and source_activity_id-claimed logs must NOT trigger a false Rest Day reminder',
+  );
+
+  const opEarlyReminders = (
+    await db.query<{ cnt: number }>(
+      `select generate_accomplishment_reminders($1, '2026-12-10T10:00:00+08:00'::timestamptz) as cnt`,
+      [assignedUserId],
+    )
+  ).rows[0].cnt;
+  assert.equal(
+    opEarlyReminders,
+    0,
+    '1-hour early-in log before midnight shift must attribute to Wed and NOT trigger a false Tue Rest Day reminder',
+  );
+
+  // Cleanup 079 test records
+  await db.query(`delete from accomplishment_reports where id in ($1, $2)`, [tueReportId, wedReportId]);
+  await db.query(`delete from daily_activities where id in ($1, $2, $3, $4)`, [
+    pastMidActId,
+    extendedOtActId,
+    claimedOtActId,
+    earlyInActId,
+  ]);
+  await db.query(
+    `delete from schedule_assignments where organization_id = $1 and schedule_date in ($2, $3) and operator_id in ($4, $5)`,
+    [orgId, tueDate, wedDate, subOpId, opId],
+  );
+  await db.query(`delete from shift_types where id in ($1, $2, $3)`, [eveShiftId, midShiftId, offShiftId]);
+  await db.query(
+    `delete from notifications
+     where kind in ('report_reminder', 'report_submitted')
+       and (href like $1 or href like $2 or dedupe_key like $3 or dedupe_key like $4)`,
+    [`%${tueReportId}%`, `%${wedReportId}%`, `acc_reminder:${tueDate}:%`, `acc_reminder:${wedDate}:%`],
   );
 }

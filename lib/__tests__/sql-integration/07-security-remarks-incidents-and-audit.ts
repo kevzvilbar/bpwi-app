@@ -600,11 +600,12 @@ export async function runSecurityHardeningAndOrgChart(ctx: SqlIntegrationContext
     '076_incident_reports.sql',
     '077_incident_review_guard_and_policy_probe.sql',
     '078_accomplishment_reminders_and_nudge.sql',
+    '079_shift_window_accomplishment_reminders.sql',
   ]) {
     await db.exec(fs.readFileSync(path.join(MIGRATIONS_DIR, f), 'utf8'));
   }
 
-  // 69g + 71e + 72 + 74 + 76 + 78: setup_health() includes migration 69..78 probes and all pass
+  // 69g + 71e + 72 + 74 + 76 + 78 + 79: setup_health() includes migration 69..79 probes and all pass
   const health69 = await runAs(adminId, async () => {
     const r = await db.query<{ h: { checks: Array<{ migration: number; object: string; ok: boolean }> } }>(
       `select setup_health() as h`,
@@ -623,15 +624,17 @@ export async function runSecurityHardeningAndOrgChart(ctx: SqlIntegrationContext
   assert.equal(m76Checks.length, 4, 'setup_health() should report all 4 migration 076 probes');
   const m78Checks = health69.checks.filter((c) => c.migration === 78);
   assert.equal(m78Checks.length, 4, 'setup_health() should report all 4 migration 078 probes');
+  const m79Checks = health69.checks.filter((c) => c.migration === 79);
+  assert.equal(m79Checks.length, 1, 'setup_health() should report migration 079 probe');
   assert.deepEqual(
     health69.checks.filter((c) => !c.ok),
     [],
-    'every setup_health() probe must pass after migration 078',
+    'every setup_health() probe must pass after migration 079',
   );
   assert.deepEqual(
     health69.checks.filter((c) => c.migration >= 67 && c.migration !== 69).map((c) => c.migration),
-    [67, 68, 70, 71, 71, 71, 71, 72, 72, 72, 73, 74, 74, 74, 75, 76, 76, 76, 76, 77, 78, 78, 78, 78],
-    'setup_health() should probe migrations 067, 068, 070, 071, 072, 073, 074, 075, 076, 077 and 078',
+    [67, 68, 70, 71, 71, 71, 71, 72, 72, 72, 73, 74, 74, 74, 75, 76, 76, 76, 76, 77, 78, 78, 78, 78, 79],
+    'setup_health() should probe migrations 067, 068, 070, 071, 072, 073, 074, 075, 076, 077, 078 and 079',
   );
 
   // 73: the guard itself rejects non-admin API roles (independently of the EXECUTE grant)
