@@ -1,0 +1,262 @@
+/* ---------- Pump frequency monitor: tiles, chart, change log ---------- */
+.pf-controls {
+  align-items: center;
+  gap: 8px;
+}
+.pf-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+.pf-expand {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.pf-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
+  gap: 12px;
+}
+.pf-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+}
+.pf-tile-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.pf-tile-label {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-secondary);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pf-stopped {
+  margin-left: auto;
+  padding: 1px 8px;
+  border: 1px solid var(--danger-border);
+  border-radius: 999px;
+  background: var(--danger-bg);
+  color: var(--danger-fg);
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+.pf-tile-value {
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.pf-meter {
+  display: block;
+  width: 100%;
+  height: 4px;
+}
+.pf-meter-track {
+  fill: var(--border-light);
+}
+.pf-meter-fill {
+  fill: var(--accent);
+}
+.pf-tile-sub {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+.pf-tile-delta {
+  font-size: var(--text-xs);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.pf-tile-delta.is-up,
+.pf-delta.is-up {
+  color: var(--ok-fg);
+}
+.pf-tile-delta.is-down,
+.pf-delta.is-down {
+  color: var(--danger-fg);
+}
+
+.pf-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.pf-chart-detail {
+  flex: 1;
+  min-height: 0;
+}
+.pf-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pf-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 4px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+.pf-chip[aria-pressed='false'] {
+  color: var(--text-muted);
+  background: var(--surface-muted);
+  text-decoration: line-through;
+}
+.pf-chip[aria-pressed='false'] .pf-swatch {
+  opacity: 0.4;
+}
+.pf-chip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.pf-swatch {
+  flex: none;
+}
+
+.pf-plot {
+  position: relative;
+  width: 100%;
+  height: 260px;
+  min-width: 0;
+}
+.pf-plot-detail {
+  flex: 1;
+  height: auto;
+  min-height: 340px;
+}
+.pf-svg {
+  display: block;
+  overflow: visible;
+  border-radius: var(--radius-md);
+  touch-action: pan-y;
+  -webkit-tap-highlight-color: transparent;
+}
+.pf-svg:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+.pf-grid {
+  stroke: var(--border-light);
+  stroke-dasharray: 3 4;
+}
+.pf-axis {
+  font-size: 12px;
+  fill: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.pf-axis-unit {
+  font-weight: 700;
+}
+.pf-cross {
+  stroke: var(--text-muted);
+  stroke-dasharray: 4 4;
+}
+.pf-hit {
+  fill: transparent;
+  cursor: crosshair;
+}
+.pf-tooltip {
+  filter: drop-shadow(0 8px 18px rgba(14, 23, 38, 0.22));
+}
+.pf-tt-box {
+  fill: var(--surface);
+  stroke: var(--border);
+}
+.pf-tt-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  fill: var(--text);
+}
+.pf-tt-label {
+  font-size: 12px;
+  fill: var(--text-secondary);
+}
+.pf-tt-val {
+  font-size: 12px;
+  font-weight: 700;
+  fill: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.pf-tt-muted {
+  fill: var(--text-muted);
+  font-weight: 500;
+}
+.pf-note {
+  margin: 6px 0 0;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+.pf-log .pf-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.pf-delta {
+  font-weight: 700;
+}
+
+/* ---------- expanded / full-screen view ---------- */
+.pf-dialog-body {
+  gap: 18px;
+}
+.pc-dialog:fullscreen .pf-plot-detail {
+  min-height: 52dvh;
+}
+
+@media (max-width: 560px) {
+  /* Keep the chart near the top on phones: tiles become a swipeable row instead of a tall stack. */
+  .pf-tiles {
+    display: flex;
+    gap: 10px;
+    margin-inline: calc(var(--space-4, 16px) * -1);
+    padding-inline: var(--space-4, 16px);
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+  }
+  .pf-tile {
+    flex: 0 0 min(220px, 72%);
+    scroll-snap-align: start;
+  }
+}
+@media (max-width: 768px) {
+  .pf-tile-value {
+    font-size: 24px;
+  }
+  .pf-plot {
+    height: 230px;
+  }
+  .pf-plot-detail {
+    min-height: 300px;
+  }
+}
+@media print {
+  .pf-actions,
+  .pf-chips {
+    display: none;
+  }
+}
+.pf-dialog-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}

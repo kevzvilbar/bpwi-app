@@ -13,7 +13,6 @@ import { EmptyState, SegmentedTabs, SlideOver } from '@/components/ui';
 import PumpFrequencyReadout from '@/components/pump/PumpFrequencyReadout';
 
 const HISTORY_DAYS = 30;
-const TOOLBAR_STYLE = { gap: 8, alignItems: 'center' } as const;
 const DEFAULT_SITE = 'Pavia Plant';
 const RANGES = [
   { id: '1', label: '24 hours' },
@@ -101,6 +100,32 @@ export default function PumpFrequencyMonitorModal({ open, onClose, initialSite }
 
   const latest = useMemo(() => (timeline ? summarizeLatest(timeline) : []), [timeline]);
 
+  const controls = (
+    <div className="row-wrap pf-controls">
+    {sites.length > 1 && (
+      <select
+        className="input"
+        aria-label="Site"
+        value={activeSite ?? ''}
+        onChange={(e) => setSite(e.target.value)}
+      >
+        {sites.map((s) => (
+          <option key={s} value={s}>
+            {s}
+          </option>
+        ))}
+      </select>
+    )}
+    <SegmentedTabs
+      ariaLabel="Time range"
+      size="sm"
+      items={RANGES.map((r) => ({ id: r.id, label: r.label }))}
+      value={range}
+      onChange={setRange}
+    />
+  </div>
+  );
+
   return (
     <SlideOver
       open={open}
@@ -111,29 +136,7 @@ export default function PumpFrequencyMonitorModal({ open, onClose, initialSite }
       size="lg"
     >
       <div className="stack-md">
-        <div className="row-wrap" style={TOOLBAR_STYLE}>
-          {sites.length > 1 && (
-            <select
-              className="input"
-              aria-label="Site"
-              value={activeSite ?? ''}
-              onChange={(e) => setSite(e.target.value)}
-            >
-              {sites.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-          )}
-          <SegmentedTabs
-            ariaLabel="Time range"
-            size="sm"
-            items={RANGES.map((r) => ({ id: r.id, label: r.label }))}
-            value={range}
-            onChange={setRange}
-          />
-        </div>
+        {controls}
 
         {error ? (
           <EmptyState compact title="Could not load pump readings." description="Check your connection and reopen this window." />
@@ -148,7 +151,7 @@ export default function PumpFrequencyMonitorModal({ open, onClose, initialSite }
           />
         ) : (
           <>
-            <PumpFrequencyReadout timeline={timeline} latest={latest} />
+            <PumpFrequencyReadout timeline={timeline} latest={latest} title={`${activeSite} · pump frequency`} controls={controls} />
           </>
         )}
       </div>

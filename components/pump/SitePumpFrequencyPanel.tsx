@@ -59,6 +59,10 @@ export default function SitePumpFrequencyPanel({
   }, [sources, specs, range, nowMs]);
   const latest = useMemo(() => summarizeLatest(timeline), [timeline]);
 
+  const rangeTabs = (
+    <SegmentedTabs ariaLabel="Time range" size="sm" items={RANGES.map((r) => ({ id: r.id, label: r.label }))} value={range} onChange={setRange} />
+  );
+
   return (
     <section className="card card-pad stack-md" aria-label="Pump frequency">
       <div className="row-between-wrap">
@@ -66,7 +70,7 @@ export default function SitePumpFrequencyPanel({
           <strong>Pump Frequency</strong>
           <div className="text-secondary-xs">Set frequency (Hz) of each VFD pump at {siteName}, from Pump Monitoring logs</div>
         </div>
-        <SegmentedTabs ariaLabel="Time range" size="sm" items={RANGES.map((r) => ({ id: r.id, label: r.label }))} value={range} onChange={setRange} />
+        {rangeTabs}
       </div>
       {!hasFrequencies ? (
         <EmptyState
@@ -75,7 +79,7 @@ export default function SitePumpFrequencyPanel({
           description="Log Pump Monitoring with VFD frequencies and they will appear here (last 90 days of this site's logs)."
         />
       ) : (
-        <PumpFrequencyReadout timeline={timeline} latest={latest} />
+        <PumpFrequencyReadout timeline={timeline} latest={latest} title={`${siteName} · pump frequency`} controls={rangeTabs} />
       )}
     </section>
   );
