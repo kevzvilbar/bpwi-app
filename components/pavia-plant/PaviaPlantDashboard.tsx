@@ -1,19 +1,19 @@
 'use client';
 
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { formatShortDayDate } from '@/lib/date';
 import { buildDailyMeterSeries } from '@/lib/sparklines';
 import {
   formatPhp,
   resolvePaviaMeterLabel,
   type PaviaAssetHealth,
-  type PaviaDayMetrics,
   type PaviaPlantAlert,
   type PaviaPlantConfigRow,
   type PaviaPlantSummary,
   type PaviaStockRunwayItem,
 } from '@/lib/pavia-plant-ops';
 import PaviaAssetHealthBoard from '@/components/pavia-plant/PaviaAssetHealthBoard';
+import PaviaProductionCharts from '@/components/pavia-plant/charts/PaviaProductionCharts';
 import WaterQualityTrendChart from '@/components/WaterQualityTrendChart';
 import { AlertBanner, Badge, ChipButton, Sparkline, StatCard } from '@/components/ui';
 import { formatNumber as fmtNum } from '@/lib/number-format';
@@ -35,43 +35,6 @@ interface PaviaPlantDashboardProps {
   canLogReadings: boolean;
   canManageCosts: boolean;
   onLogMissingDate: (date: string) => void;
-}
-
-function ChartCard({
-  title,
-  subtitle,
-  legend,
-  children,
-}: {
-  title: string;
-  subtitle?: string;
-  legend?: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <div className="card card-pad stack-xs">
-      <div className="row-between-wrap">
-        <div>
-          <strong style={{ fontSize: 13.5 }}>{title}</strong>
-          {subtitle && <div className="text-secondary-xs">{subtitle}</div>}
-        </div>
-        {legend && <div className="row-wrap" style={{ gap: 10 }}>{legend}</div>}
-      </div>
-      {children}
-    </div>
-  );
-}
-
-function LegendDot({ color, label }: { color: string; label: string }) {
-  return (
-    <span className="row-xs text-secondary-xs" style={{ alignItems: 'center', gap: 4 }}>
-      <span
-        aria-hidden="true"
-        style={{ display: 'inline-block', width: 9, height: 9, borderRadius: 2, background: color }}
-      />
-      <span>{label}</span>
-    </span>
-  );
 }
 
 /**
@@ -189,41 +152,6 @@ export default function PaviaPlantDashboard({
       : totals.maxProductTurbidityNtu !== null && totals.maxProductTurbidityNtu > paviaTargetTurbidityNtu
         ? 'warn'
         : 'default';
-
-  const visibleWaterDays: PaviaDayMetrics[] = chartDays.filter(
-    (d) => d.intakeRawM3 !== null || d.distributionM3 !== null || d.freeWaterM3 !== null || d.backwashM3 > 0,
-  );
-  const maxWaterM3 = Math.max(
-    1,
-    ...visibleWaterDays.flatMap((d) => [
-      d.intakeRawM3 ?? 0,
-      d.totalDeliveredM3 ?? 0,
-      d.backwashM3,
-    ]),
-  );
-
-  const visiblePowerDays: PaviaDayMetrics[] = chartDays.filter((d) => d.powerKwh !== null);
-  const maxPowerKwh = Math.max(1, ...visiblePowerDays.map((d) => d.powerKwh ?? 0));
-
-  const visibleCostDays: PaviaDayMetrics[] = canManageCosts
-    ? chartDays.filter(
-        (d) =>
-          (d.productionCostPhp ?? 0) > 0 ||
-          d.totalChemCostPhp > 0 ||
-          d.gensetDieselCostPhp > 0 ||
-          d.newBagFilterCostPhp > 0,
-      )
-    : [];
-  const maxCostPhp = Math.max(
-    1,
-    ...visibleCostDays.map(
-      (d) => (d.productionCostPhp ?? d.totalChemCostPhp + d.gensetDieselCostPhp) + d.newBagFilterCostPhp,
-    ),
-  );
-
-  const svgWidth = Math.max(360, chartDays.length * 26 + 44);
-  const svgHeight = 148;
-  const plotH = 110;
 
   return (
     <div className="stack-md">
@@ -601,147 +529,7 @@ export default function PaviaPlantDashboard({
               {chartsOpen ? 'Hide Charts' : 'Show Charts'}
             </button>
           </div>
-          {chartsOpen && (
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(min(310px, 100%), 1fr))',
-            gap: 12,
-          }}
-        >
-          <ChartCard
-            title="Daily Water Production (m³)"
-            subtitle="Intake Raw vs Delivered (Dist + Free) vs Backwash"
-            legend={
-              <>
-                <LegendDot color="#0284c7" label="Intake Raw" />
-                <LegendDot color="#059669" label="Delivered" />
-                <LegendDot color="#d97706" label="Backwash" />
-              </>
-            }
-          >
-            <div className="scroll-x">
-              <svg
-                width={svgWidth}
-                height={svgHeight}
-                viewBox={`0 0 ${svgWidth} ${svgHeight}`}
-                style={{ width: '100%', minWidth: svgWidth, display: 'block' }}
-                role="img"
-                aria-label="Daily water production chart"
-              >
-                {chartDays.map((d, idx) => {
-                  const x = 16 + idx * 26;
-                  const hIn = ((d.intakeRawM3 ?? 0) / maxWaterM3) * plotH;
-                  const hDel = ((d.totalDeliveredM3 ?? 0) / maxWaterM3) * plotH;
-                  const hBw = (d.backwashM3 / maxWaterM3) * plotH;
-                  return (
-                    <g key={`w-${d.date}`}>
-                      <title>{`${d.date}: Intake ${fmtNum(d.intakeRawM3, 1)} m³, Delivered ${fmtNum(d.totalDeliveredM3, 1)} m³, BW ${fmtNum(d.backwashM3, 1)} m³`}</title>
-                      <rect x={x} y={12 + plotH - hIn} width={6} height={Math.max(1, hIn)} rx={1.5} fill="#0284c7" />
-                      <rect x={x + 7} y={12 + plotH - hDel} width={6} height={Math.max(1, hDel)} rx={1.5} fill="#059669" />
-                      <rect x={x + 14} y={12 + plotH - hBw} width={5} height={Math.max(1, hBw)} rx={1.5} fill="#d97706" />
-                      <text x={x + 9} y={svgHeight - 6} textAnchor="middle" fontSize="9" fill="var(--text-secondary)">
-                        {d.date.slice(8)}
-                      </text>
-                    </g>
-                  );
-                })}
-              </svg>
-            </div>
-          </ChartCard>
-
-          <ChartCard
-            title="Daily Power Consumption (kWh)"
-            subtitle="Includes shared Power Meter Multiplier"
-            legend={<LegendDot color="#7c3aed" label="kWh" />}
-          >
-            <div className="scroll-x">
-              <svg
-                width={svgWidth}
-                height={svgHeight}
-                viewBox={`0 0 ${svgWidth} ${svgHeight}`}
-                style={{ width: '100%', minWidth: svgWidth, display: 'block' }}
-                role="img"
-                aria-label="Daily power consumption chart"
-              >
-                {chartDays.map((d, idx) => {
-                  const x = 16 + idx * 26;
-                  const val = d.powerKwh ?? 0;
-                  const hPwr = (val / maxPowerKwh) * plotH;
-                  return (
-                    <g key={`p-${d.date}`}>
-                      <title>{`${d.date}: ${fmtNum(d.powerKwh, 1)} kWh (${d.specificEnergyDistKwhPerM3?.toFixed(2) ?? '—'} kWh/m³ Dist)`}</title>
-                      <rect
-                        x={x + 3}
-                        y={12 + plotH - hPwr}
-                        width={14}
-                        height={val > 0 ? Math.max(2, hPwr) : 1}
-                        rx={2}
-                        fill="#7c3aed"
-                        opacity={val > 0 ? 1 : 0.25}
-                      />
-                      <text x={x + 10} y={svgHeight - 6} textAnchor="middle" fontSize="9" fill="var(--text-secondary)">
-                        {d.date.slice(8)}
-                      </text>
-                    </g>
-                  );
-                })}
-              </svg>
-            </div>
-          </ChartCard>
-
-          {canManageCosts && (
-            <ChartCard
-              title="Daily Cost Breakdown (₱)"
-              subtitle="Grid Power + Genset Diesel + Chemicals + New 5 µm Bag Filters (Washed = ₱0)"
-              legend={
-                <>
-                  <LegendDot color="#7c3aed" label="Power ₱" />
-                  <LegendDot color="#ea580c" label="Diesel ₱" />
-                  <LegendDot color="#0284c7" label="Chem ₱" />
-                  <LegendDot color="#0f766e" label="New Bags ₱" />
-                </>
-              }
-            >
-              <div className="scroll-x">
-                <svg
-                  width={svgWidth}
-                  height={svgHeight}
-                  viewBox={`0 0 ${svgWidth} ${svgHeight}`}
-                  style={{ width: '100%', minWidth: svgWidth, display: 'block' }}
-                  role="img"
-                  aria-label="Daily production cost chart"
-                >
-                  {chartDays.map((d, idx) => {
-                    const x = 16 + idx * 26;
-                    const pCost = d.powerCostPhp ?? 0;
-                    const dCost = d.gensetDieselCostPhp;
-                    const cCost = d.totalChemCostPhp;
-                    const bCost = d.newBagFilterCostPhp;
-                    const hP = (pCost / maxCostPhp) * plotH;
-                    const hD = (dCost / maxCostPhp) * plotH;
-                    const hC = (cCost / maxCostPhp) * plotH;
-                    const hB = (bCost / maxCostPhp) * plotH;
-                    const yBase = 12 + plotH;
-                    return (
-                      <g key={`c-${d.date}`}>
-                        <title>{`${d.date}: Power ${formatPhp(pCost)}, Diesel ${formatPhp(dCost)}, Chem ${formatPhp(cCost)}, New Bags ${formatPhp(bCost)}`}</title>
-                        <rect x={x + 3} y={yBase - hP} width={14} height={hP} fill="#7c3aed" />
-                        <rect x={x + 3} y={yBase - hP - hD} width={14} height={hD} fill="#ea580c" />
-                        <rect x={x + 3} y={yBase - hP - hD - hC} width={14} height={hC} fill="#0284c7" />
-                        <rect x={x + 3} y={yBase - hP - hD - hC - hB} width={14} height={hB} fill="#0f766e" />
-                        <text x={x + 10} y={svgHeight - 6} textAnchor="middle" fontSize="9" fill="var(--text-secondary)">
-                          {d.date.slice(8)}
-                        </text>
-                      </g>
-                    );
-                  })}
-                </svg>
-              </div>
-            </ChartCard>
-          )}
-        </div>
-          )}
+          {chartsOpen && <PaviaProductionCharts days={chartDays} canManageCosts={canManageCosts} />}
         </div>
       )}
     </div>

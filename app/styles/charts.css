@@ -1,0 +1,545 @@
+/*
+ * Pavia production charts (components/pavia-plant/charts/*).
+ * Plain CSS on the shared design tokens, so dark mode and high contrast follow automatically.
+ * No inline styles are used by these components (keeps the CSP / inline-style ratchet happy).
+ */
+
+.pc-grid-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(330px, 100%), 1fr));
+  gap: 14px;
+}
+
+/* ---------- card ---------- */
+.pc-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 16px 18px 14px;
+  background: var(--surface-card);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  transition: box-shadow 0.18s ease, border-color 0.18s ease;
+}
+.pc-card:hover {
+  box-shadow: var(--shadow-md);
+  border-color: var(--border);
+}
+.pc-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.pc-card-titles {
+  min-width: 0;
+}
+.pc-card-titles h3 {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+.pc-card-titles p {
+  margin: 3px 0 0;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--text-secondary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.pc-headline {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+.pc-headline strong {
+  font-size: 26px;
+  line-height: 1.1;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.pc-headline span {
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+/* ---------- buttons / chips / segmented ---------- */
+.pc-icon-btn {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.pc-icon-btn:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+.pc-icon-btn:focus-visible,
+.pc-chip:focus-visible,
+.pc-seg-btn:focus-visible,
+.pc-svg:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.pc-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 30px;
+  padding: 4px 11px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.pc-chip:hover {
+  background: var(--surface-hover);
+}
+.pc-chip[aria-pressed='false'] {
+  color: var(--text-muted);
+  text-decoration: line-through;
+  background: transparent;
+}
+.pc-seg {
+  display: inline-flex;
+  padding: 3px;
+  gap: 2px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-muted);
+}
+.pc-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 5px 13px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.pc-seg-btn:hover {
+  color: var(--text);
+}
+.pc-seg-btn[aria-pressed='true'] {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-sm), 0 0 0 1px var(--border-light);
+}
+
+/* ---------- plot ---------- */
+.pc-plot {
+  position: relative;
+  width: 100%;
+  height: 216px;
+  min-width: 0;
+  margin-top: auto; /* line the plots up across cards whose legends wrap differently */
+}
+.pc-plot-detail {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+.pc-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  border-radius: var(--radius-md);
+  touch-action: pan-y;
+  -webkit-tap-highlight-color: transparent;
+}
+.pc-axis-text {
+  font-size: 12px;
+  fill: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.pc-axis-text[data-on='true'] {
+  fill: var(--text);
+  font-weight: 700;
+}
+.pc-grid {
+  stroke: var(--border-light);
+  stroke-dasharray: 3 4;
+}
+.pc-baseline {
+  stroke: var(--border-strong);
+}
+.pc-bar {
+  transition: opacity 0.15s ease;
+}
+.pc-svg[data-hover='true'] .pc-bar:not([data-on='true']) {
+  opacity: 0.45;
+}
+.pc-cursor {
+  fill: var(--surface-hover);
+  opacity: 0.7;
+}
+.pc-cursor-line {
+  stroke: var(--border-strong);
+  stroke-dasharray: 3 3;
+}
+.pc-point {
+  stroke: var(--surface);
+  stroke-width: 1.5;
+}
+.pc-nodata {
+  fill: var(--border-strong);
+}
+.pc-avg {
+  stroke: var(--text-muted);
+  stroke-dasharray: 5 5;
+  opacity: 0.7;
+}
+.pc-avg-text {
+  font-size: 12px;
+  fill: var(--text-muted);
+}
+.pc-hit {
+  fill: transparent;
+  cursor: crosshair;
+}
+.pc-tooltip {
+  filter: drop-shadow(0 8px 18px rgba(14, 23, 38, 0.22));
+}
+.pc-tt-box {
+  fill: var(--surface);
+  stroke: var(--border);
+}
+.pc-tt-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  fill: var(--text);
+}
+.pc-tt-label {
+  font-size: 12px;
+  fill: var(--text-secondary);
+}
+.pc-tt-val {
+  font-size: 12px;
+  font-weight: 700;
+  fill: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.pc-tt-muted {
+  fill: var(--text-muted);
+  font-weight: 500;
+}
+.pc-tt-strong {
+  font-weight: 800;
+  fill: var(--text);
+}
+.pc-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pc-bar {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    animation: pc-grow 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+  .pc-line {
+    stroke-dasharray: 2000;
+    stroke-dashoffset: 0;
+    animation: pc-draw 0.9s ease-out both;
+  }
+  .pc-dialog[open] {
+    animation: pc-pop 0.2s ease-out;
+  }
+  .pc-dialog[open]::backdrop {
+    animation: pc-fade 0.2s ease-out;
+  }
+}
+@keyframes pc-grow {
+  from { transform: scaleY(0); }
+}
+@keyframes pc-draw {
+  from { stroke-dashoffset: 2000; }
+}
+@keyframes pc-pop {
+  from { opacity: 0; transform: translateY(10px) scale(0.985); }
+}
+@keyframes pc-fade {
+  from { opacity: 0; }
+}
+
+/* ---------- detail dialog ---------- */
+.pc-dialog {
+  width: min(1180px, 94vw);
+  max-width: none;
+  height: min(90dvh, 860px);
+  max-height: none;
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+.pc-dialog::backdrop {
+  background: rgba(8, 15, 26, 0.58);
+  backdrop-filter: blur(4px);
+}
+.pc-dialog:fullscreen {
+  width: 100vw;
+  height: 100dvh;
+  border: 0;
+  border-radius: 0;
+}
+.pc-dialog-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.pc-dialog-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 16px;
+  padding: 18px 24px 16px;
+  border-bottom: 1px solid var(--border-light);
+}
+.pc-dialog-titles {
+  min-width: 0;
+  flex: 1 1 280px;
+}
+.pc-dialog-titles h2 {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+.pc-dialog-titles p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.pc-dialog-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.pc-dialog-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+  padding: 18px 24px 24px;
+  overflow-y: auto;
+}
+.pc-dialog-plot {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 340px;
+  padding: 8px 4px 0;
+}
+
+/* ---------- stats ---------- */
+.pc-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+}
+.pc-stat {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  padding: 14px 16px;
+  border: 1px solid var(--border-light);
+  border-radius: 14px;
+  background: var(--surface-muted);
+}
+.pc-stat-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.pc-stat strong {
+  font-size: 22px;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+  font-variant-numeric: tabular-nums;
+}
+.pc-stat-sub {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.pc-stat-warn {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--warn-fg);
+}
+.pc-stat-total {
+  background: var(--header-bg);
+  border-color: transparent;
+  color: var(--header-fg);
+}
+.pc-stat-total .pc-stat-label,
+.pc-stat-total .pc-stat-sub {
+  color: rgba(255, 255, 255, 0.75);
+}
+.pc-stat-total .pc-stat-warn {
+  color: #fcd34d;
+}
+
+/* ---------- table view ---------- */
+.pc-table-wrap {
+  flex: 1;
+  min-height: 260px;
+  overflow: auto;
+  border: 1px solid var(--border-light);
+  border-radius: 14px;
+}
+.pc-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.pc-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 11px 16px;
+  text-align: right;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+.pc-table thead th:first-child,
+.pc-table tbody th {
+  text-align: left;
+}
+.pc-table tbody th {
+  padding: 9px 16px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+.pc-table td {
+  padding: 9px 16px;
+  text-align: right;
+  white-space: nowrap;
+}
+.pc-table tbody tr {
+  border-bottom: 1px solid var(--border-light);
+}
+.pc-table tbody tr:hover {
+  background: var(--surface-hover);
+}
+.pc-td-empty {
+  color: var(--text-muted);
+}
+.pc-td-total {
+  font-weight: 700;
+}
+
+/* ---------- small screens: the dialog becomes a full-screen sheet ---------- */
+@media (max-width: 768px) {
+  .pc-card {
+    padding: 14px;
+  }
+  .pc-icon-btn {
+    width: 44px;
+    height: 44px;
+  }
+  .pc-chip {
+    min-height: 36px;
+  }
+  .pc-dialog {
+    width: 100vw;
+    height: 100dvh;
+    border: 0;
+    border-radius: 0;
+  }
+  .pc-dialog-head {
+    padding: 12px 14px;
+  }
+  .pc-dialog-body {
+    padding: 14px;
+  }
+  /* Chart first, then the numbers: stats must not push the chart below the fold on phones. */
+  .pc-dialog-plot,
+  .pc-table-wrap {
+    order: 1;
+  }
+  .pc-stats {
+    order: 2;
+  }
+  .pc-dialog-plot {
+    min-height: 300px;
+  }
+  .pc-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pc-stat strong {
+    font-size: 19px;
+  }
+  .pc-table thead th,
+  .pc-table tbody th,
+  .pc-table td {
+    padding: 10px 12px;
+  }
+}
+
+@media print {
+  .pc-dialog {
+    display: none !important;
+  }
+  .pc-card {
+    break-inside: avoid;
+    box-shadow: none;
+  }
+}
