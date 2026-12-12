@@ -583,6 +583,7 @@
 }
 
 .pavia-log-table[data-show='water'] [data-col-group]:not([data-col-group='water']),
+.pavia-log-table[data-show='quality'] [data-col-group]:not([data-col-group='quality']),
 .pavia-log-table[data-show='power'] [data-col-group]:not([data-col-group='power']),
 .pavia-log-table[data-show='chem'] [data-col-group]:not([data-col-group='chem']),
 .pavia-log-table[data-show='cost'] [data-col-group]:not([data-col-group='cost']) {
