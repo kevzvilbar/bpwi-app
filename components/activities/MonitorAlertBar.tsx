@@ -1,5 +1,6 @@
 'use client';
 
+import { otherDayLabel } from '@/lib/activity-review-queue';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { supabaseBrowser } from '@/lib/supabase/client';
@@ -53,14 +54,6 @@ export interface MonitorAlertBarProps {
   /** Day currently on screen, so the bar can say when a log is from another day. */
   currentDate?: string;
   onShowRevised?: () => void;
-}
-
-/** "Dec 8" from a YYYY-MM-DD string; empty when the log is on the day already on screen. */
-function otherDayLabel(date: string, currentDate?: string): string {
-  if (!currentDate || date === currentDate) return '';
-  const d = new Date(`${date}T00:00:00Z`);
-  if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 }
 
 /**

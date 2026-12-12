@@ -10,7 +10,9 @@ import PmCompleteModal from '@/components/PmCompleteModal';
 import { USER_SIGNATURE_UPDATED_EVENT } from '@/components/SignaturePadModal';
 import MobileActivitiesAndSchedule, { type MobileArea, type MobileOp, type MobileShift } from '@/components/MobileActivitiesAndSchedule';
 import MobileTaskCard, { type MobileActType, type MobileTask } from '@/components/MobileTaskCard';
-import { ACTIVITY_BY_ID, canEditActivity, type DailyActivityRow } from '@/lib/activity-types';
+import { ACTIVITY_BY_ID, type DailyActivityRow } from '@/lib/activity-types';
+import MobileFlaggedBanner from '@/components/activities/MobileFlaggedBanner';
+import { flaggedForMe, inReviewWindow, mergeReviewRows, sortForReview } from '@/lib/activity-review-queue';
 import { resolveActivityReviewer, type ActivityProfileLookup } from '@/lib/activity-report-parameters';
 import { formatShortDayDate, manilaToday } from '@/lib/date';
 import { formatShiftCode } from '@/lib/roster-helpers';
@@ -94,6 +96,8 @@ export default function MobileView(p: {
   tasks: MobileTask[];
   activityTypes: MobileActType[];
   initialActivities?: DailyActivityRow[];
+  /** Flagged + resubmitted logs from the last 14 days (any day), for the field banner. */
+  initialReviewQueue?: DailyActivityRow[];
   pmLocations?: PmLocationRow[];
   gensets?: GensetRow[];
   snapshotSavedAt?: string | null;
@@ -144,6 +148,11 @@ export default function MobileView(p: {
 
   useEffect(() => setTasks(p.tasks), [p.tasks]);
   useEffect(() => setActivities(p.initialActivities ?? []), [p.initialActivities]);
+  // Flagged/resubmitted logs from other days (the day list above holds only p.date).
+  const [reviewRows, setReviewRows] = useState<DailyActivityRow[]>(p.initialReviewQueue ?? []);
+  // Flagged logs fixed while offline: hidden from the banner until the queued save syncs.
+  const [fixedOffline, setFixedOffline] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => setReviewRows(p.initialReviewQueue ?? []), [p.initialReviewQueue]);
   const [mySignature, setMySignature] = useState<string | null>(p.userSignatureData ?? null);
 
   useEffect(() => {
@@ -189,15 +198,21 @@ export default function MobileView(p: {
             if (!rec?.id) return;
             if (payload.eventType === 'DELETE') {
               setActivities((prev) => prev.filter((x) => x.id !== rec.id));
+              setReviewRows((prev) => prev.filter((x) => x.id !== rec.id));
               return;
             }
-            if (rec.activity_date !== p.date) return;
+            if (rec.activity_date !== p.date) {
+              if (inReviewWindow(rec.activity_date, p.today)) {
+                setReviewRows((prev) => (prev.some((x) => x.id === rec.id) ? prev.map((x) => (x.id === rec.id ? rec : x)) : [...prev, rec]));
+              }
+              return;
+            }
             setActivities((prev) => (prev.some((x) => x.id === rec.id) ? prev.map((x) => (x.id === rec.id ? rec : x)) : [rec, ...prev]));
           },
         },
       ],
     });
-  }, [p.date, router]);
+  }, [p.date, p.today, router]);
 
   useEffect(() => {
     const syncClockAndOnline = () => {
@@ -252,6 +267,7 @@ export default function MobileView(p: {
       tasks,
       activityTypes: p.activityTypes,
       recentActivities: activities,
+      reviewQueue: reviewRows,
       pmLocations,
       gensets: p.gensets,
       canManagePmLocations: Boolean(p.canManagePmLocations),
@@ -260,7 +276,7 @@ export default function MobileView(p: {
     p.disableSnapshotSave, p.userId, p.orgId, p.error, online, p.role, p.operatorId,
     p.canClosePm, p.canLogActivity, p.canLogSampleActivity, p.canVerifyActivity,
     p.date, p.operators, p.shifts, p.areas, p.assignments, p.yesterdayAssignments,
-    p.standby, tasks, p.activityTypes, activities, pmLocations, p.gensets, p.canManagePmLocations,
+    p.standby, tasks, p.activityTypes, activities, reviewRows, pmLocations, p.gensets, p.canManagePmLocations,
   ]);
 
   useEffect(() => () => { if (undoTimerRef.current) clearTimeout(undoTimerRef.current); }, []);
@@ -269,6 +285,9 @@ export default function MobileView(p: {
     const onSynced = (ev: Event) => {
       const rows = (ev as CustomEvent<{ rows?: DailyActivityRow[] }>).detail?.rows;
       if (!Array.isArray(rows) || rows.length === 0) return;
+      const syncedIds = new Set(rows.map((r) => r.id));
+      setFixedOffline((prev) => (prev.size === 0 ? prev : new Set([...prev].filter((id) => !syncedIds.has(id)))));
+      setReviewRows((prev) => prev.map((x) => rows.find((r) => r.id === x.id) ?? x));
       const forDate = rows.filter((r) => r.activity_date === p.date);
       if (forDate.length === 0) return;
       setActivities((prev) => {
@@ -341,7 +360,7 @@ export default function MobileView(p: {
 
   const scopedActivities = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return activities.filter((a) => {
+    return sortForReview(activities).filter((a) => {
       if (!p.canVerifyActivity) {
         const isMine =
           (p.userId && a.logged_by === p.userId) ||
@@ -356,6 +375,11 @@ export default function MobileView(p: {
       return metaLabel.includes(q) || areaLabel.includes(q) || (a.site_or_well ?? '').toLowerCase().includes(q) || (a.block_lot ?? '').toLowerCase().includes(q) || (a.notes ?? '').toLowerCase().includes(q);
     });
   }, [activities, areaBy, search, selectedOp, p.canVerifyActivity, p.userId, p.operatorId]);
+  // Flagged logs this user must fix, across the whole review window (not just today), oldest first.
+  const myFlagged = useMemo(
+    () => flaggedForMe(mergeReviewRows(reviewRows, activities), p.userId, p.role === 'admin').filter((a) => !fixedOffline.has(a.id)),
+    [reviewRows, activities, fixedOffline, p.userId, p.role],
+  );
 
   async function toggleTaskStatus(
     t: MobileTask,
@@ -726,60 +750,16 @@ export default function MobileView(p: {
 
       {msg && <AlertBanner tone="danger">{msg}</AlertBanner>}
 
-      {(() => {
-        const myFlagged = scopedActivities.filter(
-          (a) => a.status === 'flagged' && canEditActivity(a, p.userId, p.role === 'admin'),
-        );
-        if (myFlagged.length === 0) return null;
-        const first = myFlagged[0];
-        const firstLabel = ACTIVITY_BY_ID[first.activity_type]?.label ?? first.activity_type;
-        const profileMap = new Map((p.profiles ?? []).map((u) => [u.id, u]));
-        const firstReviewer = resolveActivityReviewer(first, profileMap);
-        return (
-          <AlertBanner
-            tone="danger"
-            action={
-              myFlagged.length === 1 ? (
-                <button
-                  type="button"
-                  className="btn btn-sm btn-primary"
-                  onClick={() => {
-                    setLinkedPmForLog(null);
-                    setEditingActivity(first);
-                    setLoggerOpen(true);
-                  }}
-                >
-                  Fix &amp; Resubmit
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="btn btn-sm btn-primary"
-                  onClick={() => setTab('activities')}
-                >
-                  View Flagged ({myFlagged.length})
-                </button>
-              )
-            }
-          >
-            {myFlagged.length === 1 ? (
-              <span>
-                <b>
-                  Flagged log{firstReviewer ? ` (${firstReviewer.name})` : ''}:
-                </b>{' '}
-                {firstLabel}
-                {first.site_or_well ? ` — ${first.site_or_well}` : ''}
-                {first.review_note ? ` · "${first.review_note}"` : ' — needs correction.'}
-              </span>
-            ) : (
-              <span>
-                <b>{myFlagged.length} flagged logs need correction.</b>
-                {first.review_note ? ` Latest note: "${first.review_note}"` : ''}
-              </span>
-            )}
-          </AlertBanner>
-        );
-      })()}
+      <MobileFlaggedBanner
+        flagged={myFlagged}
+        profiles={p.profiles}
+        currentDate={p.date}
+        onFix={(act) => {
+          setLinkedPmForLog(null);
+          setEditingActivity(act);
+          setLoggerOpen(true);
+        }}
+      />
 
       {tab === 'tasks' && (
         <>
@@ -904,7 +884,14 @@ export default function MobileView(p: {
           }}
           onSaved={(act, opts) => {
             if (!opts?.offline) {
-              setActivities((prev) => (prev.some((x) => x.id === act.id) ? prev.map((x) => (x.id === act.id ? act : x)) : [act, ...prev]));
+              // Only the day on screen belongs in the day list; other-day edits (from the flagged banner) go to the queue.
+              if (act.activity_date === p.date) {
+                setActivities((prev) => (prev.some((x) => x.id === act.id) ? prev.map((x) => (x.id === act.id ? act : x)) : [act, ...prev]));
+              }
+              setReviewRows((prev) => (prev.some((x) => x.id === act.id) ? prev.map((x) => (x.id === act.id ? act : x)) : prev));
+            } else if (editingActivity?.status === 'flagged') {
+              const fixedId = editingActivity.id;
+              setFixedOffline((prev) => new Set(prev).add(fixedId));
             }
             if (opts?.linkedWarning) {
               setMsg(opts.linkedWarning);

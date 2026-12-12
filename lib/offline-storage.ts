@@ -98,6 +98,8 @@ export interface FieldReferenceSnapshot {
   tasks: FieldSnapshotTask[];
   activityTypes: FieldSnapshotActType[];
   recentActivities: DailyActivityRow[];
+  /** Flagged + resubmitted logs from the last 14 days (any day). Missing in snapshots saved by older versions. */
+  reviewQueue?: DailyActivityRow[];
   pmLocations?: PmLocationRow[];
   gensets?: GensetRow[];
   canManagePmLocations?: boolean;

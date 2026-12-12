@@ -5,6 +5,8 @@ import {
   inReviewWindow,
   isRevisedLog,
   mergeReviewRows,
+  otherDayLabel,
+  pruneReviewWindow,
   needsReviewAttention,
   reviewWindowStart,
   revisedForReviewer,
@@ -89,5 +91,14 @@ describe('review queue helpers', () => {
     assert.equal(inReviewWindow('2026-11-28', '2026-12-12'), true);
     assert.equal(inReviewWindow('2026-11-27', '2026-12-12'), false);
     assert.equal(inReviewWindow('2026-12-13', '2026-12-12'), false);
+  });
+
+  it('labels logs from another day and drops rows outside the window', () => {
+    assert.equal(otherDayLabel('2026-12-01', '2026-12-06'), 'Dec 1');
+    assert.equal(otherDayLabel('2026-12-06', '2026-12-06'), '');
+    assert.equal(otherDayLabel('2026-12-01'), '');
+    assert.equal(otherDayLabel('not-a-date', '2026-12-06'), '');
+    const kept = pruneReviewWindow([{ activity_date: '2026-11-01' }, { activity_date: '2026-12-02' }], '2026-12-06');
+    assert.deepEqual(kept, [{ activity_date: '2026-12-02' }]);
   });
 });

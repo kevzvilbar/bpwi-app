@@ -71,3 +71,16 @@ export function reviewWindowStart(today: string, days = REVIEW_WINDOW_DAYS): str
 export function inReviewWindow(date: string, today: string, days = REVIEW_WINDOW_DAYS): boolean {
   return date >= reviewWindowStart(today, days) && date <= today;
 }
+
+/** "Dec 8" for a log on another day than `currentDate`; empty when it is on the day already on screen. */
+export function otherDayLabel(date: string, currentDate?: string): string {
+  if (!currentDate || date === currentDate) return '';
+  const d = new Date(`${date}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+}
+
+/** Drops rows that fell out of the review window (a phone that stayed offline for days). */
+export function pruneReviewWindow<T extends { activity_date: string }>(rows: readonly T[], today: string): T[] {
+  return rows.filter((r) => inReviewWindow(r.activity_date, today));
+}

@@ -15,6 +15,7 @@ import {
   PM_TASK_COLUMNS,
   PM_TASK_COLUMNS_LEGACY,
 } from '@/lib/query-columns';
+import { pruneReviewWindow, reviewWindowStart } from '@/lib/activity-review-queue';
 import { getErrorMessage } from '@/lib/error-utils';
 import { isMissingSignatureSchemaError } from '@/lib/signature-utils';
 import type { DailyActivityRow } from '@/lib/activity-types';
@@ -127,7 +128,7 @@ export default function FieldOfflineShell() {
         const pmTo = addIsoDays(targetDate, 30);
         const ownActFilter = !perms.canVerifyActivity ? buildOwnActivityOrFilter(user.id, operatorId) : null;
 
-        const [areasPrimary, ops, profilesRes, shifts, allAsg, standby, tasksPrimary, actTypes, dailyActs, locationsRes, paviaTodayRes, gensetsRes, openGensetAsgRes] = await Promise.all([
+        const [areasPrimary, ops, profilesRes, shifts, allAsg, standby, tasksPrimary, actTypes, dailyActs, locationsRes, paviaTodayRes, gensetsRes, openGensetAsgRes, reviewQueueRes] = await Promise.all([
           sb.from('area_codes').select('id, code, name, category, sub_sites'),
           sb
             .from('operators')
@@ -167,6 +168,20 @@ export default function FieldOfflineShell() {
           sb.from('pavia_plant_daily_readings').select('id').eq('reading_date', targetDate).limit(1),
           sb.from('gensets').select('id, control_no, brand_model, kva_rating, fuel_type, status, current_location, notes').order('control_no'),
           sb.from('genset_assignments').select('genset_id, effective_from').is('effective_to', null),
+          // Flagged + resubmitted logs from the last 14 days (any day) so the field banner is not limited to today.
+          (() => {
+            let q = sb
+              .from('daily_activities')
+              .select(DAILY_ACTIVITY_LIST_COLUMNS)
+              .gte('activity_date', reviewWindowStart(targetDate))
+              .lte('activity_date', targetDate)
+              .or('status.eq.flagged,and(status.eq.submitted,review_note.not.is.null)')
+              .order('activity_date', { ascending: true })
+              .order('created_at', { ascending: true })
+              .limit(200);
+            if (ownActFilter) q = q.or(ownActFilter);
+            return q;
+          })(),
         ]);
 
         let tasksData = (tasksPrimary.data ?? []) as FieldSnapshotTask[];
@@ -270,6 +285,9 @@ export default function FieldOfflineShell() {
           recentActivities: dailyActs.error
             ? (cachedForUser?.recentActivities ?? [])
             : ((dailyActs.data ?? []) as DailyActivityRow[]),
+          reviewQueue: reviewQueueRes.error
+            ? (cachedForUser?.reviewQueue ?? [])
+            : ((reviewQueueRes.data ?? []) as DailyActivityRow[]),
           pmLocations: locationsRes.error
             ? (cachedForUser?.pmLocations ?? [])
             : ((locationsRes.data ?? []) as PmLocationRow[]),
@@ -438,6 +456,7 @@ export default function FieldOfflineShell() {
         tasks={snapshot.tasks}
         activityTypes={snapshot.activityTypes}
         initialActivities={effectiveActivities}
+        initialReviewQueue={pruneReviewWindow(snapshot.reviewQueue ?? [], liveToday)}
         pmLocations={snapshot.pmLocations ?? []}
         gensets={snapshot.gensets ?? []}
         snapshotSavedAt={snapshot.savedAt}

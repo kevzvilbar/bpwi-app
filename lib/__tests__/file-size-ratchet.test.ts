@@ -28,7 +28,7 @@ const GRANDFATHERED_CEILINGS: Record<string, number> = {
   'components/InventoryModals.tsx': 1035,
   'components/pavia-plant/PaviaDailyReadingModal.tsx': 993,
   'components/Nav.tsx': 967,
-  'components/MobileView.tsx': 960,
+  'components/MobileView.tsx': 947,
   'components/Setup.tsx': 914,
   'lib/offline-sync-core.ts': 861,
   'components/GensetsManager.tsx': 857,

@@ -2,6 +2,8 @@ import { render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import FieldOfflineShell from '@/components/FieldOfflineShell';
 import type { FieldReferenceSnapshot } from '@/lib/offline-queue';
+import type { DailyActivityRow } from '@/lib/activity-types';
+import { addIsoDays, manilaToday } from '@/lib/date';
 
 const loadSnapshotMock = vi.fn<() => Promise<FieldReferenceSnapshot | null>>();
 const saveSnapshotMock = vi.fn<() => Promise<boolean>>();
@@ -94,5 +96,56 @@ describe('FieldOfflineShell', () => {
     expect(screen.getByText(/Last updated:/)).toBeInTheDocument();
     expect(screen.getAllByText('Well 4 BAR').length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Juan Dela Cruz/).length).toBeGreaterThan(0);
+  });
+  it('shows flagged logs saved in the snapshot and drops ones that left the 14-day window', async () => {
+    const today = manilaToday();
+    const flagged = (id: string, activity_date: string) =>
+      ({
+        id,
+        organization_id: 'org-1',
+        activity_date,
+        logged_by: 'u-op-1',
+        lead_operator_id: 'op-1',
+        crew_operator_ids: [],
+        activity_type: 'pump_monitoring',
+        site_or_well: `Site ${id}`,
+        status: 'flagged',
+        review_note: 'Please correct',
+        details: {},
+        photo_urls: [],
+        created_at: `${activity_date}T01:00:00Z`,
+        updated_at: `${activity_date}T01:00:00Z`,
+      }) as unknown as DailyActivityRow;
+    loadSnapshotMock.mockResolvedValue({
+      userId: 'u-op-1',
+      orgId: 'org-1',
+      role: 'operator',
+      operatorId: 'op-1',
+      canClosePm: true,
+      canLogActivity: true,
+      canLogSampleActivity: false,
+      canVerifyActivity: false,
+      savedAt: new Date().toISOString(),
+      snapshotDate: today,
+      operators: [{ id: 'op-1', full_name: 'Juan Dela Cruz', position: 'Operator', phone_number: null, default_station: 'PL' }],
+      shifts: [],
+      areas: [],
+      assignments: [],
+      yesterdayAssignments: [],
+      standby: [],
+      tasks: [],
+      activityTypes: [],
+      recentActivities: [],
+      reviewQueue: [flagged('stale', addIsoDays(today, -20)), flagged('recent', addIsoDays(today, -3))],
+    });
+
+    render(<FieldOfflineShell />);
+
+    await waitFor(() => {
+      expect(screen.getByText(/Flagged log/)).toBeInTheDocument();
+    });
+    expect(screen.getByText(/Site recent/)).toBeInTheDocument();
+    expect(screen.queryByText(/Site stale/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/flagged logs need correction/)).not.toBeInTheDocument();
   });
 });
