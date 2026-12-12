@@ -543,3 +543,68 @@
     box-shadow: none;
   }
 }
+
+/* ---------- turbidity scatter + band charts ---------- */
+.pc-scatter {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.pc-scatter-grid {
+  stroke: var(--border-light);
+  stroke-width: 1;
+}
+.pc-scatter-tick,
+.pc-scatter-axis {
+  fill: var(--text-secondary);
+  font-size: 11px;
+}
+.pc-scatter-ref {
+  stroke: var(--danger, #dc2626);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}
+.pc-scatter-trend {
+  stroke: var(--text-primary);
+  stroke-width: 2;
+  stroke-dasharray: 6 3;
+}
+.pc-band-bar {
+  fill: var(--accent, #0284c7);
+}
+.pc-turb-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.pc-turb-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr));
+  gap: 14px;
+}
+.pc-turb-note {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.pc-month-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+.pc-month-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-right: 4px;
+}
+.pc-month-dot-0 { background: #2563eb; } .pc-month-dot-1 { background: #0891b2; }
+.pc-month-dot-2 { background: #059669; } .pc-month-dot-3 { background: #65a30d; }
+.pc-month-dot-4 { background: #ca8a04; } .pc-month-dot-5 { background: #ea580c; }
+.pc-month-dot-6 { background: #dc2626; } .pc-month-dot-7 { background: #c026d3; }
+.pc-month-dot-8 { background: #7c3aed; } .pc-month-dot-9 { background: #4f46e5; }
+.pc-month-dot-10 { background: #0d9488; } .pc-month-dot-11 { background: #64748b; }

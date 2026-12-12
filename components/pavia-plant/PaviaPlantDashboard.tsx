@@ -13,7 +13,7 @@ import {
   type PaviaStockRunwayItem,
 } from '@/lib/pavia-plant-ops';
 import PaviaAssetHealthBoard from '@/components/pavia-plant/PaviaAssetHealthBoard';
-import PaviaProductionCharts from '@/components/pavia-plant/charts/PaviaProductionCharts';
+import PaviaChartsPanel from '@/components/pavia-plant/charts/PaviaChartsPanel';
 import WaterQualityTrendChart from '@/components/WaterQualityTrendChart';
 import { AlertBanner, Badge, ChipButton, Sparkline, StatCard } from '@/components/ui';
 import { formatNumber as fmtNum } from '@/lib/number-format';
@@ -529,7 +529,7 @@ export default function PaviaPlantDashboard({
               {chartsOpen ? 'Hide Charts' : 'Show Charts'}
             </button>
           </div>
-          {chartsOpen && <PaviaProductionCharts days={chartDays} canManageCosts={canManageCosts} />}
+          {chartsOpen && <PaviaChartsPanel days={chartDays} canManageCosts={canManageCosts} today={today} plantConfig={plantConfig} />}
         </div>
       )}
     </div>
