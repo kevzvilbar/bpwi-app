@@ -10,8 +10,8 @@ export const DEFAULT_META: OrgChartMeta = {
 };
 
 export const THEME_STYLES: Record<OrgColorTheme, { bg: string; fg: string; border: string; badgeBg: string; badgeFg: string }> = {
-  navy: { bg: '#0f2744', fg: '#ffffff', border: '#0f2744', badgeBg: '#1e3a5f', badgeFg: '#e2e8f0' },
-  blue: { bg: '#0284c7', fg: '#ffffff', border: '#0369a1', badgeBg: 'var(--info-bg)', badgeFg: 'var(--info-fg)' },
+  navy: { bg: '#0b2a45', fg: '#ffffff', border: '#0b2a45', badgeBg: '#163d5e', badgeFg: '#e2e8f0' },
+  blue: { bg: '#0369a1', fg: '#ffffff', border: '#075985', badgeBg: 'var(--info-bg)', badgeFg: 'var(--info-fg)' },
   teal: { bg: '#0f766e', fg: '#ffffff', border: '#115e59', badgeBg: 'var(--ok-bg)', badgeFg: 'var(--ok-fg)' },
   purple: { bg: '#5b21b6', fg: '#ffffff', border: '#4c1d95', badgeBg: 'var(--violet-bg)', badgeFg: 'var(--violet-fg)' },
   amber: { bg: 'var(--warn-bg)', fg: 'var(--warn-fg)', border: 'var(--warn-border)', badgeBg: 'var(--warn-bg)', badgeFg: 'var(--warn-fg)' },
@@ -19,12 +19,12 @@ export const THEME_STYLES: Record<OrgColorTheme, { bg: string; fg: string; borde
 };
 
 export const ORG_S = {
-  execGrid: { display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'start', gap: 0 },
+  execGrid: { display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center', gap: 0 },
   execCenter: { display: 'flex', flexDirection: 'column', alignItems: 'center' },
-  supportBox: { border: '1.5px dashed var(--border)', borderRadius: 8, background: 'var(--surface)' },
-  teamBox: { background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 8 },
-  emptyTeamBox: { background: 'var(--surface)', border: '1px dashed var(--border)', borderRadius: 8 },
-  orphanBox: { border: '1px dashed var(--border)', borderRadius: 8, background: 'var(--surface)', marginTop: 12 },
+  supportBox: { border: '1px dashed var(--border-strong)', borderRadius: 10, background: 'var(--surface)' },
+  teamBox: { background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 10 },
+  emptyTeamBox: { background: 'var(--surface)', border: '1px dashed var(--border)', borderRadius: 10 },
+  orphanBox: { border: '1px dashed var(--border-strong)', borderRadius: 10, background: 'var(--surface-muted)', marginTop: 14 },
 } satisfies Record<string, CSSProperties>;
 
 /**

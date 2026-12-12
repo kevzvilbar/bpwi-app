@@ -1,15 +1,17 @@
 'use client';
 
 import type { CSSProperties, ReactNode } from 'react';
-import { countHeadTeam, type OrgPositionRow } from '@/lib/org-chart';
+import { countHeadTeam, type OrgColorTheme, type OrgPositionRow } from '@/lib/org-chart';
 import type { OrgChartMeta } from '@/components/OrgChartModals';
-import { lineageOf, ORG_S } from '@/components/OrgChartConnectors';
+import { lineageOf } from '@/components/OrgChartConnectors';
 
 export interface OrgChartHeadColumn {
   head: OrgPositionRow;
   groups: Array<[string, OrgPositionRow[]]>;
   span: number;
 }
+
+export type OrgCardVariant = 'executive' | 'head' | 'bridge' | 'support' | 'row' | 'standalone';
 
 /** Mobile vertical hierarchical layout for the organizational chart (<= 640px). */
 export default function OrgChartMobileTree({
@@ -39,9 +41,8 @@ export default function OrgChartMobileTree({
   positionsCount: number;
   renderPersonCard: (
     pos: OrgPositionRow,
-    compact?: boolean,
-    centered?: boolean,
-    opts?: { staffCount?: number },
+    variant?: OrgCardVariant,
+    opts?: { staffCount?: number; parentTheme?: OrgColorTheme; centered?: boolean },
   ) => ReactNode;
   onOpenHeaderEditor: () => void;
   onAddPositionUnderHead: (draft: Partial<OrgPositionRow>) => void;
@@ -50,23 +51,15 @@ export default function OrgChartMobileTree({
     <div className="responsive-cards">
       {/* Chart Header Card */}
       <div
-        className="card"
-        style={{
-          padding: 12,
-          display: 'grid',
-          gap: 10,
-          cursor: editMode && canEdit ? 'pointer' : 'default',
-        }}
+        className={`card org-mobile-head${editMode && canEdit ? ' org-head--editable' : ''}`}
         onClick={() => editMode && canEdit && onOpenHeaderEditor()}
       >
-        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+        <div className="org-mobile-head__row">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/bpwi-logo.svg" alt="BPWI Logo" style={{ width: 40, height: 30, objectFit: 'contain', flexShrink: 0 }} />
-          <div style={{ minWidth: 0, flex: 1 }}>
-            <div className="font-bold" style={{ fontSize: 15, color: 'var(--text)', lineHeight: 1.25 }}>
-              {meta.title}
-            </div>
-            <div className="text-secondary-sm" style={{ marginTop: 2 }}>{meta.subtitle}</div>
+          <img src="/bpwi-logo.svg" alt="BPWI Logo" className="org-mobile-head__logo" />
+          <div className="u-min-width-0 u-flex-1">
+            <div className="org-mobile-head__title">{meta.title}</div>
+            <div className="text-secondary-sm">{meta.subtitle}</div>
           </div>
           {editMode && canEdit && (
             <button
@@ -87,36 +80,39 @@ export default function OrgChartMobileTree({
           )}
         </div>
         {(meta.legend1 || meta.legend2) && (
-          <div className="row-wrap u-gap-6px">
-            {meta.legend1 && <span className="badge badge-info">{meta.legend1}</span>}
-            {meta.legend2 && <span className="badge badge-warn">{meta.legend2}</span>}
+          <div className="org-legend">
+            <span className="org-legend__stat">
+              {positionsCount} {positionsCount === 1 ? 'position' : 'positions'}
+            </span>
+            {meta.legend1 && <span className="org-legend__item">{meta.legend1}</span>}
+            {meta.legend2 && <span className="org-legend__item org-legend__item--night">{meta.legend2}</span>}
           </div>
         )}
       </div>
 
       {/* Tier 1: Executive + Support Group + Direct Staff */}
       <div className="card u-8b82064">
-        <div className="section-eyebrow">EXECUTIVE</div>
+        <div className="section-eyebrow">Executive</div>
         <div className="u-display-grid-gap-8px">
-          {executives.map((ex) => renderPersonCard(ex, false, false))}
+          {executives.map((ex) => renderPersonCard(ex, 'executive', { centered: false }))}
         </div>
 
         {supportGroup.length > 0 && (
-          <div style={{ ...ORG_S.supportBox, padding: 10, display: 'grid', gap: 6 }}>
-            <div className="u-5ff2624">
-              <span className="font-bold text-secondary-xs">SUPPORT GROUP</span>
-              <span className="text-secondary-xs u-font-style-italic">Advisory &amp; Control</span>
+          <div className="org-mobile-support">
+            <div className="org-support__head">
+              <span>Support Group</span>
+              <span>Advisory &amp; control</span>
             </div>
-            <div className="u-display-grid-gap-6px">
-              {supportGroup.map((s) => renderPersonCard(s, true))}
+            <div className="org-team__list">
+              {supportGroup.map((s) => renderPersonCard(s, 'row'))}
             </div>
           </div>
         )}
 
         {execDirectStaff.length > 0 && (
           <div className="u-display-grid-gap-6px">
-            <div className="section-eyebrow">DIRECT REPORTS</div>
-            {execDirectStaff.map((s) => renderPersonCard(s, true))}
+            <div className="section-eyebrow">Direct Reports</div>
+            {execDirectStaff.map((s) => renderPersonCard(s, 'standalone'))}
           </div>
         )}
       </div>
@@ -128,25 +124,33 @@ export default function OrgChartMobileTree({
         const lineageVars = { '--lineage': lineage.bg, '--lineage-ink': lineage.ink } as CSSProperties;
         return (
           <div key={`m-${head.id}`} className="card u-8b82064">
-            {renderPersonCard(head, false, false, { staffCount: countHeadTeam(groups, headLeadmen.length) })}
+            {renderPersonCard(head, 'head', {
+              staffCount: countHeadTeam(groups, headLeadmen.length),
+              centered: false,
+            })}
 
             {headLeadmen.length > 0 && (
-              <div style={{ paddingLeft: 10, borderLeft: '2px solid var(--border)', display: 'grid', gap: 6 }}>
-                <div className="section-eyebrow">LEADMAN / BRIDGE</div>
-                {headLeadmen.map((lm) => renderPersonCard(lm, true))}
+              <div className="org-mobile-branch">
+                <div className="section-eyebrow">Leadman / Bridge</div>
+                {headLeadmen.map((lm) => renderPersonCard(lm, 'bridge', { parentTheme: head.color_theme }))}
               </div>
             )}
 
-            <div style={{ paddingLeft: 10, borderLeft: '2px solid var(--border)', display: 'grid', gap: 8 }}>
+            <div className="org-mobile-branch">
               {groups.length > 0 ? (
                 groups.map(([groupName, members]) => (
                   <div key={`m-${head.id}-${groupName}`} className="org-team" style={lineageVars}>
-                    <div className="org-team__label">{groupName}</div>
-                    {members.map((m) => renderPersonCard(m, true))}
+                    <div className="org-team__header">
+                      <span className="org-team__label">{groupName}</span>
+                      <span className="org-team__count">{members.length}</span>
+                    </div>
+                    <div className="org-team__list">
+                      {members.map((m) => renderPersonCard(m, 'row', { parentTheme: head.color_theme }))}
+                    </div>
                   </div>
                 ))
               ) : (
-                <div className="card-pad-xs text-center text-muted-xs" style={ORG_S.emptyTeamBox}>
+                <div className="org-team org-team--empty text-muted-xs" style={lineageVars}>
                   No staff assigned yet
                 </div>
               )}
@@ -182,10 +186,10 @@ export default function OrgChartMobileTree({
       })}
 
       {orphanStaff.length > 0 && (
-        <div className="card" style={{ padding: 12, display: 'grid', gap: 8, borderStyle: 'dashed' }}>
-          <div className="section-eyebrow">UNASSIGNED / OTHER NODES</div>
+        <div className="org-orphan-box">
+          <div className="section-eyebrow">Unassigned / Other Nodes</div>
           <div className="u-display-grid-gap-6px">
-            {orphanStaff.map((s) => renderPersonCard(s, true))}
+            {orphanStaff.map((s) => renderPersonCard(s, 'standalone'))}
           </div>
         </div>
       )}

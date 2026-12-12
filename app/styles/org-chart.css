@@ -1,16 +1,125 @@
-/* Org Chart — premium treatment
-   Concept: colour-keyed lineage. A department's colour runs from its head card, through the
-   dot where the connector lands, to the rule on top of its team box, so ownership reads
-   without tracing lines. Everything else stays quiet. */
+/* Org Chart — architectural Swiss-editorial layout
+   Single-elevation structured panels with color-keyed department lineage, full untruncated
+   employee names, hairline-divided roster rows, and unboxed tabular-nums shift metadata. */
 
+.org-page {
+  padding: 14px 16px 28px;
+  max-width: 1600px;
+  margin: 0 auto;
+}
+
+.org-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+.org-toolbar__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.org-search {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-width: 210px;
+}
+
+.org-search__input {
+  width: 100%;
+  height: 34px;
+  padding: 0 28px 0 30px;
+  font-size: 12.5px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius-md);
+}
+
+.org-search__input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+.org-search__icon {
+  position: absolute;
+  left: 9px;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.org-search__clear {
+  position: absolute;
+  right: 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.org-search__clear:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.org-search__count {
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.org-alert {
+  border-color: var(--border-strong);
+}
+
+.org-alert--warn {
+  background: var(--warn-bg);
+  color: var(--warn-fg);
+  border-color: var(--warn-border);
+}
+
+.org-alert--err {
+  background: var(--danger-bg);
+  color: var(--danger-fg);
+  border-color: var(--danger-border);
+}
+
+.org-alert--ok {
+  background: var(--ok-bg);
+  color: var(--ok-fg);
+  border-color: var(--ok-border);
+}
+
+.org-edit-tip {
+  padding: 0 4px;
+}
+
+/* Canvas ------------------------------------------------------------------------------------ */
 .org-canvas {
   --org-line: var(--border-strong);
   display: grid;
-  padding: 22px 24px 28px;
-  background: var(--surface-muted);
+  padding: 24px 26px 30px;
+  background: var(--surface);
   color: var(--text);
   border: 1px solid var(--border);
   border-radius: 14px;
+  box-shadow: var(--shadow-sm);
 }
 
 /* Chart header ------------------------------------------------------------------------------ */
@@ -19,232 +128,560 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px 24px;
+  gap: 14px 24px;
   margin-bottom: 24px;
   padding-bottom: 16px;
   border-bottom: 1px solid var(--border);
 }
+
 .org-head--editable { cursor: pointer; }
 .org-head__id { display: flex; align-items: center; gap: 14px; min-width: 0; }
-.org-head__logo { width: 52px; height: 40px; object-fit: contain; flex: none; }
+.org-head__logo { width: 46px; height: 36px; object-fit: contain; flex: none; }
+
 .org-head__title {
   display: block;
   font-family: var(--font-display), var(--font-sans), system-ui, sans-serif;
-  font-size: 21px;
+  font-size: 20px;
   font-weight: 700;
   line-height: 1.2;
   letter-spacing: -0.015em;
   color: var(--text);
+  text-wrap: balance;
 }
-.org-head__sub { margin-top: 2px; font-size: 13px; color: var(--text-secondary); }
 
-.org-legend { display: flex; flex-wrap: wrap; gap: 8px; }
-.org-legend__item {
-  display: inline-flex;
+.org-head__sub {
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+/* Unboxed quiet metadata legend (zero pill clutter) */
+.org-legend {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  padding: 5px 13px 5px 11px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pill);
+  gap: 8px 16px;
+}
+
+.org-legend__stat {
   font-size: 12px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  color: var(--text);
+  color: var(--text-secondary);
+  white-space: nowrap;
 }
+
+.org-legend__sep {
+  width: 1px;
+  height: 14px;
+  background: var(--border);
+  flex: none;
+}
+
+.org-legend__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  white-space: nowrap;
+}
+
 .org-legend__item::before {
   content: '';
   width: 8px;
   height: 8px;
-  border-radius: 50%;
+  border-radius: 2px;
   background: var(--info-fg);
+  flex: none;
 }
-.org-legend__item--night::before { background: var(--warn-fg); }
 
-/* Person card ------------------------------------------------------------------------------- */
-.org-card {
+.org-legend__item--night::before {
+  background: var(--warn-fg);
+}
+
+/* Executive + Support tier ------------------------------------------------------------------ */
+.org-exec-grid {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: stretch;
+  gap: 0;
+}
+
+.org-exec-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.org-exec-center::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  bottom: 0;
+  left: calc(50% - 0.75px);
+  border-left: 1.5px solid var(--org-line);
+  z-index: 0;
+}
+
+.org-exec-box {
+  position: relative;
+  z-index: 1;
+  min-width: 280px;
+  width: 100%;
+}
+
+.org-exec-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.org-support-wrap {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  min-width: 0;
-  padding: 8px 11px;
-  background: var(--org-bg, var(--surface));
-  color: var(--org-fg, var(--text));
-  border: 1px solid var(--org-border, var(--border));
-  border-radius: 10px;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
-}
-.org-card--roomy { padding: 11px 15px; }
-.org-card--centered { justify-content: center; text-align: center; }
-
-/* Executive and department-head cards carry the colour; they get depth, staff cards do not. */
-.org-card--solid {
-  padding: 14px 18px;
-  border-color: transparent;
-  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0) 60%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 10px 20px -12px rgba(15, 23, 42, 0.6);
+  max-width: 100%;
 }
 
-.org-card--night {
-  background: var(--warn-bg);
-  color: var(--warn-fg);
-  border-color: var(--warn-border);
-}
-.org-card--vacant {
-  background: var(--warn-bg);
-  color: var(--warn-fg);
-  border: 1.5px dashed var(--warn-border);
-}
-.org-card--archived { opacity: 0.55; }
-
-.org-card__body { min-width: 0; }
-.org-card__eyebrow {
-  margin-bottom: 3px;
-  font-size: 9.5px;
-  font-weight: 700;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  opacity: 0.78;
-}
-.org-card__name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 12.5px;
-  font-weight: 600;
-  line-height: 1.25;
-  letter-spacing: -0.005em;
-}
-.org-card--roomy .org-card__name { font-size: 14px; }
-.org-card--solid .org-card__name {
-  font-family: var(--font-display), var(--font-sans), system-ui, sans-serif;
-  font-size: 16px;
-  font-weight: 700;
-  letter-spacing: -0.012em;
-}
-.org-card__role { margin-top: 1px; font-size: 10.5px; line-height: 1.3; opacity: 0.74; }
-.org-card--roomy .org-card__role { font-size: 11.5px; }
-.org-card--solid .org-card__role { opacity: 0.9; }
-
-.org-card__count {
-  display: inline-block;
-  margin-top: 8px;
-  padding: 1px 10px;
-  border-radius: var(--radius-pill);
-  background: rgba(255, 255, 255, 0.16);
-  font-size: 10.5px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.org-shift {
+.org-support-link {
+  width: 24px;
+  border-top: 1.5px dashed var(--org-line);
   flex: none;
-  padding: 2px 8px;
-  border-radius: var(--radius-pill);
-  background: var(--org-badge-bg, var(--info-bg));
-  color: var(--org-badge-fg, var(--info-fg));
-  font-size: 10.5px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.org-card--night .org-shift { border: 1px solid var(--warn-border); }
-
-/* Edit mode: only then do cards behave like controls. */
-.org-card--editable {
-  cursor: pointer;
-  outline: 1px dashed rgba(2, 132, 199, 0.4);
-  outline-offset: 2px;
-}
-.org-card--editable:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-@media (prefers-reduced-motion: no-preference) {
-  .org-card--editable { transition: box-shadow 0.15s ease, border-color 0.15s ease; }
-}
-.org-card--editable:hover {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(15, 110, 140, 0.16), var(--shadow-sm);
 }
 
-/* Team box ---------------------------------------------------------------------------------- */
-.org-team {
-  --lineage: var(--accent);
-  --lineage-ink: var(--accent);
-  display: grid;
-  align-content: start;
-  gap: 6px;
-  padding: 11px 10px 12px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-top: 3px solid var(--lineage);
-  border-radius: 10px;
-  box-shadow: var(--shadow-sm);
-}
-.org-team__label {
-  padding: 0 2px 3px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  color: var(--lineage-ink);
-}
-[data-theme='dark'] .org-team__label { color: var(--text); }
-.org-team--empty {
-  align-content: center;
-  border-top-style: dashed;
-  text-align: center;
-  box-shadow: none;
-}
-
-/* Support group ----------------------------------------------------------------------------- */
-.org-support-link { width: 22px; border-top: 1.5px dashed var(--org-line); }
 .org-support {
-  padding: 8px 10px 10px;
   background: var(--surface);
-  border: 1.5px dashed var(--border-strong);
-  border-radius: 12px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 10px;
+  overflow: hidden;
+  min-width: 0;
 }
+
 .org-support__head {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 16px;
-  margin-bottom: 6px;
-  padding: 0 2px;
+  padding: 6px 12px;
+  background: var(--surface-muted);
+  border-bottom: 1px solid var(--border-light);
   font-size: 11px;
   font-weight: 700;
+  letter-spacing: 0.015em;
+  color: var(--text);
+}
+
+.org-support__head span + span {
+  font-weight: 500;
   color: var(--text-secondary);
 }
-.org-support__head span + span { font-weight: 500; }
+
+.org-support__list {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.org-support__list > .org-card--support {
+  flex: 1 0 auto;
+  border-radius: 0;
+  border: 0;
+  box-shadow: none;
+  padding: 9px 14px;
+}
+
+.org-support__list > .org-card--support .org-card__name,
+.org-support__list > .org-card--support .org-card__role {
+  white-space: nowrap;
+}
+
+.org-support__list > .org-card--support + .org-card--support {
+  border-left: 1px solid var(--border-light);
+}
+
+.org-direct-staff {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-left: 24px;
+}
+
+/* Department columns grid ------------------------------------------------------------------- */
+.org-dept-grid {
+  display: grid;
+  column-gap: 14px;
+  align-items: start;
+}
+
+.org-dept-col {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.org-leadman-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.org-leadman-slot {
+  width: 100%;
+  max-width: 340px;
+  min-width: 0;
+}
+
+.org-subteam-grid {
+  display: grid;
+  column-gap: 14px;
+  align-items: start;
+}
+
+/* Person cards (Executive, Department Head, Leadman Bridge, Support, Roster Row) ------------ */
+.org-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 10px 13px;
+  background: var(--org-bg, var(--surface));
+  color: var(--org-fg, var(--text));
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.org-card--centered {
+  align-items: center;
+  text-align: center;
+}
+
+/* Architectural solid cards for Executive & Department Heads */
+.org-card--solid {
+  padding: 14px 16px 12px;
+  border-color: rgba(15, 23, 42, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 4px 12px -6px rgba(15, 23, 42, 0.32);
+}
+
+.org-card--executive {
+  padding: 16px 22px 15px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 8px 20px -10px rgba(11, 42, 69, 0.48);
+}
+
+/* Leadman bridge card: crisp surface with clean clipped top lineage bar */
+.org-card--bridge {
+  overflow: hidden;
+  padding: 11px 14px 9px;
+  box-shadow: inset 0 2.5px 0 0 var(--lineage, var(--accent)), var(--shadow-sm);
+}
+
+/* Roster row inside a .org-team panel: hairline-divided, zero nested card box */
+.org-card--row {
+  padding: 9px 13px;
+  border: 0;
+  border-radius: 0;
+  background: var(--surface);
+  box-shadow: none;
+}
+
+.org-card--row + .org-card--row {
+  border-top: 1px solid var(--border-light);
+}
+
+.org-card--night {
+  background: var(--warn-bg);
+  color: var(--warn-fg);
+}
+
+.org-card--night.org-card--row {
+  border-top-color: var(--warn-border);
+}
+
+.org-card--vacant {
+  background: var(--warn-bg);
+  color: var(--warn-fg);
+  border-color: var(--warn-border);
+  border-style: dashed;
+}
+
+.org-card--vacant.org-card--row {
+  border-top: 1px dashed var(--warn-border);
+  border-left: 0;
+  border-right: 0;
+  border-bottom: 0;
+}
+
+.org-card--archived { opacity: 0.52; }
+.org-card--dimmed { opacity: 0.28; }
+
+.org-card--match {
+  background: var(--info-bg);
+}
+
+.org-card--solid.org-card--match {
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
+}
+
+.org-card__body {
+  width: 100%;
+  min-width: 0;
+}
+
+.org-card__eyebrow {
+  margin-bottom: 3px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.78;
+}
+
+/* Full employee names never truncate with ellipsis on standard cards */
+.org-card__name {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.006em;
+  color: inherit;
+  overflow-wrap: break-word;
+}
+
+.org-card--solid .org-card__name {
+  font-family: var(--font-display), var(--font-sans), system-ui, sans-serif;
+  font-size: 15.5px;
+  font-weight: 700;
+  letter-spacing: -0.012em;
+}
+
+.org-card--executive .org-card__name {
+  font-size: 17px;
+}
+
+.org-card__subrow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.org-card--centered .org-card__subrow {
+  justify-content: center;
+}
+
+.org-card__role {
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--text-secondary);
+  min-width: 0;
+}
+
+.org-card--solid .org-card__role {
+  color: inherit;
+  opacity: 0.88;
+}
+
+.org-card--night .org-card__role,
+.org-card--vacant .org-card__role {
+  color: inherit;
+  opacity: 0.84;
+}
+
+/* Clean hairline-separated headcount footer on Department Head cards (no pill) */
+.org-card__count {
+  display: block;
+  width: 100%;
+  margin-top: 9px;
+  padding-top: 7px;
+  border-top: 1px solid rgba(255, 255, 255, 0.2);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+  opacity: 0.92;
+}
+
+/* Unboxed tabular-nums shift label (zero pill shell) */
+.org-shift {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+  letter-spacing: -0.005em;
+  color: var(--org-shift-fg, var(--info-fg));
+  white-space: nowrap;
+}
+
+.org-shift--cross::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+
+.org-card--solid .org-shift {
+  color: inherit;
+  opacity: 0.92;
+}
+
+/* Interactive states (edit mode) */
+.org-card--editable {
+  cursor: pointer;
+}
+
+.org-card--editable:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  z-index: 2;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .org-card {
+    transition: background-color 0.14s ease, opacity 0.16s ease, box-shadow 0.14s ease;
+  }
+}
+
+.org-card--editable.org-card--row:hover,
+.org-card--editable.org-card--support:hover,
+.org-card--editable.org-card--bridge:hover {
+  background: var(--surface-hover);
+}
+
+.org-card--editable.org-card--night:hover {
+  filter: brightness(0.97);
+}
+
+.org-card--editable.org-card--solid:hover {
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
+}
+
+/* Team roster panel ------------------------------------------------------------------------- */
+.org-team {
+  --lineage: var(--accent);
+  --lineage-ink: var(--accent);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+}
+
+.org-team::before {
+  content: '';
+  display: block;
+  height: 3px;
+  background: var(--lineage);
+  flex: none;
+}
+
+.org-team__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 13px;
+  background: var(--surface-muted);
+  border-bottom: 1px solid var(--border-light);
+}
+
+.org-team__label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: var(--lineage-ink);
+  line-height: 1.25;
+}
+
+[data-theme='dark'] .org-team__label {
+  color: var(--text);
+}
+
+.org-team__count {
+  flex: none;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
+
+.org-team__list {
+  display: flex;
+  flex-direction: column;
+}
+
+.org-team--empty {
+  align-items: center;
+  justify-content: center;
+  padding: 16px 12px;
+  border-style: dashed;
+  text-align: center;
+  box-shadow: none;
+}
+
+.org-team--empty::before {
+  display: none;
+}
+
+/* Unassigned / orphan staff strip ----------------------------------------------------------- */
+.org-orphan-box {
+  margin-top: 16px;
+  padding: 12px 14px;
+  background: var(--surface-muted);
+  border: 1px dashed var(--border-strong);
+  border-radius: 10px;
+  display: grid;
+  gap: 8px;
+}
 
 /* Connectors -------------------------------------------------------------------------------- */
 .org-stem { display: flex; justify-content: center; }
 .org-stem::before { content: ''; border-left: 1.5px solid var(--org-line); }
 
-.org-bus { display: grid; column-gap: 12px; }
+.org-bus { display: grid; column-gap: 14px; }
 .org-bus__cell { position: relative; }
 .org-bus__line { position: absolute; top: 0; border: 0 solid var(--org-line); }
+
 .org-bus__line--solo {
   bottom: 0;
   left: calc(50% - 0.75px);
   border-left-width: 1.5px;
 }
+
 .org-bus__line--first {
   bottom: 0;
   left: calc(50% - 0.75px);
-  right: -6px;
+  right: -7px;
   border-top-width: 1.5px;
   border-left-width: 1.5px;
   border-top-left-radius: 10px;
 }
+
 .org-bus__line--last {
   bottom: 0;
-  left: -6px;
+  left: -7px;
   right: calc(50% - 0.75px);
   border-top-width: 1.5px;
   border-right-width: 1.5px;
   border-top-right-radius: 10px;
 }
-.org-bus__line--mid { left: -6px; right: -6px; height: 0; border-top-width: 1.5px; }
+
+.org-bus__line--mid { left: -7px; right: -7px; height: 0; border-top-width: 1.5px; }
 .org-bus__line--mid::after {
   content: '';
   position: absolute;
@@ -254,27 +691,94 @@
   border-left: 1.5px solid var(--org-line);
   transform: translateX(-0.75px);
 }
+
 .org-bus__dot {
   position: absolute;
-  bottom: -3px;
+  bottom: -3.5px;
   left: calc(50% - 3.5px);
   z-index: 1;
   width: 7px;
   height: 7px;
   border-radius: 50%;
   background: var(--org-dot, var(--org-line));
-  box-shadow: 0 0 0 2px var(--surface-muted);
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+/* Mobile tree helpers ----------------------------------------------------------------------- */
+.org-mobile-head {
+  padding: 14px;
+  display: grid;
+  gap: 10px;
+}
+
+.org-mobile-head__row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.org-mobile-head__logo {
+  width: 40px;
+  height: 30px;
+  object-fit: contain;
+  flex: none;
+}
+
+.org-mobile-head__title {
+  font-family: var(--font-display), var(--font-sans), system-ui, sans-serif;
+  font-size: 15.5px;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.25;
+}
+
+.org-mobile-branch {
+  padding-left: 12px;
+  border-left: 1.5px solid var(--border-strong);
+  display: grid;
+  gap: 8px;
+}
+
+.org-mobile-support {
+  border: 1px dashed var(--border-strong);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--surface);
 }
 
 /* Print ------------------------------------------------------------------------------------- */
 @media print {
+  @page {
+    size: landscape;
+    margin: 8mm;
+  }
+
+  .org-page {
+    padding: 0 !important;
+    max-width: none !important;
+  }
+
+  .org-canvas {
+    box-shadow: none !important;
+    border: none !important;
+    padding: 4px !important;
+  }
+
   .org-canvas,
   .org-canvas * {
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
+
   .org-card,
   .org-card--solid,
-  .org-team { box-shadow: none !important; }
-  .org-card--editable { outline: none; }
+  .org-card--executive,
+  .org-card--bridge,
+  .org-team {
+    box-shadow: none !important;
+  }
+
+  .org-card--editable {
+    outline: none;
+  }
 }
