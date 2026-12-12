@@ -1,0 +1,334 @@
+import type { MutableRefObject } from 'react';
+import { supabaseBrowser } from '@/lib/supabase/client';
+import type { computeMeterTestResult, DailyActivityRow } from '@/lib/activity-types';
+import { validateJobOrderCompletedAt } from '@/lib/job-order-sla';
+import { getErrorMessage, isNetworkErrorMessage } from '@/lib/error-utils';
+import { validateRequiredGps, type GpsSource } from '@/lib/gps-accuracy';
+import {
+  buildActivitySubmitPayload,
+  persistActivitySubmission,
+  uploadPendingActivityPhotos,
+  type ActivitySubmitPayload,
+} from '@/lib/activity-logger-submit';
+import type { ActivityDetailFieldsState } from '@/lib/activity-logger-details';
+import { validateActivityDetails } from '@/lib/activities/registry';
+import {
+  resolveSavedLocation,
+  validateSingleSavedLocation,
+  type PmLocationOption,
+} from '@/lib/pm-locations';
+import {
+  findActiveGensetsAtFacilityRoot,
+  GENSET_EVENT_ACTIVITY_TYPES,
+} from '@/lib/gensets';
+import { newClientId, OFFLINE_BLOB_PREFIX } from '@/lib/offline-sync-core';
+import { deleteActivityDraft, deleteOfflinePhotoBlobs } from '@/lib/offline-queue';
+import { isPaviaPlantSite } from '@/lib/chemical-dosing';
+import { DESLUDGING_ACTIVITY_TYPE } from '@/lib/desludging';
+import type { ActivityPhotoEntry } from '@/components/ActivityMediaCapture';
+import type { ActivityLoggerModalProps } from './types';
+
+export type SubmitActivityLoggerParams = {
+  props: ActivityLoggerModalProps;
+  activityType: string;
+  isPaviaOnlyActivity: boolean;
+  paviaPlantSiteName: string;
+  siteOrWell: string;
+  locationCatalog: PmLocationOption[];
+  legacyAllowedSites: string[];
+  canManagePmLocations: boolean;
+  selectedGensetId: string;
+  leadOpId: string;
+  crewOpIds: string[];
+  leadOpName: string;
+  performedBySummary: string;
+  shiftTypeId: string;
+  areaCodeId: string;
+  blockLot: string;
+  startedHHMM: string;
+  completedHHMM: string;
+  notes: string;
+  details: ActivityDetailFieldsState;
+  meterCalc: ReturnType<typeof computeMeterTestResult>;
+  gpsLat: number | null;
+  gpsLng: number | null;
+  gpsAccuracyM: number | null;
+  gpsSource: GpsSource | null;
+  photos: ActivityPhotoEntry[];
+  hasSignature: boolean;
+  sigCanvasRef: MutableRefObject<HTMLCanvasElement | null>;
+  preparedSig: string | null;
+  preparedSigTouched: boolean;
+  isSample: boolean;
+  joTatJustification: string;
+  draftKey: string;
+  newLogIdRef: MutableRefObject<string>;
+  clearDraftTimer: () => void;
+  revokeAllObjectUrls: () => void;
+  setPhotos: (next: ActivityPhotoEntry[]) => void;
+  setDraftRestoredAt: (next: string | null) => void;
+  setSubmitting: (next: boolean) => void;
+  setErrMsg: (msg: string) => void;
+};
+
+export async function submitActivityLoggerForm(params: SubmitActivityLoggerParams): Promise<void> {
+  const {
+    props: p,
+    activityType,
+    isPaviaOnlyActivity,
+    paviaPlantSiteName,
+    siteOrWell,
+    locationCatalog,
+    legacyAllowedSites,
+    canManagePmLocations,
+    selectedGensetId,
+    leadOpId,
+    crewOpIds,
+    leadOpName,
+    performedBySummary,
+    shiftTypeId,
+    areaCodeId,
+    blockLot,
+    startedHHMM,
+    completedHHMM,
+    notes,
+    details,
+    meterCalc,
+    gpsLat,
+    gpsLng,
+    gpsAccuracyM,
+    gpsSource,
+    photos,
+    hasSignature,
+    sigCanvasRef,
+    preparedSig,
+    preparedSigTouched,
+    isSample,
+    joTatJustification,
+    draftKey,
+    newLogIdRef,
+    clearDraftTimer,
+    revokeAllObjectUrls,
+    setPhotos,
+    setDraftRestoredAt,
+    setSubmitting,
+    setErrMsg,
+  } = params;
+
+  setErrMsg('');
+  if (!activityType) {
+    setErrMsg('Please select an activity type.');
+    return;
+  }
+  if (isPaviaOnlyActivity && !isPaviaPlantSite(siteOrWell)) {
+    setErrMsg('PAC & Polymer Dosing is applicable only at Pavia Plant.');
+    return;
+  }
+  const siteCheck = validateSingleSavedLocation(siteOrWell, locationCatalog, {
+    legacyAllowed:
+      isPaviaOnlyActivity || activityType === DESLUDGING_ACTIVITY_TYPE
+        ? [...legacyAllowedSites, paviaPlantSiteName]
+        : legacyAllowedSites,
+    canManage: canManagePmLocations,
+  });
+  if (!siteCheck.ok) {
+    setErrMsg(siteCheck.error);
+    return;
+  }
+  const detailProblem = validateActivityDetails({
+    activityType,
+    startedHHMM,
+    completedHHMM,
+    details,
+    siteOrWell: siteCheck.value || siteOrWell,
+  });
+  if (detailProblem) {
+    setErrMsg(detailProblem);
+    return;
+  }
+  const gpsProblem = validateRequiredGps(gpsLat, gpsLng, p.editingActivity);
+  if (gpsProblem) {
+    setErrMsg(gpsProblem);
+    return;
+  }
+
+  setSubmitting(true);
+  const sigData =
+    activityType === 'meter_test' && hasSignature && sigCanvasRef.current
+      ? sigCanvasRef.current.toDataURL('image/png')
+      : null;
+
+  const matchedLocation = resolveSavedLocation(locationCatalog, siteCheck.value);
+  const resolvedLocationId = matchedLocation?.id ?? null;
+
+  let resolvedGensetId: string | null = null;
+  let resolvedGensetAssignedAt: string | null = null;
+  if (GENSET_EVENT_ACTIVITY_TYPES.has(activityType) && p.gensets && p.gensets.length > 0) {
+    const siteChoices = findActiveGensetsAtFacilityRoot(p.gensets, siteCheck.value, locationCatalog);
+    const picked =
+      (selectedGensetId ? p.gensets.find((g) => g.id === selectedGensetId) : undefined) ??
+      (siteChoices.length === 1 ? siteChoices[0] : undefined);
+    if (picked) {
+      resolvedGensetId = picked.id;
+      resolvedGensetAssignedAt = picked.assigned_at ?? p.gensetSnapshotAt ?? null;
+    }
+  } else if (selectedGensetId) {
+    resolvedGensetId = selectedGensetId;
+    resolvedGensetAssignedAt = p.gensets?.find((g) => g.id === selectedGensetId)?.assigned_at ?? p.gensetSnapshotAt ?? null;
+  }
+
+  const { payload, resolvedCompletedAt, effectiveIsSample } = buildActivitySubmitPayload({
+    orgId: p.orgId,
+    userId: p.userId,
+    date: p.date,
+    activityType,
+    leadOpId,
+    crewOpIds,
+    leadOpName,
+    performedBySummary,
+    shiftTypeId,
+    areaCodeId,
+    siteOrWell: siteCheck.value,
+    locationId: resolvedLocationId,
+    gensetId: resolvedGensetId,
+    gensetAssignedAt: resolvedGensetAssignedAt,
+    blockLot,
+    startedHHMM,
+    completedHHMM,
+    notes,
+    details,
+    meterCalc,
+    gpsLat,
+    gpsLng,
+    gpsAccuracyM,
+    gpsSource,
+    photos,
+    sigData,
+    preparedSignatureData:
+      p.editingActivity && p.editingActivity.prepared_signature_data === undefined && !preparedSigTouched && preparedSig === null
+        ? undefined
+        : preparedSig,
+    isSample,
+    sampleOnly: p.sampleOnly,
+    editingActivity: p.editingActivity,
+    linkedPmTask: p.linkedPmTask,
+    linkedJobOrder: p.linkedJobOrder,
+  });
+
+  if (!effectiveIsSample && p.linkedJobOrder?.id) {
+    const joDateErr = validateJobOrderCompletedAt(resolvedCompletedAt, p.linkedJobOrder.created_at);
+    if (joDateErr) {
+      setSubmitting(false);
+      setErrMsg(joDateErr);
+      return;
+    }
+  }
+
+  const trimmedTat = joTatJustification.trim() || null;
+  const capturedAtIso = new Date().toISOString();
+  const newLogId = p.editingActivity ? null : newLogIdRef.current || (newLogIdRef.current = newClientId());
+  const offlinePayload: ActivitySubmitPayload & { id?: string; created_at?: string } = {
+    ...payload,
+    ...(newLogId ? { id: newLogId, created_at: capturedAtIso } : {}),
+    ...(p.editingActivity
+      ? { status: p.editingActivity.status === 'flagged' ? 'submitted' : p.editingActivity.status }
+      : {}),
+    ...(p.linkedJobOrder?.id && trimmedTat ? { tat_justification: trimmedTat } : {}),
+  };
+  const queueOpts = {
+    editingId: p.editingActivity?.id ?? null,
+    expectedUpdatedAt: p.editingActivity?.updated_at ?? null,
+  };
+
+  const buildOfflineActivityRow = (): DailyActivityRow => ({
+    id: `offline-${Date.now()}`,
+    ...payload,
+    verified_by: null,
+    verified_at: null,
+    review_note: null,
+    photos_purged_at: null,
+    created_at: capturedAtIso,
+    updated_at: capturedAtIso,
+  });
+
+  const queueOffline = async () => {
+    if (!p.onQueuedOffline) return false;
+    await p.onQueuedOffline(offlinePayload, queueOpts);
+    clearDraftTimer();
+    if (draftKey) void deleteActivityDraft(draftKey);
+    revokeAllObjectUrls();
+    setDraftRestoredAt(null);
+    setSubmitting(false);
+    p.onSaved(buildOfflineActivityRow(), { offline: true });
+    p.onClose();
+    return true;
+  };
+
+  if (!navigator.onLine && (await queueOffline())) return;
+
+  try {
+    const sb = supabaseBrowser();
+    let uploadedBlobIds: string[] = [];
+
+    if (payload.photo_urls.some((u) => u.startsWith('data:') || u.startsWith(OFFLINE_BLOB_PREFIX))) {
+      const upRes = await uploadPendingActivityPhotos(sb, p.orgId, photos, effectiveIsSample);
+      uploadedBlobIds = upRes.uploadedBlobIds;
+      setPhotos(upRes.ready);
+      const photoUrls = upRes.ready.map((ph) => ph.url);
+      const photoPaths = upRes.ready.map((ph) => ph.storagePath).filter((path): path is string => Boolean(path));
+      payload.photo_urls = photoUrls;
+      payload.photo_storage_paths = photoPaths;
+      offlinePayload.photo_urls = photoUrls;
+      offlinePayload.photo_storage_paths = photoPaths;
+      if (upRes.uploadFailure) {
+        if (await queueOffline()) return;
+        setSubmitting(false);
+        setErrMsg(`Photo upload failed: ${upRes.uploadFailure}. Try again, or remove the photo.`);
+        return;
+      }
+    }
+
+    const result = await persistActivitySubmission(sb, {
+      payload,
+      resolvedCompletedAt,
+      trimmedTat,
+      sigData,
+      newLogId,
+      effectiveIsSample,
+      role: p.role,
+      operatorId: p.operatorId,
+      leadOpId,
+      crewOpIds,
+      date: p.date,
+      activityType,
+      notes,
+      editingActivity: p.editingActivity,
+      linkedPmTask: p.linkedPmTask,
+      linkedJobOrder: p.linkedJobOrder,
+    });
+
+    clearDraftTimer();
+    if (draftKey) void deleteActivityDraft(draftKey);
+    if (uploadedBlobIds.length > 0) void deleteOfflinePhotoBlobs(uploadedBlobIds);
+    revokeAllObjectUrls();
+    setDraftRestoredAt(null);
+    setSubmitting(false);
+    if (result.isEdit) {
+      p.onSaved(result.savedRow);
+    } else {
+      p.onSaved(result.savedRow, {
+        tatJustification: trimmedTat,
+        completedByIds: result.pmPerformers,
+        pmUpdateFailed: result.pmUpdateFailed,
+        linkedWarning: result.linkedWarning,
+      });
+    }
+    p.onClose();
+  } catch (err: unknown) {
+    const message = getErrorMessage(err, 'Save failed');
+    const looksOffline = !navigator.onLine || isNetworkErrorMessage(message);
+    if (looksOffline && (await queueOffline())) return;
+    setSubmitting(false);
+    setErrMsg(message);
+  }
+}

@@ -50,12 +50,12 @@ describe('sample-logs helpers', () => {
     const reportsPageSrc = fs.readFileSync(path.resolve(process.cwd(), 'app/reports/page.tsx'), 'utf8');
     assert.match(reportsPageSrc, /from\('daily_activities'\)[\s\S]*?\.eq\('is_sample',\s*false\)/);
 
-    const reportsCompSrc = fs.readFileSync(path.resolve(process.cwd(), 'components/AccomplishmentReports.tsx'), 'utf8');
-    const repSampleCount = (reportsCompSrc.match(/\.eq\('is_sample',\s*false\)/g) ?? []).length;
+    const reportsApiSrc = fs.readFileSync(path.resolve(process.cwd(), 'components/reports/accomplishment-api.ts'), 'utf8');
+    const repSampleCount = (reportsApiSrc.match(/\.eq\('is_sample',\s*false\)/g) ?? []).length;
     // Both "pull activities" paths share fetchScopedSourcesForWindow, so there is a single query to filter.
-    assert.equal(repSampleCount, 1, 'AccomplishmentReports must filter is_sample=false when loading activities');
+    assert.equal(repSampleCount, 1, 'AccomplishmentReports API must filter is_sample=false when loading activities');
     assert.match(
-      reportsCompSrc,
+      reportsApiSrc,
       /async function fetchScopedSourcesForWindow[\s\S]*?\.from\('daily_activities'\)[\s\S]*?\.eq\('is_sample',\s*false\)/,
       'the shared window query must be the one carrying the is_sample filter',
     );
@@ -147,7 +147,10 @@ describe('sample-logs helpers', () => {
     const modal = fs.readFileSync(path.resolve(process.cwd(), 'components/ActivityLoggerModal.tsx'), 'utf8');
     assert.match(modal, /useActivityLoggerForm/);
     const formHook = fs.readFileSync(path.resolve(process.cwd(), 'components/useActivityLoggerForm.ts'), 'utf8');
-    assert.match(formHook, /uploadActivityPhoto\(sb, p\.orgId, file, \{ sample:/);
+    assert.match(formHook, /uploadActivityPhotosBatch/);
+    assert.match(formHook, /isSample:\s*Boolean\(p\.sampleOnly \|\| isSample\)/);
+    const photoHandlers = fs.readFileSync(path.resolve(process.cwd(), 'components/activity-logger/photo-handlers.ts'), 'utf8');
+    assert.match(photoHandlers, /uploadActivityPhoto\(sb, orgId, file, \{ sample:/);
     const sync = fs.readFileSync(path.resolve(process.cwd(), 'lib/offline-sync-core.ts'), 'utf8');
     assert.match(sync, /sample: body\.is_sample === true/);
   });
