@@ -93,6 +93,25 @@ describe('PaviaPlantDailyLogSection desktop table', () => {
     expect(screen.queryByRole('columnheader', { name: /Production/ })).toBeNull();
   });
 
+  it('labels bag filter cost as "Bag filt" and places it before "Production" in Costs columns', () => {
+    setup();
+    const costHeaders = screen
+      .getAllByRole('columnheader')
+      .filter((th) => th.getAttribute('data-col-group') === 'cost')
+      .map((th) => th.querySelector('.th-name')?.textContent);
+    expect(costHeaders).toEqual([
+      'Chemicals',
+      'Power',
+      'Diesel',
+      'Bag filt',
+      'Production',
+      'Per m³ dist.',
+      'Per m³ total',
+      'Per m³ prod.',
+    ]);
+    expect(screen.queryByRole('columnheader', { name: /incl\. bags/i })).toBeNull();
+  });
+
   it('splits combined cells into separate columns with a unit line', () => {
     setup();
     for (const name of ['PAC', 'Polymer', 'Cl₂ granular', 'Cl₂ liquid', 'Bags new', 'Bags washed']) {

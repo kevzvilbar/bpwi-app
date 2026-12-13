@@ -48,8 +48,8 @@ export function buildPaviaPlantCsv(
         'Genset Diesel Cost (PHP)',
         'Cl2 DPD Reagents Cost (PHP)',
         'Chem Cost (PHP)',
+        'Bag Filt Cost (PHP)',
         'Production Cost (PHP)',
-        'of which New Bag Filters (PHP)',
         'Unit Cost Dist (PHP/m3)',
         'Unit Cost Total Delivered (PHP/m3)',
       ]
@@ -94,8 +94,8 @@ export function buildPaviaPlantCsv(
           day.gensetDieselCostPhp.toFixed(2),
           day.chlorineReagentCostPhp.toFixed(2),
           day.totalChemCostPhp.toFixed(2),
-          fmt(day.productionCostPhp, 2),
           day.newBagFilterCostPhp.toFixed(2),
+          fmt(day.productionCostPhp, 2),
           fmt(day.costPerDistM3, 2),
           fmt(day.costPerDeliveredM3, 2),
         ]

@@ -147,10 +147,10 @@ export default function PrintablePaviaPlantReport({
         {canManageCosts && (
           <>
             <div>
-              <strong>Production Cost (Chem + Energy + New Bags):</strong> {formatPhp(totals.productionCostPhp)}
+              <strong>Production Cost (Chem + Energy + Bag Filt):</strong> {formatPhp(totals.productionCostPhp)}
             </div>
             <div>
-              <strong>of which New Bag Filters:</strong> {formatPhp(totals.newBagFilterCostPhp)}
+              <strong>Bag Filt (5 µm New):</strong> {formatPhp(totals.newBagFilterCostPhp)}
             </div>
             <div>
               <strong>Unit Cost (Dist / Total):</strong>{' '}
@@ -188,8 +188,11 @@ export default function PrintablePaviaPlantReport({
                 <>
                   <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>Chem ₱</th>
                   <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>Power ₱</th>
+                  {totals.gensetDieselCostPhp > 0 && (
+                    <th style={PRINT_TH_RIGHT}>Diesel ₱</th>
+                  )}
+                  <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>Bag Filt ₱</th>
                   <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>Prod ₱</th>
-                  <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>incl. Bags ₱</th>
                   <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>₱/m³ (Dist)</th>
                 </>
               )}
@@ -228,10 +231,13 @@ export default function PrintablePaviaPlantReport({
                   <>
                     <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>{formatPhp(d.totalChemCostPhp)}</td>
                     <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>{formatPhp(d.powerCostPhp)}</td>
+                    {totals.gensetDieselCostPhp > 0 && (
+                      <td style={PRINT_TD_RIGHT}>{formatPhp(d.gensetDieselCostPhp)}</td>
+                    )}
+                    <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>{formatPhp(d.newBagFilterCostPhp)}</td>
                     <td style={{ ...PRINT_TD_STYLE, textAlign: 'right', fontWeight: 700 }}>
                       {formatPhp(d.productionCostPhp)}
                     </td>
-                    <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>{formatPhp(d.newBagFilterCostPhp)}</td>
                     <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>{formatPhp(d.costPerDistM3)}</td>
                   </>
                 )}

@@ -227,8 +227,7 @@ describe('pavia-plant-ops engine', () => {
     const opCsv = buildPaviaPlantCsv(summary, { includeCosts: false });
     assert.doesNotMatch(opCsv, /Production Cost|PHP|Unit Cost/i);
     const mgrCsv = buildPaviaPlantCsv(summary, { includeCosts: true });
-    assert.match(mgrCsv, /Production Cost \(PHP\)/);
-    assert.match(mgrCsv, /of which New Bag Filters \(PHP\)/);
+    assert.match(mgrCsv, /Bag Filt Cost \(PHP\),Production Cost \(PHP\)/);
     assert.doesNotMatch(mgrCsv, /All-In/i);
     assert.match(mgrCsv, /Washed Filters Restocked \(pcs\)/);
     assert.match(mgrCsv, /4450\.00/);
