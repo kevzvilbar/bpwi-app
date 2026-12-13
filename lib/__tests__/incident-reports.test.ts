@@ -143,6 +143,17 @@ describe('Incident Reports (BPHRD-F-0043) domain helpers', () => {
     assert.equal(getIncidentReviewCapability(headOwnSubmitted, { userId: 'user-admin', role: 'admin' }).canNote, true);
     assert.equal(getIncidentReviewCapability(ownSubmitted, { userId: 'user-op-1', role: 'operator' }).canNote, false);
     assert.equal(getIncidentReviewCapability(ownDraft, { userId: 'user-head-1', role: 'manager' }).canNote, false);
+
+    // Flag rules: a head/admin can flag a NOTED report back to its creator, never their own (admins excepted)
+    const notedRpt = makeReport({ status: 'noted', reported_by: 'user-op-1' });
+    const headNoted = makeReport({ status: 'noted', reported_by: 'user-head-1' });
+    assert.equal(getIncidentReviewCapability(notedRpt, { userId: 'user-head-1', role: 'manager' }).canFlag, true);
+    assert.equal(getIncidentReviewCapability(notedRpt, { userId: 'user-admin', role: 'admin' }).canFlag, true);
+    assert.equal(getIncidentReviewCapability(headNoted, { userId: 'user-head-1', role: 'manager' }).canFlag, false);
+    assert.equal(getIncidentReviewCapability(headNoted, { userId: 'user-admin', role: 'admin' }).canFlag, true);
+    assert.equal(getIncidentReviewCapability(notedRpt, { userId: 'user-op-1', role: 'operator' }).canFlag, false);
+    assert.equal(getIncidentReviewCapability(ownSubmitted, { userId: 'user-head-1', role: 'manager' }).canFlag, false);
+    assert.equal(getIncidentReviewCapability(notedRpt, { userId: 'user-head-1', role: 'manager' }).canNote, false);
   });
 
   it('builds a prefilled default draft from user and operator roster context', () => {

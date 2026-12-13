@@ -180,16 +180,22 @@ export function canDeleteIncidentReport(
 export function getIncidentReviewCapability(
   report: Pick<IncidentReportRow, 'status' | 'reported_by'>,
   ctx: { userId: string; role: string },
-): { canReview: boolean; canNote: boolean; canReturn: boolean; selfNoteBlocked: boolean } {
+): { canReview: boolean; canNote: boolean; canReturn: boolean; canFlag: boolean; selfNoteBlocked: boolean } {
   const isReviewer = ctx.role === 'admin' || ctx.role === 'manager';
+  if (isReviewer && report.status === 'noted') {
+    // Flag a noted report: it goes back to its creator for revision (migration 081). Not on your own report.
+    const ownReport = ctx.role !== 'admin' && report.reported_by === ctx.userId;
+    return { canReview: false, canNote: false, canReturn: false, canFlag: !ownReport, selfNoteBlocked: false };
+  }
   if (!isReviewer || report.status !== 'submitted') {
-    return { canReview: false, canNote: false, canReturn: false, selfNoteBlocked: false };
+    return { canReview: false, canNote: false, canReturn: false, canFlag: false, selfNoteBlocked: false };
   }
   const selfNoteBlocked = ctx.role !== 'admin' && report.reported_by === ctx.userId;
   return {
     canReview: true,
     canNote: !selfNoteBlocked,
     canReturn: !selfNoteBlocked,
+    canFlag: false,
     selfNoteBlocked,
   };
 }

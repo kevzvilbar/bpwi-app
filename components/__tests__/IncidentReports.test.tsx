@@ -285,4 +285,63 @@ describe('IncidentReportsHub workflows', () => {
       { id: 'inc-101', returnNote: 'Specify exact feeder panel number.' },
     );
   });
+  it('lets a Department Head flag a Noted report for revision; it goes back to its creator', async () => {
+    const user = userEvent.setup();
+    const notedRow: IncidentReportRow = {
+      ...sampleReport,
+      status: 'noted',
+      noted_by: 'user-head-1',
+      noted_by_name: 'Engr. Maria Santos',
+      noted_at: '2026-12-11T03:00:00Z',
+      noted_signature_data: 'data:image/png;base64,SAVEDSIG',
+    };
+    apiMocks.returnIncidentReport.mockResolvedValue({
+      data: { ...sampleReport, status: 'returned', return_note: 'Attach the feeder panel photo.' },
+      error: null,
+    });
+
+    render(
+      <IncidentReportsHub
+        {...baseHubProps}
+        userId="user-head-2"
+        userName="Engr. Ana Reyes"
+        userRole="manager"
+        operatorId={null}
+        initialReports={[notedRow]}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: /^All$/ }));
+    await user.click(screen.getAllByRole('button', { name: 'Juan Dela Cruz' })[0]);
+    expect(screen.queryByRole('button', { name: /Note & Sign Report/i })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Flag for Revision/i }));
+    await user.click(screen.getByRole('button', { name: /Confirm Flag/i }));
+    expect(screen.getByRole('alert')).toHaveTextContent(/short note explaining what needs to be revised/i);
+    await user.type(screen.getByLabelText(/Flag Note \(Required\)/i), 'Attach the feeder panel photo.');
+    await user.click(screen.getByRole('button', { name: /Confirm Flag/i }));
+
+    expect(apiMocks.returnIncidentReport).toHaveBeenCalledWith(
+      expect.anything(),
+      { id: 'inc-101', returnNote: 'Attach the feeder panel photo.' },
+    );
+    expect(await screen.findByText(/flagged and sent back to its creator/i)).toBeInTheDocument();
+  });
+
+  it('does not let a head flag a Noted report they filed themselves', async () => {
+    const user = userEvent.setup();
+    const ownNoted: IncidentReportRow = { ...sampleReport, status: 'noted', reported_by: 'user-head-2', noted_by: 'user-head-1' };
+    render(
+      <IncidentReportsHub
+        {...baseHubProps}
+        userId="user-head-2"
+        userName="Engr. Ana Reyes"
+        userRole="manager"
+        operatorId={null}
+        initialReports={[ownNoted]}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: /^All$/ }));
+    await user.click(screen.getAllByRole('button', { name: 'Juan Dela Cruz' })[0]);
+    expect(screen.queryByRole('button', { name: /Flag for Revision/i })).not.toBeInTheDocument();
+  });
 });

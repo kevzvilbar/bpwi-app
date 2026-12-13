@@ -224,7 +224,10 @@ export default function IncidentReportsHub({
     setReviewingRow(res.data);
     setBanner({
       tone: 'info',
-      message: 'Incident report returned to reporter for revision.',
+      message:
+        row.status === 'noted'
+          ? 'Incident report flagged and sent back to its creator for revision.'
+          : 'Incident report returned to reporter for revision.',
     });
   }
 

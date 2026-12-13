@@ -255,10 +255,38 @@ export default function IncidentReportReviewModal({
               </div>
             )}
 
-            {review.canReturn && returnOpen && (
+            {review.canFlag && (
+              <div className="inc-sig-strip no-print">
+                <div className="inc-sig-preview-row">
+                  <div>
+                    <div className="font-bold text-xs">Flag for revision</div>
+                    <div className="text-secondary-xs">
+                      Send this noted report back to its creator
+                      {report.prepared_by_name ? ` (${report.prepared_by_name})` : ''} with a note. Their edit is
+                      resubmitted for noting again.
+                    </div>
+                  </div>
+                </div>
+                <div className="inc-review-bar-right">
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    disabled={busy}
+                    onClick={() => {
+                      setReturnOpen((prev) => !prev);
+                      setLocalError('');
+                    }}
+                  >
+                    {returnOpen ? 'Cancel Flag' : 'Flag for Revision'}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {(review.canReturn || review.canFlag) && returnOpen && (
               <div className="inc-return-box no-print">
                 <label htmlFor="inc-return-note-input" className="font-bold text-xs">
-                  Return Note (Required)
+                  {review.canFlag ? 'Flag Note (Required)' : 'Return Note (Required)'}
                 </label>
                 <textarea
                   id="inc-return-note-input"
@@ -286,7 +314,7 @@ export default function IncidentReportReviewModal({
                     disabled={busy}
                     onClick={() => void handleConfirmReturn()}
                   >
-                    {busy ? 'Returning…' : 'Confirm Return'}
+                    {busy ? (review.canFlag ? 'Flagging…' : 'Returning…') : review.canFlag ? 'Confirm Flag' : 'Confirm Return'}
                   </button>
                 </div>
               </div>

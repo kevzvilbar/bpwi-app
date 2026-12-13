@@ -1,6 +1,6 @@
 # Supabase Migrations (`bpwi-app`)
 
-Migrations in this folder are strictly numbered (`001`–`080`) and verified by `npm test` (`lib/__tests__/migrations.test.ts`), which checks:
+Migrations in this folder are strictly numbered (`001`–`081`) and verified by `npm test` (`lib/__tests__/migrations.test.ts`), which checks:
 - Sequential numbering with no gaps or duplicates.
 - Documentation drift: every `001`–`NNN` range and "latest migration" reference in this file, the root `README.md`, and `HANDOVER.md` matches the newest file on disk, and every `NNN_name.sql` filename they cite exists. When you add a migration, update those references in the same PR.
 - Every newly created table enables Row Level Security (`ENABLE ROW LEVEL SECURITY`).
@@ -14,7 +14,7 @@ supabase db push
 ```
 
 ### Option B — Supabase SQL Editor (Manual Fallback)
-Run each file in ascending numeric order (`001_init.sql` → `080_incident_noted_reedit.sql`). All migrations are written idempotently (`IF NOT EXISTS`, `CREATE OR REPLACE`, `DROP POLICY IF EXISTS`).
+Run each file in ascending numeric order (`001_init.sql` → `081_incident_flag_noted_return.sql`). All migrations are written idempotently (`IF NOT EXISTS`, `CREATE OR REPLACE`, `DROP POLICY IF EXISTS`).
 
 ## Optional Local Seeds
 Org-chart structural templates do not commit employee names in migrations. To assign local directory names outside version control, copy `supabase/seeds/org_chart.example.sql` to `supabase/seeds/org_chart.local.sql` (gitignored) or assign holders in `/org-chart`.
@@ -90,4 +90,5 @@ Org-chart structural templates do not commit employee names in migrations. To as
 - `076`: Adds Incident Reports (`BPHRD-F-0043`): `public.incident_reports` table with Draft/Submitted/Returned/Noted workflow, operator-own & Head/Admin-all RLS, `guard_incident_report_row()` server-bound `user_signatures` Prepared/Noted stamping and immutability/content-freeze guards, `notify_on_incident_report()` in-app notifications, `audit_incident_reports` audit logging, `incident-*` private `activity-media` storage policies, and migration `076` probes in `setup_health()`.
 - `078`: Adds post-shift Accomplishment Report reminders (`notifications.dedupe_key` + unique partial index, `generate_accomplishment_reminders()` for Lead/Logger real logs 90 min after shift end, `sync_my_accomplishment_reminders()` self-sync wrapper), supervisor manual nudge RPC (`send_accomplishment_nudge()` with 4h cooldown), deep-linked report notifications + auto-clearing unread reminders on submission, and `078` probes in `setup_health()`.
 - `079`: Upgrades `generate_accomplishment_reminders()` to attribute activities by operating shift window (60m early-in, 90m late-out, Rest Day / Leave / Holiday spillover, and `source_activity_id` deduplication against submitted/checked/returned reports) so overnight and extended-duty logs never fire false Rest Day reminders, and adds a `079` probe to `setup_health()`.
+- `081`: A department head or admin can flag a Noted incident report for revision (required note): `guard_incident_report_row()` allows `noted` → `returned` for reviewers (not on their own report, contents frozen), clears the noting, `notify_on_incident_report()` tells the creator "Incident Report Flagged for Revision", and `setup_health()` probes the new rule. The creator then edits and resubmits as for any returned report.
 - `080`: Allows re-editing a Noted incident report (reporter, Head/Manager or Admin): RLS lets the reporter update their noted row, `guard_incident_report_row()` turns the former hard lock into a `noted` → `submitted` (Pending Note) transition that clears `noted_by`/`noted_at`/`noted_by_name`/`noted_signature_data` and keeps the original Prepared-by signature on head/admin edits, `notify_on_incident_report()` tells heads the report was revised, and an `080` probe in `setup_health()`.

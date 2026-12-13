@@ -602,6 +602,7 @@ export async function runSecurityHardeningAndOrgChart(ctx: SqlIntegrationContext
     '078_accomplishment_reminders_and_nudge.sql',
     '079_shift_window_accomplishment_reminders.sql',
     '080_incident_noted_reedit.sql',
+    '081_incident_flag_noted_return.sql',
   ]) {
     await db.exec(fs.readFileSync(path.join(MIGRATIONS_DIR, f), 'utf8'));
   }
@@ -628,15 +629,16 @@ export async function runSecurityHardeningAndOrgChart(ctx: SqlIntegrationContext
   const m79Checks = health69.checks.filter((c) => c.migration === 79);
   assert.equal(m79Checks.length, 1, 'setup_health() should report migration 079 probe');
   assert.equal(health69.checks.filter((c) => c.migration === 80).length, 1, 'setup_health() should report migration 080 probe');
+  assert.equal(health69.checks.filter((c) => c.migration === 81).length, 1, 'setup_health() should report migration 081 probe');
   assert.deepEqual(
     health69.checks.filter((c) => !c.ok),
     [],
-    'every setup_health() probe must pass after migration 080',
+    'every setup_health() probe must pass after migration 081',
   );
   assert.deepEqual(
     health69.checks.filter((c) => c.migration >= 67 && c.migration !== 69).map((c) => c.migration),
-    [67, 68, 70, 71, 71, 71, 71, 72, 72, 72, 73, 74, 74, 74, 75, 76, 76, 76, 76, 77, 78, 78, 78, 78, 79, 80],
-    'setup_health() should probe migrations 067, 068, 070, 071, 072, 073, 074, 075, 076, 077, 078, 079 and 080',
+    [67, 68, 70, 71, 71, 71, 71, 72, 72, 72, 73, 74, 74, 74, 75, 76, 76, 76, 76, 77, 78, 78, 78, 78, 79, 80, 81],
+    'setup_health() should probe migrations 067, 068, 070, 071, 072, 073, 074, 075, 076, 077, 078, 079, 080 and 081',
   );
 
   // 73: the guard itself rejects non-admin API roles (independently of the EXECUTE grant)
@@ -1241,6 +1243,67 @@ export async function runMeterRemarksIncidentsAndFinalPolicyAudit(ctx: SqlIntegr
   );
   assert.equal(reporterNote.affectedRows ?? 0, 0, 'reporter must not be able to note a report');
 
+  // 081: the approver flags a Noted report; it goes back to its creator, who edits and resubmits
+  await runAs(mgr1Id, () => db.query(`update incident_reports set status = 'noted' where id = $1`, [incDraft.id]), true);
+  await assert.rejects(
+    runAs(subUserId, () =>
+      db.query(`update incident_reports set status = 'returned', return_note = 'self flag' where id = $1`, [incDraft.id]),
+    ),
+    /Only department heads or admins can flag/i,
+  );
+  await assert.rejects(
+    runAs(mgr1Id, () => db.query(`update incident_reports set status = 'returned' where id = $1`, [incDraft.id])),
+    /provide a return note/i,
+  );
+  await assert.rejects(
+    runAs(mgr1Id, () =>
+      db.query(
+        `update incident_reports set status = 'returned', return_note = 'Fix it', location = 'TAMPERED' where id = $1`,
+        [incDraft.id],
+      ),
+    ),
+    /contents cannot be altered while flagging/i,
+  );
+  const flagged = (
+    await runAs(
+      mgr1Id,
+      () =>
+        db.query<{ status: string; return_note: string | null; noted_by: string | null; noted_signature_data: string | null; reported_by: string }>(
+          `update incident_reports set status = 'returned', return_note = 'Attach the feeder panel photo.' where id = $1
+           returning status, return_note, noted_by, noted_signature_data, reported_by`,
+          [incDraft.id],
+        ),
+      true,
+    )
+  ).rows[0];
+  assert.equal(flagged.status, 'returned');
+  assert.equal(flagged.return_note, 'Attach the feeder panel photo.');
+  assert.equal(flagged.noted_by, null, 'flagging must clear the noting');
+  assert.equal(flagged.noted_signature_data, null);
+  await setAuthUid(db, null);
+  const flagNotifs = await db.query<{ user_id: string; body: string }>(
+    `select user_id, body from notifications where kind = 'incident_returned' and title = 'Incident Report Flagged for Revision'`,
+  );
+  assert.deepEqual(
+    flagNotifs.rows.map((n) => n.user_id),
+    [flagged.reported_by],
+    'only the creator of the report is told it was flagged',
+  );
+  assert.equal(flagNotifs.rows[0].body, 'Attach the feeder panel photo.');
+  const resubmitted = (
+    await runAs(
+      subUserId,
+      () =>
+        db.query<{ status: string; return_note: string | null }>(
+          `update incident_reports set status = 'submitted', incident_details = 'Revised after flag.' where id = $1 returning status, return_note`,
+          [incDraft.id],
+        ),
+      true,
+    )
+  ).rows[0];
+  assert.equal(resubmitted.status, 'submitted', 'the creator resubmits a flagged report');
+  assert.equal(resubmitted.return_note, null);
+
   // 76h: Non-admin manager cannot self-note their own incident report
   const mgrOwnInc = (
     await runAs(
@@ -1264,6 +1327,14 @@ export async function runMeterRemarksIncidentsAndFinalPolicyAudit(ctx: SqlIntegr
       db.query(`update incident_reports set status = 'noted' where id = $1`, [mgrOwnInc.id]),
     ),
     /cannot note your own incident report/i,
+  );
+  // 081: an admin notes it, but the head still cannot flag their own report
+  await runAs(adminId, () => db.query(`update incident_reports set status = 'noted' where id = $1`, [mgrOwnInc.id]), true);
+  await assert.rejects(
+    runAs(mgr1Id, () =>
+      db.query(`update incident_reports set status = 'returned', return_note = 'x' where id = $1`, [mgrOwnInc.id]),
+    ),
+    /cannot flag your own incident report/i,
   );
 
   // Cleanup 076 test records
