@@ -411,7 +411,7 @@ describe('ActivitiesPaviaPlantTab', () => {
     render(<ActivitiesPaviaPlantTab {...baseProps} isCockpitPage />);
 
     expect(
-      await screen.findByRole('heading', { level: 1, name: /Pavia Water Treatment Plant/i }),
+      await screen.findByRole('heading', { level: 1, name: /Pavia Plant — Ops/i }),
     ).toBeInTheDocument();
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(screen.getByRole('link', { name: /Activities Monitor/i })).toHaveAttribute('href', '/activities');
@@ -422,7 +422,7 @@ describe('ActivitiesPaviaPlantTab', () => {
     render(<ActivitiesPaviaPlantTab {...baseProps} />);
 
     expect(
-      await screen.findByRole('heading', { level: 2, name: /Pavia Water Treatment Plant/i }),
+      await screen.findByRole('heading', { level: 2, name: /Pavia Plant — Ops/i }),
     ).toBeInTheDocument();
     expect(screen.queryAllByRole('heading', { level: 1 })).toHaveLength(0);
     expect(screen.getByRole('link', { name: /Open Full Cockpit/i })).toHaveAttribute('href', '/pavia-plant');

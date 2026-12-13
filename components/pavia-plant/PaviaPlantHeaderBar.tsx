@@ -94,7 +94,7 @@ export default function PaviaPlantHeaderBar({
     <div className="card card-pad stack-sm card-allow-fixed">
       <PageHeader
         className="pavia-page-header"
-        title="Pavia Water Treatment Plant — Operations"
+        title="Pavia Plant — Ops"
         titleAs={isCockpitPage ? 'h1' : 'h2'}
         subtitle="Daily meters, water balance, chemical dosing, backwash and 5 µm bag filter status."
         actions={

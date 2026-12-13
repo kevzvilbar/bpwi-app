@@ -86,7 +86,7 @@ export default function KpiAccomplishmentMatrix({ matrix }: KpiAccomplishmentMat
   const selectedCellId = selectedCell ? `${selectedCell.key}:${selectedCell.date}` : '';
 
   return (
-    <section className="card" aria-label="Daily accomplishment report compliance matrix">
+    <section className="card acc-matrix-section" aria-label="Daily accomplishment report compliance matrix">
       <div className="acc-checks-card">
         <div className="acc-checks-header">
           <div className="acc-checks-title-group">

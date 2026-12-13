@@ -1,8 +1,8 @@
 /* Shared Layout, Form & Typography Utility Primitives (replaces repetitive inline style={{}}) */
-.stack-xs { display: grid; gap: 4px; }
-.stack-sm { display: grid; gap: 8px; }
-.stack-md { display: grid; gap: 12px; }
-.stack-lg { display: grid; gap: 16px; }
+.stack-xs { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.stack-sm { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.stack-md { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.stack-lg { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .row-xs { display: flex; align-items: center; gap: 4px; }
 .row-sm { display: flex; align-items: center; gap: 8px; }
 .row-md { display: flex; align-items: center; gap: 12px; }
@@ -12,8 +12,8 @@
 .row-end { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.grid-auto-sm { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
-.grid-auto-md { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.grid-auto-sm { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 10px; }
+.grid-auto-md { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 12px; }
 .card-pad-xs { padding: 8px 10px; }
 .card-pad-sm { padding: 10px 12px; }
 .card-pad { padding: 14px; }

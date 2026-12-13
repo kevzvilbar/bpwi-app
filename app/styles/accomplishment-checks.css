@@ -396,6 +396,12 @@ a.acc-status-tag:hover {
  * filters scroll inside their own track beside Hide/Show, and each person is one row with the
  * Nudge/Review action and the status tag on the same line as the name.
  */
+.acc-matrix-section {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+
 @media (max-width: 720px) {
   .acc-checks-card {
     min-width: 0;
@@ -404,6 +410,20 @@ a.acc-status-tag:hover {
   }
   .acc-checks-header {
     min-width: 0;
+  }
+  .acc-checks-header.is-collapsed {
+    flex-wrap: nowrap;
+    align-items: center;
+  }
+  .acc-checks-header.is-collapsed .acc-checks-title-group {
+    flex: 1 1 auto;
+    min-width: 0;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+  .acc-checks-header.is-collapsed .acc-checks-controls {
+    flex: 0 0 auto;
   }
   .acc-checks-controls {
     flex: 1 1 100%;

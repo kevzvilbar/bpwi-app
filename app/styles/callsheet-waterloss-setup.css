@@ -209,6 +209,15 @@
 .wl-month-input { width: auto; min-width: 140px; }
 .wl-location-filter { flex: 1 1 210px; max-width: 300px; }
 .wl-status-filter { min-width: 170px; }
+@media screen and (max-width: 640px) {
+  .wl-location-filter,
+  .wl-status-filter {
+    flex: 1 1 100%;
+    max-width: none;
+    width: 100%;
+    min-width: 0;
+  }
+}
 .wl-kpi-teal { font-size: 24px; color: var(--teal); }
 .wl-kpi-info { font-size: 24px; color: var(--info-fg); }
 .wl-missing-warn { color: var(--warn-fg); }

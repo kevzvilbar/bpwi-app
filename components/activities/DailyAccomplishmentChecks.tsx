@@ -96,7 +96,7 @@ export default function DailyAccomplishmentChecks({
 
   return (
     <section className="card acc-checks-card" aria-label="Daily accomplishment report checks">
-      <div className="acc-checks-header">
+      <div className={`acc-checks-header${collapsed ? ' is-collapsed' : ''}`}>
         <div className="acc-checks-title-group">
           <strong className="section-eyebrow">
             Accomplishment Checks ({formatShortDayDate(date)})
