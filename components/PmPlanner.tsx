@@ -36,14 +36,7 @@ export default function PmPlanner(p: PmPlannerProps) {
   );
 
   return (
-    <div className="card-pad w-full">
-      <style>{`
-        @media screen and (min-width: 641px) {
-          .pm-day-cell.pm-day-cell-week {
-            min-height: 320px;
-          }
-        }
-      `}</style>
+    <div className="card-pad w-full pm-planner-page">
       {/* Top Toolbar */}
       <div className="no-print card card-pad-sm stack-sm pm-toolbar-compact" style={{ marginBottom: 8 }}>
         {/* Row 1: Date navigation + Primary CTA */}
@@ -244,19 +237,22 @@ export default function PmPlanner(p: PmPlannerProps) {
         </div>
       </div>
 
+      {/* Print-Only Full-Page Title Header */}
+      <div className="pm-print-header">
+        <div className="pm-print-title">Preventive Maintenance Schedule — {pm.monthLabel}</div>
+        <div className="pm-print-meta">
+          {pm.counts.done}/{pm.counts.total} done · {pm.counts.planned} planned
+          {pm.areaFilter ? ` · ${pm.areaFilter}` : ''}
+          {pm.statusFilter ? ` · ${pm.statusFilter}` : ''}
+        </div>
+      </div>
+
       {/* Main Split: Calendar Grid + Day Inspector Sidebar */}
       <div className="pm-layout">
         {/* Calendar Grid */}
         <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(7, minmax(0, 1fr))',
-            gap: 1,
-            background: 'var(--border)',
-            border: '1px solid var(--border)',
-            borderRadius: 10,
-            overflow: 'hidden',
-          }}
+          className="pm-calendar-grid"
+          data-rows={Math.max(1, Math.round(pm.gridDays.length / 7))}
         >
           {WD.map((d) => (
             <div
