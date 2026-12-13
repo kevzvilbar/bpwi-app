@@ -9,6 +9,7 @@ import { resolveActivityReviewer } from '@/lib/activity-report-parameters';
 import { buildDailyAccomplishmentChecks } from '@/lib/accomplishment-compliance';
 import ActivityFeedCard from '@/components/ActivityFeedCard';
 import { ActivityDetailFooter, ActivityDetailPanel } from '@/components/activities/ActivityDetailPanel';
+import DetailReviewQueueBar from '@/components/activities/DetailReviewQueueBar';
 import DailyAccomplishmentChecks from '@/components/activities/DailyAccomplishmentChecks';
 import DutyMatrixSection from '@/components/activities/DutyMatrixSection';
 import MonitorAlertBar from '@/components/activities/MonitorAlertBar';
@@ -244,9 +245,10 @@ export default function ActivitiesMonitor(p: ActivitiesMonitorProps) {
             focusedRowIdx={s.focusedRowIdx}
             bulkVerifying={s.bulkVerifying}
             onSetSelectedIds={s.setSelectedIds}
+            onReviewSelected={p.canVerifyActivity && s.selectedVerifiableRows.length > 0 ? s.openSelectedReviewQueue : undefined}
             onBulkVerifySelected={() => void s.bulkVerifySelected()}
             onVerifyActivity={(act) => void s.updateActivityVerification(act, 'verified')}
-            onSelectActivity={s.setSelectedActivityId}
+            onSelectActivity={s.openActivityDetail}
             onFixFlagged={s.openEditLogger}
             getRowTouchHandlers={s.getRowTouchHandlers}
             renderFeedCard={renderFeedCard}
@@ -329,7 +331,7 @@ export default function ActivitiesMonitor(p: ActivitiesMonitorProps) {
 
       <SlideOver
         open={Boolean(s.selectedActivity) && !s.loggerOpen && !s.pendingDeleteAct && !s.printState}
-        onClose={() => s.setSelectedActivityId(null)}
+        onClose={s.closeActivityDetail}
         title={s.selectedActivity ? (ACTIVITY_BY_ID[s.selectedActivity.activity_type]?.label ?? s.selectedActivity.activity_type) : ''}
         titleId="activity-detail-slideover-title"
         subtitle={
@@ -347,7 +349,12 @@ export default function ActivitiesMonitor(p: ActivitiesMonitorProps) {
               canEdit={canEditActivity(s.selectedActivity, p.userId, p.isAdmin)}
               canDelete={canDeleteActivity(s.selectedActivity, p.userId, p.isAdmin)}
               isFlagging={s.flaggingId === s.selectedActivity.id}
-              onVerify={() => void s.updateActivityVerification(s.selectedActivity!, 'verified')}
+              onVerify={() => {
+                const targetId = s.selectedActivity!.id;
+                void s.updateActivityVerification(s.selectedActivity!, 'verified').then((ok) => {
+                  if (ok) s.detailQueue.advanceAfterAction(targetId);
+                });
+              }}
               onToggleFlag={() => {
                 s.setFlaggingId(s.flaggingId === s.selectedActivity!.id ? null : s.selectedActivity!.id);
                 s.setFlagReason('');
@@ -361,18 +368,42 @@ export default function ActivitiesMonitor(p: ActivitiesMonitorProps) {
         }
       >
         {s.selectedActivity && (
-          <ActivityDetailPanel
-            act={s.selectedActivity}
-            area={s.selectedActivity.area_code_id ? s.areaBy.get(s.selectedActivity.area_code_id) : undefined}
-            leadName={s.selectedActivity.lead_operator_id ? s.opBy.get(s.selectedActivity.lead_operator_id)?.full_name : undefined}
-            crewNames={(s.selectedActivity.crew_operator_ids ?? []).map((id) => s.opBy.get(id)?.full_name).filter(Boolean) as string[]}
-            reviewer={resolveActivityReviewer(s.selectedActivity, s.profileById)}
-            isFlagging={s.flaggingId === s.selectedActivity.id}
-            flagReason={s.flagReason}
-            onFlagReasonChange={s.setFlagReason}
-            onCancelFlag={() => { s.setFlaggingId(null); s.setFlagReason(''); }}
-            onConfirmFlag={() => void s.updateActivityVerification(s.selectedActivity!, 'flagged', s.flagReason)}
-          />
+          <div
+            ref={s.detailQueue.wrapRef}
+            className="detail-swipe-wrap"
+            {...s.detailQueue.swipeHandlers}
+          >
+            <DetailReviewQueueBar
+              queueMode={s.detailQueue.queueMode}
+              currentPosition={s.detailQueue.currentPosition}
+              queueLength={s.detailQueue.queueLength}
+              canPrev={s.detailQueue.canPrev}
+              canNext={s.detailQueue.canNext}
+              onPrev={s.detailQueue.stepPrev}
+              onNext={s.detailQueue.stepNext}
+              canVerify={s.detailCanVerify}
+              canFlag={s.detailCanFlag}
+              isFlagging={s.flaggingId === s.selectedActivity.id}
+              swipeState={s.detailQueue.swipeState}
+            />
+            <ActivityDetailPanel
+              act={s.selectedActivity}
+              area={s.selectedActivity.area_code_id ? s.areaBy.get(s.selectedActivity.area_code_id) : undefined}
+              leadName={s.selectedActivity.lead_operator_id ? s.opBy.get(s.selectedActivity.lead_operator_id)?.full_name : undefined}
+              crewNames={(s.selectedActivity.crew_operator_ids ?? []).map((id) => s.opBy.get(id)?.full_name).filter(Boolean) as string[]}
+              reviewer={resolveActivityReviewer(s.selectedActivity, s.profileById)}
+              isFlagging={s.flaggingId === s.selectedActivity.id}
+              flagReason={s.flagReason}
+              onFlagReasonChange={s.setFlagReason}
+              onCancelFlag={() => { s.setFlaggingId(null); s.setFlagReason(''); }}
+              onConfirmFlag={() => {
+                const targetId = s.selectedActivity!.id;
+                void s.updateActivityVerification(s.selectedActivity!, 'flagged', s.flagReason).then((ok) => {
+                  if (ok) s.detailQueue.advanceAfterAction(targetId);
+                });
+              }}
+            />
+          </div>
         )}
       </SlideOver>
 

@@ -736,3 +736,133 @@
 .detail-timeline-dot.is-warn { background: var(--dot-warn); }
 .detail-timeline-dot.is-danger { background: var(--dot-danger); }
 
+/* Mobile Detail Review Queue & Swipe-to-Verify/Flag */
+.detail-review-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border-light);
+  margin-bottom: 8px;
+}
+
+.detail-review-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.detail-review-counter {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.detail-review-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  background: var(--info-bg);
+  color: var(--info-fg);
+  border: 1px solid var(--info-border);
+}
+
+.detail-review-swipe-hint {
+  font-size: 11px;
+  color: var(--text-muted);
+  text-align: center;
+  margin-bottom: 8px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .detail-review-swipe-hint {
+    display: none;
+  }
+}
+
+.detail-swipe-wrap {
+  position: relative;
+  will-change: transform;
+  transition: transform 140ms ease-out;
+  touch-action: pan-y;
+}
+
+.detail-swipe-wrap.is-dragging {
+  transition: none;
+}
+
+.detail-swipe-indicator {
+  position: sticky;
+  top: 4px;
+  z-index: 5;
+  display: flex;
+  justify-content: center;
+  margin-bottom: 8px;
+  pointer-events: none;
+}
+
+.detail-swipe-indicator > span {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14);
+  border: 1px solid var(--border);
+}
+
+.detail-swipe-indicator.is-verify > span {
+  background: var(--ok-bg);
+  color: var(--ok-fg);
+  border-color: var(--ok-border);
+}
+
+.detail-swipe-indicator.is-verify.is-ready > span {
+  background: var(--ok-fg);
+  color: #ffffff;
+}
+
+.detail-swipe-indicator.is-flag > span {
+  background: var(--danger-bg);
+  color: var(--danger-fg);
+  border-color: var(--danger-border);
+}
+
+.detail-swipe-indicator.is-flag.is-ready > span {
+  background: var(--danger-fg);
+  color: #ffffff;
+}
+
+.detail-flag-quick-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.detail-flag-chip {
+  border: 1px solid var(--danger-border);
+  background: var(--surface);
+  color: var(--danger-fg);
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.detail-flag-chip.is-active {
+  background: var(--danger-fg);
+  color: #ffffff;
+  border-color: var(--danger-fg);
+}
+

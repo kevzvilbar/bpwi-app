@@ -17,6 +17,7 @@ import type { ActivityStatusFilter } from '@/components/activities/ActivityStatu
 import { useReviewQueue } from '@/components/activities/useReviewQueue';
 import { inReviewWindow, isRevisedLog, sortForReview } from '@/lib/activity-review-queue';
 import { useActivityRowGestures } from '@/components/activities/useActivityRowGestures';
+import { useDetailReviewQueue } from '@/components/activities/useDetailReviewQueue';
 import { USER_SIGNATURE_UPDATED_EVENT } from '@/components/SignaturePadModal';
 import {
   updateActivitiesVerification,
@@ -253,11 +254,11 @@ export function useActivitiesMonitorState(p: ActivitiesMonitorProps) {
   }, []);
 
   const updateActivityVerification = useCallback(
-    async (act: DailyActivityRow, nextStatus: 'verified' | 'flagged', note?: string) => {
-      if (!p.canVerifyActivity) return;
+    async (act: DailyActivityRow, nextStatus: 'verified' | 'flagged', note?: string): Promise<boolean> => {
+      if (!p.canVerifyActivity) return false;
       if (nextStatus === 'verified' && !canVerifyActivityRow(act, p.canVerifyActivity, p.userId)) {
         showError('You cannot verify your own activity log.');
-        return;
+        return false;
       }
       const stampedSig = nextStatus === 'verified' ? (mySignature ?? null) : null;
       const basePatch = {
@@ -267,7 +268,7 @@ export function useActivitiesMonitorState(p: ActivitiesMonitorProps) {
       const { data: nextRow, error } = await updateActivityVerificationRow(sb, act.id, basePatch, stampedSig);
       if (error || !nextRow) {
         showError(`Could not update verification: ${error?.message ?? 'no row returned'}`);
-        return;
+        return false;
       }
       setActivities((prev) => prev.map((x) => (x.id === act.id ? nextRow : x)));
       setSelectedIds((prev) => prev.filter((id) => id !== act.id));
@@ -277,6 +278,7 @@ export function useActivitiesMonitorState(p: ActivitiesMonitorProps) {
         const typeLabel = ACTIVITY_BY_ID[act.activity_type]?.shortLabel ?? act.activity_type;
         pushVerifyUndoToast([act], `${typeLabel} marked verified`);
       }
+      return true;
     },
     [sb, p.canVerifyActivity, p.userId, mySignature, pushVerifyUndoToast, showError],
   );
@@ -318,14 +320,33 @@ export function useActivitiesMonitorState(p: ActivitiesMonitorProps) {
     }
   }, [sb, p.canVerifyActivity, p.userId, mySignature, selectedVerifiableRows, bulkVerifying, pushVerifyUndoToast, showError]);
 
+  const detailCanVerify = Boolean(selectedActivity && canVerifyActivityRow(selectedActivity, p.canVerifyActivity, p.userId));
+  const detailCanFlag = Boolean(selectedActivity && p.canVerifyActivity && !selectedActivity.is_sample && selectedActivity.status !== 'flagged');
+
+  const detailQueue = useDetailReviewQueue({
+    selectedId: selectedActivityId,
+    onSelectId: (id) => { setFlaggingId(null); setFlagReason(''); setSelectedActivityId(id); },
+    canVerify: detailCanVerify,
+    canFlag: detailCanFlag,
+    disabled: Boolean(!selectedActivity || loggerOpen || pendingDeleteAct || printState),
+    onSwipeVerify: () => {
+      if (selectedActivity) void updateActivityVerification(selectedActivity, 'verified').then((ok) => { if (ok) detailQueue.advanceAfterAction(selectedActivity.id); });
+    },
+    onSwipeFlag: () => { if (selectedActivity) { setFlaggingId(selectedActivity.id); setFlagReason(''); } },
+    onQueueComplete: (mode, n) => showSuccess(`Reviewed all ${n} ${mode === 'selected' ? 'selected' : 'unverified'} log${n === 1 ? '' : 's'}.`),
+  });
+
+  const openActivityDetail = useCallback(
+    (actId: string) => detailQueue.openUnverifiedQueue(actId, p.canVerifyActivity ? verifiableFiltered.map((r) => r.id) : []),
+    [p.canVerifyActivity, detailQueue, verifiableFiltered],
+  );
+  const openSelectedReviewQueue = useCallback(() => detailQueue.openSelectedQueue(selectedVerifiableRows.map((r) => r.id)), [detailQueue, selectedVerifiableRows]);
+  const closeActivityDetail = useCallback(() => { detailQueue.clearQueue(); setFlaggingId(null); setFlagReason(''); setSelectedActivityId(null); }, [detailQueue]);
+
   const { getRowTouchHandlers } = useActivityRowGestures<DailyActivityRow>({
     onSwipeVerify: (act) => void updateActivityVerification(act, 'verified'),
-    onLongPressSelect: (actId) =>
-      setSelectedIds((prev) => (prev.includes(actId) ? prev.filter((id) => id !== actId) : [...prev, actId])),
-    onRowClick: (act, rowIdx) => {
-      setFocusedRowIdx(rowIdx);
-      setSelectedActivityId(act.id);
-    },
+    onLongPressSelect: (actId) => setSelectedIds((prev) => (prev.includes(actId) ? prev.filter((id) => id !== actId) : [...prev, actId])),
+    onRowClick: (act, rowIdx) => { setFocusedRowIdx(rowIdx); openActivityDetail(act.id); },
   });
 
   const undoLastVerify = useCallback(async () => {
@@ -441,16 +462,12 @@ export function useActivitiesMonitorState(p: ActivitiesMonitorProps) {
   const resetFilters = () => { setFilterAreaId(''); setFilterType(''); setFilterOpId(''); setFilterStatus('all'); };
   const openNewLogger = (leadOpId: string | null = p.operatorId) => { setLinkedJoForLog(null); setLoggerLeadOpId(leadOpId); setLoggerOpen(true); };
   const openEditLogger = (act: DailyActivityRow) => { setLinkedJoForLog(null); setEditingActivity(act); setLoggerOpen(true); };
-
   const { flaggedMine: myFlagged, revisedToReview } = useReviewQueue({
     enabled: tab === 'monitor', snapshot: p.reviewQueue ?? [], live: activities,
     userId: p.userId, isAdmin: p.isAdmin, canVerify: p.canVerifyActivity,
   });
   const revisedCount = dateActivities.filter(isRevisedLog).length;
-  const firstFlaggedReviewer = useMemo(
-    () => (myFlagged.length > 0 ? resolveActivityReviewer(myFlagged[0], profileById) : null),
-    [myFlagged, profileById],
-  );
+  const firstFlaggedReviewer = useMemo(() => (myFlagged.length > 0 ? resolveActivityReviewer(myFlagged[0], profileById) : null), [myFlagged, profileById]);
 
   return {
     tab, handleTabChange, navigateDate, activities, setActivities, mySignature,
@@ -473,6 +490,7 @@ export function useActivitiesMonitorState(p: ActivitiesMonitorProps) {
     hasActiveFilters, resetFilters, openNewLogger, openEditLogger,
     myFlagged, revisedToReview, firstFlaggedReviewer,
     updateActivityVerification, bulkVerifySelected, undoLastVerify, togglePhotoHold, handleDeleteActivity,
-    getRowTouchHandlers,
+    getRowTouchHandlers, detailQueue, detailCanVerify, detailCanFlag,
+    openActivityDetail, openSelectedReviewQueue, closeActivityDetail,
   };
 }

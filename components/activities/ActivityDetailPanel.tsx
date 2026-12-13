@@ -53,6 +53,13 @@ function daysUntil(iso: string | null | undefined) {
   return Math.ceil(ms / (1000 * 60 * 60 * 24));
 }
 
+const QUICK_FLAG_REASONS = [
+  'Check reading',
+  'Missing photo',
+  'Wrong site/location',
+  'Incomplete details',
+] as const;
+
 /** Structured record view rendered inside the Operations Monitor activity SlideOver. */
 export function ActivityDetailPanel({
   act,
@@ -73,6 +80,16 @@ export function ActivityDetailPanel({
   const statusTone = act.status === 'verified' ? 'ok' : act.status === 'flagged' ? 'danger' : 'info';
   const isResubmitted = act.status === 'submitted' && Boolean(act.review_note);
   const shouldLoadRevisions = isResubmitted || act.status === 'flagged' || Boolean(act.review_note);
+
+  useEffect(() => {
+    if (!isFlagging) return;
+    const el = document.getElementById(`flag-reason-${act.id}`) as HTMLInputElement | null;
+    if (!el) return;
+    if (typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
+    el.focus();
+  }, [isFlagging, act.id]);
 
   useEffect(() => {
     if (!shouldLoadRevisions) return;
@@ -202,6 +219,18 @@ export function ActivityDetailPanel({
           <label className="detail-section-title u-color-var-danger-fg" htmlFor={`flag-reason-${act.id}`}>
             Reason for flagging
           </label>
+          <div className="detail-flag-quick-chips" role="group" aria-label="Quick flag reasons">
+            {QUICK_FLAG_REASONS.map((reason) => (
+              <button
+                key={reason}
+                type="button"
+                className={`detail-flag-chip${flagReason === reason ? ' is-active' : ''}`}
+                onClick={() => onFlagReasonChange(reason)}
+              >
+                {reason}
+              </button>
+            ))}
+          </div>
           <div className="row-wrap u-gap-6px">
             <input
               id={`flag-reason-${act.id}`}

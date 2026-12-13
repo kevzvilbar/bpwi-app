@@ -42,6 +42,7 @@ type Props = {
   focusedRowIdx: number;
   bulkVerifying: boolean;
   onSetSelectedIds: (next: string[] | ((prev: string[]) => string[])) => void;
+  onReviewSelected?: () => void;
   onBulkVerifySelected: () => void;
   onVerifyActivity: (act: DailyActivityRow) => void;
   onSelectActivity: (id: string) => void;
@@ -163,6 +164,16 @@ export default function ActivityFeedList(p: Props) {
                 >
                   Clear
                 </button>
+                {p.onReviewSelected && (
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    disabled={p.bulkVerifying}
+                    onClick={p.onReviewSelected}
+                  >
+                    Review Selected ({p.selectedVerifiableRows.length})
+                  </button>
+                )}
                 <button
                   type="button"
                   className="btn btn-primary btn-sm"
