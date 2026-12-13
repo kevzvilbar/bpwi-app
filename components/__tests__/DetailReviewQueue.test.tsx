@@ -56,6 +56,8 @@ function makeAct(id: string, overrides: Partial<DailyActivityRow> = {}): DailyAc
     job_order_id: null,
     started_at: '2026-12-14T00:00:00.000Z',
     completed_at: '2026-12-14T01:00:00.000Z',
+    gps_lat: null,
+    gps_lng: null,
     notes: `Log notes for ${id}`,
     details: {},
     status: 'submitted',
