@@ -1,0 +1,413 @@
+/* Emergency Call Sheet, Water Loss Tabulation & Setup Users/Audit Styles */
+
+/* ── Emergency Call Sheet ─────────────────────────────────────────────────────── */
+.callsheet-page {
+  padding: 14px;
+  max-width: 1440px;
+  margin: 0 auto;
+}
+.callsheet-toolbar {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  margin-bottom: 10px;
+}
+.callsheet-title { font-size: 16px; }
+.callsheet-meta { font-size: 12px; color: var(--text-secondary); }
+.callsheet-search { flex: 1 1 180px; min-width: 0; }
+.callsheet-standby-toggle {
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 40px;
+}
+.callsheet-error { color: var(--danger); font-size: 12px; }
+.callsheet-print-btn { margin-left: auto; }
+.callsheet-glossary {
+  padding: 7px 12px;
+  margin-bottom: 10px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.callsheet-glossary-summary {
+  cursor: pointer;
+  font-weight: 600;
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+}
+.callsheet-glossary-list {
+  margin-top: 6px;
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.callsheet-standby-panel {
+  padding: 12px;
+  display: grid;
+  gap: 10px;
+}
+.callsheet-summary-box {
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border-light);
+}
+.callsheet-summary-heading {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+}
+.callsheet-summary-badges {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  font-weight: 700;
+}
+.callsheet-standby-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.callsheet-standby-title { font-size: 14px; }
+.callsheet-standby-count {
+  font-size: 12px;
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+.callsheet-empty-copy {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.callsheet-standby-card {
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px;
+  display: grid;
+  gap: 6px;
+}
+.callsheet-standby-card.is-standby {
+  background: var(--violet-bg);
+  border: 1.5px solid var(--violet-border);
+}
+.callsheet-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 6px;
+}
+.callsheet-op-name { font-weight: 700; font-size: 14px; color: var(--text); }
+.callsheet-op-name-lg { font-weight: 700; font-size: 15px; color: var(--text); }
+.callsheet-op-pos { font-size: 12px; color: var(--text-secondary); }
+.callsheet-card-badges {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.callsheet-shift-chip {
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  border: 1px solid var(--border);
+}
+.callsheet-shift-chip-lg {
+  padding: 3px 9px;
+  border-radius: 6px;
+  font-weight: 700;
+  font-size: 12px;
+  border: 1px solid var(--border);
+}
+.callsheet-phone-grid {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px;
+}
+.callsheet-phone-grid-mobile {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+}
+.callsheet-call-btn {
+  text-decoration: none;
+  font-weight: 700;
+  font-family: ui-monospace, monospace;
+}
+.callsheet-call-btn-lg {
+  text-decoration: none;
+  font-weight: 700;
+  font-size: 14px;
+  font-family: ui-monospace, monospace;
+}
+.callsheet-sms-btn {
+  text-decoration: none;
+  font-weight: 700;
+}
+.callsheet-sms-btn-lg {
+  min-height: 44px;
+  padding: 10px 16px;
+  text-decoration: none;
+  font-weight: 700;
+  font-size: 14px;
+}
+.callsheet-table { font-size: 13px; }
+.callsheet-table th,
+.callsheet-table td { padding: 8px 10px; }
+.callsheet-th-idx { width: 38px; text-align: center; }
+.callsheet-td-idx { text-align: center; color: var(--text-secondary); }
+.callsheet-td-empty { padding: 24px; text-align: center; color: var(--text-secondary); }
+.callsheet-row { background: var(--surface); }
+.callsheet-row.is-standby { background: var(--violet-bg); }
+.callsheet-row-name { font-weight: 700; color: var(--text); }
+.callsheet-status-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.callsheet-unassigned { color: var(--text-muted); font-size: 12px; }
+.callsheet-td-station { color: var(--text); font-weight: 500; }
+.callsheet-phone-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.callsheet-no-phone { color: var(--text-muted); }
+.callsheet-no-phone-sm { font-size: 12.5px; color: var(--text-muted); }
+.callsheet-mobile-empty {
+  padding: 24px;
+  text-align: center;
+  color: var(--text-secondary);
+  font-size: 13.5px;
+}
+.callsheet-mobile-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 14px;
+  display: grid;
+  gap: 8px;
+}
+.callsheet-mobile-card.is-standby {
+  background: var(--violet-bg);
+  border: 1.5px solid var(--violet-border);
+}
+.callsheet-mobile-meta {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+/* ── Water Loss Tabulation ────────────────────────────────────────────────────── */
+.wl-month-input { width: auto; min-width: 140px; }
+.wl-location-filter { flex: 1 1 210px; max-width: 300px; }
+.wl-status-filter { min-width: 170px; }
+.wl-kpi-teal { font-size: 24px; color: var(--teal); }
+.wl-kpi-info { font-size: 24px; color: var(--info-fg); }
+.wl-missing-warn { color: var(--warn-fg); }
+.wl-card-hdr { border-bottom: 1px solid var(--border-light); }
+.wl-table { width: 100%; border-collapse: collapse; min-width: 680px; }
+.wl-table-detail { width: 100%; border-collapse: collapse; min-width: 740px; }
+.wl-table th,
+.wl-table-detail th {
+  padding: 8px 10px;
+  text-align: left;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+.wl-table td,
+.wl-table-detail td {
+  padding: 8px 10px;
+  font-size: 12.5px;
+  border-bottom: 1px solid var(--border-light);
+  vertical-align: middle;
+}
+.wl-table th.wl-num,
+.wl-table td.wl-num,
+.wl-table-detail th.wl-num,
+.wl-table-detail td.wl-num { text-align: right; }
+.wl-th-share { min-width: 110px; }
+.wl-loc-row { cursor: pointer; }
+.wl-loc-row.is-active { background: var(--info-bg); }
+.wl-cell-bold { font-weight: 700; }
+.wl-cell-strong { font-weight: 800; }
+.wl-cell-nowrap { white-space: nowrap; }
+.wl-share-cell { display: grid; gap: 3px; justify-items: end; }
+.wl-share-track {
+  width: 72px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  overflow: hidden;
+}
+.wl-share-fill { height: 100%; background: var(--teal); }
+
+/* ── Setup Users & Audit ──────────────────────────────────────────────────────── */
+.setup-maint-card {
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.setup-self-tag { color: var(--accent); font-weight: 700; }
+.setup-self-tag-sm { font-size: 11px; font-weight: 700; color: var(--accent); white-space: nowrap; }
+.setup-pending-tag { color: var(--warn-fg, #b45309); font-weight: 700; margin-left: 4px; }
+.setup-pending-inline { color: var(--warn-fg, #b45309); font-weight: 700; }
+.setup-suggest-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--info-bg);
+  color: var(--info-fg);
+  font-size: 12px;
+}
+.setup-suggest-btn { padding: 4px 10px; font-size: 12px; font-weight: 700; }
+.setup-suggest-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 3px 6px;
+  border-radius: 5px;
+  background: var(--info-bg);
+  color: var(--info-fg);
+  font-size: 11px;
+}
+.setup-suggest-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.setup-suggest-chip-btn {
+  border: 1px solid currentColor;
+  background: transparent;
+  color: inherit;
+  border-radius: 4px;
+  padding: 1px 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.setup-active-label {
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.setup-active-label.is-muted,
+.setup-input.is-muted { opacity: 0.65; }
+.setup-audit-bar-mobile {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.setup-audit-bar-desktop {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border-light);
+}
+.setup-audit-err-card { padding: 10px; color: var(--danger); font-size: 12.5px; }
+.setup-audit-err-inline { color: var(--danger); margin-left: 8px; }
+.setup-audit-mobile-card {
+  padding: 12px;
+  display: grid;
+  gap: 4px;
+  font-size: 12.5px;
+}
+.setup-audit-ts { font-size: 11px; color: var(--text-secondary); }
+.setup-audit-tbl { color: var(--text-muted); font-size: 11px; }
+.setup-audit-summary { color: var(--text); overflow-wrap: anywhere; }
+.setup-audit-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--info-bg);
+  color: var(--info-fg);
+}
+.setup-audit-badge.is-sm { padding: 1px 7px; font-size: 10.5px; }
+.setup-audit-badge.is-delete { background: var(--danger-bg); color: var(--danger-fg); }
+.setup-audit-badge.is-insert { background: var(--ok-bg); color: var(--ok-fg); }
+.setup-th {
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--border-light);
+  text-align: left;
+  background: var(--surface-muted);
+  color: var(--text);
+}
+.setup-th-audit {
+  padding: 8px;
+  border-bottom: 1px solid var(--border-light);
+  text-align: left;
+  background: var(--surface-muted);
+  color: var(--text);
+}
+.setup-td {
+  padding: 4px;
+  border-bottom: 1px solid var(--border-light);
+}
+.setup-td-audit {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border-light);
+}
+.setup-td-audit-ts { white-space: nowrap; color: var(--text-secondary); }
+.setup-td-audit-user { font-weight: 600; white-space: nowrap; }
+.setup-td-audit-tbl {
+  font-family: ui-monospace, monospace;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+.setup-input {
+  width: 100%;
+  padding: 5px 7px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 12.5px;
+  background: var(--surface);
+  color: var(--text);
+}
+.setup-user-row-pending { background: var(--warn-bg); }
+.setup-name-cell { display: flex; align-items: center; gap: 6px; }
+.setup-col-role { width: 130px; }
+.setup-col-orgpos { width: 190px; }
+.setup-col-linked { width: 220px; }
+.setup-col-active { width: 130px; text-align: center; }
+.setup-active-cell-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 11.5px;
+}
+.setup-td-uid {
+  font-family: ui-monospace, monospace;
+  font-size: 11px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+.setup-td-nowrap { white-space: nowrap; }
+.setup-save-btn { padding: 4px 9px; }

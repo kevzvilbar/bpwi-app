@@ -18,6 +18,7 @@ export const SERVICE_ROLE_ONLY_TABLES = new Set([
   'route_compute_cache',
   'route_compute_rate_hits',
   'sample_photo_cleanup',
+  'setup_health_probes',
 ]);
 
 export type RunAsFn = <T>(

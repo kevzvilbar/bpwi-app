@@ -37,23 +37,6 @@ export interface ActivitiesWaterLossTabProps {
   pmLocations?: PmLocationRow[];
 }
 
-const CARD_HEADER_BORDER = { borderBottom: '1px solid var(--border-light)' };
-const TH_STYLE = {
-  padding: '8px 10px',
-  textAlign: 'left' as const,
-  fontSize: 12,
-  fontWeight: 700,
-  color: 'var(--text-secondary)',
-  borderBottom: '1px solid var(--border)',
-  whiteSpace: 'nowrap' as const,
-};
-const TD_STYLE = {
-  padding: '8px 10px',
-  fontSize: 12.5,
-  borderBottom: '1px solid var(--border-light)',
-  verticalAlign: 'middle' as const,
-};
-
 function statusTone(status: string): BadgeTone {
   if (status === 'verified') return 'ok';
   if (status === 'flagged') return 'danger';
@@ -241,11 +224,10 @@ export default function ActivitiesWaterLossTab({
             </button>
             <input
               type="month"
-              className="input"
+              className="input wl-month-input"
               aria-label="Reporting month"
               value={selectedMonth}
               onChange={(e) => e.target.value && applyMonth(e.target.value)}
-              style={{ width: 'auto', minWidth: 140 }}
             />
             <button
               type="button"
@@ -303,7 +285,7 @@ export default function ActivitiesWaterLossTab({
             />
           </div>
 
-          <label className="field-label" style={{ flex: '1 1 210px', maxWidth: 300 }}>
+          <label className="field-label wl-location-filter">
             Location / Site
             <select
               className="input"
@@ -320,7 +302,7 @@ export default function ActivitiesWaterLossTab({
             </select>
           </label>
 
-          <label className="field-label" style={{ minWidth: 170 }}>
+          <label className="field-label wl-status-filter">
             Review Status
             <select
               className="input"
@@ -372,7 +354,7 @@ export default function ActivitiesWaterLossTab({
 
             <div className="card card-pad stack-xs">
               <span className="text-secondary-xs">MMF / Filter Backwash</span>
-              <strong style={{ fontSize: 24, color: 'var(--teal)' }} className="tabular-nums">
+              <strong className="tabular-nums wl-kpi-teal">
                 {totals.backwashVolumeM3.toFixed(2)} m³
               </strong>
               <span className="text-secondary-xs">
@@ -382,7 +364,7 @@ export default function ActivitiesWaterLossTab({
 
             <div className="card card-pad stack-xs">
               <span className="text-secondary-xs">Line Flushing</span>
-              <strong style={{ fontSize: 24, color: 'var(--info-fg)' }} className="tabular-nums">
+              <strong className="tabular-nums wl-kpi-info">
                 {totals.flushingVolumeM3.toFixed(2)} m³
               </strong>
               <span className="text-secondary-xs">
@@ -396,8 +378,7 @@ export default function ActivitiesWaterLossTab({
                 {totals.locationCount}
               </strong>
               <span
-                className="text-secondary-xs"
-                style={{ color: totals.missingVolumeRuns > 0 ? 'var(--warn-fg)' : undefined }}
+                className={`text-secondary-xs${totals.missingVolumeRuns > 0 ? ' wl-missing-warn' : ''}`}
               >
                 {totals.missingVolumeRuns > 0
                   ? `${totals.missingVolumeRuns} legacy/incomplete log${totals.missingVolumeRuns === 1 ? '' : 's'} missing volume`
@@ -408,7 +389,7 @@ export default function ActivitiesWaterLossTab({
 
           {/* Summary by Location Table */}
           <div className="card stack-sm u-overflow-hidden">
-            <div className="card-pad-sm row-between-wrap" style={CARD_HEADER_BORDER}>
+            <div className="card-pad-sm row-between-wrap wl-card-hdr">
               <div>
                 <strong className="u-font-size-14px">Water Loss by Location ({tabulation.byLocation.length})</strong>
                 <div className="text-secondary-xs">
@@ -428,18 +409,18 @@ export default function ActivitiesWaterLossTab({
               </div>
             ) : (
               <div className="u-overflow-x-auto">
-                <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 680 }}>
+                <table className="wl-table">
                   <thead>
                     <tr className="u-background-var-surface-muted">
-                      <th style={TH_STYLE}>Location / Site</th>
-                      <th style={TH_STYLE}>Station</th>
-                      <th style={{ ...TH_STYLE, textAlign: 'right' }}>BW Runs</th>
-                      <th style={{ ...TH_STYLE, textAlign: 'right' }}>Backwash (m³)</th>
-                      <th style={{ ...TH_STYLE, textAlign: 'right' }}>FL Runs</th>
-                      <th style={{ ...TH_STYLE, textAlign: 'right' }}>Flushing (m³)</th>
-                      <th style={{ ...TH_STYLE, textAlign: 'right' }}>Total Runs</th>
-                      <th style={{ ...TH_STYLE, textAlign: 'right' }}>Total Loss (m³)</th>
-                      <th style={{ ...TH_STYLE, textAlign: 'right', minWidth: 110 }}>Share</th>
+                      <th>Location / Site</th>
+                      <th>Station</th>
+                      <th className="wl-num">BW Runs</th>
+                      <th className="wl-num">Backwash (m³)</th>
+                      <th className="wl-num">FL Runs</th>
+                      <th className="wl-num">Flushing (m³)</th>
+                      <th className="wl-num">Total Runs</th>
+                      <th className="wl-num">Total Loss (m³)</th>
+                      <th className="wl-num wl-th-share">Share</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -457,54 +438,37 @@ export default function ActivitiesWaterLossTab({
                                 : loc.location,
                             )
                           }
-                          style={{
-                            cursor: 'pointer',
-                            background: active ? 'var(--info-bg)' : undefined,
-                          }}
+                          className={`wl-loc-row${active ? ' is-active' : ''}`}
                         >
-                          <td style={{ ...TD_STYLE, fontWeight: 700 }}>{loc.location}</td>
-                          <td style={TD_STYLE}>
+                          <td className="wl-cell-bold">{loc.location}</td>
+                          <td>
                             <span className="text-secondary-xs">{loc.areaCodes.join(', ') || '—'}</span>
                           </td>
-                          <td style={{ ...TD_STYLE, textAlign: 'right' }} className="tabular-nums">
+                          <td className="tabular-nums wl-num">
                             {loc.backwashRuns}
                           </td>
-                          <td style={{ ...TD_STYLE, textAlign: 'right' }} className="tabular-nums">
+                          <td className="tabular-nums wl-num">
                             {loc.backwashVolumeM3.toFixed(2)}
                           </td>
-                          <td style={{ ...TD_STYLE, textAlign: 'right' }} className="tabular-nums">
+                          <td className="tabular-nums wl-num">
                             {loc.flushingRuns}
                           </td>
-                          <td style={{ ...TD_STYLE, textAlign: 'right' }} className="tabular-nums">
+                          <td className="tabular-nums wl-num">
                             {loc.flushingVolumeM3.toFixed(2)}
                           </td>
-                          <td style={{ ...TD_STYLE, textAlign: 'right' }} className="tabular-nums">
+                          <td className="tabular-nums wl-num">
                             {loc.totalRuns}
                           </td>
-                          <td
-                            style={{ ...TD_STYLE, textAlign: 'right', fontWeight: 800 }}
-                            className="tabular-nums"
-                          >
+                          <td className="tabular-nums wl-num wl-cell-strong">
                             {loc.totalVolumeM3.toFixed(2)}
                           </td>
-                          <td style={{ ...TD_STYLE, textAlign: 'right' }} className="tabular-nums">
-                            <div style={{ display: 'grid', gap: 3, justifyItems: 'end' }}>
+                          <td className="tabular-nums wl-num">
+                            <div className="wl-share-cell">
                               <span>{loc.sharePct.toFixed(1)}%</span>
-                              <div
-                                style={{
-                                  width: 72,
-                                  height: 5,
-                                  borderRadius: 999,
-                                  background: 'var(--surface-muted)',
-                                  overflow: 'hidden',
-                                }}
-                              >
+                              <div className="wl-share-track">
                                 <div
-                                  style={{
-                                    width: `${Math.min(100, loc.sharePct)}%`,
-                                    height: '100%',
-                                    background: 'var(--teal)',
-                                  }}
+                                  className="wl-share-fill"
+                                  style={{ width: `${Math.min(100, loc.sharePct)}%` }}
                                 />
                               </div>
                             </div>
@@ -515,27 +479,27 @@ export default function ActivitiesWaterLossTab({
                   </tbody>
                   <tfoot>
                     <tr className="u-4deefd0">
-                      <td style={TD_STYLE}>Grand Total</td>
-                      <td style={TD_STYLE}>{totals.locationCount} loc</td>
-                      <td style={{ ...TD_STYLE, textAlign: 'right' }} className="tabular-nums">
+                      <td>Grand Total</td>
+                      <td>{totals.locationCount} loc</td>
+                      <td className="tabular-nums wl-num">
                         {totals.backwashRuns}
                       </td>
-                      <td style={{ ...TD_STYLE, textAlign: 'right' }} className="tabular-nums">
+                      <td className="tabular-nums wl-num">
                         {totals.backwashVolumeM3.toFixed(2)}
                       </td>
-                      <td style={{ ...TD_STYLE, textAlign: 'right' }} className="tabular-nums">
+                      <td className="tabular-nums wl-num">
                         {totals.flushingRuns}
                       </td>
-                      <td style={{ ...TD_STYLE, textAlign: 'right' }} className="tabular-nums">
+                      <td className="tabular-nums wl-num">
                         {totals.flushingVolumeM3.toFixed(2)}
                       </td>
-                      <td style={{ ...TD_STYLE, textAlign: 'right' }} className="tabular-nums">
+                      <td className="tabular-nums wl-num">
                         {totals.totalRuns}
                       </td>
-                      <td style={{ ...TD_STYLE, textAlign: 'right' }} className="tabular-nums">
+                      <td className="tabular-nums wl-num">
                         {totals.totalVolumeM3.toFixed(2)}
                       </td>
-                      <td style={{ ...TD_STYLE, textAlign: 'right' }} className="tabular-nums">
+                      <td className="tabular-nums wl-num">
                         {totals.totalVolumeM3 > 0 ? '100.0%' : '0.0%'}
                       </td>
                     </tr>
@@ -547,7 +511,7 @@ export default function ActivitiesWaterLossTab({
 
           {/* Detailed Log Table */}
           <div className="card stack-sm u-overflow-hidden">
-            <div className="card-pad-sm row-between-wrap" style={CARD_HEADER_BORDER}>
+            <div className="card-pad-sm row-between-wrap wl-card-hdr">
               <strong className="u-font-size-14px">Detailed Backwash &amp; Flushing Logs ({tabulation.entries.length})</strong>
               <span className="text-secondary-xs">
                 {formatShortDateRange(fromDate, toDate)}
@@ -558,48 +522,45 @@ export default function ActivitiesWaterLossTab({
               <div className="card-pad text-secondary-sm">No detailed entries match the current filters.</div>
             ) : (
               <div className="u-overflow-x-auto">
-                <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 740 }}>
+                <table className="wl-table-detail">
                   <thead>
                     <tr className="u-background-var-surface-muted">
-                      <th style={TH_STYLE}>Date</th>
-                      <th style={TH_STYLE}>Type</th>
-                      <th style={TH_STYLE}>Location / Site</th>
-                      <th style={TH_STYLE}>Station</th>
-                      <th style={TH_STYLE}>Lead Operator</th>
-                      <th style={TH_STYLE}>Method / Formula</th>
-                      <th style={{ ...TH_STYLE, textAlign: 'right' }}>Volume (m³)</th>
-                      <th style={TH_STYLE}>Status</th>
+                      <th>Date</th>
+                      <th>Type</th>
+                      <th>Location / Site</th>
+                      <th>Station</th>
+                      <th>Lead Operator</th>
+                      <th>Method / Formula</th>
+                      <th className="wl-num">Volume (m³)</th>
+                      <th>Status</th>
                     </tr>
                   </thead>
                   <tbody>
                     {tabulation.entries.map((entry) => (
                       <tr key={entry.id}>
-                        <td style={{ ...TD_STYLE, whiteSpace: 'nowrap' }} className="tabular-nums">
+                        <td className="tabular-nums wl-cell-nowrap">
                           {entry.activityDate}
                         </td>
-                        <td style={TD_STYLE}>
+                        <td>
                           <Badge tone={entry.activityType === 'backwash' ? 'ok' : 'info'}>
                             {entry.typeLabel}
                           </Badge>
                         </td>
-                        <td style={{ ...TD_STYLE, fontWeight: 700 }}>{entry.location}</td>
-                        <td style={TD_STYLE}>
+                        <td className="wl-cell-bold">{entry.location}</td>
+                        <td>
                           <span className="text-secondary-xs">{entry.areaCode}</span>
                         </td>
-                        <td style={TD_STYLE}>{entry.leadOperatorName}</td>
-                        <td style={TD_STYLE}>
+                        <td>{entry.leadOperatorName}</td>
+                        <td>
                           <div className="u-font-weight-600">{entry.methodLabel}</div>
                           {entry.basisDetail && (
                             <div className="text-secondary-xs">{entry.basisDetail}</div>
                           )}
                         </td>
-                        <td
-                          style={{ ...TD_STYLE, textAlign: 'right', fontWeight: 800 }}
-                          className="tabular-nums"
-                        >
+                        <td className="tabular-nums wl-num wl-cell-strong">
                           {entry.volumeM3 !== null ? entry.volumeM3.toFixed(2) : '—'}
                         </td>
-                        <td style={TD_STYLE}>
+                        <td>
                           <div className="u-display-grid-gap-2px">
                             <Badge tone={statusTone(entry.status)}>{entry.status}</Badge>
                             {entry.verifiedByName && (
@@ -612,13 +573,13 @@ export default function ActivitiesWaterLossTab({
                   </tbody>
                   <tfoot>
                     <tr className="u-4deefd0">
-                      <td colSpan={6} style={TD_STYLE}>
+                      <td colSpan={6}>
                         Filtered Total ({totals.totalRuns} run{totals.totalRuns === 1 ? '' : 's'})
                       </td>
-                      <td style={{ ...TD_STYLE, textAlign: 'right' }} className="tabular-nums">
+                      <td className="tabular-nums wl-num">
                         {totals.totalVolumeM3.toFixed(2)}
                       </td>
-                      <td style={TD_STYLE} />
+                      <td />
                     </tr>
                   </tfoot>
                 </table>

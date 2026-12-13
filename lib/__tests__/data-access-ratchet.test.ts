@@ -16,8 +16,6 @@ import path from 'node:path';
 const ROOT = process.cwd();
 const DIRECT_BROWSER_QUERY_BASELINE = 18;
 const ALLOWED_INLINE_DB_COMPONENT_FILES = new Set([
-  // Offline field shell hydrates local IndexedDB caches directly from Supabase tables.
-  'components/FieldOfflineShell.tsx',
   // Domain helper module co-located with AccomplishmentReports components.
   'components/reports/accomplishment-api.ts',
 ]);

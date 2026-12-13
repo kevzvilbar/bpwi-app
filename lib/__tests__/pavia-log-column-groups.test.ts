@@ -11,7 +11,7 @@ const ROOT = path.resolve(import.meta.dirname, '..', '..');
  */
 describe('Pavia daily log column groups', () => {
   const source = fs.readFileSync(path.join(ROOT, 'components/pavia-plant/PaviaPlantDailyLogSection.tsx'), 'utf8');
-  const css = fs.readFileSync(path.join(ROOT, 'app/styles/primitives.css'), 'utf8');
+  const css = fs.readFileSync(path.join(ROOT, 'app/styles/pavia-log.css'), 'utf8');
   const union = /type ColumnGroup = ([^;]+);/.exec(source)?.[1] ?? '';
   const groups = [...union.matchAll(/'([a-z]+)'/g)].map((m) => m[1]).filter((g) => g !== 'all');
 

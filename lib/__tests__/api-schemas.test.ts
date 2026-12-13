@@ -1,6 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  parseAccomplishmentNudgeBody,
+  parseImportQueryOptions,
   parseLeaveExportQuery,
   parsePhotoProxyQuery,
   parsePmExportQuery,
@@ -93,5 +95,64 @@ describe('parseLeaveExportQuery', () => {
       const res = parseLeaveExportQuery(new URLSearchParams({ y: bad }), 2026);
       assert.equal(res.ok, false, `Expected y=${bad} to be rejected`);
     }
+  });
+});
+
+describe('parseAccomplishmentNudgeBody', () => {
+  const uid = '11111111-1111-4111-8111-111111111111';
+  const shiftId = '22222222-2222-4222-8222-222222222222';
+
+  it('accepts valid payloads and normalizes blank optional fields to null', () => {
+    const res = parseAccomplishmentNudgeBody({
+      targetUserId: uid,
+      reportDate: '2026-12-13',
+      shiftTypeId: shiftId,
+      note: '  Please submit before 6 PM  ',
+    });
+    assert.deepEqual(res, {
+      ok: true,
+      data: {
+        targetUserId: uid,
+        reportDate: '2026-12-13',
+        shiftTypeId: shiftId,
+        note: 'Please submit before 6 PM',
+      },
+    });
+
+    const minimal = parseAccomplishmentNudgeBody({
+      targetUserId: uid,
+      reportDate: '2026-12-13',
+      note: '   ',
+    });
+    assert.deepEqual(minimal, {
+      ok: true,
+      data: {
+        targetUserId: uid,
+        reportDate: '2026-12-13',
+        shiftTypeId: null,
+        note: null,
+      },
+    });
+  });
+
+  it('rejects invalid UUIDs, fake calendar dates, and over-length notes', () => {
+    assert.equal(parseAccomplishmentNudgeBody({ targetUserId: 'not-a-uuid', reportDate: '2026-12-13' }).ok, false);
+    assert.equal(parseAccomplishmentNudgeBody({ targetUserId: uid, reportDate: '2026-02-30' }).ok, false);
+    assert.equal(parseAccomplishmentNudgeBody({ targetUserId: uid, reportDate: '2026-12-13', shiftTypeId: 'bad' }).ok, false);
+    assert.equal(parseAccomplishmentNudgeBody({ targetUserId: uid, reportDate: '2026-12-13', note: 'x'.repeat(241) }).ok, false);
+  });
+});
+
+describe('parseImportQueryOptions', () => {
+  it('parses dryRun and overwrite boolean flags strictly', () => {
+    assert.deepEqual(parseImportQueryOptions(new URLSearchParams()), { dryRun: false, overwrite: false });
+    assert.deepEqual(parseImportQueryOptions(new URLSearchParams({ dryRun: 'true', overwrite: 'true' })), {
+      dryRun: true,
+      overwrite: true,
+    });
+    assert.deepEqual(parseImportQueryOptions(new URLSearchParams({ dryRun: '1', overwrite: 'TRUE' })), {
+      dryRun: false,
+      overwrite: false,
+    });
   });
 });

@@ -1,0 +1,178 @@
+/* Shared Layout, Form & Typography Utility Primitives (replaces repetitive inline style={{}}) */
+.stack-xs { display: grid; gap: 4px; }
+.stack-sm { display: grid; gap: 8px; }
+.stack-md { display: grid; gap: 12px; }
+.stack-lg { display: grid; gap: 16px; }
+.row-xs { display: flex; align-items: center; gap: 4px; }
+.row-sm { display: flex; align-items: center; gap: 8px; }
+.row-md { display: flex; align-items: center; gap: 12px; }
+.row-wrap { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.row-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.row-between-wrap { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.row-end { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.grid-auto-sm { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.grid-auto-md { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.card-pad-xs { padding: 8px 10px; }
+.card-pad-sm { padding: 10px 12px; }
+.card-pad { padding: 14px; }
+.card-pad-lg { padding: 18px; }
+.field-group { display: grid; gap: 4px; align-content: start; }
+.field-label { display: grid; gap: 4px; align-content: start; font-size: 13px; font-weight: 600; color: var(--text); }
+.field-hint { font-size: 12px; font-weight: 400; color: var(--text-secondary); line-height: 1.4; }
+.field-error { font-size: 12px; font-weight: 600; color: var(--danger); line-height: 1.35; }
+.section-eyebrow { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); }
+.text-xs { font-size: 11.5px; }
+.text-sm { font-size: 12.5px; }
+.text-muted-xs { font-size: 11.5px; color: var(--text-muted); }
+.text-muted-sm { font-size: 12.5px; color: var(--text-muted); }
+.text-secondary-xs { font-size: 11.5px; color: var(--text-secondary); }
+.text-secondary-sm { font-size: 12.5px; color: var(--text-secondary); }
+.text-danger-sm { font-size: 12.5px; color: var(--danger); }
+.text-ok-sm { font-size: 12.5px; color: var(--ok-fg); }
+.text-right { text-align: right; }
+.text-center { text-align: center; }
+.font-bold { font-weight: 700; }
+.w-full { width: 100%; }
+.flex-1 { flex: 1 1 0%; min-width: 0; }
+.truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mono-xs { font-family: var(--font-mono), ui-monospace, monospace; font-size: 11px; }
+.btn-xs { min-height: 28px; padding: 2px 8px; font-size: 11.5px; }
+.btn-sm { min-height: 32px; padding: 4px 10px; font-size: 12px; }
+@media screen and (max-width: 1024px) {
+  .btn-xs { min-height: 36px; }
+  .btn-sm { min-height: 38px; }
+}
+@media screen and (max-width: 768px) {
+  .btn-xs,
+  .btn-sm,
+  .pavia-collapsible-toggle {
+    min-height: 44px;
+  }
+}
+/* Opacity only: a transform on this wrapper would make it the containing block for every
+   position:fixed descendant (e.g. the pinned "+ Log Daily Meters" bar) for the whole animation. */
+@keyframes routeFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.route-fade-shell {
+  animation: routeFadeIn 170ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .route-fade-shell {
+    animation: none;
+  }
+}
+.btn:active:not(:disabled),
+.filter-chip:active:not(:disabled),
+.chip-btn:active:not(:disabled),
+.segmented-tab:active {
+  transform: scale(0.97);
+  transition: transform 0.08s ease;
+}
+.btn-danger-soft {
+  background: var(--surface);
+  color: var(--danger);
+  border-color: var(--border);
+  font-weight: 600;
+}
+.btn-danger-soft:hover:not(:disabled) {
+  background: var(--danger-bg);
+  border-color: var(--danger-border);
+  color: var(--danger-fg);
+}
+.mb-0 { margin-bottom: 0; }
+.mb-12 { margin-bottom: 12px; }
+.kpi-stat-card {
+  position: relative;
+  padding: 14px 16px;
+  display: grid;
+  gap: 4px;
+  transition: border-color 0.15s ease;
+}
+.kpi-stat-value {
+  font-family: var(--font-display), var(--font-sans), system-ui, sans-serif;
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.12;
+  font-variant-numeric: tabular-nums;
+}
+.scroll-x { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+/* Printable Paper Report Sheet Primitives */
+.rpt-sheet { background: #ffffff; color: #0f172a; padding: 18px 20px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 11px; line-height: 1.35; }
+.rpt-section-hdr { background: #0f172a; color: #ffffff; padding: 4px 8px; font-size: 10.5px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; margin-top: 10px; }
+.rpt-tbl { width: 100%; border-collapse: collapse; margin-top: 4px; font-size: 10.5px; }
+.rpt-th { border: 1px solid #475569; padding: 4px 6px; background: #e2e8f0; color: #0f172a; font-weight: 700; text-align: left; }
+.rpt-th-c { border: 1px solid #475569; padding: 4px 6px; background: #e2e8f0; color: #0f172a; font-weight: 700; text-align: center; }
+.rpt-td { border: 1px solid #94a3b8; padding: 4px 6px; vertical-align: top; color: #0f172a; }
+.rpt-td-c { border: 1px solid #94a3b8; padding: 4px 6px; vertical-align: top; text-align: center; color: #0f172a; }
+.rpt-td-r { border: 1px solid #94a3b8; padding: 4px 6px; vertical-align: top; text-align: right; color: #0f172a; font-variant-numeric: tabular-nums; }
+.rpt-lbl { background: #f1f5f9; font-weight: 700; color: #334155; }
+.rpt-sig-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 18px; }
+.rpt-sig-box { border-top: 1px solid #0f172a; padding-top: 4px; text-align: center; font-size: 10px; }
+
+/* PM Plan compact toolbar & chip strip */
+.pm-chip-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  padding: 2px 0;
+}
+.pm-chip-strip::-webkit-scrollbar { display: none; }
+@media (min-width: 769px) {
+  .pm-chip-strip {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+}
+.pm-chip-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  padding: 4px 9px;
+  min-height: 28px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: opacity 0.15s ease, border-color 0.15s ease;
+}
+.pm-progress-track {
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--border-light);
+  overflow: hidden;
+}
+.pm-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--teal);
+  transition: width 0.25s ease;
+}
+.pm-calendar-legend {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 6px 10px;
+  background: var(--surface-muted);
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+

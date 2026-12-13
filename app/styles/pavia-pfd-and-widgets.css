@@ -1,0 +1,845 @@
+/* Pavia Plant Process Flow Diagram (Sheet No. 1) */
+.pfd-board {
+  background: var(--surface);
+}
+
+.pfd-train-scroll {
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.pfd-train {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  min-width: max-content;
+}
+
+.pfd-stage-slot {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+}
+
+.pfd-connector {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  justify-content: center;
+  color: var(--accent);
+  flex-shrink: 0;
+  padding: 0 2px;
+}
+
+.pfd-stage-card {
+  width: 184px;
+  min-width: 0;
+  box-sizing: border-box;
+  min-height: 100%;
+  padding: 9px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.pfd-stage-card.is-wide {
+  width: 308px;
+}
+
+.pfd-stage-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.pfd-stage-step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 800;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.pfd-stage-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.25;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.pfd-stage-sub {
+  font-size: 10.5px;
+  color: var(--text-secondary);
+  line-height: 1.25;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.pfd-unit-list {
+  display: grid;
+  gap: 4px;
+}
+
+.pfd-mmf-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.pfd-mmf-node,
+.pfd-unit {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--border-light);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 11px;
+  min-width: 0;
+}
+
+.pfd-unit.is-link {
+  text-decoration: none;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.pfd-unit.is-link:hover {
+  border-color: var(--accent);
+  background: var(--surface-hover);
+}
+
+.pfd-unit-name {
+  font-weight: 600;
+  line-height: 1.2;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.pfd-unit-meta {
+  font-size: 10px;
+  color: var(--text-secondary);
+}
+
+.pfd-mmf-node .pfd-unit-meta {
+  white-space: nowrap;
+}
+
+.pfd-stage-metric {
+  margin-top: auto;
+  padding-top: 5px;
+  border-top: 1px dashed var(--border);
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--accent);
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.bf-housing-tile {
+  padding: 6px;
+  border-radius: 6px;
+  border: 1px solid var(--border-light);
+  background: var(--surface);
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.bf-housing-tile .badge-sm {
+  padding: 1px 6px;
+  gap: 4px;
+  font-size: 10.5px;
+  max-width: 100%;
+}
+
+.pfd-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border-light);
+}
+
+.pfd-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.pfd-legend-item strong {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.pavia-collapsible-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  min-height: 36px;
+  padding: 4px 12px;
+  cursor: pointer;
+}
+
+.activity-swipe-wrap {
+  position: relative;
+  overflow: hidden;
+  border-bottom: 1px solid var(--border-light);
+}
+
+.activity-swipe-wrap:last-child {
+  border-bottom: none;
+}
+
+.activity-swipe-wrap .activity-list-row {
+  position: relative;
+  z-index: 1;
+  touch-action: pan-y;
+  border-bottom: none;
+  transition: transform 0.14s ease, background-color 0.14s ease;
+}
+
+.activity-swipe-reveal {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  padding-left: 16px;
+  background: var(--ok-bg);
+  color: var(--ok-fg);
+  font-size: 13px;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.activity-flag-note-row {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 6px 14px;
+  background: var(--danger-bg);
+  color: var(--danger-fg);
+  border-top: 1px solid var(--danger-border);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+/* ================================================================
+   Pavia Navy CTA & NWRB Extraction Responsive Dashboard UI
+   ================================================================ */
+.pavia-log-cta-btn {
+  background: var(--primary);
+  color: var(--primary-fg);
+  border-color: var(--primary);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.pavia-log-cta-btn:hover:not(:disabled) {
+  background: var(--primary-hover);
+  color: var(--primary-fg);
+  border-color: var(--primary-hover);
+}
+
+.nwrb-shell {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 12px 16px 56px;
+}
+
+.nwrb-header-card {
+  border-radius: var(--radius-lg);
+}
+
+.nwrb-filter-card {
+  display: grid;
+  gap: 10px;
+}
+
+.nwrb-filter-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.nwrb-year-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+  flex-shrink: 0;
+}
+
+.nwrb-year-select {
+  width: auto;
+  min-width: 94px;
+  min-height: 36px;
+  padding: 5px 10px;
+  font-weight: 700;
+}
+
+.nwrb-segmented-track {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border-light);
+  border-radius: 11px;
+  max-width: 100%;
+}
+
+.nwrb-seg-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 6px 11px;
+  min-height: 32px;
+  border-radius: 8px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.nwrb-seg-btn:hover:not([aria-selected='true']) {
+  color: var(--text);
+}
+
+.nwrb-seg-btn[aria-selected='true'] {
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 700;
+  box-shadow: var(--shadow-xs);
+}
+
+.nwrb-period-rail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.nwrb-period-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 12px;
+  min-height: 34px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.nwrb-period-pill:hover:not([aria-selected='true']) {
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+
+.nwrb-period-pill[aria-selected='true'] {
+  background: var(--primary);
+  color: var(--primary-fg);
+  border-color: var(--primary);
+  font-weight: 700;
+  box-shadow: 0 2px 6px rgba(11, 42, 69, 0.18);
+}
+
+.nwrb-custom-dates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.nwrb-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.nwrb-kpi-grid > * {
+  min-width: 0;
+}
+
+.nwrb-desktop-table {
+  display: block;
+}
+
+.nwrb-mobile-cards {
+  display: none;
+}
+
+.nwrb-mobile-group-hdr {
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border-light);
+  font-size: 12.5px;
+}
+
+.nwrb-source-card {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--radius-lg);
+}
+
+.nwrb-month-mini-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.nwrb-month-mini-cell {
+  background: var(--surface-muted);
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+  padding: 6px 8px;
+  display: grid;
+  gap: 2px;
+}
+
+.nwrb-source-totals-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border-light);
+}
+
+.nwrb-source-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+@media (max-width: 768px) {
+  .nwrb-shell {
+    padding: 10px 12px 92px;
+  }
+
+  .nwrb-filter-top {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+
+  .nwrb-segmented-track {
+    flex: 1 1 auto;
+    min-width: 0;
+    justify-content: space-between;
+  }
+
+  .nwrb-seg-btn {
+    flex: 1 1 0;
+    min-height: 36px;
+    padding: 6px 8px;
+    font-size: 12px;
+  }
+
+  .nwrb-period-rail {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .nwrb-period-rail::-webkit-scrollbar {
+    display: none;
+  }
+
+  .nwrb-period-pill {
+    min-height: 38px;
+    padding: 7px 12px;
+  }
+
+  .nwrb-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .nwrb-kpi-grid .stat-card {
+    padding: 10px 12px;
+  }
+
+  .nwrb-kpi-grid .stat-value {
+    font-size: 18px;
+    line-height: 1.2;
+    word-break: break-word;
+  }
+
+  .nwrb-desktop-table {
+    display: none;
+  }
+
+  .nwrb-mobile-cards {
+    display: grid;
+    gap: 10px;
+  }
+
+  .nwrb-source-card-actions > .btn {
+    flex: 1 1 auto;
+    min-height: 40px;
+    justify-content: center;
+  }
+}
+
+
+/* Mobile leaderboard cards: name + activity count on one line, then up to four short metrics in one row. */
+.kpi-leader-card {
+  padding: 8px 10px;
+  display: grid;
+  gap: 6px;
+  background: var(--surface-muted);
+}
+.kpi-leader-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+.kpi-leader-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
+  gap: 4px 10px;
+  font-size: 12px;
+}
+.kpi-leader-metrics > div {
+  min-width: 0;
+}
+
+/* Three summary items: let the last one use the full row instead of leaving an empty cell. */
+.kpi-summary-strip .stat-strip-item:nth-child(3):last-child {
+  grid-column: 1 / -1;
+  border-right: none;
+}
+
+/* ── Sites workspace: location manager (moved out of inline styles) ───────────── */
+.fs-title-sm { font-size: 13.5px; }
+.slm-root { display: grid; gap: 12px; }
+.slm-notice { font-size: 12px; padding: 7px 10px; border-radius: 6px; border: 1px solid; font-weight: 600; }
+.slm-notice-warn { padding: 8px 10px; font-weight: 400; background: var(--warn-bg); color: var(--warn-fg); border-color: var(--warn-border); }
+.slm-notice-danger { background: var(--danger-bg); color: var(--danger-fg); border-color: var(--danger-border); }
+.slm-notice-ok { background: var(--ok-bg); color: var(--ok-fg); border-color: var(--ok-border); }
+.slm-form { display: grid; gap: 8px; }
+.slm-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.slm-row-tight { gap: 6px; }
+.slm-row-center { align-items: center; }
+.slm-card { display: grid; gap: 6px; }
+.slm-grow-200 { flex: 1 1 200px; min-width: 0; }
+.slm-grow-180 { flex: 1 1 180px; min-width: 0; }
+.slm-maxw-320 { max-width: 320px; }
+.slm-sel-120, .slm-sel-130, .slm-sel-140, .slm-sel-160 { min-width: 0; font-size: 12px; }
+.slm-sel-120 { flex: 1 1 120px; }
+.slm-sel-130 { flex: 1 1 130px; }
+.slm-sel-140 { flex: 1 1 140px; }
+.slm-sel-160 { flex: 1 1 160px; min-width: auto; }
+.slm-noshrink { flex-shrink: 0; }
+.slm-dim { opacity: 0.65; }
+.slm-btn-danger { color: var(--danger); }
+.slm-empty { font-size: 12.5px; color: var(--text-muted); text-align: center; padding: 16px 0; }
+.slm-badge { font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 999px; background: var(--surface-muted); color: var(--text-secondary); }
+.slm-badge-warn { background: var(--warn-bg); color: var(--warn-fg); }
+.slm-maxgen { width: auto; min-width: 88px; font-size: 11.5px; padding: 3px 6px; flex-shrink: 0; }
+.slm-merge { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding: 6px 8px; border-radius: 6px; background: var(--surface-muted); }
+.slm-merge-label { font-size: 11.5px; font-weight: 600; }
+.slm-subsites { border-top: 1px solid var(--border-light); padding-top: 10px; display: grid; gap: 6px; }
+.slm-subsites-title { font-size: 12px; font-weight: 700; color: var(--text-secondary); }
+.slm-subsites-list { display: grid; gap: 4px; font-size: 12px; color: var(--text-muted); }
+.slm-strong { color: var(--text); }
+
+/* ── Water-quality trend chart (moved out of inline styles) ───────────────────── */
+/* Cards in a row stretch to equal height; the readout strip sits at the bottom so both rows line up. */
+.wq-card-start { align-self: stretch; display: flex; flex-direction: column; }
+.wq-title-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.wq-summary { padding-bottom: 6px; border-bottom: 1px solid var(--border-subtle); }
+.wq-gap-10 { gap: 10px; }
+.wq-danger-strong { color: var(--danger); font-weight: 600; }
+.wq-tone-danger { color: var(--danger); }
+.wq-tone-warn { color: var(--warn-fg); }
+.wq-tone-text { color: var(--text); }
+.wq-tone-teal { color: var(--teal, #0d9488); }
+.wq-svg { width: 100%; height: auto; display: block; }
+.wq-halo { paint-order: stroke; stroke: var(--surface); stroke-width: 3.5px; stroke-linejoin: round; }
+.wq-halo-lg { stroke-width: 4px; }
+.wq-hit { cursor: pointer; outline: none; }
+.wq-readout { margin-top: auto; padding: 6px 10px; border-radius: 6px; background: var(--surface-muted, var(--bg-subtle)); border: 1px solid var(--border-subtle, var(--border)); }
+
+/* ── Analytics hub & grouped Setup navigation ─────────────────────────────────── */
+.analytics-page-wrap { max-width: 1440px; margin: 0 auto; padding: 12px 16px 48px; }
+.setup-nav-stack { display: grid; gap: 8px; margin-bottom: 10px; }
+.setup-nav-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.setup-error-text { color: var(--danger); font-size: 12.5px; font-weight: 500; }
+
+/* ── Offline persistence warning & Shift Handovers (moved out of inline styles) ─ */
+.sync-persist-warn { display: inline-block; font-weight: 600; color: var(--warn-fg); }
+.ho-layout { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 14px; align-items: start; }
+.ho-sticky-col { display: grid; gap: 12px; position: sticky; top: 68px; }
+.ho-card { padding: 14px; display: grid; gap: 10px; }
+.ho-title { font-size: 15px; }
+.ho-subtitle { font-size: 14.5px; }
+.ho-stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+.ho-idle-val { font-size: 16px; }
+.ho-form-grid { gap: 8px; align-items: end; }
+.ho-field { display: grid; gap: 3px; font-size: 12px; font-weight: 600; }
+.ho-textarea { min-height: 56px; }
+.ho-sample-notice { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; padding: 6px 10px; border-radius: 6px; background: var(--warn-bg); color: var(--warn-fg); border: 1px solid var(--warn-border); }
+.ho-sample-toggle { cursor: pointer; }
+.ho-submit-row { display: flex; justify-content: flex-start; }
+.ho-entry { padding: 10px; border-radius: 8px; border: 1px solid var(--border); border-left: 4px solid var(--ok-fg); display: grid; gap: 4px; font-size: 12.5px; }
+.ho-entry-watch { border-left-color: var(--warn-fg); }
+.ho-entry-critical { border-left-color: var(--danger); }
+.ho-entry-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.ho-entry-badges { display: flex; gap: 5px; align-items: center; }
+.ho-entry-ops { font-size: 11.5px; color: var(--text-secondary); }
+.ho-entry-pending { color: var(--warn-fg); }
+.ho-entry-chem { color: var(--text-secondary); }
+
+/* ── Pavia Plant persistent meter remarks & one-tap confirm chips ────────────── */
+.pavia-flag-chip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px dashed var(--warn-border);
+  background: var(--warn-bg);
+  color: var(--warn-fg);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.3;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: filter 0.12s ease, border-color 0.12s ease;
+}
+.pavia-flag-chip-btn:hover {
+  border-style: solid;
+  filter: brightness(0.97);
+}
+.pavia-remark-chip-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.pavia-remark-chip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--info-border, var(--border));
+  background: var(--info-bg, var(--surface-muted));
+  color: var(--info-fg, var(--text));
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.3;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.pavia-remark-chip-btn.is-repairable {
+  border-color: var(--danger-border);
+  background: var(--danger-bg);
+  color: var(--danger-fg);
+}
+.pavia-repair-link-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--accent);
+  background: transparent;
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.3;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.pavia-repair-link-btn:hover {
+  background: var(--accent);
+  color: #ffffff;
+}
+.pavia-remark-status-grid {
+  display: grid;
+  gap: 6px;
+}
+.pavia-remark-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  cursor: pointer;
+}
+.pavia-remark-option.is-selected {
+  border-color: var(--accent);
+  background: var(--surface-muted);
+}
+.pavia-remark-err {
+  margin: 0;
+}
+.pavia-remark-reset-note {
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: var(--warn-bg);
+  color: var(--warn-fg);
+  border: 1px solid var(--warn-border);
+  font-weight: 600;
+}
+.pavia-remark-reset-ok {
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: var(--ok-bg);
+  color: var(--ok-fg);
+  border: 1px solid var(--ok-border);
+  font-weight: 600;
+}
+
+
+.pavia-remark-strip {
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-light);
+  background: var(--surface-muted);
+  overflow: hidden;
+  margin-bottom: 4px;
+}
+.pavia-remark-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 9px 14px;
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+.pavia-remark-row + .pavia-remark-row {
+  border-top: 1px solid var(--border-light);
+}
+.pavia-remark-main {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 260px;
+}
+.pavia-remark-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  background: var(--dot-info);
+}
+.pavia-remark-dot.is-repairable {
+  background: var(--dot-danger);
+}
+.pavia-remark-meter {
+  color: var(--text);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.pavia-remark-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.45;
+  white-space: nowrap;
+  border: 1px solid var(--info-border, var(--border-light));
+  background: var(--info-bg, var(--surface));
+  color: var(--info-fg, var(--text-secondary));
+}
+.pavia-remark-status.is-repairable {
+  border-color: var(--danger-border);
+  background: var(--danger-bg);
+  color: var(--danger-fg);
+}
+.pavia-remark-meta {
+  min-width: 0;
+}
+.pavia-remark-item-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.pavia-col-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  margin-right: 5px;
+  vertical-align: middle;
+}
+.pavia-col-dot.is-faulty {
+  background: var(--dot-danger);
+}
+.pavia-col-dot.is-noted {
+  background: var(--dot-info);
+}
+.pavia-log-table th.pavia-col-faulty .th-unit {
+  color: var(--danger-fg);
+}
+.pavia-log-table th.pavia-col-noted .th-unit {
+  color: var(--info-fg, var(--text-secondary));
+}
+.pavia-log-table td.pavia-cell-faulty .pavia-cell-remark-val,
+.pavia-log-table td.pavia-cell-faulty .pavia-cell-zero {
+  color: var(--danger-fg);
+  opacity: 0.82;
+}
+.pavia-log-table td.pavia-cell-faulty .pavia-cell-remark-val {
+  border-bottom: 1px dotted var(--danger-fg);
+  padding-bottom: 1px;
+}
+.pavia-log-table td.pavia-cell-noted .pavia-cell-remark-val {
+  border-bottom: 1px dotted var(--info-fg, var(--text-secondary));
+  padding-bottom: 1px;
+}

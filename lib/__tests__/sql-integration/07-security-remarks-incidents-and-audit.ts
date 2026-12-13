@@ -603,11 +603,15 @@ export async function runSecurityHardeningAndOrgChart(ctx: SqlIntegrationContext
     '079_shift_window_accomplishment_reminders.sql',
     '080_incident_noted_reedit.sql',
     '081_incident_flag_noted_return.sql',
+    '082_table_driven_setup_health.sql',
   ]) {
     await db.exec(fs.readFileSync(path.join(MIGRATIONS_DIR, f), 'utf8'));
   }
 
-  // 69g + 71e + 72 + 74 + 76 + 78 + 79: setup_health() includes migration 69..79 probes and all pass
+  // Re-running 082 must be strictly idempotent (ON CONFLICT DO UPDATE)
+  await db.exec(fs.readFileSync(path.join(MIGRATIONS_DIR, '082_table_driven_setup_health.sql'), 'utf8'));
+
+  // 69g + 71e + 72 + 74 + 76 + 78 + 79 + 82: setup_health() includes migration 69..82 probes and all pass
   const health69 = await runAs(adminId, async () => {
     const r = await db.query<{ h: { checks: Array<{ migration: number; object: string; ok: boolean }> } }>(
       `select setup_health() as h`,
@@ -630,16 +634,34 @@ export async function runSecurityHardeningAndOrgChart(ctx: SqlIntegrationContext
   assert.equal(m79Checks.length, 1, 'setup_health() should report migration 079 probe');
   assert.equal(health69.checks.filter((c) => c.migration === 80).length, 1, 'setup_health() should report migration 080 probe');
   assert.equal(health69.checks.filter((c) => c.migration === 81).length, 1, 'setup_health() should report migration 081 probe');
+  assert.equal(health69.checks.filter((c) => c.migration === 82).length, 1, 'setup_health() should report migration 082 probe');
   assert.deepEqual(
     health69.checks.filter((c) => !c.ok),
     [],
-    'every setup_health() probe must pass after migration 081',
+    'every setup_health() probe must pass after migration 082',
   );
   assert.deepEqual(
     health69.checks.filter((c) => c.migration >= 67 && c.migration !== 69).map((c) => c.migration),
-    [67, 68, 70, 71, 71, 71, 71, 72, 72, 72, 73, 74, 74, 74, 75, 76, 76, 76, 76, 77, 78, 78, 78, 78, 79, 80, 81],
-    'setup_health() should probe migrations 067, 068, 070, 071, 072, 073, 074, 075, 076, 077, 078, 079, 080 and 081',
+    [67, 68, 70, 71, 71, 71, 71, 72, 72, 72, 73, 74, 74, 74, 75, 76, 76, 76, 76, 77, 78, 78, 78, 78, 79, 80, 81, 82],
+    'setup_health() should probe migrations 067, 068, 070, 071, 072, 073, 074, 075, 076, 077, 078, 079, 080, 081 and 082',
   );
+
+  // 82: Future migrations can register a probe row in setup_health_probes without redefining setup_health()
+  await setAuthUid(db, null);
+  await db.query(
+    `insert into public.setup_health_probes (migration_num, object_name, probe_kind, spec)
+     values (999, 'missing_future_table_probe', 'table_exists', '{"table":"definitely_does_not_exist_999"}'::jsonb)`,
+  );
+  const dynamicHealth = await runAs(adminId, async () => {
+    const r = await db.query<{ h: { checks: Array<{ migration: number; object: string; ok: boolean }> } }>(
+      `select setup_health() as h`,
+    );
+    return r.rows[0].h;
+  });
+  const futureProbe = dynamicHealth.checks.find((c) => c.migration === 999);
+  assert.deepEqual(futureProbe, { migration: 999, object: 'missing_future_table_probe', ok: false });
+  await setAuthUid(db, null);
+  await db.query(`delete from public.setup_health_probes where migration_num = 999`);
 
   // 73: the guard itself rejects non-admin API roles (independently of the EXECUTE grant)
   const setRole = (role: string) => db.query(`select set_config('request.jwt.claim.role', $1, false)`, [role]);

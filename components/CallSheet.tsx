@@ -144,22 +144,12 @@ export default function CallSheet(p: {
   }, [sortedAndFiltered]);
 
   return (
-    <div style={{ padding: 14, maxWidth: 1440, margin: '0 auto' }}>
-      <div
-        className="no-print card mobile-toolbar-compact"
-        style={{
-          display: 'flex',
-          gap: 10,
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          padding: '10px 14px',
-          marginBottom: 10,
-        }}
-      >
-        <h1 className="page-title" style={{ fontSize: 16 }}>
+    <div className="callsheet-page">
+      <div className="no-print card mobile-toolbar-compact callsheet-toolbar">
+        <h1 className="page-title callsheet-title">
           Emergency Call Sheet
         </h1>
-        <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+        <span className="callsheet-meta">
           {p.today} · as of {asOfTime} (Manila)
         </span>
         <input
@@ -168,21 +158,19 @@ export default function CallSheet(p: {
           placeholder="Search name, station, phone…"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="input"
-          style={{ flex: '1 1 180px', minWidth: 0 }}
+          className="input callsheet-search"
         />
-        <label style={{ fontSize: 13, display: 'inline-flex', alignItems: 'center', gap: 5, minHeight: 40 }}>
+        <label className="callsheet-standby-toggle">
           <input type="checkbox" checked={onlyStandby} onChange={(e) => setOnlyStandby(e.target.checked)} />
           On-Call / Standby only ({p.standby.length})
         </label>
         {p.error && (
-          <span role="alert" style={{ color: 'var(--danger)', fontSize: 12 }}>
+          <span role="alert" className="callsheet-error">
             {p.error}
           </span>
         )}
         <button
-          className="btn"
-          style={{ marginLeft: 'auto' }}
+          className="btn callsheet-print-btn"
           onClick={() =>
             printDocument({
               title: buildPrintDocumentTitle(['BPWI_Call_Sheet', p.today]),
@@ -194,9 +182,9 @@ export default function CallSheet(p: {
         </button>
       </div>
 
-      <details className="no-print card" style={{ padding: '7px 12px', marginBottom: 10, fontSize: 12, color: 'var(--text-secondary)' }}>
-        <summary style={{ cursor: 'pointer', fontWeight: 600, minHeight: 40, display: 'inline-flex', alignItems: 'center' }}>Code Glossary (PL, FD, WD, OC, DWP, ERP, RD)</summary>
-        <div style={{ marginTop: 6, display: 'flex', gap: 14, flexWrap: 'wrap' }}>
+      <details className="no-print card callsheet-glossary">
+        <summary className="callsheet-glossary-summary">Code Glossary (PL, FD, WD, OC, DWP, ERP, RD)</summary>
+        <div className="callsheet-glossary-list">
           <span><b>FD</b> = Field Operations (default station)</span>
           <span><b>PL</b> = Plant Operations</span>
           <span><b>WD</b> = Water Delivery</span>
@@ -212,12 +200,12 @@ export default function CallSheet(p: {
       {/* Desktop / Tablet 2-Column Side-by-Side Layout (> 640px) */}
       <div className="call-sheet-table-wrap call-sheet-split">
         {/* Left Column: Standby Dispatch & Shift Coverage Summary */}
-        <section className="card call-sheet-standby-sticky" style={{ padding: 12, display: 'grid', gap: 10 }} aria-label="Emergency standby dispatch">
-          <div style={{ display: 'grid', gap: 6, padding: 10, borderRadius: 8, background: 'var(--surface-muted)', border: '1px solid var(--border-light)' }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase' }}>
+        <section className="card call-sheet-standby-sticky callsheet-standby-panel" aria-label="Emergency standby dispatch">
+          <div className="callsheet-summary-box">
+            <div className="callsheet-summary-heading">
               Today&apos;s Shift Summary
             </div>
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', fontSize: 12, fontWeight: 700 }}>
+            <div className="callsheet-summary-badges">
               <Badge tone="violet" size="sm">{coverageCounts.standby} Standby</Badge>
               <Badge tone="ok" size="sm">{coverageCounts.onDutyNow} On Duty Now</Badge>
               <Badge tone="info" size="sm">{coverageCounts.onDutyToday} Duty Today</Badge>
@@ -225,60 +213,51 @@ export default function CallSheet(p: {
             </div>
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <strong style={{ fontSize: 14 }}>Emergency Standby</strong>
-            <span style={{ fontSize: 12, color: 'var(--text-secondary)', fontWeight: 600 }}>
+          <div className="callsheet-standby-header">
+            <strong className="callsheet-standby-title">Emergency Standby</strong>
+            <span className="callsheet-standby-count">
               {priorityList.length} on call
             </span>
           </div>
           {priorityList.length === 0 ? (
-            <p style={{ margin: 0, fontSize: 13, color: 'var(--text-secondary)' }}>
+            <p className="callsheet-empty-copy">
               No standby operators assigned or matching the filter.
             </p>
           ) : (
             priorityList.map(({ op, shift, area, standbyType, isOnDuty, isNow }) => (
               <div
                 key={op.id}
-                style={{
-                  background: standbyType ? 'var(--violet-bg)' : 'var(--surface-muted)',
-                  border: standbyType ? '1.5px solid var(--violet-border)' : '1px solid var(--border)',
-                  borderRadius: 10,
-                  padding: 10,
-                  display: 'grid',
-                  gap: 6,
-                }}
+                className={`callsheet-standby-card${standbyType ? ' is-standby' : ''}`}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start', gap: 6 }}>
+                <div className="callsheet-card-top">
                   <div>
-                    <div style={{ fontWeight: 700, fontSize: 14, color: 'var(--text)' }}>{op.full_name}</div>
-                    {op.position && <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{op.position}</div>}
+                    <div className="callsheet-op-name">{op.full_name}</div>
+                    {op.position && <div className="callsheet-op-pos">{op.position}</div>}
                   </div>
-                  <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                  <div className="callsheet-card-badges">
                     {standbyType && <Badge tone="violet" size="sm">{standbyType}</Badge>}
                     {isNow && shift && (
-                      <span style={{ background: shift.background_color, color: shift.text_color, padding: '2px 7px', borderRadius: 6, fontSize: 12, fontWeight: 700, border: '1px solid var(--border)' }}>
+                      <span
+                        className="callsheet-shift-chip"
+                        style={{ background: shift.background_color, color: shift.text_color }}
+                      >
                         NOW · {formatShiftCode(shift.code)}
                       </span>
                     )}
                   </div>
                 </div>
-                <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                <div className="callsheet-op-pos">
                   Station: <b>{area?.code ?? (isOnDuty ? DEFAULT_STATION_CODE : op.default_station ?? '—')}</b>
                 </div>
                 {op.phone_number && (
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 6 }}>
+                  <div className="callsheet-phone-grid">
                     <a
                       href={`tel:${op.phone_number}`}
-                      className="btn btn-primary"
-                      style={{
-                        textDecoration: 'none',
-                        fontWeight: 700,
-                        fontFamily: 'ui-monospace, monospace',
-                      }}
+                      className="btn btn-primary callsheet-call-btn"
                     >
                       Call {op.phone_number}
                     </a>
-                    <a href={`sms:${op.phone_number}`} className="btn" style={{ textDecoration: 'none', fontWeight: 700 }}>
+                    <a href={`sms:${op.phone_number}`} className="btn callsheet-sms-btn">
                       SMS
                     </a>
                   </div>
@@ -290,35 +269,35 @@ export default function CallSheet(p: {
 
         {/* Right Column: Full Roster Table */}
         <div className="card call-sheet-table-card">
-          <table className="data-table data-table-sticky" style={{ fontSize: 13 }}>
+          <table className="data-table data-table-sticky callsheet-table">
           <thead>
             <tr>
-              <th style={{ padding: '8px 10px', width: 38, textAlign: 'center' }}>#</th>
-              <th style={{ padding: '8px 10px' }}>Operator</th>
-              <th style={{ padding: '8px 10px' }}>Status</th>
-              <th style={{ padding: '8px 10px' }}>Station / Area</th>
-              <th style={{ padding: '8px 10px' }}>Phone</th>
+              <th className="callsheet-th-idx">#</th>
+              <th>Operator</th>
+              <th>Status</th>
+              <th>Station / Area</th>
+              <th>Phone</th>
             </tr>
           </thead>
           <tbody>
             {sortedAndFiltered.length === 0 ? (
               <tr>
-                <td colSpan={5} style={{ padding: 24, textAlign: 'center', color: 'var(--text-secondary)' }}>
+                <td colSpan={5} className="callsheet-td-empty">
                   No operators match the current filter.
                 </td>
               </tr>
             ) : (
               sortedAndFiltered.map(({ op, shift, area, standbyType, isLeave, isRestDay, isOnDuty, isNow }, i) => (
-                <tr key={op.id} style={{ background: standbyType ? 'var(--violet-bg)' : 'var(--surface)' }}>
-                  <td className="tabular-nums" style={{ padding: '8px 10px', textAlign: 'center', color: 'var(--text-secondary)' }}>
+                <tr key={op.id} className={`callsheet-row${standbyType ? ' is-standby' : ''}`}>
+                  <td className="tabular-nums callsheet-td-idx">
                     {i + 1}
                   </td>
-                  <td style={{ padding: '8px 10px' }}>
-                    <div style={{ fontWeight: 700, color: 'var(--text)' }}>{op.full_name}</div>
-                    {op.position && <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{op.position}</div>}
+                  <td>
+                    <div className="callsheet-row-name">{op.full_name}</div>
+                    {op.position && <div className="callsheet-op-pos">{op.position}</div>}
                   </td>
-                  <td style={{ padding: '8px 10px' }}>
-                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <td>
+                    <div className="callsheet-status-row">
                       {standbyType && <Badge tone="violet" size="sm">STANDBY · {standbyType}</Badge>}
                       {isLeave ? (
                         <Badge tone="danger" size="sm">LEAVE · {area?.code}</Badge>
@@ -326,52 +305,39 @@ export default function CallSheet(p: {
                         <Badge tone="neutral" size="sm">REST DAY · {area?.code}</Badge>
                       ) : isOnDuty && shift ? (
                         <span
-                          style={{
-                            background: shift.background_color,
-                            color: shift.text_color,
-                            padding: '3px 9px',
-                            borderRadius: 6,
-                            fontWeight: 700,
-                            fontSize: 12,
-                            border: '1px solid var(--border)',
-                          }}
+                          className="callsheet-shift-chip-lg"
+                          style={{ background: shift.background_color, color: shift.text_color }}
                         >
                           {isNow ? 'ON DUTY NOW' : 'ON DUTY'} · {formatShiftCode(shift.code)}
                         </span>
                       ) : shift?.is_off ? (
                         <Badge tone="neutral" size="sm">OFF</Badge>
                       ) : (
-                        <span style={{ color: 'var(--text-muted)', fontSize: 12 }}>Unassigned</span>
+                        <span className="callsheet-unassigned">Unassigned</span>
                       )}
                     </div>
                   </td>
-                  <td style={{ padding: '8px 10px', color: 'var(--text)', fontWeight: 500 }}>
+                  <td className="callsheet-td-station">
                     {area?.code ?? (isOnDuty ? DEFAULT_STATION_CODE : op.default_station ?? '—')}
                   </td>
-                  <td style={{ padding: '8px 10px' }}>
+                  <td>
                     {op.phone_number ? (
-                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                      <div className="callsheet-phone-actions">
                         <a
                           href={`tel:${op.phone_number}`}
-                          className="btn btn-primary"
-                          style={{
-                            textDecoration: 'none',
-                            fontWeight: 700,
-                            fontFamily: 'ui-monospace, monospace',
-                          }}
+                          className="btn btn-primary callsheet-call-btn"
                         >
                           Call {op.phone_number}
                         </a>
                         <a
                           href={`sms:${op.phone_number}`}
-                          className="btn"
-                          style={{ textDecoration: 'none', fontWeight: 700 }}
+                          className="btn callsheet-sms-btn"
                         >
                           SMS
                         </a>
                       </div>
                     ) : (
-                      <span style={{ color: 'var(--text-muted)' }}>No phone</span>
+                      <span className="callsheet-no-phone">No phone</span>
                     )}
                   </td>
                 </tr>
@@ -393,31 +359,24 @@ export default function CallSheet(p: {
       {/* Mobile Card List (<= 640px) */}
       <div className="call-sheet-cards">
         {sortedAndFiltered.length === 0 ? (
-          <div className="card" style={{ padding: 24, textAlign: 'center', color: 'var(--text-secondary)', fontSize: 13.5 }}>
+          <div className="card callsheet-mobile-empty">
             No operators match the current filter.
           </div>
         ) : (
           sortedAndFiltered.map(({ op, shift, area, standbyType, isLeave, isRestDay, isOnDuty }) => (
             <div
               key={op.id}
-              className="card"
-              style={{
-                background: standbyType ? 'var(--violet-bg)' : 'var(--surface)',
-                border: standbyType ? '1.5px solid var(--violet-border)' : '1px solid var(--border)',
-                padding: 14,
-                display: 'grid',
-                gap: 8,
-              }}
+              className={`card callsheet-mobile-card${standbyType ? ' is-standby' : ''}`}
             >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start', gap: 8 }}>
+              <div className="callsheet-card-top">
                 <div>
-                  <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--text)' }}>{op.full_name}</div>
-                  {op.position && <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{op.position}</div>}
+                  <div className="callsheet-op-name-lg">{op.full_name}</div>
+                  {op.position && <div className="callsheet-op-pos">{op.position}</div>}
                 </div>
                 {standbyType && <Badge tone="violet" size="sm">STANDBY · {standbyType}</Badge>}
               </div>
 
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', fontSize: 12.5, color: 'var(--text-secondary)' }}>
+              <div className="callsheet-mobile-meta">
                 <span>
                   Status:{' '}
                   <b>
@@ -439,35 +398,22 @@ export default function CallSheet(p: {
               </div>
 
               {op.phone_number ? (
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 8 }}>
+                <div className="callsheet-phone-grid-mobile">
                   <a
                     href={`tel:${op.phone_number}`}
-                    className="btn btn-primary"
-                    style={{
-                      textDecoration: 'none',
-                      fontWeight: 700,
-                      fontSize: 14,
-                      fontFamily: 'ui-monospace, monospace',
-                    }}
+                    className="btn btn-primary callsheet-call-btn-lg"
                   >
                     Call · {op.phone_number}
                   </a>
                   <a
                     href={`sms:${op.phone_number}`}
-                    className="btn"
-                    style={{
-                      minHeight: 44,
-                      padding: '10px 16px',
-                      textDecoration: 'none',
-                      fontWeight: 700,
-                      fontSize: 14,
-                    }}
+                    className="btn callsheet-sms-btn-lg"
                   >
                     SMS
                   </a>
                 </div>
               ) : (
-                <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>No phone number on file</div>
+                <div className="callsheet-no-phone-sm">No phone number on file</div>
               )}
             </div>
           ))

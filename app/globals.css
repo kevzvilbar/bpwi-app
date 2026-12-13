@@ -2,6 +2,13 @@
 @import './styles/base.css';
 @import './styles/roster-and-responsive.css';
 @import './styles/primitives.css';
+@import './styles/pavia-log.css';
+@import './styles/layout-and-print.css';
+@import './styles/mobile-and-field.css';
+@import './styles/monitor-and-activities.css';
+@import './styles/pm-sites-and-command.css';
+@import './styles/pavia-pfd-and-widgets.css';
+@import './styles/callsheet-waterloss-setup.css';
 @import './styles/shell-and-ui.css';
 @import './styles/org-chart.css';
 @import './styles/nwrb-form.css';

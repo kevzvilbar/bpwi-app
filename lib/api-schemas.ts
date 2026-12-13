@@ -121,3 +121,63 @@ export function parseLeaveExportQuery(
   const year = parsed.data.y === '' ? defaultYear : Number(parsed.data.y);
   return { ok: true, year };
 }
+
+const accomplishmentNudgeBodySchema = z.object({
+  targetUserId: z.string().uuid('Invalid target employee ID'),
+  reportDate: z
+    .string()
+    .trim()
+    .refine((v) => isValidCalendarDate(v), 'Expected YYYY-MM-DD report date'),
+  shiftTypeId: z.string().uuid('Invalid shift type ID').nullable().optional(),
+  note: z.string().trim().max(240, 'Reminder note must be 240 characters or fewer').nullable().optional(),
+});
+
+export interface ParsedAccomplishmentNudgeBody {
+  targetUserId: string;
+  reportDate: string;
+  shiftTypeId: string | null;
+  note: string | null;
+}
+
+export function parseAccomplishmentNudgeBody(
+  raw: unknown,
+): { ok: true; data: ParsedAccomplishmentNudgeBody } | { ok: false; error: string } {
+  const parsed = accomplishmentNudgeBodySchema.safeParse(raw);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message || 'Invalid reminder request.',
+    };
+  }
+  return {
+    ok: true,
+    data: {
+      targetUserId: parsed.data.targetUserId,
+      reportDate: parsed.data.reportDate,
+      shiftTypeId: parsed.data.shiftTypeId ?? null,
+      note: parsed.data.note && parsed.data.note.length > 0 ? parsed.data.note : null,
+    },
+  };
+}
+
+const importOptionsQuerySchema = z.object({
+  dryRun: z
+    .string()
+    .nullable()
+    .transform((v) => v === 'true'),
+  overwrite: z
+    .string()
+    .nullable()
+    .transform((v) => v === 'true'),
+});
+
+export function parseImportQueryOptions(searchParams: URLSearchParams): {
+  dryRun: boolean;
+  overwrite: boolean;
+} {
+  const parsed = importOptionsQuerySchema.safeParse({
+    dryRun: searchParams.get('dryRun'),
+    overwrite: searchParams.get('overwrite'),
+  });
+  return parsed.success ? parsed.data : { dryRun: false, overwrite: false };
+}

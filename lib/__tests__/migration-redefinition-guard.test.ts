@@ -125,19 +125,47 @@ describe('migration function-redefinition diff guard', () => {
     const versions = byFn.get('setup_health') ?? [];
     assert.ok(versions.length >= 2, 'Expected multiple setup_health() revisions');
 
+    const probesForVersion = (v: FunctionVersion): Set<string> => {
+      if (/\bfrom\s+(?:public\.)?setup_health_probes\b/i.test(v.body)) {
+        const sql = fs.readFileSync(path.join(MIGRATIONS_DIR, v.file), 'utf8');
+        return new Set(extractSetupHealthProbes(sql));
+      }
+      return new Set(extractSetupHealthProbes(v.body));
+    };
+
     for (let i = 1; i < versions.length; i += 1) {
       const prev = versions[i - 1];
       const cur = versions[i];
-      const prevProbes = new Set(extractSetupHealthProbes(prev.body));
-      const curProbes = new Set(extractSetupHealthProbes(cur.body));
+      const prevProbes = probesForVersion(prev);
+      const curProbes = probesForVersion(cur);
       assert.ok(prevProbes.size > 0, `Could not parse setup_health() probes in ${prev.file}`);
 
-      const dropped = [...prevProbes].filter((p) => !curProbes.has(p));
-      assert.deepEqual(
-        dropped,
-        [],
-        `setup_health() in ${cur.file} dropped probes from ${prev.file}: ${dropped.join(', ')}`,
-      );
+      // Table-driven redefinitions after 082 only need to check inline probes if the migration itself
+      // seeds setup_health_probes; any migration redefining setup_health() must keep reading setup_health_probes
+      // and must never delete rows from it.
+      if (/\bfrom\s+(?:public\.)?setup_health_probes\b/i.test(cur.body)) {
+        const curSql = fs.readFileSync(path.join(MIGRATIONS_DIR, cur.file), 'utf8');
+        assert.doesNotMatch(
+          curSql,
+          /\b(?:delete\s+from|truncate)\s+(?:public\.)?setup_health_probes\b/i,
+          `${cur.file} must not delete or truncate setup_health_probes`,
+        );
+        if (curProbes.size > 0 || !/\bfrom\s+(?:public\.)?setup_health_probes\b/i.test(prev.body)) {
+          const dropped = [...prevProbes].filter((p) => !curProbes.has(p));
+          assert.deepEqual(
+            dropped,
+            [],
+            `setup_health() in ${cur.file} dropped probes from ${prev.file}: ${dropped.join(', ')}`,
+          );
+        }
+      } else {
+        const dropped = [...prevProbes].filter((p) => !curProbes.has(p));
+        assert.deepEqual(
+          dropped,
+          [],
+          `setup_health() in ${cur.file} dropped probes from ${prev.file}: ${dropped.join(', ')}`,
+        );
+      }
 
       // Once migration 073 added the admin caller guard, every subsequent redefinition must retain it.
       if (prev.migrationNum >= 73) {

@@ -1,15 +1,8 @@
 import { NextResponse } from 'next/server';
-import { z } from 'zod';
+import { parseAccomplishmentNudgeBody } from '@/lib/api-schemas';
 import { getProfile } from '@/lib/profile';
 
 export const dynamic = 'force-dynamic';
-
-const NudgePayloadSchema = z.object({
-  targetUserId: z.string().uuid(),
-  reportDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected YYYY-MM-DD report date'),
-  shiftTypeId: z.string().uuid().nullable().optional(),
-  note: z.string().trim().max(240).nullable().optional(),
-});
 
 /**
  * Authenticated supervisor endpoint to send a manual Accomplishment Report reminder notification
@@ -36,10 +29,10 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: 'Invalid JSON request body.' }, { status: 400 });
   }
 
-  const parsed = NudgePayloadSchema.safeParse(body);
-  if (!parsed.success) {
+  const parsed = parseAccomplishmentNudgeBody(body);
+  if (!parsed.ok) {
     return NextResponse.json(
-      { ok: false, error: parsed.error.issues[0]?.message ?? 'Invalid reminder request.' },
+      { ok: false, error: parsed.error },
       { status: 400 },
     );
   }
@@ -48,8 +41,8 @@ export async function POST(req: Request) {
   const { data, error } = await profile.sb.rpc('send_accomplishment_nudge', {
     p_target_user_id: targetUserId,
     p_report_date: reportDate,
-    p_shift_type_id: shiftTypeId ?? null,
-    p_note: note ?? null,
+    p_shift_type_id: shiftTypeId,
+    p_note: note,
   });
 
   if (error) {

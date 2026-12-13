@@ -66,7 +66,7 @@ describe('phone floor stylesheet', () => {
     const floor = read('app/styles/mobile-floor.css');
     assert.match(floor, /\.pm-month-heading\s*\{[^}]*clip: rect\(0, 0, 0, 0\)/);
     assert.ok(!read('components/PmPlanner.tsx').includes('page-title desktop-only'), 'PM h1 must not be desktop-only');
-    const prim = read('app/styles/primitives.css');
+    const prim = `${read('app/styles/mobile-and-field.css')}\n${read('app/styles/monitor-and-activities.css')}`;
     assert.ok(!/\.activities-monitor-header \.page-title,\s*\.activities-monitor-header \.page-subtitle\s*\{\s*display: none/.test(prim));
   });
 

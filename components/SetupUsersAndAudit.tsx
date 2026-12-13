@@ -195,21 +195,14 @@ export function summarizeAudit(
   return log.record_id ?? 'Record updated';
 }
 
-function getAuditBadgeStyle(action: string | null) {
-  return {
-    background:
-      action === 'DELETE'
-        ? 'var(--danger-bg)'
-        : action === 'INSERT'
-          ? 'var(--ok-bg)'
-          : 'var(--info-bg)',
-    color:
-      action === 'DELETE'
-        ? 'var(--danger-fg)'
-        : action === 'INSERT'
-          ? 'var(--ok-fg)'
-          : 'var(--info-fg)',
-  };
+function getAuditBadgeClass(action: string | null, small = false) {
+  const tone =
+    action === 'DELETE'
+      ? ' is-delete'
+      : action === 'INSERT'
+        ? ' is-insert'
+        : '';
+  return `setup-audit-badge${small ? ' is-sm' : ''}${tone}`;
 }
 
 interface SetupUsersAndAuditProps {
@@ -262,18 +255,7 @@ function PhotoStorageMaintenanceCard() {
   }
 
   return (
-    <div
-      className="card"
-      style={{
-        padding: '10px 12px',
-        marginBottom: 10,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        flexWrap: 'wrap',
-        gap: 8,
-      }}
-    >
+    <div className="card setup-maint-card">
       <div className="u-display-grid-gap-2px">
         <strong className="u-font-size-13px">Photo Storage Maintenance (30d / 180d Retention)</strong>
         <span className="u-567f4b5">
@@ -337,9 +319,9 @@ export default function SetupUsersAndAudit({
               <div key={u.id} className="card u-18487b8">
                 <label className="u-font-size-12px">
                   Full name{' '}
-                  {isSelf && <span style={{ color: 'var(--accent)', fontWeight: 700 }}>(You)</span>}
+                  {isSelf && <span className="setup-self-tag">(You)</span>}
                   {!u.is_active && (
-                    <span style={{ color: 'var(--warn-fg, #b45309)', fontWeight: 700, marginLeft: 4 }}>
+                    <span className="setup-pending-tag">
                       · Pending approval
                     </span>
                   )}
@@ -395,31 +377,18 @@ export default function SetupUsersAndAudit({
                   </select>
                 </label>
                 {suggested && (
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      flexWrap: 'wrap',
-                      gap: 8,
-                      padding: '6px 10px',
-                      borderRadius: 8,
-                      background: 'var(--info-bg)',
-                      color: 'var(--info-fg)',
-                      fontSize: 12,
-                    }}
-                  >
+                  <div className="setup-suggest-banner">
                     <span>
                       Suggested match: <b>{suggested.full_name}</b>
                     </span>
-                    <button type="button" className="btn" style={{ padding: '4px 10px', fontSize: 12, fontWeight: 700 }} onClick={applySuggested}>
+                    <button type="button" className="btn setup-suggest-btn" onClick={applySuggested}>
                       {!u.is_active ? 'Link & approve' : 'Link match'}
                     </button>
                   </div>
                 )}
                 <div className="u-2efdb64">
                   <label
-                    style={{ fontSize: 13, display: 'inline-flex', alignItems: 'center', gap: 6, opacity: isSelf ? 0.65 : 1 }}
+                    className={`setup-active-label${isSelf ? ' is-muted' : ''}`}
                     title={isSelf ? 'You cannot demote or deactivate your own admin account' : undefined}
                   >
                     <input
@@ -444,7 +413,7 @@ export default function SetupUsersAndAudit({
     return (
       <>
         <PhotoStorageMaintenanceCard />
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+        <div className="setup-audit-bar-mobile">
           <span className="u-567f4b5">
             {auditLoading ? 'Loading recent changes…' : `Showing latest ${auditLogs.length} audit entries`}
           </span>
@@ -455,7 +424,7 @@ export default function SetupUsersAndAudit({
           )}
         </div>
         {auditError && (
-          <div className="card" style={{ padding: 10, color: 'var(--danger)', fontSize: 12.5 }}>{auditError}</div>
+          <div className="card setup-audit-err-card">{auditError}</div>
         )}
         {auditLoading && auditLogs.length === 0 ? (
           <div className="card u-f5360f4">
@@ -467,26 +436,18 @@ export default function SetupUsersAndAudit({
           </div>
         ) : (
           auditLogs.map((log) => (
-            <div key={log.id} className="card" style={{ padding: 12, display: 'grid', gap: 4, fontSize: 12.5 }}>
+            <div key={log.id} className="card setup-audit-mobile-card">
               <div className="u-f1fe4eb">
                 <span className="u-font-weight-700">{log.user_id ? userNameMap.get(log.user_id) ?? 'System' : 'System'}</span>
-                <span style={{ fontSize: 11, color: 'var(--text-secondary)' }}>{formatManilaTimestamp(log.created_at)}</span>
+                <span className="setup-audit-ts">{formatManilaTimestamp(log.created_at)}</span>
               </div>
               <div className="u-e773c31">
-                <span
-                  style={{
-                    padding: '1px 7px',
-                    borderRadius: 999,
-                    fontSize: 10.5,
-                    fontWeight: 700,
-                    ...getAuditBadgeStyle(log.action),
-                  }}
-                >
+                <span className={getAuditBadgeClass(log.action, true)}>
                   {log.action}
                 </span>
-                <span style={{ color: 'var(--text-muted)', fontSize: 11 }}>{log.table_name}</span>
+                <span className="setup-audit-tbl">{log.table_name}</span>
               </div>
-              <div style={{ color: 'var(--text)', overflowWrap: 'anywhere' }}>{summarizeAudit(log, opNameMap, shiftCodeMap, areaCodeMap)}</div>
+              <div className="setup-audit-summary">{summarizeAudit(log, opNameMap, shiftCodeMap, areaCodeMap)}</div>
             </div>
           ))
         )}
@@ -500,7 +461,7 @@ export default function SetupUsersAndAudit({
         <thead>
           <tr>
             {['Full name', 'Role', 'Org Position (Auto-Chart)', 'Linked Operator', 'Active (Approved)', 'User ID', ''].map((h) => (
-              <th key={h} style={{ ...SETUP_CELL_STYLE, padding: '8px 6px', textAlign: 'left', background: 'var(--surface-muted)', color: 'var(--text)' }}>
+              <th key={h} className="setup-th">
                 {h}
               </th>
             ))}
@@ -527,23 +488,23 @@ export default function SetupUsersAndAudit({
                 });
               };
               return (
-                <tr key={u.id} style={{ background: u.is_active ? undefined : 'var(--warn-bg)' }}>
-                  <td style={SETUP_CELL_STYLE}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <tr key={u.id} className={u.is_active ? undefined : 'setup-user-row-pending'}>
+                  <td className="setup-td">
+                    <div className="setup-name-cell">
                       <input
-                        style={SETUP_INPUT_STYLE}
+                        className="setup-input"
                         value={u.full_name ?? ''}
                         placeholder="Full name"
                         onChange={(e) => updUser(i, { full_name: e.target.value })}
                       />
                       {isSelf && (
-                        <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent)', whiteSpace: 'nowrap' }}>(You)</span>
+                        <span className="setup-self-tag-sm">(You)</span>
                       )}
                     </div>
                   </td>
-                  <td style={{ ...SETUP_CELL_STYLE, width: 130 }}>
+                  <td className="setup-td setup-col-role">
                     <select
-                      style={{ ...SETUP_INPUT_STYLE, opacity: isSelf ? 0.65 : 1 }}
+                      className={`setup-input${isSelf ? ' is-muted' : ''}`}
                       value={u.role}
                       disabled={isSelf}
                       title={isSelf ? 'You cannot demote or deactivate your own admin account' : undefined}
@@ -556,9 +517,9 @@ export default function SetupUsersAndAudit({
                       <option value="viewer">viewer</option>
                     </select>
                   </td>
-                  <td style={{ ...SETUP_CELL_STYLE, width: 190 }}>
+                  <td className="setup-td setup-col-orgpos">
                     <select
-                      style={SETUP_INPUT_STYLE}
+                      className="setup-input"
                       value={orgPositions.find((pos) => pos.holder_user_id === u.id)?.id ?? ''}
                       onChange={(e) => assignUserToOrgPosition(u.id, e.target.value)}
                       title="Assigning a Head position auto-updates the Org Chart & subordinate routing"
@@ -571,10 +532,10 @@ export default function SetupUsersAndAudit({
                       ))}
                     </select>
                   </td>
-                  <td style={{ ...SETUP_CELL_STYLE, width: 220 }}>
+                  <td className="setup-td setup-col-linked">
                     <div className="u-display-grid-gap-4px">
                       <select
-                        style={SETUP_INPUT_STYLE}
+                        className="setup-input"
                         value={u.operator_id ?? ''}
                         onChange={(e) => updUser(i, { operator_id: e.target.value || null })}
                       >
@@ -590,36 +551,14 @@ export default function SetupUsersAndAudit({
                         })}
                       </select>
                       {suggested && (
-                        <div
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
-                            gap: 6,
-                            padding: '3px 6px',
-                            borderRadius: 5,
-                            background: 'var(--info-bg)',
-                            color: 'var(--info-fg)',
-                            fontSize: 11,
-                          }}
-                        >
-                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={suggested.full_name}>
+                        <div className="setup-suggest-chip">
+                          <span className="setup-suggest-name" title={suggested.full_name}>
                             Match: <b>{suggested.full_name}</b>
                           </span>
                           <button
                             type="button"
                             onClick={applySuggested}
-                            style={{
-                              border: '1px solid currentColor',
-                              background: 'transparent',
-                              color: 'inherit',
-                              borderRadius: 4,
-                              padding: '1px 6px',
-                              fontSize: 10.5,
-                              fontWeight: 700,
-                              cursor: 'pointer',
-                              whiteSpace: 'nowrap',
-                            }}
+                            className="setup-suggest-chip-btn"
                           >
                             {!u.is_active ? 'Link & approve' : 'Link'}
                           </button>
@@ -627,8 +566,8 @@ export default function SetupUsersAndAudit({
                       )}
                     </div>
                   </td>
-                  <td style={{ ...SETUP_CELL_STYLE, textAlign: 'center', width: 130 }}>
-                    <label style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6, fontSize: 11.5 }}>
+                  <td className="setup-td setup-col-active">
+                    <label className="setup-active-cell-label">
                       <input
                         type="checkbox"
                         checked={u.is_active}
@@ -637,17 +576,16 @@ export default function SetupUsersAndAudit({
                         onChange={(e) => updUser(i, { is_active: e.target.checked })}
                       />
                       {!u.is_active && (
-                        <span style={{ color: 'var(--warn-fg, #b45309)', fontWeight: 700 }}>Pending</span>
+                        <span className="setup-pending-inline">Pending</span>
                       )}
                     </label>
                   </td>
-                  <td style={{ ...SETUP_CELL_STYLE, fontFamily: 'ui-monospace, monospace', fontSize: 11, color: 'var(--text-secondary)', whiteSpace: 'nowrap' }} title={u.id}>
+                  <td className="setup-td setup-td-uid" title={u.id}>
                     {u.id.slice(0, 8)}…
                   </td>
-                  <td style={{ ...SETUP_CELL_STYLE, whiteSpace: 'nowrap' }}>
+                  <td className="setup-td setup-td-nowrap">
                     <button
-                      className={`btn ${dirty.has(`u${i}`) ? 'btn-primary' : ''}`}
-                      style={{ padding: '4px 9px' }}
+                      className={`btn setup-save-btn ${dirty.has(`u${i}`) ? 'btn-primary' : ''}`}
                       disabled={busy === `u${i}`}
                       onClick={() => saveRow('user_profiles', u, i, `u${i}`, setUsers)}
                     >
@@ -666,10 +604,10 @@ export default function SetupUsersAndAudit({
   return (
     <div>
       <PhotoStorageMaintenanceCard />
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: '8px 10px', borderBottom: '1px solid var(--border-light)' }}>
+      <div className="setup-audit-bar-desktop">
         <span className="u-567f4b5">
           {auditLoading ? 'Loading recent changes…' : `Showing latest ${auditLogs.length} audit entries`}
-          {auditError && <span style={{ color: 'var(--danger)', marginLeft: 8 }}>{auditError}</span>}
+          {auditError && <span className="setup-audit-err-inline">{auditError}</span>}
         </span>
         {onRefreshAudit && (
           <button type="button" className="btn u-font-size-12px-padding-4px-10px" disabled={auditLoading} onClick={onRefreshAudit}>
@@ -681,7 +619,7 @@ export default function SetupUsersAndAudit({
         <thead>
           <tr>
             {['Time (Manila)', 'User', 'Action', 'Area / Table', 'Details'].map((h) => (
-              <th key={h} style={{ ...SETUP_CELL_STYLE, padding: '8px 8px', textAlign: 'left', background: 'var(--surface-muted)', color: 'var(--text)' }}>
+              <th key={h} className="setup-th-audit">
                 {h}
               </th>
             ))}
@@ -703,29 +641,21 @@ export default function SetupUsersAndAudit({
           ) : (
             auditLogs.map((log) => (
               <tr key={log.id}>
-                <td style={{ ...SETUP_CELL_STYLE, padding: '6px 8px', whiteSpace: 'nowrap', color: 'var(--text-secondary)' }}>
+                <td className="setup-td-audit setup-td-audit-ts">
                   {formatManilaTimestamp(log.created_at)}
                 </td>
-                <td style={{ ...SETUP_CELL_STYLE, padding: '6px 8px', fontWeight: 600, whiteSpace: 'nowrap' }}>
+                <td className="setup-td-audit setup-td-audit-user">
                   {log.user_id ? userNameMap.get(log.user_id) ?? log.user_id.slice(0, 8) : 'System'}
                 </td>
-                <td style={{ ...SETUP_CELL_STYLE, padding: '6px 8px' }}>
-                  <span
-                    style={{
-                      padding: '2px 8px',
-                      borderRadius: 999,
-                      fontSize: 11,
-                      fontWeight: 700,
-                      ...getAuditBadgeStyle(log.action),
-                    }}
-                  >
+                <td className="setup-td-audit">
+                  <span className={getAuditBadgeClass(log.action)}>
                     {log.action}
                   </span>
                 </td>
-                <td style={{ ...SETUP_CELL_STYLE, padding: '6px 8px', fontFamily: 'ui-monospace, monospace', fontSize: 11.5, color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
+                <td className="setup-td-audit setup-td-audit-tbl">
                   {log.table_name}
                 </td>
-                <td style={{ ...SETUP_CELL_STYLE, padding: '6px 8px' }}>{summarizeAudit(log, opNameMap, shiftCodeMap, areaCodeMap)}</td>
+                <td className="setup-td-audit">{summarizeAudit(log, opNameMap, shiftCodeMap, areaCodeMap)}</td>
               </tr>
             ))
           )}

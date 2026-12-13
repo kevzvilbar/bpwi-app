@@ -1,6 +1,6 @@
 # Engineering Handover — BPWI Monitoring (`bpwi-app`)
 
-**Last updated:** 11 December 2026  
+**Last updated:** 13 December 2026  
 **Product:** **Plant Operations** (`BP Waterworks, Inc.`)  
 **Stack:** Next.js 16 (App Router, React 19, strict TypeScript), Supabase (PostgreSQL, Auth, Storage, Realtime), MapLibre GL (`maplibre-gl`), Vercel
 
@@ -9,17 +9,18 @@ This document is the day-one operational handover for incoming maintainers. It c
 - **Setup, env vars & local bootstrap:** [`README.md`](README.md)
 - **Security model, single-tenant architecture, RLS, triggers & RBAC matrix:** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 - **Photo retention & telemetry PII scrub policy:** [`docs/PRIVACY_AND_RETENTION.md`](docs/PRIVACY_AND_RETENTION.md)
-- **Full SQL migration index (`001`–`081`):** [`supabase/migrations/README.md`](supabase/migrations/README.md)
+- **Full SQL migration index (`001`–`082`):** [`supabase/migrations/README.md`](supabase/migrations/README.md)
 
 ---
 
 ## 1. Current Release State & Deployment Action Items
 
-- **Latest database migration:** [`supabase/migrations/081_incident_flag_noted_return.sql`](supabase/migrations/081_incident_flag_noted_return.sql)
-- **Action required before deploying frontend:** Apply migrations through `081` via `supabase db push` or the Supabase SQL Editor (full index in [`supabase/migrations/README.md`](supabase/migrations/README.md)). Recent milestone summary:
+- **Latest database migration:** [`supabase/migrations/082_table_driven_setup_health.sql`](supabase/migrations/082_table_driven_setup_health.sql)
+- **Action required before deploying frontend:** Apply migrations through `082` via `supabase db push` or the Supabase SQL Editor (full index in [`supabase/migrations/README.md`](supabase/migrations/README.md)). Recent milestone summary:
 
 | Migration(s) | Key Change & Deployment Notes |
 | --- | --- |
+| `082` | Replaces the hardcoded `VALUES` list inside `setup_health()` with a declarative, service-role-only probe registry (`setup_health_probes`) and closed-whitelist evaluator (`eval_setup_health_probe()`), so future migrations register probes with a single `INSERT ... ON CONFLICT DO UPDATE` instead of copying the full function body. |
 | `081` | Department heads/admins can flag a Noted incident report for revision with a required note: it returns to its creator (`reported_by`), who gets an "Incident Report Flagged for Revision" notification, edits and resubmits; the noting is cleared and a head must note it again. A head cannot flag their own report; `setup_health()` probe. |
 | `080` | Noted incident reports can be re-edited by the reporter, department heads and admins: an edit sends the report back to Pending Note (`submitted`) and clears the head's noted name/time/signature so it must be noted again; heads are notified; `setup_health()` probe. |
 | `079` | Shift-window attribution in `generate_accomplishment_reminders()` (1-hour early-in / 90-minute post-shift window, Rest Day spillover to adjacent working shifts, `area_codes` off-category filtering, and `entries[].source_activity_id` deduplication) plus `setup_health()` probe. |
