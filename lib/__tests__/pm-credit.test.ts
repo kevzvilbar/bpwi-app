@@ -58,14 +58,16 @@ describe('PM actual-performer credit helpers', () => {
     );
   });
 
-  it('pre-selects sensible default performers based on who is closing the PM task', () => {
-    const task = { assigned_operator_ids: ['opA', 'opB'], completed_by_operator_ids: [] };
-    // Planned operator closing: put self first and keep teammates checked
-    assert.deepEqual(getDefaultPmPerformers(task, 'opB'), ['opB', 'opA']);
-    // Unlisted substitute closing: pre-select only themselves so absentees are not credited
-    assert.deepEqual(getDefaultPmPerformers(task, 'opC'), ['opC']);
-    // Supervisor/admin without linked operatorId: pre-select planned assignees
-    assert.deepEqual(getDefaultPmPerformers(task, null), ['opA', 'opB']);
+  it('pre-selects opt-in default performers based on who is closing the PM task', () => {
+    const multiTask = { assigned_operator_ids: ['opA', 'opB'], completed_by_operator_ids: [] };
+    const singleTask = { assigned_operator_ids: ['opA'], completed_by_operator_ids: [] };
+    // Planned operator closing multi-assignee PM: solo default (auto-drop planned teammates so absentees are not accidentally credited)
+    assert.deepEqual(getDefaultPmPerformers(multiTask, 'opB'), ['opB']);
+    // Unlisted substitute closing: pre-select only themselves
+    assert.deepEqual(getDefaultPmPerformers(multiTask, 'opC'), ['opC']);
+    // Supervisor/admin without linked operatorId: pre-select 1-assignee task, start empty on 2+ assignees
+    assert.deepEqual(getDefaultPmPerformers(singleTask, null), ['opA']);
+    assert.deepEqual(getDefaultPmPerformers(multiTask, null), []);
   });
 
   it('classifies planned-done, unlisted substitutes, and non-participating planned assignees', () => {

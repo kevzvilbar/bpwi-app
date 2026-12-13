@@ -166,7 +166,11 @@ export function computeNewFormDefaults(
   const resolvedInitAct = ACTIVITY_TYPES.some((a) => a.id === initAct) ? initAct : 'pump_monitoring';
 
   const pmDefaults = props.linkedPmTask ? getDefaultPmPerformers(props.linkedPmTask, props.operatorId) : [];
-  const defaultLead = props.initialLeadOperatorId ?? props.linkedJobOrder?.assigned_operator_ids?.[0] ?? pmDefaults[0] ?? props.operatorId ?? '';
+  const defaultLead =
+    props.initialLeadOperatorId ??
+    props.linkedJobOrder?.assigned_operator_ids?.[0] ??
+    pmDefaults[0] ??
+    (props.linkedPmTask ? '' : (props.operatorId ?? ''));
   const linkedCrew = props.linkedJobOrder?.assigned_operator_ids ?? pmDefaults;
   const crewOpIds = linkedCrew.filter((id) => id && id !== defaultLead);
 

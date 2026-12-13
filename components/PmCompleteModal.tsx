@@ -132,6 +132,29 @@ export default function PmCompleteModal({
     setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   }
 
+  const unselectedPlannedCount = plannedIds.filter((id) => !selectedSet.has(id)).length;
+  const hasOtherSelected = currentOperatorId
+    ? selectedIds.some((id) => id !== currentOperatorId)
+    : selectedIds.length > 0;
+
+  function selectAllPlanned() {
+    setSelectedIds((prev) =>
+      uniqueOperatorIds([
+        ...(requireCurrentOperator && currentOperatorId ? [currentOperatorId] : []),
+        ...prev,
+        ...plannedIds,
+      ]),
+    );
+  }
+
+  function resetToSoloOrClear() {
+    if (currentOperatorId) {
+      setSelectedIds([currentOperatorId]);
+    } else {
+      setSelectedIds([]);
+    }
+  }
+
   const nameOf = (id: string) => opById.get(id)?.full_name ?? id;
 
   return (
@@ -157,14 +180,42 @@ export default function PmCompleteModal({
             {task.scheduled_date ? ` · ${task.scheduled_date}` : ''}
           </div>
           <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 2 }}>
-            Planned assignees stay recorded for audit; only selected performers receive Done KPI credit.
+            Planned assignees stay recorded for audit; tap only who actually worked so absent teammates are not credited.
           </div>
         </div>
 
         {/* Section 1: Planned Assignees */}
         <div className="u-display-grid-gap-6px">
-          <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase' }}>
-            Planned Assignees ({plannedIds.length})
+          <div className="pm-complete-section-hdr">
+            <div className="pm-complete-section-label">
+              Planned Assignees ({plannedIds.length})
+            </div>
+            {plannedIds.length > 0 && (
+              <div className="pm-complete-quick-actions">
+                {unselectedPlannedCount > 0 && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    className="btn-link"
+                    onClick={selectAllPlanned}
+                  >
+                    {plannedIds.length === 1
+                      ? '+ Select planned'
+                      : `+ Select all planned (${plannedIds.length})`}
+                  </button>
+                )}
+                {hasOtherSelected && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    className="btn-link"
+                    onClick={resetToSoloOrClear}
+                  >
+                    {currentOperatorId ? 'Only me (solo)' : 'Clear'}
+                  </button>
+                )}
+              </div>
+            )}
           </div>
           {plannedIds.length === 0 ? (
             <div className="u-94a5240">No personnel were pre-assigned.</div>
@@ -192,11 +243,10 @@ export default function PmCompleteModal({
                       cursor: busy ? 'wait' : isLockedSelf ? 'default' : 'pointer',
                       border: checked ? '1.5px solid #0f766e' : '1.5px dashed var(--border)',
                       background: checked ? 'var(--ok-bg)' : 'var(--surface-muted)',
-                      color: checked ? 'var(--ok-fg)' : 'var(--text-muted)',
-                      textDecoration: checked ? 'none' : 'line-through',
+                      color: checked ? 'var(--ok-fg)' : 'var(--text-secondary)',
                     }}
                   >
-                    <span>{checked ? '✓' : '✕'}</span>
+                    <span>{checked ? '✓' : '+'}</span>
                     <span>
                       {nameOf(id)}
                       {isMe ? ' (Me)' : ''}
@@ -207,7 +257,7 @@ export default function PmCompleteModal({
                         <path d="M7 11V7a5 5 0 0 1 10 0v4" />
                       </svg>
                     )}
-                    {!checked && <span style={{ fontSize: 10.5, fontWeight: 600 }}>Not participating</span>}
+                    {!checked && <span style={{ fontSize: 10.5, fontWeight: 600 }}>Not credited</span>}
                   </button>
                 );
               })}

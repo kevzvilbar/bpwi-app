@@ -4,6 +4,7 @@ import type { computeMeterTestResult, DailyActivityRow } from '@/lib/activity-ty
 import { validateJobOrderCompletedAt } from '@/lib/job-order-sla';
 import { getErrorMessage, isNetworkErrorMessage } from '@/lib/error-utils';
 import { validateRequiredGps, type GpsSource } from '@/lib/gps-accuracy';
+import { buildPmActualPerformerIds } from '@/lib/pm-credit';
 import {
   buildActivitySubmitPayload,
   persistActivitySubmission,
@@ -150,6 +151,17 @@ async function runActivityLoggerSubmit(params: SubmitActivityLoggerParams): Prom
   if (gpsProblem) {
     setErrMsg(gpsProblem);
     return;
+  }
+  const isCompletingRealPm = Boolean(!p.editingActivity && p.linkedPmTask?.id && !p.sampleOnly && !isSample);
+  if (isCompletingRealPm) {
+    const pmPerformersCheck = buildPmActualPerformerIds(
+      leadOpId,
+      p.role === 'operator' && p.operatorId ? [...crewOpIds, p.operatorId] : crewOpIds,
+    );
+    if (pmPerformersCheck.length === 0) {
+      setErrMsg('Select the Lead Operator or at least one crew member who actually performed this PM task.');
+      return;
+    }
   }
 
   setSubmitting(true);

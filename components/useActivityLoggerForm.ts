@@ -466,7 +466,7 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
   }
 
   return {
-    stationAreas, activityType, setActivityType: loc.handleActivityTypeChange, leadOpId, setLeadOpId, crewOpIds, showAllOps, setShowAllOps,
+    stationAreas, activityType, setActivityType: loc.handleActivityTypeChange, leadOpId, setLeadOpId, crewOpIds, setCrewOpIds, showAllOps, setShowAllOps,
     shiftTypeId, setShiftTypeId, areaCodeId, setAreaCodeId, setAreaTouched, siteOrWell, setSiteOrWell: loc.handleSiteOrWellChange,
     isGensetEvent: loc.isGensetEvent, gensetChoices: loc.gensetChoices, gensetSiteMatches: loc.gensetSiteMatches,
     effectiveGensetId: loc.effectiveGensetId, setSelectedGensetId,

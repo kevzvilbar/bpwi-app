@@ -583,3 +583,58 @@
   }
 }
 
+/* PM Completion: Opt-In Planned Team Quick-Confirm Strip */
+.pm-planned-strip {
+  display: grid;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--info-bg);
+  border: 1px solid var(--info-border);
+}
+.pm-planned-strip-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.pm-planned-strip-title {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--info-fg);
+}
+.pm-planned-strip-hint {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+.pm-planned-strip-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.chip-off-shift {
+  border-style: dashed;
+  color: var(--text-secondary);
+}
+.pm-complete-section-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.pm-complete-section-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+}
+.pm-complete-quick-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+

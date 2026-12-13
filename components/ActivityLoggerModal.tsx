@@ -14,6 +14,7 @@ import { calcDurationMinutes } from '@/lib/activity-logger-details';
 import { fmtTimeManila } from '@/lib/date';
 import ActivityCategoryFields from '@/components/ActivityCategoryFields';
 import ActivityMediaCapture from '@/components/ActivityMediaCapture';
+import CrewAttributionSection from '@/components/activity-logger/CrewAttributionSection';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import PmLocationCombobox from '@/components/PmLocationCombobox';
 import SignaturePadModal from '@/components/SignaturePadModal';
@@ -306,68 +307,24 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
           </FormField>
         )}
 
-        <div className="field-subpanel">
-          <div className="grid-auto-sm">
-            <FormField label="Lead Operator">
-              <select className="input" value={f.leadOpId} onChange={(e) => f.setLeadOpId(e.target.value)}>
-                <option value="">— Unspecified —</option>
-                {p.operators.map((o) => (
-                  <option key={o.id} value={o.id}>
-                    {o.full_name}
-                    {o.id === p.operatorId ? ' (Me)' : ''}
-                  </option>
-                ))}
-              </select>
-            </FormField>
-
-            <FormField label="Shift (Roster-Linked)">
-              <select className="input" value={f.shiftTypeId} onChange={(e) => f.setShiftTypeId(e.target.value)}>
-                <option value="">— None —</option>
-                {p.shifts.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.code}
-                    {s.description ? ` · ${s.description}` : ''}
-                  </option>
-                ))}
-              </select>
-            </FormField>
-          </div>
-
-          <div className="stack-xs">
-            <div className="row-between">
-              <span className="text-xs font-bold">
-                Tag Co-Operators / Crew ({f.crewOpIds.length} tagged — all receive credit)
-              </span>
-              {f.otherOps.length > 0 && (
-                <button type="button" onClick={() => f.setShowAllOps((v) => !v)} className="btn-link">
-                  {f.showAllOps ? 'Hide off-shift ops' : `+ Show all (${f.otherOps.length} more)`}
-                </button>
-              )}
-            </div>
-            <div className="row-wrap">
-              {f.sameShiftOps.concat(f.showAllOps ? f.otherOps : []).map((op) => {
-                const selected = f.crewOpIds.includes(op.id);
-                const dashed = !f.sameShiftOps.includes(op);
-                return (
-                  <ChipButton
-                    key={op.id}
-                    size="xs"
-                    active={selected}
-                    tone="accent"
-                    onClick={() => f.toggleCrew(op.id)}
-                    style={!selected && dashed ? { borderStyle: 'dashed', color: 'var(--text-secondary)' } : undefined}
-                  >
-                    {selected ? '✓ ' : '+ '}
-                    {op.full_name}
-                  </ChipButton>
-                );
-              })}
-              {f.sameShiftOps.length === 0 && f.otherOps.length === 0 && (
-                <span className="text-secondary-xs">No other active operators available.</span>
-              )}
-            </div>
-          </div>
-        </div>
+        <CrewAttributionSection
+          operators={p.operators}
+          shifts={p.shifts}
+          currentOperatorId={p.operatorId}
+          linkedPmTask={p.linkedPmTask}
+          isEditing={Boolean(p.editingActivity)}
+          leadOpId={f.leadOpId}
+          setLeadOpId={f.setLeadOpId}
+          shiftTypeId={f.shiftTypeId}
+          setShiftTypeId={f.setShiftTypeId}
+          crewOpIds={f.crewOpIds}
+          setCrewOpIds={f.setCrewOpIds}
+          toggleCrew={f.toggleCrew}
+          sameShiftOps={f.sameShiftOps}
+          otherOps={f.otherOps}
+          showAllOps={f.showAllOps}
+          setShowAllOps={f.setShowAllOps}
+        />
 
         <ActivityCategoryFields
           activityType={f.activityType}

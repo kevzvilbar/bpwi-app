@@ -66,10 +66,12 @@ export function resolvePmCreditedOperators(task: PmCreditTask): string[] {
 }
 
 /**
- * Computes default pre-selected performers when completing an open PM task:
- * - Planned operator closing: keeps planned team with current operator listed first.
- * - Unlisted substitute closing: pre-selects ONLY the current operator so absentees are not credited.
- * - Supervisor/admin without linked operator ID: pre-selects planned assignees.
+ * Computes opt-in default pre-selected performers when completing an open PM task:
+ * - Logged-in operator (`currentOperatorId` set): pre-selects ONLY themselves (solo default)
+ *   so planned teammates who did not participate are never accidentally credited.
+ * - Supervisor/admin without a linked operator ID:
+ *   - 1 planned assignee → pre-selects that 1 assignee.
+ *   - 2+ planned assignees → returns `[]` so the supervisor explicitly confirms who performed it.
  */
 export function getDefaultPmPerformers(
   task: Pick<PmCreditTask, 'assigned_operator_ids' | 'completed_by_operator_ids'>,
@@ -78,12 +80,9 @@ export function getDefaultPmPerformers(
   const assigned = uniqueOperatorIds(task.assigned_operator_ids);
   const current = typeof currentOperatorId === 'string' ? currentOperatorId.trim() : '';
   if (current) {
-    if (assigned.includes(current)) {
-      return [current, ...assigned.filter((id) => id !== current)];
-    }
     return [current];
   }
-  return assigned;
+  return assigned.length === 1 ? assigned : [];
 }
 
 /** Classifies operators on a PM task into planned-who-performed, unlisted substitutes, and absentees. */
