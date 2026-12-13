@@ -181,7 +181,9 @@ export default function IncidentReportsHub({
     setBanner({
       tone: 'ok',
       message:
-        targetStatus === 'submitted'
+        targetStatus === 'submitted' && editingRow?.status === 'noted'
+          ? 'Incident report updated and sent back to Pending Note for re-noting.'
+          : targetStatus === 'submitted'
           ? 'Incident report submitted and stamped with Prepared By sign-off.'
           : 'Incident report draft saved.',
     });

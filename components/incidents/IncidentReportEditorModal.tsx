@@ -87,6 +87,7 @@ export default function IncidentReportEditorModal({
   if (!open) return null;
 
   const isReturned = editingRow?.status === 'returned';
+  const isNoted = editingRow?.status === 'noted';
 
   function updateField<K extends keyof IncidentReportDraftInput>(key: K, value: IncidentReportDraftInput[K]) {
     setDraft((prev) => ({ ...prev, [key]: value }));
@@ -240,7 +241,7 @@ export default function IncidentReportEditorModal({
     <Modal
       open={open}
       onClose={() => void handleClose()}
-      title={editingRow ? (isReturned ? 'Revise Incident Report' : 'Edit Incident Report Draft') : 'New Incident Report'}
+      title={editingRow ? (isNoted ? 'Edit Noted Incident Report' : isReturned ? 'Revise Incident Report' : 'Edit Incident Report Draft') : 'New Incident Report'}
       subtitle="BPHRD-F-0043 · Complete the sections below, save a draft, or submit for Head/Admin noting."
       titleId="incident-editor-modal-title"
       size="lg"
@@ -249,17 +250,27 @@ export default function IncidentReportEditorModal({
         <div className="inc-footer-split">
           <button type="button" className="btn" disabled={busy || uploading} onClick={() => void handleClose()}>Cancel</button>
           <div className="inc-footer-actions">
-            <button type="button" className="btn" disabled={busy || uploading} onClick={() => void handleAction(isReturned ? 'returned' : 'draft')}>
-              {busy ? 'Saving…' : isReturned ? 'Save Changes' : 'Save Draft'}
-            </button>
+            {!isNoted && (
+              <button type="button" className="btn" disabled={busy || uploading} onClick={() => void handleAction(isReturned ? 'returned' : 'draft')}>
+                {busy ? 'Saving…' : isReturned ? 'Save Changes' : 'Save Draft'}
+              </button>
+            )}
             <button type="button" className="btn btn-primary" disabled={busy || uploading} onClick={() => void handleAction('submitted')}>
-              {busy ? 'Submitting…' : isReturned ? 'Resubmit Report' : 'Submit Report'}
+              {busy ? 'Submitting…' : isNoted ? 'Save & Resubmit for Noting' : isReturned ? 'Resubmit Report' : 'Submit Report'}
             </button>
           </div>
         </div>
       }
     >
       <div className="inc-editor-stack">
+        {isNoted && (
+          <AlertBanner tone="warn">
+            <strong>This report was already noted.</strong> Saving your changes sends it back to{' '}
+            <strong>Pending Note</strong> and removes the head&apos;s noted signature; a Department Head or Admin
+            must note it again.
+          </AlertBanner>
+        )}
+
         {isReturned && editingRow?.return_note && (
           <AlertBanner tone="warn">
             <strong>Returned for revision:</strong> {editingRow.return_note}

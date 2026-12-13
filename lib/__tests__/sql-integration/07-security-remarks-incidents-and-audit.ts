@@ -601,6 +601,7 @@ export async function runSecurityHardeningAndOrgChart(ctx: SqlIntegrationContext
     '077_incident_review_guard_and_policy_probe.sql',
     '078_accomplishment_reminders_and_nudge.sql',
     '079_shift_window_accomplishment_reminders.sql',
+    '080_incident_noted_reedit.sql',
   ]) {
     await db.exec(fs.readFileSync(path.join(MIGRATIONS_DIR, f), 'utf8'));
   }
@@ -626,15 +627,16 @@ export async function runSecurityHardeningAndOrgChart(ctx: SqlIntegrationContext
   assert.equal(m78Checks.length, 4, 'setup_health() should report all 4 migration 078 probes');
   const m79Checks = health69.checks.filter((c) => c.migration === 79);
   assert.equal(m79Checks.length, 1, 'setup_health() should report migration 079 probe');
+  assert.equal(health69.checks.filter((c) => c.migration === 80).length, 1, 'setup_health() should report migration 080 probe');
   assert.deepEqual(
     health69.checks.filter((c) => !c.ok),
     [],
-    'every setup_health() probe must pass after migration 079',
+    'every setup_health() probe must pass after migration 080',
   );
   assert.deepEqual(
     health69.checks.filter((c) => c.migration >= 67 && c.migration !== 69).map((c) => c.migration),
-    [67, 68, 70, 71, 71, 71, 71, 72, 72, 72, 73, 74, 74, 74, 75, 76, 76, 76, 76, 77, 78, 78, 78, 78, 79],
-    'setup_health() should probe migrations 067, 068, 070, 071, 072, 073, 074, 075, 076, 077, 078 and 079',
+    [67, 68, 70, 71, 71, 71, 71, 72, 72, 72, 73, 74, 74, 74, 75, 76, 76, 76, 76, 77, 78, 78, 78, 78, 79, 80],
+    'setup_health() should probe migrations 067, 068, 070, 071, 072, 073, 074, 075, 076, 077, 078, 079 and 080',
   );
 
   // 73: the guard itself rejects non-admin API roles (independently of the EXECUTE grant)
@@ -1172,13 +1174,72 @@ export async function runMeterRemarksIncidentsAndFinalPolicyAudit(ctx: SqlIntegr
   assert.equal(incNoted.noted_signature_data, headSigData, 'noted_signature_data must come from server user_signatures');
   assert.ok(incNoted.noted_at);
 
-  // Noted report is permanently locked even for admin updates
+  // 080: a Noted report is no longer locked, but any edit must send it back to Pending Note
   await assert.rejects(
     runAs(adminId, () =>
       db.query(`update incident_reports set location = 'TAMPERED' where id = $1`, [incDraft.id]),
     ),
-    /Noted incident reports are locked/i,
+    /sends it back to Pending Note/i,
   );
+
+  // 080: a Head edits the noted report (stays 'submitted'); noted data is cleared and the reporter's
+  // original Prepared-by signature is kept (a Head must not stamp their own signature as preparer)
+  const headEdit = (
+    await runAs(
+      mgr1Id,
+      () =>
+        db.query<{
+          status: string; location: string; noted_by: string | null; noted_at: string | null;
+          noted_by_name: string | null; noted_signature_data: string | null; prepared_signature_data: string | null;
+        }>(
+          `update incident_reports set status = 'submitted', location = 'Pavia Plant, ILOILO' where id = $1
+           returning status, location, noted_by, noted_at, noted_by_name, noted_signature_data, prepared_signature_data`,
+          [incDraft.id],
+        ),
+      true,
+    )
+  ).rows[0];
+  assert.equal(headEdit.status, 'submitted');
+  assert.equal(headEdit.location, 'Pavia Plant, ILOILO');
+  assert.equal(headEdit.noted_by, null);
+  assert.equal(headEdit.noted_at, null);
+  assert.equal(headEdit.noted_by_name, null);
+  assert.equal(headEdit.noted_signature_data, null, 'editing a noted report must clear the head signature');
+  assert.equal(headEdit.prepared_signature_data, opSigData, 'a head edit must keep the reporter signature');
+
+  // 080: the Head can note it again, then the reporter re-edits it herself
+  await runAs(mgr1Id, () => db.query(`update incident_reports set status = 'noted' where id = $1`, [incDraft.id]), true);
+  const reporterEdit = (
+    await runAs(
+      subUserId,
+      () =>
+        db.query<{ status: string; incident_details: string; noted_by: string | null; noted_signature_data: string | null; prepared_signature_data: string | null }>(
+          `update incident_reports
+             set status = 'submitted', incident_details = 'Revised after noting.', noted_signature_data = 'data:image/png;base64,SPOOFED'
+           where id = $1
+           returning status, incident_details, noted_by, noted_signature_data, prepared_signature_data`,
+          [incDraft.id],
+        ),
+      true,
+    )
+  ).rows[0];
+  assert.equal(reporterEdit.status, 'submitted');
+  assert.equal(reporterEdit.incident_details, 'Revised after noting.');
+  assert.equal(reporterEdit.noted_by, null);
+  assert.equal(reporterEdit.noted_signature_data, null);
+  assert.equal(reporterEdit.prepared_signature_data, opSigData);
+  await setAuthUid(db, null);
+  const revisedNotifs = await db.query<{ user_id: string }>(
+    `select user_id from notifications where kind = 'incident_submitted' and title = 'Noted Incident Report Revised' and user_id = $1`,
+    [mgr1Id],
+  );
+  assert.ok(revisedNotifs.rows.length >= 1, 'heads must be told that a noted report was revised');
+
+  // 080: once back in Pending Note the reporter can no longer touch it (RLS hides it from their updates)
+  const reporterNote = await runAs(subUserId, () =>
+    db.query(`update incident_reports set status = 'noted' where id = $1`, [incDraft.id]),
+  );
+  assert.equal(reporterNote.affectedRows ?? 0, 0, 'reporter must not be able to note a report');
 
   // 76h: Non-admin manager cannot self-note their own incident report
   const mgrOwnInc = (

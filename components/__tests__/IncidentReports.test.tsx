@@ -183,6 +183,38 @@ describe('IncidentReportsHub workflows', () => {
     expect(await screen.findByText('INCIDENT REPORT FORM')).toBeInTheDocument();
   });
 
+  it('lets the reporter re-edit a Noted report; saving resubmits it back to Pending Note', async () => {
+    const user = userEvent.setup();
+    const notedRow: IncidentReportRow = {
+      ...sampleReport,
+      status: 'noted',
+      noted_by: 'user-head-1',
+      noted_by_name: 'Engr. Maria Santos',
+      noted_at: '2026-12-11T03:00:00Z',
+      noted_signature_data: 'data:image/png;base64,SAVEDSIG',
+    };
+    const resubmitted: IncidentReportRow = {
+      ...sampleReport,
+      status: 'submitted',
+      noted_by: null,
+      noted_by_name: null,
+      noted_at: null,
+      noted_signature_data: null,
+    };
+    apiMocks.saveIncidentReport.mockResolvedValue({ data: resubmitted, error: null });
+
+    render(<IncidentReportsHub {...baseHubProps} initialReports={[notedRow]} />);
+
+    await user.click(screen.getAllByRole('button', { name: /^Revise$/i })[0]);
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText(/already noted/i)).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: /Save Draft/i })).not.toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: /Save & Resubmit for Noting/i }));
+    expect(apiMocks.saveIncidentReport).toHaveBeenCalledTimes(1);
+    expect(apiMocks.saveIncidentReport.mock.calls[0][1]).toMatchObject({ id: 'inc-101', status: 'submitted' });
+  });
+
   it('lets a Department Head open a submitted report and Note & Sign it', async () => {
     const user = userEvent.setup();
     const notedRow: IncidentReportRow = {

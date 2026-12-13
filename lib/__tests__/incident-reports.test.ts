@@ -124,7 +124,11 @@ describe('Incident Reports (BPHRD-F-0043) domain helpers', () => {
     assert.equal(canEditIncidentReport(ownDraft, { userId: 'user-op-2', role: 'operator' }), false);
     assert.equal(canEditIncidentReport(ownReturned, { userId: 'user-op-1', role: 'operator' }), true);
     assert.equal(canEditIncidentReport(ownSubmitted, { userId: 'user-op-1', role: 'operator' }), false);
-    assert.equal(canEditIncidentReport(noted, { userId: 'user-admin', role: 'admin' }), false);
+    // Noted reports can be re-edited by the reporter, department heads and admins (back to Pending Note)
+    assert.equal(canEditIncidentReport(noted, { userId: 'user-admin', role: 'admin' }), true);
+    assert.equal(canEditIncidentReport(noted, { userId: 'user-head-9', role: 'manager' }), true);
+    assert.equal(canEditIncidentReport({ ...noted, reported_by: 'user-op-1' }, { userId: 'user-op-1', role: 'operator' }), true);
+    assert.equal(canEditIncidentReport({ ...noted, reported_by: 'user-op-1' }, { userId: 'user-op-2', role: 'operator' }), false);
 
     // Delete rules
     assert.equal(canDeleteIncidentReport(ownDraft, { userId: 'user-op-1', role: 'operator' }), true);

@@ -99,7 +99,7 @@ export default function IncidentReportList({
                           className="btn btn-xs"
                           onClick={() => onOpenEdit(row)}
                         >
-                          {row.status === 'returned' ? 'Revise' : 'Edit'}
+                          {row.status === 'returned' || row.status === 'noted' ? 'Revise' : 'Edit'}
                         </button>
                       )}
                     </div>
@@ -162,7 +162,7 @@ export default function IncidentReportList({
                     className="btn btn-sm"
                     onClick={() => onOpenEdit(row)}
                   >
-                    {row.status === 'returned' ? 'Revise' : 'Edit'}
+                    {row.status === 'returned' || row.status === 'noted' ? 'Revise' : 'Edit'}
                   </button>
                 )}
               </div>

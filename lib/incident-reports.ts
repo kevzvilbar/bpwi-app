@@ -161,6 +161,10 @@ export function canEditIncidentReport(
   report: Pick<IncidentReportRow, 'status' | 'reported_by'>,
   ctx: { userId: string; role: string },
 ): boolean {
+  if (report.status === 'noted') {
+    // A noted report can be re-edited; saving sends it back to Pending Note for re-noting.
+    return report.reported_by === ctx.userId || ctx.role === 'admin' || ctx.role === 'manager';
+  }
   if (report.status !== 'draft' && report.status !== 'returned') return false;
   return report.reported_by === ctx.userId || ctx.role === 'admin';
 }
