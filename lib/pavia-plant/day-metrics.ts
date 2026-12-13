@@ -183,9 +183,10 @@ export function computePaviaDayMetrics(params: {
   const powerCostPhp = powerKwh !== null ? round2(powerKwh * rates.powerRatePerKwh) : null;
   const gensetDieselCostPhp = round2(act.gensetDieselL * rates.dieselCostPerL);
   const totalEnergyCostPhp = powerCostPhp !== null ? round2(powerCostPhp + gensetDieselCostPhp) : null;
-  const productionCostPhp = totalEnergyCostPhp !== null ? round2(totalChemCostPhp + totalEnergyCostPhp) : null;
   const newBagFilterCostPhp = round2(act.newBagFilters * rates.bagFilter5umCostPerPc);
-  const allInCostPhp = productionCostPhp !== null ? round2(productionCostPhp + newBagFilterCostPhp) : null;
+  // The one production-cost definition: chemicals + energy (grid + genset diesel) + new 5 µm bag filters.
+  const productionCostPhp =
+    totalEnergyCostPhp !== null ? round2(totalChemCostPhp + totalEnergyCostPhp + newBagFilterCostPhp) : null;
 
   const unitCostBasisPhp = spanDates.length === 1 ? productionCostPhp : null;
   const costPerDistM3 =
@@ -288,7 +289,6 @@ export function computePaviaDayMetrics(params: {
     totalEnergyCostPhp,
     productionCostPhp,
     newBagFilterCostPhp,
-    allInCostPhp,
     costPerDistM3,
     costPerDeliveredM3,
     costPerProducedM3,

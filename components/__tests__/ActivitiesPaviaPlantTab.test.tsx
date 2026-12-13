@@ -280,7 +280,7 @@ describe('ActivitiesPaviaPlantTab', () => {
     customReadingOverride = null;
   });
 
-  it('shows production costs (Chem + Grid Power + Genset Diesel), New bag filter line at ₱0 for washed, and the Plant settings menu for Heads/Admin', async () => {
+  it('shows production cost (Chem + Grid Power + Genset Diesel + New Bags), washed bags at ₱0, and the Plant settings menu for Heads/Admin', async () => {
     const user = userEvent.setup();
     render(
       <ActivitiesPaviaPlantTab
@@ -310,11 +310,14 @@ describe('ActivitiesPaviaPlantTab', () => {
     expect(await screen.findByRole('menuitem', { name: 'Plant configuration' })).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: 'Cost & tariff rates' })).toBeInTheDocument();
     await user.keyboard('{Escape}');
-    // 1000 PAC + 400 Poly + 2000 Grid Power + 600 Diesel (10 L * ₱60) = ₱4,000.00
-    expect(screen.getAllByText('₱4,000.00').length).toBeGreaterThan(0);
+    // 1000 PAC + 400 Poly + 2000 Grid Power + 600 Diesel (10 L * ₱60) + 600 New Bags = ₱4,600.00
+    expect(screen.getAllByText('₱4,600.00').length).toBeGreaterThan(0);
     expect(screen.getAllByText('₱600.00').length).toBeGreaterThan(0); // 2 new bags * 300; 4 washed = ₱0
     expect(screen.getByText(/4 washed @ ₱0/i)).toBeInTheDocument();
-    expect(screen.getByText('₱9.52 / m³')).toBeInTheDocument(); // 4000 / 420 dist m3
+    expect(screen.getByText(/Included in Production Cost/i)).toBeInTheDocument();
+    expect(screen.getByText('₱10.95 / m³')).toBeInTheDocument(); // 4600 / 420 dist m3
+    // One definition of production cost: no separate all-in card.
+    expect(screen.queryByText(/All-In/i)).not.toBeInTheDocument();
   });
 
   it('shows multiplied kWh from pavia_plant_config, Stock Runway, and PFD Asset Health Board to operators with ZERO ₱ values or cost queries, and queues offline readings', async () => {

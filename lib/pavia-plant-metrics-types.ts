@@ -99,9 +99,8 @@ export interface PaviaDayMetrics {
   powerCostPhp: number | null;
   gensetDieselCostPhp: number;
   totalEnergyCostPhp: number | null;
-  productionCostPhp: number | null; // Chem + Grid Power + Genset Diesel
-  newBagFilterCostPhp: number; // Separate line; washed = ₱0
-  allInCostPhp: number | null;
+  productionCostPhp: number | null; // Chem + Grid Power + Genset Diesel + New Bag Filters
+  newBagFilterCostPhp: number; // Component of productionCostPhp, kept for the breakdown; washed = ₱0
   costPerDistM3: number | null;
   costPerDeliveredM3: number | null;
   costPerProducedM3: number | null;
@@ -156,9 +155,8 @@ export interface PaviaPeriodTotals {
   powerCostPhp: number;
   gensetDieselCostPhp: number;
   totalEnergyCostPhp: number;
-  productionCostPhp: number;
-  newBagFilterCostPhp: number;
-  allInCostPhp: number;
+  productionCostPhp: number; // Chem + Energy + New Bag Filters
+  newBagFilterCostPhp: number; // Component of productionCostPhp
   costPerDistM3: number | null;
   costPerDeliveredM3: number | null;
   producedM3: number;

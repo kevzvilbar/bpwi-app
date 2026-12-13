@@ -422,7 +422,7 @@ export default function PaviaPlantDashboard({
             <div>
               <strong className="u-font-size-14px">Production Cost Summary (Heads &amp; Admin Only)</strong>
               <div className="text-secondary-xs">
-                Production Cost = Chemicals + Grid Power + Genset Diesel. New 5 µm Bag Filters shown separately; Washed/Recycled = ₱0.
+                Production Cost = Chemicals + Grid Power + Genset Diesel + New 5 µm Bag Filters; Washed/Recycled = ₱0.
               </div>
             </div>
             <div className="row-xs u-gap-6px">
@@ -442,9 +442,9 @@ export default function PaviaPlantDashboard({
             className="u-6f82f3b"
           >
             <StatCard
-              label="Production Cost (Chem + Energy)"
+              label="Production Cost"
               value={formatPhp(totals.productionCostPhp)}
-              subtitle={`Chem: ${formatPhp(totals.totalChemCostPhp)} · Grid: ${formatPhp(totals.powerCostPhp)}${totals.gensetDieselCostPhp > 0 ? ` · Diesel: ${formatPhp(totals.gensetDieselCostPhp)}` : ''}`}
+              subtitle={`Chem: ${formatPhp(totals.totalChemCostPhp)} · Grid: ${formatPhp(totals.powerCostPhp)}${totals.gensetDieselCostPhp > 0 ? ` · Diesel: ${formatPhp(totals.gensetDieselCostPhp)}` : ''} · Bags: ${formatPhp(totals.newBagFilterCostPhp)}`}
             />
             <StatCard
               label="Unit Cost (Distribution m³)"
@@ -456,13 +456,13 @@ export default function PaviaPlantDashboard({
               }
             />
             <StatCard
-              label="New Bag Filters (Separate)"
+              label="New Bag Filters"
               value={formatPhp(totals.newBagFilterCostPhp)}
-              subtitle={`${totals.newBagFilters} new pcs · ${totals.washedBagFilters} washed @ ₱0`}
+              subtitle={`Included in Production Cost · ${totals.newBagFilters} new pcs · ${totals.washedBagFilters} washed @ ₱0`}
             />
             <StatCard
-              label="All-In Plant Cost (incl. New Bags)"
-              value={formatPhp(totals.allInCostPhp)}
+              label="Chemical Cost"
+              value={formatPhp(totals.totalChemCostPhp)}
               subtitle={`PAC ${formatPhp(totals.pacCostPhp)} · Poly ${formatPhp(totals.polymerCostPhp)} · Cl₂ ${formatPhp(totals.chlorineCostPhp)}${totals.chlorineReagentCostPhp > 0 ? ` · DPD ${formatPhp(totals.chlorineReagentCostPhp)}` : ''}`}
             />
           </div>

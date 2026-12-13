@@ -151,7 +151,6 @@ export function buildPaviaPlantSummary(params: {
     totalEnergyCostPhp: 0,
     productionCostPhp: 0,
     newBagFilterCostPhp: 0,
-    allInCostPhp: 0,
     costPerDistM3: null,
     costPerDeliveredM3: null,
     producedM3: 0,
@@ -263,8 +262,7 @@ export function buildPaviaPlantSummary(params: {
   totals.avgChlorineResidualMgL = avgOrNull(clRes, 2);
 
   totals.totalEnergyCostPhp = round2(totals.powerCostPhp + totals.gensetDieselCostPhp);
-  totals.productionCostPhp = round2(totals.totalChemCostPhp + totals.totalEnergyCostPhp);
-  totals.allInCostPhp = round2(totals.productionCostPhp + totals.newBagFilterCostPhp);
+  totals.productionCostPhp = round2(totals.totalChemCostPhp + totals.totalEnergyCostPhp + totals.newBagFilterCostPhp);
 
   if (totals.intakeRawM3 > 0) {
     totals.recoveryPct = round2((totals.totalDeliveredM3 / totals.intakeRawM3) * 100);

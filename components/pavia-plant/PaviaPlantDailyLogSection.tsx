@@ -169,7 +169,7 @@ export default function PaviaPlantDailyLogSection({
           { key: 'c-power', group: 'cost', name: 'Power', unit: '₱', kind: 'php', value: (d) => d.powerCostPhp },
           { key: 'c-diesel', group: 'cost', name: 'Diesel', unit: '₱', kind: 'php', value: (d) => d.gensetDieselCostPhp },
           { key: 'c-prod', group: 'cost', name: 'Production', unit: '₱', kind: 'php', strong: true, value: (d) => d.productionCostPhp },
-          { key: 'c-bags', group: 'cost', name: 'New bags', unit: '₱', kind: 'php', value: (d) => d.newBagFilterCostPhp },
+          { key: 'c-bags', group: 'cost', name: 'incl. bags', unit: '₱', kind: 'php', value: (d) => d.newBagFilterCostPhp },
           { key: 'c-m3-dist', group: 'cost', name: 'Per m³ dist.', unit: '₱/m³', kind: 'php', value: (d) => d.costPerDistM3 },
           { key: 'c-m3-total', group: 'cost', name: 'Per m³ total', unit: '₱/m³', kind: 'php', value: (d) => d.costPerDeliveredM3 },
           { key: 'c-m3-prod', group: 'cost', name: 'Per m³ prod.', unit: '₱/m³', kind: 'php', derived: (d) => d.producedIsDerived, value: (d) => d.costPerProducedM3 },
@@ -295,8 +295,8 @@ export default function PaviaPlantDailyLogSection({
                   )}
                   {canManageCosts && (
                     <div className="text-xs font-bold tabular-nums">
-                      Prod (Chem+Power+Diesel): {formatPhp(d.productionCostPhp)} · Diesel:{' '}
-                      {formatPhp(d.gensetDieselCostPhp)} · New Bags: {formatPhp(d.newBagFilterCostPhp)} · ₱/m³ (Dist):{' '}
+                      Prod (Chem+Power+Diesel+Bags): {formatPhp(d.productionCostPhp)} · Diesel:{' '}
+                      {formatPhp(d.gensetDieselCostPhp)} · of which New Bags: {formatPhp(d.newBagFilterCostPhp)} · ₱/m³ (Dist):{' '}
                       {formatPhp(d.costPerDistM3)} · ₱/m³ (Prod{d.producedIsDerived && d.producedM3 !== null ? '*' : ''}):{' '}
                       {formatPhp(d.costPerProducedM3)}
                     </div>

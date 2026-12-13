@@ -205,15 +205,17 @@ describe('pavia-plant-ops engine', () => {
     assert.equal(day1.washedReturnedBagFilters, 5);
     assert.equal(summary.totals.washedReturnedBagFilters, 5);
 
-    // Production cost = Chem (1000 + 400 + 450 = 1850) + Power (2000) = 3850
-    // New Bag Filter cost = 600 (washed = 0); All-In = 4450
+    // Production cost = Chem (1000 + 400 + 450 = 1850) + Power (2000) + New Bag Filters (600; washed = 0) = 4450
     assert.equal(day1.totalChemCostPhp, 1850);
     assert.equal(day1.powerCostPhp, 2000);
-    assert.equal(day1.productionCostPhp, 3850);
     assert.equal(day1.newBagFilterCostPhp, 600);
-    assert.equal(day1.allInCostPhp, 4450);
-    assert.equal(day1.costPerDistM3, 9.17); // 3850 / 420
-    assert.equal(day1.costPerDeliveredM3, 8.75); // 3850 / 440
+    assert.equal(day1.productionCostPhp, 4450);
+    assert.equal(summary.totals.productionCostPhp, 4450);
+    assert.equal(day1.costPerDistM3, 10.6); // 4450 / 420
+    assert.equal(day1.costPerDeliveredM3, 10.11); // 4450 / 440
+    // One definition: there is no separate all-in figure any more.
+    assert.equal('allInCostPhp' in day1, false);
+    assert.equal('allInCostPhp' in summary.totals, false);
 
     // Compliance checks
     assert.equal(summary.compliance.expectedDays, 3);
@@ -225,9 +227,11 @@ describe('pavia-plant-ops engine', () => {
     const opCsv = buildPaviaPlantCsv(summary, { includeCosts: false });
     assert.doesNotMatch(opCsv, /Production Cost|PHP|Unit Cost/i);
     const mgrCsv = buildPaviaPlantCsv(summary, { includeCosts: true });
-    assert.match(mgrCsv, /Production Cost Chem\+Energy \(PHP\)/);
+    assert.match(mgrCsv, /Production Cost \(PHP\)/);
+    assert.match(mgrCsv, /of which New Bag Filters \(PHP\)/);
+    assert.doesNotMatch(mgrCsv, /All-In/i);
     assert.match(mgrCsv, /Washed Filters Restocked \(pcs\)/);
-    assert.match(mgrCsv, /3850\.00/);
+    assert.match(mgrCsv, /4450\.00/);
   });
 
   it('uses pavia_plant_config multiplier when rateHistory is omitted, wires water quality + genset diesel + dieselCostPerL, stock runway, alerts, and PFD asset health', () => {
@@ -370,7 +374,9 @@ describe('pavia-plant-ops engine', () => {
     });
     assert.equal(mgrSummary.days[0].powerCostPhp, 3000);
     assert.equal(mgrSummary.days[0].gensetDieselCostPhp, 2400);
-    assert.equal(mgrSummary.days[0].productionCostPhp, 7800);
+    // 7800 chem + energy, plus the day's 600 of new bag filters
+    assert.equal(mgrSummary.days[0].newBagFilterCostPhp, 600);
+    assert.equal(mgrSummary.days[0].productionCostPhp, 8400);
 
     const stockRunway = buildPaviaStockRunway({
       summary: opSummary,
