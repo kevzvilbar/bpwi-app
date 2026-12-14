@@ -39,6 +39,7 @@ const PumpFrequencyMonitorModal = dynamic(() => import('@/components/pump/PumpFr
 const PaviaCostRatesModal = dynamic(() => import('@/components/pavia-plant/PaviaCostRatesModal'), { ssr: false });
 const PaviaPlantConfigModal = dynamic(() => import('@/components/pavia-plant/PaviaPlantConfigModal'), { ssr: false });
 const PaviaMeterRemarkModal = dynamic(() => import('@/components/pavia-plant/PaviaMeterRemarkModal'), { ssr: false });
+const PaviaMeterJoModal = dynamic(() => import('@/components/pavia-plant/PaviaMeterJoModal'), { ssr: false });
 const ActivityLoggerModal = dynamic(() => import('@/components/ActivityLoggerModal'), { ssr: false });
 const PrintablePaviaPlantReport = dynamic(() => import('@/components/PrintablePaviaPlantReport'), { ssr: false });
 
@@ -402,12 +403,9 @@ export default function ActivitiesPaviaPlantTab({
       )}
 
       <PaviaMeterRemarkStrip
-        remarks={remarksCtrl.remarks}
-        plantConfig={plantConfig}
-        canConfirmRemarks={canManageCosts}
-        canLogRepair={canLogRepair}
-        onInspectRemark={remarksCtrl.openInspectRemark}
-        onLogMeterRepair={openMeterRepairLogger}
+        remarks={remarksCtrl.remarks} plantConfig={plantConfig} canConfirmRemarks={canManageCosts} canLogRepair={canLogRepair}
+        openJoByMeter={remarksCtrl.openJoByMeter} onInspectRemark={remarksCtrl.openInspectRemark}
+        onLogMeterRepair={openMeterRepairLogger} onCreateJobOrder={remarksCtrl.openCreateJo}
       />
 
       {canViewAnalysis && (
@@ -458,15 +456,14 @@ export default function ActivitiesPaviaPlantTab({
       />
 
       <PaviaMeterRemarkModal
-        target={remarksCtrl.modalTarget}
-        plantConfig={plantConfig}
-        canLogRepair={canLogRepair}
-        saving={remarksCtrl.saving}
-        errorMsg={remarksCtrl.errorMsg}
-        onClose={remarksCtrl.closeModal}
-        onSave={remarksCtrl.handleSave}
-        onResolve={remarksCtrl.handleResolve}
-        onLogRepair={openMeterRepairLogger}
+        target={remarksCtrl.modalTarget} plantConfig={plantConfig} canLogRepair={canLogRepair} saving={remarksCtrl.saving} errorMsg={remarksCtrl.errorMsg}
+        onClose={remarksCtrl.closeModal} onSave={remarksCtrl.handleSave} onResolve={remarksCtrl.handleResolve} onLogRepair={openMeterRepairLogger}
+        linkedJo={(() => { const t = remarksCtrl.modalTarget; const k = t?.mode === 'inspect' ? t.remark.meter_key : t?.existingOpen?.meter_key; return k ? (remarksCtrl.openJoByMeter.get(k) ?? null) : null; })()}
+        onCreateJobOrder={remarksCtrl.openCreateJo}
+      />
+      <PaviaMeterJoModal
+        remark={remarksCtrl.joTarget} orgId={orgId} userId={userId} plantConfig={plantConfig} operators={operators} areas={areas}
+        onClose={remarksCtrl.closeCreateJo} onCreated={remarksCtrl.handleJoCreated} onError={setErrMsg}
       />
 
       <PaviaDailyReadingModal
@@ -488,28 +485,12 @@ export default function ActivitiesPaviaPlantTab({
       {canManageCosts && (
         <>
           <PaviaPlantConfigModal
-            open={configModalOpen}
-            orgId={orgId}
-            config={plantConfig}
-            onClose={() => setConfigModalOpen(false)}
-            onSaved={(nextCfg) => {
-              setPlantConfig(nextCfg);
-              setBannerMsg('✓ Updated Pavia Plant technical configuration.');
-            }}
+            open={configModalOpen} orgId={orgId} config={plantConfig} onClose={() => setConfigModalOpen(false)}
+            onSaved={(nextCfg) => { setPlantConfig(nextCfg); setBannerMsg('✓ Updated Pavia Plant technical configuration.'); }}
           />
           <PaviaCostRatesModal
-            open={ratesModalOpen}
-            orgId={orgId}
-            today={today}
-            rates={rateHistory}
-            powerMeterMultiplier={plantConfig.power_meter_multiplier}
-            unitCostsByCode={unitCostsByCode}
-            onOpenPlantSettings={() => {
-              setRatesModalOpen(false);
-              setConfigModalOpen(true);
-            }}
-            onClose={() => setRatesModalOpen(false)}
-            onRatesUpdated={setRateHistory}
+            open={ratesModalOpen} orgId={orgId} today={today} rates={rateHistory} powerMeterMultiplier={plantConfig.power_meter_multiplier} unitCostsByCode={unitCostsByCode}
+            onOpenPlantSettings={() => { setRatesModalOpen(false); setConfigModalOpen(true); }} onClose={() => setRatesModalOpen(false)} onRatesUpdated={setRateHistory}
           />
         </>
       )}
@@ -535,6 +516,7 @@ export default function ActivitiesPaviaPlantTab({
           initialActivityType={quickLoggerType}
           initialSiteOrWell="Pavia Plant"
           initialPlantMeterKey={quickLoggerMeterKey ?? undefined}
+          linkedJobOrder={quickLoggerMeterKey ? (remarksCtrl.openJoByMeter.get(quickLoggerMeterKey) ?? null) : null}
           pmLocations={localPmLocations}
           canManagePmLocations={canManagePmLocations}
           onPmLocationAdded={(row) => {
@@ -573,15 +555,7 @@ export default function ActivitiesPaviaPlantTab({
       )}
 
       {printOpen && (
-        <PrintablePaviaPlantReport
-          orgName={orgName}
-          fromDate={fromDate}
-          toDate={toDate}
-          canManageCosts={canManageCosts}
-          summary={summary}
-          plantConfig={plantConfig}
-          onClose={() => setPrintOpen(false)}
-        />
+        <PrintablePaviaPlantReport orgName={orgName} fromDate={fromDate} toDate={toDate} canManageCosts={canManageCosts} summary={summary} plantConfig={plantConfig} onClose={() => setPrintOpen(false)} />
       )}
     </div>
   );

@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { formatShortDayDate } from '@/lib/date';
+import type { JobOrderRow } from '@/lib/activity-types';
+import { formatMeterJoStatusLabel } from '@/lib/pavia-meter-jo';
 import type { PaviaMeterFlag, PaviaPlantConfigRow } from '@/lib/pavia-plant-ops';
 import {
   isRepairableRemarkStatus,
@@ -33,6 +35,8 @@ export interface PaviaMeterRemarkModalProps {
   }) => Promise<void> | void;
   onResolve: (id: string, resolutionNote: string) => Promise<void> | void;
   onLogRepair: (meterKey: string) => void;
+  linkedJo?: JobOrderRow | null;
+  onCreateJobOrder?: (remark: PaviaMeterRemarkRow) => void;
 }
 
 /**
@@ -50,6 +54,8 @@ export default function PaviaMeterRemarkModal({
   onSave,
   onResolve,
   onLogRepair,
+  linkedJo = null,
+  onCreateJobOrder,
 }: PaviaMeterRemarkModalProps) {
   const [status, setStatus] = useState<PaviaMeterRemarkStatus>('stuck');
   const [note, setNote] = useState<string>('');
@@ -120,15 +126,25 @@ export default function PaviaMeterRemarkModal({
             </p>
           )}
           <div className="row-between-wrap">
-            {existingRemark && canLogRepair && isRepairableRemarkStatus(existingRemark.status) ? (
-              <button
-                type="button"
-                className="btn btn-sm"
-                disabled={saving}
-                onClick={() => onLogRepair(meterKey)}
-              >
-                Log Plant Meter Repair →
-              </button>
+            {existingRemark && isRepairableRemarkStatus(existingRemark.status) ? (
+              <div className="row-wrap u-gap-6px">
+                {canLogRepair && (
+                  <button type="button" className="btn btn-sm" disabled={saving} onClick={() => onLogRepair(meterKey)}>
+                    Log Plant Meter Repair →
+                  </button>
+                )}
+                {linkedJo ? (
+                  <a href="/activities?tab=job-orders" className="btn btn-sm btn-ghost">
+                    {linkedJo.jo_number} · {formatMeterJoStatusLabel(linkedJo.status)}
+                  </a>
+                ) : (
+                  onCreateJobOrder && (
+                    <button type="button" className="btn btn-sm" disabled={saving} onClick={() => onCreateJobOrder(existingRemark)}>
+                      + Create JO
+                    </button>
+                  )
+                )}
+              </div>
             ) : (
               <span />
             )}

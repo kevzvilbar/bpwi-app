@@ -1,7 +1,9 @@
 'use client';
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import type { JobOrderRow } from '@/lib/activity-types';
+import { buildOpenJoByMeterMap } from '@/lib/pavia-meter-jo';
 import type { PaviaMeterFlag } from '@/lib/pavia-plant-ops';
 import {
   getOpenRemarksByMeter,
@@ -11,6 +13,7 @@ import {
 } from '@/lib/pavia-meter-remarks';
 import {
   confirmPaviaMeterRemark,
+  fetchOpenPlantMeterJobOrders,
   fetchPaviaMeterRemarks,
   resolvePaviaMeterRemark,
 } from '@/lib/pavia-meter-remarks-api';
@@ -36,18 +39,28 @@ export function usePaviaMeterRemarks({
   onBanner,
 }: UsePaviaMeterRemarksArgs) {
   const [remarks, setRemarks] = useState<PaviaMeterRemarkRow[]>([]);
+  const [openMeterJos, setOpenMeterJos] = useState<JobOrderRow[]>([]);
   const [modalTarget, setModalTarget] = useState<PaviaRemarkModalTarget | null>(null);
+  const [joTarget, setJoTarget] = useState<PaviaMeterRemarkRow | null>(null);
   const [saving, setSaving] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string>('');
 
   const openRemarksByMeter = useMemo(() => getOpenRemarksByMeter(remarks), [remarks]);
+  const openJoByMeter = useMemo(() => buildOpenJoByMeterMap(openMeterJos), [openMeterJos]);
+
+  const reloadOpenMeterJos = useCallback(async () => {
+    setOpenMeterJos(await fetchOpenPlantMeterJobOrders(getClient()));
+  }, [getClient]);
+
+  useEffect(() => {
+    void reloadOpenMeterJos();
+  }, [reloadOpenMeterJos]);
 
   const reloadRemarks = useCallback(async () => {
     const res = await fetchPaviaMeterRemarks(getClient());
-    if (!res.error) {
-      setRemarks(res.data);
-    }
-  }, [getClient]);
+    if (!res.error) setRemarks(res.data);
+    void reloadOpenMeterJos();
+  }, [getClient, reloadOpenMeterJos]);
 
   const openConfirmFlag = useCallback(
     (flag: PaviaMeterFlag, date: string) => {
@@ -77,6 +90,19 @@ export function usePaviaMeterRemarks({
     setModalTarget(null);
     setErrorMsg('');
   }, [saving]);
+
+  const openCreateJo = useCallback((remark: PaviaMeterRemarkRow) => {
+    if (!canConfirmRemarks) return;
+    setModalTarget(null);
+    setJoTarget(remark);
+  }, [canConfirmRemarks]);
+
+  const closeCreateJo = useCallback(() => setJoTarget(null), []);
+
+  const handleJoCreated = useCallback((jo: JobOrderRow) => {
+    setOpenMeterJos((prev) => [jo, ...prev.filter((x) => x.id !== jo.id)]);
+    onBanner(`✓ Created ${jo.jo_number} for Pavia Plant meter repair.`);
+  }, [onBanner]);
 
   const handleSave = useCallback(
     async (input: {
@@ -143,12 +169,17 @@ export function usePaviaMeterRemarks({
     remarks,
     setRemarks,
     openRemarksByMeter,
+    openJoByMeter,
     modalTarget,
+    joTarget,
     saving,
     errorMsg,
     reloadRemarks,
     openConfirmFlag,
     openInspectRemark,
+    openCreateJo,
+    closeCreateJo,
+    handleJoCreated,
     closeModal,
     handleSave,
     handleResolve,

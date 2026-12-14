@@ -1,4 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { PLANT_METER_REPAIR_ACTIVITY_TYPE } from './activities/plant-meter-repair.ts';
+import type { JobOrderRow } from './activity-types.ts';
 import {
   isMissingPaviaRemarksColumnError,
   isMissingPaviaRemarksTableError,
@@ -6,7 +8,11 @@ import {
   type PaviaMeterRemarkRow,
   type PaviaMeterRemarkStatus,
 } from './pavia-meter-remarks.ts';
-import { PAVIA_METER_REMARK_COLUMNS, PAVIA_METER_REMARK_COLUMNS_BASE } from './query-columns.ts';
+import {
+  JOB_ORDER_COLUMNS_LEGACY,
+  PAVIA_METER_REMARK_COLUMNS,
+  PAVIA_METER_REMARK_COLUMNS_BASE,
+} from './query-columns.ts';
 
 export interface ConfirmPaviaMeterRemarkInput {
   organizationId: string;
@@ -78,6 +84,22 @@ export async function fetchPaviaMeterRemarks(sb: SupabaseClient): Promise<{
     error: null,
     tableMissing: false,
   };
+}
+
+/** Loads open non-sample `plant_meter_repair` Job Orders so meter remarks display active JO links. */
+export async function fetchOpenPlantMeterJobOrders(sb: SupabaseClient): Promise<JobOrderRow[]> {
+  try {
+    const res = await sb
+      .from('job_orders')
+      .select(JOB_ORDER_COLUMNS_LEGACY)
+      .eq('activity_type', PLANT_METER_REPAIR_ACTIVITY_TYPE)
+      .eq('is_sample', false)
+      .in('status', ['pending', 'in_progress', 'submitted'])
+      .order('created_at', { ascending: false });
+    return !res.error && Array.isArray(res.data) ? (res.data as JobOrderRow[]) : [];
+  } catch {
+    return [];
+  }
 }
 
 /**
