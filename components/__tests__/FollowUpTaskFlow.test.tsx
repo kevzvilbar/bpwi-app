@@ -9,6 +9,8 @@ import FollowUpTaskModal, { type FollowUpModalSource } from '@/components/activi
 import type { DailyActivityRow, JobOrderRow } from '@/lib/activity-types';
 
 const createJobOrderRowMock = vi.fn();
+const updateJobOrderDetailsRowMock = vi.fn();
+const updateJobOrderStatusRowMock = vi.fn();
 
 vi.mock('@/lib/supabase/client', () => ({
   supabaseBrowser: () => ({}),
@@ -16,6 +18,8 @@ vi.mock('@/lib/supabase/client', () => ({
 
 vi.mock('@/lib/field-ops-api', () => ({
   createJobOrderRow: (...args: unknown[]) => createJobOrderRowMock(...args),
+  updateJobOrderDetailsRow: (...args: unknown[]) => updateJobOrderDetailsRowMock(...args),
+  updateJobOrderStatusRow: (...args: unknown[]) => updateJobOrderStatusRowMock(...args),
 }));
 
 const baseAct: DailyActivityRow = {
@@ -82,6 +86,16 @@ describe('Follow-up Task Flow', () => {
   beforeEach(() => {
     createJobOrderRowMock.mockReset();
     createJobOrderRowMock.mockResolvedValue({ data: baseJo, error: null });
+    updateJobOrderDetailsRowMock.mockReset();
+    updateJobOrderDetailsRowMock.mockResolvedValue({
+      data: { ...baseJo, title: 'Replace dosing injector & flush line', priority: 'medium' },
+      error: null,
+    });
+    updateJobOrderStatusRowMock.mockReset();
+    updateJobOrderStatusRowMock.mockResolvedValue({
+      data: { ...baseJo, status: 'cancelled' },
+      error: null,
+    });
   });
 
   afterEach(() => {
@@ -275,5 +289,105 @@ describe('Follow-up Task Flow', () => {
     );
 
     expect(screen.getByText('Follow-up Pending')).toBeTruthy();
+  });
+
+  it('allows managers/admins to edit a follow-up task via FollowUpTaskModal', async () => {
+    const user = userEvent.setup();
+    const onUpdated = vi.fn();
+    const onClose = vi.fn();
+
+    render(
+      <FollowUpTaskModal
+        open
+        source={null}
+        editingJobOrder={baseJo}
+        orgId="org-1"
+        userId="user-head-1"
+        operators={[
+          { id: 'op-1', full_name: 'Jose Marie Alipala Jr' },
+          { id: 'op-2', full_name: 'Rheynante Toledo' },
+        ]}
+        areas={[{ id: 'area-pl', code: 'PL', name: 'Plant Operations' }]}
+        onClose={onClose}
+        onCreated={vi.fn()}
+        onUpdated={onUpdated}
+      />,
+    );
+
+    expect(screen.getByText('Edit Follow-Up Task')).toBeTruthy();
+    const titleInput = screen.getByLabelText('Task Title *') as HTMLInputElement;
+    expect(titleInput.value).toBe(baseJo.title);
+    await user.clear(titleInput);
+    await user.type(titleInput, 'Replace dosing injector & flush line');
+
+    await user.click(screen.getByRole('button', { name: /\+ Rheynante Toledo/i }));
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+
+    await waitFor(() => expect(updateJobOrderDetailsRowMock).toHaveBeenCalledTimes(1));
+    const [, joId, updates] = updateJobOrderDetailsRowMock.mock.calls[0];
+    expect(joId).toBe('jo-fu-1');
+    expect(updates).toMatchObject({
+      title: 'Replace dosing injector & flush line',
+      assigned_operator_ids: ['op-1', 'op-2'],
+    });
+    expect(onUpdated).toHaveBeenCalledWith(expect.objectContaining({ title: 'Replace dosing injector & flush line' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('supports 2-step Cancel Task from FollowUpTaskModal edit mode', async () => {
+    const user = userEvent.setup();
+    const onUpdated = vi.fn();
+    const onClose = vi.fn();
+
+    render(
+      <FollowUpTaskModal
+        open
+        source={null}
+        editingJobOrder={baseJo}
+        orgId="org-1"
+        userId="user-head-1"
+        operators={[{ id: 'op-1', full_name: 'Jose Marie Alipala Jr' }]}
+        areas={[{ id: 'area-pl', code: 'PL', name: 'Plant Operations' }]}
+        onClose={onClose}
+        onCreated={vi.fn()}
+        onUpdated={onUpdated}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Cancel Task' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm Cancel Task' }));
+
+    await waitFor(() => expect(updateJobOrderStatusRowMock).toHaveBeenCalledTimes(1));
+    expect(updateJobOrderStatusRowMock.mock.calls[0][1]).toBe('jo-fu-1');
+    expect(updateJobOrderStatusRowMock.mock.calls[0][2]).toEqual({ status: 'cancelled', completed_at: null });
+    expect(onUpdated).toHaveBeenCalledWith(expect.objectContaining({ status: 'cancelled' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders Edit and 2-step Cancel actions in DetailFollowUpSection for heads/admins', async () => {
+    const user = userEvent.setup();
+    const onEdit = vi.fn();
+    const onCancel = vi.fn();
+    const opBy = new Map([['op-1', { full_name: 'Jose Marie Alipala Jr' }]]);
+
+    render(
+      <DetailFollowUpSection
+        followUps={[baseJo]}
+        opBy={opBy}
+        canLogActivity
+        canManageFollowUp
+        onFulfillJobOrder={vi.fn()}
+        onEditFollowUp={onEdit}
+        onCancelFollowUp={onCancel}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(onEdit).toHaveBeenCalledWith(baseJo);
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onCancel).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Confirm Cancel' }));
+    expect(onCancel).toHaveBeenCalledWith(baseJo);
   });
 });

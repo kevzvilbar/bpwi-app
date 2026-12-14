@@ -4,7 +4,9 @@ import { useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { addIsoDays as addDays, fmtTimeManila, formatShortDayDate, manilaNowMinutes } from '@/lib/date';
 import { isValidCoordinate } from '@/lib/route-footprints';
-import { ACTIVITY_BY_ID, canDeleteActivity, canEditActivity, type DailyActivityRow } from '@/lib/activity-types';
+import { ACTIVITY_BY_ID, canDeleteActivity, canEditActivity, type DailyActivityRow, type JobOrderRow } from '@/lib/activity-types';
+import { updateJobOrderStatusRow } from '@/lib/field-ops-api';
+import { supabaseBrowser } from '@/lib/supabase/client';
 import { resolveActivityReviewer } from '@/lib/activity-report-parameters';
 import { buildDailyAccomplishmentChecks } from '@/lib/accomplishment-compliance';
 import ActivityFeedCard from '@/components/ActivityFeedCard';
@@ -31,17 +33,22 @@ const ShiftHandoversTab = dynamic(() => import('@/components/ShiftHandoversTab')
 export default function ActivitiesMonitor(p: ActivitiesMonitorProps) {
   const s = useActivitiesMonitorState(p);
   const [followUpSource, setFollowUpSource] = useState<FollowUpModalSource | null>(null);
+  const [editingJo, setEditingJo] = useState<JobOrderRow | null>(null);
   const canCreateFollowUp = p.isAdmin || p.role === 'manager';
   const openFollowUpByActId = useMemo(() => buildOpenFollowUpMap(s.jobOrders), [s.jobOrders]);
   const selectedFollowUps = useMemo(
     () => (s.selectedActivity ? s.jobOrders.filter((jo) => jo.source_activity_id === s.selectedActivity!.id) : []),
     [s.jobOrders, s.selectedActivity],
   );
-  const handleFulfillJo = (jo: typeof s.jobOrders[number]) => {
-    s.setSelectedActivityId(null);
-    s.setLinkedJoForLog(jo);
-    s.setLoggerLeadOpId(jo.assigned_operator_ids?.[0] ?? p.operatorId);
-    s.setLoggerOpen(true);
+  const handleFulfillJo = (jo: JobOrderRow) => {
+    s.setSelectedActivityId(null); s.setLinkedJoForLog(jo);
+    s.setLoggerLeadOpId(jo.assigned_operator_ids?.[0] ?? p.operatorId); s.setLoggerOpen(true);
+  };
+  const handleCancelFollowUp = async (jo: JobOrderRow) => {
+    const { data: updated, error } = await updateJobOrderStatusRow(supabaseBrowser, jo.id, { status: 'cancelled', completed_at: null });
+    if (error || !updated) { s.handleExternalBannerMsg(`Cancel error: ${error ?? 'Update failed'}`); return; }
+    s.setJobOrders((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
+    s.handleExternalBannerMsg(`✓ Cancelled ${updated.jo_number}.`);
   };
   const nonWorkingAreaIds = useMemo(
     () =>
@@ -295,6 +302,7 @@ export default function ActivitiesMonitor(p: ActivitiesMonitorProps) {
           onJobOrderCreated={(jo) => s.setJobOrders((prev) => [jo, ...prev])}
           onJobOrderUpdated={(jo) => s.setJobOrders((prev) => prev.map((x) => (x.id === jo.id ? jo : x)))}
           onFulfillJobOrder={(jo) => { s.setLinkedJoForLog(jo); s.setLoggerLeadOpId(jo.assigned_operator_ids?.[0] ?? p.operatorId); s.setLoggerOpen(true); }}
+          onEditJobOrder={setEditingJo}
           onPrintJobOrder={(jo) => s.setPrintState({ mode: 'activity', jobOrder: jo })} onBannerMsg={s.handleExternalBannerMsg}
         />
       )}
@@ -426,10 +434,9 @@ export default function ActivitiesMonitor(p: ActivitiesMonitorProps) {
                   if (ok) setFollowUpSource({ act: { ...target, status: 'flagged', review_note: reason || target.review_note }, initialReason: reason, fromFlag: true });
                 });
               } : undefined}
-              followUps={selectedFollowUps}
-              opBy={s.opBy}
-              canLogActivity={p.canLogActivity}
-              onFulfillJobOrder={handleFulfillJo}
+              followUps={selectedFollowUps} opBy={s.opBy} canLogActivity={p.canLogActivity}
+              canManageFollowUp={canCreateFollowUp} onFulfillJobOrder={handleFulfillJo}
+              onEditFollowUp={setEditingJo} onCancelFollowUp={handleCancelFollowUp}
             />
           </div>
         )}
@@ -468,13 +475,11 @@ export default function ActivitiesMonitor(p: ActivitiesMonitorProps) {
       />
 
       <FollowUpTaskModal
-        open={followUpSource !== null} source={followUpSource} orgId={p.orgId} userId={p.userId}
-        userSignatureData={s.mySignature} operators={p.operators} areas={s.stationAreas}
-        onClose={() => setFollowUpSource(null)} onError={s.handleExternalBannerMsg}
-        onCreated={(jo) => {
-          s.setJobOrders((prev) => [jo, ...prev]);
-          s.handleExternalBannerMsg(`✓ Pending follow-up task created (${jo.jo_number}).`);
-        }}
+        open={followUpSource !== null || editingJo !== null} source={followUpSource} editingJobOrder={editingJo}
+        orgId={p.orgId} userId={p.userId} userSignatureData={s.mySignature} operators={p.operators} areas={s.stationAreas}
+        onClose={() => { setFollowUpSource(null); setEditingJo(null); }} onError={s.handleExternalBannerMsg}
+        onCreated={(jo) => { s.setJobOrders((prev) => [jo, ...prev]); s.handleExternalBannerMsg(`✓ Pending follow-up task created (${jo.jo_number}).`); }}
+        onUpdated={(jo) => { s.setJobOrders((prev) => prev.map((x) => (x.id === jo.id ? jo : x))); s.handleExternalBannerMsg(`✓ Updated ${jo.jo_number}.`); }}
       />
     </div>
   );

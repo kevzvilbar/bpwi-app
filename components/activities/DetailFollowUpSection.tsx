@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import type { JobOrderRow } from '@/lib/activity-types';
 import { Badge } from '@/components/ui';
 
@@ -7,7 +8,10 @@ export interface DetailFollowUpSectionProps {
   followUps: JobOrderRow[];
   opBy: Map<string, { full_name: string }>;
   canLogActivity: boolean;
+  canManageFollowUp?: boolean;
   onFulfillJobOrder: (jo: JobOrderRow) => void;
+  onEditFollowUp?: (jo: JobOrderRow) => void;
+  onCancelFollowUp?: (jo: JobOrderRow) => Promise<void> | void;
 }
 
 const STATUS_META: Record<JobOrderRow['status'], { label: string; tone: 'warn' | 'info' | 'ok' | 'neutral' }> = {
@@ -21,9 +25,26 @@ export default function DetailFollowUpSection({
   followUps,
   opBy,
   canLogActivity,
+  canManageFollowUp = false,
   onFulfillJobOrder,
+  onEditFollowUp,
+  onCancelFollowUp,
 }: DetailFollowUpSectionProps) {
+  const [confirmCancelId, setConfirmCancelId] = useState<string | null>(null);
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
+
   if (followUps.length === 0) return null;
+
+  async function handleConfirmCancel(jo: JobOrderRow) {
+    if (!onCancelFollowUp) return;
+    setCancellingId(jo.id);
+    try {
+      await onCancelFollowUp(jo);
+      setConfirmCancelId(null);
+    } finally {
+      setCancellingId(null);
+    }
+  }
 
   return (
     <div className="detail-section">
@@ -40,6 +61,9 @@ export default function DetailFollowUpSection({
             .map((id) => opBy.get(id)?.full_name)
             .filter(Boolean);
           const isOpen = jo.status === 'pending' || jo.status === 'in_progress';
+          const showActions = isOpen && (canLogActivity || (canManageFollowUp && (onEditFollowUp || onCancelFollowUp)));
+          const isConfirming = confirmCancelId === jo.id;
+          const isBusy = cancellingId === jo.id;
           return (
             <div
               key={jo.id}
@@ -61,15 +85,53 @@ export default function DetailFollowUpSection({
                 Assigned: <b>{crewNames.length > 0 ? crewNames.join(', ') : 'Unassigned'}</b>
               </div>
               {jo.description && <div className="text-secondary-xs">{jo.description}</div>}
-              {canLogActivity && isOpen && (
-                <div className="row-end">
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-sm"
-                    onClick={() => onFulfillJobOrder(jo)}
-                  >
-                    Log Fix
-                  </button>
+              {showActions && (
+                <div className="row-end u-gap-6px">
+                  {canManageFollowUp && onEditFollowUp && !isConfirming && (
+                    <button type="button" className="btn btn-sm" onClick={() => onEditFollowUp(jo)} disabled={isBusy}>
+                      Edit
+                    </button>
+                  )}
+                  {canManageFollowUp && onCancelFollowUp && !isConfirming && (
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-danger-soft"
+                      onClick={() => setConfirmCancelId(jo.id)}
+                      disabled={isBusy}
+                    >
+                      Cancel
+                    </button>
+                  )}
+                  {canManageFollowUp && onCancelFollowUp && isConfirming && (
+                    <>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-danger-soft"
+                        onClick={() => void handleConfirmCancel(jo)}
+                        disabled={isBusy}
+                      >
+                        {isBusy ? 'Cancelling…' : 'Confirm Cancel'}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        onClick={() => setConfirmCancelId(null)}
+                        disabled={isBusy}
+                      >
+                        Keep
+                      </button>
+                    </>
+                  )}
+                  {canLogActivity && (
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      onClick={() => onFulfillJobOrder(jo)}
+                      disabled={isBusy}
+                    >
+                      Log Fix
+                    </button>
+                  )}
                 </div>
               )}
             </div>

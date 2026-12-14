@@ -62,7 +62,7 @@ interface JobOrdersTabProps {
   onJobOrderCreated: (jo: JobOrderRow) => void;
   onJobOrderUpdated: (jo: JobOrderRow) => void;
   onFulfillJobOrder: (jo: JobOrderRow) => void;
-  onPrintJobOrder: (jo: JobOrderRow) => void;
+  onPrintJobOrder: (jo: JobOrderRow) => void; onEditJobOrder?: (jo: JobOrderRow) => void;
   onBannerMsg: (msg: string) => void;
 }
 
@@ -84,9 +84,7 @@ export default function JobOrdersTab({
   areaBy,
   onJobOrderCreated,
   onJobOrderUpdated,
-  onFulfillJobOrder,
-  onPrintJobOrder,
-  onBannerMsg,
+  onFulfillJobOrder, onPrintJobOrder, onEditJobOrder, onBannerMsg,
 }: JobOrdersTabProps) {
   const allowsRealDispatch = canManageRealJo ?? role === 'admin';
   const sampleOnlyDispatch = !allowsRealDispatch && canLogSample;
@@ -384,6 +382,9 @@ export default function JobOrdersTab({
                       Start Work
                     </button>
                   )}
+                  {(jo.status === 'pending' || jo.status === 'in_progress') && canEditThisJo && onEditJobOrder && (
+                    <button type="button" className="btn u-font-size-12px" onClick={() => onEditJobOrder(jo)}>Edit</button>
+                  )}
                   {canCompleteJo && (
                     <button
                       type="button"
@@ -403,9 +404,7 @@ export default function JobOrdersTab({
                   )}
                   <button type="button" className="btn u-font-size-12px" onClick={() => onPrintJobOrder(jo)}>
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <polyline points="6 9 6 2 18 2 18 9" />
-                      <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
-                      <rect x="6" y="14" width="12" height="8" />
+                      <polyline points="6 9 6 2 18 2 18 9" /><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><rect x="6" y="14" width="12" height="8" />
                     </svg>
                     Print JO
                   </button>

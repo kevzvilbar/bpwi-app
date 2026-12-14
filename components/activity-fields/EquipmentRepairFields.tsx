@@ -31,20 +31,23 @@ export function EquipmentRepairFields({ fields, setFields }: EquipmentRepairFiel
         <p className="text-secondary-xs u-margin-0">
           Log pump declogging, injector servicing, valve repair, or mechanical troubleshooting.
         </p>
-        <FormField label="Quick-Pick Equipment / Asset">
-          <div className="row-wrap u-gap-6px">
-            {EQUIPMENT_QUICK_PICKS.map((pick) => (
-              <ChipButton
-                key={pick}
-                size="sm"
-                active={er.equipmentName === pick}
-                onClick={() => patch({ equipmentName: pick })}
-              >
-                {pick}
-              </ChipButton>
-            ))}
+        <div className="field-group">
+          <div className="field-label">
+            <span>Quick-Pick Equipment / Asset</span>
+            <div className="row-wrap u-gap-6px" role="group" aria-label="Quick-Pick Equipment / Asset">
+              {EQUIPMENT_QUICK_PICKS.map((pick) => (
+                <ChipButton
+                  key={pick}
+                  size="sm"
+                  active={er.equipmentName === pick}
+                  onClick={() => patch({ equipmentName: pick })}
+                >
+                  {pick}
+                </ChipButton>
+              ))}
+            </div>
           </div>
-        </FormField>
+        </div>
 
         <div className="form-grid-sm">
           <FormField label="Equipment / Asset Name *">

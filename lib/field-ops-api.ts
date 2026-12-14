@@ -92,6 +92,43 @@ export async function updateJobOrderStatusRow(
   }
 }
 
+export async function updateJobOrderDetailsRow(
+  getClient: FieldOpsApiClientFactory,
+  jobOrderId: string,
+  updates: {
+    title: string;
+    activity_type: string | null;
+    priority: JobOrderRow['priority'];
+    area_code_id: string | null;
+    site_or_well: string | null;
+    description: string | null;
+    assigned_operator_ids: string[];
+    estimated_hours: number | null;
+  },
+): Promise<{ data: JobOrderRow | null; error: string | null }> {
+  try {
+    const sb = getClient();
+    let { data, error } = await sb
+      .from('job_orders')
+      .update(updates)
+      .eq('id', jobOrderId)
+      .select(JOB_ORDER_COLUMNS)
+      .single();
+    if (error && isMissingSourceActivityError(error)) {
+      ({ data, error } = await sb
+        .from('job_orders')
+        .update(updates)
+        .eq('id', jobOrderId)
+        .select(JOB_ORDER_COLUMNS_LEGACY)
+        .single());
+    }
+    if (error) return { data: null, error: error.message };
+    return { data: data as JobOrderRow, error: null };
+  } catch (err: unknown) {
+    return { data: null, error: getErrorMessage(err, 'Update failed') };
+  }
+}
+
 export async function approveChangeRequestRpc<T = unknown>(
   getClient: FieldOpsApiClientFactory,
   params: {
