@@ -12,16 +12,17 @@ export function useReviewQueue(opts: {
   snapshot: readonly DailyActivityRow[];
   live: readonly DailyActivityRow[];
   userId: string | null | undefined;
+  operatorId?: string | null;
   isAdmin: boolean;
   canVerify: boolean;
 }) {
-  const { enabled, snapshot, live, userId, isAdmin, canVerify } = opts;
+  const { enabled, snapshot, live, userId, operatorId, isAdmin, canVerify } = opts;
   return useMemo(() => {
     if (!enabled) return { flaggedMine: [] as DailyActivityRow[], revisedToReview: [] as DailyActivityRow[] };
     const rows = mergeReviewRows(snapshot, live);
     return {
-      flaggedMine: flaggedForMe(rows, userId, isAdmin),
+      flaggedMine: flaggedForMe(rows, userId, isAdmin, operatorId),
       revisedToReview: revisedForReviewer(rows, canVerify, userId),
     };
-  }, [enabled, snapshot, live, userId, isAdmin, canVerify]);
+  }, [enabled, snapshot, live, userId, operatorId, isAdmin, canVerify]);
 }

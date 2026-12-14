@@ -416,7 +416,7 @@ export default function MobileView(p: {
 
       {(tab === 'activities' || tab === 'schedule') && (
         <MobileActivitiesAndSchedule
-          tab={tab} date={p.date} today={p.today} role={p.role} userId={p.userId}
+          tab={tab} date={p.date} today={p.today} role={p.role} userId={p.userId} operatorId={p.operatorId}
           canLogActivity={p.canLogActivity} canLogSampleActivity={p.canLogSampleActivity}
           scopedActivities={scopedActivities} scheduleList={scheduleList} opBy={opBy} areaBy={areaBy} profiles={p.profiles}
           onEditActivity={(act) => { setLinkedPmForLog(null); setEditingActivity(act); setLoggerOpen(true); }}

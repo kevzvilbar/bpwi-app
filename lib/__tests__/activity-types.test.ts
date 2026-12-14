@@ -171,4 +171,52 @@ describe('canEditActivity & canDeleteActivity', () => {
       false,
     );
   });
+
+  it('allows the assigned Lead Operator to edit unverified real logs created on their behalf, but not verified or sample logs', () => {
+    assert.equal(
+      canEditActivity(
+        { logged_by: 'admin-1', lead_operator_id: 'op-1', is_sample: false, status: 'submitted' },
+        'user-op-1',
+        false,
+        'op-1',
+      ),
+      true,
+    );
+    assert.equal(
+      canEditActivity(
+        { logged_by: 'admin-1', lead_operator_id: 'op-1', is_sample: false, status: 'flagged' },
+        'user-op-1',
+        false,
+        'op-1',
+      ),
+      true,
+    );
+    assert.equal(
+      canEditActivity(
+        { logged_by: 'admin-1', lead_operator_id: 'op-1', is_sample: false, status: 'verified' },
+        'user-op-1',
+        false,
+        'op-1',
+      ),
+      false,
+    );
+    assert.equal(
+      canEditActivity(
+        { logged_by: 'admin-1', lead_operator_id: 'op-1', is_sample: true, status: 'submitted' },
+        'user-op-1',
+        false,
+        'op-1',
+      ),
+      false,
+    );
+    assert.equal(
+      canEditActivity(
+        { logged_by: 'admin-1', lead_operator_id: 'op-1', is_sample: false, status: 'submitted' },
+        'user-op-2',
+        false,
+        'op-2',
+      ),
+      false,
+    );
+  });
 });

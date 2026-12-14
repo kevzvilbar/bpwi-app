@@ -62,6 +62,7 @@ interface MobileActivitiesAndScheduleProps {
   today: string;
   role: string;
   userId?: string;
+  operatorId?: string | null;
   canLogActivity?: boolean;
   canLogSampleActivity?: boolean;
   scopedActivities: DailyActivityRow[];
@@ -81,6 +82,7 @@ export default function MobileActivitiesAndSchedule({
   today,
   role,
   userId,
+  operatorId,
   canLogActivity,
   canLogSampleActivity,
   scopedActivities,
@@ -245,9 +247,9 @@ export default function MobileActivitiesAndSchedule({
                       ))}
                     </div>
                   )}
-                  {(canEditActivity(act, userId, role === 'admin') || canDeleteActivity(act, userId, role === 'admin')) && (
+                  {(canEditActivity(act, userId, role === 'admin', operatorId) || canDeleteActivity(act, userId, role === 'admin')) && (
                     <div style={{ display: 'flex', gap: 6, marginTop: 4, borderTop: '1px solid var(--border-light)', paddingTop: 6 }}>
-                      {canEditActivity(act, userId, role === 'admin') && (
+                      {canEditActivity(act, userId, role === 'admin', operatorId) && (
                         <button
                           type="button"
                           className={act.status === 'flagged' ? 'btn btn-primary' : 'btn'}

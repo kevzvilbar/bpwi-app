@@ -189,14 +189,13 @@ function buildBucketsByOperatingDate(opts: {
     }
   };
 
-  // Attribute strictly real (non-sample) logs to Lead Operator OR Logger (never crew-only) on their operating shift date.
+  // Attribute strictly real (non-sample) logs to Lead Operator first; fall back to Logger only when lead is blank.
   for (const act of activities) {
     if (act.is_sample) continue;
     const seenPersonKeys = new Set<string>();
     if (act.lead_operator_id) {
       attributePersonActivity(act, act.lead_operator_id, null, seenPersonKeys);
-    }
-    if (act.logged_by) {
+    } else if (act.logged_by) {
       attributePersonActivity(act, null, act.logged_by, seenPersonKeys);
     }
   }

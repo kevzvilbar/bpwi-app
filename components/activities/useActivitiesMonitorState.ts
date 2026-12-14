@@ -464,7 +464,7 @@ export function useActivitiesMonitorState(p: ActivitiesMonitorProps) {
   const openEditLogger = (act: DailyActivityRow) => { setLinkedJoForLog(null); setEditingActivity(act); setLoggerOpen(true); };
   const { flaggedMine: myFlagged, revisedToReview } = useReviewQueue({
     enabled: tab === 'monitor', snapshot: p.reviewQueue ?? [], live: activities,
-    userId: p.userId, isAdmin: p.isAdmin, canVerify: p.canVerifyActivity,
+    userId: p.userId, operatorId: p.operatorId, isAdmin: p.isAdmin, canVerify: p.canVerifyActivity,
   });
   const revisedCount = dateActivities.filter(isRevisedLog).length;
   const firstFlaggedReviewer = useMemo(() => (myFlagged.length > 0 ? resolveActivityReviewer(myFlagged[0], profileById) : null), [myFlagged, profileById]);

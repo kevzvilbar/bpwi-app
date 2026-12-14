@@ -107,7 +107,7 @@ export default function ActivitiesMonitor(p: ActivitiesMonitorProps) {
       reviewer={resolveActivityReviewer(act, s.profileById)}
       canVerifyActivity={p.canVerifyActivity}
       currentUserId={p.userId}
-      canEdit={canEditActivity(act, p.userId, p.isAdmin)}
+      canEdit={canEditActivity(act, p.userId, p.isAdmin, p.operatorId)}
       canDelete={canDeleteActivity(act, p.userId, p.isAdmin)}
       isFlagging={s.flaggingId === act.id}
       flagReason={s.flagReason}
@@ -240,6 +240,7 @@ export default function ActivitiesMonitor(p: ActivitiesMonitorProps) {
             date={p.date}
             role={p.role}
             userId={p.userId}
+            operatorId={p.operatorId}
             isAdmin={p.isAdmin}
             canLogActivity={p.canLogActivity}
             canLogSampleActivity={p.canLogSampleActivity}
@@ -373,7 +374,7 @@ export default function ActivitiesMonitor(p: ActivitiesMonitorProps) {
               act={s.selectedActivity}
               canVerifyActivity={p.canVerifyActivity}
               currentUserId={p.userId}
-              canEdit={canEditActivity(s.selectedActivity, p.userId, p.isAdmin)}
+              canEdit={canEditActivity(s.selectedActivity, p.userId, p.isAdmin, p.operatorId)}
               canDelete={canDeleteActivity(s.selectedActivity, p.userId, p.isAdmin)}
               isFlagging={s.flaggingId === s.selectedActivity.id}
               onVerify={() => {

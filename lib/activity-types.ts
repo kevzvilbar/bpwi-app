@@ -227,13 +227,17 @@ export function parse12DigitAccount(acct: string): ParsedAccountNumber | null {
   };
 }
 
-/** Whether a user can edit an activity row (blocked once verified, including for admins). */
+/** Whether a user can edit an activity row (creator or assigned Lead Operator on unverified real logs). */
 export function canEditActivity(
-  act: Pick<DailyActivityRow, 'logged_by' | 'status'>,
+  act: Pick<DailyActivityRow, 'logged_by' | 'status'> & { lead_operator_id?: string | null; is_sample?: boolean },
   userId: string | null | undefined,
   isAdmin: boolean,
+  operatorId?: string | null,
 ): boolean {
-  return (isAdmin || (Boolean(userId) && act.logged_by === userId)) && act.status !== 'verified';
+  if (act.status === 'verified') return false;
+  if (isAdmin) return true;
+  if (Boolean(userId) && act.logged_by === userId) return true;
+  return !act.is_sample && Boolean(operatorId) && act.lead_operator_id === operatorId;
 }
 
 /**

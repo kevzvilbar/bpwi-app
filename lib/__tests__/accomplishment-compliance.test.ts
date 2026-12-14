@@ -186,6 +186,33 @@ describe('buildDailyAccomplishmentChecks', () => {
       needsAction: 2,
     });
   });
+
+  it('attributes proxy-logged activities strictly to Lead Operator so admin submitters are never flagged Missing', () => {
+    const adminUserId = '00000000-0000-0000-0000-000000000099';
+    const ops = [{ id: 'op-1', full_name: 'Jose Marie Alipala Jr', position: 'Operator' }];
+    const users = [
+      { id: '00000000-0000-0000-0000-000000000001', operator_id: 'op-1', full_name: 'Jose Marie Alipala Jr', is_active: true },
+      { id: adminUserId, operator_id: null, full_name: 'Kevin Vilbar', is_active: true },
+    ];
+    const { items } = buildDailyAccomplishmentChecks({
+      date: '2026-12-14',
+      nowManilaDate: '2026-12-14',
+      nowManilaMinutes: 19 * 60,
+      operators: ops,
+      userLinks: users,
+      shifts: [DAY_SHIFT],
+      assignments: [{ operator_id: 'op-1', schedule_date: '2026-12-14', shift_type_id: DAY_SHIFT.id }],
+      activities: [
+        { id: 'act-proxy', activity_date: '2026-12-14', lead_operator_id: 'op-1', logged_by: adminUserId, is_sample: false },
+      ],
+      reports: [],
+    });
+
+    assert.equal(items.length, 1);
+    assert.equal(items[0].operatorId, 'op-1');
+    assert.equal(items[0].logCount, 1);
+    assert.equal(items.some((x) => x.userId === adminUserId), false);
+  });
 });
 
 describe('buildKpiAccomplishmentMatrix', () => {

@@ -12,6 +12,7 @@ type Props = {
   date: string;
   role: string;
   userId: string;
+  operatorId?: string | null;
   isAdmin: boolean;
   canLogActivity: boolean;
   canLogSampleActivity?: boolean;
@@ -295,7 +296,7 @@ export default function ActivityFeedList(p: Props) {
                       <span>
                         <b>Supervisor Note:</b> {act.review_note}
                       </span>
-                      {canEditActivity(act, p.userId, p.isAdmin) && (
+                      {canEditActivity(act, p.userId, p.isAdmin, p.operatorId) && (
                         <button
                           type="button"
                           className="btn btn-xs btn-primary"

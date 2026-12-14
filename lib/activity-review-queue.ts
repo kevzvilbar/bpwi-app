@@ -6,7 +6,7 @@ import { canVerifyActivityRow } from './sample-logs.ts';
 export const REVIEW_WINDOW_DAYS = 14;
 
 type ReviewRow = Pick<DailyActivityRow, 'id' | 'status' | 'review_note' | 'activity_date'> &
-  Partial<Pick<DailyActivityRow, 'created_at' | 'logged_by' | 'is_sample'>>;
+  Partial<Pick<DailyActivityRow, 'created_at' | 'logged_by' | 'lead_operator_id' | 'is_sample'>>;
 
 /** A log an operator corrected after it was flagged: back to `submitted`, supervisor note still attached. */
 export function isRevisedLog(a: Pick<DailyActivityRow, 'status' | 'review_note'>): boolean {
@@ -62,9 +62,28 @@ export function applyReviewRealtime<T extends ReviewRow>(prev: T[], rec: T, toda
 }
 
 /** Flagged logs this user can fix, oldest first (oldest is closest to leaving the edit window). */
-export function flaggedForMe<T extends ReviewRow>(rows: readonly T[], userId: string | null | undefined, isAdmin: boolean): T[] {
+export function flaggedForMe<T extends ReviewRow>(
+  rows: readonly T[],
+  userId: string | null | undefined,
+  isAdmin: boolean,
+  operatorId?: string | null,
+): T[] {
   return rows
-    .filter((a) => a.status === 'flagged' && canEditActivity({ logged_by: a.logged_by ?? null, status: a.status }, userId, isAdmin))
+    .filter(
+      (a) =>
+        a.status === 'flagged' &&
+        canEditActivity(
+          {
+            logged_by: a.logged_by ?? null,
+            lead_operator_id: a.lead_operator_id ?? null,
+            is_sample: a.is_sample,
+            status: a.status,
+          },
+          userId,
+          isAdmin,
+          operatorId,
+        ),
+    )
     .sort(byOldestFirst);
 }
 

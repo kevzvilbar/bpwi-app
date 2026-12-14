@@ -84,10 +84,10 @@ export async function runCatalogAuditAndReagentGate(ctx: SqlIntegrationContext) 
   });
   assert.ok(health66.checks.length >= 10, 'setup_health() should probe objects from several migrations');
   assert.deepEqual(
-    // 067/068/071 objects are redefined by older migrations (042/045/049/059) this test re-runs earlier; all are re-applied and checked at 69g/71e.
+    // 067/068/071/084 objects are redefined by older migrations (042/043/045/049/059) this test re-runs earlier; all are re-applied and checked at 69g/71e.
     // The 076 incident photo policy is likewise overwritten by older storage-policy migrations this test re-runs; re-applied and checked at 69g.
     health66.checks.filter(
-      (c) => !c.ok && c.migration !== 67 && c.migration !== 68 && c.migration !== 71 && c.object !== 'activity-media incident photo upload policy',
+      (c) => !c.ok && c.migration !== 67 && c.migration !== 68 && c.migration !== 71 && c.object !== 'activity-media incident photo upload policy' && c.object !== 'daily_activities lead operator edit policy',
     ),
     [],
     'every setup_health() probe must pass once all migrations are applied (fix the probe name if an object was renamed)',
@@ -605,6 +605,7 @@ export async function runSecurityHardeningAndOrgChart(ctx: SqlIntegrationContext
     '081_incident_flag_noted_return.sql',
     '082_table_driven_setup_health.sql',
     '083_followup_job_orders_and_head_dispatch.sql',
+    '084_proxy_activity_edit_and_lead_compliance.sql',
   ]) {
     await db.exec(fs.readFileSync(path.join(MIGRATIONS_DIR, f), 'utf8'));
   }
@@ -637,15 +638,16 @@ export async function runSecurityHardeningAndOrgChart(ctx: SqlIntegrationContext
   assert.equal(health69.checks.filter((c) => c.migration === 81).length, 1, 'setup_health() should report migration 081 probe');
   assert.equal(health69.checks.filter((c) => c.migration === 82).length, 1, 'setup_health() should report migration 082 probe');
   assert.equal(health69.checks.filter((c) => c.migration === 83).length, 3, 'setup_health() should report migration 083 probes');
+  assert.equal(health69.checks.filter((c) => c.migration === 84).length, 2, 'setup_health() should report migration 084 probes');
   assert.deepEqual(
     health69.checks.filter((c) => !c.ok),
     [],
-    'every setup_health() probe must pass after migration 083',
+    'every setup_health() probe must pass after migration 084',
   );
   assert.deepEqual(
     health69.checks.filter((c) => c.migration >= 67 && c.migration !== 69).map((c) => c.migration),
-    [67, 68, 70, 71, 71, 71, 71, 72, 72, 72, 73, 74, 74, 74, 75, 76, 76, 76, 76, 77, 78, 78, 78, 78, 79, 80, 81, 82, 83, 83, 83],
-    'setup_health() should probe migrations 067, 068, 070, 071, 072, 073, 074, 075, 076, 077, 078, 079, 080, 081, 082 and 083',
+    [67, 68, 70, 71, 71, 71, 71, 72, 72, 72, 73, 74, 74, 74, 75, 76, 76, 76, 76, 77, 78, 78, 78, 78, 79, 80, 81, 82, 83, 83, 83, 84, 84],
+    'setup_health() should probe migrations 067, 068, 070, 071, 072, 073, 074, 075, 076, 077, 078, 079, 080, 081, 082, 083 and 084',
   );
 
   // 82: Future migrations can register a probe row in setup_health_probes without redefining setup_health()
@@ -1446,6 +1448,62 @@ export async function runMeterRemarksIncidentsAndFinalPolicyAudit(ctx: SqlIntegr
   await db.query(`delete from notifications where kind in ('job_order_followup', 'job_order_assigned')`);
   await db.query(`delete from job_orders where id = $1`, [headJo.id]);
   await db.query(`delete from daily_activities where id = $1`, [srcAct.id]);
+
+  // 084: Proxy-logged activity edit for Lead Operator & lead-first accomplishment reminders
+  const proxyDate = '2030-01-15';
+  const proxyAct = (
+    await runAs(
+      adminId,
+      () =>
+        db.query<{ id: string }>(
+          `insert into daily_activities (organization_id, logged_by, lead_operator_id, site_or_well, activity_type, activity_date, notes, status, is_sample)
+           values ($1, $2, $3, 'Pavia Plant', 'pump_monitoring', $4, 'Logged by admin for operator', 'submitted', false)
+           returning id`,
+          [orgId, adminId, opId, proxyDate],
+        ),
+      true,
+    )
+  ).rows[0];
+
+  // Assigned Lead Operator (assignedUserId -> opId) can edit unverified proxy log notes, but not reassign creator or delete
+  await runAs(
+    assignedUserId,
+    () => db.query(`update daily_activities set notes = 'Updated by lead operator' where id = $1`, [proxyAct.id]),
+    true,
+  );
+  const editedProxy = await db.query<{ notes: string }>(`select notes from daily_activities where id = $1`, [proxyAct.id]);
+  assert.equal(editedProxy.rows[0]?.notes, 'Updated by lead operator');
+  await assert.rejects(
+    runAs(assignedUserId, () => db.query(`update daily_activities set logged_by = $2 where id = $1`, [proxyAct.id, assignedUserId])),
+    /creator cannot be reassigned/i,
+  );
+  const delByLead = await runAs(
+    assignedUserId,
+    () => db.query(`delete from daily_activities where id = $1 returning id`, [proxyAct.id]),
+    true,
+  );
+  assert.equal(delByLead.rows.length, 0, 'lead operator cannot delete an admin-created log');
+
+  // Unrelated operator (subUserId) cannot update the proxy log
+  const updByOther = await runAs(
+    subUserId,
+    () => db.query(`update daily_activities set notes = 'Hijack' where id = $1 returning id`, [proxyAct.id]),
+    true,
+  );
+  assert.equal(updByOther.rows.length, 0, 'other operator must not edit someone else lead log');
+
+  // Reminder targets assignedUserId (Lead) and NOT adminId (proxy logged_by)
+  await setAuthUid(db, null);
+  await db.query(`delete from notifications where kind = 'report_reminder'`);
+  await db.query(`select generate_accomplishment_reminders(null, (($1::date + 2)::timestamp at time zone 'Asia/Manila'))`, [proxyDate]);
+  const proxyReminders = await db.query<{ user_id: string }>(
+    `select user_id from notifications where kind = 'report_reminder'`,
+  );
+  assert.equal(proxyReminders.rows.some((r) => r.user_id === assignedUserId), true, 'Lead operator should receive reminder for proxy log');
+  assert.equal(proxyReminders.rows.some((r) => r.user_id === adminId), false, 'Admin proxy submitter must NOT receive Missing reminder');
+
+  await db.query(`delete from notifications where kind = 'report_reminder'`);
+  await db.query(`delete from daily_activities where id = $1`, [proxyAct.id]);
 
   // Refresh table & policy lists so newly created 074 and 076 tables are verified by the universal RLS check below
   const publicTables076 = await db.query<{ tablename: string }>(
