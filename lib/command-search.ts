@@ -249,7 +249,7 @@ export function buildSearchCommandItems(index: {
     title: `${j.jo_number} · ${j.title}`,
     subtitle: j.site_or_well ? `${j.site_or_well} · ${j.status.replace(/_/g, ' ')}` : j.status.replace(/_/g, ' '),
     href: '/activities?tab=job-orders',
-    badge: j.priority === 'high' ? 'High' : j.status === 'in_progress' ? 'Active' : j.status,
+    badge: j.priority === 'high' ? 'High' : j.status === 'in_progress' ? 'Active' : j.status === 'submitted' ? 'For Verification' : j.status,
     keywords: [j.jo_number, j.title, j.site_or_well ?? '', j.status].filter(Boolean),
   }));
 

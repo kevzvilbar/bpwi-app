@@ -173,20 +173,22 @@ export function computeJobOrderSlaStatus(
     return { state: 'none', isOverdue: false, badgeLabel: 'CANCELLED', detailLabel: 'Cancelled' };
   }
   if (!jo.deadline) {
+    const label = jo.status === 'submitted' ? 'FOR VERIFICATION' : jo.status.replace('_', ' ').toUpperCase();
     return {
       state: 'none',
       isOverdue: false,
-      badgeLabel: jo.status.replace('_', ' ').toUpperCase(),
-      detailLabel: 'No SLA deadline set',
+      badgeLabel: label,
+      detailLabel: jo.status === 'submitted' ? 'Awaiting supervisor verification' : 'No SLA deadline set',
     };
   }
 
   const deadlineMs = new Date(jo.deadline).getTime();
   if (!Number.isFinite(deadlineMs)) {
+    const label = jo.status === 'submitted' ? 'FOR VERIFICATION' : jo.status.replace('_', ' ').toUpperCase();
     return {
       state: 'none',
       isOverdue: false,
-      badgeLabel: jo.status.replace('_', ' ').toUpperCase(),
+      badgeLabel: label,
       detailLabel: 'Invalid SLA deadline',
     };
   }
@@ -240,8 +242,8 @@ export function computeJobOrderSlaStatus(
   return {
     state: 'on_track',
     isOverdue: false,
-    badgeLabel: jo.status.replace('_', ' ').toUpperCase(),
-    detailLabel: `${formatDurationDelta(remainingMs)} left`,
+    badgeLabel: jo.status === 'submitted' ? 'FOR VERIFICATION' : jo.status.replace('_', ' ').toUpperCase(),
+    detailLabel: jo.status === 'submitted' ? `Awaiting verification · ${formatDurationDelta(remainingMs)} left` : `${formatDurationDelta(remainingMs)} left`,
   };
 }
 

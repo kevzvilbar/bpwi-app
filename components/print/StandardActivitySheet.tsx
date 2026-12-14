@@ -102,7 +102,9 @@ export default function StandardActivitySheet({
   };
 
   const rawStatus = act?.status ?? jo?.status ?? 'submitted';
-  const statusLabel = rawStatus.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+  const statusLabel = jo && !act && rawStatus === 'submitted'
+    ? 'For Verification'
+    : rawStatus.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
   const statusTone: PrintStatusTone =
     rawStatus === 'verified' || rawStatus === 'completed'
       ? 'ok'

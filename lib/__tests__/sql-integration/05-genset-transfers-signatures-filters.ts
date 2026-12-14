@@ -1053,12 +1053,12 @@ export async function runSignaturesAndWashedFilters(ctx: SqlIntegrationContext) 
     /cannot be modified after creation/i,
   );
 
-  // Non-supervisor completing JO cannot forge verified_signature_data
+  // Non-supervisor submitting JO cannot forge verified_signature_data
   await runAs(
     assignedUserId,
     () =>
       db.query(
-        `update job_orders set status = 'completed', verified_signature_data = $2 where id = $1`,
+        `update job_orders set status = 'submitted', verified_signature_data = $2 where id = $1`,
         [jo059Id, validPngSig],
       ),
     true,
@@ -1073,15 +1073,10 @@ export async function runSignaturesAndWashedFilters(ctx: SqlIntegrationContext) 
   assert.equal(
     opCompletedJo059?.verified_signature_data ?? null,
     null,
-    'Non-supervisor completing job_order must not stamp verified_signature_data',
+    'Non-supervisor submitting job_order must not stamp verified_signature_data',
   );
 
-  // Reopen as admin and complete as admin -> stamps adminId's saved signature
-  await runAs(
-    adminId,
-    () => db.query(`update job_orders set status = 'in_progress' where id = $1`, [jo059Id]),
-    true,
-  );
+  // Completing as admin -> stamps adminId's saved signature
   await runAs(
     adminId,
     () =>

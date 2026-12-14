@@ -1535,8 +1535,8 @@ export async function runPhotoRetentionAndRoleBoundaries(ctx: SqlIntegrationCont
     );
   }
   await runAs(assignedUserId, async () => {
-    const res = await db.query(`update job_orders set status = 'completed' where id = $1`, [jo26Id]);
-    assert.equal(res.affectedRows, 1, 'assigned operator can complete real JO');
+    const res = await db.query(`update job_orders set status = 'submitted' where id = $1`, [jo26Id]);
+    assert.equal(res.affectedRows, 1, 'assigned operator can submit real JO for verification');
   });
   await assertBlockedSql(
     assignedUserId,

@@ -24,9 +24,14 @@ import {
 import { isNetworkErrorMessage } from '@/lib/error-utils';
 import { createJobOrderRow, updateJobOrderStatusRow } from '@/lib/field-ops-api';
 import { enqueueOfflineMutation } from '@/lib/offline-queue';
+import { SampleBadge } from '@/components/SampleBadge';
 import { Badge, EmptyState, SegmentedTabs } from '@/components/ui';
-import { SampleBadge } from '@/components/SampleBadge'; import { canEditLogRow } from '@/lib/sample-logs';
-import { canReopenJobOrder } from '@/lib/job-order-reopen';
+import { canEditLogRow } from '@/lib/sample-logs';
+import JobOrderListView from '@/components/activities/JobOrderListView';
+import {
+  canDirectCloseJobOrder, canOperatorSubmitJobOrder, canReopenJobOrder,
+  canVerifyJobOrder, isOpenJobOrderStatus,
+} from '@/lib/job-order-reopen';
 
 type JoOp = { id: string; full_name: string };
 type JoArea = { id: string; code: string; name: string | null };
@@ -54,8 +59,8 @@ interface JobOrdersTabProps {
   /** Viewer role; department heads ('manager') may change sample job orders only. */
   role?: string;
   userSignatureData?: string | null;
-  joFilter: 'open' | 'completed' | 'all';
-  onChangeJoFilter: (f: 'open' | 'completed' | 'all') => void;
+  joFilter: 'open' | 'submitted' | 'completed' | 'all';
+  onChangeJoFilter: (f: 'open' | 'submitted' | 'completed' | 'all') => void;
   filteredJobOrders: JobOrderRow[];
   operators: JoOp[];
   stationAreas: JoArea[];
@@ -91,6 +96,8 @@ export default function JobOrdersTab({
   const allowsRealDispatch = canManageRealJo ?? role === 'admin';
   const sampleOnlyDispatch = !allowsRealDispatch && canLogSample;
   const [joModalOpen, setJoModalOpen] = useState(false);
+  const [joView, setJoView] = useState<'list' | 'cards'>('list');
+  const [joNumber, setJoNumber] = useState('');
   const [joSlaId, setJoSlaId] = useState('leakage');
   const [joTitle, setJoTitle] = useState('');
   const [joActivityType, setJoActivityType] = useState('leak_repair');
@@ -122,17 +129,9 @@ export default function JobOrdersTab({
   }
 
   function openDispatchModal() {
-    setJoTitle('');
-    setJoAreaId('');
-    setJoSite('');
-    setJoBlockLot('');
-    setJoAccountNo('');
-    setJoAccountName('');
-    setJoDesc('');
-    setJoAssignedOps([]);
-    setJoIsSample(sampleOnlyDispatch);
-    applySlaPreset('leakage');
-    setJoModalOpen(true);
+    setJoNumber(''); setJoTitle(''); setJoAreaId(''); setJoSite(''); setJoBlockLot('');
+    setJoAccountNo(''); setJoAccountName(''); setJoDesc(''); setJoAssignedOps([]);
+    setJoIsSample(sampleOnlyDispatch); applySlaPreset('leakage'); setJoModalOpen(true);
   }
 
   async function handleCreateJobOrder(e: React.FormEvent) {
@@ -141,9 +140,10 @@ export default function JobOrdersTab({
     setSavingJo(true);
     const parsedAcct = parse12DigitAccount(joAccountNo);
 
+    const manualNo = allowsRealDispatch ? joNumber.trim() : '';
     const insertBody = {
       organization_id: orgId,
-      jo_number: 'AUTO',
+      jo_number: manualNo || 'AUTO',
       title: joTitle.trim(),
       activity_type: joActivityType || null,
       priority: joPriority,
@@ -170,7 +170,9 @@ export default function JobOrdersTab({
 
     setSavingJo(false);
     if (error || !created) {
-      onBannerMsg(`Job order error: ${error ?? 'Failed to create job order'}`);
+      const msg = error ?? 'Failed to create job order';
+      const isDup = /duplicate key|23505|job_orders_org_number_uidx/i.test(msg);
+      onBannerMsg(isDup && manualNo ? `Job order error: JO Number "${manualNo}" already exists — use another number or leave blank for AUTO.` : `Job order error: ${msg}`);
       return;
     }
     onJobOrderCreated(created);
@@ -183,7 +185,7 @@ export default function JobOrdersTab({
     nextStatus: JobOrderRow['status'],
     tatJustification?: string | null,
   ) {
-    if (!canEditLogRow(role, jo) && !(allowsRealDispatch && !jo.is_sample)) {
+    if (!canEditLogRow(role, jo) && !(allowsRealDispatch && !jo.is_sample) && !(role === 'scheduler' && !jo.is_sample)) {
       onBannerMsg('Department heads can only change sample job orders; real job orders are read-only.');
       return;
     }
@@ -194,12 +196,12 @@ export default function JobOrdersTab({
       verified_signature_data?: string | null;
     } = {
       status: nextStatus,
-      completed_at: nextStatus === 'completed' ? new Date().toISOString() : null,
+      completed_at: nextStatus === 'completed' ? (jo.completed_at ?? new Date().toISOString()) : nextStatus === 'submitted' ? new Date().toISOString() : null,
       ...(tatJustification !== undefined ? { tat_justification: tatJustification } : {}),
       verified_signature_data: nextStatus === 'completed' ? (userSignatureData ?? null) : null,
     };
 
-    if (nextStatus === 'completed') {
+    if (nextStatus === 'completed' || nextStatus === 'submitted') {
       const completedAtErr = validateJobOrderCompletedAt(updates.completed_at, jo.created_at);
       if (completedAtErr) {
         onBannerMsg(`Job order error: ${completedAtErr}`);
@@ -259,26 +261,27 @@ export default function JobOrdersTab({
   return (
     <div className="u-display-grid-gap-12px">
       <div className="card" style={{ padding: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-        <SegmentedTabs
-          ariaLabel="Job order filter"
-          size="sm"
-          value={joFilter}
-          onChange={onChangeJoFilter}
-          items={[
-            { id: 'open', label: 'Open' },
-            { id: 'completed', label: 'Completed' },
-            { id: 'all', label: 'All' },
-          ]}
-        />
-        {canManageJo && (
-          <button type="button" className="btn btn-primary u-font-weight-700" onClick={openDispatchModal}>
-            {sampleOnlyDispatch ? '+ Dispatch Sample JO' : '+ Dispatch Job Order'}
-          </button>
-        )}
+        <SegmentedTabs ariaLabel="Job order filter" size="sm" value={joFilter} onChange={onChangeJoFilter} items={[{ id: 'open', label: 'Open' }, { id: 'submitted', label: 'For Verification' }, { id: 'completed', label: 'Completed' }, { id: 'all', label: 'All' }]} />
+        <div className="row-wrap u-gap-6px">
+          <SegmentedTabs ariaLabel="Job order layout" size="sm" value={joView} onChange={setJoView} items={[{ id: 'list', label: 'List' }, { id: 'cards', label: 'Cards' }]} />
+          {canManageJo && (
+            <button type="button" className="btn btn-primary u-font-weight-700" onClick={openDispatchModal}>
+              {sampleOnlyDispatch ? '+ Dispatch Sample JO' : '+ Dispatch Job Order'}
+            </button>
+          )}
+        </div>
       </div>
 
       {filteredJobOrders.length === 0 ? (
         <EmptyState minHeight={180} title="No job orders in this filter." description="Switch filters or dispatch a new job order above." />
+      ) : joView === 'list' ? (
+        <JobOrderListView
+          jobOrders={filteredJobOrders} role={role} userId={userId} allowsRealDispatch={allowsRealDispatch}
+          canLogActivity={canLogActivity} canLogSample={canLogSample} opBy={opBy} areaBy={areaBy} attemptsByJoId={attemptsByJoId}
+          onFulfillJobOrder={onFulfillJobOrder} onUpdateStatus={(jo, st) => void updateJobOrderStatus(jo, st)}
+          onCompleteOrPromptSla={(jo, overdue) => { if (overdue) { setOverdueReason(''); setOverdueModalJo(jo); } else { void updateJobOrderStatus(jo, 'completed'); } }}
+          onEditJobOrder={onEditJobOrder} onReopenJobOrder={onReopenJobOrder} onPrintJobOrder={onPrintJobOrder}
+        />
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 330px), 1fr))', gap: 12 }}>
           {filteredJobOrders.map((jo) => {
@@ -287,30 +290,13 @@ export default function JobOrdersTab({
             const slaStatus = computeJobOrderSlaStatus(jo);
             const matchedSla = findJobOrderSlaByActivityType(jo.activity_type);
             const slaTargetText = formatSlaDurationLabel(jo.estimated_hours ?? matchedSla?.slaHours ?? null);
-            const badgeTone =
-              slaStatus.state === 'met'
-                ? 'ok'
-                : slaStatus.state === 'breached_open' || slaStatus.state === 'breached_closed'
-                  ? 'danger'
-                  : slaStatus.state === 'at_risk'
-                    ? 'warn'
-                    : jo.status === 'completed'
-                      ? 'ok'
-                      : 'neutral';
-            const slaDetailColor =
-              slaStatus.isOverdue
-                ? 'var(--danger)'
-                : slaStatus.state === 'at_risk'
-                  ? 'var(--warn-fg)'
-                  : slaStatus.state === 'met'
-                    ? 'var(--ok-fg)'
-                    : 'var(--text-secondary)';
-            const tatHours =
-              jo.completed_at && jo.created_at
-                ? ((new Date(jo.completed_at).getTime() - new Date(jo.created_at).getTime()) / (1000 * 60 * 60)).toFixed(1)
-                : null;
+            const badgeTone = slaStatus.state === 'met' ? 'ok' : slaStatus.state === 'breached_open' || slaStatus.state === 'breached_closed' ? 'danger' : slaStatus.state === 'at_risk' ? 'warn' : jo.status === 'submitted' ? 'info' : jo.status === 'completed' ? 'ok' : 'neutral';
+            const slaDetailColor = slaStatus.isOverdue ? 'var(--danger)' : slaStatus.state === 'at_risk' ? 'var(--warn-fg)' : slaStatus.state === 'met' ? 'var(--ok-fg)' : 'var(--text-secondary)';
+            const tatHours = jo.completed_at && jo.created_at ? ((new Date(jo.completed_at).getTime() - new Date(jo.created_at).getTime()) / (1000 * 60 * 60)).toFixed(1) : null;
             const canEditThisJo = canEditLogRow(role, jo) || (allowsRealDispatch && !jo.is_sample);
-            const canCompleteJo = canEditThisJo && (allowsRealDispatch || canLogActivity || (jo.is_sample && canLogSample)) && (jo.status === 'pending' || jo.status === 'in_progress');
+            const canCompleteJo = canDirectCloseJobOrder(jo, role, canLogSample, userId);
+            const canVerifyThisJo = canVerifyJobOrder(jo, role, userId);
+            const canSubmitJo = canOperatorSubmitJobOrder(jo, role);
 
             return (
               <div
@@ -385,8 +371,17 @@ export default function JobOrdersTab({
                       Start Work
                     </button>
                   )}
-                  {(jo.status === 'pending' || jo.status === 'in_progress') && canEditThisJo && onEditJobOrder && (
+                  {isOpenJobOrderStatus(jo.status) && canEditThisJo && onEditJobOrder && (
                     <button type="button" className="btn u-font-size-12px" onClick={() => onEditJobOrder(jo)}>Edit</button>
+                  )}
+                  {canSubmitJo && (
+                    <button type="button" className="btn u-font-size-12px" onClick={() => void updateJobOrderStatus(jo, 'submitted')}>Submit JO</button>
+                  )}
+                  {canVerifyThisJo && (
+                    <button type="button" className="btn btn-primary u-font-size-12px" onClick={() => { if (slaStatus.isOverdue) { setOverdueReason(''); setOverdueModalJo(jo); } else { void updateJobOrderStatus(jo, 'completed'); } }}>Verify &amp; Close</button>
+                  )}
+                  {canVerifyThisJo && (
+                    <button type="button" className="btn u-font-size-12px" onClick={() => void updateJobOrderStatus(jo, 'in_progress')}>Return</button>
                   )}
                   {canCompleteJo && (
                     <button type="button" className="btn" onClick={() => { if (slaStatus.isOverdue) { setOverdueReason(''); setOverdueModalJo(jo); } else { void updateJobOrderStatus(jo, 'completed'); } }} style={{ fontSize: 12, color: 'var(--ok-fg)', borderColor: 'var(--ok-border)' }}>
@@ -450,17 +445,7 @@ export default function JobOrdersTab({
             onSubmit={handleCreateJobOrder}
             style={{ maxWidth: 580, display: 'flex', flexDirection: 'column', overflow: 'hidden', padding: 0 }}
           >
-            <div
-              style={{
-                flexShrink: 0,
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                padding: '16px 18px 12px',
-                borderBottom: '1px solid var(--border-light)',
-                background: 'var(--surface)',
-              }}
-            >
+            <div style={{ flexShrink: 0, display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 18px 12px', borderBottom: '1px solid var(--border-light)', background: 'var(--surface)' }}>
               <h2 className="u-font-size-17px-margin-0">Dispatch Field Job Order</h2>
               <button type="button" className="btn" onClick={() => setJoModalOpen(false)} aria-label="Close">✕</button>
             </div>
@@ -483,14 +468,14 @@ export default function JobOrdersTab({
             )}
             <label className="u-d9f0580">
               Job Title *
-              <input
-                className="input"
-                required
-                value={joTitle}
-                onChange={(e) => setJoTitle(e.target.value)}
-                placeholder={activeSla ? `e.g. ${activeSla.label} at Block 4 Lot 9` : 'Describe the job order task…'}
-              />
+              <input className="input" required value={joTitle} onChange={(e) => setJoTitle(e.target.value)} placeholder={activeSla ? `e.g. ${activeSla.label} at Block 4 Lot 9` : 'Describe the job order task…'} />
             </label>
+            {allowsRealDispatch && (
+              <label className="u-d9f0580">
+                JO Number (optional)
+                <input className="input" value={joNumber} onChange={(e) => setJoNumber(e.target.value)} placeholder="Leave blank for AUTO (e.g. JO-202612-001)" />
+              </label>
+            )}
             <div className="u-262af04">
               <label className="u-bb13ec8">
                 Linked Activity Type
@@ -599,17 +584,7 @@ export default function JobOrdersTab({
               </label>
             )}
             </div>
-            <div
-              style={{
-                flexShrink: 0,
-                padding: '12px 18px calc(12px + env(safe-area-inset-bottom))',
-                borderTop: '1px solid var(--border-light)',
-                background: 'var(--surface)',
-                display: 'flex',
-                justifyContent: 'flex-end',
-                gap: 8,
-              }}
-            >
+            <div style={{ flexShrink: 0, padding: '12px 18px calc(12px + env(safe-area-inset-bottom))', borderTop: '1px solid var(--border-light)', background: 'var(--surface)', display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
               <button type="button" className="btn" onClick={() => setJoModalOpen(false)} disabled={savingJo}>Cancel</button>
               <button type="submit" className="btn btn-primary" disabled={savingJo}>{savingJo ? 'Dispatching…' : sampleOnlyDispatch ? 'Dispatch Sample JO' : 'Dispatch JO'}</button>
             </div>

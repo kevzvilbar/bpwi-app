@@ -17,7 +17,7 @@ export interface FollowUpModalSource {
 export function buildOpenFollowUpMap(jobOrders: readonly JobOrderRow[]): Map<string, number> {
   const counts = new Map<string, number>();
   for (const jo of jobOrders) {
-    if (jo.source_activity_id && (jo.status === 'pending' || jo.status === 'in_progress')) {
+    if (jo.source_activity_id && (jo.status === 'pending' || jo.status === 'in_progress' || jo.status === 'submitted')) {
       counts.set(jo.source_activity_id, (counts.get(jo.source_activity_id) ?? 0) + 1);
     }
   }
@@ -211,7 +211,7 @@ export default function FollowUpTaskModal({
     setAssignedOps((prev) => (prev.includes(opId) ? prev.filter((x) => x !== opId) : [...prev, opId]));
 
   const isEdit = editingJobOrder !== null;
-  const canCancelEdit = isEdit && (editingJobOrder.status === 'pending' || editingJobOrder.status === 'in_progress');
+  const canCancelEdit = isEdit && (editingJobOrder.status === 'pending' || editingJobOrder.status === 'in_progress' || editingJobOrder.status === 'submitted');
   const modalTitle = isEdit
     ? (editingJobOrder.source_activity_id ? 'Edit Follow-Up Task' : 'Edit Job Order')
     : 'Create Pending Follow-Up Task';

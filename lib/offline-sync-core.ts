@@ -439,8 +439,8 @@ export async function syncQueuedActivity(
   const jobOrderId = !isSample && typeof payload.job_order_id === 'string' ? payload.job_order_id : null;
   if (jobOrderId) {
     const jobCompletedAt = (typeof payload.completed_at === 'string' && payload.completed_at.trim()) || (typeof payload.created_at === 'string' && payload.created_at.trim()) || new Date().toISOString();
-    const joPatch = keepJoOpen ? { status: 'in_progress', completed_at: null } : { status: 'completed', completed_at: jobCompletedAt, ...(tatJustification ? { tat_justification: tatJustification } : {}) };
-    const r = await sb.from('job_orders').update(joPatch).eq('id', jobOrderId).neq('status', keepJoOpen ? 'in_progress' : 'completed');
+    const joPatch = keepJoOpen ? { status: 'in_progress', completed_at: null } : { status: 'submitted', completed_at: jobCompletedAt, ...(tatJustification ? { tat_justification: tatJustification } : {}) };
+    const r = await sb.from('job_orders').update(joPatch).eq('id', jobOrderId).neq('status', keepJoOpen ? 'in_progress' : 'submitted');
     if (r.error) throw new Error(r.error.message);
   }
   return row;

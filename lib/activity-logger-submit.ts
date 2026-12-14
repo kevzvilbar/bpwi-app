@@ -398,7 +398,7 @@ export async function persistActivitySubmission(
     const joPatch = params.keepJobOrderOpen
       ? { status: 'in_progress' as const, completed_at: null }
       : {
-          status: 'completed' as const,
+          status: 'submitted' as const,
           completed_at: params.resolvedCompletedAt,
           ...(params.trimmedTat ? { tat_justification: params.trimmedTat } : {}),
         };
@@ -408,7 +408,7 @@ export async function persistActivitySubmission(
 
   const warnParts: string[] = [];
   if (pmErrMsg) warnParts.push(`PM task could not be marked done (${pmErrMsg})`);
-  if (joErrMsg) warnParts.push(`Job Order could not be closed (${joErrMsg})`);
+  if (joErrMsg) warnParts.push(`Job Order could not be submitted for verification (${joErrMsg})`);
   const linkedWarning = warnParts.length > 0 ? `Activity saved, but ${warnParts.join('; ')}.` : undefined;
 
   const savedRow: DailyActivityRow = {

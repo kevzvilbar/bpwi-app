@@ -307,7 +307,7 @@ describe('offline activity sync is idempotent', () => {
     assert.equal('tat_justification' in row, false);
     const joUpdate = f.pm.find((x) => x.table === 'job_orders');
     assert.ok(joUpdate);
-    assert.equal((joUpdate.patch as Record<string, unknown>).status, 'completed');
+    assert.equal((joUpdate.patch as Record<string, unknown>).status, 'submitted');
     assert.equal((joUpdate.patch as Record<string, unknown>).tat_justification, 'Awaited customer access');
   });
 });

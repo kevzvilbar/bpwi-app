@@ -118,7 +118,7 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
                     : p.linkedPmTask
                       ? 'Log Activity & Complete PM'
                       : p.linkedJobOrder
-                        ? (f.keepJobOrderOpen ? 'Log Attempt (Keep JO Open)' : 'Log Activity & Close JO')
+                        ? (f.keepJobOrderOpen ? 'Log Attempt (Keep JO Open)' : 'Log Activity & Submit JO')
                         : 'Submit Activity Log'}
               </button>
             </div>

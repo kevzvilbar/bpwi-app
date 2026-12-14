@@ -9,17 +9,18 @@ This document is the day-one operational handover for incoming maintainers. It c
 - **Setup, env vars & local bootstrap:** [`README.md`](README.md)
 - **Security model, single-tenant architecture, RLS, triggers & RBAC matrix:** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 - **Photo retention & telemetry PII scrub policy:** [`docs/PRIVACY_AND_RETENTION.md`](docs/PRIVACY_AND_RETENTION.md)
-- **Full SQL migration index (`001`–`085`):** [`supabase/migrations/README.md`](supabase/migrations/README.md)
+- **Full SQL migration index (`001`–`086`):** [`supabase/migrations/README.md`](supabase/migrations/README.md)
 
 ---
 
 ## 1. Current Release State & Deployment Action Items
 
-- **Latest database migration:** [`supabase/migrations/085_admin_proxy_activity_verification.sql`](supabase/migrations/085_admin_proxy_activity_verification.sql)
-- **Action required before deploying frontend:** Apply migrations through `085` via `supabase db push` or the Supabase SQL Editor (full index in [`supabase/migrations/README.md`](supabase/migrations/README.md)). Recent milestone summary:
+- **Latest database migration:** [`supabase/migrations/086_job_order_submit_and_verify_workflow.sql`](supabase/migrations/086_job_order_submit_and_verify_workflow.sql)
+- **Action required before deploying frontend:** Apply migrations through `086` via `supabase db push` or the Supabase SQL Editor (full index in [`supabase/migrations/README.md`](supabase/migrations/README.md)). Recent milestone summary:
 
 | Migration(s) | Key Change & Deployment Notes |
 | --- | --- |
+| `086` | Adds `'submitted'` ("For Verification") status to `job_orders`, restricts operators to submitting JOs (`completed`/`cancelled`/reopen are supervisor-only), enables `scheduler` verify/return updates on real `job_orders`, auto-closes/returns `submitted` JOs when the linked `daily_activities` log is verified/flagged/undone (`sync_job_order_on_activity_review()`), and registers `086` probes. |
 | `085` | Updates `touch_daily_activities_updated_at()` so an `admin` may verify real `daily_activities` they logged on behalf of another assigned `lead_operator_id` (`lead_operator_id IS NOT NULL` and distinct from `current_operator_id()`), while keeping self-verification blocked when `lead_operator_id` is null or matches the admin's own operator record, and registers `085` probe in `setup_health_probes`. |
 | `084` | Allows an assigned `lead_operator_id` (`current_operator_id()`) to edit unverified real `daily_activities` logged on their behalf (e.g., by an admin), updates `generate_accomplishment_reminders()` so accomplishment attribution targets `lead_operator_id` first and only falls back to `logged_by` when null, and registers `084` probes in `setup_health_probes`. |
 | `083` | Adds `job_orders.source_activity_id` (linking Pending follow-up tasks back to flagged or verified daily activities), enables Department Heads (`manager`) to dispatch and update real `job_orders` (DELETE remains admin-only), adds `notify_on_job_order_created()` notifications for assigned operators, and registers `083` probes in `setup_health_probes`. |

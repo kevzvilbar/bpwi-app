@@ -45,15 +45,12 @@ export default function ActivitiesMonitor(p: ActivitiesMonitorProps) {
   );
   const attemptsByJoId = useMemo(() => buildJobOrderAttemptsMap(s.activities), [s.activities]);
   const stillDownJobOrders = useMemo(() => summarizeOpenStillDownJobOrders(s.jobOrders, s.activities), [s.jobOrders, s.activities]);
-  const handleFulfillJo = (jo: JobOrderRow) => {
-    s.setSelectedActivityId(null); s.setLinkedJoForLog(jo);
-    s.setLoggerLeadOpId(jo.assigned_operator_ids?.[0] ?? p.operatorId); s.setLoggerOpen(true);
-  };
-  const handleCancelFollowUp = async (jo: JobOrderRow) => {
-    const { data: updated, error } = await updateJobOrderStatusRow(supabaseBrowser, jo.id, { status: 'cancelled', completed_at: null });
-    if (error || !updated) { s.handleExternalBannerMsg(`Cancel error: ${error ?? 'Update failed'}`); return; }
-    s.setJobOrders((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
-    s.handleExternalBannerMsg(`✓ Cancelled ${updated.jo_number}.`);
+  const handleFulfillJo = (jo: JobOrderRow) => { s.setSelectedActivityId(null); s.setLinkedJoForLog(jo); s.setLoggerLeadOpId(jo.assigned_operator_ids?.[0] ?? p.operatorId); s.setLoggerOpen(true); };
+  const handleFollowUpStatus = async (jo: JobOrderRow, nextStatus: 'cancelled' | 'completed' | 'in_progress', verb: string) => {
+    const patch = nextStatus === 'completed' ? { status: nextStatus, completed_at: jo.completed_at ?? new Date().toISOString(), verified_signature_data: s.mySignature ?? null } : { status: nextStatus, completed_at: null, verified_signature_data: null };
+    const { data: updated, error } = await updateJobOrderStatusRow(supabaseBrowser, jo.id, patch);
+    if (error || !updated) { s.handleExternalBannerMsg(`${verb} error: ${error ?? 'Update failed'}`); return; }
+    s.setJobOrders((prev) => prev.map((x) => (x.id === updated.id ? updated : x))); s.handleExternalBannerMsg(`✓ ${verb} ${updated.jo_number}.`);
   };
   const nonWorkingAreaIds = useMemo(
     () =>
@@ -342,7 +339,7 @@ export default function ActivitiesMonitor(p: ActivitiesMonitorProps) {
             }
             if (s.linkedJoForLog && !act.is_sample && !opts?.offline) {
               const targetJoId = s.linkedJoForLog.id;
-              s.setJobOrders((prev) => prev.map((j) => (j.id === targetJoId ? (opts?.keptJobOrderOpen ? { ...j, status: 'in_progress', completed_at: null } : { ...j, status: 'completed', completed_at: new Date().toISOString(), ...(opts?.tatJustification ? { tat_justification: opts.tatJustification } : {}) }) : j)));
+              s.setJobOrders((prev) => prev.map((j) => (j.id === targetJoId ? (opts?.keptJobOrderOpen ? { ...j, status: 'in_progress', completed_at: null } : { ...j, status: 'submitted', completed_at: act.completed_at ?? new Date().toISOString(), ...(opts?.tatJustification ? { tat_justification: opts.tatJustification } : {}) }) : j)));
             }
           }}
           orgId={p.orgId} userId={p.userId} operatorId={p.operatorId} userSignatureData={s.mySignature} date={p.date} operators={p.operators} areas={p.areas}
@@ -443,7 +440,8 @@ export default function ActivitiesMonitor(p: ActivitiesMonitorProps) {
               } : undefined}
               followUps={selectedFollowUps} opBy={s.opBy} attemptsByJoId={attemptsByJoId} canLogActivity={p.canLogActivity}
               canManageFollowUp={canCreateFollowUp} onFulfillJobOrder={handleFulfillJo}
-              onEditFollowUp={setEditingJo} onCancelFollowUp={handleCancelFollowUp} onReopenFollowUp={canCreateFollowUp ? setReopeningJo : undefined}
+              onEditFollowUp={setEditingJo} onCancelFollowUp={(jo) => handleFollowUpStatus(jo, 'cancelled', 'Cancelled')} onReopenFollowUp={canCreateFollowUp ? setReopeningJo : undefined}
+              onVerifyFollowUp={p.canVerifyActivity ? (jo) => handleFollowUpStatus(jo, 'completed', 'Verified & closed') : undefined} onReturnFollowUp={p.canVerifyActivity ? (jo) => handleFollowUpStatus(jo, 'in_progress', 'Returned') : undefined}
             />
           </div>
         )}

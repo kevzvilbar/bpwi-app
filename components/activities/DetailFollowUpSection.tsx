@@ -15,11 +15,14 @@ export interface DetailFollowUpSectionProps {
   onEditFollowUp?: (jo: JobOrderRow) => void;
   onCancelFollowUp?: (jo: JobOrderRow) => Promise<void> | void;
   onReopenFollowUp?: (jo: JobOrderRow) => void;
+  onVerifyFollowUp?: (jo: JobOrderRow) => Promise<void> | void;
+  onReturnFollowUp?: (jo: JobOrderRow) => Promise<void> | void;
 }
 
 const STATUS_META: Record<JobOrderRow['status'], { label: string; tone: 'warn' | 'info' | 'ok' | 'neutral' }> = {
   pending: { label: 'Pending', tone: 'warn' },
   in_progress: { label: 'In Progress', tone: 'info' },
+  submitted: { label: 'For Verification', tone: 'info' },
   completed: { label: 'Completed', tone: 'ok' },
   cancelled: { label: 'Cancelled', tone: 'neutral' },
 };
@@ -34,6 +37,8 @@ export default function DetailFollowUpSection({
   onEditFollowUp,
   onCancelFollowUp,
   onReopenFollowUp,
+  onVerifyFollowUp,
+  onReturnFollowUp,
 }: DetailFollowUpSectionProps) {
   const [confirmCancelId, setConfirmCancelId] = useState<string | null>(null);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
@@ -65,10 +70,11 @@ export default function DetailFollowUpSection({
           const crewNames = (jo.assigned_operator_ids ?? [])
             .map((id) => opBy.get(id)?.full_name)
             .filter(Boolean);
-          const isOpen = jo.status === 'pending' || jo.status === 'in_progress';
+          const isOpen = jo.status === 'pending' || jo.status === 'in_progress' || jo.status === 'submitted';
+          const canVerify = jo.status === 'submitted' && (!jo.is_sample || canManageFollowUp) && Boolean(onVerifyFollowUp);
           const canReopen = !isOpen && canManageFollowUp && Boolean(onReopenFollowUp);
           const showActions =
-            (isOpen && (canLogActivity || (canManageFollowUp && (onEditFollowUp || onCancelFollowUp)))) || canReopen;
+            (isOpen && (canLogActivity || canVerify || (canManageFollowUp && (onEditFollowUp || onCancelFollowUp)))) || canReopen;
           const isConfirming = confirmCancelId === jo.id;
           const isBusy = cancellingId === jo.id;
           return (
@@ -140,7 +146,15 @@ export default function DetailFollowUpSection({
                       </button>
                     </>
                   )}
-                  {isOpen && canLogActivity && (
+                  {canVerify && (
+                    <>
+                      <button type="button" className="btn btn-primary btn-sm" onClick={() => void onVerifyFollowUp?.(jo)} disabled={isBusy}>Verify &amp; Close</button>
+                      {onReturnFollowUp && (
+                        <button type="button" className="btn btn-sm" onClick={() => void onReturnFollowUp(jo)} disabled={isBusy}>Return</button>
+                      )}
+                    </>
+                  )}
+                  {isOpen && jo.status !== 'submitted' && canLogActivity && (
                     <button
                       type="button"
                       className="btn btn-primary btn-sm"

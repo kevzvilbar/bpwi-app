@@ -1085,7 +1085,7 @@ export type Database = {
           assigned_operator_ids: string[];
           deadline: string | null;
           estimated_hours: number | null;
-          status: 'pending' | 'in_progress' | 'completed' | 'cancelled';
+          status: 'pending' | 'in_progress' | 'submitted' | 'completed' | 'cancelled';
           source_activity_id: string | null;
           tat_justification: string | null;
           created_by: string | null;
@@ -1115,7 +1115,7 @@ export type Database = {
           assigned_operator_ids?: string[];
           deadline?: string | null;
           estimated_hours?: number | null;
-          status?: 'pending' | 'in_progress' | 'completed' | 'cancelled';
+          status?: 'pending' | 'in_progress' | 'submitted' | 'completed' | 'cancelled';
           source_activity_id?: string | null;
           tat_justification?: string | null;
           created_by?: string | null;
@@ -1145,7 +1145,7 @@ export type Database = {
           assigned_operator_ids?: string[];
           deadline?: string | null;
           estimated_hours?: number | null;
-          status?: 'pending' | 'in_progress' | 'completed' | 'cancelled';
+          status?: 'pending' | 'in_progress' | 'submitted' | 'completed' | 'cancelled';
           source_activity_id?: string | null;
           tat_justification?: string | null;
           created_by?: string | null;

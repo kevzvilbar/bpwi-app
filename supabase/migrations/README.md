@@ -1,6 +1,6 @@
 # Supabase Migrations (`bpwi-app`)
 
-Migrations in this folder are strictly numbered (`001`–`085`) and verified by `npm test` (`lib/__tests__/migrations.test.ts`), which checks:
+Migrations in this folder are strictly numbered (`001`–`086`) and verified by `npm test` (`lib/__tests__/migrations.test.ts`), which checks:
 - Sequential numbering with no gaps or duplicates.
 - Documentation drift: every `001`–`NNN` range and "latest migration" reference in this file, the root `README.md`, and `HANDOVER.md` matches the newest file on disk, and every `NNN_name.sql` filename they cite exists. When you add a migration, update those references in the same PR.
 - Every newly created table enables Row Level Security (`ENABLE ROW LEVEL SECURITY`).
@@ -14,7 +14,7 @@ supabase db push
 ```
 
 ### Option B — Supabase SQL Editor (Manual Fallback)
-Run each file in ascending numeric order (`001_init.sql` → `085_admin_proxy_activity_verification.sql`). All migrations are written idempotently (`IF NOT EXISTS`, `CREATE OR REPLACE`, `DROP POLICY IF EXISTS`).
+Run each file in ascending numeric order (`001_init.sql` → `086_job_order_submit_and_verify_workflow.sql`). All migrations are written idempotently (`IF NOT EXISTS`, `CREATE OR REPLACE`, `DROP POLICY IF EXISTS`).
 
 ## Optional Local Seeds
 Org-chart structural templates do not commit employee names in migrations. To assign local directory names outside version control, copy `supabase/seeds/org_chart.example.sql` to `supabase/seeds/org_chart.local.sql` (gitignored) or assign holders in `/org-chart`.
@@ -96,3 +96,4 @@ Org-chart structural templates do not commit employee names in migrations. To as
 - `083`: Adds `job_orders.source_activity_id` + `guard_job_order_source_activity()` org/sample guard, permits Department Heads (`manager`) to insert/update real `job_orders` (while keeping real `job_orders` DELETE admin-only), adds `notify_on_job_order_created()` notifications for assigned operators, and registers `083` probes in `public.setup_health_probes`.
 - `084`: Allows assigned Lead Operators (`lead_operator_id = current_operator_id()`) to edit unverified real `daily_activities` created on their behalf, updates `generate_accomplishment_reminders()` to attribute logs to `lead_operator_id` first (falling back to `logged_by` only when null), and registers `084` probes in `public.setup_health_probes`.
 - `085`: Updates `touch_daily_activities_updated_at()` so `admin` users can verify real `daily_activities` they logged on behalf of another assigned Lead Operator (`lead_operator_id IS NOT NULL` and distinct from `current_operator_id()`), while still blocking self-verification when `lead_operator_id` is null or matches the admin's own operator record, and registers the `085` probe in `public.setup_health_probes`.
+- `086`: Adds `'submitted'` ("For Verification") status to `job_orders`, restricts operators to submitting JOs for verification (`completed`/`cancelled`/reopen are supervisor-only), allows `scheduler` verify/return transitions on real `job_orders`, adds `sync_job_order_on_activity_review()` to auto-close/return `submitted` JOs when the linked activity log is verified/flagged/undone/resubmitted, and registers `086` probes in `public.setup_health_probes`.

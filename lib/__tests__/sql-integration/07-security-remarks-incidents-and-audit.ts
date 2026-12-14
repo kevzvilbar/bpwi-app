@@ -84,10 +84,10 @@ export async function runCatalogAuditAndReagentGate(ctx: SqlIntegrationContext) 
   });
   assert.ok(health66.checks.length >= 10, 'setup_health() should probe objects from several migrations');
   assert.deepEqual(
-    // 067/068/071/084/085 objects are redefined by older migrations (042/043/045/049/059) this test re-runs earlier; all are re-applied and checked at 69g/71e.
+    // 067/068/071/084/085/086 objects are redefined by older migrations (042/043/045/049/059) this test re-runs earlier; all are re-applied and checked at 69g/71e.
     // The 076 incident photo policy is likewise overwritten by older storage-policy migrations this test re-runs; re-applied and checked at 69g.
     health66.checks.filter(
-      (c) => !c.ok && c.migration !== 67 && c.migration !== 68 && c.migration !== 71 && c.migration !== 85 && c.object !== 'activity-media incident photo upload policy' && c.object !== 'daily_activities lead operator edit policy',
+      (c) => !c.ok && c.migration !== 67 && c.migration !== 68 && c.migration !== 71 && c.migration !== 85 && c.migration !== 86 && c.object !== 'activity-media incident photo upload policy' && c.object !== 'daily_activities lead operator edit policy',
     ),
     [],
     'every setup_health() probe must pass once all migrations are applied (fix the probe name if an object was renamed)',
@@ -607,6 +607,7 @@ export async function runSecurityHardeningAndOrgChart(ctx: SqlIntegrationContext
     '083_followup_job_orders_and_head_dispatch.sql',
     '084_proxy_activity_edit_and_lead_compliance.sql',
     '085_admin_proxy_activity_verification.sql',
+    '086_job_order_submit_and_verify_workflow.sql',
   ]) {
     await db.exec(fs.readFileSync(path.join(MIGRATIONS_DIR, f), 'utf8'));
   }
@@ -614,7 +615,7 @@ export async function runSecurityHardeningAndOrgChart(ctx: SqlIntegrationContext
   // Re-running 082 must be strictly idempotent (ON CONFLICT DO UPDATE)
   await db.exec(fs.readFileSync(path.join(MIGRATIONS_DIR, '082_table_driven_setup_health.sql'), 'utf8'));
 
-  // 69g + 71e + 72 + 74 + 76 + 78 + 79 + 82..85: setup_health() includes migration 69..85 probes and all pass
+  // 69g + 71e + 72 + 74 + 76 + 78 + 79 + 82..86: setup_health() includes migration 69..86 probes and all pass
   const health69 = await runAs(adminId, async () => {
     const r = await db.query<{ h: { checks: Array<{ migration: number; object: string; ok: boolean }> } }>(
       `select setup_health() as h`,
@@ -641,15 +642,16 @@ export async function runSecurityHardeningAndOrgChart(ctx: SqlIntegrationContext
   assert.equal(health69.checks.filter((c) => c.migration === 83).length, 3, 'setup_health() should report migration 083 probes');
   assert.equal(health69.checks.filter((c) => c.migration === 84).length, 2, 'setup_health() should report migration 084 probes');
   assert.equal(health69.checks.filter((c) => c.migration === 85).length, 1, 'setup_health() should report migration 085 probe');
+  assert.equal(health69.checks.filter((c) => c.migration === 86).length, 2, 'setup_health() should report migration 086 probes');
   assert.deepEqual(
     health69.checks.filter((c) => !c.ok),
     [],
-    'every setup_health() probe must pass after migration 085',
+    'every setup_health() probe must pass after migration 086',
   );
   assert.deepEqual(
     health69.checks.filter((c) => c.migration >= 67 && c.migration !== 69).map((c) => c.migration),
-    [67, 68, 70, 71, 71, 71, 71, 72, 72, 72, 73, 74, 74, 74, 75, 76, 76, 76, 76, 77, 78, 78, 78, 78, 79, 80, 81, 82, 83, 83, 83, 84, 84, 85],
-    'setup_health() should probe migrations 067, 068, 070, 071, 072, 073, 074, 075, 076, 077, 078, 079, 080, 081, 082, 083, 084 and 085',
+    [67, 68, 70, 71, 71, 71, 71, 72, 72, 72, 73, 74, 74, 74, 75, 76, 76, 76, 76, 77, 78, 78, 78, 78, 79, 80, 81, 82, 83, 83, 83, 84, 84, 85, 86, 86],
+    'setup_health() should probe migrations 067, 068, 070, 071, 072, 073, 074, 075, 076, 077, 078, 079, 080, 081, 082, 083, 084, 085 and 086',
   );
 
   // 82: Future migrations can register a probe row in setup_health_probes without redefining setup_health()
@@ -1632,6 +1634,104 @@ export async function runMeterRemarksIncidentsAndFinalPolicyAudit(ctx: SqlIntegr
   await db.query(`delete from daily_activities where id = any($1::uuid[])`, [
     [proxyForVerify.rows[0].id, adminNullLead.rows[0].id, schedLog.rows[0].id, adminSampleProxy.rows[0].id],
   ]);
+
+  // 86: Job Order Submit -> Verify -> Auto-Close workflow, operator submit-only guard, scheduler verify, and manual JO #
+  const sql86 = fs.readFileSync(path.join(MIGRATIONS_DIR, '086_job_order_submit_and_verify_workflow.sql'), 'utf8');
+  await db.exec(sql86);
+  await db.exec(sql86); // idempotent re-run
+
+  // Head/Admin can insert standalone JO with manual JO number; duplicate manual number is rejected (23505)
+  const manualJo = await runAs(
+    mgr1Id,
+    () =>
+      db.query<{ id: string; jo_number: string }>(
+        `insert into job_orders (organization_id, jo_number, title, assigned_operator_ids, created_by, is_sample)
+         values ($1, 'JO-MANUAL-2026-086', 'Manual JO Test', array[$2]::uuid[], $3, false)
+         returning id, jo_number`,
+        [orgId, opId, mgr1Id],
+      ),
+    true,
+  );
+  assert.equal(manualJo.rows[0]?.jo_number, 'JO-MANUAL-2026-086');
+  await assert.rejects(
+    runAs(adminId, () =>
+      db.query(
+        `insert into job_orders (organization_id, jo_number, title, created_by, is_sample)
+         values ($1, 'JO-MANUAL-2026-086', 'Duplicate Manual JO', $2, false)`,
+        [orgId, adminId],
+      ),
+    ),
+    /duplicate key|unique constraint/i,
+    'duplicate manual jo_number must fail unique constraint',
+  );
+
+  const jo86Id = manualJo.rows[0].id;
+  // Operator cannot mark JO completed or cancelled, CAN submit for verification
+  await assert.rejects(
+    runAs(assignedUserId, () => db.query(`update job_orders set status = 'completed' where id = $1`, [jo86Id])),
+    /must submit job orders for verification/i,
+  );
+  await assert.rejects(
+    runAs(assignedUserId, () => db.query(`update job_orders set status = 'cancelled' where id = $1`, [jo86Id])),
+    /Only supervisors can cancel job orders/i,
+  );
+  await runAs(assignedUserId, () => db.query(`update job_orders set status = 'submitted', completed_at = now() where id = $1`, [jo86Id]), true);
+
+  // Linked activity logged by operator & verified by supervisor auto-closes submitted JO; flagging returns to in_progress; undo restores submitted
+  const linkedAct86 = await runAs(
+    assignedUserId,
+    () =>
+      db.query<{ id: string }>(
+        `insert into daily_activities (organization_id, logged_by, lead_operator_id, job_order_id, activity_type, activity_date, status, is_sample)
+         values ($1, $2, $3, $4, 'equipment_repair', '2026-12-14', 'submitted', false)
+         returning id`,
+        [orgId, assignedUserId, opId, jo86Id],
+      ),
+    true,
+  );
+  await runAs(mgr1Id, () => db.query(`update daily_activities set status = 'verified', verified_at = now() where id = $1`, [linkedAct86.rows[0].id]), true);
+  await setAuthUid(db, null);
+  const joAfterActVerify = (await db.query<{ status: string }>(`select status from job_orders where id = $1`, [jo86Id])).rows[0];
+  assert.equal(joAfterActVerify?.status, 'completed', 'verifying linked activity must auto-close submitted JO');
+
+  // Reopen/undo verified activity (<10m) returns JO from completed -> submitted; operator still cannot reopen completed JO directly
+  await runAs(mgr1Id, () => db.query(`update daily_activities set status = 'submitted', verified_by = null, verified_at = null, verified_signature_data = null where id = $1`, [linkedAct86.rows[0].id]), true);
+  await setAuthUid(db, null);
+  assert.equal((await db.query<{ status: string }>(`select status from job_orders where id = $1`, [jo86Id])).rows[0]?.status, 'submitted');
+
+  // Flagging linked activity returns submitted JO -> in_progress
+  await runAs(mgr1Id, () => db.query(`update daily_activities set status = 'flagged', review_note = 'Check valve' where id = $1`, [linkedAct86.rows[0].id]), true);
+  await setAuthUid(db, null);
+  assert.equal((await db.query<{ status: string }>(`select status from job_orders where id = $1`, [jo86Id])).rows[0]?.status, 'in_progress');
+
+  // Partial Still-Down attempt: activity verified while JO stays in_progress must NOT auto-close JO
+  await runAs(assignedUserId, () => db.query(`update daily_activities set status = 'submitted' where id = $1`, [linkedAct86.rows[0].id]), true);
+  // Reset back to in_progress first, verify activity, ensure JO remains in_progress when intentionally kept open
+  await setAuthUid(db, null);
+  await db.query(`update job_orders set status = 'in_progress', completed_at = null where id = $1`, [jo86Id]);
+  await runAs(mgr1Id, () => db.query(`update daily_activities set status = 'verified', verified_at = now() where id = $1`, [linkedAct86.rows[0].id]), true);
+  await setAuthUid(db, null);
+  assert.equal((await db.query<{ status: string }>(`select status from job_orders where id = $1`, [jo86Id])).rows[0]?.status, 'in_progress');
+
+  // Scheduler can verify & close a submitted real JO, but cannot change title; operator cannot reopen completed JO
+  await setAuthUid(db, null);
+  await db.query(`update job_orders set status = 'submitted' where id = $1`, [jo86Id]);
+  await assert.rejects(
+    runAs(schedUserId, () => db.query(`update job_orders set title = 'Tamper' where id = $1`, [jo86Id])),
+    /only verify or return real job orders/i,
+  );
+  await runAs(schedUserId, () => db.query(`update job_orders set status = 'completed' where id = $1`, [jo86Id]), true);
+  await assert.rejects(
+    runAs(assignedUserId, () => db.query(`update job_orders set status = 'in_progress' where id = $1`, [jo86Id])),
+    /Only supervisors can reopen completed or cancelled job orders/i,
+  );
+
+  const health86 = await runAs(adminId, async () => (await db.query<{ h: { checks: Array<{ migration: number; ok: boolean }> } }>(`select setup_health() as h`)).rows[0].h);
+  assert.deepEqual(health86.checks.filter((c) => c.migration === 86 && !c.ok), []);
+
+  await setAuthUid(db, null);
+  await db.query(`delete from daily_activities where id = $1`, [linkedAct86.rows[0].id]);
+  await db.query(`delete from job_orders where id = $1`, [jo86Id]);
 
   // Refresh table & policy lists so newly created 074 and 076 tables are verified by the universal RLS check below
   const publicTables076 = await db.query<{ tablename: string }>(

@@ -10,6 +10,7 @@ import type { PmLocationRow } from '@/lib/pm-locations';
 import type { RouteBaseRow } from '@/lib/route-bases';
 import { ACTIVITY_BY_ID, type DailyActivityRow, type JobOrderRow, type ShiftHandoverRow } from '@/lib/activity-types';
 import { canVerifyActivityRow } from '@/lib/sample-logs';
+import { applyActivityReviewToJobOrders, isOpenJobOrderStatus } from '@/lib/job-order-reopen';
 import { NAV_TAB_SYNC_EVENT, type ActivitiesTabId } from '@/lib/navigation';
 import { resolveActivityReviewer } from '@/lib/activity-report-parameters';
 import type { LinkedJobOrder } from '@/components/ActivityLoggerModal';
@@ -19,16 +20,8 @@ import { inReviewWindow, isRevisedLog, sortForReview } from '@/lib/activity-revi
 import { useActivityRowGestures } from '@/components/activities/useActivityRowGestures';
 import { useDetailReviewQueue } from '@/components/activities/useDetailReviewQueue';
 import { USER_SIGNATURE_UPDATED_EVENT } from '@/components/SignaturePadModal';
-import {
-  updateActivitiesVerification,
-  updateActivityVerification as updateActivityVerificationRow,
-} from '@/lib/activity-verification-api';
-import {
-  applyRealtimeRecord,
-  type ActivitiesMonitorProps,
-  type PrintPreviewState,
-  type VerifyUndoToastState,
-} from './monitor-types';
+import { updateActivitiesVerification, updateActivityVerification as updateActivityVerificationRow } from '@/lib/activity-verification-api';
+import { applyRealtimeRecord, type ActivitiesMonitorProps, type PrintPreviewState, type VerifyUndoToastState } from './monitor-types';
 
 export const MATRIX_PREVIEW_COUNT = 4;
 
@@ -126,7 +119,7 @@ export function useActivitiesMonitorState(p: ActivitiesMonitorProps) {
   }, []);
 
   const canManageJo = Boolean(p.isAdmin || p.canLogSampleActivity);
-  const [joFilter, setJoFilter] = useState<'open' | 'completed' | 'all'>('open');
+  const [joFilter, setJoFilter] = useState<'open' | 'submitted' | 'completed' | 'all'>('open');
   const canLogHandover = Boolean(p.canLogActivity || p.canLogSampleActivity);
 
   useEffect(() => setActivities(p.activities), [p.activities]);
@@ -235,7 +228,8 @@ export function useActivitiesMonitorState(p: ActivitiesMonitorProps) {
       : jobOrders.filter(
           (j) => (j.assigned_operator_ids ?? []).length === 0 || (p.operatorId && (j.assigned_operator_ids ?? []).includes(p.operatorId)),
         );
-    if (joFilter === 'open') return scoped.filter((j) => j.status === 'pending' || j.status === 'in_progress');
+    if (joFilter === 'open') return scoped.filter((j) => isOpenJobOrderStatus(j.status));
+    if (joFilter === 'submitted') return scoped.filter((j) => j.status === 'submitted');
     if (joFilter === 'completed') return scoped.filter((j) => j.status === 'completed' || j.status === 'cancelled');
     return scoped;
   }, [jobOrders, joFilter, p.canVerifyActivity, p.operatorId]);
@@ -271,6 +265,7 @@ export function useActivitiesMonitorState(p: ActivitiesMonitorProps) {
         return false;
       }
       setActivities((prev) => prev.map((x) => (x.id === act.id ? nextRow : x)));
+      setJobOrders((prev) => applyActivityReviewToJobOrders(prev, [nextRow]));
       setSelectedIds((prev) => prev.filter((id) => id !== act.id));
       setFlaggingId(null);
       setFlagReason('');
@@ -310,6 +305,7 @@ export function useActivitiesMonitorState(p: ActivitiesMonitorProps) {
       }
       const updatedMap = new Map(updatedRows.map((r) => [r.id, r]));
       setActivities((prev) => prev.map((x) => updatedMap.get(x.id) ?? x));
+      setJobOrders((prev) => applyActivityReviewToJobOrders(prev, updatedRows));
       setSelectedIds([]);
       pushVerifyUndoToast(
         selectedVerifiableRows,
@@ -371,6 +367,7 @@ export function useActivitiesMonitorState(p: ActivitiesMonitorProps) {
     }
     const restoredMap = new Map(restored.map((r) => [r.id, r]));
     setActivities((prev) => prev.map((x) => restoredMap.get(x.id) ?? x));
+    setJobOrders((prev) => applyActivityReviewToJobOrders(prev, restored));
   }, [sb, verifyUndoToast, p.canVerifyActivity, showError]);
 
   useEffect(() => {
@@ -454,8 +451,8 @@ export function useActivitiesMonitorState(p: ActivitiesMonitorProps) {
   const onDutyCount = dutyMatrix.filter((r) => r.isOnDuty).length;
   const verifiedCount = dateActivities.filter((a) => a.status === 'verified').length;
   const flaggedCount = dateActivities.filter((a) => a.status === 'flagged').length;
-  const openJoCount = filteredJobOrders.filter((j) => !j.is_sample && (j.status === 'pending' || j.status === 'in_progress')).length;
-  const openHighJos = jobOrders.filter((j) => !j.is_sample && (j.status === 'pending' || j.status === 'in_progress') && j.priority === 'high').length;
+  const openJoCount = filteredJobOrders.filter((j) => !j.is_sample && isOpenJobOrderStatus(j.status)).length;
+  const openHighJos = jobOrders.filter((j) => !j.is_sample && isOpenJobOrderStatus(j.status) && j.priority === 'high').length;
   const overduePms = p.pmTasks.filter((t) => t.status !== 'done' && t.scheduled_date < p.date).length;
   const visibleDutyRows = matrixExpanded ? dutyMatrix : dutyMatrix.slice(0, MATRIX_PREVIEW_COUNT);
   const hasActiveFilters = Boolean(filterAreaId || filterType || filterOpId || filterStatus !== 'all');
