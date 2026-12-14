@@ -1,12 +1,14 @@
 'use client';
 
 import { useState } from 'react';
-import type { JobOrderRow } from '@/lib/activity-types';
+import type { DailyActivityRow, JobOrderRow } from '@/lib/activity-types';
 import { Badge } from '@/components/ui';
+import JobOrderAttemptsList from './JobOrderAttemptsList';
 
 export interface DetailFollowUpSectionProps {
   followUps: JobOrderRow[];
   opBy: Map<string, { full_name: string }>;
+  attemptsByJoId?: Map<string, DailyActivityRow[]>;
   canLogActivity: boolean;
   canManageFollowUp?: boolean;
   onFulfillJobOrder: (jo: JobOrderRow) => void;
@@ -24,6 +26,7 @@ const STATUS_META: Record<JobOrderRow['status'], { label: string; tone: 'warn' |
 export default function DetailFollowUpSection({
   followUps,
   opBy,
+  attemptsByJoId,
   canLogActivity,
   canManageFollowUp = false,
   onFulfillJobOrder,
@@ -85,6 +88,7 @@ export default function DetailFollowUpSection({
                 Assigned: <b>{crewNames.length > 0 ? crewNames.join(', ') : 'Unassigned'}</b>
               </div>
               {jo.description && <div className="text-secondary-xs">{jo.description}</div>}
+              {attemptsByJoId && <JobOrderAttemptsList attempts={attemptsByJoId.get(jo.id) ?? []} opBy={opBy} />}
               {showActions && (
                 <div className="row-end u-gap-6px">
                   {canManageFollowUp && onEditFollowUp && !isConfirming && (

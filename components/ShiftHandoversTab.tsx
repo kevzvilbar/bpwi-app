@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import type { DailyActivityRow, ShiftHandoverRow } from '@/lib/activity-types';
+import { formatHandoverStillDownLines, type JobOrderAttemptSummary } from '@/lib/job-order-attempts';
 import { isNetworkErrorMessage } from '@/lib/error-utils';
 import { insertShiftHandoverRow } from '@/lib/field-ops-api';
 import { enqueueOfflineMutation } from '@/lib/offline-queue';
@@ -32,6 +33,7 @@ interface ShiftHandoversTabProps {
   areaBy: Map<string, HoArea>;
   onHandoverCreated: (ho: ShiftHandoverRow) => void;
   onBannerMsg: (msg: string) => void;
+  stillDownJobOrders?: readonly JobOrderAttemptSummary[];
 }
 
 export default function ShiftHandoversTab({
@@ -53,6 +55,7 @@ export default function ShiftHandoversTab({
   areaBy,
   onHandoverCreated,
   onBannerMsg,
+  stillDownJobOrders = [],
 }: ShiftHandoversTabProps) {
   const sampleOnlyHandover = !canLogRealHandover && canLogSample;
   const [hoAreaId, setHoAreaId] = useState('');
@@ -208,6 +211,36 @@ export default function ShiftHandoversTab({
               Pending / Follow-up Items
               <input className="input" value={hoPending} onChange={(e) => setHoPending(e.target.value)} placeholder="Items for incoming shift" />
             </label>
+            {stillDownJobOrders.length > 0 && (
+              <div className="alert alert-warn stack-xs text-xs">
+                <div className="row-between-wrap u-gap-6px">
+                  <b>{stillDownJobOrders.length} unresolved equipment repair{stillDownJobOrders.length === 1 ? '' : 's'} active today</b>
+                  <button
+                    type="button"
+                    className="btn btn-xs"
+                    onClick={() => {
+                      const lines = formatHandoverStillDownLines(stillDownJobOrders);
+                      setHoPending((prev) => {
+                        const existing = prev.trim();
+                        const missing = lines.filter((l) => !existing.includes(l));
+                        if (missing.length === 0) return prev;
+                        return existing ? `${existing}; ${missing.join('; ')}` : missing.join('; ');
+                      });
+                      setHoPlantStatus((prev) => (prev === 'normal' ? 'watch' : prev));
+                    }}
+                  >
+                    Carry Over to Pending Items
+                  </button>
+                </div>
+                <ul className="monitor-alert-sublist">
+                  {stillDownJobOrders.map((item) => (
+                    <li key={item.jo.id}>
+                      {item.jo.jo_number}: {item.latestEquipmentName ?? item.jo.title} ({item.attemptCount} attempt{item.attemptCount === 1 ? '' : 's'})
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             <label className="ho-field">
               Chemical / Fuel Notes
               <input className="input" value={hoChemFuel} onChange={(e) => setHoChemFuel(e.target.value)} placeholder="Chlorine stock, diesel level, etc." />

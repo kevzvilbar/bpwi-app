@@ -37,6 +37,7 @@ import {
 } from './activity-logger/photo-handlers';
 import { submitActivityLoggerForm } from './activity-logger/submit-handler';
 import { useActivityLoggerLocations } from './activity-logger/useActivityLoggerLocations';
+import { shouldKeepJobOrderOpenByDefault } from '@/lib/job-order-attempts';
 
 export {
   MAX_ACTIVITY_PHOTOS,
@@ -113,6 +114,8 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
   const [submitting, setSubmitting] = useState(false);
   const [errMsg, setErrMsg] = useState('');
   const [joTatJustification, setJoTatJustification] = useState('');
+  const [keepJoOpenOverride, setKeepJoOpenOverride] = useState<boolean | null>(null);
+  const keepJobOrderOpen = keepJoOpenOverride ?? shouldKeepJobOrderOpenByDefault(activityType, details.equipmentRepair.statusAfterRepair);
   const [isSample, setIsSample] = useState(Boolean(p.sampleOnly));
   const [openAtMs, setOpenAtMs] = useState(0);
   const [openSeq, setOpenSeq] = useState(0);
@@ -269,6 +272,7 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
     setLegacyAllowedSites(d.legacyAllowedSites);
     setBlockLot(d.blockLot);
     setDetails(d.details);
+    setKeepJoOpenOverride(null);
 
     setTimeout(() => {
       const cv = sigCanvasRef.current;
@@ -459,7 +463,7 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
       leadOpId, crewOpIds, leadOpName, performedBySummary, shiftTypeId, areaCodeId,
       blockLot, startedHHMM, completedHHMM, notes, details, meterCalc,
       gpsLat, gpsLng, gpsAccuracyM, gpsSource, photos, hasSignature, sigCanvasRef,
-      preparedSig, preparedSigTouched, isSample, joTatJustification, draftKey,
+      preparedSig, preparedSigTouched, isSample, joTatJustification, keepJobOrderOpen, draftKey,
       newLogIdRef, clearDraftTimer, revokeAllObjectUrls, setPhotos, setDraftRestoredAt,
       setSubmitting, setErrMsg,
     });
@@ -478,7 +482,7 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
     gpsLat, gpsLng, gpsAccuracyM, gpsSource, handleGpsChange, photos, savedBytesTotal, uploadingPhoto,
     handlePhotoUpload, handleRemovePhoto, details, setDetails, sigCanvasRef, sigDrawingRef, setHasSignature,
     preparedSig, handlePreparedSigChange,
-    submitting, errMsg, joTatJustification, setJoTatJustification, isSample, setIsSample, openAtMs, isDirty,
+    submitting, errMsg, joTatJustification, setJoTatJustification, keepJobOrderOpen, setKeepJoOpenOverride, isSample, setIsSample, openAtMs, isDirty,
     draftRestoredAt, discardDraft, startFreshDraft,
     leadOpName, performedBySummary, sameShiftOps, otherOps, meterCalc, toggleCrew, handleSubmit,
   };

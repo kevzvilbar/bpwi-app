@@ -118,7 +118,7 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
                     : p.linkedPmTask
                       ? 'Log Activity & Complete PM'
                       : p.linkedJobOrder
-                        ? 'Log Activity & Close JO'
+                        ? (f.keepJobOrderOpen ? 'Log Attempt (Keep JO Open)' : 'Log Activity & Close JO')
                         : 'Submit Activity Log'}
               </button>
             </div>
@@ -457,7 +457,23 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
           </div>
         </div>
 
-        {p.linkedJobOrder?.deadline && f.openAtMs > new Date(p.linkedJobOrder.deadline).getTime() && (
+        {!p.editingActivity && p.linkedJobOrder && (
+          <label className="alert alert-info stack-xs text-xs">
+            <span className="row-sm font-bold">
+              <input
+                type="checkbox"
+                checked={f.keepJobOrderOpen}
+                onChange={(e) => f.setKeepJoOpenOverride(e.target.checked)}
+              />
+              <span>Keep {p.linkedJobOrder.jo_number} open as In Progress (work ongoing / unresolved)</span>
+            </span>
+            {f.activityType === 'equipment_repair' && f.details.equipmentRepair.statusAfterRepair === 'Still Down / Needs Parts' && (
+              <span>Auto-checked because Status After Repair is “Still Down / Needs Parts”. Your repair attempt will be saved while keeping this job order open.</span>
+            )}
+          </label>
+        )}
+
+        {p.linkedJobOrder?.deadline && !f.keepJobOrderOpen && f.openAtMs > new Date(p.linkedJobOrder.deadline).getTime() && (
           <label className="alert alert-warn field-label">
             <span>Job Order {p.linkedJobOrder.jo_number} is past its SLA deadline — TAT Justification (optional)</span>
             <input

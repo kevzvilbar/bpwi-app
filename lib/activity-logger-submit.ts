@@ -60,6 +60,7 @@ export interface BuildActivitySubmitPayloadInput {
   editingActivity?: DailyActivityRow | null;
   linkedPmTask?: LinkedPmTask | null;
   linkedJobOrder?: LinkedJobOrder | null;
+  keepJobOrderOpen?: boolean;
 }
 
 /**
@@ -253,6 +254,7 @@ export interface PersistActivitySubmissionParams {
   editingActivity?: DailyActivityRow | null;
   linkedPmTask?: LinkedPmTask | null;
   linkedJobOrder?: LinkedJobOrder | null;
+  keepJobOrderOpen?: boolean;
 }
 
 function stripWave2ActivityCols<T extends Record<string, unknown>>(obj: T): Omit<T, 'location_id' | 'genset_id' | 'genset_assigned_at'> {
@@ -393,14 +395,14 @@ export async function persistActivitySubmission(
 
   let joErrMsg: string | null = null;
   if (!effectiveIsSample && params.linkedJobOrder?.id) {
-    const joRes = await sb
-      .from('job_orders')
-      .update({
-        status: 'completed',
-        completed_at: params.resolvedCompletedAt,
-        ...(params.trimmedTat ? { tat_justification: params.trimmedTat } : {}),
-      })
-      .eq('id', params.linkedJobOrder.id);
+    const joPatch = params.keepJobOrderOpen
+      ? { status: 'in_progress' as const, completed_at: null }
+      : {
+          status: 'completed' as const,
+          completed_at: params.resolvedCompletedAt,
+          ...(params.trimmedTat ? { tat_justification: params.trimmedTat } : {}),
+        };
+    const joRes = await sb.from('job_orders').update(joPatch).eq('id', params.linkedJobOrder.id);
     if (joRes.error) joErrMsg = joRes.error.message;
   }
 

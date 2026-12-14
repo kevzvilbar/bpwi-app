@@ -334,7 +334,8 @@ export async function syncQueuedActivity(
 ): Promise<Row> {
   const body: Row = { ...payload };
   const tatJustification = typeof body.tat_justification === 'string' ? body.tat_justification.trim() || null : null;
-  delete body.tat_justification;
+  const keepJoOpen = body.keep_job_order_open === true;
+  delete body.tat_justification; delete body.keep_job_order_open;
 
   const orgId = typeof body.organization_id === 'string' ? body.organization_id : '';
   if (Array.isArray(body.photo_urls) && body.photo_urls.length > 0 && orgId) {
@@ -437,19 +438,9 @@ export async function syncQueuedActivity(
   }
   const jobOrderId = !isSample && typeof payload.job_order_id === 'string' ? payload.job_order_id : null;
   if (jobOrderId) {
-    const jobCompletedAt =
-      (typeof payload.completed_at === 'string' && payload.completed_at.trim()) ||
-      (typeof payload.created_at === 'string' && payload.created_at.trim()) ||
-      new Date().toISOString();
-    const r = await sb
-      .from('job_orders')
-      .update({
-        status: 'completed',
-        completed_at: jobCompletedAt,
-        ...(tatJustification ? { tat_justification: tatJustification } : {}),
-      })
-      .eq('id', jobOrderId)
-      .neq('status', 'completed');
+    const jobCompletedAt = (typeof payload.completed_at === 'string' && payload.completed_at.trim()) || (typeof payload.created_at === 'string' && payload.created_at.trim()) || new Date().toISOString();
+    const joPatch = keepJoOpen ? { status: 'in_progress', completed_at: null } : { status: 'completed', completed_at: jobCompletedAt, ...(tatJustification ? { tat_justification: tatJustification } : {}) };
+    const r = await sb.from('job_orders').update(joPatch).eq('id', jobOrderId).neq('status', keepJoOpen ? 'in_progress' : 'completed');
     if (r.error) throw new Error(r.error.message);
   }
   return row;

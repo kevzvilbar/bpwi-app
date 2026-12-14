@@ -22,6 +22,7 @@ import { MATRIX_PREVIEW_COUNT, useActivitiesMonitorState } from '@/components/ac
 import type { ActivitiesMonitorProps } from '@/components/activities/monitor-types';
 import { AlertBanner, DatePickerButton, PageHeader, SegmentedTabs, SlideOver } from '@/components/ui';
 import ConfirmDialog from '@/components/ConfirmDialog';
+import { buildJobOrderAttemptsMap, summarizeOpenStillDownJobOrders } from '@/lib/job-order-attempts';
 import { enqueueOfflineActivity } from '@/lib/offline-queue';
 
 const ActivityLoggerModal = dynamic(() => import('@/components/ActivityLoggerModal'), { ssr: false });
@@ -40,6 +41,8 @@ export default function ActivitiesMonitor(p: ActivitiesMonitorProps) {
     () => (s.selectedActivity ? s.jobOrders.filter((jo) => jo.source_activity_id === s.selectedActivity!.id) : []),
     [s.jobOrders, s.selectedActivity],
   );
+  const attemptsByJoId = useMemo(() => buildJobOrderAttemptsMap(s.activities), [s.activities]);
+  const stillDownJobOrders = useMemo(() => summarizeOpenStillDownJobOrders(s.jobOrders, s.activities), [s.jobOrders, s.activities]);
   const handleFulfillJo = (jo: JobOrderRow) => {
     s.setSelectedActivityId(null); s.setLinkedJoForLog(jo);
     s.setLoggerLeadOpId(jo.assigned_operator_ids?.[0] ?? p.operatorId); s.setLoggerOpen(true);
@@ -171,6 +174,7 @@ export default function ActivitiesMonitor(p: ActivitiesMonitorProps) {
         currentDate={p.date}
         onShowFlagged={() => { s.setFilterStatus('flagged'); if (s.myFlagged[0] && s.myFlagged[0].activity_date !== p.date) s.navigateDate(s.myFlagged[0].activity_date); }}
         onShowRevised={() => { s.setFilterStatus('revised'); if (s.revisedToReview[0] && s.revisedToReview[0].activity_date !== p.date) s.navigateDate(s.revisedToReview[0].activity_date); }}
+        stillDownJobOrders={stillDownJobOrders} onOpenJobOrders={() => s.handleTabChange('job-orders')}
       />
       {s.banner && <AlertBanner tone={s.banner.tone} onDismiss={() => s.setBanner(null)}>{s.banner.text}</AlertBanner>}
 
@@ -302,7 +306,7 @@ export default function ActivitiesMonitor(p: ActivitiesMonitorProps) {
           onJobOrderCreated={(jo) => s.setJobOrders((prev) => [jo, ...prev])}
           onJobOrderUpdated={(jo) => s.setJobOrders((prev) => prev.map((x) => (x.id === jo.id ? jo : x)))}
           onFulfillJobOrder={(jo) => { s.setLinkedJoForLog(jo); s.setLoggerLeadOpId(jo.assigned_operator_ids?.[0] ?? p.operatorId); s.setLoggerOpen(true); }}
-          onEditJobOrder={setEditingJo}
+          onEditJobOrder={setEditingJo} attemptsByJoId={attemptsByJoId}
           onPrintJobOrder={(jo) => s.setPrintState({ mode: 'activity', jobOrder: jo })} onBannerMsg={s.handleExternalBannerMsg}
         />
       )}
@@ -311,7 +315,7 @@ export default function ActivitiesMonitor(p: ActivitiesMonitorProps) {
         <ShiftHandoversTab
           orgId={p.orgId} userId={p.userId} operatorId={p.operatorId} date={p.date} canLogHandover={s.canLogHandover} canLogRealHandover={p.canLogActivity} canLogSample={p.canLogSampleActivity}
           dateActivities={s.dateActivities} idleOnDutyCount={s.idleOnDutyCount} openHighJos={s.openHighJos} overduePms={s.overduePms}
-          handovers={s.handovers} operators={p.operators} stationAreas={s.stationAreas} opBy={s.opBy} areaBy={s.areaBy}
+          handovers={s.handovers} operators={p.operators} stationAreas={s.stationAreas} opBy={s.opBy} areaBy={s.areaBy} stillDownJobOrders={stillDownJobOrders}
           onHandoverCreated={(ho) => s.setHandovers((prev) => [ho, ...prev])} onBannerMsg={s.handleExternalBannerMsg}
         />
       )}
@@ -335,7 +339,7 @@ export default function ActivitiesMonitor(p: ActivitiesMonitorProps) {
             }
             if (s.linkedJoForLog && !act.is_sample && !opts?.offline) {
               const targetJoId = s.linkedJoForLog.id;
-              s.setJobOrders((prev) => prev.map((j) => (j.id === targetJoId ? { ...j, status: 'completed', completed_at: new Date().toISOString(), ...(opts?.tatJustification ? { tat_justification: opts.tatJustification } : {}) } : j)));
+              s.setJobOrders((prev) => prev.map((j) => (j.id === targetJoId ? (opts?.keptJobOrderOpen ? { ...j, status: 'in_progress', completed_at: null } : { ...j, status: 'completed', completed_at: new Date().toISOString(), ...(opts?.tatJustification ? { tat_justification: opts.tatJustification } : {}) }) : j)));
             }
           }}
           orgId={p.orgId} userId={p.userId} operatorId={p.operatorId} userSignatureData={s.mySignature} date={p.date} operators={p.operators} areas={p.areas}
@@ -434,7 +438,7 @@ export default function ActivitiesMonitor(p: ActivitiesMonitorProps) {
                   if (ok) setFollowUpSource({ act: { ...target, status: 'flagged', review_note: reason || target.review_note }, initialReason: reason, fromFlag: true });
                 });
               } : undefined}
-              followUps={selectedFollowUps} opBy={s.opBy} canLogActivity={p.canLogActivity}
+              followUps={selectedFollowUps} opBy={s.opBy} attemptsByJoId={attemptsByJoId} canLogActivity={p.canLogActivity}
               canManageFollowUp={canCreateFollowUp} onFulfillJobOrder={handleFulfillJo}
               onEditFollowUp={setEditingJo} onCancelFollowUp={handleCancelFollowUp}
             />

@@ -893,3 +893,17 @@
   overflow-y: auto;
 }
 
+.jo-attempts-box {
+  border-top: 1px dashed var(--border);
+  padding-top: 6px;
+  margin-top: 2px;
+  display: grid;
+  gap: 4px;
+}
+
+.jo-attempt-row {
+  padding-left: 8px;
+  border-left: 2px solid var(--border);
+  line-height: 1.35;
+}
+

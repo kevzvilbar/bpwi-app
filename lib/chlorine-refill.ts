@@ -8,6 +8,17 @@ import {
   parseReagentSachets,
   validateChlorineResidualWithReagent,
 } from './chlorine-reagent.ts';
+import {
+  buildDirectManualChlorinePayload,
+  describeDirectManualChlorine,
+  DIRECT_DOSING_TARGETS,
+  MANUAL_DOSING_REASONS,
+  normalizeChlorineDosingMethod,
+  validateDirectManualChlorine,
+  type ChlorineDosingMethod,
+} from './chlorine-direct-dosing.ts';
+
+export { DIRECT_DOSING_TARGETS, MANUAL_DOSING_REASONS, normalizeChlorineDosingMethod, type ChlorineDosingMethod };
 
 export const CHLORINE_REFILL_ACTIVITY_TYPE = 'chlorine_refill';
 
@@ -70,6 +81,9 @@ export const DRUM_LEVEL_UNITS: ReadonlyArray<{ value: DrumLevelUnit; label: stri
 ];
 
 export interface ChlorineRefillFormState {
+  dosingMethod: ChlorineDosingMethod;
+  directTarget: string;
+  manualDosingReason: string;
   chlorinationPoint: ChlorinationPoint;
   chemicalType: string;
   drumLevelUnit: DrumLevelUnit;
@@ -89,6 +103,9 @@ export interface ChlorineRefillFormState {
 }
 
 export const INITIAL_CHLORINE_REFILL_STATE: ChlorineRefillFormState = {
+  dosingMethod: 'dosing_drum',
+  directTarget: '',
+  manualDosingReason: '',
   chlorinationPoint: '',
   chemicalType: '',
   drumLevelUnit: 'L',
@@ -232,6 +249,9 @@ export function clearDualChlorinationPointState(prev: ChlorineRefillFormState): 
 
 export function hydrateChlorineRefillDetails(d: Record<string, unknown>): ChlorineRefillFormState {
   const next: ChlorineRefillFormState = { ...INITIAL_CHLORINE_REFILL_STATE };
+  next.dosingMethod = normalizeChlorineDosingMethod(d.dosingMethod);
+  if (typeof d.directTarget === 'string') next.directTarget = d.directTarget;
+  if (typeof d.manualDosingReason === 'string') next.manualDosingReason = d.manualDosingReason;
   next.chlorinationPoint = normalizeChlorinationPoint(d.chlorinationPoint);
   if (typeof d.chemicalType === 'string') next.chemicalType = d.chemicalType;
   if (d.drumLevelUnit === 'L' || d.drumLevelUnit === '%' || d.drumLevelUnit === 'cm') next.drumLevelUnit = d.drumLevelUnit;
@@ -247,6 +267,9 @@ export function buildChlorineRefillPayload(
   chlorineResidual: string,
   chlorineReagentSachets = '',
 ): Record<string, unknown> {
+  if (f.dosingMethod === 'direct_manual') {
+    return buildDirectManualChlorinePayload(f, chlorineResidual, chlorineReagentSachets, numOrNull);
+  }
   const sachets = parseReagentSachets(chlorineReagentSachets);
   const validSachets = sachets !== null && Number.isFinite(sachets) && sachets > 0 ? sachets : null;
   const chlorinationPoint = normalizeChlorinationPoint(f.chlorinationPoint);
@@ -299,6 +322,9 @@ export function validateChlorineRefill(
   chlorineReagentSachets = '',
   siteOrWell?: string | null,
 ): string | null {
+  if (f.dosingMethod === 'direct_manual') {
+    return validateDirectManualChlorine(f, chlorineResidual, chlorineReagentSachets, expectedChlorineUnit, numOrNull);
+  }
   const chlorinationPoint = normalizeChlorinationPoint(f.chlorinationPoint);
   if (isDualChlorinationPlantSite(siteOrWell) && !chlorinationPoint) {
     return 'Select which chlorination point was refilled (Raw Water, Product Water, or Both).';
@@ -406,11 +432,16 @@ export function describeChlorineRefill(d: Record<string, unknown>): ChlorineRefi
     return current ? `${current}%` : '';
   };
 
-  const pointLabel = formatChlorinationPointLabel(f.chlorinationPoint);
-  if (pointLabel) add('Chlorination point', pointLabel);
-  if (f.chemicalType) add('Chemical', f.chemicalType);
+  if (f.dosingMethod === 'direct_manual') {
+    rows.push(...describeDirectManualChlorine(f));
+  } else {
+    const pointLabel = formatChlorinationPointLabel(f.chlorinationPoint);
+    if (pointLabel) add('Chlorination point', pointLabel);
+    if (f.chemicalType) add('Chemical', f.chemicalType);
+  }
 
   const hasDualDrum =
+    f.dosingMethod !== 'direct_manual' &&
     f.chlorinationPoint === 'both' &&
     Boolean(
       f.rawDrumLevelBefore ||
@@ -421,7 +452,7 @@ export function describeChlorineRefill(d: Record<string, unknown>): ChlorineRefi
         f.productAmountAdded,
     );
 
-  if (hasDualDrum) {
+  if (f.dosingMethod !== 'direct_manual' && hasDualDrum) {
     if (f.rawDrumLevelBefore || f.rawDrumLevelAfter) {
       add('Raw Water drum (before → after)', `${level(f.rawDrumLevelBefore)} → ${level(f.rawDrumLevelAfter)}`);
     }
@@ -440,7 +471,7 @@ export function describeChlorineRefill(d: Record<string, unknown>): ChlorineRefi
       const totalWater = f.waterAddedLiters || (computeCombinedWaterAdded(f) != null ? String(computeCombinedWaterAdded(f)) : '');
       if (totalWater) add('Total water added', `${totalWater} L`);
     }
-  } else {
+  } else if (f.dosingMethod !== 'direct_manual') {
     if (f.drumLevelBefore || f.drumLevelAfter) {
       add('Drum level (before → after)', `${level(f.drumLevelBefore)} → ${level(f.drumLevelAfter)}`);
     }

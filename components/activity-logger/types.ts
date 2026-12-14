@@ -27,6 +27,7 @@ export type ActivityLoggerModalProps = {
       completedByIds?: string[];
       pmUpdateFailed?: boolean;
       linkedWarning?: string;
+      keptJobOrderOpen?: boolean;
     },
   ) => void;
   orgId: string;

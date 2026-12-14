@@ -62,6 +62,7 @@ export type SubmitActivityLoggerParams = {
   preparedSigTouched: boolean;
   isSample: boolean;
   joTatJustification: string;
+  keepJobOrderOpen: boolean;
   draftKey: string;
   newLogIdRef: MutableRefObject<string>;
   clearDraftTimer: () => void;
@@ -106,6 +107,7 @@ async function runActivityLoggerSubmit(params: SubmitActivityLoggerParams): Prom
     preparedSigTouched,
     isSample,
     joTatJustification,
+    keepJobOrderOpen,
     draftKey,
     newLogIdRef,
     clearDraftTimer,
@@ -227,7 +229,7 @@ async function runActivityLoggerSubmit(params: SubmitActivityLoggerParams): Prom
     linkedJobOrder: p.linkedJobOrder,
   });
 
-  if (!effectiveIsSample && p.linkedJobOrder?.id) {
+  if (!effectiveIsSample && p.linkedJobOrder?.id && !keepJobOrderOpen) {
     const joDateErr = validateJobOrderCompletedAt(resolvedCompletedAt, p.linkedJobOrder.created_at);
     if (joDateErr) {
       setSubmitting(false);
@@ -246,6 +248,7 @@ async function runActivityLoggerSubmit(params: SubmitActivityLoggerParams): Prom
       ? { status: p.editingActivity.status === 'flagged' ? 'submitted' : p.editingActivity.status }
       : {}),
     ...(p.linkedJobOrder?.id && trimmedTat ? { tat_justification: trimmedTat } : {}),
+    ...(p.linkedJobOrder?.id && keepJobOrderOpen ? { keep_job_order_open: true } : {}),
   };
   const queueOpts = {
     editingId: p.editingActivity?.id ?? null,
@@ -317,6 +320,7 @@ async function runActivityLoggerSubmit(params: SubmitActivityLoggerParams): Prom
       editingActivity: p.editingActivity,
       linkedPmTask: p.linkedPmTask,
       linkedJobOrder: p.linkedJobOrder,
+      keepJobOrderOpen,
     });
 
     clearDraftTimer();
@@ -333,6 +337,7 @@ async function runActivityLoggerSubmit(params: SubmitActivityLoggerParams): Prom
         completedByIds: result.pmPerformers,
         pmUpdateFailed: result.pmUpdateFailed,
         linkedWarning: result.linkedWarning,
+        keptJobOrderOpen: keepJobOrderOpen,
       });
     }
     p.onClose();

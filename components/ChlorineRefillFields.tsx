@@ -5,6 +5,7 @@ import {
   CHLORINATION_POINT_OPTIONS,
   CHLORINE_CHEMICALS,
   computeCombinedChlorineAdded,
+  DIRECT_DOSING_TARGETS,
   DRUM_LEVEL_UNITS,
   expectedChlorineUnit,
   formatChlorinationPointLabel,
@@ -13,6 +14,7 @@ import {
   isDualChlorinationPlantSite,
   isProductDrumLevelLowerAfterRefill,
   isRawDrumLevelLowerAfterRefill,
+  MANUAL_DOSING_REASONS,
   type ChlorineAmountUnit,
   type ChlorineRefillFormState,
   type DrumLevelUnit,
@@ -34,8 +36,9 @@ interface ChlorineRefillFieldsProps {
 /** Form section for the Chlorine Refilling (Dosing Drum) activity. */
 export default function ChlorineRefillFields({ fields, setFields, siteOrWell }: ChlorineRefillFieldsProps) {
   const cl = { ...INITIAL_CHLORINE_REFILL_STATE, ...(fields?.chlorine ?? {}) };
+  const isDirectManual = cl.dosingMethod === 'direct_manual';
   const expectedUnit = expectedChlorineUnit(cl.chemicalType);
-  const showChlorinationPoint = isDualChlorinationPlantSite(siteOrWell);
+  const showChlorinationPoint = !isDirectManual && isDualChlorinationPlantSite(siteOrWell);
   const isBothDrums = showChlorinationPoint && cl.chlorinationPoint === 'both';
   const selectedPointLabel = formatChlorinationPointLabel(cl.chlorinationPoint);
   const combinedTotal = isBothDrums ? computeCombinedChlorineAdded(cl) : null;
@@ -66,16 +69,125 @@ export default function ChlorineRefillFields({ fields, setFields, siteOrWell }: 
 
   return (
     <FieldSection
-      title="Chlorine Dosing Drum Refill"
+      title={isDirectManual ? 'Direct / Manual Chlorination (Channel / Tank)' : 'Chlorine Dosing Drum Refill'}
       tone="teal"
       badge={
-        showChlorinationPoint && selectedPointLabel ? (
+        isDirectManual ? (
+          <Badge size="sm" tone="warn">Direct Manual</Badge>
+        ) : showChlorinationPoint && selectedPointLabel ? (
           <Badge size="sm" tone="info">
             {selectedPointLabel}
           </Badge>
         ) : undefined
       }
     >
+      <div className="field-subpanel">
+        <span className="section-eyebrow">Dosing method</span>
+        <div className="row-wrap" role="group" aria-label="Dosing method">
+          <ChipButton
+            active={!isDirectManual}
+            tone="info"
+            onClick={() => patch({ dosingMethod: 'dosing_drum' })}
+          >
+            {!isDirectManual ? '✓ ' : ''}Dosing Drum Refill
+          </ChipButton>
+          <ChipButton
+            active={isDirectManual}
+            tone="warn"
+            onClick={() => patch({ dosingMethod: 'direct_manual' })}
+          >
+            {isDirectManual ? '✓ ' : ''}Direct / Manual Dosing (Channel / Tank)
+          </ChipButton>
+        </div>
+        <span className="text-secondary-xs">
+          {isDirectManual
+            ? 'For emergency bypass or shock chlorination directly into a channel or tank. Still deducts automatically from plant inventory.'
+            : 'Standard dosing drum mixing and refill tracking.'}
+        </span>
+      </div>
+
+      {isDirectManual ? (
+        <div className="stack-sm">
+          <div className="field-subpanel">
+            <span className="section-eyebrow">Target Channel / Tank *</span>
+            <div className="row-wrap" role="group" aria-label="Target Channel / Tank">
+              {DIRECT_DOSING_TARGETS.map((target) => (
+                <ChipButton
+                  key={target}
+                  size="sm"
+                  active={cl.directTarget === target}
+                  onClick={() => patch({ directTarget: target })}
+                >
+                  {cl.directTarget === target ? `✓ ${target}` : target}
+                </ChipButton>
+              ))}
+            </div>
+            <FormField label="Target location name *">
+              <input
+                className="input"
+                value={cl.directTarget}
+                onChange={(e) => patch({ directTarget: e.target.value })}
+                placeholder="e.g. Channel Tank, Wakeboard Channel, Clarifier"
+              />
+            </FormField>
+          </div>
+
+          <div className="form-grid-sm">
+            <FormField label="Chlorine type *">
+              <select
+                className="input"
+                value={cl.chemicalType}
+                onChange={(e) => {
+                  const chemical = CHLORINE_CHEMICALS.find((c) => c.name === e.target.value);
+                  patch({ chemicalType: e.target.value, ...(chemical ? { amountUnit: chemical.unit } : {}) });
+                }}
+              >
+                <option value="">— Select —</option>
+                {CHLORINE_CHEMICALS.map((c) => (
+                  <option key={c.name} value={c.name}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </FormField>
+            {numberInput('Chlorine dosed *', cl.amountAdded, (v) => patch({ amountAdded: v }), 'e.g. 2')}
+            <FormField label="Unit">
+              <select
+                className="input"
+                value={cl.amountUnit}
+                onChange={(e) => patch({ amountUnit: e.target.value as ChlorineAmountUnit })}
+              >
+                <option value="kg" disabled={expectedUnit === 'L'}>Kilograms (kg)</option>
+                <option value="L" disabled={expectedUnit === 'kg'}>Liters (L)</option>
+              </select>
+            </FormField>
+          </div>
+
+          <div className="field-subpanel">
+            <span className="section-eyebrow">Reason / Workaround (optional)</span>
+            <div className="row-wrap" role="group" aria-label="Manual dosing reason">
+              {MANUAL_DOSING_REASONS.map((reason) => (
+                <ChipButton
+                  key={reason}
+                  size="sm"
+                  active={cl.manualDosingReason === reason}
+                  onClick={() => patch({ manualDosingReason: reason })}
+                >
+                  {cl.manualDosingReason === reason ? `✓ ${reason}` : reason}
+                </ChipButton>
+              ))}
+            </div>
+            <input
+              className="input"
+              aria-label="Manual dosing reason details"
+              value={cl.manualDosingReason}
+              onChange={(e) => patch({ manualDosingReason: e.target.value })}
+              placeholder="e.g. Dosing pump clogged / temporary channel chlorination…"
+            />
+          </div>
+        </div>
+      ) : (
+        <>
       {showChlorinationPoint && (
         <div className="field-subpanel">
           <span className="section-eyebrow">Chlorination point *</span>
@@ -304,6 +416,8 @@ export default function ChlorineRefillFields({ fields, setFields, siteOrWell }: 
             </FormField>
             {numberInput('Water added (L)', cl.waterAddedLiters, (v) => patch({ waterAddedLiters: v }))}
           </div>
+        </>
+      )}
         </>
       )}
 

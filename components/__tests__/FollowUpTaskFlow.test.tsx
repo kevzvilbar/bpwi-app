@@ -1,12 +1,19 @@
+import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import DetailFlagBox from '@/components/activities/DetailFlagBox';
 import DetailFollowUpSection from '@/components/activities/DetailFollowUpSection';
+import JobOrderAttemptsList from '@/components/activities/JobOrderAttemptsList';
+import MonitorAlertBar from '@/components/activities/MonitorAlertBar';
 import { ActivityDetailFooter } from '@/components/activities/ActivityDetailPanel';
 import ActivityFeedList from '@/components/activities/ActivityFeedList';
 import FollowUpTaskModal, { type FollowUpModalSource } from '@/components/activities/FollowUpTaskModal';
+import ChlorineRefillFields from '@/components/ChlorineRefillFields';
+import ShiftHandoversTab from '@/components/ShiftHandoversTab';
+import { INITIAL_ACTIVITY_DETAIL_FIELDS } from '@/lib/activity-logger-details';
 import type { DailyActivityRow, JobOrderRow } from '@/lib/activity-types';
+import type { JobOrderAttemptSummary } from '@/lib/job-order-attempts';
 
 const createJobOrderRowMock = vi.fn();
 const updateJobOrderDetailsRowMock = vi.fn();
@@ -389,5 +396,107 @@ describe('Follow-up Task Flow', () => {
     expect(onCancel).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Confirm Cancel' }));
     expect(onCancel).toHaveBeenCalledWith(baseJo);
+  });
+
+  it('renders JobOrderAttemptsList with attempt count, duration, and Still Down badge', () => {
+    const attempt: DailyActivityRow = {
+      ...baseAct,
+      id: 'act-attempt-1',
+      activity_type: 'equipment_repair',
+      job_order_id: baseJo.id,
+      started_at: '2026-12-14T00:00:00.000Z',
+      completed_at: '2026-12-14T00:55:00.000Z',
+      details: {
+        equipmentName: 'Chlorine Dosing Pump',
+        actionTaken: 'Flushed injection tubing; check valve still seized',
+        statusAfterRepair: 'Still Down / Needs Parts',
+      },
+    };
+    const opBy = new Map([['op-1', { full_name: 'Jose Marie Alipala Jr' }]]);
+
+    render(<JobOrderAttemptsList attempts={[attempt]} opBy={opBy} />);
+
+    expect(screen.getByText(/1 repair attempt · 55 min logged/)).toBeTruthy();
+    expect(screen.getByText('Still Down / Needs Parts')).toBeTruthy();
+    expect(screen.getByText(/Flushed injection tubing; check valve still seized/)).toBeTruthy();
+  });
+
+  it('supports Direct / Manual Dosing mode inside ChlorineRefillFields', async () => {
+    const user = userEvent.setup();
+    function Harness() {
+      const [fields, setFields] = useState(INITIAL_ACTIVITY_DETAIL_FIELDS);
+      return <ChlorineRefillFields fields={fields} setFields={setFields} siteOrWell="Pavia Plant" />;
+    }
+
+    render(<Harness />);
+    await user.click(screen.getByRole('button', { name: /Direct \/ Manual Dosing \(Channel \/ Tank\)/ }));
+
+    expect(screen.getByLabelText('Target location name *')).toBeTruthy();
+    expect(screen.queryByText(/Drum level measured in/)).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Channel Tank' }));
+    expect((screen.getByLabelText('Target location name *') as HTMLInputElement).value).toBe('Channel Tank');
+  });
+
+  it('shows Still Down alert in MonitorAlertBar and carries over into ShiftHandoversTab', async () => {
+    const user = userEvent.setup();
+    const onOpenJos = vi.fn();
+    const stillDownItem: JobOrderAttemptSummary = {
+      jo: baseJo,
+      attempts: [baseAct],
+      attemptCount: 1,
+      totalMinutes: 55,
+      latestStatusAfterRepair: 'Still Down / Needs Parts',
+      isStillDown: true,
+      latestEquipmentName: 'Chlorine Dosing Pump',
+    };
+
+    render(
+      <>
+        <MonitorAlertBar
+          isAdmin={false}
+          showSetupHealth={false}
+          schemaWarning=""
+          showPaviaDue={false}
+          canLogPavia={false}
+          today="2026-12-14"
+          onDismissPavia={vi.fn()}
+          facilityStatuses={[]}
+          myFlagged={[]}
+          firstFlaggedReviewer={null}
+          onFixFlagged={vi.fn()}
+          onShowFlagged={vi.fn()}
+          stillDownJobOrders={[stillDownItem]}
+          onOpenJobOrders={onOpenJos}
+        />
+        <ShiftHandoversTab
+          orgId="org-1"
+          userId="user-op1"
+          operatorId="op-1"
+          date="2026-12-14"
+          canLogHandover
+          dateActivities={[baseAct]}
+          idleOnDutyCount={0}
+          openHighJos={1}
+          overduePms={0}
+          handovers={[]}
+          operators={[{ id: 'op-1', full_name: 'Jose Marie Alipala Jr' }]}
+          stationAreas={[{ id: 'area-pl', code: 'PL' }]}
+          opBy={new Map([['op-1', { id: 'op-1', full_name: 'Jose Marie Alipala Jr' }]])}
+          areaBy={new Map([['area-pl', { id: 'area-pl', code: 'PL' }]])}
+          stillDownJobOrders={[stillDownItem]}
+          onHandoverCreated={vi.fn()}
+          onBannerMsg={vi.fn()}
+        />
+      </>,
+    );
+
+    expect(screen.getByText(/Equipment still down:/)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Open Job Orders' }));
+    expect(onOpenJos).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole('button', { name: 'Carry Over to Pending Items' }));
+    const pendingInput = screen.getByPlaceholderText('Items for incoming shift') as HTMLInputElement;
+    expect(pendingInput.value).toContain('[STILL DOWN] JO-202612-001');
   });
 });

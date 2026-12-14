@@ -13,6 +13,7 @@ import {
   type FacilityStatus,
 } from '@/lib/facility-outage';
 import { ACTIVITY_BY_ID, type DailyActivityRow } from '@/lib/activity-types';
+import { formatAttemptDurationLabel, type JobOrderAttemptSummary } from '@/lib/job-order-attempts';
 import type { ActivityResolvedReview } from '@/lib/activity-report-parameters';
 import { describeSampleCleanupHealth } from '@/lib/sample-logs';
 import type { SetupIssue } from '@/lib/setup-health';
@@ -55,6 +56,8 @@ export interface MonitorAlertBarProps {
   /** Day currently on screen, so the bar can say when a log is from another day. */
   currentDate?: string;
   onShowRevised?: () => void;
+  stillDownJobOrders?: readonly JobOrderAttemptSummary[];
+  onOpenJobOrders?: () => void;
 }
 
 /**
@@ -78,6 +81,8 @@ export default function MonitorAlertBar({
   revisedToReview = [],
   currentDate,
   onShowRevised,
+  stillDownJobOrders = [],
+  onOpenJobOrders,
 }: MonitorAlertBarProps) {
   const [setupIssues, setSetupIssues] = useState<SetupIssue[]>([]);
   const [cleanupMsg, setCleanupMsg] = useState<string | null>(null);
@@ -226,6 +231,40 @@ export default function MonitorAlertBar({
               </span>
             </li>
           ))}
+        </ul>
+      ),
+    });
+  }
+
+  if (stillDownJobOrders.length > 0) {
+    items.push({
+      id: 'still-down-jo',
+      tone: 'danger',
+      priority: 1,
+      summary: (
+        <span>
+          <b>Equipment still down:</b> {stillDownJobOrders.length} open repair task
+          {stillDownJobOrders.length === 1 ? '' : 's'} remain unresolved (temporary workaround active).
+        </span>
+      ),
+      action: onOpenJobOrders ? (
+        <button type="button" className="btn btn-primary btn-xs" onClick={onOpenJobOrders}>
+          Open Job Orders
+        </button>
+      ) : undefined,
+      details: (
+        <ul className="monitor-alert-sublist">
+          {stillDownJobOrders.map((item) => {
+            const dur = formatAttemptDurationLabel(item.totalMinutes);
+            return (
+              <li key={item.jo.id}>
+                <b>{item.jo.jo_number}</b> — {item.latestEquipmentName ?? item.jo.title}
+                {item.jo.site_or_well ? ` (${item.jo.site_or_well})` : ''} · {item.attemptCount} attempt
+                {item.attemptCount === 1 ? '' : 's'}
+                {dur ? ` (${dur})` : ''}
+              </li>
+            );
+          })}
         </ul>
       ),
     });
