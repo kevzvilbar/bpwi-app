@@ -9,17 +9,18 @@ This document is the day-one operational handover for incoming maintainers. It c
 - **Setup, env vars & local bootstrap:** [`README.md`](README.md)
 - **Security model, single-tenant architecture, RLS, triggers & RBAC matrix:** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 - **Photo retention & telemetry PII scrub policy:** [`docs/PRIVACY_AND_RETENTION.md`](docs/PRIVACY_AND_RETENTION.md)
-- **Full SQL migration index (`001`–`082`):** [`supabase/migrations/README.md`](supabase/migrations/README.md)
+- **Full SQL migration index (`001`–`083`):** [`supabase/migrations/README.md`](supabase/migrations/README.md)
 
 ---
 
 ## 1. Current Release State & Deployment Action Items
 
-- **Latest database migration:** [`supabase/migrations/082_table_driven_setup_health.sql`](supabase/migrations/082_table_driven_setup_health.sql)
-- **Action required before deploying frontend:** Apply migrations through `082` via `supabase db push` or the Supabase SQL Editor (full index in [`supabase/migrations/README.md`](supabase/migrations/README.md)). Recent milestone summary:
+- **Latest database migration:** [`supabase/migrations/083_followup_job_orders_and_head_dispatch.sql`](supabase/migrations/083_followup_job_orders_and_head_dispatch.sql)
+- **Action required before deploying frontend:** Apply migrations through `083` via `supabase db push` or the Supabase SQL Editor (full index in [`supabase/migrations/README.md`](supabase/migrations/README.md)). Recent milestone summary:
 
 | Migration(s) | Key Change & Deployment Notes |
 | --- | --- |
+| `083` | Adds `job_orders.source_activity_id` (linking Pending follow-up tasks back to flagged or verified daily activities), enables Department Heads (`manager`) to dispatch and update real `job_orders` (DELETE remains admin-only), adds `notify_on_job_order_created()` notifications for assigned operators, and registers `083` probes in `setup_health_probes`. |
 | `082` | Replaces the hardcoded `VALUES` list inside `setup_health()` with a declarative, service-role-only probe registry (`setup_health_probes`) and closed-whitelist evaluator (`eval_setup_health_probe()`), so future migrations register probes with a single `INSERT ... ON CONFLICT DO UPDATE` instead of copying the full function body. |
 | `081` | Department heads/admins can flag a Noted incident report for revision with a required note: it returns to its creator (`reported_by`), who gets an "Incident Report Flagged for Revision" notification, edits and resubmits; the noting is cleared and a head must note it again. A head cannot flag their own report; `setup_health()` probe. |
 | `080` | Noted incident reports can be re-edited by the reporter, department heads and admins: an edit sends the report back to Pending Note (`submitted`) and clears the head's noted name/time/signature so it must be noted again; heads are notified; `setup_health()` probe. |

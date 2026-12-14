@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { addIsoDays as addDays, fmtTimeManila, formatShortDayDate, manilaNowMinutes } from '@/lib/date';
 import { isValidCoordinate } from '@/lib/route-footprints';
@@ -9,6 +9,7 @@ import { resolveActivityReviewer } from '@/lib/activity-report-parameters';
 import { buildDailyAccomplishmentChecks } from '@/lib/accomplishment-compliance';
 import ActivityFeedCard from '@/components/ActivityFeedCard';
 import { ActivityDetailFooter, ActivityDetailPanel } from '@/components/activities/ActivityDetailPanel';
+import FollowUpTaskModal, { buildOpenFollowUpMap, type FollowUpModalSource } from '@/components/activities/FollowUpTaskModal';
 import DetailReviewQueueBar from '@/components/activities/DetailReviewQueueBar';
 import DailyAccomplishmentChecks from '@/components/activities/DailyAccomplishmentChecks';
 import DutyMatrixSection from '@/components/activities/DutyMatrixSection';
@@ -29,6 +30,19 @@ const ShiftHandoversTab = dynamic(() => import('@/components/ShiftHandoversTab')
 
 export default function ActivitiesMonitor(p: ActivitiesMonitorProps) {
   const s = useActivitiesMonitorState(p);
+  const [followUpSource, setFollowUpSource] = useState<FollowUpModalSource | null>(null);
+  const canCreateFollowUp = p.isAdmin || p.role === 'manager';
+  const openFollowUpByActId = useMemo(() => buildOpenFollowUpMap(s.jobOrders), [s.jobOrders]);
+  const selectedFollowUps = useMemo(
+    () => (s.selectedActivity ? s.jobOrders.filter((jo) => jo.source_activity_id === s.selectedActivity!.id) : []),
+    [s.jobOrders, s.selectedActivity],
+  );
+  const handleFulfillJo = (jo: typeof s.jobOrders[number]) => {
+    s.setSelectedActivityId(null);
+    s.setLinkedJoForLog(jo);
+    s.setLoggerLeadOpId(jo.assigned_operator_ids?.[0] ?? p.operatorId);
+    s.setLoggerOpen(true);
+  };
   const nonWorkingAreaIds = useMemo(
     () =>
       new Set(
@@ -242,6 +256,7 @@ export default function ActivitiesMonitor(p: ActivitiesMonitorProps) {
             selectedVerifiableRows={s.selectedVerifiableRows}
             selectedIdSet={s.selectedIdSet}
             selectedActivityId={s.selectedActivityId}
+            openFollowUpByActId={openFollowUpByActId}
             focusedRowIdx={s.focusedRowIdx}
             bulkVerifying={s.bulkVerifying}
             onSetSelectedIds={s.setSelectedIds}
@@ -275,7 +290,7 @@ export default function ActivitiesMonitor(p: ActivitiesMonitorProps) {
 
       {s.tab === 'job-orders' && (
         <JobOrdersTab
-          orgId={p.orgId} userId={p.userId} canManageJo={s.canManageJo} canManageRealJo={p.isAdmin} canLogActivity={p.canLogActivity} canLogSample={p.canLogSampleActivity} role={p.role} userSignatureData={s.mySignature}
+          orgId={p.orgId} userId={p.userId} canManageJo={s.canManageJo} canManageRealJo={canCreateFollowUp} canLogActivity={p.canLogActivity} canLogSample={p.canLogSampleActivity} role={p.role} userSignatureData={s.mySignature}
           joFilter={s.joFilter} onChangeJoFilter={s.setJoFilter} filteredJobOrders={s.filteredJobOrders} operators={p.operators} stationAreas={s.stationAreas} opBy={s.opBy} areaBy={s.areaBy}
           onJobOrderCreated={(jo) => s.setJobOrders((prev) => [jo, ...prev])}
           onJobOrderUpdated={(jo) => s.setJobOrders((prev) => prev.map((x) => (x.id === jo.id ? jo : x)))}
@@ -363,6 +378,8 @@ export default function ActivitiesMonitor(p: ActivitiesMonitorProps) {
               onPrint={(mode) => s.setPrintState({ mode, activity: s.selectedActivity! })}
               onEdit={() => s.openEditLogger(s.selectedActivity!)}
               onDelete={() => s.setPendingDeleteAct(s.selectedActivity!)}
+              canCreateFollowUp={canCreateFollowUp}
+              onCreateFollowUp={() => s.selectedActivity && setFollowUpSource({ act: s.selectedActivity, fromFlag: false })}
             />
           ) : undefined
         }
@@ -402,6 +419,17 @@ export default function ActivitiesMonitor(p: ActivitiesMonitorProps) {
                   if (ok) s.detailQueue.advanceAfterAction(targetId);
                 });
               }}
+              onConfirmFlagAndFollowUp={canCreateFollowUp ? () => {
+                const target = s.selectedActivity!;
+                const reason = s.flagReason;
+                void s.updateActivityVerification(target, 'flagged', reason).then((ok) => {
+                  if (ok) setFollowUpSource({ act: { ...target, status: 'flagged', review_note: reason || target.review_note }, initialReason: reason, fromFlag: true });
+                });
+              } : undefined}
+              followUps={selectedFollowUps}
+              opBy={s.opBy}
+              canLogActivity={p.canLogActivity}
+              onFulfillJobOrder={handleFulfillJo}
             />
           </div>
         )}
@@ -437,6 +465,16 @@ export default function ActivitiesMonitor(p: ActivitiesMonitorProps) {
         confirmLabel={s.deletingAct ? 'Deleting…' : 'Delete log'} tone="danger" busy={s.deletingAct}
         onCancel={() => s.setPendingDeleteAct(null)}
         onConfirm={() => { if (s.pendingDeleteAct) void s.handleDeleteActivity(s.pendingDeleteAct); }}
+      />
+
+      <FollowUpTaskModal
+        open={followUpSource !== null} source={followUpSource} orgId={p.orgId} userId={p.userId}
+        userSignatureData={s.mySignature} operators={p.operators} areas={s.stationAreas}
+        onClose={() => setFollowUpSource(null)} onError={s.handleExternalBannerMsg}
+        onCreated={(jo) => {
+          s.setJobOrders((prev) => [jo, ...prev]);
+          s.handleExternalBannerMsg(`✓ Pending follow-up task created (${jo.jo_number}).`);
+        }}
       />
     </div>
   );

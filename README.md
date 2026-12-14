@@ -8,7 +8,7 @@
    supabase link --project-ref <your-project-ref>
    supabase db push
    ```
-   (Run `supabase db push`, or run `supabase/migrations/001_init.sql` through `082_table_driven_setup_health.sql` in ascending order in the SQL Editor; see [`supabase/migrations/README.md`](supabase/migrations/README.md). Each deployment is **single-tenant** — one organization per Supabase project; see [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#11-single-tenant-tenancy-model).)
+   (Run `supabase db push`, or run `supabase/migrations/001_init.sql` through `083_followup_job_orders_and_head_dispatch.sql` in ascending order in the SQL Editor; see [`supabase/migrations/README.md`](supabase/migrations/README.md). Each deployment is **single-tenant** — one organization per Supabase project; see [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#11-single-tenant-tenancy-model).)
 2. Bootstrap the organization and initial admin (sign-ups never auto-promote to `admin`):
    - First, initialize the organization in the Supabase SQL Editor:
      ```sql
@@ -87,7 +87,7 @@ Permissions are computed in [`lib/permissions.ts`](lib/permissions.ts) and enfor
 | Schedule Generator (`/generate`) | Yes | Yes | No | No | No |
 | Daily Field Activity Logs (`/field`, `/mobile`, `/activities`) | Real + Sample | Verify / Flag only | Sample only + Verify / Flag | Real logs | Read |
 | Close / Reopen PM Tasks (`/pm`, `/field`) | Yes | Yes | Only w/ Active Edit Grant | Yes | No |
-| Job Orders, Handovers & Reports | Full | Read | Sample only + Check/Return Reports | Close JO / Handover / Reports | Handovers & Reports only (no Job Orders) |
+| Job Orders, Handovers & Reports | Full | Read | Create/Update JO + Sample + Check/Return Reports | Close JO / Handover / Reports | Handovers & Reports only (no Job Orders) |
 | Organization Chart (`/org`) | Full + Restructure | View only | Edit positions/assignments | No | No |
 | Operators, Setup & User Roles (`/operators`) | Full | No | No | No | No |
 
@@ -113,4 +113,4 @@ To include the authenticated offline-sync and proposal/approval workflow tests i
 - [System & Security Architecture (`docs/ARCHITECTURE.md`)](docs/ARCHITECTURE.md) — App Router layout, defense-in-depth Postgres/CSP architecture, RBAC role matrix, and operations/DR runbook.
 - [Staging E2E (`docs/STAGING_E2E.md`)](docs/STAGING_E2E.md) — dedicated staging project setup, GitHub secrets, safety guard, and CI job for the authenticated workflow tests.
 - [Privacy & Data Retention (`docs/PRIVACY_AND_RETENTION.md`)](docs/PRIVACY_AND_RETENTION.md) — RA 10173 data inventory, 24h/30d/365d retention & scrubbing schedules, and admin execution guide.
-- [Supabase Migrations Index (`supabase/migrations/README.md`)](supabase/migrations/README.md) — Ordered migration guide (`001`–`082`) and RLS test conventions.
+- [Supabase Migrations Index (`supabase/migrations/README.md`)](supabase/migrations/README.md) — Ordered migration guide (`001`–`083`) and RLS test conventions.

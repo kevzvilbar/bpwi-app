@@ -8,6 +8,7 @@ import {
   buildOwnActivityOrFilter,
   DAILY_ACTIVITY_LIST_COLUMNS,
   JOB_ORDER_COLUMNS,
+  JOB_ORDER_COLUMNS_LEGACY,
   PM_TASK_MONITOR_COLUMNS,
   PM_TASK_MONITOR_COLUMNS_LEGACY,
   SHIFT_HANDOVER_COLUMNS,
@@ -44,6 +45,10 @@ function addDays(d: string, n: number) {
   return t.toISOString().slice(0, 10);
 }
 
+function castJobOrderRows(rows: unknown[] | null | undefined): JobOrderRow[] {
+  return (rows ?? []) as JobOrderRow[];
+}
+
 async function fetchAllOpenJobOrders(
   sb: Awaited<ReturnType<typeof getProfile>>['sb'],
 ): Promise<{ data: JobOrderRow[]; error: { message: string } | null }> {
@@ -53,15 +58,28 @@ async function fetchAllOpenJobOrders(
   for (let page = 0; page < MAX_PAGES; page += 1) {
     const from = page * PAGE_SIZE;
     const to = from + PAGE_SIZE - 1;
-    const res = await sb
+    const primary = await sb
       .from('job_orders')
       .select(JOB_ORDER_COLUMNS)
       .in('status', ['pending', 'in_progress'])
       .order('created_at', { ascending: false })
       .order('id', { ascending: true })
       .range(from, to);
-    if (res.error) return { data: [], error: res.error };
-    const chunk = (res.data ?? []) as unknown as JobOrderRow[];
+    let data = castJobOrderRows(primary.data);
+    let error: { message: string } | null = primary.error;
+    if (error && /source_activity_id|42703/i.test(error.message ?? '')) {
+      const legacy = await sb
+        .from('job_orders')
+        .select(JOB_ORDER_COLUMNS_LEGACY)
+        .in('status', ['pending', 'in_progress'])
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: true })
+        .range(from, to);
+      data = castJobOrderRows(legacy.data);
+      error = legacy.error;
+    }
+    if (error) return { data: [], error };
+    const chunk = data;
     all.push(...chunk);
     if (chunk.length < PAGE_SIZE) break;
   }
@@ -138,13 +156,26 @@ export default async function ActivitiesPage({
       return q;
     })(),
     fetchAllOpenJobOrders(p.sb),
-    p.sb
-      .from('job_orders')
-      .select(JOB_ORDER_COLUMNS)
-      .not('status', 'in', '(pending,in_progress)')
-      .gte('created_at', `${joFrom}T00:00:00Z`)
-      .order('created_at', { ascending: false })
-      .limit(150),
+    (async (): Promise<{ data: JobOrderRow[]; error: { message: string } | null }> => {
+      const primary = await p.sb
+        .from('job_orders')
+        .select(JOB_ORDER_COLUMNS)
+        .not('status', 'in', '(pending,in_progress)')
+        .gte('created_at', `${joFrom}T00:00:00Z`)
+        .order('created_at', { ascending: false })
+        .limit(150);
+      if (primary.error && /source_activity_id|42703/i.test(primary.error.message ?? '')) {
+        const legacy = await p.sb
+          .from('job_orders')
+          .select(JOB_ORDER_COLUMNS_LEGACY)
+          .not('status', 'in', '(pending,in_progress)')
+          .gte('created_at', `${joFrom}T00:00:00Z`)
+          .order('created_at', { ascending: false })
+          .limit(150);
+        return { data: castJobOrderRows(legacy.data), error: legacy.error };
+      }
+      return { data: castJobOrderRows(primary.data), error: primary.error };
+    })(),
     p.sb
       .from('shift_handovers')
       .select(SHIFT_HANDOVER_COLUMNS)
@@ -227,7 +258,7 @@ export default async function ActivitiesPage({
   const joError = openJoRes.error ?? recentClosedJoRes.error;
   const mergedJobOrders = joError
     ? []
-    : mergeJobOrders(openJoRes.data, (recentClosedJoRes.data ?? []) as unknown as JobOrderRow[]);
+    : mergeJobOrders(openJoRes.data, recentClosedJoRes.data);
 
   let pmTasksData = pmPrimary.data ?? [];
   let pmError = pmPrimary.error;

@@ -84,6 +84,7 @@ import {
   hydratePlantMeterRepairDetails,
   type PlantMeterRepairFormState,
 } from './activities/plant-meter-repair.ts';
+import { INITIAL_EQUIPMENT_REPAIR_STATE, hydrateEquipmentRepairDetails, type EquipmentRepairFormState } from './activities/equipment-repair.ts';
 
 export type {
   ActivityDetailFieldsState,
@@ -100,6 +101,7 @@ export type {
   HaulingCycleItem,
   LeakVolumeLossFormState,
   PlantMeterRepairFormState,
+  EquipmentRepairFormState,
   ProductionMeterFormState,
   StockTransferFormState,
   TankCleaningFormDetails,
@@ -218,6 +220,7 @@ export const INITIAL_ACTIVITY_DETAIL_FIELDS: ActivityDetailFieldsState = {
   productionMeter: INITIAL_PRODUCTION_METER_STATE,
   desludging: INITIAL_DESLUDGING_STATE,
   plantMeterRepair: INITIAL_PLANT_METER_REPAIR_STATE,
+  equipmentRepair: INITIAL_EQUIPMENT_REPAIR_STATE,
 };
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
@@ -297,6 +300,7 @@ export function mergeActivityDetailDefaults(
       ...INITIAL_PLANT_METER_REPAIR_STATE,
       ...(isRecord(src.plantMeterRepair) ? src.plantMeterRepair : {}),
     },
+    equipmentRepair: { ...INITIAL_EQUIPMENT_REPAIR_STATE, ...(isRecord(src.equipmentRepair) ? src.equipmentRepair : {}) },
     blowOffs:
       Array.isArray(src.blowOffs) && src.blowOffs.length > 0
         ? src.blowOffs
@@ -457,6 +461,7 @@ export function hydrateActivityDetailFields(
   next.productionMeter = hydrateProductionMeterDetails(d);
   next.desludging = hydrateDesludgingDetails(d);
   next.plantMeterRepair = hydratePlantMeterRepairDetails(d);
+  next.equipmentRepair = hydrateEquipmentRepairDetails(d);
 
   return next;
 }

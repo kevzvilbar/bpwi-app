@@ -26,8 +26,11 @@ export const DAILY_ACTIVITY_GENSET_COLUMNS_056 =
 export const DAILY_ACTIVITY_WATER_LOSS_COLUMNS =
   'id, activity_date, activity_type, status, area_code_id, site_or_well, lead_operator_id, crew_operator_ids, verified_by, started_at, completed_at, details, is_sample';
 
-export const JOB_ORDER_COLUMNS =
+export const JOB_ORDER_COLUMNS_LEGACY =
   'id, organization_id, jo_number, title, activity_type, priority, area_code_id, site_or_well, block_lot, account_number, account_name, contact_number, description, assigned_operator_ids, deadline, estimated_hours, status, tat_justification, created_by, completed_at, is_sample, sample_expires_at, created_at, updated_at';
+
+export const JOB_ORDER_COLUMNS =
+  'id, organization_id, jo_number, title, activity_type, priority, area_code_id, site_or_well, block_lot, account_number, account_name, contact_number, description, assigned_operator_ids, deadline, estimated_hours, status, source_activity_id, tat_justification, created_by, completed_at, is_sample, sample_expires_at, created_at, updated_at';
 
 export const JOB_ORDER_KPI_COLUMNS =
   'id, assigned_operator_ids, status, created_at, completed_at, deadline';

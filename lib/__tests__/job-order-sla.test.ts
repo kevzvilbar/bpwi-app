@@ -12,8 +12,8 @@ import {
 import { mapActivityToFormColumn } from '../accomplishment-form.ts';
 
 describe('BPWI Job Order SLA Standards', () => {
-  it('defines all 9 official SLA standards with exact durations and urgent priority for 24h complaints/leaks', () => {
-    assert.equal(JOB_ORDER_SLA_STANDARDS.length, 9);
+  it('defines all 10 official SLA standards with exact durations and urgent priority for 24h complaints/leaks', () => {
+    assert.equal(JOB_ORDER_SLA_STANDARDS.length, 10);
 
     const expected: Array<[string, number, number, 'high' | 'medium', string]> = [
       ['new_connection', 5, 120, 'medium', 'meter_inst'],
@@ -25,6 +25,7 @@ describe('BPWI Job Order SLA Standards', () => {
       ['meter_replacement', 3, 72, 'medium', 'meter_replacement'],
       ['valve_replacement', 3, 72, 'medium', 'valve_replacement'],
       ['meter_testing', 5, 120, 'medium', 'meter_test'],
+      ['equipment_repair', 1, 24, 'high', 'equipment_repair'],
     ];
 
     for (const [id, days, hours, priority, activityType] of expected) {

@@ -5,7 +5,7 @@ import {
   ACCOMPLISHMENT_REPORT_COLUMNS,
   ACCOMPLISHMENT_REPORT_COLUMNS_058,
   DAILY_ACTIVITY_LIST_COLUMNS,
-  JOB_ORDER_COLUMNS,
+  JOB_ORDER_COLUMNS, JOB_ORDER_COLUMNS_LEGACY,
   PAVIA_DAILY_READING_SYNC_COLUMNS,
   PAVIA_DAILY_READING_SYNC_COLUMNS_LEGACY,
   PM_TASK_COLUMNS,
@@ -17,7 +17,7 @@ function syncReturnColumnsForTable(table: 'daily_activities' | 'accomplishment_r
   if (table === 'accomplishment_reports') {
     return legacyCols ? ACCOMPLISHMENT_REPORT_COLUMNS : ACCOMPLISHMENT_REPORT_COLUMNS_058;
   }
-  return JOB_ORDER_COLUMNS;
+  return legacyCols ? JOB_ORDER_COLUMNS_LEGACY : JOB_ORDER_COLUMNS;
 }
 
 export const OFFLINE_BLOB_PREFIX = 'offline-blob://';
@@ -252,7 +252,7 @@ function isMissingWave2SyncColumnError(err: { code?: string; message?: string } 
   if (!err) return false;
   if (err.code === '42703' || err.code === 'PGRST204') return true;
   const msg = err.message ?? '';
-  return /(?:location_id|genset_id|genset_assigned_at|prepared_signature_data|verified_signature_data|checked_signature_data).*(?:does not exist|schema cache)/i.test(msg);
+  return /(?:location_id|genset_id|genset_assigned_at|source_activity_id|prepared_signature_data|verified_signature_data|checked_signature_data).*(?:does not exist|schema cache)/i.test(msg);
 }
 
 async function updateWithOptimisticConcurrency(

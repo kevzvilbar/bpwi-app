@@ -270,6 +270,7 @@ export type JobOrderRow = {
   deadline: string | null;
   estimated_hours: number | null;
   status: 'pending' | 'in_progress' | 'completed' | 'cancelled';
+  source_activity_id?: string | null;
   tat_justification: string | null;
   created_by: string | null;
   completed_at: string | null;

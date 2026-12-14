@@ -22,6 +22,8 @@ import { STOCK_TRANSFER_ACTIVITY_TYPE } from '@/lib/stock-transfer';
 import { PRODUCTION_METER_ACTIVITY_TYPE } from '@/lib/production-meter-reading';
 import { PLANT_METER_REPAIR_ACTIVITY_TYPE } from '@/lib/activities/plant-meter-repair';
 import PlantMeterRepairFields from '@/components/pavia-plant/PlantMeterRepairFields';
+import { EQUIPMENT_REPAIR_ACTIVITY_TYPE } from '@/lib/activities/equipment-repair';
+import { EquipmentRepairFields } from '@/components/activity-fields/EquipmentRepairFields';
 import BackwashFields from '@/components/activity-fields/BackwashFields';
 import {
   MeterFieldActivityFields,
@@ -139,6 +141,7 @@ const ACTIVITY_FIELD_RENDERERS: Record<string, FieldRenderer> = {
   backwash: (p) => <BackwashFields fields={p.fields} setFields={p.setFields} siteOrWell={p.siteOrWell} />,
   [DESLUDGING_ACTIVITY_TYPE]: (p) => <DesludgingFields fields={p.fields} setFields={p.setFields} />,
   [PLANT_METER_REPAIR_ACTIVITY_TYPE]: (p) => <PlantMeterRepairFields fields={p.fields} setFields={p.setFields} />,
+  [EQUIPMENT_REPAIR_ACTIVITY_TYPE]: (p) => <EquipmentRepairFields fields={p.fields} setFields={p.setFields} />,
   facility_outage: (p) => <FacilityOutageFields fields={p.fields} setFields={p.setFields} />,
   thermal_scanning: (p) => <ThermalScanningFields fields={p.fields} setFields={p.setFields} />,
   water_level_monitoring: (p) => <WaterLevelFields fields={p.fields} setFields={p.setFields} />,

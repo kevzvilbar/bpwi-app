@@ -90,6 +90,15 @@ export const JOB_ORDER_SLA_STANDARDS: readonly JobOrderSlaDef[] = [
     activityType: 'meter_test',
     description: '5 calendar days standard response',
   },
+  {
+    id: 'equipment_repair',
+    label: 'Equipment / Pump Repair & Declogging',
+    slaDays: 1,
+    slaHours: 24,
+    defaultPriority: 'high',
+    activityType: 'equipment_repair',
+    description: '24h urgent plant / pump repair & declogging',
+  },
 ];
 
 export const JOB_ORDER_SLA_BY_ID: Record<string, JobOrderSlaDef> = Object.fromEntries(

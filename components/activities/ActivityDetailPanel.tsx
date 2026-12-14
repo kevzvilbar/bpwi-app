@@ -10,7 +10,7 @@ import { resolvePumpVfdConfig } from '@/lib/pump-vfd';
 import { extractGpsMetadata, formatGpsBadgeLabel } from '@/lib/gps-accuracy';
 import { resolveActivityPhotoUrl } from '@/lib/activity-media';
 import { isValidCoordinate } from '@/lib/route-footprints';
-import { ACTIVITY_BY_ID, type DailyActivityRow } from '@/lib/activity-types';
+import { ACTIVITY_BY_ID, type DailyActivityRow, type JobOrderRow } from '@/lib/activity-types';
 import { formatTelemetryFromRegistry, getSpecialPrintDef, type ActivityPrintMode } from '@/lib/activities/registry';
 import { formatTelemetrySummary } from '@/lib/activity-telemetry';
 import type { ActivityResolvedReview } from '@/lib/activity-report-parameters';
@@ -18,6 +18,8 @@ import { Badge, DropdownMenu, type DropdownMenuItem } from '@/components/ui';
 import { SampleBadge } from '@/components/SampleBadge';
 import { canVerifyActivityRow } from '@/lib/sample-logs';
 import MiniLocationMap from '@/components/MiniLocationMap';
+import DetailFlagBox from './DetailFlagBox';
+import DetailFollowUpSection from './DetailFollowUpSection';
 
 export interface ActivityDetailPanelProps {
   act: DailyActivityRow;
@@ -29,7 +31,12 @@ export interface ActivityDetailPanelProps {
   flagReason: string;
   onFlagReasonChange: (reason: string) => void;
   onConfirmFlag: () => void;
+  onConfirmFlagAndFollowUp?: () => void;
   onCancelFlag: () => void;
+  followUps?: JobOrderRow[];
+  opBy?: Map<string, { full_name: string }>;
+  canLogActivity?: boolean;
+  onFulfillJobOrder?: (jo: JobOrderRow) => void;
 }
 
 export interface ActivityDetailFooterProps {
@@ -45,6 +52,8 @@ export interface ActivityDetailFooterProps {
   onPrint: (mode: ActivityPrintMode) => void;
   onEdit: () => void;
   onDelete: () => void;
+  canCreateFollowUp?: boolean;
+  onCreateFollowUp?: () => void;
 }
 
 function daysUntil(iso: string | null | undefined) {
@@ -52,13 +61,6 @@ function daysUntil(iso: string | null | undefined) {
   const ms = new Date(iso).getTime() - Date.now();
   return Math.ceil(ms / (1000 * 60 * 60 * 24));
 }
-
-const QUICK_FLAG_REASONS = [
-  'Check reading',
-  'Missing photo',
-  'Wrong site/location',
-  'Incomplete details',
-] as const;
 
 /** Structured record view rendered inside the Operations Monitor activity SlideOver. */
 export function ActivityDetailPanel({
@@ -71,7 +73,12 @@ export function ActivityDetailPanel({
   flagReason,
   onFlagReasonChange,
   onConfirmFlag,
+  onConfirmFlagAndFollowUp,
   onCancelFlag,
+  followUps,
+  opBy,
+  canLogActivity,
+  onFulfillJobOrder,
 }: ActivityDetailPanelProps) {
   const [revResult, setRevResult] = useState<{ actId: string; rows: ActivityRevisionRow[] } | null>(null);
   const def = ACTIVITY_BY_ID[act.activity_type];
@@ -212,42 +219,15 @@ export function ActivityDetailPanel({
 
       {/* Inline Flag Input */}
       {isFlagging && (
-        <div
-          className="card-pad-sm stack-xs"
-          style={{ borderRadius: 8, background: 'var(--danger-bg)', border: '1px solid var(--danger-border)' }}
-        >
-          <label className="detail-section-title u-color-var-danger-fg" htmlFor={`flag-reason-${act.id}`}>
-            Reason for flagging
-          </label>
-          <div className="detail-flag-quick-chips" role="group" aria-label="Quick flag reasons">
-            {QUICK_FLAG_REASONS.map((reason) => (
-              <button
-                key={reason}
-                type="button"
-                className={`detail-flag-chip${flagReason === reason ? ' is-active' : ''}`}
-                onClick={() => onFlagReasonChange(reason)}
-              >
-                {reason}
-              </button>
-            ))}
-          </div>
-          <div className="row-wrap u-gap-6px">
-            <input
-              id={`flag-reason-${act.id}`}
-              className="input flex-1"
-              placeholder="Explain what needs correction…"
-              value={flagReason}
-              onChange={(e) => onFlagReasonChange(e.target.value)}
-              style={{ fontSize: 12.5, minWidth: 160 }}
-            />
-            <button type="button" className="btn btn-sm" onClick={onCancelFlag}>
-              Cancel
-            </button>
-            <button type="button" className="btn btn-primary btn-sm" onClick={onConfirmFlag}>
-              Confirm Flag
-            </button>
-          </div>
-        </div>
+        <DetailFlagBox
+          actId={act.id}
+          isSample={act.is_sample}
+          flagReason={flagReason}
+          onFlagReasonChange={onFlagReasonChange}
+          onCancelFlag={onCancelFlag}
+          onConfirmFlag={onConfirmFlag}
+          onConfirmFlagAndFollowUp={onConfirmFlagAndFollowUp}
+        />
       )}
 
       {/* Supervisor Note */}
@@ -363,6 +343,15 @@ export function ActivityDetailPanel({
         );
       })()}
 
+      {followUps && followUps.length > 0 && opBy && onFulfillJobOrder && (
+        <DetailFollowUpSection
+          followUps={followUps}
+          opBy={opBy}
+          canLogActivity={Boolean(canLogActivity)}
+          onFulfillJobOrder={onFulfillJobOrder}
+        />
+      )}
+
       {/* History Timeline */}
       <div className="detail-section">
         <span className="detail-section-title">History Timeline</span>
@@ -438,6 +427,8 @@ export function ActivityDetailFooter({
   onPrint,
   onEdit,
   onDelete,
+  canCreateFollowUp,
+  onCreateFollowUp,
 }: ActivityDetailFooterProps) {
   const canVerifyThisRow = canVerifyActivityRow(act, canVerifyActivity, currentUserId);
   const specialPrint = getSpecialPrintDef(act.activity_type);
@@ -472,6 +463,11 @@ export function ActivityDetailFooter({
         {canVerifyActivity && !act.is_sample && act.status !== 'flagged' && (
           <button type="button" className="btn btn-sm btn-danger-soft" onClick={onToggleFlag}>
             Flag
+          </button>
+        )}
+        {canCreateFollowUp && !act.is_sample && onCreateFollowUp && (
+          <button type="button" className="btn btn-sm" onClick={onCreateFollowUp}>
+            + Follow-up
           </button>
         )}
         <button type="button" className="btn btn-sm" onClick={() => onPrint('activity')}>

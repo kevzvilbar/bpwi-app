@@ -1,8 +1,23 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { JobOrderRow, ShiftHandoverRow } from './activity-types.ts';
 import { getErrorMessage } from './error-utils.ts';
-import { JOB_ORDER_COLUMNS, SHIFT_HANDOVER_COLUMNS } from './query-columns.ts';
+import { JOB_ORDER_COLUMNS, JOB_ORDER_COLUMNS_LEGACY, SHIFT_HANDOVER_COLUMNS } from './query-columns.ts';
 import { isMissingSignatureSchemaError, stripSignatureColumns } from './signature-utils.ts';
+
+function isMissingSourceActivityError(err: { code?: string; message?: string } | null | undefined): boolean {
+  if (!err) return false;
+  return err.code === '42703' || err.code === 'PGRST204' || /source_activity_id/i.test(err.message ?? '');
+}
+
+function stripOptionalJobOrderCols(row: Record<string, unknown>, dropSig: boolean, dropSource: boolean): Record<string, unknown> {
+  const base = dropSig ? stripSignatureColumns(row) : { ...row };
+  if (dropSource && 'source_activity_id' in base) {
+    const rest = { ...base };
+    delete rest.source_activity_id;
+    return rest;
+  }
+  return base;
+}
 
 export type FieldOpsApiClientFactory = () => SupabaseClient;
 
@@ -17,11 +32,13 @@ export async function createJobOrderRow(
     .insert(insertBody)
     .select(JOB_ORDER_COLUMNS)
     .single();
-  if (error && isMissingSignatureSchemaError(error)) {
+  if (error && (isMissingSignatureSchemaError(error) || isMissingSourceActivityError(error))) {
+    const dropSig = isMissingSignatureSchemaError(error);
+    const dropSource = isMissingSourceActivityError(error);
     ({ data, error } = await sb
       .from('job_orders')
-      .insert(stripSignatureColumns(insertBody))
-      .select(JOB_ORDER_COLUMNS)
+      .insert(stripOptionalJobOrderCols(insertBody, dropSig, dropSource))
+      .select(dropSource ? JOB_ORDER_COLUMNS_LEGACY : JOB_ORDER_COLUMNS)
       .single());
   }
   if (error) return { data: null, error: error.message };
@@ -52,12 +69,14 @@ export async function updateJobOrderStatusRow(
       .eq('id', jobOrderId)
       .select(JOB_ORDER_COLUMNS)
       .single();
-    if (error && isMissingSignatureSchemaError(error)) {
+    if (error && (isMissingSignatureSchemaError(error) || isMissingSourceActivityError(error))) {
+      const dropSig = isMissingSignatureSchemaError(error);
+      const dropSource = isMissingSourceActivityError(error);
       ({ data, error } = await sb
         .from('job_orders')
-        .update(stripSignatureColumns(updates))
+        .update(stripOptionalJobOrderCols(updates, dropSig, dropSource))
         .eq('id', jobOrderId)
-        .select(JOB_ORDER_COLUMNS)
+        .select(dropSource ? JOB_ORDER_COLUMNS_LEGACY : JOB_ORDER_COLUMNS)
         .single());
     }
     if (error) return { data: null, error: error.message };

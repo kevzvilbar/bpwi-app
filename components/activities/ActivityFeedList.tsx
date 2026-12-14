@@ -39,6 +39,7 @@ type Props = {
   selectedVerifiableRows: DailyActivityRow[];
   selectedIdSet: Set<string>;
   selectedActivityId: string | null;
+  openFollowUpByActId?: Map<string, number>;
   focusedRowIdx: number;
   bulkVerifying: boolean;
   onSetSelectedIds: (next: string[] | ((prev: string[]) => string[])) => void;
@@ -263,6 +264,9 @@ export default function ActivityFeedList(p: Props) {
                     </span>
                     <span className="row-xs">
                       {isResubmitted && <Badge size="sm" tone="warn">Revised</Badge>}
+                      {(p.openFollowUpByActId?.get(act.id) ?? 0) > 0 && (
+                        <Badge size="sm" tone="warn">Follow-up Pending</Badge>
+                      )}
                       <Badge size="sm" tone={statusTone}>
                         {act.status.charAt(0).toUpperCase() + act.status.slice(1)}
                       </Badge>

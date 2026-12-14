@@ -1,0 +1,279 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import DetailFlagBox from '@/components/activities/DetailFlagBox';
+import DetailFollowUpSection from '@/components/activities/DetailFollowUpSection';
+import { ActivityDetailFooter } from '@/components/activities/ActivityDetailPanel';
+import ActivityFeedList from '@/components/activities/ActivityFeedList';
+import FollowUpTaskModal, { type FollowUpModalSource } from '@/components/activities/FollowUpTaskModal';
+import type { DailyActivityRow, JobOrderRow } from '@/lib/activity-types';
+
+const createJobOrderRowMock = vi.fn();
+
+vi.mock('@/lib/supabase/client', () => ({
+  supabaseBrowser: () => ({}),
+}));
+
+vi.mock('@/lib/field-ops-api', () => ({
+  createJobOrderRow: (...args: unknown[]) => createJobOrderRowMock(...args),
+}));
+
+const baseAct: DailyActivityRow = {
+  id: 'act-refill-1',
+  organization_id: 'org-1',
+  activity_date: '2026-12-14',
+  logged_by: 'user-op1',
+  lead_operator_id: 'op-1',
+  crew_operator_ids: [],
+  shift_type_id: 'shift-day',
+  area_code_id: 'area-pl',
+  site_or_well: 'Pavia Plant',
+  block_lot: null,
+  activity_type: 'chlorine_refill',
+  pm_task_id: null,
+  job_order_id: null,
+  status: 'submitted',
+  started_at: '2026-12-14T00:00:00.000Z',
+  completed_at: '2026-12-14T01:00:00.000Z',
+  gps_lat: null,
+  gps_lng: null,
+  notes: 'Refilled drum to 50L',
+  details: {},
+  photo_urls: [],
+  photo_storage_paths: [],
+  photos_expires_at: null,
+  photos_purged_at: null,
+  verified_by: null,
+  verified_at: null,
+  review_note: null,
+  is_sample: false,
+  created_at: '2026-12-14T01:00:00.000Z',
+  updated_at: '2026-12-14T01:00:00.000Z',
+};
+
+const baseJo: JobOrderRow = {
+  id: 'jo-fu-1',
+  organization_id: 'org-1',
+  jo_number: 'JO-202612-001',
+  title: 'Follow-up: Dosing pump clogged — needs declogging',
+  activity_type: 'equipment_repair',
+  priority: 'high',
+  area_code_id: 'area-pl',
+  site_or_well: 'Pavia Plant',
+  block_lot: null,
+  account_number: null,
+  account_name: null,
+  contact_number: null,
+  description: 'Dosing pump clogged during refill check',
+  assigned_operator_ids: ['op-1'],
+  deadline: null,
+  estimated_hours: 24,
+  status: 'pending',
+  source_activity_id: 'act-refill-1',
+  tat_justification: null,
+  created_by: 'user-head-1',
+  completed_at: null,
+  is_sample: false,
+  created_at: '2026-12-14T02:00:00.000Z',
+  updated_at: '2026-12-14T02:00:00.000Z',
+};
+
+describe('Follow-up Task Flow', () => {
+  beforeEach(() => {
+    createJobOrderRowMock.mockReset();
+    createJobOrderRowMock.mockResolvedValue({ data: baseJo, error: null });
+  });
+
+  afterEach(() => {
+    cleanup();
+  });
+
+  it('supports Flag & Create Follow-up inside DetailFlagBox with quick clogging chip', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const onFlagAndFollowUp = vi.fn();
+
+    render(
+      <DetailFlagBox
+        actId={baseAct.id}
+        isSample={false}
+        flagReason=""
+        onFlagReasonChange={onChange}
+        onCancelFlag={vi.fn()}
+        onConfirmFlag={vi.fn()}
+        onConfirmFlagAndFollowUp={onFlagAndFollowUp}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Dosing pump clogged — needs declogging' }));
+    expect(onChange).toHaveBeenCalledWith('Dosing pump clogged — needs declogging');
+
+    await user.click(screen.getByRole('button', { name: /Flag & Create Follow-up/i }));
+    expect(onFlagAndFollowUp).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows standalone + Follow-up button for heads/admins even when activity is already verified', async () => {
+    const user = userEvent.setup();
+    const onCreateFollowUp = vi.fn();
+
+    const { rerender } = render(
+      <ActivityDetailFooter
+        act={{ ...baseAct, status: 'verified' }}
+        canVerifyActivity
+        currentUserId="user-head-1"
+        canEdit={false}
+        canDelete={false}
+        isFlagging={false}
+        onVerify={vi.fn()}
+        onToggleFlag={vi.fn()}
+        onPrint={vi.fn()}
+        onEdit={vi.fn()}
+        onDelete={vi.fn()}
+        canCreateFollowUp
+        onCreateFollowUp={onCreateFollowUp}
+      />,
+    );
+
+    const btn = screen.getByRole('button', { name: '+ Follow-up' });
+    await user.click(btn);
+    expect(onCreateFollowUp).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <ActivityDetailFooter
+        act={{ ...baseAct, status: 'verified', is_sample: true }}
+        canVerifyActivity
+        currentUserId="user-head-1"
+        canEdit={false}
+        canDelete={false}
+        isFlagging={false}
+        onVerify={vi.fn()}
+        onToggleFlag={vi.fn()}
+        onPrint={vi.fn()}
+        onEdit={vi.fn()}
+        onDelete={vi.fn()}
+        canCreateFollowUp
+        onCreateFollowUp={onCreateFollowUp}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: '+ Follow-up' })).toBeNull();
+  });
+
+  it('renders linked follow-up tasks in DetailFollowUpSection and dispatches Log Fix', async () => {
+    const user = userEvent.setup();
+    const onFulfill = vi.fn();
+    const opBy = new Map([['op-1', { full_name: 'Jose Marie Alipala Jr' }]]);
+
+    render(
+      <DetailFollowUpSection
+        followUps={[baseJo]}
+        opBy={opBy}
+        canLogActivity
+        onFulfillJobOrder={onFulfill}
+      />,
+    );
+
+    expect(screen.getByText('JO-202612-001')).toBeTruthy();
+    expect(screen.getByText('Pending')).toBeTruthy();
+    expect(screen.getByText(/Jose Marie Alipala Jr/)).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'Log Fix' }));
+    expect(onFulfill).toHaveBeenCalledWith(baseJo);
+  });
+
+  it('prefills equipment_repair and creates a Pending follow-up job order linked to source_activity_id', async () => {
+    const user = userEvent.setup();
+    const onCreated = vi.fn();
+    const onClose = vi.fn();
+    const source: FollowUpModalSource = {
+      act: baseAct,
+      initialReason: 'Dosing pump clogged',
+      fromFlag: true,
+    };
+
+    render(
+      <FollowUpTaskModal
+        open
+        source={source}
+        orgId="org-1"
+        userId="user-head-1"
+        operators={[{ id: 'op-1', full_name: 'Jose Marie Alipala Jr' }]}
+        areas={[{ id: 'area-pl', code: 'PL', name: 'Plant Operations' }]}
+        onClose={onClose}
+        onCreated={onCreated}
+      />,
+    );
+
+    const typeSelect = screen.getByLabelText('Repair / Activity Type') as HTMLSelectElement;
+    expect(typeSelect.value).toBe('equipment_repair');
+    expect((screen.getByLabelText('Site / Well / Plant') as HTMLInputElement).value).toBe('Pavia Plant');
+
+    await user.click(screen.getByRole('button', { name: 'Create Pending Task' }));
+
+    await waitFor(() => expect(createJobOrderRowMock).toHaveBeenCalledTimes(1));
+    const [, insertBody] = createJobOrderRowMock.mock.calls[0];
+    expect(insertBody).toMatchObject({
+      organization_id: 'org-1',
+      jo_number: 'AUTO',
+      activity_type: 'equipment_repair',
+      priority: 'high',
+      status: 'pending',
+      source_activity_id: 'act-refill-1',
+      assigned_operator_ids: ['op-1'],
+      created_by: 'user-head-1',
+    });
+    expect(onCreated).toHaveBeenCalledWith(baseJo);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('displays Follow-up Pending badge in ActivityFeedList when open follow-ups exist', () => {
+    const stationArea = { id: 'area-pl', code: 'PL', name: 'Plant Ops', category: 'station', background_color: '#eef', text_color: '#111' };
+    const op = { id: 'op-1', full_name: 'Jose Marie Alipala Jr', default_station: 'PL', position: 'Operator', phone_number: null };
+    const areaBy = new Map([['area-pl', stationArea]]);
+    const opBy = new Map([['op-1', op]]);
+    render(
+      <ActivityFeedList
+        date="2026-12-14"
+        role="manager"
+        userId="user-head-1"
+        isAdmin={false}
+        canLogActivity={false}
+        canVerifyActivity
+        stationAreas={[stationArea]}
+        operators={[op]}
+        areaBy={areaBy}
+        opBy={opBy}
+        filterStatus="all"
+        onChangeFilterStatus={vi.fn()}
+        filterAreaId=""
+        onChangeFilterArea={vi.fn()}
+        filterType=""
+        onChangeFilterType={vi.fn()}
+        filterOpId=""
+        onChangeFilterOp={vi.fn()}
+        flaggedCount={0}
+        revisedCount={0}
+        hasActiveFilters={false}
+        onResetFilters={vi.fn()}
+        activityView="list"
+        onChangeActivityView={vi.fn()}
+        filteredActivities={[baseAct]}
+        verifiableFiltered={[baseAct]}
+        selectedVerifiableRows={[]}
+        selectedIdSet={new Set()}
+        selectedActivityId={null}
+        focusedRowIdx={-1}
+        bulkVerifying={false}
+        openFollowUpByActId={new Map([[baseAct.id, 1]])}
+        onSetSelectedIds={vi.fn()}
+        onBulkVerifySelected={vi.fn()}
+        onVerifyActivity={vi.fn()}
+        onSelectActivity={vi.fn()}
+        onFixFlagged={vi.fn()}
+        getRowTouchHandlers={() => ({})}
+        renderFeedCard={() => <div />}
+      />,
+    );
+
+    expect(screen.getByText('Follow-up Pending')).toBeTruthy();
+  });
+});

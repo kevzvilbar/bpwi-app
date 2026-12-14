@@ -6,6 +6,7 @@ import { METERING_ACTIVITY_PLUGINS } from './metering.ts';
 import { NETWORK_ACTIVITY_PLUGINS } from './network.ts';
 import { PLANT_ACTIVITY_PLUGINS } from './plant.ts';
 import { PLANT_METER_REPAIR_PLUGIN } from './plant-meter-repair.ts';
+import { EQUIPMENT_REPAIR_PLUGIN } from './equipment-repair.ts';
 import {
   formatAccountTelemetry,
   formatGenericValue,
@@ -40,6 +41,7 @@ export type {
 export const ACTIVITY_PLUGINS: readonly ActivityPlugin[] = [
   ...PLANT_ACTIVITY_PLUGINS,
   PLANT_METER_REPAIR_PLUGIN,
+  EQUIPMENT_REPAIR_PLUGIN,
   ...NETWORK_ACTIVITY_PLUGINS,
   ...METERING_ACTIVITY_PLUGINS,
   ...GROUNDS_ACTIVITY_PLUGINS,

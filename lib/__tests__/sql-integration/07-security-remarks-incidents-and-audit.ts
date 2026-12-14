@@ -604,6 +604,7 @@ export async function runSecurityHardeningAndOrgChart(ctx: SqlIntegrationContext
     '080_incident_noted_reedit.sql',
     '081_incident_flag_noted_return.sql',
     '082_table_driven_setup_health.sql',
+    '083_followup_job_orders_and_head_dispatch.sql',
   ]) {
     await db.exec(fs.readFileSync(path.join(MIGRATIONS_DIR, f), 'utf8'));
   }
@@ -635,15 +636,16 @@ export async function runSecurityHardeningAndOrgChart(ctx: SqlIntegrationContext
   assert.equal(health69.checks.filter((c) => c.migration === 80).length, 1, 'setup_health() should report migration 080 probe');
   assert.equal(health69.checks.filter((c) => c.migration === 81).length, 1, 'setup_health() should report migration 081 probe');
   assert.equal(health69.checks.filter((c) => c.migration === 82).length, 1, 'setup_health() should report migration 082 probe');
+  assert.equal(health69.checks.filter((c) => c.migration === 83).length, 3, 'setup_health() should report migration 083 probes');
   assert.deepEqual(
     health69.checks.filter((c) => !c.ok),
     [],
-    'every setup_health() probe must pass after migration 082',
+    'every setup_health() probe must pass after migration 083',
   );
   assert.deepEqual(
     health69.checks.filter((c) => c.migration >= 67 && c.migration !== 69).map((c) => c.migration),
-    [67, 68, 70, 71, 71, 71, 71, 72, 72, 72, 73, 74, 74, 74, 75, 76, 76, 76, 76, 77, 78, 78, 78, 78, 79, 80, 81, 82],
-    'setup_health() should probe migrations 067, 068, 070, 071, 072, 073, 074, 075, 076, 077, 078, 079, 080, 081 and 082',
+    [67, 68, 70, 71, 71, 71, 71, 72, 72, 72, 73, 74, 74, 74, 75, 76, 76, 76, 76, 77, 78, 78, 78, 78, 79, 80, 81, 82, 83, 83, 83],
+    'setup_health() should probe migrations 067, 068, 070, 071, 072, 073, 074, 075, 076, 077, 078, 079, 080, 081, 082 and 083',
   );
 
   // 82: Future migrations can register a probe row in setup_health_probes without redefining setup_health()
@@ -833,7 +835,7 @@ export async function runSecurityHardeningAndOrgChart(ctx: SqlIntegrationContext
 }
 
 export async function runMeterRemarksIncidentsAndFinalPolicyAudit(ctx: SqlIntegrationContext) {
-  const { db, runAs, adminId, mgr1Id, orgId, subUserId, assignedUserId } = ctx;
+  const { db, runAs, assertBlockedSql, adminId, mgr1Id, orgId, opId, subUserId, assignedUserId, schedUserId, viewerUserId } = ctx;
   // 74a: pavia_meter_remarks RLS — only Heads (manager) and admins can insert/update/delete; operators can read only
   await assert.rejects(
     runAs(subUserId, () =>
@@ -1363,6 +1365,87 @@ export async function runMeterRemarksIncidentsAndFinalPolicyAudit(ctx: SqlIntegr
   await setAuthUid(db, null);
   await db.query(`delete from incident_reports where id in ($1, $2)`, [incDraft.id, mgrOwnInc.id]);
   await db.query(`delete from notifications where kind in ('incident_submitted', 'incident_noted', 'incident_returned')`);
+
+  // 083: Follow-up tasks & Department Head (manager) real job_orders dispatch
+  await setAuthUid(db, null);
+  const srcAct = (
+    await db.query<{ id: string }>(
+      `insert into daily_activities (organization_id, logged_by, lead_operator_id, site_or_well, activity_type, status, is_sample)
+       values ($1, $2, $3, 'Pavia Plant', 'chlorine_refill', 'flagged', false)
+       returning id`,
+      [orgId, assignedUserId, opId],
+    )
+  ).rows[0];
+
+  // Manager can create a real follow-up job order linked to a real activity and notify assigned operators
+  const headJo = (
+    await runAs(
+      mgr1Id,
+      () =>
+        db.query<{ id: string; jo_number: string; source_activity_id: string | null; status: string }>(
+          `insert into job_orders (
+             organization_id, jo_number, title, activity_type, priority, site_or_well,
+             description, assigned_operator_ids, status, source_activity_id, created_by, is_sample
+           ) values (
+             $1, 'AUTO', 'Declog chlorine dosing pump', 'equipment_repair', 'high', 'Pavia Plant',
+             'Dosing line clogged during refill check', array[$2]::uuid[], 'pending', $3, $4, false
+           ) returning id, jo_number, source_activity_id, status`,
+          [orgId, opId, srcAct.id, mgr1Id],
+        ),
+      true,
+    )
+  ).rows[0];
+  assert.ok(headJo.jo_number.startsWith('JO-'), 'manager follow-up should auto-generate JO-YYYYMM-NNN number');
+  assert.equal(headJo.source_activity_id, srcAct.id);
+  assert.equal(headJo.status, 'pending');
+
+  // Assigned operator receives follow-up notification
+  const followUpNotif = await db.query<{ kind: string; title: string; href: string | null }>(
+    `select kind, title, href from notifications where user_id = $1 and kind = 'job_order_followup'`,
+    [assignedUserId],
+  );
+  assert.equal(followUpNotif.rows.length, 1, 'assigned operator should receive job_order_followup notification');
+  assert.ok(followUpNotif.rows[0].title.includes(headJo.jo_number));
+  assert.equal(followUpNotif.rows[0].href, '/activities');
+
+  // Manager can update a real job order, cannot flip is_sample, and cannot delete a real job order
+  await runAs(
+    mgr1Id,
+    () => db.query(`update job_orders set priority = 'medium' where id = $1`, [headJo.id]),
+    true,
+  );
+  await assert.rejects(
+    runAs(mgr1Id, () => db.query(`update job_orders set is_sample = true where id = $1`, [headJo.id])),
+    /Sample flag and expiry cannot be modified/i,
+  );
+  await assertBlockedSql(
+    mgr1Id,
+    `delete from job_orders where id = $1`,
+    [headJo.id],
+    'manager cannot delete real job_orders',
+  );
+
+  // Scheduler and viewer remain blocked from inserting real job_orders
+  await assertBlockedSql(
+    schedUserId,
+    `insert into job_orders (organization_id, jo_number, title, activity_type, assigned_operator_ids, created_by, is_sample)
+     values ($1, 'AUTO', 'Scheduler JO', 'equipment_repair', '{}', $2, false)`,
+    [orgId, schedUserId],
+    'scheduler cannot insert real job_orders',
+  );
+  await assertBlockedSql(
+    viewerUserId,
+    `insert into job_orders (organization_id, jo_number, title, activity_type, assigned_operator_ids, created_by, is_sample)
+     values ($1, 'AUTO', 'Viewer JO', 'equipment_repair', '{}', $2, false)`,
+    [orgId, viewerUserId],
+    'viewer cannot insert real job_orders',
+  );
+
+  // Cleanup 083 test records
+  await setAuthUid(db, null);
+  await db.query(`delete from notifications where kind in ('job_order_followup', 'job_order_assigned')`);
+  await db.query(`delete from job_orders where id = $1`, [headJo.id]);
+  await db.query(`delete from daily_activities where id = $1`, [srcAct.id]);
 
   // Refresh table & policy lists so newly created 074 and 076 tables are verified by the universal RLS check below
   const publicTables076 = await db.query<{ tablename: string }>(

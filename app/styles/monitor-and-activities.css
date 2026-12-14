@@ -866,3 +866,30 @@
   border-color: var(--danger-fg);
 }
 
+.detail-followup-list {
+  display: grid;
+  gap: 8px;
+}
+
+.detail-followup-card {
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: var(--surface);
+  display: grid;
+  gap: 6px;
+}
+
+.detail-followup-card.is-completed {
+  border-left-color: var(--ok-fg);
+}
+
+.followup-crew-scroll {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 120px;
+  overflow-y: auto;
+}
+

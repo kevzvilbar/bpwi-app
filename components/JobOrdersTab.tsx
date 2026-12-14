@@ -183,7 +183,7 @@ export default function JobOrdersTab({
     nextStatus: JobOrderRow['status'],
     tatJustification?: string | null,
   ) {
-    if (!canEditLogRow(role, jo)) {
+    if (!canEditLogRow(role, jo) && !(allowsRealDispatch && !jo.is_sample)) {
       onBannerMsg('Department heads can only change sample job orders; real job orders are read-only.');
       return;
     }
@@ -309,7 +309,7 @@ export default function JobOrdersTab({
               jo.completed_at && jo.created_at
                 ? ((new Date(jo.completed_at).getTime() - new Date(jo.created_at).getTime()) / (1000 * 60 * 60)).toFixed(1)
                 : null;
-            const canEditThisJo = canEditLogRow(role, jo);
+            const canEditThisJo = canEditLogRow(role, jo) || (allowsRealDispatch && !jo.is_sample);
             const canCompleteJo = canEditThisJo && (allowsRealDispatch || canLogActivity || (jo.is_sample && canLogSample)) && (jo.status === 'pending' || jo.status === 'in_progress');
 
             return (
@@ -328,6 +328,7 @@ export default function JobOrdersTab({
                   <strong className="u-font-size-13-5px">{jo.jo_number}</strong>
                   <div className="u-4c4b74f">
                     {jo.is_sample && <SampleBadge expiresAt={jo.sample_expires_at} />}
+                    {jo.source_activity_id && <Badge size="sm" tone="info">Follow-up</Badge>}
                     <Badge size="sm" tone={jo.priority === 'high' ? 'danger' : jo.priority === 'medium' ? 'warn' : 'info'}>
                       {jo.priority.toUpperCase()}
                     </Badge>
