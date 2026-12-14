@@ -10,7 +10,7 @@ import {
 } from '@/lib/job-order-reopen';
 import { computeJobOrderSlaStatus, findJobOrderSlaByActivityType, formatSlaDurationLabel } from '@/lib/job-order-sla';
 import { canEditLogRow } from '@/lib/sample-logs';
-import { Badge } from '@/components/ui';
+import { Badge, DropdownMenu, type DropdownMenuItem } from '@/components/ui';
 import { SampleBadge } from '@/components/SampleBadge';
 
 interface JobOrderListViewProps {
@@ -70,16 +70,31 @@ export default function JobOrderListView({
               ? 'danger'
               : slaStatus.state === 'at_risk'
                 ? 'warn'
-                : jo.status === 'submitted'
+                : jo.status === 'in_progress' || jo.status === 'submitted'
                   ? 'info'
-                  : jo.status === 'completed'
-                    ? 'ok'
-                    : 'neutral';
+                  : jo.status === 'pending'
+                    ? 'warn'
+                    : jo.status === 'completed'
+                      ? 'ok'
+                      : 'neutral';
         const canEditThisJo = canEditLogRow(role, jo) || (allowsRealDispatch && !jo.is_sample);
         const canVerifyThisJo = canVerifyJobOrder(jo, role, userId);
         const canDirectClose = canDirectCloseJobOrder(jo, role, canLogSample, userId);
         const canSubmitJo = canOperatorSubmitJobOrder(jo, role);
         const attemptCount = attemptsByJoId?.get(jo.id)?.length ?? 0;
+
+        const menuItems: DropdownMenuItem[] = [
+          ...(jo.status === 'pending' && canEditThisJo
+            ? [{ id: 'start', label: 'Start Work', onSelect: () => onUpdateStatus(jo, 'in_progress') }]
+            : []),
+          ...(isOpenJobOrderStatus(jo.status) && canEditThisJo && onEditJobOrder
+            ? [{ id: 'edit', label: 'Edit', onSelect: () => onEditJobOrder(jo) }]
+            : []),
+          ...(canDirectClose
+            ? [{ id: 'complete', label: 'Complete JO', onSelect: () => onCompleteOrPromptSla(jo, slaStatus.isOverdue) }]
+            : []),
+          { id: 'print', label: 'Print JO', onSelect: () => onPrintJobOrder(jo) },
+        ];
 
         return (
           <div key={jo.id} className="jo-list-row">
@@ -129,11 +144,6 @@ export default function JobOrderListView({
                   Fulfill &amp; Log
                 </button>
               )}
-              {jo.status === 'pending' && canEditThisJo && (
-                <button type="button" className="btn btn-sm" onClick={() => onUpdateStatus(jo, 'in_progress')}>
-                  Start Work
-                </button>
-              )}
               {canSubmitJo && (
                 <button type="button" className="btn btn-sm" onClick={() => onUpdateStatus(jo, 'submitted')}>
                   Submit JO
@@ -149,24 +159,12 @@ export default function JobOrderListView({
                   Return
                 </button>
               )}
-              {canDirectClose && (
-                <button type="button" className="btn btn-sm" onClick={() => onCompleteOrPromptSla(jo, slaStatus.isOverdue)}>
-                  Complete JO
-                </button>
-              )}
-              {isOpenJobOrderStatus(jo.status) && canEditThisJo && onEditJobOrder && (
-                <button type="button" className="btn btn-sm" onClick={() => onEditJobOrder(jo)}>
-                  Edit
-                </button>
-              )}
               {onReopenJobOrder && canReopenJobOrder(jo, role, userId) && (
                 <button type="button" className="btn btn-sm" onClick={() => onReopenJobOrder(jo)}>
                   Reopen JO
                 </button>
               )}
-              <button type="button" className="btn btn-sm" onClick={() => onPrintJobOrder(jo)}>
-                Print JO
-              </button>
+              <DropdownMenu size="sm" label="⋯" ariaLabel={`More actions for ${jo.jo_number}`} align="right" items={menuItems} />
             </div>
           </div>
         );

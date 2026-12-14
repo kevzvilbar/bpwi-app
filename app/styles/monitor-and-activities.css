@@ -910,7 +910,7 @@
 .jo-list-header,
 .jo-list-row {
   display: grid;
-  grid-template-columns: 128px minmax(180px, 1.5fr) minmax(120px, 0.85fr) 150px minmax(200px, auto);
+  grid-template-columns: 132px minmax(200px, 1.6fr) minmax(130px, 0.9fr) 158px 196px;
   align-items: center;
   gap: 10px;
   padding: 10px 14px;
@@ -946,6 +946,10 @@
 .jo-list-crew,
 .jo-list-status {
   min-width: 0;
+}
+
+.jo-list-status {
+  justify-items: start;
 }
 
 .jo-list-actions {

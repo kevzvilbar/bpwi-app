@@ -190,11 +190,18 @@ describe('Reopen Job Order flows', () => {
     expect(screen.queryByRole('button', { name: 'Complete JO' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Verify & Close' })).not.toBeInTheDocument();
 
-    // Switch to Cards view and check supervisor Verify & Close / Return buttons + manual JO Number
-    rerender(<JobOrdersTab {...baseProps} role="scheduler" userId="u-sched" canManageJo={false} canManageRealJo={false} />);
+    // Filter counts render, Switch to Cards view via pill toggle, and check supervisor Verify & Close / Return + manual JO Number
+    rerender(<JobOrdersTab {...baseProps} joCounts={{ open: 2, submitted: 1, completed: 0, all: 2 }} role="scheduler" userId="u-sched" canManageJo={false} canManageRealJo={false} />);
+    expect(screen.getByRole('tab', { name: 'Open (2)' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'For Verification (1)' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Verify & Close' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Return' })).toBeInTheDocument();
-    await user.click(screen.getByRole('tab', { name: 'Cards' }));
+
+    // Secondary actions live inside the ⋯ menu on List rows
+    await user.click(screen.getByRole('button', { name: 'More actions for JO-2026-088' }));
+    expect(screen.getByRole('menuitem', { name: 'Print JO' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Cards' }));
     expect(screen.queryByRole('region', { name: 'Job orders list' })).not.toBeInTheDocument();
 
     rerender(<JobOrdersTab {...baseProps} role="admin" userId="u-admin" />);

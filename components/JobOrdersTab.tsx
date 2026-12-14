@@ -61,6 +61,7 @@ interface JobOrdersTabProps {
   userSignatureData?: string | null;
   joFilter: 'open' | 'submitted' | 'completed' | 'all';
   onChangeJoFilter: (f: 'open' | 'submitted' | 'completed' | 'all') => void;
+  joCounts?: { open: number; submitted: number; completed: number; all: number };
   filteredJobOrders: JobOrderRow[];
   operators: JoOp[];
   stationAreas: JoArea[];
@@ -84,6 +85,7 @@ export default function JobOrdersTab({
   userSignatureData = null,
   joFilter,
   onChangeJoFilter,
+  joCounts,
   filteredJobOrders,
   operators,
   stationAreas,
@@ -261,9 +263,23 @@ export default function JobOrdersTab({
   return (
     <div className="u-display-grid-gap-12px">
       <div className="card" style={{ padding: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-        <SegmentedTabs ariaLabel="Job order filter" size="sm" value={joFilter} onChange={onChangeJoFilter} items={[{ id: 'open', label: 'Open' }, { id: 'submitted', label: 'For Verification' }, { id: 'completed', label: 'Completed' }, { id: 'all', label: 'All' }]} />
-        <div className="row-wrap u-gap-6px">
-          <SegmentedTabs ariaLabel="Job order layout" size="sm" value={joView} onChange={setJoView} items={[{ id: 'list', label: 'List' }, { id: 'cards', label: 'Cards' }]} />
+        <SegmentedTabs
+          ariaLabel="Job order filter"
+          size="sm"
+          value={joFilter}
+          onChange={onChangeJoFilter}
+          items={[
+            { id: 'open', label: joCounts ? `Open (${joCounts.open})` : 'Open' },
+            { id: 'submitted', label: joCounts ? `For Verification (${joCounts.submitted})` : 'For Verification' },
+            { id: 'completed', label: joCounts ? `Completed (${joCounts.completed})` : 'Completed' },
+            { id: 'all', label: joCounts ? `All (${joCounts.all})` : 'All' },
+          ]}
+        />
+        <div className="row-wrap u-gap-8px">
+          <div className="row-xs" role="group" aria-label="Job order layout">
+            <button type="button" className={`btn btn-xs${joView === 'list' ? ' btn-primary' : ''}`} aria-pressed={joView === 'list'} onClick={() => setJoView('list')}>List</button>
+            <button type="button" className={`btn btn-xs${joView === 'cards' ? ' btn-primary' : ''}`} aria-pressed={joView === 'cards'} onClick={() => setJoView('cards')}>Cards</button>
+          </div>
           {canManageJo && (
             <button type="button" className="btn btn-primary u-font-weight-700" onClick={openDispatchModal}>
               {sampleOnlyDispatch ? '+ Dispatch Sample JO' : '+ Dispatch Job Order'}
@@ -290,7 +306,7 @@ export default function JobOrdersTab({
             const slaStatus = computeJobOrderSlaStatus(jo);
             const matchedSla = findJobOrderSlaByActivityType(jo.activity_type);
             const slaTargetText = formatSlaDurationLabel(jo.estimated_hours ?? matchedSla?.slaHours ?? null);
-            const badgeTone = slaStatus.state === 'met' ? 'ok' : slaStatus.state === 'breached_open' || slaStatus.state === 'breached_closed' ? 'danger' : slaStatus.state === 'at_risk' ? 'warn' : jo.status === 'submitted' ? 'info' : jo.status === 'completed' ? 'ok' : 'neutral';
+            const badgeTone = slaStatus.state === 'met' ? 'ok' : slaStatus.state === 'breached_open' || slaStatus.state === 'breached_closed' ? 'danger' : slaStatus.state === 'at_risk' ? 'warn' : jo.status === 'in_progress' || jo.status === 'submitted' ? 'info' : jo.status === 'pending' ? 'warn' : jo.status === 'completed' ? 'ok' : 'neutral';
             const slaDetailColor = slaStatus.isOverdue ? 'var(--danger)' : slaStatus.state === 'at_risk' ? 'var(--warn-fg)' : slaStatus.state === 'met' ? 'var(--ok-fg)' : 'var(--text-secondary)';
             const tatHours = jo.completed_at && jo.created_at ? ((new Date(jo.completed_at).getTime() - new Date(jo.created_at).getTime()) / (1000 * 60 * 60)).toFixed(1) : null;
             const canEditThisJo = canEditLogRow(role, jo) || (allowsRealDispatch && !jo.is_sample);

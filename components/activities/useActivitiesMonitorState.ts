@@ -222,17 +222,21 @@ export function useActivitiesMonitorState(p: ActivitiesMonitorProps) {
     [dateActivities, selectedActivityId],
   );
 
+  const scopedJobOrders = useMemo(
+    () => (p.canVerifyActivity ? jobOrders : jobOrders.filter((j) => (j.assigned_operator_ids ?? []).length === 0 || (p.operatorId && (j.assigned_operator_ids ?? []).includes(p.operatorId)))),
+    [jobOrders, p.canVerifyActivity, p.operatorId],
+  );
+  const joCounts = useMemo(() => ({
+    open: scopedJobOrders.filter((j) => isOpenJobOrderStatus(j.status)).length,
+    submitted: scopedJobOrders.filter((j) => j.status === 'submitted').length,
+    completed: scopedJobOrders.filter((j) => j.status === 'completed' || j.status === 'cancelled').length,
+    all: scopedJobOrders.length,
+  }), [scopedJobOrders]);
   const filteredJobOrders = useMemo(() => {
-    const scoped = p.canVerifyActivity
-      ? jobOrders
-      : jobOrders.filter(
-          (j) => (j.assigned_operator_ids ?? []).length === 0 || (p.operatorId && (j.assigned_operator_ids ?? []).includes(p.operatorId)),
-        );
-    if (joFilter === 'open') return scoped.filter((j) => isOpenJobOrderStatus(j.status));
-    if (joFilter === 'submitted') return scoped.filter((j) => j.status === 'submitted');
-    if (joFilter === 'completed') return scoped.filter((j) => j.status === 'completed' || j.status === 'cancelled');
-    return scoped;
-  }, [jobOrders, joFilter, p.canVerifyActivity, p.operatorId]);
+    if (joFilter === 'open') return scopedJobOrders.filter((j) => isOpenJobOrderStatus(j.status));
+    if (joFilter === 'submitted') return scopedJobOrders.filter((j) => j.status === 'submitted');
+    return joFilter === 'completed' ? scopedJobOrders.filter((j) => j.status === 'completed' || j.status === 'cancelled') : scopedJobOrders;
+  }, [scopedJobOrders, joFilter]);
 
   const pushVerifyUndoToast = useCallback((rows: DailyActivityRow[], label: string) => {
     if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
@@ -479,7 +483,7 @@ export function useActivitiesMonitorState(p: ActivitiesMonitorProps) {
     pendingDeleteAct, setPendingDeleteAct, deletingAct,
     paviaReminderDismissed, setPaviaReminderDismissed, banner, setBanner, handleExternalBannerMsg,
     selectedIds, setSelectedIds, focusedRowIdx, bulkVerifying, verifyUndoToast, setVerifyUndoToast,
-    canManageJo, joFilter, setJoFilter, canLogHandover,
+    canManageJo, joFilter, setJoFilter, joCounts, canLogHandover,
     opBy, profileById, areaBy, stationAreas, dateAssignments, dateActivities, dutyMatrix,
     visibleDutyRows, idleOnDutyCount, filteredActivities, filteredJobOrders,
     verifiableFiltered, selectedIdSet, selectedVerifiableRows,

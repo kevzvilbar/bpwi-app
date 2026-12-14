@@ -302,7 +302,7 @@ export default function ActivitiesMonitor(p: ActivitiesMonitorProps) {
       {s.tab === 'job-orders' && (
         <JobOrdersTab
           orgId={p.orgId} userId={p.userId} canManageJo={s.canManageJo} canManageRealJo={canCreateFollowUp} canLogActivity={p.canLogActivity} canLogSample={p.canLogSampleActivity} role={p.role} userSignatureData={s.mySignature}
-          joFilter={s.joFilter} onChangeJoFilter={s.setJoFilter} filteredJobOrders={s.filteredJobOrders} operators={p.operators} stationAreas={s.stationAreas} opBy={s.opBy} areaBy={s.areaBy}
+          joFilter={s.joFilter} onChangeJoFilter={s.setJoFilter} joCounts={s.joCounts} filteredJobOrders={s.filteredJobOrders} operators={p.operators} stationAreas={s.stationAreas} opBy={s.opBy} areaBy={s.areaBy}
           onJobOrderCreated={(jo) => s.setJobOrders((prev) => [jo, ...prev])}
           onJobOrderUpdated={(jo) => s.setJobOrders((prev) => prev.map((x) => (x.id === jo.id ? jo : x)))}
           onFulfillJobOrder={(jo) => { s.setLinkedJoForLog(jo); s.setLoggerLeadOpId(jo.assigned_operator_ids?.[0] ?? p.operatorId); s.setLoggerOpen(true); }}
