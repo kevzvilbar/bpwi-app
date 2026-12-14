@@ -21,6 +21,7 @@ type Row = {
   activity_date: string;
   created_at: string;
   logged_by: string;
+  lead_operator_id?: string | null;
   is_sample: boolean;
 };
 const row = (id: string, over: Partial<Row> = {}): Row => ({
@@ -76,6 +77,22 @@ describe('review queue helpers', () => {
     ];
     assert.deepEqual(revisedForReviewer(rows, true, 'boss').map((r) => r.id), ['a']);
     assert.deepEqual(revisedForReviewer(rows, false, 'boss'), []);
+  });
+
+  it('includes admin proxy-logged revised logs only when lead_operator_id belongs to another operator', () => {
+    const rows = [
+      row('proxy-other', { review_note: 'n', logged_by: 'admin-1', lead_operator_id: 'op-1' }),
+      row('proxy-self', { review_note: 'n', logged_by: 'admin-1', lead_operator_id: 'op-admin' }),
+      row('proxy-unassigned', { review_note: 'n', logged_by: 'admin-1', lead_operator_id: null }),
+    ];
+    assert.deepEqual(
+      revisedForReviewer(rows, true, 'admin-1', { isAdmin: true, operatorId: 'op-admin' }).map((r) => r.id),
+      ['proxy-other'],
+    );
+    assert.deepEqual(
+      revisedForReviewer(rows, true, 'admin-1', { isAdmin: false, operatorId: 'op-admin' }),
+      [],
+    );
   });
 
   it('lets live edits override the server snapshot so fixed logs leave the queue', () => {

@@ -135,6 +135,69 @@ describe('sample-logs helpers', () => {
     );
   });
 
+  it('allows admin to verify own proxy log only when lead_operator_id is another operator (migration 085)', () => {
+    // Admin proxy-logged for op-other (admin has a different linked operatorId) -> allowed
+    assert.equal(
+      canVerifyActivityRow(
+        { is_sample: false, status: 'submitted', logged_by: 'admin-1', lead_operator_id: 'op-other' },
+        true,
+        'admin-1',
+        { isAdmin: true, operatorId: 'op-admin' },
+      ),
+      true,
+    );
+    // Admin proxy-logged for op-other (admin has no linked operatorId) -> allowed
+    assert.equal(
+      canVerifyActivityRow(
+        { is_sample: false, status: 'submitted', logged_by: 'admin-1', lead_operator_id: 'op-other' },
+        true,
+        'admin-1',
+        { isAdmin: true, operatorId: null },
+      ),
+      true,
+    );
+    // Admin own log without lead_operator_id -> blocked
+    assert.equal(
+      canVerifyActivityRow(
+        { is_sample: false, status: 'submitted', logged_by: 'admin-1', lead_operator_id: null },
+        true,
+        'admin-1',
+        { isAdmin: true, operatorId: 'op-admin' },
+      ),
+      false,
+    );
+    // Admin own log assigned to admin's own operatorId -> blocked
+    assert.equal(
+      canVerifyActivityRow(
+        { is_sample: false, status: 'submitted', logged_by: 'admin-1', lead_operator_id: 'op-admin' },
+        true,
+        'admin-1',
+        { isAdmin: true, operatorId: 'op-admin' },
+      ),
+      false,
+    );
+    // Admin sample proxy log -> blocked
+    assert.equal(
+      canVerifyActivityRow(
+        { is_sample: true, status: 'submitted', logged_by: 'admin-1', lead_operator_id: 'op-other' },
+        true,
+        'admin-1',
+        { isAdmin: true, operatorId: 'op-admin' },
+      ),
+      false,
+    );
+    // Non-admin (e.g. manager/scheduler) verifying own proxy log -> blocked
+    assert.equal(
+      canVerifyActivityRow(
+        { is_sample: false, status: 'submitted', logged_by: 'mgr-1', lead_operator_id: 'op-other' },
+        true,
+        'mgr-1',
+        { isAdmin: false, operatorId: null },
+      ),
+      false,
+    );
+  });
+
   it('names sample photos with the sample- prefix that the Storage policy keys on', () => {
     assert.equal(samplePhotoStem('123-abc', true), 'sample-123-abc');
     assert.equal(samplePhotoStem('123-abc', false), '123-abc');

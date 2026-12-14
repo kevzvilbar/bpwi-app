@@ -22,7 +22,7 @@ export function useReviewQueue(opts: {
     const rows = mergeReviewRows(snapshot, live);
     return {
       flaggedMine: flaggedForMe(rows, userId, isAdmin, operatorId),
-      revisedToReview: revisedForReviewer(rows, canVerify, userId),
+      revisedToReview: revisedForReviewer(rows, canVerify, userId, { isAdmin, operatorId }),
     };
   }, [enabled, snapshot, live, userId, operatorId, isAdmin, canVerify]);
 }

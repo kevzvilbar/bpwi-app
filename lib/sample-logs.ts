@@ -59,16 +59,26 @@ export function canEditLogRow(role: string | null | undefined, row: SampleLogFie
 }
 
 /**
- * Mirrors migration 071: supervisors (`admin`, `scheduler`, `manager`) can verify real, unverified
- * activity logs submitted by another user, but no user — including an admin — may verify their own log.
+ * Mirrors migrations 071 & 085: supervisors (`admin`, `scheduler`, `manager`) can verify real,
+ * unverified activity logs submitted by another user; non-admins may never verify their own log,
+ * and an `admin` may verify a log they created only when `lead_operator_id` is assigned to
+ * another operator (proxy-logged on behalf of someone else, not blank and not themselves).
  */
 export function canVerifyActivityRow(
-  row: { is_sample?: boolean | null; status?: string | null; logged_by?: string | null },
+  row: { is_sample?: boolean | null; status?: string | null; logged_by?: string | null; lead_operator_id?: string | null },
   canVerifyActivity: boolean,
   userId: string | null | undefined,
+  opts?: { isAdmin?: boolean; operatorId?: string | null },
 ): boolean {
   if (!canVerifyActivity || row.is_sample || row.status === 'verified') return false;
-  if (userId && row.logged_by && row.logged_by === userId) return false;
+  if (userId && row.logged_by && row.logged_by === userId) {
+    const isAdminProxyForOther = Boolean(
+      opts?.isAdmin &&
+      row.lead_operator_id &&
+      row.lead_operator_id !== opts.operatorId,
+    );
+    if (!isAdminProxyForOther) return false;
+  }
   return true;
 }
 

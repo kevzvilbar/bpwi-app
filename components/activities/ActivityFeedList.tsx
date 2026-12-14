@@ -217,7 +217,7 @@ export default function ActivityFeedList(p: Props) {
               const isResubmitted = act.status === 'submitted' && Boolean(act.review_note);
               const isSelected = p.selectedActivityId === act.id;
               const isFocused = p.focusedRowIdx === rowIdx;
-              const canBulkCheck = canVerifyActivityRow(act, p.canVerifyActivity, p.userId);
+              const canBulkCheck = canVerifyActivityRow(act, p.canVerifyActivity, p.userId, { isAdmin: p.isAdmin, operatorId: p.operatorId });
               const isChecked = canBulkCheck && p.selectedIdSet.has(act.id);
               const siteLabel = `${area ? area.code : 'Unassigned'}${act.site_or_well ? ` — ${act.site_or_well}` : ''}`;
               return (

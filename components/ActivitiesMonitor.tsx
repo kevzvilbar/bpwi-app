@@ -106,7 +106,7 @@ export default function ActivitiesMonitor(p: ActivitiesMonitorProps) {
       crewNames={(act.crew_operator_ids ?? []).map((id) => s.opBy.get(id)?.full_name).filter(Boolean) as string[]}
       reviewer={resolveActivityReviewer(act, s.profileById)}
       canVerifyActivity={p.canVerifyActivity}
-      currentUserId={p.userId}
+      currentUserId={p.userId} isAdmin={p.isAdmin} currentOperatorId={p.operatorId}
       canEdit={canEditActivity(act, p.userId, p.isAdmin, p.operatorId)}
       canDelete={canDeleteActivity(act, p.userId, p.isAdmin)}
       isFlagging={s.flaggingId === act.id}
@@ -373,7 +373,7 @@ export default function ActivitiesMonitor(p: ActivitiesMonitorProps) {
             <ActivityDetailFooter
               act={s.selectedActivity}
               canVerifyActivity={p.canVerifyActivity}
-              currentUserId={p.userId}
+              currentUserId={p.userId} isAdmin={p.isAdmin} currentOperatorId={p.operatorId}
               canEdit={canEditActivity(s.selectedActivity, p.userId, p.isAdmin, p.operatorId)}
               canDelete={canDeleteActivity(s.selectedActivity, p.userId, p.isAdmin)}
               isFlagging={s.flaggingId === s.selectedActivity.id}

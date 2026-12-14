@@ -84,10 +84,10 @@ export async function runCatalogAuditAndReagentGate(ctx: SqlIntegrationContext) 
   });
   assert.ok(health66.checks.length >= 10, 'setup_health() should probe objects from several migrations');
   assert.deepEqual(
-    // 067/068/071/084 objects are redefined by older migrations (042/043/045/049/059) this test re-runs earlier; all are re-applied and checked at 69g/71e.
+    // 067/068/071/084/085 objects are redefined by older migrations (042/043/045/049/059) this test re-runs earlier; all are re-applied and checked at 69g/71e.
     // The 076 incident photo policy is likewise overwritten by older storage-policy migrations this test re-runs; re-applied and checked at 69g.
     health66.checks.filter(
-      (c) => !c.ok && c.migration !== 67 && c.migration !== 68 && c.migration !== 71 && c.object !== 'activity-media incident photo upload policy' && c.object !== 'daily_activities lead operator edit policy',
+      (c) => !c.ok && c.migration !== 67 && c.migration !== 68 && c.migration !== 71 && c.migration !== 85 && c.object !== 'activity-media incident photo upload policy' && c.object !== 'daily_activities lead operator edit policy',
     ),
     [],
     'every setup_health() probe must pass once all migrations are applied (fix the probe name if an object was renamed)',
@@ -606,6 +606,7 @@ export async function runSecurityHardeningAndOrgChart(ctx: SqlIntegrationContext
     '082_table_driven_setup_health.sql',
     '083_followup_job_orders_and_head_dispatch.sql',
     '084_proxy_activity_edit_and_lead_compliance.sql',
+    '085_admin_proxy_activity_verification.sql',
   ]) {
     await db.exec(fs.readFileSync(path.join(MIGRATIONS_DIR, f), 'utf8'));
   }
@@ -613,7 +614,7 @@ export async function runSecurityHardeningAndOrgChart(ctx: SqlIntegrationContext
   // Re-running 082 must be strictly idempotent (ON CONFLICT DO UPDATE)
   await db.exec(fs.readFileSync(path.join(MIGRATIONS_DIR, '082_table_driven_setup_health.sql'), 'utf8'));
 
-  // 69g + 71e + 72 + 74 + 76 + 78 + 79 + 82: setup_health() includes migration 69..82 probes and all pass
+  // 69g + 71e + 72 + 74 + 76 + 78 + 79 + 82..85: setup_health() includes migration 69..85 probes and all pass
   const health69 = await runAs(adminId, async () => {
     const r = await db.query<{ h: { checks: Array<{ migration: number; object: string; ok: boolean }> } }>(
       `select setup_health() as h`,
@@ -639,15 +640,16 @@ export async function runSecurityHardeningAndOrgChart(ctx: SqlIntegrationContext
   assert.equal(health69.checks.filter((c) => c.migration === 82).length, 1, 'setup_health() should report migration 082 probe');
   assert.equal(health69.checks.filter((c) => c.migration === 83).length, 3, 'setup_health() should report migration 083 probes');
   assert.equal(health69.checks.filter((c) => c.migration === 84).length, 2, 'setup_health() should report migration 084 probes');
+  assert.equal(health69.checks.filter((c) => c.migration === 85).length, 1, 'setup_health() should report migration 085 probe');
   assert.deepEqual(
     health69.checks.filter((c) => !c.ok),
     [],
-    'every setup_health() probe must pass after migration 084',
+    'every setup_health() probe must pass after migration 085',
   );
   assert.deepEqual(
     health69.checks.filter((c) => c.migration >= 67 && c.migration !== 69).map((c) => c.migration),
-    [67, 68, 70, 71, 71, 71, 71, 72, 72, 72, 73, 74, 74, 74, 75, 76, 76, 76, 76, 77, 78, 78, 78, 78, 79, 80, 81, 82, 83, 83, 83, 84, 84],
-    'setup_health() should probe migrations 067, 068, 070, 071, 072, 073, 074, 075, 076, 077, 078, 079, 080, 081, 082, 083 and 084',
+    [67, 68, 70, 71, 71, 71, 71, 72, 72, 72, 73, 74, 74, 74, 75, 76, 76, 76, 76, 77, 78, 78, 78, 78, 79, 80, 81, 82, 83, 83, 83, 84, 84, 85],
+    'setup_health() should probe migrations 067, 068, 070, 071, 072, 073, 074, 075, 076, 077, 078, 079, 080, 081, 082, 083, 084 and 085',
   );
 
   // 82: Future migrations can register a probe row in setup_health_probes without redefining setup_health()
@@ -837,7 +839,7 @@ export async function runSecurityHardeningAndOrgChart(ctx: SqlIntegrationContext
 }
 
 export async function runMeterRemarksIncidentsAndFinalPolicyAudit(ctx: SqlIntegrationContext) {
-  const { db, runAs, assertBlockedSql, adminId, mgr1Id, orgId, opId, subUserId, assignedUserId, schedUserId, viewerUserId } = ctx;
+  const { db, runAs, assertBlockedSql, adminId, mgr1Id, orgId, opId, subOpId, subUserId, assignedUserId, schedUserId, viewerUserId } = ctx;
   // 74a: pavia_meter_remarks RLS — only Heads (manager) and admins can insert/update/delete; operators can read only
   await assert.rejects(
     runAs(subUserId, () =>
@@ -1504,6 +1506,132 @@ export async function runMeterRemarksIncidentsAndFinalPolicyAudit(ctx: SqlIntegr
 
   await db.query(`delete from notifications where kind = 'report_reminder'`);
   await db.query(`delete from daily_activities where id = $1`, [proxyAct.id]);
+
+  // 85: Admin can verify a real proxy log created on behalf of another lead operator, while self-verification stays blocked
+  const sql85 = fs.readFileSync(path.join(MIGRATIONS_DIR, '085_admin_proxy_activity_verification.sql'), 'utf8');
+  await db.exec(sql85);
+  await db.exec(sql85); // idempotent re-run
+
+  // Admin proxy-logged for opId (another operator) -> Admin CAN verify
+  const proxyForVerify = await runAs(
+    adminId,
+    () =>
+      db.query<{ id: string }>(
+        `insert into daily_activities (organization_id, logged_by, lead_operator_id, activity_type, activity_date, status, is_sample)
+         values ($1, $2, $3, 'pump_monitoring', $4, 'submitted', false)
+         returning id`,
+        [orgId, adminId, opId, proxyDate],
+      ),
+    true,
+  );
+  const verifiedProxy = await runAs(
+    adminId,
+    () =>
+      db.query<{ status: string; verified_by: string }>(
+        `update daily_activities set status = 'verified', verified_at = now() where id = $1 returning status, verified_by`,
+        [proxyForVerify.rows[0].id],
+      ),
+    true,
+  );
+  assert.equal(verifiedProxy.rows[0]?.status, 'verified', 'admin must be able to verify real proxy log for another operator');
+  assert.equal(verifiedProxy.rows[0]?.verified_by, adminId);
+
+  // Admin own log with NULL lead_operator_id -> STILL blocked (including backfilling lead_operator_id during verify)
+  const adminNullLead = await runAs(
+    adminId,
+    () =>
+      db.query<{ id: string }>(
+        `insert into daily_activities (organization_id, logged_by, lead_operator_id, activity_type, activity_date, status, is_sample)
+         values ($1, $2, null, 'pump_monitoring', $3, 'submitted', false)
+         returning id`,
+        [orgId, adminId, proxyDate],
+      ),
+    true,
+  );
+  await assert.rejects(
+    runAs(adminId, () =>
+      db.query(`update daily_activities set status = 'verified', lead_operator_id = $2 where id = $1`, [adminNullLead.rows[0].id, opId]),
+    ),
+    /cannot verify your own activity log/i,
+    'admin cannot verify own log whose lead_operator_id was null',
+  );
+
+  // Admin own log assigned to admin's own operator_id -> STILL blocked
+  await setAuthUid(db, null);
+  const prevAdminOp = await db.query<{ operator_id: string | null }>(`select operator_id from user_profiles where id = $1`, [adminId]);
+  await db.query(`update user_profiles set operator_id = $2 where id = $1`, [adminId, subOpId]);
+  try {
+    const adminSelfLead = await runAs(
+      adminId,
+      () =>
+        db.query<{ id: string }>(
+          `insert into daily_activities (organization_id, logged_by, lead_operator_id, activity_type, activity_date, status, is_sample)
+           values ($1, $2, $3, 'pump_monitoring', $4, 'submitted', false)
+           returning id`,
+          [orgId, adminId, subOpId, proxyDate],
+        ),
+      true,
+    );
+    await assert.rejects(
+      runAs(adminId, () => db.query(`update daily_activities set status = 'verified' where id = $1`, [adminSelfLead.rows[0].id])),
+      /cannot verify your own activity log/i,
+      'admin cannot verify own log assigned to admin own operator_id',
+    );
+    await setAuthUid(db, null);
+    await db.query(`delete from daily_activities where id = $1`, [adminSelfLead.rows[0].id]);
+  } finally {
+    await setAuthUid(db, null);
+    await db.query(`update user_profiles set operator_id = $2 where id = $1`, [adminId, prevAdminOp.rows[0]?.operator_id ?? null]);
+  }
+
+  // Non-admin (e.g. scheduler) remains blocked from verifying a log they created even if lead_operator_id is set
+  await setAuthUid(db, null);
+  const schedLog = await db.query<{ id: string }>(
+    `insert into daily_activities (organization_id, logged_by, lead_operator_id, activity_type, activity_date, status, is_sample)
+     values ($1, $2, $3, 'pump_monitoring', $4, 'submitted', false)
+     returning id`,
+    [orgId, schedUserId, opId, proxyDate],
+  );
+  await assert.rejects(
+    runAs(schedUserId, () => db.query(`update daily_activities set status = 'verified' where id = $1`, [schedLog.rows[0].id])),
+    /cannot verify your own activity log/i,
+    'non-admin supervisor must still be blocked from verifying a log they created',
+  );
+
+  // Admin-logged sample proxy log remains blocked from verification
+  const adminSampleProxy = await runAs(
+    adminId,
+    () =>
+      db.query<{ id: string }>(
+        `insert into daily_activities (organization_id, logged_by, lead_operator_id, activity_type, activity_date, status, is_sample)
+         values ($1, $2, $3, 'pump_monitoring', $4, 'submitted', true)
+         returning id`,
+        [orgId, adminId, opId, proxyDate],
+      ),
+    true,
+  );
+  await assert.rejects(
+    runAs(adminId, () => db.query(`update daily_activities set status = 'verified' where id = $1`, [adminSampleProxy.rows[0].id])),
+    /cannot verify your own activity log/i,
+    'admin cannot self-verify a sample proxy log',
+  );
+
+  const health85 = await runAs(adminId, async () => {
+    const r = await db.query<{ h: { checks: Array<{ migration: number; object: string; ok: boolean }> } }>(
+      `select setup_health() as h`,
+    );
+    return r.rows[0].h;
+  });
+  assert.deepEqual(
+    health85.checks.filter((c) => (c.migration === 71 || c.migration === 85) && !c.ok),
+    [],
+    'migration 071 and 085 probes must all pass after migration 085',
+  );
+
+  await setAuthUid(db, null);
+  await db.query(`delete from daily_activities where id = any($1::uuid[])`, [
+    [proxyForVerify.rows[0].id, adminNullLead.rows[0].id, schedLog.rows[0].id, adminSampleProxy.rows[0].id],
+  ]);
 
   // Refresh table & policy lists so newly created 074 and 076 tables are verified by the universal RLS check below
   const publicTables076 = await db.query<{ tablename: string }>(

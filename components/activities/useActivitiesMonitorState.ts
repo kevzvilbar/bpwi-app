@@ -256,7 +256,7 @@ export function useActivitiesMonitorState(p: ActivitiesMonitorProps) {
   const updateActivityVerification = useCallback(
     async (act: DailyActivityRow, nextStatus: 'verified' | 'flagged', note?: string): Promise<boolean> => {
       if (!p.canVerifyActivity) return false;
-      if (nextStatus === 'verified' && !canVerifyActivityRow(act, p.canVerifyActivity, p.userId)) {
+      if (nextStatus === 'verified' && !canVerifyActivityRow(act, p.canVerifyActivity, p.userId, { isAdmin: p.isAdmin, operatorId: p.operatorId })) {
         showError('You cannot verify your own activity log.');
         return false;
       }
@@ -280,12 +280,12 @@ export function useActivitiesMonitorState(p: ActivitiesMonitorProps) {
       }
       return true;
     },
-    [sb, p.canVerifyActivity, p.userId, mySignature, pushVerifyUndoToast, showError],
+    [sb, p.canVerifyActivity, p.userId, p.isAdmin, p.operatorId, mySignature, pushVerifyUndoToast, showError],
   );
 
   const verifiableFiltered = useMemo(
-    () => filteredActivities.filter((a) => canVerifyActivityRow(a, p.canVerifyActivity, p.userId)),
-    [filteredActivities, p.canVerifyActivity, p.userId],
+    () => filteredActivities.filter((a) => canVerifyActivityRow(a, p.canVerifyActivity, p.userId, { isAdmin: p.isAdmin, operatorId: p.operatorId })),
+    [filteredActivities, p.canVerifyActivity, p.userId, p.isAdmin, p.operatorId],
   );
   const selectedIdSet = useMemo(() => new Set(selectedIds), [selectedIds]);
   const selectedVerifiableRows = useMemo(
@@ -320,7 +320,7 @@ export function useActivitiesMonitorState(p: ActivitiesMonitorProps) {
     }
   }, [sb, p.canVerifyActivity, p.userId, mySignature, selectedVerifiableRows, bulkVerifying, pushVerifyUndoToast, showError]);
 
-  const detailCanVerify = Boolean(selectedActivity && canVerifyActivityRow(selectedActivity, p.canVerifyActivity, p.userId));
+  const detailCanVerify = Boolean(selectedActivity && canVerifyActivityRow(selectedActivity, p.canVerifyActivity, p.userId, { isAdmin: p.isAdmin, operatorId: p.operatorId }));
   const detailCanFlag = Boolean(selectedActivity && p.canVerifyActivity && !selectedActivity.is_sample && selectedActivity.status !== 'flagged');
 
   const detailQueue = useDetailReviewQueue({
@@ -390,7 +390,7 @@ export function useActivitiesMonitorState(p: ActivitiesMonitorProps) {
 
       const openActivity = selectedActivityId ? activities.find((a) => a.id === selectedActivityId) ?? null : null;
       if (openActivity) {
-        if (e.key.toLowerCase() === 'v' && canVerifyActivityRow(openActivity, p.canVerifyActivity, p.userId)) {
+        if (e.key.toLowerCase() === 'v' && canVerifyActivityRow(openActivity, p.canVerifyActivity, p.userId, { isAdmin: p.isAdmin, operatorId: p.operatorId })) {
           e.preventDefault();
           void updateActivityVerification(openActivity, 'verified');
         }
@@ -409,13 +409,13 @@ export function useActivitiesMonitorState(p: ActivitiesMonitorProps) {
         setSelectedActivityId(filteredActivities[focusedRowIdx].id);
       } else if (e.key === 'x' && p.canVerifyActivity && focusedRowIdx >= 0 && focusedRowIdx < filteredActivities.length) {
         const row = filteredActivities[focusedRowIdx];
-        if (canVerifyActivityRow(row, p.canVerifyActivity, p.userId)) {
+        if (canVerifyActivityRow(row, p.canVerifyActivity, p.userId, { isAdmin: p.isAdmin, operatorId: p.operatorId })) {
           e.preventDefault();
           setSelectedIds((prev) => (prev.includes(row.id) ? prev.filter((id) => id !== row.id) : [...prev, row.id]));
         }
       } else if (e.key.toLowerCase() === 'v' && p.canVerifyActivity && focusedRowIdx >= 0 && focusedRowIdx < filteredActivities.length) {
         const row = filteredActivities[focusedRowIdx];
-        if (canVerifyActivityRow(row, p.canVerifyActivity, p.userId)) {
+        if (canVerifyActivityRow(row, p.canVerifyActivity, p.userId, { isAdmin: p.isAdmin, operatorId: p.operatorId })) {
           e.preventDefault();
           void updateActivityVerification(row, 'verified');
         }
@@ -423,7 +423,7 @@ export function useActivitiesMonitorState(p: ActivitiesMonitorProps) {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [tab, activityView, loggerOpen, pendingDeleteAct, printState, selectedActivityId, activities, selectedIds.length, filteredActivities, focusedRowIdx, p.canVerifyActivity, p.userId, updateActivityVerification]);
+  }, [tab, activityView, loggerOpen, pendingDeleteAct, printState, selectedActivityId, activities, selectedIds.length, filteredActivities, focusedRowIdx, p.canVerifyActivity, p.userId, p.isAdmin, p.operatorId, updateActivityVerification]);
 
   async function togglePhotoHold(act: DailyActivityRow) {
     if (!p.canVerifyActivity || act.is_sample) return;

@@ -45,6 +45,7 @@ export interface ActivityDetailFooterProps {
   act: DailyActivityRow;
   canVerifyActivity: boolean;
   currentUserId?: string | null;
+  isAdmin?: boolean; currentOperatorId?: string | null;
   canEdit: boolean;
   canDelete: boolean;
   isFlagging: boolean;
@@ -418,6 +419,7 @@ export function ActivityDetailFooter({
   act,
   canVerifyActivity,
   currentUserId,
+  isAdmin, currentOperatorId,
   canEdit,
   canDelete,
   onVerify,
@@ -429,7 +431,7 @@ export function ActivityDetailFooter({
   canCreateFollowUp,
   onCreateFollowUp,
 }: ActivityDetailFooterProps) {
-  const canVerifyThisRow = canVerifyActivityRow(act, canVerifyActivity, currentUserId);
+  const canVerifyThisRow = canVerifyActivityRow(act, canVerifyActivity, currentUserId, { isAdmin, operatorId: currentOperatorId });
   const specialPrint = getSpecialPrintDef(act.activity_type);
   const canHoldPhotos = Boolean(
     canVerifyActivity &&

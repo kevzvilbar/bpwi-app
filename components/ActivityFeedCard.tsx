@@ -30,6 +30,8 @@ export interface ActivityFeedCardProps {
   reviewer?: ActivityResolvedReview | null;
   canVerifyActivity: boolean;
   currentUserId?: string | null;
+  isAdmin?: boolean;
+  currentOperatorId?: string | null;
   canEdit: boolean;
   canDelete: boolean;
   isFlagging: boolean;
@@ -53,6 +55,8 @@ export default function ActivityFeedCard({
   reviewer,
   canVerifyActivity,
   currentUserId,
+  isAdmin,
+  currentOperatorId,
   canEdit,
   canDelete,
   isFlagging,
@@ -76,7 +80,7 @@ export default function ActivityFeedCard({
   const statusTone = act.status === 'verified' ? 'ok' : act.status === 'flagged' ? 'danger' : 'info';
   const isResubmitted = act.status === 'submitted' && Boolean(act.review_note);
   const specialPrint = getSpecialPrintDef(act.activity_type);
-  const canVerifyThisRow = canVerifyActivityRow(act, canVerifyActivity, currentUserId);
+  const canVerifyThisRow = canVerifyActivityRow(act, canVerifyActivity, currentUserId, { isAdmin, operatorId: currentOperatorId });
 
   async function toggleRevisions() {
     if (revOpen) {

@@ -453,6 +453,7 @@ describe('ActivitiesMonitor Stage 1 & Stage 2 upgrades', () => {
       canLogActivity: true,
       canVerifyActivity: true,
       userId: 'u-op-1', // matches act-1.logged_by
+      operatorId: 'op-1', // matches act-1.lead_operator_id (own work)
     });
 
     // Only act-2 (logged by u-op-2) should have a Verify button; act-1 (logged by u-op-1) must not.
@@ -472,6 +473,37 @@ describe('ActivitiesMonitor Stage 1 & Stage 2 upgrades', () => {
     await user.click(detailsButtons[0]);
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).queryByRole('button', { name: 'Verify' })).not.toBeInTheDocument();
+  });
+
+  it('allows an admin to verify a proxy log created for another operator (migration 085)', async () => {
+    const user = userEvent.setup();
+    const proxyAct: DailyActivityRow = {
+      ...BASE_ACTIVITIES[0],
+      id: 'act-proxy',
+      logged_by: 'u-admin',
+      lead_operator_id: 'op-1', // logged for another operator
+    };
+    mockRows.set('act-proxy', { ...proxyAct });
+
+    renderMonitor({
+      role: 'admin',
+      isAdmin: true,
+      canLogActivity: true,
+      canVerifyActivity: true,
+      userId: 'u-admin',
+      operatorId: null,
+      activities: [proxyAct],
+    });
+
+    // Verify button is shown on row and bulk checkbox is enabled
+    expect(screen.getAllByRole('button', { name: 'Verify' })).toHaveLength(1);
+    const checkboxes = screen.getAllByRole('checkbox');
+    expect(checkboxes[1]).not.toBeDisabled();
+
+    // Verify button is also available inside SlideOver footer
+    await user.click(screen.getByRole('button', { name: 'Details' }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByRole('button', { name: 'Verify' })).toBeInTheDocument();
   });
 
   it('collapses multiple top alerts into a single one-line bar that expands on demand', async () => {

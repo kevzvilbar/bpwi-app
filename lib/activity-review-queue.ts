@@ -87,9 +87,14 @@ export function flaggedForMe<T extends ReviewRow>(
     .sort(byOldestFirst);
 }
 
-/** Revised logs this reviewer can re-verify (never their own), oldest first. */
-export function revisedForReviewer<T extends ReviewRow>(rows: readonly T[], canVerify: boolean, userId: string | null | undefined): T[] {
-  return rows.filter((a) => isRevisedLog(a) && canVerifyActivityRow(a, canVerify, userId)).sort(byOldestFirst);
+/** Revised logs this reviewer can re-verify (never their own unless admin proxy-logged), oldest first. */
+export function revisedForReviewer<T extends ReviewRow>(
+  rows: readonly T[],
+  canVerify: boolean,
+  userId: string | null | undefined,
+  opts?: { isAdmin?: boolean; operatorId?: string | null },
+): T[] {
+  return rows.filter((a) => isRevisedLog(a) && canVerifyActivityRow(a, canVerify, userId, opts)).sort(byOldestFirst);
 }
 
 /** First day (inclusive) of the review window ending at `today` (YYYY-MM-DD). */
