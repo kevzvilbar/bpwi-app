@@ -38,7 +38,7 @@ export interface ActivityDetailPanelProps {
   attemptsByJoId?: Map<string, DailyActivityRow[]>;
   canLogActivity?: boolean; canManageFollowUp?: boolean;
   onFulfillJobOrder?: (jo: JobOrderRow) => void;
-  onEditFollowUp?: (jo: JobOrderRow) => void; onCancelFollowUp?: (jo: JobOrderRow) => Promise<void> | void;
+  onEditFollowUp?: (jo: JobOrderRow) => void; onCancelFollowUp?: (jo: JobOrderRow) => Promise<void> | void; onReopenFollowUp?: (jo: JobOrderRow) => void;
 }
 
 export interface ActivityDetailFooterProps {
@@ -79,7 +79,7 @@ export function ActivityDetailPanel({
   onConfirmFlagAndFollowUp,
   onCancelFlag,
   followUps, opBy, attemptsByJoId, canLogActivity, canManageFollowUp,
-  onFulfillJobOrder, onEditFollowUp, onCancelFollowUp,
+  onFulfillJobOrder, onEditFollowUp, onCancelFollowUp, onReopenFollowUp,
 }: ActivityDetailPanelProps) {
   const [revResult, setRevResult] = useState<{ actId: string; rows: ActivityRevisionRow[] } | null>(null);
   const def = ACTIVITY_BY_ID[act.activity_type];
@@ -348,7 +348,7 @@ export function ActivityDetailPanel({
         <DetailFollowUpSection
           followUps={followUps} opBy={opBy} attemptsByJoId={attemptsByJoId} canLogActivity={Boolean(canLogActivity)}
           canManageFollowUp={Boolean(canManageFollowUp)} onFulfillJobOrder={onFulfillJobOrder}
-          onEditFollowUp={onEditFollowUp} onCancelFollowUp={onCancelFollowUp}
+          onEditFollowUp={onEditFollowUp} onCancelFollowUp={onCancelFollowUp} onReopenFollowUp={onReopenFollowUp}
         />
       )}
 

@@ -59,6 +59,7 @@ export async function updateJobOrderStatusRow(
     completed_at: string | null;
     tat_justification?: string | null;
     verified_signature_data?: string | null;
+    description?: string | null;
   },
 ): Promise<{ data: JobOrderRow | null; error: string | null }> {
   try {

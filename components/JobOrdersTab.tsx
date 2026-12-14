@@ -25,8 +25,8 @@ import { isNetworkErrorMessage } from '@/lib/error-utils';
 import { createJobOrderRow, updateJobOrderStatusRow } from '@/lib/field-ops-api';
 import { enqueueOfflineMutation } from '@/lib/offline-queue';
 import { Badge, EmptyState, SegmentedTabs } from '@/components/ui';
-import { SampleBadge } from '@/components/SampleBadge';
-import { canEditLogRow } from '@/lib/sample-logs';
+import { SampleBadge } from '@/components/SampleBadge'; import { canEditLogRow } from '@/lib/sample-logs';
+import { canReopenJobOrder } from '@/lib/job-order-reopen';
 
 type JoOp = { id: string; full_name: string };
 type JoArea = { id: string; code: string; name: string | null };
@@ -64,7 +64,7 @@ interface JobOrdersTabProps {
   onJobOrderCreated: (jo: JobOrderRow) => void;
   onJobOrderUpdated: (jo: JobOrderRow) => void;
   onFulfillJobOrder: (jo: JobOrderRow) => void;
-  onPrintJobOrder: (jo: JobOrderRow) => void; onEditJobOrder?: (jo: JobOrderRow) => void; attemptsByJoId?: Map<string, DailyActivityRow[]>;
+  onPrintJobOrder: (jo: JobOrderRow) => void; onEditJobOrder?: (jo: JobOrderRow) => void; onReopenJobOrder?: (jo: JobOrderRow) => void; attemptsByJoId?: Map<string, DailyActivityRow[]>;
   onBannerMsg: (msg: string) => void;
 }
 
@@ -86,7 +86,7 @@ export default function JobOrdersTab({
   areaBy,
   onJobOrderCreated,
   onJobOrderUpdated,
-  onFulfillJobOrder, onPrintJobOrder, onEditJobOrder, attemptsByJoId, onBannerMsg,
+  onFulfillJobOrder, onPrintJobOrder, onEditJobOrder, onReopenJobOrder, attemptsByJoId, onBannerMsg,
 }: JobOrdersTabProps) {
   const allowsRealDispatch = canManageRealJo ?? role === 'admin';
   const sampleOnlyDispatch = !allowsRealDispatch && canLogSample;
@@ -389,21 +389,12 @@ export default function JobOrdersTab({
                     <button type="button" className="btn u-font-size-12px" onClick={() => onEditJobOrder(jo)}>Edit</button>
                   )}
                   {canCompleteJo && (
-                    <button
-                      type="button"
-                      className="btn"
-                      onClick={() => {
-                        if (slaStatus.isOverdue) {
-                          setOverdueReason('');
-                          setOverdueModalJo(jo);
-                        } else {
-                          void updateJobOrderStatus(jo, 'completed');
-                        }
-                      }}
-                      style={{ fontSize: 12, color: 'var(--ok-fg)', borderColor: 'var(--ok-border)' }}
-                    >
+                    <button type="button" className="btn" onClick={() => { if (slaStatus.isOverdue) { setOverdueReason(''); setOverdueModalJo(jo); } else { void updateJobOrderStatus(jo, 'completed'); } }} style={{ fontSize: 12, color: 'var(--ok-fg)', borderColor: 'var(--ok-border)' }}>
                       Complete JO
                     </button>
+                  )}
+                  {onReopenJobOrder && canReopenJobOrder(jo, role, userId) && (
+                    <button type="button" className="btn u-font-size-12px" onClick={() => onReopenJobOrder(jo)}>Reopen JO</button>
                   )}
                   <button type="button" className="btn u-font-size-12px" onClick={() => onPrintJobOrder(jo)}>
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9" /><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><rect x="6" y="14" width="12" height="8" /></svg>

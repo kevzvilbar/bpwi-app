@@ -14,6 +14,7 @@ export interface DetailFollowUpSectionProps {
   onFulfillJobOrder: (jo: JobOrderRow) => void;
   onEditFollowUp?: (jo: JobOrderRow) => void;
   onCancelFollowUp?: (jo: JobOrderRow) => Promise<void> | void;
+  onReopenFollowUp?: (jo: JobOrderRow) => void;
 }
 
 const STATUS_META: Record<JobOrderRow['status'], { label: string; tone: 'warn' | 'info' | 'ok' | 'neutral' }> = {
@@ -32,6 +33,7 @@ export default function DetailFollowUpSection({
   onFulfillJobOrder,
   onEditFollowUp,
   onCancelFollowUp,
+  onReopenFollowUp,
 }: DetailFollowUpSectionProps) {
   const [confirmCancelId, setConfirmCancelId] = useState<string | null>(null);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
@@ -64,7 +66,9 @@ export default function DetailFollowUpSection({
             .map((id) => opBy.get(id)?.full_name)
             .filter(Boolean);
           const isOpen = jo.status === 'pending' || jo.status === 'in_progress';
-          const showActions = isOpen && (canLogActivity || (canManageFollowUp && (onEditFollowUp || onCancelFollowUp)));
+          const canReopen = !isOpen && canManageFollowUp && Boolean(onReopenFollowUp);
+          const showActions =
+            (isOpen && (canLogActivity || (canManageFollowUp && (onEditFollowUp || onCancelFollowUp)))) || canReopen;
           const isConfirming = confirmCancelId === jo.id;
           const isBusy = cancellingId === jo.id;
           return (
@@ -91,12 +95,22 @@ export default function DetailFollowUpSection({
               {attemptsByJoId && <JobOrderAttemptsList attempts={attemptsByJoId.get(jo.id) ?? []} opBy={opBy} />}
               {showActions && (
                 <div className="row-end u-gap-6px">
-                  {canManageFollowUp && onEditFollowUp && !isConfirming && (
+                  {canReopen && (
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => onReopenFollowUp?.(jo)}
+                      disabled={isBusy}
+                    >
+                      Reopen JO
+                    </button>
+                  )}
+                  {isOpen && canManageFollowUp && onEditFollowUp && !isConfirming && (
                     <button type="button" className="btn btn-sm" onClick={() => onEditFollowUp(jo)} disabled={isBusy}>
                       Edit
                     </button>
                   )}
-                  {canManageFollowUp && onCancelFollowUp && !isConfirming && (
+                  {isOpen && canManageFollowUp && onCancelFollowUp && !isConfirming && (
                     <button
                       type="button"
                       className="btn btn-sm btn-danger-soft"
@@ -106,7 +120,7 @@ export default function DetailFollowUpSection({
                       Cancel
                     </button>
                   )}
-                  {canManageFollowUp && onCancelFollowUp && isConfirming && (
+                  {isOpen && canManageFollowUp && onCancelFollowUp && isConfirming && (
                     <>
                       <button
                         type="button"
@@ -126,7 +140,7 @@ export default function DetailFollowUpSection({
                       </button>
                     </>
                   )}
-                  {canLogActivity && (
+                  {isOpen && canLogActivity && (
                     <button
                       type="button"
                       className="btn btn-primary btn-sm"

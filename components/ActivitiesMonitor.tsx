@@ -12,6 +12,7 @@ import { buildDailyAccomplishmentChecks } from '@/lib/accomplishment-compliance'
 import ActivityFeedCard from '@/components/ActivityFeedCard';
 import { ActivityDetailFooter, ActivityDetailPanel } from '@/components/activities/ActivityDetailPanel';
 import FollowUpTaskModal, { buildOpenFollowUpMap, type FollowUpModalSource } from '@/components/activities/FollowUpTaskModal';
+import ReopenJobOrderModal from '@/components/activities/ReopenJobOrderModal';
 import DetailReviewQueueBar from '@/components/activities/DetailReviewQueueBar';
 import DailyAccomplishmentChecks from '@/components/activities/DailyAccomplishmentChecks';
 import DutyMatrixSection from '@/components/activities/DutyMatrixSection';
@@ -35,6 +36,7 @@ export default function ActivitiesMonitor(p: ActivitiesMonitorProps) {
   const s = useActivitiesMonitorState(p);
   const [followUpSource, setFollowUpSource] = useState<FollowUpModalSource | null>(null);
   const [editingJo, setEditingJo] = useState<JobOrderRow | null>(null);
+  const [reopeningJo, setReopeningJo] = useState<JobOrderRow | null>(null);
   const canCreateFollowUp = p.isAdmin || p.role === 'manager';
   const openFollowUpByActId = useMemo(() => buildOpenFollowUpMap(s.jobOrders), [s.jobOrders]);
   const selectedFollowUps = useMemo(
@@ -307,7 +309,7 @@ export default function ActivitiesMonitor(p: ActivitiesMonitorProps) {
           onJobOrderCreated={(jo) => s.setJobOrders((prev) => [jo, ...prev])}
           onJobOrderUpdated={(jo) => s.setJobOrders((prev) => prev.map((x) => (x.id === jo.id ? jo : x)))}
           onFulfillJobOrder={(jo) => { s.setLinkedJoForLog(jo); s.setLoggerLeadOpId(jo.assigned_operator_ids?.[0] ?? p.operatorId); s.setLoggerOpen(true); }}
-          onEditJobOrder={setEditingJo} attemptsByJoId={attemptsByJoId}
+          onEditJobOrder={setEditingJo} onReopenJobOrder={canCreateFollowUp ? setReopeningJo : undefined} attemptsByJoId={attemptsByJoId}
           onPrintJobOrder={(jo) => s.setPrintState({ mode: 'activity', jobOrder: jo })} onBannerMsg={s.handleExternalBannerMsg}
         />
       )}
@@ -441,7 +443,7 @@ export default function ActivitiesMonitor(p: ActivitiesMonitorProps) {
               } : undefined}
               followUps={selectedFollowUps} opBy={s.opBy} attemptsByJoId={attemptsByJoId} canLogActivity={p.canLogActivity}
               canManageFollowUp={canCreateFollowUp} onFulfillJobOrder={handleFulfillJo}
-              onEditFollowUp={setEditingJo} onCancelFollowUp={handleCancelFollowUp}
+              onEditFollowUp={setEditingJo} onCancelFollowUp={handleCancelFollowUp} onReopenFollowUp={canCreateFollowUp ? setReopeningJo : undefined}
             />
           </div>
         )}
@@ -485,6 +487,12 @@ export default function ActivitiesMonitor(p: ActivitiesMonitorProps) {
         onClose={() => { setFollowUpSource(null); setEditingJo(null); }} onError={s.handleExternalBannerMsg}
         onCreated={(jo) => { s.setJobOrders((prev) => [jo, ...prev]); s.handleExternalBannerMsg(`✓ Pending follow-up task created (${jo.jo_number}).`); }}
         onUpdated={(jo) => { s.setJobOrders((prev) => prev.map((x) => (x.id === jo.id ? jo : x))); s.handleExternalBannerMsg(`✓ Updated ${jo.jo_number}.`); }}
+      />
+      <ReopenJobOrderModal
+        jobOrder={reopeningJo} attemptCount={reopeningJo ? (attemptsByJoId.get(reopeningJo.id)?.length ?? 0) : 0}
+        reopenedByName={s.profileById.get(p.userId)?.full_name ?? null}
+        onClose={() => setReopeningJo(null)} onError={s.handleExternalBannerMsg}
+        onReopened={(jo) => { s.setJobOrders((prev) => prev.map((x) => (x.id === jo.id ? jo : x))); s.handleExternalBannerMsg(`✓ Reopened ${jo.jo_number} (${jo.status === 'in_progress' ? 'In Progress' : 'Pending'}).`); }}
       />
     </div>
   );
