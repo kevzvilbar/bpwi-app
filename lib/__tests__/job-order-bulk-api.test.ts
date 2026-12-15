@@ -5,20 +5,34 @@ import { createJobOrdersBulk, precheckBulkJobOrders } from '../job-order-bulk-ap
 
 type Err = { message: string; code?: string } | null;
 
-/** Minimal PostgREST-shaped fake: insert(rows).select() and select().eq().in()/not()/limit() chains. */
+/** Minimal PostgREST-shaped fake: optional rpc(), insert(rows).select(), and select().eq().in()/not()/limit() chains. */
 function fakeClient(opts: {
   insertImpl?: (rows: Record<string, unknown>[]) => { data: unknown[] | null; error: Err };
+  rpcImpl?: (fn: string, args: Record<string, unknown>) => { data: unknown; error: Err };
   existing?: string[];
   open?: (string | null)[];
-}): { client: () => SupabaseClient; insertCalls: Record<string, unknown>[][] } {
+}): {
+  client: () => SupabaseClient;
+  insertCalls: Record<string, unknown>[][];
+  rpcCalls: { fn: string; args: Record<string, unknown> }[];
+} {
   const insertCalls: Record<string, unknown>[][] = [];
+  const rpcCalls: { fn: string; args: Record<string, unknown> }[] = [];
   const client = {
+    rpc: opts.rpcImpl
+      ? async (fn: string, args: Record<string, unknown>) => {
+          rpcCalls.push({ fn, args });
+          return opts.rpcImpl!(fn, args);
+        }
+      : undefined,
     from(table: string) {
       assert.equal(table, 'job_orders');
       return {
         insert(rows: Record<string, unknown>[]) {
           insertCalls.push(rows);
-          const out = opts.insertImpl ? opts.insertImpl(rows) : { data: rows.map((r, i) => ({ id: `id-${insertCalls.length}-${i}`, ...r })), error: null };
+          const out = opts.insertImpl
+            ? opts.insertImpl(rows)
+            : { data: rows.map((r, i) => ({ id: `id-${insertCalls.length}-${i}`, ...r })), error: null };
           return { select: async () => out };
         },
         select(cols: string) {
@@ -37,13 +51,50 @@ function fakeClient(opts: {
       };
     },
   } as unknown as SupabaseClient;
-  return { client: () => client, insertCalls };
+  return { client: () => client, insertCalls, rpcCalls };
 }
 
 const row = (jo: string) => ({ jo_number: jo, title: `T ${jo}` });
 
 describe('createJobOrdersBulk', () => {
-  it('inserts in chunks of 50 and returns every created row', async () => {
+  it('uses create_bulk_job_orders RPC when activityType is passed and returns grouped results', async () => {
+    const { client, rpcCalls, insertCalls } = fakeClient({
+      rpcImpl: (_fn, args) => ({
+        data: {
+          created: (args.p_rows as Record<string, unknown>[]).map((r, i) => ({ id: `rpc-${i}`, ...r })),
+          failed: [{ joNumber: 'J-DUP', error: 'JO number already exists' }],
+        },
+        error: null,
+      }),
+    });
+    const res = await createJobOrdersBulk(client, [row('J1'), row('J2')], {
+      activityType: 'disconnection',
+      batchLabel: ' Morning batch ',
+    });
+    assert.equal(rpcCalls.length, 1);
+    assert.equal(rpcCalls[0].fn, 'create_bulk_job_orders');
+    assert.equal(rpcCalls[0].args.p_activity_type, 'disconnection');
+    assert.equal(rpcCalls[0].args.p_batch_label, 'Morning batch');
+    assert.equal(insertCalls.length, 0);
+    assert.equal(res.created.length, 2);
+    assert.deepEqual(res.failed, [{ joNumber: 'J-DUP', error: 'JO number already exists' }]);
+  });
+
+  it('falls back to chunked inserts when create_bulk_job_orders RPC is not deployed', async () => {
+    const { client, rpcCalls, insertCalls } = fakeClient({
+      rpcImpl: () => ({
+        data: null,
+        error: { code: 'PGRST202', message: 'Could not find the function public.create_bulk_job_orders' },
+      }),
+    });
+    const res = await createJobOrdersBulk(client, [row('J1')], { activityType: 'reconnection' });
+    assert.equal(rpcCalls.length, 1);
+    assert.equal(insertCalls.length, 1);
+    assert.equal(res.created.length, 1);
+    assert.equal(res.failed.length, 0);
+  });
+
+  it('inserts in chunks of 50 and returns every created row when using direct inserts', async () => {
     const { client, insertCalls } = fakeClient({});
     const rows = Array.from({ length: 120 }, (_, i) => row(`J${i}`));
     const res = await createJobOrdersBulk(client, rows);

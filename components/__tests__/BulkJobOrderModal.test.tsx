@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import BulkJobOrderModal from '@/components/activities/BulkJobOrderModal';
 import type { JobOrderRow } from '@/lib/activity-types';
@@ -13,7 +13,17 @@ vi.mock('@/lib/job-order-bulk-api', () => ({
   createJobOrdersBulk: (...args: unknown[]) => createMock(...args),
 }));
 
-const PASTE = 'JO-1001\t001002003004\nJO-1002\tBARSO2\nJO-1001\t001002003006\nJO-1004\t';
+const OPERATORS = [
+  { id: 'op-1', full_name: 'Juan Dela Cruz' },
+  { id: 'op-2', full_name: 'Maria Santos' },
+];
+
+const AREAS = [
+  { id: 'area-bar', code: 'BAR', name: 'Sta. Barbara' },
+  { id: 'area-prr', code: 'PRR', name: 'Pavia Resort' },
+];
+
+const PASTE = 'JO-1001\t001002003004\nJO-1002\tBARSO2\nJO-1003\tBAR009\nJO-1001\t001002003006\nJO-1004\t';
 
 function setup() {
   const onCreated = vi.fn();
@@ -24,7 +34,8 @@ function setup() {
       orgId="org-1"
       userId="user-1"
       userSignatureData={null}
-      stationAreas={[{ id: 'a1', code: 'PRR', name: 'Pavia' }]}
+      stationAreas={AREAS}
+      operators={OPERATORS}
       onClose={onClose}
       onCreated={onCreated}
       onBannerMsg={onBannerMsg}
@@ -44,7 +55,7 @@ describe('BulkJobOrderModal', () => {
   });
   afterEach(() => cleanup());
 
-  it('previews ready and skipped rows, then creates only the valid ones', async () => {
+  it('groups rows by area, assigns crew per area & per row, and passes RPC options', async () => {
     const user = userEvent.setup();
     const { onCreated, onBannerMsg } = setup();
     createMock.mockImplementation(async (_c: unknown, rows: Record<string, unknown>[]) => ({
@@ -54,23 +65,57 @@ describe('BulkJobOrderModal', () => {
 
     expect(screen.getByRole('button', { name: 'Check list' })).toBeDisabled();
     fireEvent.change(screen.getByLabelText(/Paste rows from Excel/i), { target: { value: PASTE } });
+    fireEvent.change(screen.getByLabelText(/Batch label/i), { target: { value: 'Morning BAR' } });
     await user.click(screen.getByRole('button', { name: 'Check list' }));
 
-    expect(await screen.findByText('2 ready')).toBeInTheDocument();
+    expect(await screen.findByText('3 ready')).toBeInTheDocument();
     expect(screen.getByText('2 will be skipped')).toBeInTheDocument();
     expect(screen.getByText(/Same JO number as row 1/)).toBeInTheDocument();
     expect(screen.getByText(/Account number is missing/)).toBeInTheDocument();
-    // Decoded from the clean 12-character account number.
     expect(screen.getByText(/Phase 002 · Block 003 Lot 004/)).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Create 2 job orders' }));
+    // Area sections exist for BAR and Unassigned Area
+    expect(screen.getByRole('region', { name: /BAR · Sta\. Barbara/i })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: /Unassigned Area/i })).toBeInTheDocument();
+
+    // Assign Juan Dela Cruz to BAR area crew
+    const barCrewGroup = screen.getByRole('group', { name: 'Crew for BAR' });
+    await user.click(within(barCrewGroup).getByRole('button', { name: 'Juan Dela Cruz' }));
+
+    // Override JO-1003 within BAR to Maria Santos (removing Juan Dela Cruz)
+    await user.click(screen.getByRole('button', { name: 'Fieldman for JO-1003' }));
+    const overrideGroup = screen.getByRole('group', { name: 'Override fieldman for JO-1003' });
+    await user.click(within(overrideGroup).getByRole('button', { name: 'Juan Dela Cruz' }));
+    await user.click(within(overrideGroup).getByRole('button', { name: 'Maria Santos' }));
+
+    await user.click(screen.getByRole('button', { name: 'Create 3 job orders' }));
     await waitFor(() => expect(createMock).toHaveBeenCalledTimes(1));
+
     const inserted = createMock.mock.calls[0][1] as Record<string, unknown>[];
-    expect(inserted.map((r) => r.jo_number)).toEqual(['JO-1001', 'JO-1002']);
-    expect(inserted.every((r) => r.activity_type === 'disconnection' && r.created_by === 'user-1')).toBe(true);
-    expect(await screen.findByText('2 created')).toBeInTheDocument();
+    expect(createMock.mock.calls[0][2]).toEqual({ activityType: 'disconnection', batchLabel: 'Morning BAR' });
+    const byJo = new Map(inserted.map((r) => [r.jo_number, r]));
+    expect(byJo.get('JO-1001')?.area_code_id).toBeNull();
+    expect(byJo.get('JO-1001')?.assigned_operator_ids).toEqual([]);
+    expect(byJo.get('JO-1002')?.area_code_id).toBe('area-bar');
+    expect(byJo.get('JO-1002')?.assigned_operator_ids).toEqual(['op-1']);
+    expect(byJo.get('JO-1003')?.area_code_id).toBe('area-bar');
+    expect(byJo.get('JO-1003')?.assigned_operator_ids).toEqual(['op-2']);
+
+    expect(await screen.findByText('3 created')).toBeInTheDocument();
     expect(onCreated).toHaveBeenCalledWith(expect.arrayContaining([expect.objectContaining({ jo_number: 'JO-1001' })]));
-    expect(onBannerMsg).toHaveBeenCalledWith(expect.stringContaining('Created 2 disconnection job orders'));
+    expect(onBannerMsg).toHaveBeenCalledWith(expect.stringContaining('Created 3 disconnection job orders'));
+  });
+
+  it('honours an explicit Delimiter selection in the input step', async () => {
+    const user = userEvent.setup();
+    setup();
+    await user.selectOptions(screen.getByLabelText('Delimiter'), ';');
+    fireEvent.change(screen.getByLabelText(/Paste rows from Excel/i), {
+      target: { value: 'jo;account;site\nJO-77;PRR001;Village 1' },
+    });
+    await user.click(screen.getByRole('button', { name: 'Check list' }));
+    expect(await screen.findByText('Semicolon (;)')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: /PRR · Pavia Resort/i })).toBeInTheDocument();
   });
 
   it('blocks JO numbers that already exist in the system', async () => {

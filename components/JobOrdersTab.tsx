@@ -457,7 +457,7 @@ export default function JobOrdersTab({
 
       {bulkOpen && (
         <BulkJobOrderModal
-          orgId={orgId} userId={userId} userSignatureData={userSignatureData} stationAreas={stationAreas}
+          orgId={orgId} userId={userId} userSignatureData={userSignatureData} stationAreas={stationAreas} operators={operators}
           onClose={() => setBulkOpen(false)} onBannerMsg={onBannerMsg}
           onCreated={(created) => created.forEach((jo) => onJobOrderCreated(jo))}
         />

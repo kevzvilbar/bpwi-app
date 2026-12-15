@@ -61,8 +61,19 @@ export interface BulkJoCreateResult {
   failed: { joNumber: string; error: string }[];
 }
 
+export interface CreateJobOrdersBulkOptions {
+  activityType?: BulkJoActivityType;
+  batchLabel?: string;
+}
+
 function isDuplicateJoError(message: string): boolean {
   return /duplicate key|23505|job_orders_org_number_uidx/i.test(message);
+}
+
+function isMissingBulkRpcError(err: { code?: string | null; message?: string | null } | null | undefined): boolean {
+  if (!err) return false;
+  if (err.code === '42883' || err.code === 'PGRST202') return true;
+  return /could not find the function|does not exist/i.test(err.message ?? '');
 }
 
 async function insertRows(
@@ -82,13 +93,51 @@ async function insertRows(
 }
 
 /**
- * Inserts job orders in chunks. A chunk that fails as a whole (for example a JO number that was
- * created by someone else after the preview) is retried row by row so one bad row never blocks the rest.
+ * Creates billing bulk job orders.
+ * When `opts.activityType` is supplied, calls `create_bulk_job_orders` RPC first so assigned
+ * fieldmen receive ONE grouped summary notification instead of one alert per job order.
+ * Falls back transparently to chunked `.from('job_orders').insert(...)` if the RPC is not yet deployed.
  */
 export async function createJobOrdersBulk(
   getClient: FieldOpsApiClientFactory,
   rows: readonly Record<string, unknown>[],
+  opts?: CreateJobOrdersBulkOptions,
 ): Promise<BulkJoCreateResult> {
+  if (rows.length === 0) return { created: [], failed: [] };
+
+  if (opts?.activityType) {
+    try {
+      const sb = getClient();
+      if (typeof sb.rpc === 'function') {
+        const { data, error } = await sb.rpc('create_bulk_job_orders', {
+          p_rows: rows,
+          p_activity_type: opts.activityType,
+          p_batch_label: opts.batchLabel?.trim() || null,
+        });
+        if (!error && data && typeof data === 'object') {
+          const parsed = data as { created?: JobOrderRow[]; failed?: { joNumber: string; error: string }[] };
+          return {
+            created: Array.isArray(parsed.created) ? parsed.created : [],
+            failed: Array.isArray(parsed.failed) ? parsed.failed : [],
+          };
+        }
+        if (error && !isMissingBulkRpcError(error)) {
+          const msg = error.message ?? 'Bulk import failed';
+          return {
+            created: [],
+            failed: rows.map((row) => ({ joNumber: String(row.jo_number ?? ''), error: msg })),
+          };
+        }
+      }
+    } catch (err: unknown) {
+      const msg = getErrorMessage(err, 'Bulk import failed');
+      return {
+        created: [],
+        failed: rows.map((row) => ({ joNumber: String(row.jo_number ?? ''), error: msg })),
+      };
+    }
+  }
+
   const result: BulkJoCreateResult = { created: [], failed: [] };
   for (let i = 0; i < rows.length; i += INSERT_CHUNK) {
     const chunk = rows.slice(i, i + INSERT_CHUNK);

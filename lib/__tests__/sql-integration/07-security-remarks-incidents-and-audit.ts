@@ -608,6 +608,7 @@ export async function runSecurityHardeningAndOrgChart(ctx: SqlIntegrationContext
     '084_proxy_activity_edit_and_lead_compliance.sql',
     '085_admin_proxy_activity_verification.sql',
     '086_job_order_submit_and_verify_workflow.sql',
+    '087_bulk_job_order_grouped_notifications.sql',
   ]) {
     await db.exec(fs.readFileSync(path.join(MIGRATIONS_DIR, f), 'utf8'));
   }
@@ -615,7 +616,7 @@ export async function runSecurityHardeningAndOrgChart(ctx: SqlIntegrationContext
   // Re-running 082 must be strictly idempotent (ON CONFLICT DO UPDATE)
   await db.exec(fs.readFileSync(path.join(MIGRATIONS_DIR, '082_table_driven_setup_health.sql'), 'utf8'));
 
-  // 69g + 71e + 72 + 74 + 76 + 78 + 79 + 82..86: setup_health() includes migration 69..86 probes and all pass
+  // 69g + 71e + 72 + 74 + 76 + 78 + 79 + 82..87: setup_health() includes migration 69..87 probes and all pass
   const health69 = await runAs(adminId, async () => {
     const r = await db.query<{ h: { checks: Array<{ migration: number; object: string; ok: boolean }> } }>(
       `select setup_health() as h`,
@@ -643,15 +644,16 @@ export async function runSecurityHardeningAndOrgChart(ctx: SqlIntegrationContext
   assert.equal(health69.checks.filter((c) => c.migration === 84).length, 2, 'setup_health() should report migration 084 probes');
   assert.equal(health69.checks.filter((c) => c.migration === 85).length, 1, 'setup_health() should report migration 085 probe');
   assert.equal(health69.checks.filter((c) => c.migration === 86).length, 2, 'setup_health() should report migration 086 probes');
+  assert.equal(health69.checks.filter((c) => c.migration === 87).length, 2, 'setup_health() should report migration 087 probes');
   assert.deepEqual(
     health69.checks.filter((c) => !c.ok),
     [],
-    'every setup_health() probe must pass after migration 086',
+    'every setup_health() probe must pass after migration 087',
   );
   assert.deepEqual(
     health69.checks.filter((c) => c.migration >= 67 && c.migration !== 69).map((c) => c.migration),
-    [67, 68, 70, 71, 71, 71, 71, 72, 72, 72, 73, 74, 74, 74, 75, 76, 76, 76, 76, 77, 78, 78, 78, 78, 79, 80, 81, 82, 83, 83, 83, 84, 84, 85, 86, 86],
-    'setup_health() should probe migrations 067, 068, 070, 071, 072, 073, 074, 075, 076, 077, 078, 079, 080, 081, 082, 083, 084, 085 and 086',
+    [67, 68, 70, 71, 71, 71, 71, 72, 72, 72, 73, 74, 74, 74, 75, 76, 76, 76, 76, 77, 78, 78, 78, 78, 79, 80, 81, 82, 83, 83, 83, 84, 84, 85, 86, 86, 87, 87],
+    'setup_health() should probe migrations 067, 068, 070, 071, 072, 073, 074, 075, 076, 077, 078, 079, 080, 081, 082, 083, 084, 085, 086 and 087',
   );
 
   // 82: Future migrations can register a probe row in setup_health_probes without redefining setup_health()
@@ -1732,6 +1734,124 @@ export async function runMeterRemarksIncidentsAndFinalPolicyAudit(ctx: SqlIntegr
   await setAuthUid(db, null);
   await db.query(`delete from daily_activities where id = $1`, [linkedAct86.rows[0].id]);
   await db.query(`delete from job_orders where id = $1`, [jo86Id]);
+
+  // 87: Bulk Job Order intake RPC (`create_bulk_job_orders`) + 1 grouped notification per fieldman
+  const sql87 = fs.readFileSync(path.join(MIGRATIONS_DIR, '087_bulk_job_order_grouped_notifications.sql'), 'utf8');
+  await db.exec(sql87);
+  await db.exec(sql87); // idempotent re-run
+
+  // Operators & viewers cannot execute create_bulk_job_orders
+  await assert.rejects(
+    runAs(subUserId, () =>
+      db.query(
+        `select create_bulk_job_orders($1::jsonb, 'disconnection', 'Unauthorized')`,
+        [JSON.stringify([{ jo_number: 'BULK-87-UNAUTH', title: 'Test' }])],
+      ),
+    ),
+    /Permission denied/i,
+  );
+
+  // Resolve area IDs for BAR in orgId (seed temporarily if absent so summary tests both area + General)
+  await setAuthUid(db, null);
+  let createdBarAreaId: string | null = null;
+  let barAreaId = (
+    await db.query<{ id: string }>(`select id from area_codes where organization_id = $1 and code = 'BAR' limit 1`, [orgId])
+  ).rows[0]?.id ?? null;
+  if (!barAreaId) {
+    barAreaId = (
+      await db.query<{ id: string }>(
+        `insert into area_codes (organization_id, code, name, category) values ($1, 'BAR', 'Sta. Barbara', 'station') returning id`,
+        [orgId],
+      )
+    ).rows[0].id;
+    createdBarAreaId = barAreaId;
+  }
+
+  // Manager imports 3 rows: 2 for opId (BAR + general), 1 duplicate JO that fails inside loop without aborting the rest
+  await db.query(`delete from notifications where user_id in ($1, $2) and title like 'Bulk Job Orders Assigned:%'`, [assignedUserId, subUserId]);
+  const bulkRows87 = [
+    {
+      jo_number: 'BULK-87-01',
+      title: 'Disconnection · BAR001',
+      priority: 'medium',
+      area_code_id: barAreaId,
+      site_or_well: 'BAR Phase 1',
+      account_number: 'BAR001',
+      assigned_operator_ids: [opId],
+      estimated_hours: 24,
+    },
+    {
+      jo_number: 'BULK-87-02',
+      title: 'Disconnection · GEN002',
+      priority: 'high',
+      area_code_id: null,
+      site_or_well: 'General',
+      account_number: 'GEN002',
+      assigned_operator_ids: [opId, subOpId],
+      estimated_hours: 24,
+    },
+    {
+      jo_number: 'BULK-87-01', // duplicate within same batch -> caught cleanly
+      title: 'Duplicate row',
+      priority: 'low',
+      assigned_operator_ids: [opId],
+    },
+  ];
+
+  const bulkRes87 = (
+    await runAs(
+      mgr1Id,
+      () =>
+        db.query<{ res: { created: Array<{ id: string; jo_number: string }>; failed: Array<{ joNumber: string; error: string }> } }>(
+          `select create_bulk_job_orders($1::jsonb, 'disconnection', 'Morning List') as res`,
+          [JSON.stringify(bulkRows87)],
+        ),
+      true,
+    )
+  ).rows[0].res;
+
+  assert.equal(bulkRes87.created.length, 2, '2 valid bulk JOs should be created');
+  assert.equal(bulkRes87.failed.length, 1, 'duplicate row in batch should fail gracefully');
+  assert.equal(bulkRes87.failed[0].joNumber, 'BULK-87-01');
+
+  await setAuthUid(db, null);
+  // Each assigned fieldman receives ONE grouped notification (not per-JO spam)
+  const opNotifs87 = (
+    await db.query<{ title: string; body: string }>(
+      `select title, body from notifications where user_id = $1 and title like 'Bulk Job Orders Assigned:%'`,
+      [assignedUserId],
+    )
+  ).rows;
+  assert.equal(opNotifs87.length, 1, 'opId must receive exactly 1 grouped bulk notification');
+  assert.equal(opNotifs87[0].title, 'Bulk Job Orders Assigned: 2 Disconnections');
+  assert.equal(opNotifs87[0].body, 'BAR (1), General (1) · Batch: Morning List');
+
+  const subNotifs87 = (
+    await db.query<{ title: string }>(
+      `select title from notifications where user_id = $1 and title like 'Bulk Job Orders Assigned:%'`,
+      [subUserId],
+    )
+  ).rows;
+  assert.equal(subNotifs87.length, 1, 'subOpId must receive exactly 1 grouped bulk notification');
+  assert.equal(subNotifs87[0].title, 'Bulk Job Orders Assigned: 1 Disconnection');
+
+  const perRowSpams87 = (
+    await db.query<{ c: number }>(
+      `select count(*)::int as c from notifications where user_id = $1 and title like 'New Job Order Assigned: BULK-87-%'`,
+      [assignedUserId],
+    )
+  ).rows[0].c;
+  assert.equal(perRowSpams87, 0, 'per-row trigger notifications must be suppressed during bulk import');
+
+  const health87 = await runAs(adminId, async () => (await db.query<{ h: { checks: Array<{ migration: number; ok: boolean }> } }>(`select setup_health() as h`)).rows[0].h);
+  assert.deepEqual(health87.checks.filter((c) => c.migration === 87 && !c.ok), []);
+
+  await setAuthUid(db, null);
+  await db.query(`delete from notifications where user_id in ($1, $2) and title like 'Bulk Job Orders Assigned:%'`, [assignedUserId, subUserId]);
+  await db.query(`delete from job_orders where id = any($1::uuid[])`, [bulkRes87.created.map((r) => r.id)]);
+  if (createdBarAreaId) {
+    await db.query(`delete from area_codes where id = $1`, [createdBarAreaId]);
+  }
 
   // Refresh table & policy lists so newly created 074 and 076 tables are verified by the universal RLS check below
   const publicTables076 = await db.query<{ tablename: string }>(
