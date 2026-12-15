@@ -85,7 +85,7 @@ export default function MyShiftReportPanel(p: Props) {
               disabled={p.busy}
               onChange={(e) => p.onChangeShift(e.target.value)}
             >
-              <option value="">Full Calendar Day (no shift window)</option>
+              <option value="">Full calendar day</option>
               {p.shifts.map((s) => {
                 const t = resolveShiftScheduleTimes(s);
                 const detail = t

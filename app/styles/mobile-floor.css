@@ -77,7 +77,8 @@
   /* ---- checkboxes: a 13px box is not a usable target ---- */
   .activity-list-header > input[type='checkbox'],
   .activity-list-select input[type='checkbox'],
-  .ui-toolbar label > input[type='checkbox'] {
+  .ui-toolbar label > input[type='checkbox'],
+  .callsheet-standby-toggle > input[type='checkbox'] {
     width: 22px !important;
     height: 22px !important;
   }

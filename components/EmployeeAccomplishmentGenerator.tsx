@@ -343,7 +343,7 @@ export default function EmployeeAccomplishmentGenerator({
                 <option value="auto">
                   Auto (Scheduled Shift{resolvedShiftId && shiftMode === 'auto' ? `: ${shiftsById.get(resolvedShiftId)?.code ?? ''}` : ''})
                 </option>
-                <option value="">Full Calendar Day (no shift window)</option>
+                <option value="">Full calendar day</option>
                 {shifts.map((s) => {
                   const t = resolveShiftScheduleTimes(s);
                   const detail = t ? t.timeRangeLabel : s.description;
