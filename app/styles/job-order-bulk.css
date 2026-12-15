@@ -1,0 +1,164 @@
+/* Bulk job-order import (billing disconnection / reconnection lists) */
+.bjo-sheet {
+  max-width: 640px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+
+.bjo-head {
+  flex-shrink: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 18px 12px;
+  border-bottom: 1px solid var(--border-light);
+}
+
+.bjo-head h2 {
+  margin: 0;
+  font-size: 17px;
+}
+
+.bjo-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px 18px;
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+
+.bjo-foot {
+  flex-shrink: 0;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 12px 18px calc(12px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--border-light);
+  background: var(--surface);
+}
+
+.bjo-field {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  min-width: 0;
+}
+
+.bjo-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.input.bjo-textarea {
+  height: 160px;
+  min-height: 160px;
+  resize: vertical;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: pre;
+  overflow: auto;
+}
+
+.bjo-hint {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.bjo-error {
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--danger-bg);
+  color: var(--danger-fg);
+  border: 1px solid var(--danger-border);
+}
+
+.bjo-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.bjo-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  max-height: 46vh;
+  overflow-y: auto;
+}
+
+.bjo-row {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-light);
+  background: var(--surface-muted);
+  min-width: 0;
+}
+
+.bjo-row.is-error {
+  background: var(--danger-bg);
+  border-color: var(--danger-border);
+}
+
+.bjo-row.is-warn {
+  background: var(--warn-bg);
+  border-color: var(--warn-border);
+}
+
+.bjo-row-main {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  min-width: 0;
+}
+
+.bjo-row-main strong,
+.bjo-row-main span {
+  overflow-wrap: anywhere;
+}
+
+.bjo-row-sub {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.bjo-row-issue {
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.bjo-row.is-error .bjo-row-issue {
+  color: var(--danger-fg);
+}
+
+.bjo-row.is-warn .bjo-row-issue {
+  color: var(--warn-fg);
+}
+
+@media (max-width: 520px) {
+  .bjo-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bjo-row-main {
+    flex-direction: column;
+    gap: 0;
+  }
+}

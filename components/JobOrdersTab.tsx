@@ -28,6 +28,7 @@ import { SampleBadge } from '@/components/SampleBadge';
 import { Badge, EmptyState, SegmentedTabs } from '@/components/ui';
 import { canEditLogRow } from '@/lib/sample-logs';
 import JobOrderListView from '@/components/activities/JobOrderListView';
+import BulkJobOrderModal from '@/components/activities/BulkJobOrderModal';
 import {
   canDirectCloseJobOrder, canOperatorSubmitJobOrder, canReopenJobOrder,
   canVerifyJobOrder, isOpenJobOrderStatus,
@@ -98,6 +99,7 @@ export default function JobOrdersTab({
   const allowsRealDispatch = canManageRealJo ?? role === 'admin';
   const sampleOnlyDispatch = !allowsRealDispatch && canLogSample;
   const [joModalOpen, setJoModalOpen] = useState(false);
+  const [bulkOpen, setBulkOpen] = useState(false);
   const [joView, setJoView] = useState<'list' | 'cards'>('list');
   const [joNumber, setJoNumber] = useState('');
   const [joSlaId, setJoSlaId] = useState('leakage');
@@ -280,6 +282,9 @@ export default function JobOrdersTab({
             <button type="button" className={`btn btn-xs${joView === 'list' ? ' btn-primary' : ''}`} aria-pressed={joView === 'list'} onClick={() => setJoView('list')}>List</button>
             <button type="button" className={`btn btn-xs${joView === 'cards' ? ' btn-primary' : ''}`} aria-pressed={joView === 'cards'} onClick={() => setJoView('cards')}>Cards</button>
           </div>
+          {canManageJo && allowsRealDispatch && (
+            <button type="button" className="btn" onClick={() => setBulkOpen(true)}>Bulk Import</button>
+          )}
           {canManageJo && (
             <button type="button" className="btn btn-primary u-font-weight-700" onClick={openDispatchModal}>
               {sampleOnlyDispatch ? '+ Dispatch Sample JO' : '+ Dispatch Job Order'}
@@ -448,6 +453,14 @@ export default function JobOrdersTab({
             </div>
           </form>
         </div>
+      )}
+
+      {bulkOpen && (
+        <BulkJobOrderModal
+          orgId={orgId} userId={userId} userSignatureData={userSignatureData} stationAreas={stationAreas}
+          onClose={() => setBulkOpen(false)} onBannerMsg={onBannerMsg}
+          onCreated={(created) => created.forEach((jo) => onJobOrderCreated(jo))}
+        />
       )}
 
       {/* Dispatch Job Order Modal */}
