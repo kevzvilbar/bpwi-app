@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type {
   AreaMetricChanges,
   AreaReport,
@@ -12,6 +12,13 @@ import type {
 import { ACTIVITY_TYPE_MAP } from '@/lib/activity-types';
 import { buildPrintDocumentTitle } from '@/lib/print-document';
 import PrintableDocumentShell from '@/components/PrintableDocumentShell';
+import {
+  AreaComparison,
+  HeroBand,
+  PaviaVisuals,
+  SectionVisuals,
+  WakeboardVisuals,
+} from '@/components/reports/AreaReportVisuals';
 
 interface AreaReportPrintSheetProps {
   report: AreaReport;
@@ -293,10 +300,14 @@ function AreaSection({
   sec,
   pageBreak,
   extra,
+  visuals,
+  cols,
 }: {
   sec: AreaReportSection;
   pageBreak: boolean;
   extra?: ReactNode;
+  visuals?: ReactNode;
+  cols: { cur: string; prev: string };
 }) {
   return (
     <section className={`ar-section${pageBreak ? ' has-page-break' : ''}`}>
@@ -305,6 +316,8 @@ function AreaSection({
         <span className="ar-section-badge">{sec.kind === 'combined' ? 'Combined Summary' : sec.kind === 'plant' ? 'Plant Operations' : 'Service Area'}</span>
       </div>
       <KpiGrid cur={sec.current} changes={sec.changes} />
+      {visuals !== undefined && <SectionVisuals sec={sec} cols={cols} />}
+      {visuals}
       {extra}
       <WaterQualityAndLossBlock sec={sec} />
       <SectionDetailTables sec={sec} />
@@ -322,6 +335,7 @@ export default function AreaReportPrintSheet({
   onClose,
 }: AreaReportPrintSheetProps) {
   const cols = columnLabels(report.period.kind);
+  const [showCharts, setShowCharts] = useState(true);
   const selectedNames = report.sections.map((s) => s.label).join(', ');
   const docTitle = buildPrintDocumentTitle(['Area_Report', report.areas.join('-'), report.period.start, report.period.end]);
   const unassignedCount =
@@ -339,13 +353,23 @@ export default function AreaReportPrintSheet({
       maxWidth={860}
       compactPrint
       headerExtra={
-        <button type="button" className="btn btn-sm" onClick={onBackToOptions}>
-          Change options
-        </button>
+        <>
+          <button
+            type="button"
+            className="btn btn-sm"
+            aria-pressed={showCharts}
+            onClick={() => setShowCharts((v) => !v)}
+          >
+            Charts: {showCharts ? 'On' : 'Off'}
+          </button>
+          <button type="button" className="btn btn-sm" onClick={onBackToOptions}>
+            Change options
+          </button>
+        </>
       }
       onClose={onClose}
     >
-      <div className="ar-sheet">
+      <div className={`ar-sheet${showCharts ? ' has-charts' : ''}`}>
         <header className="ar-masthead">
           <div>
             <div className="ar-org-kicker">{orgName || 'BP Waterworks, Inc.'}</div>
@@ -362,8 +386,16 @@ export default function AreaReportPrintSheet({
           </div>
         </header>
 
+        {showCharts && <HeroBand report={report} />}
+        {showCharts && <AreaComparison sections={report.sections} />}
+
         {report.combined && (
-          <AreaSection sec={report.combined} pageBreak={false} />
+          <AreaSection
+            sec={report.combined}
+            pageBreak={false}
+            cols={cols}
+            visuals={showCharts ? null : undefined}
+          />
         )}
 
         {report.sections.map((sec, idx) => (
@@ -371,6 +403,15 @@ export default function AreaReportPrintSheet({
             key={sec.area}
             sec={sec}
             pageBreak={Boolean(report.combined) || idx > 0}
+            cols={cols}
+            visuals={
+              showCharts ? (
+                <>
+                  {sec.area === 'PAVIA' && report.paviaOps && <PaviaVisuals ops={report.paviaOps} cols={cols} />}
+                  {sec.area === 'WAKEBOARD' && report.wakeboardOps && <WakeboardVisuals ops={report.wakeboardOps} cols={cols} />}
+                </>
+              ) : undefined
+            }
             extra={
               <>
                 {sec.area === 'PAVIA' && report.paviaOps && <PaviaOpsBlock ops={report.paviaOps} cols={cols} />}

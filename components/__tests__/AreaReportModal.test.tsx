@@ -152,6 +152,29 @@ describe('AreaReportModal', () => {
     expect(screen.queryByLabelText('Pavia Plant production cost summary')).not.toBeInTheDocument();
   });
 
+  it('renders presentation-style charts in the PDF preview and lets the user hide them', async () => {
+    const user = userEvent.setup();
+    render(
+      <AreaReportModal open onClose={vi.fn()} orgId="org-1" orgName="BP Waterworks, Inc." userName="Kevin Vilbar" today="2026-12-16" />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Generate PDF Report' }));
+    await screen.findByRole('heading', { name: /Area Report — Pavia Plant/i });
+
+    expect(screen.getByLabelText('Headline numbers')).toBeInTheDocument();
+    expect(screen.getAllByText('Visual summary').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText('Pavia Plant at a glance')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: /Production cost split/i })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: /Plant recovery/i })).toBeInTheDocument();
+    expect(screen.getAllByRole('img', { name: /Treated \/ site turbidity/i }).length).toBeGreaterThanOrEqual(1);
+
+    await user.click(screen.getByRole('button', { name: /Charts: On/i }));
+    expect(screen.getByRole('button', { name: /Charts: Off/i })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Headline numbers')).not.toBeInTheDocument();
+    expect(screen.queryByText('Pavia Plant at a glance')).not.toBeInTheDocument();
+    // The data tables stay when charts are hidden
+    expect(screen.getByText('Pavia Plant operations')).toBeInTheDocument();
+  });
+
   it('requires at least one area to be selected before generating', async () => {
     const user = userEvent.setup();
     render(
