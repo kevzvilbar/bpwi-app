@@ -1,7 +1,9 @@
 'use client';
 
+import { useState } from 'react';
 import EmployeeAccomplishmentGenerator from '@/components/EmployeeAccomplishmentGenerator';
 import AccomplishmentInboxPanel from '@/components/reports/AccomplishmentInboxPanel';
+import AreaReportModal from '@/components/reports/AreaReportModal';
 import BulkAccomplishmentPrintModal from '@/components/reports/BulkAccomplishmentPrintModal';
 import MyShiftReportPanel from '@/components/reports/MyShiftReportPanel';
 import {
@@ -20,6 +22,8 @@ export type { HeadOption, OperatorOption, ShiftOption };
 
 export default function AccomplishmentReports(p: AccomplishmentReportsProps) {
   const s = useAccomplishmentReports(p);
+  const [areaReportOpen, setAreaReportOpen] = useState(false);
+  const canGenerateAreaReport = p.userRole === 'admin' || p.userRole === 'manager';
 
   return (
     <div className="card-pad w-full" style={{ maxWidth: 1360, margin: '0 auto', display: 'grid', gap: 12 }}>
@@ -50,6 +54,15 @@ export default function AccomplishmentReports(p: AccomplishmentReportsProps) {
         )}
 
         <div className="mobile-action-grid u-margin-left-auto">
+          {canGenerateAreaReport && (
+            <button
+              type="button"
+              className="btn"
+              onClick={() => setAreaReportOpen(true)}
+            >
+              Area Report (PDF)
+            </button>
+          )}
           {p.canVerify && (
             <a
               href="/api/reports/leave-export"
@@ -203,6 +216,17 @@ export default function AccomplishmentReports(p: AccomplishmentReportsProps) {
           operators={p.operators}
           headById={s.headById}
           shiftsById={s.shiftsById}
+        />
+      )}
+
+      {canGenerateAreaReport && areaReportOpen && (
+        <AreaReportModal
+          open={areaReportOpen}
+          onClose={() => setAreaReportOpen(false)}
+          orgId={p.orgId}
+          orgName={p.orgName ?? 'BP Waterworks, Inc.'}
+          userName={p.userName}
+          today={p.today}
         />
       )}
 

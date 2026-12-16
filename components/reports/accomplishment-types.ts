@@ -42,6 +42,7 @@ export interface ShiftOption extends ShiftTypeWindowInput {
 
 export interface AccomplishmentReportsProps {
   orgId: string;
+  orgName?: string;
   userId: string;
   userName: string;
   userRole: string;

@@ -1,0 +1,170 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import AreaReportModal from '@/components/reports/AreaReportModal';
+
+const fetchBundleMock = vi.fn();
+const printDocMock = vi.fn();
+
+vi.mock('@/lib/supabase/client', () => ({ supabaseBrowser: () => ({}) }));
+vi.mock('@/lib/area-report-api', () => ({
+  fetchAreaReportBundle: (...args: unknown[]) => fetchBundleMock(...args),
+}));
+vi.mock('@/lib/print-document', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/print-document')>();
+  return {
+    ...actual,
+    printDocument: (...args: unknown[]) => printDocMock(...args),
+  };
+});
+
+function sampleBundle() {
+  return {
+    data: {
+      activities: [
+        {
+          id: 'a1',
+          activity_date: '2026-12-15',
+          activity_type: 'pump_monitoring',
+          status: 'verified',
+          site_or_well: 'Pavia Plant',
+          details: { rawTurbidityNtu: 12.0, productTurbidityNtu: 0.45, productTdsPpm: 380, chlorineResidual: 0.65 },
+        },
+        {
+          id: 'a2',
+          activity_date: '2026-12-15',
+          activity_type: 'chemical_dosing',
+          status: 'verified',
+          site_or_well: 'Pavia Plant',
+          details: { pacAmount: 10, pacUnit: 'kg' },
+        },
+      ],
+      jobOrders: [],
+      pmTasks: [{ id: 'pm1', locations: ['Pavia Plant'], scheduled_date: '2026-12-15', status: 'done' }],
+      incidents: [],
+    },
+    catalog: [{ name: 'Pavia Plant', area_code: null, site_type: 'plant' }],
+    readings: [
+      {
+        id: 'r14',
+        reading_date: '2026-12-14',
+        reading_time: '08:00:00',
+        power_meter_kwh: 100,
+        intake_raw_m3: 500,
+        pre_mmf_m3: 480,
+        post_bf_product_m3: 450,
+        distribution_m3: 450,
+        free_water_m3: 0,
+      },
+      {
+        id: 'r15',
+        reading_date: '2026-12-15',
+        reading_time: '08:00:00',
+        power_meter_kwh: 140,
+        intake_raw_m3: 650,
+        pre_mmf_m3: 620,
+        post_bf_product_m3: 590,
+        distribution_m3: 590,
+        free_water_m3: 0,
+      },
+    ],
+    priorReading: null,
+    nextReading: null,
+    plantConfig: { power_meter_multiplier: 1 },
+    costRates: [
+      {
+        id: 'cr1',
+        effective_date: '2026-12-01',
+        power_rate_per_kwh: 10,
+        power_meter_multiplier: 1,
+        pac_cost_per_kg: 45,
+        polymer_cost_per_kg: 200,
+        chlorine_gran_cost_per_kg: 100,
+        chlorine_liq_cost_per_l: 50,
+        bag_filter_5um_cost_per_pc: 150,
+        diesel_cost_per_l: 60,
+      },
+    ],
+    inventoryUnitCosts: new Map(),
+    error: null,
+  };
+}
+
+describe('AreaReportModal', () => {
+  beforeEach(() => {
+    fetchBundleMock.mockReset();
+    printDocMock.mockReset();
+    fetchBundleMock.mockResolvedValue(sampleBundle());
+  });
+  afterEach(() => cleanup());
+
+  it('configures areas, period & production cost, renders PDF preview sheet, and calls printDocument', async () => {
+    const user = userEvent.setup();
+    render(
+      <AreaReportModal
+        open
+        onClose={vi.fn()}
+        orgId="org-1"
+        orgName="BP Waterworks, Inc."
+        userName="Kevin Vilbar"
+        today="2026-12-16"
+      />,
+    );
+
+    expect(screen.getByText('Areas (1 selected)')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'BAR' }));
+    expect(screen.getByText('Areas (2 selected)')).toBeInTheDocument();
+
+    // Switch to Custom Range and pick custom dates
+    await user.click(screen.getByRole('tab', { name: 'Custom Range' }));
+    fireEvent.change(screen.getByLabelText('From date'), { target: { value: '2026-12-14' } });
+    fireEvent.change(screen.getByLabelText('To date'), { target: { value: '2026-12-16' } });
+
+    await user.click(screen.getByRole('button', { name: 'Generate PDF Report' }));
+
+    await waitFor(() => expect(fetchBundleMock).toHaveBeenCalledTimes(1));
+    expect(fetchBundleMock.mock.calls[0][1]).toMatchObject({
+      orgId: 'org-1',
+      includePavia: true,
+      includeCosts: true,
+    });
+
+    // Executive print preview sheet appears with Combined + Pavia Ops + Production Cost + WQ
+    expect(await screen.findByRole('heading', { name: /Area Report — Pavia Plant, BAR/i })).toBeInTheDocument();
+    expect(screen.getByText('Pavia Plant operations')).toBeInTheDocument();
+    expect(screen.getByLabelText('Pavia Plant production cost summary')).toBeInTheDocument();
+    expect(screen.getAllByText('Water Quality Summary').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText('₱450.00')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Print / Save PDF' }));
+    expect(printDocMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        preset: 'a4-portrait',
+        sheetMode: true,
+      }),
+    );
+
+    // Can go back and disable Production Cost (₱)
+    await user.click(screen.getByRole('button', { name: 'Change options' }));
+    await user.click(screen.getByRole('checkbox', { name: /Include Production Cost/i }));
+    await user.click(screen.getByRole('button', { name: 'Generate PDF Report' }));
+    expect(await screen.findByText('Costs: Hidden')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Pavia Plant production cost summary')).not.toBeInTheDocument();
+  });
+
+  it('requires at least one area to be selected before generating', async () => {
+    const user = userEvent.setup();
+    render(
+      <AreaReportModal
+        open
+        onClose={vi.fn()}
+        orgId="org-1"
+        orgName="BP Waterworks, Inc."
+        userName="Kevin Vilbar"
+        today="2026-12-16"
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'None' }));
+    expect(screen.getByRole('button', { name: 'Generate PDF Report' })).toBeDisabled();
+  });
+});

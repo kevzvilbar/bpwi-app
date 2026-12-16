@@ -14,12 +14,16 @@ import { DatePickerButton, PageHeader, SegmentedTabs } from '@/components/ui';
 
 const ActivitiesKpiTab = dynamic(() => import('@/components/ActivitiesKpiTab'), { ssr: false });
 const ActivitiesWaterLossTab = dynamic(() => import('@/components/ActivitiesWaterLossTab'), { ssr: false });
+const AreaReportModal = dynamic(() => import('@/components/reports/AreaReportModal'), { ssr: false });
 
 export interface AnalyticsWorkspaceProps {
   anchorDate: string;
   today: string;
   initialTab: AnalyticsTabId;
+  orgId?: string;
   orgName: string;
+  role?: string;
+  userName?: string;
   operators: KpiOp[];
   profiles: ActivityProfileLookup[];
   userLinks?: ComplianceUserLinkInput[];
@@ -33,7 +37,10 @@ export default function AnalyticsWorkspace({
   anchorDate,
   today,
   initialTab,
+  orgId,
   orgName,
+  role,
+  userName = '',
   operators,
   profiles,
   userLinks,
@@ -44,6 +51,8 @@ export default function AnalyticsWorkspace({
 }: AnalyticsWorkspaceProps) {
   const router = useRouter();
   const [tab, setTab] = useState<AnalyticsTabId>(initialTab);
+  const [areaReportOpen, setAreaReportOpen] = useState(false);
+  const canGenerateAreaReport = Boolean(orgId) && (role === 'admin' || role === 'manager');
 
   useEffect(() => {
     setTab(resolveAnalyticsTab(initialTab));
@@ -107,6 +116,15 @@ export default function AnalyticsWorkspace({
                   </button>
                 )}
               </div>
+              {canGenerateAreaReport && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => setAreaReportOpen(true)}
+                >
+                  Area Report (PDF)
+                </button>
+              )}
               <Link href="/activities" className="btn btn-sm">
                 Operations Monitor
               </Link>
@@ -147,6 +165,17 @@ export default function AnalyticsWorkspace({
           profiles={profiles}
           areas={areas}
           pmLocations={pmLocations}
+        />
+      )}
+      {canGenerateAreaReport && areaReportOpen && orgId && (
+        <AreaReportModal
+          open={areaReportOpen}
+          onClose={() => setAreaReportOpen(false)}
+          orgId={orgId}
+          orgName={orgName}
+          userName={userName}
+          today={today}
+          initialAnchorDate={anchorDate}
         />
       )}
     </div>

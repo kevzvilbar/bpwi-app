@@ -2,6 +2,8 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildAreaReport,
+  buildPaviaAreaOpsReport,
+  buildWakeboardAreaOpsReport,
   change,
   manilaDate,
   nextPeriod,
@@ -9,8 +11,10 @@ import {
   previousPeriod,
   resolveAreaFromAccount,
   resolveAreaFromSite,
+  resolveCustomPeriod,
   resolvePeriod,
   resolveRecordArea,
+  resolveRecordAreas,
   sumMetrics,
 } from '../area-report.ts';
 import type { AreaReportData } from '../area-report.ts';
@@ -316,5 +320,232 @@ describe('buildAreaReport', () => {
 
   it('sums nothing to an empty set', () => {
     assert.equal(sumMetrics([]).activities.total, 0);
+  });
+
+  it('supports custom date ranges and equal-length previous/next shifts', () => {
+    const c = resolveCustomPeriod('2026-12-10', '2026-12-01'); // reversed order normalized
+    assert.equal(c.kind, 'custom');
+    assert.equal(c.start, '2026-12-01');
+    assert.equal(c.end, '2026-12-10');
+    assert.equal(periodDays(c), 10);
+    const prev = previousPeriod(c);
+    assert.equal(prev.start, '2026-11-21');
+    assert.equal(prev.end, '2026-11-30');
+    assert.equal(periodDays(prev), 10);
+    const next = nextPeriod(c);
+    assert.equal(next.start, '2026-12-11');
+    assert.equal(next.end, '2026-12-20');
+  });
+
+  it('credits each area on multi-location PM tasks while deduplicating the combined total', () => {
+    const multiData: AreaReportData = {
+      activities: [],
+      jobOrders: [],
+      incidents: [],
+      pmTasks: [
+        { id: 'pm-shared', locations: ['BAR Well 1', 'PRR Well 1'], scheduled_date: '2026-12-16', status: 'done' },
+        { id: 'pm-bar', locations: ['BAR Well 2'], scheduled_date: '2026-12-17', status: 'planned' },
+      ],
+    };
+    assert.deepEqual(resolveRecordAreas({ sites: ['BAR Well 1', 'PRR Well 1'] }), ['BAR', 'PRR']);
+    const r = buildAreaReport({ areas: ['BAR', 'PRR'], period: PERIOD, data: multiData });
+    assert.equal(r.sections[0].current.pm.scheduled, 2);
+    assert.equal(r.sections[0].current.pm.done, 1);
+    assert.equal(r.sections[1].current.pm.scheduled, 1);
+    assert.equal(r.sections[1].current.pm.done, 1);
+    assert.ok(r.combined);
+    assert.equal(r.combined.current.pm.scheduled, 2);
+    assert.equal(r.combined.current.pm.done, 1);
+    assert.equal(r.combined.current.pm.completionPct, 50);
+  });
+
+  it('summarizes water quality (turbidity, PNSDW exceedances, Free Cl2, TDS) and backwash/flushing water loss', () => {
+    const wqData: AreaReportData = {
+      activities: [
+        {
+          id: 'wq1',
+          activity_date: '2026-12-15',
+          activity_type: 'pump_monitoring',
+          status: 'verified',
+          site_or_well: 'Pavia Plant',
+          details: { rawTurbidityNtu: 18.4, productTurbidityNtu: 0.6, productTdsPpm: 410, chlorineResidual: 0.7 },
+        },
+        {
+          id: 'wq2',
+          activity_date: '2026-12-16',
+          activity_type: 'water_sampling',
+          status: 'submitted',
+          site_or_well: 'Pavia Plant',
+          details: { rawTurbidityNtu: 22.0, productTurbidityNtu: 6.2, productTdsPpm: 650, chlorineResidual: 0.4 },
+        },
+        {
+          id: 'bw1',
+          activity_date: '2026-12-16',
+          activity_type: 'backwash',
+          status: 'verified',
+          site_or_well: 'Pavia Plant',
+          details: { backwashVolumeMode: 'metered', backwashVolumeM3: 14.5 },
+        },
+        {
+          id: 'fl1',
+          activity_date: '2026-12-17',
+          activity_type: 'flushing',
+          status: 'verified',
+          site_or_well: 'Pavia Plant',
+          details: { flushingMeterStatus: 'metered', flushingInitialRead: 100, flushingFinalRead: 105.5 },
+        },
+      ],
+      jobOrders: [],
+      pmTasks: [],
+      incidents: [],
+    };
+    const r = buildAreaReport({ areas: ['PAVIA'], period: PERIOD, data: wqData });
+    const wq = r.sections[0].current.waterQuality;
+    assert.equal(wq.samples, 2);
+    assert.equal(wq.rawTurbMax, 22);
+    assert.equal(wq.prodTurbAvg, 3.4);
+    assert.equal(wq.prodTurbExceedances, 1);
+    assert.equal(wq.freeCl2Min, 0.4);
+    assert.equal(wq.freeCl2Max, 0.7);
+    assert.equal(wq.tdsMax, 650);
+    assert.equal(wq.tdsExceedances, 1);
+
+    const wl = r.sections[0].current.waterLoss;
+    assert.equal(wl.backwashM3, 14.5);
+    assert.equal(wl.backwashRuns, 1);
+    assert.equal(wl.flushingM3, 5.5);
+    assert.equal(wl.flushingRuns, 1);
+    assert.equal(wl.totalM3, 20);
+  });
+
+  it('builds Pavia Plant ops + separated chemical/bag filter costs and hides costs when disabled', () => {
+    const cur = resolvePeriod('week', '2026-12-16'); // Dec 14 - Dec 20
+    const prev = previousPeriod(cur);
+    const readings = [
+      {
+        id: 'r14',
+        reading_date: '2026-12-14',
+        reading_time: '08:00:00',
+        power_meter_kwh: 100,
+        intake_raw_m3: 1000,
+        pre_mmf_m3: 950,
+        post_bf_product_m3: 900,
+        distribution_m3: 900,
+        free_water_m3: 0,
+      },
+      {
+        id: 'r15',
+        reading_date: '2026-12-15',
+        reading_time: '08:00:00',
+        power_meter_kwh: 150,
+        intake_raw_m3: 1200,
+        pre_mmf_m3: 1120,
+        post_bf_product_m3: 1050,
+        distribution_m3: 1050,
+        free_water_m3: 0,
+      },
+    ];
+    const activities = [
+      {
+        id: 'pa1',
+        activity_date: '2026-12-14',
+        activity_type: 'chemical_dosing',
+        status: 'verified',
+        site_or_well: 'Pavia Plant',
+        details: { pacAmount: 10, pacUnit: 'kg', polymerAmount: 500, polymerUnit: 'grams' },
+      },
+      {
+        id: 'pa2',
+        activity_date: '2026-12-14',
+        activity_type: 'bag_filter_replacement',
+        status: 'verified',
+        site_or_well: 'Pavia Plant',
+        details: { micronRating: '5', newCount: 2, washedCount: 1 },
+      },
+    ];
+    const costRates = [
+      {
+        id: 'cr1',
+        effective_date: '2026-12-01',
+        power_rate_per_kwh: 10,
+        power_meter_multiplier: 1,
+        pac_cost_per_kg: 40,
+        polymer_cost_per_kg: 200,
+        chlorine_gran_cost_per_kg: 100,
+        chlorine_liq_cost_per_l: 50,
+        bag_filter_5um_cost_per_pc: 150,
+        diesel_cost_per_l: 60,
+      },
+    ];
+
+    const withCosts = buildPaviaAreaOpsReport({
+      currentPeriod: cur,
+      previousPeriod: prev,
+      today: '2026-12-16',
+      readings,
+      activities,
+      costRates,
+      includeCosts: true,
+    });
+    assert.equal(withCosts.current.distributedM3, 150);
+    assert.equal(withCosts.current.pacKg, 10);
+    assert.equal(withCosts.current.polymerKg, 0.5);
+    assert.equal(withCosts.current.bagFiltersNew, 2);
+    assert.equal(withCosts.current.bagFiltersWashed, 1);
+    assert.ok(withCosts.current.costs);
+    assert.equal(withCosts.current.costs.chemicalPhp, 500); // 10*40 + 0.5*200
+    assert.equal(withCosts.current.costs.bagFilterPhp, 300); // 2*150 (washed is ₱0)
+    assert.equal(withCosts.current.costs.powerPhp, 500); // 50*10
+
+    const hiddenCosts = buildPaviaAreaOpsReport({
+      currentPeriod: cur,
+      previousPeriod: prev,
+      today: '2026-12-16',
+      readings,
+      activities,
+      costRates,
+      includeCosts: false,
+    });
+    assert.equal(hiddenCosts.current.costs, null);
+  });
+
+  it('builds Wakeboard Plant operations roll-up from activity logs', () => {
+    const cur = resolvePeriod('week', '2026-12-16');
+    const prev = previousPeriod(cur);
+    const wake = buildWakeboardAreaOpsReport({
+      currentPeriod: cur,
+      previousPeriod: prev,
+      activities: [
+        {
+          id: 'wb1',
+          activity_date: '2026-12-15',
+          activity_type: 'backwash',
+          status: 'verified',
+          site_or_well: 'Wakeboard Plant',
+          details: { backwashVolumeMode: 'metered', backwashVolumeM3: 12 },
+        },
+        {
+          id: 'wb2',
+          activity_date: '2026-12-16',
+          activity_type: 'chlorine_refill',
+          status: 'verified',
+          site_or_well: 'Wakeboard Plant',
+          details: { chemicalType: 'Granular', amountAdded: 3.5, chlorineReagentSachets: 2 },
+        },
+        {
+          id: 'wb3',
+          activity_date: '2026-12-17',
+          activity_type: 'genset_fuel_refill',
+          status: 'submitted',
+          site_or_well: 'Wakeboard Plant',
+          details: { fuelType: 'Diesel', litersAdded: 40 },
+        },
+      ],
+    });
+    assert.equal(wake.current.backwashM3, 12);
+    assert.equal(wake.current.backwashRuns, 1);
+    assert.equal(wake.current.chlorineGranularKg, 3.5);
+    assert.equal(wake.current.chlorineReagentPcs, 2);
+    assert.equal(wake.current.gensetDieselL, 40);
   });
 });

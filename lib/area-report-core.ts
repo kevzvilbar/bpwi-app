@@ -63,23 +63,38 @@ export function resolveAreaFromAccount(account: string | null | undefined): Real
   return matchAccountServiceArea(String(account))?.code ?? null;
 }
 
+/** All matching areas (site names first, then account prefix), or ['UNASSIGNED']. */
+export function resolveRecordAreas(
+  input: { sites?: ReadonlyArray<string | null | undefined>; account?: string | null },
+  catalog?: readonly SiteCatalogEntry[],
+): ReportAreaKey[] {
+  const out: ReportAreaId[] = [];
+  const seen = new Set<ReportAreaId>();
+  for (const s of input.sites ?? []) {
+    const hit = resolveAreaFromSite(s, catalog);
+    if (hit && !seen.has(hit)) {
+      seen.add(hit);
+      out.push(hit);
+    }
+  }
+  if (out.length > 0) return out;
+  const fromAcct = resolveAreaFromAccount(input.account);
+  return fromAcct ? [fromAcct] : ['UNASSIGNED'];
+}
+
 /** Site first, then account prefix, else UNASSIGNED. */
 export function resolveRecordArea(
   input: { sites?: ReadonlyArray<string | null | undefined>; account?: string | null },
   catalog?: readonly SiteCatalogEntry[],
 ): ReportAreaKey {
-  for (const s of input.sites ?? []) {
-    const hit = resolveAreaFromSite(s, catalog);
-    if (hit) return hit;
-  }
-  return resolveAreaFromAccount(input.account) ?? 'UNASSIGNED';
+  return resolveRecordAreas(input, catalog)[0];
 }
 
 // ---------------------------------------------------------------------------
 // Periods (dates are YYYY-MM-DD; weeks run Monday to Sunday)
 // ---------------------------------------------------------------------------
 
-export type PeriodKind = 'week' | 'month';
+export type PeriodKind = 'week' | 'month' | 'custom';
 
 export interface ReportPeriod {
   kind: PeriodKind;
@@ -114,8 +129,23 @@ function shortDate(ymd: string, withYear: boolean): string {
   return withYear ? `${base}, ${d.getUTCFullYear()}` : base;
 }
 
+/** Inclusive custom date range (swaps reversed endpoints cleanly). */
+export function resolveCustomPeriod(fromRaw: string, toRaw: string): ReportPeriod {
+  const a = toYmd(parseYmd(fromRaw));
+  const b = toYmd(parseYmd(toRaw));
+  const [start, end] = a <= b ? [a, b] : [b, a];
+  const sameDay = start === end;
+  const sameYear = start.slice(0, 4) === end.slice(0, 4);
+  return {
+    kind: 'custom',
+    start,
+    end,
+    label: sameDay ? shortDate(start, true) : `${shortDate(start, !sameYear)} – ${shortDate(end, true)}`,
+  };
+}
+
 /** The Monday-to-Sunday week, or calendar month, that contains `anchor`. */
-export function resolvePeriod(kind: PeriodKind, anchor: string): ReportPeriod {
+export function resolvePeriod(kind: 'week' | 'month', anchor: string): ReportPeriod {
   const a = parseYmd(anchor);
   if (kind === 'week') {
     const dow = (a.getUTCDay() + 6) % 7; // Monday = 0
@@ -135,10 +165,18 @@ export function resolvePeriod(kind: PeriodKind, anchor: string): ReportPeriod {
 }
 
 export function previousPeriod(p: ReportPeriod): ReportPeriod {
+  if (p.kind === 'custom') {
+    const days = periodDays(p);
+    return resolveCustomPeriod(addDays(p.start, -days), addDays(p.start, -1));
+  }
   return resolvePeriod(p.kind, addDays(p.start, -1));
 }
 
 export function nextPeriod(p: ReportPeriod): ReportPeriod {
+  if (p.kind === 'custom') {
+    const days = periodDays(p);
+    return resolveCustomPeriod(addDays(p.end, 1), addDays(p.end, days));
+  }
   return resolvePeriod(p.kind, addDays(p.end, 1));
 }
 
@@ -159,5 +197,23 @@ export function manilaDate(value: string | null | undefined): string | null {
   const t = Date.parse(value);
   if (Number.isNaN(t)) return /^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10) : null;
   return new Date(t + 8 * 3_600_000).toISOString().slice(0, 10);
+}
+
+export interface MetricChange {
+  current: number;
+  previous: number;
+  delta: number;
+  /** Whole percent vs previous, null when previous was 0. */
+  pct: number | null;
+}
+
+export function change(current: number, previous: number): MetricChange {
+  const delta = Math.round((current - previous) * 1000) / 1000;
+  return {
+    current,
+    previous,
+    delta,
+    pct: previous === 0 ? null : Math.round(((current - previous) / previous) * 100),
+  };
 }
 

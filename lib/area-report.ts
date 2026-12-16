@@ -1,32 +1,42 @@
 /**
- * Weekly / monthly Area Report: pure roll-up of existing log data for one or more areas.
+ * Weekly / monthly / custom Area Report: pure roll-up of existing log data for one or more areas.
  *
- * Areas
- * - Plants: Pavia Plant, Wakeboard Plant.
- * - Service areas: BAR, PRR, PR2, DHP, LEG.
- *
- * Which area a record belongs to is decided in this order (first match wins):
- *   1. The site / well name on the record ("BAR Well 2", "Pavia Plant Clarifier"), using the saved
- *      site list when it has the name, then the naming rules.
- *   2. The customer account prefix (BAR, PRR, PR2, DHP, LEG) for account-based records.
- *   3. Otherwise the record is counted under "Unassigned" so nothing is silently left out.
- * The `area_code_id` on a log is a duty station (Plant / Field Operations), not a place, so it is
- * deliberately not used.
- *
- * Intentionally uses zero `@/` imports so Node's native test runner executes it directly.
+ * Zero `@/` imports so Node's native test runner executes this module directly.
  */
 
 import { SERVICE_AREAS } from './site-topology.ts';
 import type { SiteCatalogEntry } from './site-topology.ts';
-import { AREA_BY_ID, REPORT_AREAS, inPeriod, manilaDate, normName, previousPeriod, resolveRecordArea } from './area-report-core.ts';
-import type { ReportAreaId, ReportAreaKey, ReportAreaKind, ReportPeriod } from './area-report-core.ts';
+import {
+  AREA_BY_ID,
+  REPORT_AREAS,
+  change,
+  inPeriod,
+  manilaDate,
+  normName,
+  previousPeriod,
+  resolveRecordArea,
+  resolveRecordAreas,
+  type MetricChange,
+  type ReportAreaId,
+  type ReportAreaKey,
+  type ReportAreaKind,
+  type ReportPeriod,
+} from './area-report-core.ts';
+import {
+  emptyWaterLoss,
+  emptyWaterQuality,
+  extractAreaWaterLoss,
+  extractAreaWaterQuality,
+  type AreaWaterLossSummary,
+  type AreaWaterQualitySummary,
+  type PaviaAreaOpsReport,
+  type WakeboardAreaOpsReport,
+} from './area-report-ops.ts';
 import { FACILITY_OUTAGE_ACTIVITY_TYPE, describeCause } from './facility-outage.ts';
+import { roundM3 } from './water-loss-tabulation.ts';
 
 export * from './area-report-core.ts';
-
-// ---------------------------------------------------------------------------
-// Inputs (structural, so the module does not depend on app types)
-// ---------------------------------------------------------------------------
+export * from './area-report-ops.ts';
 
 export interface AreaReportActivity {
   id: string;
@@ -34,6 +44,8 @@ export interface AreaReportActivity {
   activity_type: string;
   status: 'draft' | 'submitted' | 'verified' | 'flagged' | string;
   site_or_well: string | null;
+  started_at?: string | null;
+  completed_at?: string | null;
   is_sample?: boolean | null;
   details?: Record<string, unknown> | null;
 }
@@ -75,15 +87,12 @@ export interface BuildAreaReportOptions {
   areas: readonly ReportAreaId[];
   period: ReportPeriod;
   data: AreaReportData;
-  /** Saved site list, so a log's site name can be matched to its area. */
   catalog?: readonly SiteCatalogEntry[];
   /** "Today" (Manila). Open job orders are only judged overdue up to this date. */
   asOf?: string;
+  paviaOps?: PaviaAreaOpsReport | null;
+  wakeboardOps?: WakeboardAreaOpsReport | null;
 }
-
-// ---------------------------------------------------------------------------
-// Results
-// ---------------------------------------------------------------------------
 
 export interface OutageEvent {
   date: string;
@@ -93,53 +102,18 @@ export interface OutageEvent {
 }
 
 export interface AreaMetrics {
-  activities: {
-    total: number;
-    flagged: number;
-    byType: Record<string, number>;
-  };
-  jobOrders: {
-    opened: number;
-    completed: number;
-    /** Still open at the end of the period (or today, if earlier). */
-    openAtEnd: number;
-    overdue: number;
-  };
-  pm: {
-    scheduled: number;
-    done: number;
-    postponed: number;
-    planned: number;
-    /** done / scheduled as a whole percent, null when nothing was scheduled. */
-    completionPct: number | null;
-  };
-  incidents: {
-    total: number;
-    noted: number;
-    pendingNote: number;
-    returned: number;
-  };
-  outages: {
-    shutdowns: number;
-    restorations: number;
-    byCause: Record<string, number>;
-    events: OutageEvent[];
-  };
-  /** Customer service connections (service areas only have account-based logs). */
+  activities: { total: number; flagged: number; byType: Record<string, number> };
+  jobOrders: { opened: number; completed: number; openAtEnd: number; overdue: number };
+  pm: { scheduled: number; done: number; postponed: number; planned: number; completionPct: number | null };
+  incidents: { total: number; noted: number; pendingNote: number; returned: number };
+  outages: { shutdowns: number; restorations: number; byCause: Record<string, number>; events: OutageEvent[] };
   connections: {
     disconnections: number;
     reconnections: number;
-    /** Per village / phase / site, e.g. "BAR Phase 2"; "Not specified" when the log has none. */
     bySubUnit: Record<string, { disconnections: number; reconnections: number }>;
   };
-}
-
-export interface MetricChange {
-  current: number;
-  previous: number;
-  delta: number;
-  /** Whole percent vs previous, null when previous was 0. */
-  pct: number | null;
+  waterQuality: AreaWaterQualitySummary;
+  waterLoss: AreaWaterLossSummary;
 }
 
 export interface AreaReportSection {
@@ -168,15 +142,11 @@ export interface AreaReport {
   previousPeriod: ReportPeriod;
   areas: ReportAreaId[];
   sections: AreaReportSection[];
-  /** Sum of all selected areas, present when more than one area is ticked. */
   combined: AreaReportSection | null;
-  /** Records in the period that matched no area (never silently dropped). */
   unassigned: AreaReportSection;
+  paviaOps: PaviaAreaOpsReport | null;
+  wakeboardOps: WakeboardAreaOpsReport | null;
 }
-
-// ---------------------------------------------------------------------------
-// Calculation
-// ---------------------------------------------------------------------------
 
 const OPEN_JO = new Set(['pending', 'in_progress', 'submitted']);
 
@@ -188,6 +158,8 @@ export function emptyMetrics(): AreaMetrics {
     incidents: { total: 0, noted: 0, pendingNote: 0, returned: 0 },
     outages: { shutdowns: 0, restorations: 0, byCause: {}, events: [] },
     connections: { disconnections: 0, reconnections: 0, bySubUnit: {} },
+    waterQuality: emptyWaterQuality(),
+    waterLoss: emptyWaterLoss(),
   };
 }
 
@@ -215,7 +187,13 @@ function finishPm(m: AreaMetrics): void {
   m.pm.completionPct = scheduled > 0 ? Math.round((done / scheduled) * 100) : null;
 }
 
-/** All areas' metrics for one period, keyed by area (including UNASSIGNED). */
+function applyPmStatus(pm: AreaMetrics['pm'], status: string): void {
+  pm.scheduled += 1;
+  if (status === 'done') pm.done += 1;
+  else if (status === 'postponed') pm.postponed += 1;
+  else pm.planned += 1;
+}
+
 function computePeriod(
   period: ReportPeriod,
   data: AreaReportData,
@@ -223,6 +201,7 @@ function computePeriod(
   asOf: string | undefined,
 ): Map<ReportAreaKey, AreaMetrics> {
   const byArea = new Map<ReportAreaKey, AreaMetrics>();
+  const actsByArea = new Map<ReportAreaKey, AreaReportActivity[]>();
   const get = (k: ReportAreaKey): AreaMetrics => {
     let m = byArea.get(k);
     if (!m) {
@@ -238,6 +217,10 @@ function computePeriod(
     if (!inPeriod(a.activity_date, period)) continue;
     const account = str(a.details?.accountNumber) || str(a.details?.accountNo) || null;
     const area = resolveRecordArea({ sites: [a.site_or_well], account }, catalog);
+    const list = actsByArea.get(area) ?? [];
+    list.push(a);
+    actsByArea.set(area, list);
+
     const m = get(area);
     m.activities.total += 1;
     if (a.status === 'flagged') m.activities.flagged += 1;
@@ -286,12 +269,9 @@ function computePeriod(
 
   for (const t of data.pmTasks) {
     if (!inPeriod(t.scheduled_date, period)) continue;
-    const area = resolveRecordArea({ sites: t.locations }, catalog);
-    const m = get(area);
-    m.pm.scheduled += 1;
-    if (t.status === 'done') m.pm.done += 1;
-    else if (t.status === 'postponed') m.pm.postponed += 1;
-    else m.pm.planned += 1;
+    for (const area of resolveRecordAreas({ sites: t.locations }, catalog)) {
+      applyPmStatus(get(area).pm, t.status);
+    }
   }
 
   for (const i of data.incidents) {
@@ -305,11 +285,45 @@ function computePeriod(
     else m.incidents.pendingNote += 1;
   }
 
-  for (const m of byArea.values()) {
+  for (const [area, m] of byArea.entries()) {
     finishPm(m);
+    const areaActs = actsByArea.get(area) ?? [];
+    m.waterQuality = extractAreaWaterQuality(areaActs);
+    m.waterLoss = extractAreaWaterLoss(areaActs);
     m.outages.events.sort((x, y) => x.date.localeCompare(y.date) || x.site.localeCompare(y.site));
   }
   return byArea;
+}
+
+function deduplicatedPmForAreas(
+  period: ReportPeriod,
+  pmTasks: readonly AreaReportPmTask[],
+  selectedSet: ReadonlySet<ReportAreaKey>,
+  catalog: readonly SiteCatalogEntry[] | undefined,
+): AreaMetrics['pm'] {
+  const pm: AreaMetrics['pm'] = { scheduled: 0, done: 0, postponed: 0, planned: 0, completionPct: null };
+  for (const t of pmTasks) {
+    if (!inPeriod(t.scheduled_date, period)) continue;
+    if (resolveRecordAreas({ sites: t.locations }, catalog).some((a) => selectedSet.has(a))) {
+      applyPmStatus(pm, t.status);
+    }
+  }
+  pm.completionPct = pm.scheduled > 0 ? Math.round((pm.done / pm.scheduled) * 100) : null;
+  return pm;
+}
+
+function combinedWaterQualityForAreas(
+  period: ReportPeriod,
+  activities: readonly AreaReportActivity[],
+  selectedSet: ReadonlySet<ReportAreaKey>,
+  catalog: readonly SiteCatalogEntry[] | undefined,
+): AreaWaterQualitySummary {
+  const matched = activities.filter((a) => {
+    if (a.is_sample || a.status === 'draft' || !inPeriod(a.activity_date, period)) return false;
+    const account = str(a.details?.accountNumber) || str(a.details?.accountNo) || null;
+    return selectedSet.has(resolveRecordArea({ sites: [a.site_or_well], account }, catalog));
+  });
+  return extractAreaWaterQuality(matched);
 }
 
 /** Adds metric sets together (used for the combined report). */
@@ -346,19 +360,15 @@ export function sumMetrics(list: readonly AreaMetrics[]): AreaMetrics {
       row.disconnections += v.disconnections;
       row.reconnections += v.reconnections;
     }
+    out.waterLoss.backwashM3 = roundM3(out.waterLoss.backwashM3 + m.waterLoss.backwashM3);
+    out.waterLoss.backwashRuns += m.waterLoss.backwashRuns;
+    out.waterLoss.flushingM3 = roundM3(out.waterLoss.flushingM3 + m.waterLoss.flushingM3);
+    out.waterLoss.flushingRuns += m.waterLoss.flushingRuns;
+    out.waterLoss.totalM3 = roundM3(out.waterLoss.totalM3 + m.waterLoss.totalM3);
   }
   finishPm(out);
   out.outages.events.sort((x, y) => x.date.localeCompare(y.date) || x.site.localeCompare(y.site));
   return out;
-}
-
-export function change(current: number, previous: number): MetricChange {
-  return {
-    current,
-    previous,
-    delta: current - previous,
-    pct: previous === 0 ? null : Math.round(((current - previous) / previous) * 100),
-  };
 }
 
 function changesFor(cur: AreaMetrics, prev: AreaMetrics): AreaMetricChanges {
@@ -400,16 +410,17 @@ export function buildAreaReport(opts: BuildAreaReportOptions): AreaReport {
     return section(id, def.kind, def.label, cur.get(id) ?? emptyMetrics(), prev.get(id) ?? emptyMetrics());
   });
 
-  const combined =
-    sections.length > 1
-      ? section(
-          'COMBINED',
-          'combined',
-          sections.map((s) => s.label).join(' + '),
-          sumMetrics(sections.map((s) => s.current)),
-          sumMetrics(sections.map((s) => s.previous)),
-        )
-      : null;
+  let combined: AreaReportSection | null = null;
+  if (sections.length > 1) {
+    const selectedSet = new Set<ReportAreaKey>(areas);
+    const curSum = sumMetrics(sections.map((s) => s.current));
+    const prevSum = sumMetrics(sections.map((s) => s.previous));
+    curSum.pm = deduplicatedPmForAreas(opts.period, opts.data.pmTasks, selectedSet, opts.catalog);
+    prevSum.pm = deduplicatedPmForAreas(prevPeriod, opts.data.pmTasks, selectedSet, opts.catalog);
+    curSum.waterQuality = combinedWaterQualityForAreas(opts.period, opts.data.activities, selectedSet, opts.catalog);
+    prevSum.waterQuality = combinedWaterQualityForAreas(prevPeriod, opts.data.activities, selectedSet, opts.catalog);
+    combined = section('COMBINED', 'combined', sections.map((s) => s.label).join(' + '), curSum, prevSum);
+  }
 
   return {
     period: opts.period,
@@ -424,5 +435,7 @@ export function buildAreaReport(opts: BuildAreaReportOptions): AreaReport {
       cur.get('UNASSIGNED') ?? emptyMetrics(),
       prev.get('UNASSIGNED') ?? emptyMetrics(),
     ),
+    paviaOps: opts.paviaOps ?? null,
+    wakeboardOps: opts.wakeboardOps ?? null,
   };
 }

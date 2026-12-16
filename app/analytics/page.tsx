@@ -63,7 +63,10 @@ export default async function AnalyticsPage({
         anchorDate={anchorDate}
         today={today}
         initialTab={initialTab}
+        orgId={p.orgId}
         orgName={p.orgName}
+        role={p.role}
+        userName={p.name}
         operators={opsRes.data ?? []}
         profiles={profilesRes.error ? [] : ((profilesRes.data ?? []) as ActivityProfileLookup[])}
         userLinks={profilesRes.error ? [] : ((profilesRes.data ?? []) as ComplianceUserLinkInput[])}

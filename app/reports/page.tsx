@@ -26,7 +26,7 @@ export default async function ReportsPage({
 }) {
   const sp = await searchParams;
   const deepLink = parseReportDeepLinkParams(sp);
-  const { sb, user, role, orgId, operatorId, name, jobTitle, signatureData, canLogSampleActivity, canVerifyActivity } = await getProfile();
+  const { sb, user, role, orgId, orgName, operatorId, name, jobTitle, signatureData, canLogSampleActivity, canVerifyActivity } = await getProfile();
   const today = manilaToday();
   const nowMinutes = manilaNowMinutes();
   const ownActFilter = buildOwnActivityOrFilter(user?.id, operatorId);
@@ -172,6 +172,7 @@ export default async function ReportsPage({
     <AccomplishmentReports
       key={`${deepLink.reportId ?? ''}|${deepLink.date ?? ''}|${deepLink.shiftId ?? ''}`}
       orgId={orgId}
+      orgName={orgName}
       userId={user?.id ?? ''}
       userName={name}
       userRole={role}
