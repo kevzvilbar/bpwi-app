@@ -56,7 +56,7 @@ circle.ar-tone-5 { stroke: var(--ar-slate); }
 .ar-hero-tiles {
   margin-top: 10px;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 10px;
 }
 
@@ -537,4 +537,27 @@ circle.ar-tone-5 { stroke: var(--ar-slate); }
   .ar-viz-row.is-three { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
   .ar-donut-wrap { flex-direction: row !important; }
   .ar-viz-card { box-shadow: none; overflow: visible !important; }
+}
+
+/* ── Tidy pass: compact captions and meter-gap notes ── */
+.ar-ring-sub { font-size: 9.5px; line-height: 1.25; }
+
+.ar-missing-note {
+  margin: 0;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 10px;
+  line-height: 1.35;
+}
+
+.ar-hero-tiles.n-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.ar-hero-tiles.n-5,
+.ar-hero-tiles.n-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+@media (max-width: 720px) {
+  .ar-hero-tiles.n-4,
+  .ar-hero-tiles.n-5,
+  .ar-hero-tiles.n-6 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

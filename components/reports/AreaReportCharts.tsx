@@ -146,6 +146,8 @@ export interface PairedRow {
   lowerIsBetter?: boolean;
   /** Consumption-style metric: a rise or fall is not good or bad on its own. */
   neutral?: boolean;
+  /** When zero in both periods, drop the row and mention it in a note (e.g. a meter that was not read). */
+  hideWhenEmpty?: boolean;
 }
 
 function BarTrack({ width, className }: { width: number; className: string }) {
@@ -166,7 +168,14 @@ function ChangeChip({ row }: { row: PairedRow }) {
   return <span className={`ar-chip is-${tone}`}>{arrow} {text}</span>;
 }
 
-export function PairedBars({ rows, curLabel, prevLabel }: { rows: readonly PairedRow[]; curLabel: string; prevLabel: string }) {
+export function PairedBars({ rows: allRows, curLabel, prevLabel }: { rows: readonly PairedRow[]; curLabel: string; prevLabel: string }) {
+  // Rows flagged hideWhenEmpty that are zero in both periods (usually a meter that was not read) go into a note instead of an empty bar.
+  const isEmpty = (r: PairedRow) => r.hideWhenEmpty && r.cur === 0 && r.prev === 0;
+  const rows = allRows.filter((r) => !isEmpty(r));
+  const skipped = allRows.filter(isEmpty);
+  if (rows.length === 0) {
+    return <p className="ar-viz-empty">Nothing recorded in either period{skipped.length ? `: ${skipped.map((r) => r.label).join(', ')}` : ''}.</p>;
+  }
   return (
     <div className="ar-paired">
       <div className="ar-paired-key" aria-hidden="true">
@@ -194,6 +203,11 @@ export function PairedBars({ rows, curLabel, prevLabel }: { rows: readonly Paire
           </div>
         );
       })}
+      {skipped.length > 0 && (
+        <p className="ar-missing-note">
+          No readings in either period: {skipped.map((r) => r.label).join(', ')}.
+        </p>
+      )}
     </div>
   );
 }
@@ -373,9 +387,14 @@ export function DailyVolumeBarChart({
   const plotW = W - padL - padR;
   const plotH = H - padT - padB;
   const stepW = bars.length > 0 ? plotW / bars.length : plotW;
+  // Only draw the meters that have data; an unread raw/distribution meter would otherwise leave empty slots.
+  const hasRaw = bars.some((b) => b.rawM3 !== null);
+  const hasDist = bars.some((b) => b.distributedM3 !== null);
+  const nSeries = 1 + (hasRaw ? 1 : 0) + (hasDist ? 1 : 0);
   const gap = bars.length > 18 ? 1 : 2;
-  const groupW = Math.min(54, stepW * 0.76);
-  const barW = Math.max(2.5, (groupW - gap * 2) / 3);
+  const groupW = Math.min(nSeries === 1 ? 34 : 54, stepW * 0.76);
+  const barW = Math.max(2.5, (groupW - gap * (nSeries - 1)) / nSeries);
+  const missingMeters = [hasRaw ? null : 'raw intake', hasDist ? null : 'distribution'].filter(Boolean).join(' and ');
   const dense = bars.length > 14;
   const tickEvery = bars.length > 20 ? 5 : dense ? 2 : 1;
   const midVal = Math.round(scaleMax / 2);
@@ -418,8 +437,8 @@ export function DailyVolumeBarChart({
         {bars.map((b, i) => {
           const gx = padL + i * stepW + (stepW - groupW) / 2;
           const x0 = gx;
-          const x1 = gx + barW + gap;
-          const x2 = gx + (barW + gap) * 2;
+          const x1 = gx + (hasRaw ? barW + gap : 0);
+          const x2 = gx + (barW + gap) * (nSeries - 1);
           const cx = padL + i * stepW + stepW / 2;
           const baseBottom = padT + plotH;
           const showTick = !dense || i === 0 || i === bars.length - 1 || i % tickEvery === 0;
@@ -434,9 +453,9 @@ export function DailyVolumeBarChart({
 
           return (
             <g key={b.date}>
-              <SingleCol x={x0} w={barW} baseBottom={baseBottom} plotH={plotH} val={b.rawM3} heightPct={b.rawHeightPct} cls="ar-col-raw" />
+              {hasRaw && <SingleCol x={x0} w={barW} baseBottom={baseBottom} plotH={plotH} val={b.rawM3} heightPct={b.rawHeightPct} cls="ar-col-raw" />}
               <SingleCol x={x1} w={barW} baseBottom={baseBottom} plotH={plotH} val={b.valueM3} heightPct={b.heightPct} cls={midCls} />
-              <SingleCol x={x2} w={barW} baseBottom={baseBottom} plotH={plotH} val={b.distributedM3} heightPct={b.distributedHeightPct} cls="ar-col-distributed" />
+              {hasDist && <SingleCol x={x2} w={barW} baseBottom={baseBottom} plotH={plotH} val={b.distributedM3} heightPct={b.distributedHeightPct} cls="ar-col-distributed" />}
               {labelBar && (
                 <text
                   className={`ar-col-val${b.isPeak ? ' is-peak' : ''}`}
@@ -463,11 +482,13 @@ export function DailyVolumeBarChart({
         )}
       </svg>
 
+      {missingMeters && <p className="ar-missing-note">No {missingMeters} meter readings in this period, so those columns are not drawn.</p>}
+
       <div className="ar-daily-legend" aria-hidden="true">
-        <span><i className="ar-dot ar-dot-raw" />Raw (m³)</span>
+        {hasRaw && <span><i className="ar-dot ar-dot-raw" />Raw (m³)</span>}
         {(summary.deliveredDays > 0 || summary.fallbackDays === 0) && <span><i className="ar-dot ar-dot-deliv" />Delivered (m³)</span>}
         {summary.fallbackDays > 0 && <span><i className="ar-dot ar-dot-prod" />Produced fallback (delivered unavailable)</span>}
-        <span><i className="ar-dot ar-dot-dist" />Distributed (m³)</span>
+        {hasDist && <span><i className="ar-dot ar-dot-dist" />Distributed (m³)</span>}
         {avgM3 !== null && <span><i className="ar-avg-swatch" />Daily avg ({fmtNum(avgM3, 0)} m³)</span>}
       </div>
     </div>

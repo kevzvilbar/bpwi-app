@@ -58,7 +58,7 @@ export function HeroBand({ report }: { report: AreaReport }) {
   return (
     <div className="ar-hero" aria-label="Headline numbers">
       <div className="ar-hero-kicker">At a glance · {sec.label}</div>
-      <div className="ar-hero-tiles">
+      <div className={`ar-hero-tiles n-${tiles.length}`}>
         {tiles.map((t) => (
           <div key={t.label} className="ar-hero-tile">
             <strong>{t.value}</strong>
@@ -226,9 +226,9 @@ export function PaviaVisuals({ ops, cols }: { ops: PaviaAreaOpsReport; cols: Col
   const dailyAccent = dv.mode === 'production' || dv.mode === 'mixed' ? 'amber' : 'teal';
 
   const balance: PairedRow[] = [
-    { label: 'Raw water intake', cur: c.intakeM3, prev: p.intakeM3, unit: 'm³', decimals: 0 },
+    { label: 'Raw water intake', cur: c.intakeM3, prev: p.intakeM3, unit: 'm³', decimals: 0, hideWhenEmpty: true },
     { label: 'Water produced', cur: c.producedM3, prev: p.producedM3, unit: 'm³', decimals: 0 },
-    { label: 'Distributed', cur: c.distributedM3, prev: p.distributedM3, unit: 'm³', decimals: 0 },
+    { label: 'Distributed', cur: c.distributedM3, prev: p.distributedM3, unit: 'm³', decimals: 0, hideWhenEmpty: true },
     { label: 'Backwash water', cur: c.backwashM3, prev: p.backwashM3, unit: 'm³', decimals: 0, lowerIsBetter: true },
   ];
   const chems: PairedRow[] = [
@@ -278,7 +278,7 @@ export function PaviaVisuals({ ops, cols }: { ops: PaviaAreaOpsReport; cols: Col
                     centerLabel="backwash"
                     label={`Backwash water ${backwashShare} percent of water produced`}
                   />
-                  <span className="ar-ring-sub">Backwash ÷ produced · intake N/A</span>
+                  <span className="ar-ring-sub">Backwash ÷ produced</span>
                 </>
               ) : (
                 <>
@@ -306,7 +306,7 @@ export function PaviaVisuals({ ops, cols }: { ops: PaviaAreaOpsReport; cols: Col
                     centerLabel="kWh / m³"
                     label={`Specific energy ${specificEnergy} kilowatt-hours per cubic meter produced`}
                   />
-                  <span className="ar-ring-sub">Power ÷ produced · dist. N/A</span>
+                  <span className="ar-ring-sub">Power ÷ produced</span>
                 </>
               ) : (
                 <>

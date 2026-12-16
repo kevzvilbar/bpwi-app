@@ -196,6 +196,25 @@ describe('AreaReportModal', () => {
     expect(screen.getByRole('img', { name: /Specific energy/i })).toBeInTheDocument();
   });
 
+  it('tidies empty meters: omits unread raw/distribution bars and notes them instead of drawing 0 bars', async () => {
+    const user = userEvent.setup();
+    const base = sampleBundle();
+    base.readings = [
+      { ...base.readings[0], intake_raw_m3: 0, distribution_m3: 0, free_water_m3: 0, post_bf_product_m3: 1000, power_meter_kwh: 100 },
+      { ...base.readings[1], intake_raw_m3: 0, distribution_m3: 0, free_water_m3: 0, post_bf_product_m3: 1200, power_meter_kwh: 180 },
+    ];
+    fetchBundleMock.mockResolvedValue(base);
+    render(
+      <AreaReportModal open onClose={vi.fn()} orgId="org-1" orgName="BP Waterworks, Inc." userName="Kevin Vilbar" today="2026-12-16" />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Generate PDF Report' }));
+    await screen.findByText('Daily water: Raw · Delivered · Distributed');
+
+    expect(screen.getByText(/No raw intake and distribution meter readings in this period/i)).toBeInTheDocument();
+    expect(screen.getByText(/No readings in either period: Raw water intake, Distributed/i)).toBeInTheDocument();
+    expect(screen.queryByText('Raw (m³)')).not.toBeInTheDocument();
+  });
+
   it('requires at least one area to be selected before generating', async () => {
     const user = userEvent.setup();
     render(

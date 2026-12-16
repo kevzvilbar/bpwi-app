@@ -362,6 +362,13 @@
 .ar-table th.num {
   text-align: right;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ar-two-col.is-stacked {
+  grid-template-columns: minmax(0, 1fr);
+  break-inside: auto;
+  page-break-inside: auto;
 }
 
 .ar-table td.bold {
@@ -458,6 +465,10 @@
 
   .ar-two-col {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  .ar-two-col.is-stacked {
+    grid-template-columns: minmax(0, 1fr) !important;
   }
 
   .ar-cost-band {

@@ -117,7 +117,7 @@ function PaviaOpsBlock({
       <p className="ar-block-note">
         From Pavia Plant meter readings and logs ({c.daysWithReadings} day{c.daysWithReadings === 1 ? '' : 's'} with meter readings). Figures match the Pavia Plant Ops screen.
       </p>
-      <div className="ar-two-col">
+      <div className="ar-two-col is-stacked">
         <div>
           <div className="ar-subtable-head">Production and energy</div>
           <table className="ar-table">
