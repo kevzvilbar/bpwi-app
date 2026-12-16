@@ -10,6 +10,7 @@ import {
   type ConsumableItemRow,
   type ConsumableMovementRow,
 } from '@/lib/inventory';
+import { formatConsumableNoteDisplay } from '@/lib/consumable-movement-notes';
 
 interface InventoryLedgerTabProps {
   items: ConsumableItemRow[];
@@ -132,6 +133,7 @@ export default function InventoryLedgerTab(p: InventoryLedgerTabProps) {
                   : MOVEMENT_TYPE_LABELS[m.movement_type];
               const who = m.created_by ? (p.userNameById[m.created_by] ?? 'Staff') : '';
               const refWho = [m.reference_no, who].filter(Boolean).join(' · ');
+              const displayNote = formatConsumableNoteDisplay(m.notes);
               return (
                 <div
                   key={`card-${m.id}`}
@@ -172,9 +174,9 @@ export default function InventoryLedgerTab(p: InventoryLedgerTabProps) {
                       Ref / By: {refWho}
                     </div>
                   )}
-                  {m.notes && (
+                  {displayNote && (
                     <div className="text-secondary-xs">
-                      {m.notes}
+                      {displayNote}
                     </div>
                   )}
                   {p.canManage && (
@@ -241,7 +243,7 @@ export default function InventoryLedgerTab(p: InventoryLedgerTabProps) {
                       <td className="u-color-var-text-secondary">
                         {[m.reference_no, who].filter(Boolean).join(' · ') || '—'}
                       </td>
-                      <td className="u-color-var-text-secondary">{m.notes ?? '—'}</td>
+                      <td className="u-color-var-text-secondary">{formatConsumableNoteDisplay(m.notes) ?? '—'}</td>
                       {p.canManage && (
                         <td className="u-7783fdb">
                           {renderRowActions(m)}

@@ -25,6 +25,7 @@ import {
   runSecurityHardeningAndOrgChart,
 } from './sql-integration/07-security-remarks-incidents-and-audit.ts';
 import { runAccomplishmentRemindersAndNudge } from './sql-integration/08-accomplishment-reminders-and-nudge.ts';
+import { runConsumableMovementNotes } from './sql-integration/09-consumable-movement-notes.ts';
 
 describe('PGlite SQL migrations (all) execution & security invariants', () => {
   let ctx: SqlIntegrationContext;
@@ -91,5 +92,9 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
 
   it('enforces post-shift accomplishment reminders, 90m grace window, deep links, auto-read, and supervisor nudge RPC (078)', async () => {
     await runAccomplishmentRemindersAndNudge(ctx);
+  });
+
+  it('generates enriched consumable movement notes across activity triggers and backfills legacy Auto notes (089)', async () => {
+    await runConsumableMovementNotes(ctx);
   });
 });

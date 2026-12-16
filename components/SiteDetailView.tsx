@@ -10,14 +10,10 @@ import { formatTelemetrySummary } from '@/lib/activity-telemetry';
 import { resolveActivityPhotoUrl } from '@/lib/activity-media';
 import MiniLocationMap, { type MiniMapPoint } from '@/components/MiniLocationMap';
 import {
-  CONSUMABLE_CATEGORY_LABELS,
-  formatInventoryQtyWithPack,
-  MOVEMENT_TYPE_LABELS,
-  type ConsumableItemRow,
-  type ConsumableMovementRow,
-  type SiteInventorySummary,
-  type StockStatus,
+  CONSUMABLE_CATEGORY_LABELS, formatInventoryQtyWithPack, MOVEMENT_TYPE_LABELS,
+  type ConsumableItemRow, type ConsumableMovementRow, type SiteInventorySummary, type StockStatus,
 } from '@/lib/inventory';
+import { formatConsumableNoteDisplay } from '@/lib/consumable-movement-notes';
 import { buildDailyChlorineUseSeries, buildDailyCountSeries } from '@/lib/sparklines';
 import { isPaviaPlantSite } from '@/lib/chemical-dosing';
 import { buildSiteDetailTabs, extractSitePhotos, matchesSiteName, resolveSiteDetailTab, siteHref, type SiteDetailTabId } from '@/lib/site-detail';
@@ -740,7 +736,7 @@ export default function SiteDetailView({
                           >
                             {pos ? '+' : ''}{formatInventoryQtyWithPack(Number(m.quantity_delta), it)}
                           </td>
-                          <td className="text-secondary-xs">{m.notes ?? m.reference_no ?? '—'}</td>
+                          <td className="text-secondary-xs">{formatConsumableNoteDisplay(m.notes) ?? m.reference_no ?? '—'}</td>
                         </tr>
                       );
                     })}

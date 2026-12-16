@@ -84,10 +84,10 @@ export async function runCatalogAuditAndReagentGate(ctx: SqlIntegrationContext) 
   });
   assert.ok(health66.checks.length >= 10, 'setup_health() should probe objects from several migrations');
   assert.deepEqual(
-    // 067/068/071/084/085/086 objects are redefined by older migrations (042/043/045/049/059) this test re-runs earlier; all are re-applied and checked at 69g/71e.
+    // 067/068/071/084/085/086/089 objects are redefined by older migrations (042/043/045/049/053/059/060) this test re-runs earlier; all are re-applied and checked at 69g/71e.
     // The 076 incident photo policy is likewise overwritten by older storage-policy migrations this test re-runs; re-applied and checked at 69g.
     health66.checks.filter(
-      (c) => !c.ok && c.migration !== 67 && c.migration !== 68 && c.migration !== 71 && c.migration !== 85 && c.migration !== 86 && c.object !== 'activity-media incident photo upload policy' && c.object !== 'daily_activities lead operator edit policy',
+      (c) => !c.ok && c.migration !== 67 && c.migration !== 68 && c.migration !== 71 && c.migration !== 85 && c.migration !== 86 && c.migration !== 89 && c.object !== 'activity-media incident photo upload policy' && c.object !== 'daily_activities lead operator edit policy',
     ),
     [],
     'every setup_health() probe must pass once all migrations are applied (fix the probe name if an object was renamed)',
@@ -610,6 +610,7 @@ export async function runSecurityHardeningAndOrgChart(ctx: SqlIntegrationContext
     '086_job_order_submit_and_verify_workflow.sql',
     '087_bulk_job_order_grouped_notifications.sql',
     '088_bulk_job_order_dispatch_roles.sql',
+    '089_consumable_movement_notes.sql',
   ]) {
     await db.exec(fs.readFileSync(path.join(MIGRATIONS_DIR, f), 'utf8'));
   }
@@ -647,15 +648,16 @@ export async function runSecurityHardeningAndOrgChart(ctx: SqlIntegrationContext
   assert.equal(health69.checks.filter((c) => c.migration === 86).length, 2, 'setup_health() should report migration 086 probes');
   assert.equal(health69.checks.filter((c) => c.migration === 87).length, 2, 'setup_health() should report migration 087 probes');
   assert.equal(health69.checks.filter((c) => c.migration === 88).length, 1, 'setup_health() should report migration 088 probe');
+  assert.equal(health69.checks.filter((c) => c.migration === 89).length, 1, 'setup_health() should report migration 089 probe');
   assert.deepEqual(
     health69.checks.filter((c) => !c.ok),
     [],
-    'every setup_health() probe must pass after migration 088',
+    'every setup_health() probe must pass after migration 089',
   );
   assert.deepEqual(
     health69.checks.filter((c) => c.migration >= 67 && c.migration !== 69).map((c) => c.migration),
-    [67, 68, 70, 71, 71, 71, 71, 72, 72, 72, 73, 74, 74, 74, 75, 76, 76, 76, 76, 77, 78, 78, 78, 78, 79, 80, 81, 82, 83, 83, 83, 84, 84, 85, 86, 86, 87, 87, 88],
-    'setup_health() should probe migrations 067, 068, 070, 071, 072, 073, 074, 075, 076, 077, 078, 079, 080, 081, 082, 083, 084, 085, 086, 087 and 088',
+    [67, 68, 70, 71, 71, 71, 71, 72, 72, 72, 73, 74, 74, 74, 75, 76, 76, 76, 76, 77, 78, 78, 78, 78, 79, 80, 81, 82, 83, 83, 83, 84, 84, 85, 86, 86, 87, 87, 88, 89],
+    'setup_health() should probe migrations 067, 068, 070, 071, 072, 073, 074, 075, 076, 077, 078, 079, 080, 081, 082, 083, 084, 085, 086, 087, 088 and 089',
   );
 
   // 82: Future migrations can register a probe row in setup_health_probes without redefining setup_health()

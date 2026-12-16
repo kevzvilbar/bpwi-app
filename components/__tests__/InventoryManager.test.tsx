@@ -696,4 +696,58 @@ describe('InventoryManager', () => {
     await user.click(screen.getByRole('tab', { name: /Stock by Site/i }));
     expect(screen.getByText('25 L')).toBeInTheDocument();
   });
+
+  it('renders enriched movement notes cleanly and strips legacy "Auto from " prefixes in Movement Ledger', async () => {
+    const user = userEvent.setup();
+    const noteMovements: ConsumableMovementRow[] = [
+      {
+        ...MOVEMENTS[0],
+        id: 'mv-bf-enriched',
+        site_name: 'Pavia Plant',
+        activity_id: 'act-bf-1',
+        movement_type: 'activity_usage',
+        quantity_delta: -2,
+        notes: 'Bag Filter Replacement · BF1, BF2 (5 µm · 2 new)',
+      },
+      {
+        ...MOVEMENTS[0],
+        id: 'mv-cl-legacy',
+        site_name: 'Pavia Plant',
+        activity_id: 'act-cl-1',
+        movement_type: 'activity_usage',
+        quantity_delta: -3,
+        notes: 'Auto from Chlorine Refill log',
+      },
+      {
+        ...MOVEMENTS[0],
+        id: 'mv-bf-legacy',
+        site_name: 'Pavia Plant',
+        activity_id: 'act-bf-2',
+        movement_type: 'activity_usage',
+        quantity_delta: -1,
+        notes: 'Auto from Bag Filter Replacement (5 um, New: 1, Washed: 0)',
+      },
+    ];
+
+    render(
+      <InventoryManager
+        orgId="org-1"
+        userId="u-mgr"
+        today="2026-12-03"
+        canManage={false}
+        inventoryTableReady={true}
+        initialItems={ITEMS}
+        initialMovements={noteMovements}
+        savedSiteNames={['Pavia Plant']}
+        userNameById={{ 'u-mgr': 'Kevin Vilbar' }}
+      />,
+    );
+
+    await user.click(screen.getByRole('tab', { name: /Movement Ledger/i }));
+    const ledgerTable = screen.getByRole('table');
+    expect(within(ledgerTable).getByText('Bag Filter Replacement · BF1, BF2 (5 µm · 2 new)')).toBeInTheDocument();
+    expect(within(ledgerTable).getByText('Chlorine Refill')).toBeInTheDocument();
+    expect(within(ledgerTable).getByText('Bag Filter Replacement (5 µm · 1 new)')).toBeInTheDocument();
+    expect(within(ledgerTable).queryByText(/Auto from /i)).not.toBeInTheDocument();
+  });
 });
