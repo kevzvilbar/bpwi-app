@@ -290,7 +290,7 @@ function computePeriod(
     const areaActs = actsByArea.get(area) ?? [];
     m.waterQuality = extractAreaWaterQuality(areaActs);
     m.waterLoss = extractAreaWaterLoss(areaActs);
-    m.outages.events.sort((x, y) => x.date.localeCompare(y.date) || x.site.localeCompare(y.site));
+    m.outages.events.sort((x, y) => x.date.localeCompare(y.date) || x.site.localeCompare(y.site) || (x.event === y.event ? 0 : x.event === 'shutdown' ? -1 : 1));
   }
   return byArea;
 }
@@ -367,7 +367,7 @@ export function sumMetrics(list: readonly AreaMetrics[]): AreaMetrics {
     out.waterLoss.totalM3 = roundM3(out.waterLoss.totalM3 + m.waterLoss.totalM3);
   }
   finishPm(out);
-  out.outages.events.sort((x, y) => x.date.localeCompare(y.date) || x.site.localeCompare(y.site));
+  out.outages.events.sort((x, y) => x.date.localeCompare(y.date) || x.site.localeCompare(y.site) || (x.event === y.event ? 0 : x.event === 'shutdown' ? -1 : 1));
   return out;
 }
 

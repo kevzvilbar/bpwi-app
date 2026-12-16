@@ -162,7 +162,7 @@ describe('AreaReportModal', () => {
 
     expect(screen.getByLabelText('Headline numbers')).toBeInTheDocument();
     expect(screen.getAllByText('Visual summary').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText('Pavia Plant at a glance')).toBeInTheDocument();
+    expect(screen.getByText('Pavia Plant production & water balance')).toBeInTheDocument();
     expect(screen.getByRole('img', { name: /Daily water chart/i })).toBeInTheDocument();
     expect(screen.getByRole('img', { name: /Production cost split/i })).toBeInTheDocument();
     expect(screen.getByRole('img', { name: /Plant recovery/i })).toBeInTheDocument();
@@ -171,9 +171,22 @@ describe('AreaReportModal', () => {
     await user.click(screen.getByRole('button', { name: /Charts: On/i }));
     expect(screen.getByRole('button', { name: /Charts: Off/i })).toBeInTheDocument();
     expect(screen.queryByLabelText('Headline numbers')).not.toBeInTheDocument();
-    expect(screen.queryByText('Pavia Plant at a glance')).not.toBeInTheDocument();
+    expect(screen.queryByText('Pavia Plant production & water balance')).not.toBeInTheDocument();
     // The data tables stay when charts are hidden
     expect(screen.getByText('Pavia Plant operations')).toBeInTheDocument();
+  });
+
+  it('treats raw water turbidity as informational (no PNSDW over-limit badge)', async () => {
+    const user = userEvent.setup();
+    render(
+      <AreaReportModal open onClose={vi.fn()} orgId="org-1" orgName="BP Waterworks, Inc." userName="Kevin Vilbar" today="2026-12-16" />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Generate PDF Report' }));
+    await screen.findByRole('heading', { name: /Area Report — Pavia Plant/i });
+
+    expect(screen.getByText(/Raw water · not a compliance point/i)).toBeInTheDocument();
+    // Only the treated/site track carries the PNSDW limit legend
+    expect(screen.getAllByText(/PNSDW limit 5 NTU/i)).toHaveLength(1);
   });
 
   it('falls back to daily water production with fallback indicator and smart efficiency rings when delivered & intake are 0', async () => {
@@ -189,7 +202,7 @@ describe('AreaReportModal', () => {
       <AreaReportModal open onClose={vi.fn()} orgId="org-1" orgName="BP Waterworks, Inc." userName="Kevin Vilbar" today="2026-12-16" />,
     );
     await user.click(screen.getByRole('button', { name: 'Generate PDF Report' }));
-    await screen.findByText('Daily water: Raw · Delivered · Distributed');
+    await screen.findByText('Daily water produced');
 
     expect(screen.getByText(/Production fallback · delivered meter unavailable/i)).toBeInTheDocument();
     expect(screen.getByRole('img', { name: /Backwash water/i })).toBeInTheDocument();
@@ -208,7 +221,7 @@ describe('AreaReportModal', () => {
       <AreaReportModal open onClose={vi.fn()} orgId="org-1" orgName="BP Waterworks, Inc." userName="Kevin Vilbar" today="2026-12-16" />,
     );
     await user.click(screen.getByRole('button', { name: 'Generate PDF Report' }));
-    await screen.findByText('Daily water: Raw · Delivered · Distributed');
+    await screen.findByText('Daily water produced');
 
     expect(screen.getByText(/No raw intake and distribution meter readings in this period/i)).toBeInTheDocument();
     expect(screen.getByText(/No readings in either period: Raw water intake, Distributed/i)).toBeInTheDocument();

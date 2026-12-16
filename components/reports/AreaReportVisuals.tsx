@@ -5,7 +5,7 @@ import type {
   WakeboardAreaOpsReport,
 } from '@/lib/area-report';
 import { ACTIVITY_TYPE_MAP } from '@/lib/activity-types';
-import { clampPct, sharePct, turbidityScaleMax } from '@/lib/area-report-visuals';
+import { sharePct, turbidityScaleMax } from '@/lib/area-report-visuals';
 import {
   DailyVolumeBarChart,
   DonutChart,
@@ -47,7 +47,7 @@ export function HeroBand({ report }: { report: AreaReport }) {
     if (pavia.distributedM3 > 0) {
       tiles.push({ label: 'Pavia delivered', value: `${fmtNum(pavia.distributedM3, 0)} m³`, sub: `${pavia.daysWithReadings} reading days` });
     } else if (pavia.producedM3 > 0) {
-      tiles.push({ label: 'Pavia produced', value: `${fmtNum(pavia.producedM3, 0)} m³`, sub: `${pavia.daysWithReadings} days · delivered N/A` });
+      tiles.push({ label: 'Pavia produced', value: `${fmtNum(pavia.producedM3, 0)} m³`, sub: `${pavia.daysWithReadings} days · delivered meter not read` });
     }
     if (pavia.costs && pavia.costs.totalPhp > 0) {
       const costLabel = pavia.costs.totalPhp >= 10000 ? `₱${fmtNum(pavia.costs.totalPhp / 1000, 1)}k` : `₱${fmtNum(pavia.costs.totalPhp, 0)}`;
@@ -97,8 +97,8 @@ export function AreaComparison({ sections }: { sections: readonly AreaReportSect
 
 /* ───────────────────────── Per-section visuals ───────────────────────── */
 
-export function SectionVisuals({ sec, cols }: { sec: AreaReportSection; cols: Cols }) {
-  const { current: cur, previous: prev } = sec;
+export function SectionVisuals({ sec }: { sec: AreaReportSection; cols?: Cols }) {
+  const { current: cur } = sec;
   const actSlices = Object.entries(cur.activities.byType).map(([type, value]) => ({
     key: type,
     label: ACTIVITY_TYPE_MAP[type] ?? type.replace(/_/g, ' '),
@@ -106,14 +106,6 @@ export function SectionVisuals({ sec, cols }: { sec: AreaReportSection; cols: Co
   }));
   const wl = cur.waterLoss;
   const wq = cur.waterQuality;
-  const compare: PairedRow[] = [
-    { label: 'Activity logs', cur: cur.activities.total, prev: prev.activities.total },
-    { label: 'Job orders completed', cur: cur.jobOrders.completed, prev: prev.jobOrders.completed },
-    { label: 'PM tasks done', cur: cur.pm.done, prev: prev.pm.done },
-    { label: 'Incident reports', cur: cur.incidents.total, prev: prev.incidents.total, lowerIsBetter: true },
-    { label: 'Shutdowns', cur: cur.outages.shutdowns, prev: prev.outages.shutdowns, lowerIsBetter: true },
-  ];
-
   return (
     <div className="ar-viz-block">
       <h3 className="ar-block-title">Visual summary</h3>
@@ -142,14 +134,11 @@ export function SectionVisuals({ sec, cols }: { sec: AreaReportSection; cols: Co
             centerValue={fmtNum(cur.activities.total)}
             centerLabel="activities"
             label="Share of field activities by type"
+            maxSlices={6}
             emptyText="No non-draft field activities in this period."
           />
         </VizCard>
       </div>
-
-      <VizCard title={`${cols.cur} vs ${cols.prev.toLowerCase()}`} wide accent="navy">
-        <PairedBars rows={compare} curLabel={cols.cur} prevLabel={cols.prev} />
-      </VizCard>
 
       <div className="ar-viz-row">
         <VizCard title="Workload status" accent="teal">
@@ -183,6 +172,7 @@ export function SectionVisuals({ sec, cols }: { sec: AreaReportSection; cols: Co
             unit="NTU"
           />
           <LimitTrack
+            informational
             title="Raw water turbidity"
             avg={wq.rawTurbAvg}
             peak={wq.rawTurbMax}
@@ -222,7 +212,9 @@ export function PaviaVisuals({ ops, cols }: { ops: PaviaAreaOpsReport; cols: Col
   const backwashShare = sharePct(c.backwashM3, c.producedM3);
   const specificEnergy = c.producedM3 > 0 && c.powerKwh > 0 ? Math.round((c.powerKwh / c.producedM3) * 100) / 100 : null;
 
-  const dailyTitle = 'Daily water: Raw · Delivered · Distributed';
+  const dailyTitle =
+    dv.mode === 'production' ? 'Daily water produced' : dv.mode === 'mixed' ? 'Daily water: delivered / produced' : 'Daily water: Raw · Delivered · Distributed';
+  const notLikeForLike = p.daysWithReadings > 0 && c.daysWithReadings !== p.daysWithReadings;
   const dailyAccent = dv.mode === 'production' || dv.mode === 'mixed' ? 'amber' : 'teal';
 
   const balance: PairedRow[] = [
@@ -241,7 +233,7 @@ export function PaviaVisuals({ ops, cols }: { ops: PaviaAreaOpsReport; cols: Col
 
   return (
     <div className="ar-viz-block">
-      <h3 className="ar-block-title">Pavia Plant at a glance</h3>
+      <h3 className="ar-block-title">Pavia Plant production &amp; water balance</h3>
 
       <VizCard
         title={dailyTitle}
@@ -254,6 +246,11 @@ export function PaviaVisuals({ ops, cols }: { ops: PaviaAreaOpsReport; cols: Col
 
       <VizCard title="Water balance" wide note={`${c.daysWithReadings} reading day${c.daysWithReadings === 1 ? '' : 's'}`} accent="teal">
         <PairedBars rows={balance} curLabel={cols.cur} prevLabel={cols.prev} />
+        {notLikeForLike && (
+          <p className="ar-missing-note">
+            Not like-for-like: {c.daysWithReadings} reading day{c.daysWithReadings === 1 ? '' : 's'} this period vs {p.daysWithReadings} in the comparison period, so totals differ partly because of coverage.
+          </p>
+        )}
       </VizCard>
 
       <div className="ar-viz-row">
@@ -301,7 +298,7 @@ export function PaviaVisuals({ ops, cols }: { ops: PaviaAreaOpsReport; cols: Col
               ) : specificEnergy !== null ? (
                 <>
                   <RingGauge
-                    pct={clampPct((specificEnergy / 1.0) * 100)}
+                    pct={null}
                     centerValue={fmtNum(specificEnergy, 2)}
                     centerLabel="kWh / m³"
                     label={`Specific energy ${specificEnergy} kilowatt-hours per cubic meter produced`}

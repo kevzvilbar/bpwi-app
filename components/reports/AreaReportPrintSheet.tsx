@@ -66,7 +66,7 @@ function KpiGrid({ cur, changes }: { cur: AreaReportSection['current']; changes:
     { label: 'Activity logs', val: fmtNum(cur.activities.total), ch: changes.activitiesTotal, invert: false },
     { label: 'Job orders completed', val: fmtNum(cur.jobOrders.completed), ch: changes.jobOrdersCompleted, invert: false },
     { label: 'Overdue job orders', val: fmtNum(cur.jobOrders.overdue), ch: changes.jobOrdersOverdue, invert: true },
-    { label: 'PM done', val: pmLabel, ch: changes.pmDone, invert: false },
+    { label: 'PM done', val: pmLabel, ch: changes.pmDone, invert: false, neutral: cur.pm.completionPct === 100 },
     { label: 'Incident reports', val: fmtNum(cur.incidents.total), ch: changes.incidents, invert: true },
     { label: 'Shutdowns', val: fmtNum(cur.outages.shutdowns), ch: changes.shutdowns, invert: true },
   ];
@@ -76,7 +76,7 @@ function KpiGrid({ cur, changes }: { cur: AreaReportSection['current']; changes:
         <div key={c.label} className="ar-kpi-card">
           <span className="ar-kpi-label">{c.label}</span>
           <strong className="ar-kpi-val">{c.val}</strong>
-          <span className={`ar-kpi-delta${deltaToneClass(c.ch, c.invert)}`}>{fmtDelta(c.ch)}</span>
+          <span className={`ar-kpi-delta${'neutral' in c && c.neutral ? '' : deltaToneClass(c.ch, c.invert)}`}>{fmtDelta(c.ch)}</span>
         </div>
       ))}
     </div>
@@ -92,6 +92,8 @@ function PaviaOpsBlock({
 }) {
   const c = ops.current;
   const p = ops.previous;
+  const notRead = (curV: number, prevV: number) => curV === 0 && prevV === 0;
+  const notLikeForLike = p.daysWithReadings > 0 && c.daysWithReadings !== p.daysWithReadings;
   const prodRows = [
     { label: 'Water produced', cv: `${fmtNum(c.producedM3, 1)} m³`, pv: `${fmtNum(p.producedM3, 1)} m³`, ch: ops.changes.producedM3, u: 'm³', d: 1 },
     { label: 'Distributed', cv: `${fmtNum(c.distributedM3, 1)} m³`, pv: `${fmtNum(p.distributedM3, 1)} m³`, ch: ops.changes.distributedM3, u: 'm³', d: 1 },
@@ -117,6 +119,11 @@ function PaviaOpsBlock({
       <p className="ar-block-note">
         From Pavia Plant meter readings and logs ({c.daysWithReadings} day{c.daysWithReadings === 1 ? '' : 's'} with meter readings). Figures match the Pavia Plant Ops screen.
       </p>
+      {notLikeForLike && (
+        <p className="ar-unassigned-note">
+          <strong>Not like-for-like:</strong> {c.daysWithReadings} meter-reading day{c.daysWithReadings === 1 ? '' : 's'} this period vs {p.daysWithReadings} in the comparison period. Compare per-day figures before reading the change as a trend.
+        </p>
+      )}
       <div className="ar-two-col is-stacked">
         <div>
           <div className="ar-subtable-head">Production and energy</div>
@@ -128,9 +135,11 @@ function PaviaOpsBlock({
               {prodRows.map((r) => (
                 <tr key={r.label}>
                   <td>{r.label}</td>
-                  <td className="num bold">{r.cv}</td>
-                  <td className="num muted">{r.pv}</td>
-                  <td className="num muted">{fmtDelta(r.ch, r.u, r.d)}</td>
+                  {(r.label === 'Distributed' || r.label === 'Raw water intake') && notRead(r.ch.current, r.ch.previous) ? (
+                    <><td className="num bold">—</td><td className="num muted">—</td><td className="num muted">meter not read</td></>
+                  ) : (
+                    <><td className="num bold">{r.cv}</td><td className="num muted">{r.pv}</td><td className="num muted">{fmtDelta(r.ch, r.u, r.d)}</td></>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -375,7 +384,7 @@ export default function AreaReportPrintSheet({
             <div className="ar-org-kicker">{orgName || 'BP Waterworks, Inc.'}</div>
             <h1 className="ar-report-title">{cols.titleWord} — {selectedNames}</h1>
             <div className="ar-report-sub">
-              Period: <strong>{report.period.start}</strong> to <strong>{report.period.end}</strong> · Compared against {report.previousPeriod.label} ({report.previousPeriod.start} to {report.previousPeriod.end})
+              Period: <strong>{report.period.start}</strong> to <strong>{report.period.end}</strong> · Compared against {report.previousPeriod.label}
             </div>
           </div>
           <div className="ar-masthead-meta">

@@ -255,10 +255,14 @@ circle.ar-tone-5 { stroke: var(--ar-slate); }
 }
 
 .ar-legend-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
 }
+
+.ar-legend li { align-items: start; }
+.ar-legend .ar-dot { margin-top: 3px; }
 
 .ar-legend.is-inline {
   display: flex;
@@ -425,6 +429,11 @@ circle.ar-tone-5 { stroke: var(--ar-slate); }
   font-weight: 600;
   fill: #334155;
   font-variant-numeric: tabular-nums;
+  /* white halo keeps labels legible where the average line crosses them */
+  paint-order: stroke;
+  stroke: #ffffff;
+  stroke-width: 3px;
+  stroke-linejoin: round;
 }
 
 .ar-col-val.is-peak {
@@ -434,6 +443,7 @@ circle.ar-tone-5 { stroke: var(--ar-slate); }
 
 .ar-avg-line {
   stroke: var(--ar-navy);
+  stroke-opacity: 0.55;
   stroke-width: 1.2;
   stroke-dasharray: 4 3;
 }

@@ -268,6 +268,7 @@ export function LimitTrack({
   scaleMax,
   unit,
   decimals = 2,
+  informational = false,
 }: {
   title: string;
   avg: number | null;
@@ -276,6 +277,8 @@ export function LimitTrack({
   scaleMax: number;
   unit: string;
   decimals?: number;
+  /** Reading is context only (e.g. raw water): no compliance badge, no limit line. */
+  informational?: boolean;
 }) {
   if (avg === null && peak === null) {
     return (
@@ -285,20 +288,20 @@ export function LimitTrack({
       </div>
     );
   }
-  const over = (peak ?? avg ?? 0) > limit;
+  const over = !informational && (peak ?? avg ?? 0) > limit;
   return (
     <div className="ar-limit">
       <div className="ar-stack-title">
         {title}
-        <span className={`ar-chip ${over ? 'is-bad' : 'is-good'}`}>{over ? 'Peak over limit' : 'Within limit'}</span>
+        <span className={`ar-chip${informational ? '' : over ? ' is-bad' : ' is-good'}`}>{informational ? 'Raw water · not a compliance point' : over ? 'Peak over limit' : 'Within limit'}</span>
       </div>
       <svg className="ar-limit-svg" viewBox="0 0 100 10" preserveAspectRatio="none" role="img"
         aria-label={`${title}: average ${avg ?? 'n/a'} ${unit}, peak ${peak ?? 'n/a'} ${unit}, limit ${limit} ${unit}`}>
         <rect className="ar-bar-bg" x="0" y="3" width="100" height="4" />
-        <rect className="ar-limit-ok" x="0" y="3" width={trackPosition(limit, scaleMax)} height="4" />
+        {!informational && <rect className="ar-limit-ok" x="0" y="3" width={trackPosition(limit, scaleMax)} height="4" />}
         {avg !== null && <rect className="ar-limit-avg" x="0" y="3" width={trackPosition(avg, scaleMax)} height="4" />}
-        {peak !== null && <rect className={over ? 'ar-limit-peak is-over' : 'ar-limit-peak'} x={Math.max(0, trackPosition(peak, scaleMax) - 0.6)} y="1" width="1.2" height="8" />}
-        <rect className="ar-limit-line" x={trackPosition(limit, scaleMax) - 0.3} y="0" width="0.6" height="10" />
+        {peak !== null && <rect className={over ? 'ar-limit-peak is-over' : 'ar-limit-peak'} x={Math.min(98.8, Math.max(0, trackPosition(peak, scaleMax) - 0.6))} y="1" width="1.2" height="8" />}
+        {!informational && <rect className="ar-limit-line" x={Math.min(99.4, Math.max(0, trackPosition(limit, scaleMax) - 0.3))} y="0" width="0.6" height="10" />}
       </svg>
       <div className="ar-limit-scale" aria-hidden="true">
         <span>0</span>
@@ -307,7 +310,7 @@ export function LimitTrack({
       <div className="ar-limit-read">
         <span>Avg <strong>{avg !== null ? fmtNum(avg, decimals) : '—'}</strong> {unit}</span>
         <span>Peak <strong>{peak !== null ? fmtNum(peak, decimals) : '—'}</strong> {unit}</span>
-        <span className="ar-limit-legend">▎PNSDW limit {fmtNum(limit, 0)} {unit}</span>
+        {!informational && <span className="ar-limit-legend">▎PNSDW limit {fmtNum(limit, 0)} {unit}</span>}
       </div>
     </div>
   );
@@ -434,6 +437,15 @@ export function DailyVolumeBarChart({
         <text className="ar-axis-lbl" x={padL - 6} y={padT + plotH / 2 + 3} textAnchor="end">{fmtNum(midVal)}</text>
         <text className="ar-axis-lbl" x={padL - 6} y={padT + plotH + 3} textAnchor="end">0</text>
 
+        {avgPct !== null && (
+          <line
+            className="ar-avg-line"
+            x1={padL}
+            y1={padT + plotH * (1 - avgPct / 100)}
+            x2={padL + plotW}
+            y2={padT + plotH * (1 - avgPct / 100)}
+          />
+        )}
         {bars.map((b, i) => {
           const gx = padL + i * stepW + (stepW - groupW) / 2;
           const x0 = gx;
@@ -471,15 +483,6 @@ export function DailyVolumeBarChart({
           );
         })}
 
-        {avgPct !== null && (
-          <line
-            className="ar-avg-line"
-            x1={padL}
-            y1={padT + plotH * (1 - avgPct / 100)}
-            x2={padL + plotW}
-            y2={padT + plotH * (1 - avgPct / 100)}
-          />
-        )}
       </svg>
 
       {missingMeters && <p className="ar-missing-note">No {missingMeters} meter readings in this period, so those columns are not drawn.</p>}
