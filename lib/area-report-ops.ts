@@ -85,8 +85,11 @@ export interface PaviaOpsTotals {
 
 export interface PaviaDailyVolumePoint {
   date: string;
+  rawM3: number | null;
   deliveredM3: number | null;
+  distributedM3: number | null;
   producedM3: number | null;
+  /** Active middle bar ("Delivered" when distributedM3 > 0, else "Produced" fallback). */
   valueM3: number | null;
   basis: 'delivered' | 'production' | 'none';
 }
@@ -94,6 +97,8 @@ export interface PaviaDailyVolumePoint {
 export interface PaviaDailyVolumeSummary {
   mode: 'delivered' | 'production' | 'mixed' | 'none';
   totalM3: number;
+  rawTotalM3: number;
+  distributedTotalM3: number;
   avgM3: number | null;
   peakM3: number | null;
   peakDate: string | null;
@@ -358,27 +363,36 @@ export function buildPaviaAreaOpsReport(opts: {
   const current = toPaviaOpsTotals(curSum, opts.includeCosts);
   const previous = toPaviaOpsTotals(prevSum, opts.includeCosts);
   let totalM3 = 0;
+  let rawTotalM3 = 0;
+  let distributedTotalM3 = 0;
   let deliveredDays = 0;
   let fallbackDays = 0;
   let peakM3: number | null = null;
   let peakDate: string | null = null;
   const dailySeries: PaviaDailyVolumePoint[] = curSum.days.map((day) => {
-    const deliveredM3 = day.totalDeliveredM3 !== null && day.totalDeliveredM3 > 0 ? roundM3(day.totalDeliveredM3) : null;
+    const rawM3 = day.intakeRawM3 !== null && day.intakeRawM3 > 0 ? roundM3(day.intakeRawM3) : null;
+    const distributedM3 = day.distributionM3 !== null && day.distributionM3 > 0 ? roundM3(day.distributionM3) : null;
+    const totalDeliv = day.totalDeliveredM3 !== null && day.totalDeliveredM3 > 0 ? roundM3(day.totalDeliveredM3) : null;
     const producedM3 = day.producedM3 !== null && day.producedM3 > 0 ? roundM3(day.producedM3) : null;
-    const basis: PaviaDailyVolumePoint['basis'] = deliveredM3 !== null ? 'delivered' : producedM3 !== null ? 'production' : 'none';
+    // Only treat a day as Delivered when the Distribution meter recorded flow; tiny free-water readings fall back cleanly to Production.
+    const basis: PaviaDailyVolumePoint['basis'] = distributedM3 !== null ? 'delivered' : producedM3 !== null ? 'production' : 'none';
+    const deliveredM3 = basis === 'delivered' ? (totalDeliv ?? distributedM3) : null;
     const valueM3 = basis === 'delivered' ? deliveredM3 : basis === 'production' ? producedM3 : null;
+    if (rawM3 !== null) rawTotalM3 = roundM3(rawTotalM3 + rawM3);
+    if (distributedM3 !== null) distributedTotalM3 = roundM3(distributedTotalM3 + distributedM3);
     if (valueM3 !== null) {
       totalM3 = roundM3(totalM3 + valueM3);
       if (basis === 'delivered') deliveredDays += 1;
       else fallbackDays += 1;
       if (peakM3 === null || valueM3 > peakM3) { peakM3 = valueM3; peakDate = day.date; }
     }
-    return { date: day.date, deliveredM3: basis === 'delivered' ? deliveredM3 : null, producedM3, valueM3, basis };
+    return { date: day.date, rawM3, deliveredM3, distributedM3, producedM3, valueM3, basis };
   });
   const daysWithData = deliveredDays + fallbackDays;
   const dailyVolumeSummary: PaviaDailyVolumeSummary = {
     mode: daysWithData === 0 ? 'none' : fallbackDays === 0 ? 'delivered' : deliveredDays === 0 ? 'production' : 'mixed',
-    totalM3, avgM3: daysWithData > 0 ? round2(totalM3 / daysWithData) : null, peakM3, peakDate, daysWithData, deliveredDays, fallbackDays,
+    totalM3, rawTotalM3, distributedTotalM3, avgM3: daysWithData > 0 ? round2(totalM3 / daysWithData) : null,
+    peakM3, peakDate, daysWithData, deliveredDays, fallbackDays,
   };
 
   return { current, previous, dailySeries, dailyVolumeSummary, changes: {

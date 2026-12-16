@@ -325,7 +325,31 @@ export function RankBars({
   );
 }
 
-/* ───────────────────────── Daily Delivered / Production column chart ───────────────────────── */
+/* ───────────────────────── Daily Raw · Delivered · Distributed column chart ───────────────────────── */
+
+function SingleCol({
+  x,
+  w,
+  baseBottom,
+  plotH,
+  val,
+  heightPct,
+  cls,
+}: {
+  x: number;
+  w: number;
+  baseBottom: number;
+  plotH: number;
+  val: number | null;
+  heightPct: number;
+  cls: string;
+}) {
+  if (val === null) {
+    return <rect className="ar-col-missing" x={x} y={baseBottom - 2} width={w} height={2} rx={1} />;
+  }
+  const h = (heightPct / 100) * plotH;
+  return <rect className={cls} x={x} y={baseBottom - h} width={w} height={h} rx={2.5} ry={2.5} />;
+}
 
 export function DailyVolumeBarChart({
   series,
@@ -334,14 +358,14 @@ export function DailyVolumeBarChart({
   series: readonly PaviaDailyVolumePoint[];
   summary: PaviaDailyVolumeSummary;
 }) {
-  if (summary.daysWithData === 0) {
-    return <p className="ar-viz-empty">No daily delivered or production meter deltas recorded in this period.</p>;
+  if (summary.daysWithData === 0 && summary.rawTotalM3 === 0 && summary.distributedTotalM3 === 0) {
+    return <p className="ar-viz-empty">No daily raw, delivered, or distributed meter deltas recorded in this period.</p>;
   }
 
   const layout = buildDailyColumnBars(series);
   const { bars, scaleMax, avgM3, avgPct, peakM3, peakDate } = layout;
   const W = 680;
-  const H = 176;
+  const H = 180;
   const padL = 48;
   const padR = 14;
   const padT = 20;
@@ -349,7 +373,9 @@ export function DailyVolumeBarChart({
   const plotW = W - padL - padR;
   const plotH = H - padT - padB;
   const stepW = bars.length > 0 ? plotW / bars.length : plotW;
-  const barW = Math.min(34, stepW * 0.62);
+  const gap = bars.length > 18 ? 1 : 2;
+  const groupW = Math.min(54, stepW * 0.76);
+  const barW = Math.max(2.5, (groupW - gap * 2) / 3);
   const dense = bars.length > 14;
   const tickEvery = bars.length > 20 ? 5 : dense ? 2 : 1;
   const midVal = Math.round(scaleMax / 2);
@@ -367,9 +393,11 @@ export function DailyVolumeBarChart({
       <div className="ar-daily-meta">
         <span className={`ar-chip ${badgeCls}`}>{badgeText}</span>
         <div className="ar-daily-stats">
+          {summary.rawTotalM3 > 0 && <span>Raw <strong>{fmtNum(summary.rawTotalM3, 0)}</strong> m³</span>}
           {avgM3 !== null && <span>Avg <strong>{fmtNum(avgM3, 0)}</strong> m³/d</span>}
           {peakM3 !== null && <span>Peak <strong>{fmtNum(peakM3, 0)}</strong> m³{peakDate ? ` (${peakDate.slice(5)})` : ''}</span>}
           <span>Total <strong>{fmtNum(summary.totalM3, 0)}</strong> m³</span>
+          {summary.distributedTotalM3 > 0 && <span>Dist. <strong>{fmtNum(summary.distributedTotalM3, 0)}</strong> m³</span>}
         </div>
       </div>
 
@@ -388,28 +416,35 @@ export function DailyVolumeBarChart({
         <text className="ar-axis-lbl" x={padL - 6} y={padT + plotH + 3} textAnchor="end">0</text>
 
         {bars.map((b, i) => {
-          const x = padL + i * stepW + (stepW - barW) / 2;
+          const gx = padL + i * stepW + (stepW - groupW) / 2;
+          const x0 = gx;
+          const x1 = gx + barW + gap;
+          const x2 = gx + (barW + gap) * 2;
           const cx = padL + i * stepW + stepW / 2;
           const baseBottom = padT + plotH;
           const showTick = !dense || i === 0 || i === bars.length - 1 || i % tickEvery === 0;
-          const showVal = b.valueM3 !== null && (!dense || b.isPeak);
-          if (b.valueM3 === null) {
-            return (
-              <g key={b.date}>
-                <rect className="ar-col-missing" x={x} y={baseBottom - 2} width={barW} height={2} rx={1} />
-                {showTick && <text className="ar-axis-lbl" x={cx} y={baseBottom + 15} textAnchor="middle">{b.shortLabel}</text>}
-              </g>
-            );
-          }
-          const h = (b.heightPct / 100) * plotH;
-          const y = baseBottom - h;
-          const cls = `${b.basis === 'production' ? 'ar-col-production' : 'ar-col-delivered'}${b.isPeak ? ' is-peak' : ''}`;
+          const midCls = `${b.basis === 'production' ? 'ar-col-production' : 'ar-col-delivered'}${b.isPeak ? ' is-peak' : ''}`;
+          const candidates = [
+            { x: x0 + barW / 2, val: b.rawM3, pct: b.rawHeightPct },
+            { x: x1 + barW / 2, val: b.valueM3, pct: b.heightPct },
+            { x: x2 + barW / 2, val: b.distributedM3, pct: b.distributedHeightPct },
+          ].filter((c): c is { x: number; val: number; pct: number } => c.val !== null);
+          const topBar = candidates.sort((a, z) => z.val - a.val)[0] ?? null;
+          const labelBar = bars.length <= 10 ? topBar : b.isPeak && b.valueM3 !== null ? { x: x1 + barW / 2, val: b.valueM3, pct: b.heightPct } : null;
+
           return (
             <g key={b.date}>
-              <rect className={cls} x={x} y={y} width={barW} height={h} rx={3} ry={3} />
-              {showVal && (
-                <text className={`ar-col-val${b.isPeak ? ' is-peak' : ''}`} x={cx} y={Math.max(10, y - 4)} textAnchor="middle">
-                  {fmtNum(b.valueM3, 0)}
+              <SingleCol x={x0} w={barW} baseBottom={baseBottom} plotH={plotH} val={b.rawM3} heightPct={b.rawHeightPct} cls="ar-col-raw" />
+              <SingleCol x={x1} w={barW} baseBottom={baseBottom} plotH={plotH} val={b.valueM3} heightPct={b.heightPct} cls={midCls} />
+              <SingleCol x={x2} w={barW} baseBottom={baseBottom} plotH={plotH} val={b.distributedM3} heightPct={b.distributedHeightPct} cls="ar-col-distributed" />
+              {labelBar && (
+                <text
+                  className={`ar-col-val${b.isPeak ? ' is-peak' : ''}`}
+                  x={labelBar.x}
+                  y={Math.max(10, baseBottom - (labelBar.pct / 100) * plotH - 4)}
+                  textAnchor="middle"
+                >
+                  {fmtNum(labelBar.val, 0)}
                 </text>
               )}
               {showTick && <text className="ar-axis-lbl" x={cx} y={baseBottom + 15} textAnchor="middle">{b.shortLabel}</text>}
@@ -429,8 +464,10 @@ export function DailyVolumeBarChart({
       </svg>
 
       <div className="ar-daily-legend" aria-hidden="true">
-        {summary.deliveredDays > 0 && <span><i className="ar-dot ar-dot-deliv" />Delivered (m³)</span>}
-        {summary.fallbackDays > 0 && <span><i className="ar-dot ar-dot-prod" />Production fallback (delivered unavailable)</span>}
+        <span><i className="ar-dot ar-dot-raw" />Raw (m³)</span>
+        {(summary.deliveredDays > 0 || summary.fallbackDays === 0) && <span><i className="ar-dot ar-dot-deliv" />Delivered (m³)</span>}
+        {summary.fallbackDays > 0 && <span><i className="ar-dot ar-dot-prod" />Produced fallback (delivered unavailable)</span>}
+        <span><i className="ar-dot ar-dot-dist" />Distributed (m³)</span>
         {avgM3 !== null && <span><i className="ar-avg-swatch" />Daily avg ({fmtNum(avgM3, 0)} m³)</span>}
       </div>
     </div>

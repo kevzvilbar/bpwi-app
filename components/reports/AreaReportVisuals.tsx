@@ -222,12 +222,7 @@ export function PaviaVisuals({ ops, cols }: { ops: PaviaAreaOpsReport; cols: Col
   const backwashShare = sharePct(c.backwashM3, c.producedM3);
   const specificEnergy = c.producedM3 > 0 && c.powerKwh > 0 ? Math.round((c.powerKwh / c.producedM3) * 100) / 100 : null;
 
-  const dailyTitle =
-    dv.mode === 'production'
-      ? 'Daily water production'
-      : dv.mode === 'mixed'
-        ? 'Daily water delivered & production'
-        : 'Daily water delivered';
+  const dailyTitle = 'Daily water: Raw · Delivered · Distributed';
   const dailyAccent = dv.mode === 'production' || dv.mode === 'mixed' ? 'amber' : 'teal';
 
   const balance: PairedRow[] = [

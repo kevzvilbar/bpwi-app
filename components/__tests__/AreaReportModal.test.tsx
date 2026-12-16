@@ -180,8 +180,8 @@ describe('AreaReportModal', () => {
     const user = userEvent.setup();
     const base = sampleBundle();
     base.readings = [
-      { ...base.readings[0], intake_raw_m3: 0, distribution_m3: 0, post_bf_product_m3: 1000, power_meter_kwh: 100 },
-      { ...base.readings[1], intake_raw_m3: 0, distribution_m3: 0, post_bf_product_m3: 1200, power_meter_kwh: 180 },
+      { ...base.readings[0], intake_raw_m3: 0, distribution_m3: 0, free_water_m3: 0, post_bf_product_m3: 1000, power_meter_kwh: 100 },
+      { ...base.readings[1], intake_raw_m3: 0, distribution_m3: 0, free_water_m3: 1, post_bf_product_m3: 1200, power_meter_kwh: 180 },
     ];
     fetchBundleMock.mockResolvedValue(base);
 
@@ -189,7 +189,7 @@ describe('AreaReportModal', () => {
       <AreaReportModal open onClose={vi.fn()} orgId="org-1" orgName="BP Waterworks, Inc." userName="Kevin Vilbar" today="2026-12-16" />,
     );
     await user.click(screen.getByRole('button', { name: 'Generate PDF Report' }));
-    await screen.findByText('Daily water production');
+    await screen.findByText('Daily water: Raw · Delivered · Distributed');
 
     expect(screen.getByText(/Production fallback · delivered meter unavailable/i)).toBeInTheDocument();
     expect(screen.getByRole('img', { name: /Backwash water/i })).toBeInTheDocument();

@@ -497,17 +497,21 @@ describe('buildAreaReport', () => {
     assert.equal(withCosts.current.costs.bagFilterPhp, 300); // 2*150 (washed is ₱0)
     assert.equal(withCosts.current.costs.powerPhp, 500); // 50*10
     assert.equal(withCosts.dailyVolumeSummary.mode, 'delivered');
+    assert.equal(withCosts.dailyVolumeSummary.rawTotalM3, 200);
+    assert.equal(withCosts.dailyVolumeSummary.distributedTotalM3, 150);
     assert.equal(withCosts.dailySeries[0].basis, 'delivered');
+    assert.equal(withCosts.dailySeries[0].rawM3, 200);
     assert.equal(withCosts.dailySeries[0].valueM3, 150);
+    assert.equal(withCosts.dailySeries[0].distributedM3, 150);
 
-    // When distribution meter is stagnant/unavailable (0 delta), daily series falls back to production
+    // When distribution meter is 0 (even with 1 m3 free water), daily series falls back cleanly to production
     const fallbackOps = buildPaviaAreaOpsReport({
       currentPeriod: cur,
       previousPeriod: prev,
       today: '2026-12-16',
       readings: [
-        { ...readings[0], intake_raw_m3: 0, distribution_m3: 0, post_bf_product_m3: 900 },
-        { ...readings[1], intake_raw_m3: 0, distribution_m3: 0, post_bf_product_m3: 1120 },
+        { ...readings[0], intake_raw_m3: 0, distribution_m3: 0, free_water_m3: 0, post_bf_product_m3: 900 },
+        { ...readings[1], intake_raw_m3: 0, distribution_m3: 0, free_water_m3: 1, post_bf_product_m3: 1120 },
       ],
       activities,
       includeCosts: false,
@@ -517,6 +521,7 @@ describe('buildAreaReport', () => {
     assert.equal(fallbackOps.dailyVolumeSummary.totalM3, 220);
     assert.equal(fallbackOps.dailySeries[0].basis, 'production');
     assert.equal(fallbackOps.dailySeries[0].valueM3, 220);
+    assert.equal(fallbackOps.dailySeries[0].distributedM3, null);
 
     const hiddenCosts = buildPaviaAreaOpsReport({
       currentPeriod: cur,

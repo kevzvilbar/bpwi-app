@@ -121,8 +121,12 @@ export function turbidityScaleMax(...values: Array<number | null | undefined>): 
 export interface DailyBarGeometry {
   date: string;
   shortLabel: string;
+  rawM3: number | null;
+  rawHeightPct: number;
   valueM3: number | null;
   heightPct: number;
+  distributedM3: number | null;
+  distributedHeightPct: number;
   basis: PaviaDailyVolumePoint['basis'];
   isPeak: boolean;
 }
@@ -159,6 +163,14 @@ function formatDayTick(ymd: string, idx: number, total: number): string {
   return String(day);
 }
 
+function posOrNull(v: number | null | undefined): number | null {
+  return v !== null && v !== undefined && Number.isFinite(v) && v > 0 ? v : null;
+}
+
+function barPct(val: number | null, scaleMax: number): number {
+  return val !== null && scaleMax > 0 ? Math.max(2, clampPct((val / scaleMax) * 100)) : 0;
+}
+
 export function buildDailyColumnBars(points: readonly PaviaDailyVolumePoint[]): DailyBarChartLayout {
   let maxVal = 0;
   let sum = 0;
@@ -167,13 +179,19 @@ export function buildDailyColumnBars(points: readonly PaviaDailyVolumePoint[]): 
   let peakDate: string | null = null;
 
   for (const pt of points) {
-    if (pt.valueM3 === null || !Number.isFinite(pt.valueM3) || pt.valueM3 <= 0) continue;
-    sum += pt.valueM3;
-    count += 1;
-    if (pt.valueM3 > maxVal) maxVal = pt.valueM3;
-    if (peakM3 === null || pt.valueM3 > peakM3) {
-      peakM3 = pt.valueM3;
-      peakDate = pt.date;
+    const raw = posOrNull(pt.rawM3);
+    const mid = posOrNull(pt.valueM3);
+    const dist = posOrNull(pt.distributedM3);
+    for (const v of [raw, mid, dist]) {
+      if (v !== null && v > maxVal) maxVal = v;
+    }
+    if (mid !== null) {
+      sum += mid;
+      count += 1;
+      if (peakM3 === null || mid > peakM3) {
+        peakM3 = mid;
+        peakDate = pt.date;
+      }
     }
   }
 
@@ -182,15 +200,20 @@ export function buildDailyColumnBars(points: readonly PaviaDailyVolumePoint[]): 
   const avgPct = avgM3 !== null && scaleMax > 0 ? clampPct((avgM3 / scaleMax) * 100) : null;
 
   const bars: DailyBarGeometry[] = points.map((pt, idx) => {
-    const val = pt.valueM3 !== null && Number.isFinite(pt.valueM3) && pt.valueM3 > 0 ? pt.valueM3 : null;
-    const heightPct = val !== null && scaleMax > 0 ? Math.max(2, clampPct((val / scaleMax) * 100)) : 0;
+    const rawM3 = posOrNull(pt.rawM3);
+    const valueM3 = posOrNull(pt.valueM3);
+    const distributedM3 = posOrNull(pt.distributedM3);
     return {
       date: pt.date,
       shortLabel: formatDayTick(pt.date, idx, points.length),
-      valueM3: val,
-      heightPct,
+      rawM3,
+      rawHeightPct: barPct(rawM3, scaleMax),
+      valueM3,
+      heightPct: barPct(valueM3, scaleMax),
+      distributedM3,
+      distributedHeightPct: barPct(distributedM3, scaleMax),
       basis: pt.basis,
-      isPeak: val !== null && peakM3 !== null && pt.date === peakDate && val === peakM3,
+      isPeak: valueM3 !== null && peakM3 !== null && pt.date === peakDate && valueM3 === peakM3,
     };
   });
 

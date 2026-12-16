@@ -74,17 +74,19 @@ describe('area report visuals maths', () => {
     assert.equal(niceAxisMax(2100), 2500);
 
     const layout = buildDailyColumnBars([
-      { date: '2026-12-14', deliveredM3: 150, producedM3: 170, valueM3: 150, basis: 'delivered' },
-      { date: '2026-12-15', deliveredM3: null, producedM3: 240, valueM3: 240, basis: 'production' },
-      { date: '2026-12-16', deliveredM3: null, producedM3: null, valueM3: null, basis: 'none' },
+      { date: '2026-12-14', rawM3: 200, deliveredM3: 150, distributedM3: 150, producedM3: 170, valueM3: 150, basis: 'delivered' },
+      { date: '2026-12-15', rawM3: 300, deliveredM3: null, distributedM3: null, producedM3: 240, valueM3: 240, basis: 'production' },
+      { date: '2026-12-16', rawM3: null, deliveredM3: null, distributedM3: null, producedM3: null, valueM3: null, basis: 'none' },
     ]);
-    assert.equal(layout.scaleMax, 250);
+    assert.equal(layout.scaleMax, 500); // ceiling for max 300 (Raw) across all 3 series
     assert.equal(layout.avgM3, 195);
     assert.equal(layout.peakM3, 240);
     assert.equal(layout.peakDate, '2026-12-15');
     assert.equal(layout.bars[0].basis, 'delivered');
     assert.equal(layout.bars[0].shortLabel, 'Mon 14');
-    assert.equal(layout.bars[0].heightPct, 60);
+    assert.equal(layout.bars[0].rawHeightPct, 40);
+    assert.equal(layout.bars[0].heightPct, 30);
+    assert.equal(layout.bars[0].distributedHeightPct, 30);
     assert.equal(layout.bars[1].basis, 'production');
     assert.equal(layout.bars[1].isPeak, true);
     assert.equal(layout.bars[2].valueM3, null);
@@ -92,7 +94,9 @@ describe('area report visuals maths', () => {
     // Dense (> 14 day) month series uses day numbers to prevent tick label overlap
     const monthPoints = Array.from({ length: 20 }, (_, i) => ({
       date: `2026-12-${String(i + 1).padStart(2, '0')}`,
+      rawM3: 120,
       deliveredM3: 100,
+      distributedM3: 100,
       producedM3: 110,
       valueM3: 100,
       basis: 'delivered' as const,
