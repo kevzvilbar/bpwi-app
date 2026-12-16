@@ -94,6 +94,19 @@ describe('createJobOrdersBulk', () => {
     assert.equal(res.failed.length, 0);
   });
 
+  it('refuses assigned rows instead of falling back, because direct inserts would notify per job order', async () => {
+    const { client, insertCalls } = fakeClient({
+      rpcImpl: () => ({ data: null, error: { code: '42883', message: 'function create_bulk_job_orders does not exist' } }),
+    });
+    const res = await createJobOrdersBulk(client, [{ ...row('J1'), assigned_operator_ids: ['op-1'] }, row('J2')], {
+      activityType: 'disconnection',
+    });
+    assert.equal(insertCalls.length, 0);
+    assert.equal(res.created.length, 0);
+    assert.deepEqual(res.failed.map((f) => f.joNumber), ['J1', 'J2']);
+    assert.match(res.failed[0].error, /migration 087/);
+  });
+
   it('inserts in chunks of 50 and returns every created row when using direct inserts', async () => {
     const { client, insertCalls } = fakeClient({});
     const rows = Array.from({ length: 120 }, (_, i) => row(`J${i}`));

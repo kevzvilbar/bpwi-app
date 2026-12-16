@@ -69,6 +69,10 @@ export default function BulkJobOrderPreview({
   const groups = groupBulkJoRowsByArea(rows);
   const opNameById = new Map(operators.map((o) => [o.id, o.full_name]));
 
+  const anyAssigned = rows.some(
+    (r) => r.errors.length === 0 && resolveRowOperatorIds(r, areaOperatorIds, rowOperatorOverrides).length > 0,
+  );
+
   function formatNames(ids: readonly string[]): string {
     const names = ids.map((id) => opNameById.get(id)).filter((n): n is string => Boolean(n));
     return names.length > 0 ? names.join(', ') : 'Unassigned';
@@ -127,6 +131,13 @@ export default function BulkJobOrderPreview({
               );
             })}
           </div>
+        </div>
+      )}
+
+      {anyAssigned && (
+        <div className="bjo-hint" role="note">
+          Assigned job orders are visible only to the assigned fieldmen and to admins, schedulers and department heads;
+          unassigned ones stay visible to every operator. Each fieldman gets one summary notification, not one per job order.
         </div>
       )}
 

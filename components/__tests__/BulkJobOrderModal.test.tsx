@@ -106,6 +106,20 @@ describe('BulkJobOrderModal', () => {
     expect(onBannerMsg).toHaveBeenCalledWith(expect.stringContaining('Created 3 disconnection job orders'));
   });
 
+  it('explains who can see assigned job orders only once someone is assigned', async () => {
+    const user = userEvent.setup();
+    setup();
+    fireEvent.change(screen.getByLabelText(/Paste rows from Excel/i), { target: { value: PASTE } });
+    await user.click(screen.getByRole('button', { name: 'Check list' }));
+    await screen.findByText('3 ready');
+    expect(screen.queryByRole('note')).not.toBeInTheDocument();
+
+    const barCrewGroup = screen.getByRole('group', { name: 'Crew for BAR' });
+    await user.click(within(barCrewGroup).getByRole('button', { name: 'Juan Dela Cruz' }));
+    expect(screen.getByRole('note')).toHaveTextContent(/visible only to the assigned fieldmen/i);
+    expect(screen.getByRole('note')).toHaveTextContent(/one summary notification/i);
+  });
+
   it('honours an explicit Delimiter selection in the input step', async () => {
     const user = userEvent.setup();
     setup();

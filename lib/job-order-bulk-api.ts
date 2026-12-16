@@ -105,6 +105,7 @@ export async function createJobOrdersBulk(
 ): Promise<BulkJoCreateResult> {
   if (rows.length === 0) return { created: [], failed: [] };
 
+  let rpcMissing = false;
   if (opts?.activityType) {
     try {
       const sb = getClient();
@@ -121,6 +122,7 @@ export async function createJobOrdersBulk(
             failed: Array.isArray(parsed.failed) ? parsed.failed : [],
           };
         }
+        if (error && isMissingBulkRpcError(error)) rpcMissing = true;
         if (error && !isMissingBulkRpcError(error)) {
           const msg = error.message ?? 'Bulk import failed';
           return {
@@ -136,6 +138,13 @@ export async function createJobOrdersBulk(
         failed: rows.map((row) => ({ joNumber: String(row.jo_number ?? ''), error: msg })),
       };
     }
+  }
+
+  // Without the RPC a direct insert would send each fieldman one notification per job order, which is exactly what
+  // the RPC exists to prevent. Assigned rows are refused until migration 087 is applied; unassigned ones still import.
+  if (rpcMissing && rows.some((r) => Array.isArray(r.assigned_operator_ids) && r.assigned_operator_ids.length > 0)) {
+    const error = 'Assigning fieldmen needs database migration 087 (create_bulk_job_orders). Apply it, or import without assigning anyone.';
+    return { created: [], failed: rows.map((row) => ({ joNumber: String(row.jo_number ?? ''), error })) };
   }
 
   const result: BulkJoCreateResult = { created: [], failed: [] };

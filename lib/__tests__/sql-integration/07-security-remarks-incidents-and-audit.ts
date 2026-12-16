@@ -609,6 +609,7 @@ export async function runSecurityHardeningAndOrgChart(ctx: SqlIntegrationContext
     '085_admin_proxy_activity_verification.sql',
     '086_job_order_submit_and_verify_workflow.sql',
     '087_bulk_job_order_grouped_notifications.sql',
+    '088_bulk_job_order_dispatch_roles.sql',
   ]) {
     await db.exec(fs.readFileSync(path.join(MIGRATIONS_DIR, f), 'utf8'));
   }
@@ -645,15 +646,16 @@ export async function runSecurityHardeningAndOrgChart(ctx: SqlIntegrationContext
   assert.equal(health69.checks.filter((c) => c.migration === 85).length, 1, 'setup_health() should report migration 085 probe');
   assert.equal(health69.checks.filter((c) => c.migration === 86).length, 2, 'setup_health() should report migration 086 probes');
   assert.equal(health69.checks.filter((c) => c.migration === 87).length, 2, 'setup_health() should report migration 087 probes');
+  assert.equal(health69.checks.filter((c) => c.migration === 88).length, 1, 'setup_health() should report migration 088 probe');
   assert.deepEqual(
     health69.checks.filter((c) => !c.ok),
     [],
-    'every setup_health() probe must pass after migration 087',
+    'every setup_health() probe must pass after migration 088',
   );
   assert.deepEqual(
     health69.checks.filter((c) => c.migration >= 67 && c.migration !== 69).map((c) => c.migration),
-    [67, 68, 70, 71, 71, 71, 71, 72, 72, 72, 73, 74, 74, 74, 75, 76, 76, 76, 76, 77, 78, 78, 78, 78, 79, 80, 81, 82, 83, 83, 83, 84, 84, 85, 86, 86, 87, 87],
-    'setup_health() should probe migrations 067, 068, 070, 071, 072, 073, 074, 075, 076, 077, 078, 079, 080, 081, 082, 083, 084, 085, 086 and 087',
+    [67, 68, 70, 71, 71, 71, 71, 72, 72, 72, 73, 74, 74, 74, 75, 76, 76, 76, 76, 77, 78, 78, 78, 78, 79, 80, 81, 82, 83, 83, 83, 84, 84, 85, 86, 86, 87, 87, 88],
+    'setup_health() should probe migrations 067, 068, 070, 071, 072, 073, 074, 075, 076, 077, 078, 079, 080, 081, 082, 083, 084, 085, 086, 087 and 088',
   );
 
   // 82: Future migrations can register a probe row in setup_health_probes without redefining setup_health()
@@ -1749,6 +1751,26 @@ export async function runMeterRemarksIncidentsAndFinalPolicyAudit(ctx: SqlIntegr
       ),
     ),
     /Permission denied/i,
+  );
+
+  // 88: Schedulers cannot insert real job orders (RLS), so the SECURITY DEFINER bulk RPC must not let them either
+  const sql88 = fs.readFileSync(path.join(MIGRATIONS_DIR, '088_bulk_job_order_dispatch_roles.sql'), 'utf8');
+  await db.exec(sql88);
+  await db.exec(sql88); // idempotent re-run
+  await assert.rejects(
+    runAs(schedUserId, () =>
+      db.query(
+        `select create_bulk_job_orders($1::jsonb, 'disconnection', 'Scheduler bypass')`,
+        [JSON.stringify([{ jo_number: 'BULK-87-SCHED', title: 'Scheduler bypass' }])],
+      ),
+    ),
+    /Permission denied/i,
+    'scheduler must not create real job orders through the bulk RPC',
+  );
+  assert.equal(
+    (await db.query(`select 1 from job_orders where jo_number = 'BULK-87-SCHED'`)).rows.length,
+    0,
+    'the rejected scheduler call must not leave a job order behind',
   );
 
   // Resolve area IDs for BAR in orgId (seed temporarily if absent so summary tests both area + General)
