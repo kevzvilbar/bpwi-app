@@ -150,14 +150,17 @@
   margin-top: 2px;
 }
 
-/* Printable Executive Sheet */
+/* Printable Executive Sheet (block flow prevents Chromium print overlap across page breaks) */
 .ar-sheet {
   color: #0f172a;
   background: #ffffff;
   font-size: 12px;
   line-height: 1.45;
-  display: grid;
-  gap: 16px;
+  display: block;
+}
+
+.ar-sheet > * + * {
+  margin-top: 14px;
 }
 
 .ar-masthead {
@@ -204,8 +207,11 @@
 }
 
 .ar-section {
-  display: grid;
-  gap: 12px;
+  display: block;
+}
+
+.ar-section > * + * {
+  margin-top: 12px;
 }
 
 .ar-section.has-page-break {
@@ -220,6 +226,8 @@
   gap: 8px;
   border-bottom: 1px solid #cbd5e1;
   padding-bottom: 6px;
+  break-after: avoid;
+  page-break-after: avoid;
 }
 
 .ar-section-head h2 {
@@ -290,9 +298,11 @@
 }
 
 .ar-block {
-  display: grid;
-  gap: 6px;
-  break-inside: avoid;
+  display: block;
+}
+
+.ar-block > * + * {
+  margin-top: 6px;
 }
 
 .ar-block-title {
@@ -300,18 +310,24 @@
   font-size: 13px;
   font-weight: 700;
   color: #0f2942;
+  break-after: avoid;
+  page-break-after: avoid;
 }
 
 .ar-block-note {
-  margin: 0;
+  margin: 4px 0 0;
   font-size: 11px;
   color: #64748b;
+  break-after: avoid;
+  page-break-after: avoid;
 }
 
 .ar-two-col {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
+  break-inside: avoid;
+  page-break-inside: avoid;
 }
 
 .ar-subtable-head {
@@ -430,6 +446,12 @@
 }
 
 @media print {
+  .ar-sheet,
+  .ar-section,
+  .ar-block {
+    overflow: visible !important;
+  }
+
   .ar-kpi-grid {
     grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
   }

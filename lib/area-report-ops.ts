@@ -83,9 +83,30 @@ export interface PaviaOpsTotals {
   costs: PaviaOpsCosts | null;
 }
 
+export interface PaviaDailyVolumePoint {
+  date: string;
+  deliveredM3: number | null;
+  producedM3: number | null;
+  valueM3: number | null;
+  basis: 'delivered' | 'production' | 'none';
+}
+
+export interface PaviaDailyVolumeSummary {
+  mode: 'delivered' | 'production' | 'mixed' | 'none';
+  totalM3: number;
+  avgM3: number | null;
+  peakM3: number | null;
+  peakDate: string | null;
+  daysWithData: number;
+  deliveredDays: number;
+  fallbackDays: number;
+}
+
 export interface PaviaAreaOpsReport {
   current: PaviaOpsTotals;
   previous: PaviaOpsTotals;
+  dailySeries: PaviaDailyVolumePoint[];
+  dailyVolumeSummary: PaviaDailyVolumeSummary;
   changes: {
     producedM3: MetricChange;
     distributedM3: MetricChange;
@@ -336,11 +357,31 @@ export function buildPaviaAreaOpsReport(opts: {
 
   const current = toPaviaOpsTotals(curSum, opts.includeCosts);
   const previous = toPaviaOpsTotals(prevSum, opts.includeCosts);
+  let totalM3 = 0;
+  let deliveredDays = 0;
+  let fallbackDays = 0;
+  let peakM3: number | null = null;
+  let peakDate: string | null = null;
+  const dailySeries: PaviaDailyVolumePoint[] = curSum.days.map((day) => {
+    const deliveredM3 = day.totalDeliveredM3 !== null && day.totalDeliveredM3 > 0 ? roundM3(day.totalDeliveredM3) : null;
+    const producedM3 = day.producedM3 !== null && day.producedM3 > 0 ? roundM3(day.producedM3) : null;
+    const basis: PaviaDailyVolumePoint['basis'] = deliveredM3 !== null ? 'delivered' : producedM3 !== null ? 'production' : 'none';
+    const valueM3 = basis === 'delivered' ? deliveredM3 : basis === 'production' ? producedM3 : null;
+    if (valueM3 !== null) {
+      totalM3 = roundM3(totalM3 + valueM3);
+      if (basis === 'delivered') deliveredDays += 1;
+      else fallbackDays += 1;
+      if (peakM3 === null || valueM3 > peakM3) { peakM3 = valueM3; peakDate = day.date; }
+    }
+    return { date: day.date, deliveredM3: basis === 'delivered' ? deliveredM3 : null, producedM3, valueM3, basis };
+  });
+  const daysWithData = deliveredDays + fallbackDays;
+  const dailyVolumeSummary: PaviaDailyVolumeSummary = {
+    mode: daysWithData === 0 ? 'none' : fallbackDays === 0 ? 'delivered' : deliveredDays === 0 ? 'production' : 'mixed',
+    totalM3, avgM3: daysWithData > 0 ? round2(totalM3 / daysWithData) : null, peakM3, peakDate, daysWithData, deliveredDays, fallbackDays,
+  };
 
-  return {
-    current,
-    previous,
-    changes: {
+  return { current, previous, dailySeries, dailyVolumeSummary, changes: {
       producedM3: change(current.producedM3, previous.producedM3),
       distributedM3: change(current.distributedM3, previous.distributedM3),
       intakeM3: change(current.intakeM3, previous.intakeM3),
@@ -361,20 +402,10 @@ export function buildPaviaAreaOpsReport(opts: {
   };
 }
 
-function summarizeWakeboardPeriod(
-  period: ReportPeriod,
-  activities: readonly OpsActivityInput[],
-  catalog?: readonly SiteCatalogEntry[],
-): WakeboardOpsTotals {
+function summarizeWakeboardPeriod(period: ReportPeriod, activities: readonly OpsActivityInput[], catalog?: readonly SiteCatalogEntry[]): WakeboardOpsTotals {
   const out: WakeboardOpsTotals = {
-    backwashM3: 0,
-    backwashRuns: 0,
-    chlorineGranularKg: 0,
-    chlorineLiquidL: 0,
-    chlorineReagentPcs: 0,
-    gensetDieselL: 0,
-    bagFiltersNew: 0,
-    bagFiltersWashed: 0,
+    backwashM3: 0, backwashRuns: 0, chlorineGranularKg: 0, chlorineLiquidL: 0,
+    chlorineReagentPcs: 0, gensetDieselL: 0, bagFiltersNew: 0, bagFiltersWashed: 0,
   };
 
   for (const act of activities) {

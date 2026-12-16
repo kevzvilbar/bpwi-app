@@ -87,20 +87,26 @@ circle.ar-tone-5 { stroke: var(--ar-slate); }
   opacity: 0.8;
 }
 
-/* ── Blocks and cards ── */
+/* ── Blocks and cards (block vertical flow prevents Chromium print overlap) ── */
 .ar-viz-block {
-  display: grid;
-  gap: 8px;
+  display: block;
 }
 
-.ar-viz-grid {
+.ar-viz-block > * + * {
+  margin-top: 10px;
+}
+
+.ar-viz-row {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
+  break-inside: avoid;
+  page-break-inside: avoid;
 }
 
-.ar-viz-grid.is-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.ar-viz-grid.is-one { grid-template-columns: minmax(0, 1fr); }
+.ar-viz-row.is-three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
 
 .ar-viz-card {
   margin: 0;
@@ -118,7 +124,13 @@ circle.ar-tone-5 { stroke: var(--ar-slate); }
   page-break-inside: avoid;
 }
 
-.ar-viz-card.is-wide { grid-column: 1 / -1; }
+.ar-viz-card.is-accent-teal { border-top-color: var(--ar-teal); }
+.ar-viz-card.is-accent-navy { border-top-color: var(--ar-navy); }
+.ar-viz-card.is-accent-amber { border-top-color: var(--ar-amber); }
+
+.ar-viz-card.is-wide {
+  width: 100%;
+}
 
 .ar-viz-title {
   display: flex;
@@ -334,7 +346,105 @@ circle.ar-tone-5 { stroke: var(--ar-slate); }
 }
 
 .ar-chip.is-good { background: #dcf5e7; color: #17794a; }
+.ar-chip.is-warn { background: #fef3c7; color: #b45309; }
 .ar-chip.is-bad { background: #fde3dc; color: #b3361a; }
+
+/* ── Daily water delivered / production column chart ── */
+.ar-daily-chart {
+  display: grid;
+  gap: 6px;
+}
+
+.ar-daily-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ar-daily-stats {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 11px;
+  color: #475569;
+  font-variant-numeric: tabular-nums;
+}
+
+.ar-daily-stats strong {
+  color: var(--ar-navy);
+}
+
+.ar-col-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.ar-grid-line {
+  stroke: #e2e8f0;
+  stroke-width: 0.8;
+  stroke-dasharray: 2 2;
+}
+
+.ar-grid-axis {
+  stroke: #94a3b8;
+  stroke-width: 1;
+}
+
+.ar-axis-lbl {
+  font-size: 9.5px;
+  fill: #64748b;
+  font-variant-numeric: tabular-nums;
+}
+
+.ar-col-delivered { fill: var(--ar-teal); }
+.ar-col-delivered.is-peak { fill: #0a7480; }
+.ar-col-production { fill: var(--ar-amber); }
+.ar-col-production.is-peak { fill: #d97706; }
+.ar-col-missing { fill: #cbd5e1; }
+
+.ar-col-val {
+  font-size: 9px;
+  font-weight: 600;
+  fill: #334155;
+  font-variant-numeric: tabular-nums;
+}
+
+.ar-col-val.is-peak {
+  font-weight: 800;
+  fill: var(--ar-navy);
+}
+
+.ar-avg-line {
+  stroke: var(--ar-navy);
+  stroke-width: 1.2;
+  stroke-dasharray: 4 3;
+}
+
+.ar-daily-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 10px;
+  color: #475569;
+}
+
+.ar-daily-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.ar-dot-deliv { background: var(--ar-teal); }
+.ar-dot-prod { background: var(--ar-amber); }
+
+.ar-avg-swatch {
+  display: inline-block;
+  width: 14px;
+  border-top: 2px dashed var(--ar-navy);
+}
 
 /* ── Stacked bars ── */
 .ar-stack { display: grid; gap: 5px; }
@@ -398,16 +508,16 @@ circle.ar-tone-5 { stroke: var(--ar-slate); }
 
 /* ── Narrow preview ── */
 @media (max-width: 720px) {
-  .ar-viz-grid,
-  .ar-viz-grid.is-three { grid-template-columns: minmax(0, 1fr); }
+  .ar-viz-row,
+  .ar-viz-row.is-three { grid-template-columns: minmax(0, 1fr); }
   .ar-donut-wrap { flex-direction: column; align-items: stretch; }
   .ar-donut { align-self: center; }
 }
 
 @media print {
-  .ar-viz-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
-  .ar-viz-grid.is-three { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
-  .ar-viz-grid.is-one { grid-template-columns: minmax(0, 1fr) !important; }
+  .ar-viz-block { overflow: visible !important; }
+  .ar-viz-row { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .ar-viz-row.is-three { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
   .ar-donut-wrap { flex-direction: row !important; }
-  .ar-viz-card { box-shadow: none; }
+  .ar-viz-card { box-shadow: none; overflow: visible !important; }
 }

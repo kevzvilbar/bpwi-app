@@ -163,6 +163,7 @@ describe('AreaReportModal', () => {
     expect(screen.getByLabelText('Headline numbers')).toBeInTheDocument();
     expect(screen.getAllByText('Visual summary').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('Pavia Plant at a glance')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: /Daily water chart/i })).toBeInTheDocument();
     expect(screen.getByRole('img', { name: /Production cost split/i })).toBeInTheDocument();
     expect(screen.getByRole('img', { name: /Plant recovery/i })).toBeInTheDocument();
     expect(screen.getAllByRole('img', { name: /Treated \/ site turbidity/i }).length).toBeGreaterThanOrEqual(1);
@@ -173,6 +174,26 @@ describe('AreaReportModal', () => {
     expect(screen.queryByText('Pavia Plant at a glance')).not.toBeInTheDocument();
     // The data tables stay when charts are hidden
     expect(screen.getByText('Pavia Plant operations')).toBeInTheDocument();
+  });
+
+  it('falls back to daily water production with fallback indicator and smart efficiency rings when delivered & intake are 0', async () => {
+    const user = userEvent.setup();
+    const base = sampleBundle();
+    base.readings = [
+      { ...base.readings[0], intake_raw_m3: 0, distribution_m3: 0, post_bf_product_m3: 1000, power_meter_kwh: 100 },
+      { ...base.readings[1], intake_raw_m3: 0, distribution_m3: 0, post_bf_product_m3: 1200, power_meter_kwh: 180 },
+    ];
+    fetchBundleMock.mockResolvedValue(base);
+
+    render(
+      <AreaReportModal open onClose={vi.fn()} orgId="org-1" orgName="BP Waterworks, Inc." userName="Kevin Vilbar" today="2026-12-16" />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Generate PDF Report' }));
+    await screen.findByText('Daily water production');
+
+    expect(screen.getByText(/Production fallback · delivered meter unavailable/i)).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: /Backwash water/i })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: /Specific energy/i })).toBeInTheDocument();
   });
 
   it('requires at least one area to be selected before generating', async () => {

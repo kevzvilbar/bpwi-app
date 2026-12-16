@@ -5,8 +5,9 @@ import type {
   WakeboardAreaOpsReport,
 } from '@/lib/area-report';
 import { ACTIVITY_TYPE_MAP } from '@/lib/activity-types';
-import { sharePct, turbidityScaleMax } from '@/lib/area-report-visuals';
+import { clampPct, sharePct, turbidityScaleMax } from '@/lib/area-report-visuals';
 import {
+  DailyVolumeBarChart,
   DonutChart,
   LimitTrack,
   PairedBars,
@@ -43,7 +44,16 @@ export function HeroBand({ report }: { report: AreaReport }) {
     { label: 'Incident reports', value: fmtNum(cur.incidents.total), sub: `${cur.incidents.pendingNote} pending note` },
   ];
   if (pavia && pavia.daysWithReadings > 0) {
-    tiles.push({ label: 'Pavia water produced', value: `${fmtNum(pavia.producedM3, 0)} m³`, sub: `${pavia.daysWithReadings} reading days` });
+    if (pavia.distributedM3 > 0) {
+      tiles.push({ label: 'Pavia delivered', value: `${fmtNum(pavia.distributedM3, 0)} m³`, sub: `${pavia.daysWithReadings} reading days` });
+    } else if (pavia.producedM3 > 0) {
+      tiles.push({ label: 'Pavia produced', value: `${fmtNum(pavia.producedM3, 0)} m³`, sub: `${pavia.daysWithReadings} days · delivered N/A` });
+    }
+    if (pavia.costs && pavia.costs.totalPhp > 0) {
+      const costLabel = pavia.costs.totalPhp >= 10000 ? `₱${fmtNum(pavia.costs.totalPhp / 1000, 1)}k` : `₱${fmtNum(pavia.costs.totalPhp, 0)}`;
+      const perM3 = pavia.costs.costPerM3Php !== null ? `₱${fmtNum(pavia.costs.costPerM3Php, 2)} / m³` : 'production cost';
+      tiles.push({ label: 'Production cost', value: costLabel, sub: perM3 });
+    }
   }
   return (
     <div className="ar-hero" aria-label="Headline numbers">
@@ -76,7 +86,7 @@ export function AreaComparison({ sections }: { sections: readonly AreaReportSect
   return (
     <div className="ar-viz-block">
       <h3 className="ar-block-title">Area comparison</h3>
-      <div className="ar-viz-grid is-three">
+      <div className="ar-viz-row is-three">
         {metric('Field activities', (s) => s.current.activities.total)}
         {metric('Job orders completed', (s) => s.current.jobOrders.completed)}
         {metric('PM tasks done', (s) => s.current.pm.done)}
@@ -107,8 +117,8 @@ export function SectionVisuals({ sec, cols }: { sec: AreaReportSection; cols: Co
   return (
     <div className="ar-viz-block">
       <h3 className="ar-block-title">Visual summary</h3>
-      <div className="ar-viz-grid">
-        <VizCard title="Preventive maintenance" note={`${cur.pm.done} of ${cur.pm.scheduled} done`}>
+      <div className="ar-viz-row">
+        <VizCard title="Preventive maintenance" note={`${cur.pm.done} of ${cur.pm.scheduled} done`} accent="teal">
           <RingGauge
             pct={cur.pm.completionPct}
             centerValue={cur.pm.completionPct !== null ? `${cur.pm.completionPct}%` : '—'}
@@ -126,7 +136,7 @@ export function SectionVisuals({ sec, cols }: { sec: AreaReportSection; cols: Co
           />
         </VizCard>
 
-        <VizCard title="Activity mix" note={`${fmtNum(cur.activities.total)} logs`}>
+        <VizCard title="Activity mix" note={`${fmtNum(cur.activities.total)} logs`} accent="navy">
           <DonutChart
             slices={actSlices}
             centerValue={fmtNum(cur.activities.total)}
@@ -135,12 +145,14 @@ export function SectionVisuals({ sec, cols }: { sec: AreaReportSection; cols: Co
             emptyText="No non-draft field activities in this period."
           />
         </VizCard>
+      </div>
 
-        <VizCard title={`${cols.cur} vs ${cols.prev.toLowerCase()}`} wide>
-          <PairedBars rows={compare} curLabel={cols.cur} prevLabel={cols.prev} />
-        </VizCard>
+      <VizCard title={`${cols.cur} vs ${cols.prev.toLowerCase()}`} wide accent="navy">
+        <PairedBars rows={compare} curLabel={cols.cur} prevLabel={cols.prev} />
+      </VizCard>
 
-        <VizCard title="Workload status">
+      <div className="ar-viz-row">
+        <VizCard title="Workload status" accent="teal">
           <StackedBar
             title="Job orders"
             emptyText="No job orders in this period."
@@ -161,7 +173,7 @@ export function SectionVisuals({ sec, cols }: { sec: AreaReportSection; cols: Co
           />
         </VizCard>
 
-        <VizCard title="Water quality vs PNSDW">
+        <VizCard title="Water quality vs PNSDW" accent="teal">
           <LimitTrack
             title="Treated / site turbidity"
             avg={wq.prodTurbAvg}
@@ -179,22 +191,22 @@ export function SectionVisuals({ sec, cols }: { sec: AreaReportSection; cols: Co
             unit="NTU"
           />
         </VizCard>
-
-        <VizCard title="Operational water loss" note={`${fmtNum(wl.totalM3, 1)} m³`}>
-          <DonutChart
-            slices={[
-              { key: 'backwash', label: 'Filter backwash', value: wl.backwashM3 },
-              { key: 'flushing', label: 'Line flushing', value: wl.flushingM3 },
-            ]}
-            centerValue={fmtNum(wl.totalM3, 0)}
-            centerLabel="m³ lost"
-            label="Operational water loss split between backwash and flushing"
-            emptyText="No backwash or flushing volume logged."
-            unit="m³"
-            decimals={1}
-          />
-        </VizCard>
       </div>
+
+      <VizCard title="Operational water loss" note={`${fmtNum(wl.totalM3, 1)} m³`} wide accent="amber">
+        <DonutChart
+          slices={[
+            { key: 'backwash', label: 'Filter backwash', value: wl.backwashM3 },
+            { key: 'flushing', label: 'Line flushing', value: wl.flushingM3 },
+          ]}
+          centerValue={fmtNum(wl.totalM3, 0)}
+          centerLabel="m³ lost"
+          label="Operational water loss split between backwash and flushing"
+          emptyText="No backwash or flushing volume logged."
+          unit="m³"
+          decimals={1}
+        />
+      </VizCard>
     </div>
   );
 }
@@ -204,8 +216,20 @@ export function SectionVisuals({ sec, cols }: { sec: AreaReportSection; cols: Co
 export function PaviaVisuals({ ops, cols }: { ops: PaviaAreaOpsReport; cols: Cols }) {
   const c = ops.current;
   const p = ops.previous;
+  const dv = ops.dailyVolumeSummary;
   const recovery = sharePct(c.producedM3, c.intakeM3);
-  const distribution = sharePct(c.distributedM3, c.producedM3);
+  const distribution = c.distributedM3 > 0 ? sharePct(c.distributedM3, c.producedM3) : null;
+  const backwashShare = sharePct(c.backwashM3, c.producedM3);
+  const specificEnergy = c.producedM3 > 0 && c.powerKwh > 0 ? Math.round((c.powerKwh / c.producedM3) * 100) / 100 : null;
+
+  const dailyTitle =
+    dv.mode === 'production'
+      ? 'Daily water production'
+      : dv.mode === 'mixed'
+        ? 'Daily water delivered & production'
+        : 'Daily water delivered';
+  const dailyAccent = dv.mode === 'production' || dv.mode === 'mixed' ? 'amber' : 'teal';
+
   const balance: PairedRow[] = [
     { label: 'Raw water intake', cur: c.intakeM3, prev: p.intakeM3, unit: 'm³', decimals: 0 },
     { label: 'Water produced', cur: c.producedM3, prev: p.producedM3, unit: 'm³', decimals: 0 },
@@ -223,36 +247,84 @@ export function PaviaVisuals({ ops, cols }: { ops: PaviaAreaOpsReport; cols: Col
   return (
     <div className="ar-viz-block">
       <h3 className="ar-block-title">Pavia Plant at a glance</h3>
-      <div className="ar-viz-grid">
-        <VizCard title="Water balance" wide note={`${c.daysWithReadings} reading day${c.daysWithReadings === 1 ? '' : 's'}`}>
-          <PairedBars rows={balance} curLabel={cols.cur} prevLabel={cols.prev} />
-        </VizCard>
 
-        <VizCard title="Plant efficiency">
+      <VizCard
+        title={dailyTitle}
+        note={dv.daysWithData > 0 ? `${dv.daysWithData} day${dv.daysWithData === 1 ? '' : 's'} with volume data` : undefined}
+        wide
+        accent={dailyAccent}
+      >
+        <DailyVolumeBarChart series={ops.dailySeries} summary={dv} />
+      </VizCard>
+
+      <VizCard title="Water balance" wide note={`${c.daysWithReadings} reading day${c.daysWithReadings === 1 ? '' : 's'}`} accent="teal">
+        <PairedBars rows={balance} curLabel={cols.cur} prevLabel={cols.prev} />
+      </VizCard>
+
+      <div className="ar-viz-row">
+        <VizCard title="Plant efficiency" accent="navy">
           <div className="ar-ring-pair">
             <div>
-              <RingGauge
-                pct={recovery}
-                centerValue={recovery !== null ? `${recovery}%` : '—'}
-                centerLabel="recovery"
-                label={`Plant recovery ${recovery ?? 'not available'} percent of raw intake`}
-              />
-              <span className="ar-ring-sub">Produced ÷ intake</span>
+              {recovery !== null ? (
+                <>
+                  <RingGauge
+                    pct={recovery}
+                    centerValue={`${recovery}%`}
+                    centerLabel="recovery"
+                    label={`Plant recovery ${recovery} percent of raw intake`}
+                  />
+                  <span className="ar-ring-sub">Produced ÷ intake</span>
+                </>
+              ) : backwashShare !== null ? (
+                <>
+                  <RingGauge
+                    pct={backwashShare}
+                    centerValue={`${backwashShare}%`}
+                    centerLabel="backwash"
+                    label={`Backwash water ${backwashShare} percent of water produced`}
+                  />
+                  <span className="ar-ring-sub">Backwash ÷ produced · intake N/A</span>
+                </>
+              ) : (
+                <>
+                  <RingGauge pct={null} centerValue="—" centerLabel="recovery" label="Plant recovery not available" />
+                  <span className="ar-ring-sub">Produced ÷ intake</span>
+                </>
+              )}
             </div>
             <div>
-              <RingGauge
-                pct={distribution}
-                centerValue={distribution !== null ? `${distribution}%` : '—'}
-                centerLabel="distributed"
-                label={`Distributed ${distribution ?? 'not available'} percent of produced water`}
-              />
-              <span className="ar-ring-sub">Distributed ÷ produced</span>
+              {distribution !== null ? (
+                <>
+                  <RingGauge
+                    pct={distribution}
+                    centerValue={`${distribution}%`}
+                    centerLabel="distributed"
+                    label={`Distributed ${distribution} percent of produced water`}
+                  />
+                  <span className="ar-ring-sub">Distributed ÷ produced</span>
+                </>
+              ) : specificEnergy !== null ? (
+                <>
+                  <RingGauge
+                    pct={clampPct((specificEnergy / 1.0) * 100)}
+                    centerValue={fmtNum(specificEnergy, 2)}
+                    centerLabel="kWh / m³"
+                    label={`Specific energy ${specificEnergy} kilowatt-hours per cubic meter produced`}
+                  />
+                  <span className="ar-ring-sub">Power ÷ produced · dist. N/A</span>
+                </>
+              ) : (
+                <>
+                  <RingGauge pct={null} centerValue="—" centerLabel="distributed" label="Distributed share not available" />
+                  <span className="ar-ring-sub">Distributed ÷ produced</span>
+                </>
+              )}
             </div>
           </div>
         </VizCard>
 
         {costs ? (
-          <VizCard title="Production cost" note={costs.costPerM3Php !== null ? `₱${fmtNum(costs.costPerM3Php, 2)} / m³` : undefined}>
+          <VizCard title="Production cost" note={costs.costPerM3Php !== null ? `₱${fmtNum(costs.costPerM3Php, 2)} / m³` : undefined} accent="navy">
             <DonutChart
               slices={[
                 { key: 'chem', label: 'Chemicals', value: costs.chemicalPhp },
@@ -269,15 +341,15 @@ export function PaviaVisuals({ ops, cols }: { ops: PaviaAreaOpsReport; cols: Col
             />
           </VizCard>
         ) : (
-          <VizCard title="Production cost">
+          <VizCard title="Production cost" accent="navy">
             <p className="ar-viz-empty">Costs are hidden for this report.</p>
           </VizCard>
         )}
-
-        <VizCard title="Chemicals and energy" wide>
-          <PairedBars rows={chems} curLabel={cols.cur} prevLabel={cols.prev} />
-        </VizCard>
       </div>
+
+      <VizCard title="Chemicals and energy" wide accent="teal">
+        <PairedBars rows={chems} curLabel={cols.cur} prevLabel={cols.prev} />
+      </VizCard>
     </div>
   );
 }
@@ -296,11 +368,9 @@ export function WakeboardVisuals({ ops, cols }: { ops: WakeboardAreaOpsReport; c
   return (
     <div className="ar-viz-block">
       <h3 className="ar-block-title">Wakeboard Plant at a glance</h3>
-      <div className="ar-viz-grid is-one">
-        <VizCard title="Consumption vs previous period" wide>
-          <PairedBars rows={rows} curLabel={cols.cur} prevLabel={cols.prev} />
-        </VizCard>
-      </div>
+      <VizCard title="Consumption vs previous period" wide accent="teal">
+        <PairedBars rows={rows} curLabel={cols.cur} prevLabel={cols.prev} />
+      </VizCard>
     </div>
   );
 }

@@ -496,6 +496,27 @@ describe('buildAreaReport', () => {
     assert.equal(withCosts.current.costs.chemicalPhp, 500); // 10*40 + 0.5*200
     assert.equal(withCosts.current.costs.bagFilterPhp, 300); // 2*150 (washed is ₱0)
     assert.equal(withCosts.current.costs.powerPhp, 500); // 50*10
+    assert.equal(withCosts.dailyVolumeSummary.mode, 'delivered');
+    assert.equal(withCosts.dailySeries[0].basis, 'delivered');
+    assert.equal(withCosts.dailySeries[0].valueM3, 150);
+
+    // When distribution meter is stagnant/unavailable (0 delta), daily series falls back to production
+    const fallbackOps = buildPaviaAreaOpsReport({
+      currentPeriod: cur,
+      previousPeriod: prev,
+      today: '2026-12-16',
+      readings: [
+        { ...readings[0], intake_raw_m3: 0, distribution_m3: 0, post_bf_product_m3: 900 },
+        { ...readings[1], intake_raw_m3: 0, distribution_m3: 0, post_bf_product_m3: 1120 },
+      ],
+      activities,
+      includeCosts: false,
+    });
+    assert.equal(fallbackOps.dailyVolumeSummary.mode, 'production');
+    assert.equal(fallbackOps.dailyVolumeSummary.fallbackDays, 1);
+    assert.equal(fallbackOps.dailyVolumeSummary.totalM3, 220);
+    assert.equal(fallbackOps.dailySeries[0].basis, 'production');
+    assert.equal(fallbackOps.dailySeries[0].valueM3, 220);
 
     const hiddenCosts = buildPaviaAreaOpsReport({
       currentPeriod: cur,

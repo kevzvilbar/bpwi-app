@@ -1,7 +1,9 @@
 /**
  * Pure geometry/data helpers for the Area Report PDF charts.
- * No React here so the maths can be unit-tested.
+ * Zero `@/` imports so Node's native test runner executes it directly.
  */
+
+import type { PaviaDailyVolumePoint } from './area-report-ops.ts';
 
 /** Donut circumference used by the SVG (r = 100 / (2π)) so 1 unit of value = 1 dash unit. */
 export const DONUT_RADIUS = 15.9155;
@@ -114,4 +116,83 @@ export function sharePct(part: number, whole: number): number | null {
 export function turbidityScaleMax(...values: Array<number | null | undefined>): number {
   const top = Math.max(6, ...values.map((v) => (v !== null && v !== undefined && Number.isFinite(v) ? v : 0)));
   return Math.ceil(top);
+}
+
+export interface DailyBarGeometry {
+  date: string;
+  shortLabel: string;
+  valueM3: number | null;
+  heightPct: number;
+  basis: PaviaDailyVolumePoint['basis'];
+  isPeak: boolean;
+}
+
+export interface DailyBarChartLayout {
+  bars: DailyBarGeometry[];
+  scaleMax: number;
+  avgM3: number | null;
+  avgPct: number | null;
+  peakM3: number | null;
+  peakDate: string | null;
+}
+
+const WEEKDAYS_UTC = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
+const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
+
+/** Rounds a positive maximum up to a clean 1 / 2 / 2.5 / 5 × 10^n axis ceiling. */
+export function niceAxisMax(maxVal: number): number {
+  if (!Number.isFinite(maxVal) || maxVal <= 0) return 100;
+  const exp = Math.floor(Math.log10(maxVal));
+  const base = Math.pow(10, exp);
+  const norm = maxVal / base;
+  const step = norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 2.5 ? 2.5 : norm <= 5 ? 5 : 10;
+  return Math.ceil(step * base);
+}
+
+function formatDayTick(ymd: string, idx: number, total: number): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(ymd);
+  if (!m) return ymd;
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  const day = d.getUTCDate();
+  if (total <= 10) return `${WEEKDAYS_UTC[d.getUTCDay()]} ${day}`;
+  if (idx === 0 || day === 1) return `${MONTHS_SHORT[d.getUTCMonth()]} ${day}`;
+  return String(day);
+}
+
+export function buildDailyColumnBars(points: readonly PaviaDailyVolumePoint[]): DailyBarChartLayout {
+  let maxVal = 0;
+  let sum = 0;
+  let count = 0;
+  let peakM3: number | null = null;
+  let peakDate: string | null = null;
+
+  for (const pt of points) {
+    if (pt.valueM3 === null || !Number.isFinite(pt.valueM3) || pt.valueM3 <= 0) continue;
+    sum += pt.valueM3;
+    count += 1;
+    if (pt.valueM3 > maxVal) maxVal = pt.valueM3;
+    if (peakM3 === null || pt.valueM3 > peakM3) {
+      peakM3 = pt.valueM3;
+      peakDate = pt.date;
+    }
+  }
+
+  const scaleMax = niceAxisMax(maxVal);
+  const avgM3 = count > 0 ? Math.round((sum / count) * 10) / 10 : null;
+  const avgPct = avgM3 !== null && scaleMax > 0 ? clampPct((avgM3 / scaleMax) * 100) : null;
+
+  const bars: DailyBarGeometry[] = points.map((pt, idx) => {
+    const val = pt.valueM3 !== null && Number.isFinite(pt.valueM3) && pt.valueM3 > 0 ? pt.valueM3 : null;
+    const heightPct = val !== null && scaleMax > 0 ? Math.max(2, clampPct((val / scaleMax) * 100)) : 0;
+    return {
+      date: pt.date,
+      shortLabel: formatDayTick(pt.date, idx, points.length),
+      valueM3: val,
+      heightPct,
+      basis: pt.basis,
+      isPeak: val !== null && peakM3 !== null && pt.date === peakDate && val === peakM3,
+    };
+  });
+
+  return { bars, scaleMax, avgM3, avgPct, peakM3, peakDate };
 }

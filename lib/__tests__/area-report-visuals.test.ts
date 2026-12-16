@@ -1,8 +1,10 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  buildDailyColumnBars,
   buildDonutArcs,
   clampPct,
+  niceAxisMax,
   pairedWidths,
   ringDash,
   sharePct,
@@ -63,5 +65,40 @@ describe('area report visuals maths', () => {
     assert.equal(trendTone(2, 2), 'neutral');
     assert.equal(turbidityScaleMax(1.2, null), 6);
     assert.equal(turbidityScaleMax(8.4), 9);
+  });
+
+  it('rounds nice Y-axis bounds and builds daily column bar geometry with delivered/production fallback', () => {
+    assert.equal(niceAxisMax(0), 100);
+    assert.equal(niceAxisMax(840), 1000);
+    assert.equal(niceAxisMax(1150), 2000);
+    assert.equal(niceAxisMax(2100), 2500);
+
+    const layout = buildDailyColumnBars([
+      { date: '2026-12-14', deliveredM3: 150, producedM3: 170, valueM3: 150, basis: 'delivered' },
+      { date: '2026-12-15', deliveredM3: null, producedM3: 240, valueM3: 240, basis: 'production' },
+      { date: '2026-12-16', deliveredM3: null, producedM3: null, valueM3: null, basis: 'none' },
+    ]);
+    assert.equal(layout.scaleMax, 250);
+    assert.equal(layout.avgM3, 195);
+    assert.equal(layout.peakM3, 240);
+    assert.equal(layout.peakDate, '2026-12-15');
+    assert.equal(layout.bars[0].basis, 'delivered');
+    assert.equal(layout.bars[0].shortLabel, 'Mon 14');
+    assert.equal(layout.bars[0].heightPct, 60);
+    assert.equal(layout.bars[1].basis, 'production');
+    assert.equal(layout.bars[1].isPeak, true);
+    assert.equal(layout.bars[2].valueM3, null);
+
+    // Dense (> 14 day) month series uses day numbers to prevent tick label overlap
+    const monthPoints = Array.from({ length: 20 }, (_, i) => ({
+      date: `2026-12-${String(i + 1).padStart(2, '0')}`,
+      deliveredM3: 100,
+      producedM3: 110,
+      valueM3: 100,
+      basis: 'delivered' as const,
+    }));
+    const dense = buildDailyColumnBars(monthPoints);
+    assert.equal(dense.bars[0].shortLabel, 'Dec 1');
+    assert.equal(dense.bars[1].shortLabel, '2');
   });
 });
