@@ -72,11 +72,11 @@ export default function AccomplishmentInboxPanel({
 }: AccomplishmentInboxPanelProps) {
   const selectedDup = selectedInboxReport ? duplicateInfo(selectedInboxReport, allReports) : null;
   return (
-    <div className="u-display-grid-gap-12px">
-      <div className="no-print card mobile-toolbar-compact u-8b82064">
-        <div className="u-240e353">
-          <div className="mobile-filter-pair">
-            <span className="section-eyebrow">Scope</span>
+    <div className="acc-inbox-panel">
+      <div className="no-print acc-inbox-shell mobile-toolbar-compact">
+        <div className="acc-inbox-topbar">
+          <div className="acc-inbox-control-group">
+            <span className="acc-inbox-control-label">Scope</span>
             <SegmentedTabs
               ariaLabel="Report inbox scope"
               size="sm"
@@ -88,8 +88,9 @@ export default function AccomplishmentInboxPanel({
               ]}
             />
           </div>
-          <div className="mobile-filter-pair">
-            <span className="section-eyebrow">Status</span>
+          <span className="acc-inbox-divider" aria-hidden="true" />
+          <div className="acc-inbox-control-group">
+            <span className="acc-inbox-control-label">Status</span>
             <SegmentedTabs
               ariaLabel="Report status filter"
               size="sm"
@@ -105,59 +106,65 @@ export default function AccomplishmentInboxPanel({
           {onOpenBulkPrint && (
             <button
               type="button"
-              className="btn btn-sm u-margin-left-auto"
+              className="btn btn-sm acc-inbox-bulk-btn"
               onClick={onOpenBulkPrint}
             >
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+                <path d="M4.5 5.5V2.5h7v3M4.5 11.5h7v2h-7v-2Z" strokeLinejoin="round" />
+                <path d="M3.5 11.5H2.5a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1h11a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-1" strokeLinejoin="round" />
+              </svg>
               Bulk Print Checked
             </button>
           )}
         </div>
 
-        {!inboxReports.length ? (
-          <EmptyState
-            minHeight={150}
-            title={inboxFilter === 'pending' ? 'No reports pending review' : 'No accomplishment reports in this filter'}
-            description="Switch to All Submitted to browse past shift reports or draft a BPEMS-F-002 report."
-            action={(
-              <div className="row-wrap u-justify-content-center">
-                {inboxFilter !== 'all' && (
-                  <button type="button" className="btn btn-primary btn-sm" onClick={() => onChangeFilter('all')}>
-                    All Submitted
-                  </button>
-                )}
-                {canReviewRole && (
-                  <button type="button" className="btn btn-sm" onClick={() => onSwitchTab('generate')}>
-                    Generate Employee Report
-                  </button>
-                )}
-                {canSubmitReport && (
-                  <button type="button" className="btn btn-sm" onClick={() => onSwitchTab('my')}>
-                    My Shift Report
-                  </button>
-                )}
-              </div>
-            )}
-          />
-        ) : (
-          <AccomplishmentInboxList
-            reports={inboxReports}
-            allReports={allReports}
-            selectedId={selectedInboxReport?.id ?? null}
-            headById={headById}
-            shiftsById={shiftsById}
-            canDelete={canDeleteDuplicate && Boolean(onDeleteDuplicate)}
-            onSelect={onSelectReport}
-            onDeleteDuplicate={(r) => onDeleteDuplicate?.(r)}
-            onDeleteDuplicates={(rows) => onDeleteDuplicates?.(rows)}
-          />
-        )}
+        <div className="acc-inbox-body">
+          {!inboxReports.length ? (
+            <EmptyState
+              minHeight={150}
+              title={inboxFilter === 'pending' ? 'No reports pending review' : 'No accomplishment reports in this filter'}
+              description="Switch to All Submitted to browse past shift reports or draft a BPEMS-F-002 report."
+              action={(
+                <div className="row-wrap u-justify-content-center">
+                  {inboxFilter !== 'all' && (
+                    <button type="button" className="btn btn-primary btn-sm" onClick={() => onChangeFilter('all')}>
+                      All Submitted
+                    </button>
+                  )}
+                  {canReviewRole && (
+                    <button type="button" className="btn btn-sm" onClick={() => onSwitchTab('generate')}>
+                      Generate Employee Report
+                    </button>
+                  )}
+                  {canSubmitReport && (
+                    <button type="button" className="btn btn-sm" onClick={() => onSwitchTab('my')}>
+                      My Shift Report
+                    </button>
+                  )}
+                </div>
+              )}
+            />
+          ) : (
+            <AccomplishmentInboxList
+              reports={inboxReports}
+              allReports={allReports}
+              selectedId={selectedInboxReport?.id ?? null}
+              headById={headById}
+              shiftsById={shiftsById}
+              canDelete={canDeleteDuplicate && Boolean(onDeleteDuplicate)}
+              onSelect={onSelectReport}
+              onDeleteDuplicate={(r) => onDeleteDuplicate?.(r)}
+              onDeleteDuplicates={(rows) => onDeleteDuplicates?.(rows)}
+            />
+          )}
+        </div>
       </div>
 
       {selectedInboxReport && (
         <>
           {selectedDup && (
-            <div className="no-print card card-pad row-wrap" role="alert">
-              <span className="u-flex-1-1-130px-min-width-0">
+            <div className="no-print acc-dup-alert" role="alert">
+              <span className="acc-dup-alert-body">
                 <strong>Duplicate report.</strong> {selectedDup.twins.length} other report
                 {selectedDup.twins.length === 1 ? '' : 's'} exist for the same person, date and shift.{' '}
                 {selectedDup.isSuggestedDelete
@@ -167,7 +174,7 @@ export default function AccomplishmentInboxPanel({
               {canDeleteDuplicate && onDeleteDuplicate ? (
                 <button
                   type="button"
-                  className="btn u-color-var-danger"
+                  className="btn btn-sm btn-danger-soft"
                   disabled={busy}
                   onClick={() => onDeleteDuplicate(selectedInboxReport)}
                 >
@@ -179,38 +186,40 @@ export default function AccomplishmentInboxPanel({
             </div>
           )}
           {canReviewRole ? (
-            <div className="no-print card" style={{ padding: 12, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+            <div className="no-print acc-review-bar">
               <input
-                className="input"
-                style={{ flex: 1, minWidth: 220 }}
-                placeholder="Head remarks / review note (optional)..."
+                className="input acc-review-input"
+                placeholder="Head remarks / review note (optional)…"
+                aria-label="Head remarks or review note"
                 value={headRemarksInput}
                 onChange={(e) => onChangeHeadRemarks(e.target.value)}
               />
-              <button
-                type="button"
-                className="btn btn-primary"
-                disabled={busy || selectedInboxReport.status === 'checked'}
-                onClick={() => onReviewReport(selectedInboxReport, 'checked')}
-              >
-                {selectedInboxReport.status === 'checked' ? '✓ Checked' : 'Check & Approve'}
-              </button>
-              <button
-                type="button"
-                className="btn u-color-var-danger"
-                disabled={busy}
-                onClick={() => onReviewReport(selectedInboxReport, 'returned')}
-              >
-                Return for Revision
-              </button>
-              {onManageSignature && selectedInboxReport.status !== 'checked' && (
-                <button type="button" className="btn btn-sm" onClick={onManageSignature}>
-                  {hasProfileSignature ? 'My Signature (Saved)' : '+ Attach My Signature'}
+              <div className="acc-review-actions">
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={busy || selectedInboxReport.status === 'checked'}
+                  onClick={() => onReviewReport(selectedInboxReport, 'checked')}
+                >
+                  {selectedInboxReport.status === 'checked' ? '✓ Checked' : 'Check & Approve'}
                 </button>
-              )}
+                <button
+                  type="button"
+                  className="btn btn-danger-soft"
+                  disabled={busy}
+                  onClick={() => onReviewReport(selectedInboxReport, 'returned')}
+                >
+                  Return for Revision
+                </button>
+                {onManageSignature && selectedInboxReport.status !== 'checked' && (
+                  <button type="button" className="btn btn-sm" onClick={onManageSignature}>
+                    {hasProfileSignature ? 'My Signature (Saved)' : '+ Attach My Signature'}
+                  </button>
+                )}
+              </div>
             </div>
           ) : (
-            <div className="no-print card" style={{ padding: '10px 14px', fontSize: 12.5, color: 'var(--text-secondary)' }}>
+            <div className="no-print acc-readonly-note">
               Read-only view — only admins and department heads can check or return accomplishment reports.
             </div>
           )}
