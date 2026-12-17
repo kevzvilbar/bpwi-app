@@ -494,6 +494,6 @@ export function useAccomplishmentReports(p: AccomplishmentReportsProps) {
     sigModalMode, setSigModalMode, isSample, busy, msg,
     inboxReports, pendingCount, selectedInboxReport, setSelectedInboxId, activeReportForMy, isLocked,
     loadReportContextIntoEditor, handleShiftChange, pullActivitiesForDate, updateEntry,
-    toggleSample, saveReport, reviewReport,
+    toggleSample, saveReport, reviewReport, sb, reports, setReports, setMsg,
   };
 }

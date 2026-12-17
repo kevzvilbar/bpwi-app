@@ -14,6 +14,7 @@ import {
   type ShiftOption,
 } from '@/components/reports/accomplishment-types';
 import { useAccomplishmentReports } from '@/components/reports/useAccomplishmentReports';
+import { useDeleteDuplicateReport } from '@/components/reports/useDeleteDuplicateReport';
 import SignaturePadModal from '@/components/SignaturePadModal';
 import { AlertBanner, SegmentedTabs } from '@/components/ui';
 import { buildPrintDocumentTitle, printDocument } from '@/lib/print-document';
@@ -22,6 +23,9 @@ export type { HeadOption, OperatorOption, ShiftOption };
 
 export default function AccomplishmentReports(p: AccomplishmentReportsProps) {
   const s = useAccomplishmentReports(p);
+  const deleteDuplicate = useDeleteDuplicateReport({
+    sb: s.sb, reports: s.reports, setReports: s.setReports, setMsg: s.setMsg, onDeleted: s.setSelectedInboxId,
+  });
   const [areaReportOpen, setAreaReportOpen] = useState(false);
   const canGenerateAreaReport = p.userRole === 'admin' || p.userRole === 'manager';
 
@@ -145,6 +149,9 @@ export default function AccomplishmentReports(p: AccomplishmentReportsProps) {
           onReviewReport={(r, decision) => void s.reviewReport(r, decision)}
           onSwitchTab={s.setTab}
           onOpenBulkPrint={() => s.setBulkPrintOpen(true)}
+          allReports={s.reports}
+          canDeleteDuplicate={p.userRole === 'admin'}
+          onDeleteDuplicate={(r) => void deleteDuplicate(r)}
         />
       )}
 

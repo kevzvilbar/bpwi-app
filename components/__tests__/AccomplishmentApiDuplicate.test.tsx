@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { persistAccomplishmentReport } from '@/components/reports/accomplishment-api';
+import { deleteAccomplishmentReport, persistAccomplishmentReport } from '@/components/reports/accomplishment-api';
 
 const DUP_ID = '3f2b8c1e-5d4a-4e7b-9a60-1c2d3e4f5a6b';
 
@@ -33,5 +33,28 @@ describe('persistAccomplishmentReport – one report per shift', () => {
     const res = await persistAccomplishmentReport(fakeSb(null), { editingId: null, newReportId: 'new-id', payload: {} });
     expect(res.duplicateOf).toBeNull();
     expect(res.errorMessage).toMatch(/already have a report/);
+  });
+});
+
+function deleteSb(result: { data: unknown; error: { message: string } | null }) {
+  return {
+    from: () => ({ delete: () => ({ eq: () => ({ select: async () => result }) }) }),
+  } as unknown as SupabaseClient;
+}
+
+describe('deleteAccomplishmentReport', () => {
+  it('succeeds when a row was removed', async () => {
+    expect(await deleteAccomplishmentReport(deleteSb({ data: [{ id: 'x' }], error: null }), 'x')).toEqual({ ok: true, errorMessage: null });
+  });
+
+  it('treats a policy-blocked delete (no rows, no error) as a failure', async () => {
+    const res = await deleteAccomplishmentReport(deleteSb({ data: [], error: null }), 'x');
+    expect(res.ok).toBe(false);
+    expect(res.errorMessage).toMatch(/only admins/);
+  });
+
+  it('passes a database error through', async () => {
+    const res = await deleteAccomplishmentReport(deleteSb({ data: null, error: { message: 'boom' } }), 'x');
+    expect(res).toEqual({ ok: false, errorMessage: 'boom' });
   });
 });

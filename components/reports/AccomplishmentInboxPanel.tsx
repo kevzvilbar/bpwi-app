@@ -6,6 +6,7 @@ import AccomplishmentFormSheet from '@/components/AccomplishmentFormSheet';
 import { SampleBadge } from '@/components/SampleBadge';
 import { EmptyState, SegmentedTabs } from '@/components/ui';
 import type { ReportsTabId } from '@/lib/navigation';
+import { duplicateInfo, duplicateReportIds } from '@/lib/accomplishment-duplicate-detect';
 
 export interface InboxHeadLookup {
   full_name: string | null;
@@ -33,6 +34,11 @@ export interface AccomplishmentInboxPanelProps {
   onReviewReport: (report: AccomplishmentReportRow, decision: 'checked' | 'returned') => void;
   onSwitchTab: (tab: ReportsTabId) => void;
   onOpenBulkPrint?: () => void;
+  /** Every loaded report (not just the filtered inbox) so duplicates are found whatever the filter. */
+  allReports?: AccomplishmentReportRow[];
+  /** Admins only: the database lets only admins delete other people's reports. */
+  canDeleteDuplicate?: boolean;
+  onDeleteDuplicate?: (report: AccomplishmentReportRow) => void;
 }
 
 /** Head & Admin inbox view for reviewing, approving, or returning submitted BPEMS-F-002 reports. */
@@ -57,7 +63,12 @@ export default function AccomplishmentInboxPanel({
   onReviewReport,
   onSwitchTab,
   onOpenBulkPrint,
+  allReports = [],
+  canDeleteDuplicate = false,
+  onDeleteDuplicate,
 }: AccomplishmentInboxPanelProps) {
+  const duplicateIds = duplicateReportIds(allReports);
+  const selectedDup = selectedInboxReport ? duplicateInfo(selectedInboxReport, allReports) : null;
   return (
     <div className="u-display-grid-gap-12px">
       <div className="no-print card mobile-toolbar-compact u-8b82064">
@@ -145,6 +156,7 @@ export default function AccomplishmentInboxPanel({
                       {shiftCode ? ` (${shiftCode})` : ''}
                     </span>
                     {r.is_sample && <SampleBadge expiresAt={r.sample_expires_at} />}
+                    {duplicateIds.has(r.id) && <span className="badge badge-sm badge-warn">Duplicate</span>}
                   </span>
                   <span style={{ fontSize: 11, opacity: 0.85 }}>
                     {r.entries.length} row{r.entries.length === 1 ? '' : 's'} · {r.status.toUpperCase()}
@@ -159,6 +171,29 @@ export default function AccomplishmentInboxPanel({
 
       {selectedInboxReport && (
         <>
+          {selectedDup && (
+            <div className="no-print card card-pad row-wrap" role="alert">
+              <span className="u-flex-1-1-130px-min-width-0">
+                <strong>Duplicate report.</strong> {selectedDup.twins.length} other report
+                {selectedDup.twins.length === 1 ? '' : 's'} exist for the same person, date and shift.{' '}
+                {selectedDup.isSuggestedDelete
+                  ? 'This is the extra copy: the other one has more progress or more rows.'
+                  : 'This looks like the copy to keep; open the other one to delete it.'}
+              </span>
+              {canDeleteDuplicate && onDeleteDuplicate ? (
+                <button
+                  type="button"
+                  className="btn u-color-var-danger"
+                  disabled={busy}
+                  onClick={() => onDeleteDuplicate(selectedInboxReport)}
+                >
+                  Delete this duplicate
+                </button>
+              ) : (
+                <span className="u-color-var-text-muted">Only an admin can delete it.</span>
+              )}
+            </div>
+          )}
           {canReviewRole ? (
             <div className="no-print card" style={{ padding: 12, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
               <input

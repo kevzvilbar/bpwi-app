@@ -305,3 +305,19 @@ export async function fetchMissingReportSignatures(
   }
   return null;
 }
+
+/**
+ * Deletes one accomplishment report (admins only; the database policy decides). A delete the policy blocks removes
+ * no row and raises no error, so the deleted row is read back to tell success from "not allowed".
+ */
+export async function deleteAccomplishmentReport(
+  sb: SupabaseClient,
+  reportId: string,
+): Promise<{ ok: boolean; errorMessage: string | null }> {
+  const { data, error } = await sb.from('accomplishment_reports').delete().eq('id', reportId).select('id');
+  if (error) return { ok: false, errorMessage: error.message };
+  if (!data || data.length === 0) {
+    return { ok: false, errorMessage: 'Not deleted: only admins can delete reports, or it was already removed.' };
+  }
+  return { ok: true, errorMessage: null };
+}
