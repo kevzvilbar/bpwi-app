@@ -4,6 +4,7 @@ import { useState, type CSSProperties } from 'react';
 import dynamic from 'next/dynamic';
 import { isMissingGensetsTableError } from '@/lib/gensets';
 import { buildPrintDocumentTitle, printDocument } from '@/lib/print-document';
+import PmLogSyncButton from '@/components/pm/PmLogSyncButton';
 import PmDayInspector from '@/components/PmDayInspector';
 import { MonthPickerButton, SlideOver } from '@/components/ui';
 import PmPlannerModals, {
@@ -129,6 +130,7 @@ export default function PmPlanner(p: PmPlannerProps) {
                   Export CSV
                 </button>
               )}
+              {p.canEdit && <PmLogSyncButton month={p.month} today={p.today} activityTypes={p.activityTypes} />}
               {p.canEdit && (
                 <button
                   className="btn"

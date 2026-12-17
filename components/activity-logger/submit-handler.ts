@@ -321,6 +321,7 @@ async function runActivityLoggerSubmit(params: SubmitActivityLoggerParams): Prom
       linkedPmTask: p.linkedPmTask,
       linkedJobOrder: p.linkedJobOrder,
       keepJobOrderOpen,
+      pmActivityTypes: p.pmActivityTypes,
     });
 
     clearDraftTimer();

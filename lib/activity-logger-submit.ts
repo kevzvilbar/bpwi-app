@@ -4,6 +4,7 @@ import { getErrorMessage } from '@/lib/error-utils';
 import { type GpsSource } from '@/lib/gps-accuracy';
 import { isValidCoordinate } from '@/lib/route-footprints';
 import { buildPmActualPerformerIds, isMissingCompletedByColumnError } from '@/lib/pm-credit';
+import { autoLinkPmForActivity } from '@/lib/pm-activity-sync-api';
 import { DAILY_ACTIVITY_LIST_COLUMNS } from '@/lib/query-columns';
 import { computePhotoExpiryIso } from '@/lib/photo-retention';
 import {
@@ -255,6 +256,8 @@ export interface PersistActivitySubmissionParams {
   linkedPmTask?: LinkedPmTask | null;
   linkedJobOrder?: LinkedJobOrder | null;
   keepJobOrderOpen?: boolean;
+  /** PM activity types, so a standalone log can be matched to the planned PM task it fulfils. */
+  pmActivityTypes?: Array<{ code: string; label: string; short_label?: string }>;
 }
 
 function stripWave2ActivityCols<T extends Record<string, unknown>>(obj: T): Omit<T, 'location_id' | 'genset_id' | 'genset_assigned_at'> {
@@ -277,6 +280,8 @@ export async function persistActivitySubmission(
   pmPerformers?: string[];
   pmUpdateFailed: boolean;
   linkedWarning?: string;
+  /** Planned PM task that was completed automatically because this standalone log fulfils it. */
+  autoLinkedPm?: { id: string; title: string };
 }> {
   const { payload, sigData, editingActivity, newLogId, effectiveIsSample } = params;
   const { tat_justification: _omitTat, ...dbInsertPayload } = payload;
@@ -371,13 +376,11 @@ export async function persistActivitySubmission(
   }
   if (error) throw error;
 
-  const pmPerformers =
-    !effectiveIsSample && params.linkedPmTask?.id
-      ? buildPmActualPerformerIds(
-          params.leadOpId,
-          params.role === 'operator' && params.operatorId ? [...params.crewOpIds, params.operatorId] : params.crewOpIds,
-        )
-      : undefined;
+  const performerIds = buildPmActualPerformerIds(
+    params.leadOpId,
+    params.role === 'operator' && params.operatorId ? [...params.crewOpIds, params.operatorId] : params.crewOpIds,
+  );
+  let pmPerformers = !effectiveIsSample && params.linkedPmTask?.id ? performerIds : undefined;
 
   let pmErrMsg: string | null = null;
   if (!effectiveIsSample && params.linkedPmTask?.id) {
@@ -391,6 +394,23 @@ export async function persistActivitySubmission(
       pmRes = await sb.from('pm_tasks').update(pmBase).eq('id', params.linkedPmTask.id);
     }
     if (pmRes.error) pmErrMsg = pmRes.error.message;
+  }
+
+  // A log made outside a PM card still fulfils a planned PM task for the same day, type and site.
+  let autoLinkedPm: { id: string; title: string } | undefined;
+  if (!effectiveIsSample && !params.linkedPmTask?.id && data) {
+    const auto = await autoLinkPmForActivity(
+      sb,
+      { ...(data as DailyActivityRow), notes: params.notes } as Parameters<typeof autoLinkPmForActivity>[1],
+      params.pmActivityTypes,
+      performerIds,
+    );
+    if (auto.linked) {
+      autoLinkedPm = { id: auto.linked.id, title: auto.linked.title };
+      pmPerformers = performerIds;
+    } else if (auto.error) {
+      pmErrMsg = auto.error;
+    }
   }
 
   let joErrMsg: string | null = null;
@@ -422,5 +442,6 @@ export async function persistActivitySubmission(
     pmPerformers,
     pmUpdateFailed: Boolean(pmErrMsg),
     linkedWarning,
+    autoLinkedPm,
   };
 }
