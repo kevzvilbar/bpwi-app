@@ -15,6 +15,7 @@ import {
 } from '@/components/reports/accomplishment-types';
 import { useAccomplishmentReports } from '@/components/reports/useAccomplishmentReports';
 import { useDeleteDuplicateReport } from '@/components/reports/useDeleteDuplicateReport';
+import { useBulkDeleteDuplicates } from '@/components/reports/useBulkDeleteDuplicates';
 import SignaturePadModal from '@/components/SignaturePadModal';
 import { AlertBanner, SegmentedTabs } from '@/components/ui';
 import { buildPrintDocumentTitle, printDocument } from '@/lib/print-document';
@@ -26,6 +27,7 @@ export default function AccomplishmentReports(p: AccomplishmentReportsProps) {
   const deleteDuplicate = useDeleteDuplicateReport({
     sb: s.sb, reports: s.reports, setReports: s.setReports, setMsg: s.setMsg, onDeleted: s.setSelectedInboxId,
   });
+  const deleteDuplicates = useBulkDeleteDuplicates({ sb: s.sb, setReports: s.setReports, setMsg: s.setMsg });
   const [areaReportOpen, setAreaReportOpen] = useState(false);
   const canGenerateAreaReport = p.userRole === 'admin' || p.userRole === 'manager';
 
@@ -152,6 +154,7 @@ export default function AccomplishmentReports(p: AccomplishmentReportsProps) {
           allReports={s.reports}
           canDeleteDuplicate={p.userRole === 'admin'}
           onDeleteDuplicate={(r) => void deleteDuplicate(r)}
+          onDeleteDuplicates={(rows) => void deleteDuplicates(rows)}
         />
       )}
 

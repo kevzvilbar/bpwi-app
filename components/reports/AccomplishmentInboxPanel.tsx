@@ -3,10 +3,10 @@
 import type { AccomplishmentReportRow } from '@/lib/accomplishment-form';
 import type { ShiftTypeWindowInput } from '@/lib/accomplishment-shift-window';
 import AccomplishmentFormSheet from '@/components/AccomplishmentFormSheet';
-import { SampleBadge } from '@/components/SampleBadge';
+import AccomplishmentInboxList from '@/components/reports/AccomplishmentInboxList';
 import { EmptyState, SegmentedTabs } from '@/components/ui';
 import type { ReportsTabId } from '@/lib/navigation';
-import { duplicateInfo, duplicateReportIds } from '@/lib/accomplishment-duplicate-detect';
+import { duplicateInfo } from '@/lib/accomplishment-duplicate-detect';
 
 export interface InboxHeadLookup {
   full_name: string | null;
@@ -39,6 +39,8 @@ export interface AccomplishmentInboxPanelProps {
   /** Admins only: the database lets only admins delete other people's reports. */
   canDeleteDuplicate?: boolean;
   onDeleteDuplicate?: (report: AccomplishmentReportRow) => void;
+  /** Admins only: clear all extra copies at once. */
+  onDeleteDuplicates?: (reports: AccomplishmentReportRow[]) => void;
 }
 
 /** Head & Admin inbox view for reviewing, approving, or returning submitted BPEMS-F-002 reports. */
@@ -66,8 +68,8 @@ export default function AccomplishmentInboxPanel({
   allReports = [],
   canDeleteDuplicate = false,
   onDeleteDuplicate,
+  onDeleteDuplicates,
 }: AccomplishmentInboxPanelProps) {
-  const duplicateIds = duplicateReportIds(allReports);
   const selectedDup = selectedInboxReport ? duplicateInfo(selectedInboxReport, allReports) : null;
   return (
     <div className="u-display-grid-gap-12px">
@@ -137,35 +139,17 @@ export default function AccomplishmentInboxPanel({
             )}
           />
         ) : (
-          <div className="u-180d237">
-            {inboxReports.map((r) => {
-              const isSel = selectedInboxReport?.id === r.id;
-              const headName = r.assigned_head_id ? headById.get(r.assigned_head_id)?.full_name : null;
-              const shiftCode = r.shift_type_id ? shiftsById?.get(r.shift_type_id)?.code : null;
-              return (
-                <button
-                  key={r.id}
-                  type="button"
-                  onClick={() => onSelectReport(r)}
-                  className={`btn ${isSel ? 'btn-primary' : ''}`}
-                  style={{ textAlign: 'left', padding: '7px 11px', display: 'grid', gap: 2 }}
-                >
-                  <span style={{ fontWeight: 700, fontSize: 12.5, display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
-                    <span>
-                      {r.prepared_by_name || 'Staff'} · {r.report_date}
-                      {shiftCode ? ` (${shiftCode})` : ''}
-                    </span>
-                    {r.is_sample && <SampleBadge expiresAt={r.sample_expires_at} />}
-                    {duplicateIds.has(r.id) && <span className="badge badge-sm badge-warn">Duplicate</span>}
-                  </span>
-                  <span style={{ fontSize: 11, opacity: 0.85 }}>
-                    {r.entries.length} row{r.entries.length === 1 ? '' : 's'} · {r.status.toUpperCase()}
-                    {headName ? ` → ${headName}` : ''}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+          <AccomplishmentInboxList
+            reports={inboxReports}
+            allReports={allReports}
+            selectedId={selectedInboxReport?.id ?? null}
+            headById={headById}
+            shiftsById={shiftsById}
+            canDelete={canDeleteDuplicate && Boolean(onDeleteDuplicate)}
+            onSelect={onSelectReport}
+            onDeleteDuplicate={(r) => onDeleteDuplicate?.(r)}
+            onDeleteDuplicates={(rows) => onDeleteDuplicates?.(rows)}
+          />
         )}
       </div>
 

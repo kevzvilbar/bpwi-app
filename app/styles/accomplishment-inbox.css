@@ -1,0 +1,70 @@
+/* Accomplishment report inbox: date-grouped card grid with status and duplicate markers */
+.acc-inbox { display: grid; gap: 12px; }
+
+.acc-inbox-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.acc-inbox-search { max-width: 220px; min-width: 150px; flex: 1; }
+.acc-inbox-legend { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-secondary); }
+.acc-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--text-secondary); }
+.acc-dot.is-submitted { background: #d97706; }
+.acc-dot.is-checked { background: #16a34a; }
+.acc-dot.is-returned { background: #dc2626; }
+.acc-inbox-legend .acc-dot:not(:first-child) { margin-left: 6px; }
+
+.acc-dup-banner {
+  margin: 0; padding: 8px 12px; border-radius: 8px; font-size: 12.5px; line-height: 1.4;
+  color: var(--warn-fg, #b45309); background: var(--warn-bg, rgba(217, 119, 6, 0.1));
+  border: 1px solid rgba(217, 119, 6, 0.3);
+}
+.acc-inbox-none { margin: 0; font-size: 12.5px; color: var(--text-secondary); }
+
+.acc-day { display: grid; gap: 6px; }
+.acc-day-head {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0;
+  padding-bottom: 4px; border-bottom: 1px solid var(--border-light);
+  font-size: 12.5px; font-weight: 700; color: var(--text-primary);
+}
+.acc-day-count { font-size: 11px; font-weight: 600; color: var(--text-secondary); }
+
+.acc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
+
+.acc-card {
+  position: relative; display: block; min-width: 0; border-radius: 10px;
+  border: 1px solid var(--border-light); background: var(--surface);
+  border-left: 4px solid var(--text-secondary);
+}
+.acc-card.is-submitted { border-left-color: #d97706; }
+.acc-card.is-checked { border-left-color: #16a34a; }
+.acc-card.is-returned { border-left-color: #dc2626; }
+.acc-card.is-selected { box-shadow: 0 0 0 2px var(--navy, #0f2942); background: var(--surface-muted); }
+.acc-card.is-dup { background: var(--warn-bg, rgba(217, 119, 6, 0.06)); }
+
+.acc-card-main {
+  appearance: none; display: grid; gap: 4px; width: 100%; text-align: left; cursor: pointer;
+  padding: 8px 30px 8px 10px; border: 0; background: transparent; color: inherit; font: inherit; border-radius: 10px;
+}
+.acc-card-main:focus-visible { outline: 2px solid var(--accent, #0369a1); outline-offset: 1px; }
+.acc-card-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
+.acc-card-name { font-size: 12.5px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acc-card-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 11px; color: var(--text-secondary); }
+.acc-card-head { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.acc-card-flags { display: flex; flex-wrap: wrap; gap: 4px; }
+
+.acc-shift { padding: 0 6px; border-radius: 999px; font-weight: 700; color: var(--navy, #0f2942); background: rgba(15, 41, 66, 0.1); }
+.acc-shift.is-none { font-weight: 600; color: var(--text-secondary); background: var(--surface-muted); border: 1px dashed var(--border-light); }
+
+.acc-status { flex-shrink: 0; padding: 0 7px; border-radius: 999px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; }
+.acc-status.is-submitted { color: #b45309; background: rgba(217, 119, 6, 0.14); }
+.acc-status.is-checked { color: #15803d; background: rgba(22, 163, 74, 0.14); }
+.acc-status.is-returned { color: #b91c1c; background: rgba(220, 38, 38, 0.12); }
+
+.acc-dup-chip { padding: 0 7px; border-radius: 999px; font-size: 10px; font-weight: 700; color: #b45309; background: rgba(217, 119, 6, 0.16); }
+.acc-dup-chip.is-keep { color: #15803d; background: rgba(22, 163, 74, 0.14); }
+
+.acc-card-delete {
+  position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 6px;
+  background: transparent; color: var(--text-secondary); font-size: 12px; line-height: 1; cursor: pointer; opacity: 0.55;
+}
+.acc-card-delete:hover, .acc-card-delete:focus-visible { opacity: 1; color: var(--danger, #dc2626); background: rgba(220, 38, 38, 0.1); }
+.acc-card.is-dup .acc-card-delete { opacity: 1; }
+@media (hover: none) { .acc-card-delete { opacity: 1; } }
+@media (max-width: 540px) { .acc-grid { grid-template-columns: minmax(0, 1fr); } .acc-inbox-legend { display: none; } }
