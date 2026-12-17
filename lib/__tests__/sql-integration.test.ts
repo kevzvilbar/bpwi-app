@@ -26,6 +26,7 @@ import {
 } from './sql-integration/07-security-remarks-incidents-and-audit.ts';
 import { runAccomplishmentRemindersAndNudge } from './sql-integration/08-accomplishment-reminders-and-nudge.ts';
 import { runConsumableMovementNotes } from './sql-integration/09-consumable-movement-notes.ts';
+import { runOneAccomplishmentReportPerShift } from './sql-integration/10-one-report-per-shift.ts';
 
 describe('PGlite SQL migrations (all) execution & security invariants', () => {
   let ctx: SqlIntegrationContext;
@@ -96,5 +97,9 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
 
   it('generates enriched consumable movement notes across activity triggers and backfills legacy Auto notes (089)', async () => {
     await runConsumableMovementNotes(ctx);
+  });
+
+  it('rejects a second accomplishment report for the same person, date and shift while leaving existing duplicates editable (090)', async () => {
+    await runOneAccomplishmentReportPerShift(ctx);
   });
 });

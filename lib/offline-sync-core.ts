@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { classifySyncError } from './error-utils.ts';
+import { resolveReportInsertConflict } from './offline-sync-report-conflict.ts';
 import { buildPmActualPerformerIds, isMissingCompletedByColumnError } from './pm-credit.ts';
 import {
   ACCOMPLISHMENT_REPORT_COLUMNS,
@@ -491,18 +492,11 @@ export async function syncQueuedReport(
   }
   let row = ins.data as Row | null;
   if (ins.error) {
-    if (ins.error.code === '23505') {
-      const existing = await sb
-        .from('accomplishment_reports')
-        .select(syncReturnColumnsForTable('accomplishment_reports', useLegacyCols))
-        .eq('id', body.id as string)
-        .maybeSingle();
-      if (existing.error || !existing.data) throw new Error(ins.error.message);
-      const existingData: unknown = existing.data;
-      row = existingData as Row;
-    } else {
-      throw new Error(ins.error.message);
-    }
+    row = await resolveReportInsertConflict(sb, ins.error, body, {
+      cols: syncReturnColumnsForTable('accomplishment_reports', useLegacyCols),
+      update: (id, patch) =>
+        updateWithOptimisticConcurrency(sb, 'accomplishment_reports', id, patch, null, 'Report update failed'),
+    });
   }
   if (!row) throw new Error('Report was not saved');
   return row;

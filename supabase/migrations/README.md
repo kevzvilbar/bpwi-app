@@ -1,6 +1,6 @@
 # Supabase Migrations (`bpwi-app`)
 
-Migrations in this folder are strictly numbered (`001`–`089`) and verified by `npm test` (`lib/__tests__/migrations.test.ts`), which checks:
+Migrations in this folder are strictly numbered (`001`–`090`) and verified by `npm test` (`lib/__tests__/migrations.test.ts`), which checks:
 - Sequential numbering with no gaps or duplicates.
 - Documentation drift: every `001`–`NNN` range and "latest migration" reference in this file, the root `README.md`, and `HANDOVER.md` matches the newest file on disk, and every `NNN_name.sql` filename they cite exists. When you add a migration, update those references in the same PR.
 - Every newly created table enables Row Level Security (`ENABLE ROW LEVEL SECURITY`).
@@ -14,7 +14,7 @@ supabase db push
 ```
 
 ### Option B — Supabase SQL Editor (Manual Fallback)
-Run each file in ascending numeric order (`001_init.sql` → `089_consumable_movement_notes.sql`). All migrations are written idempotently (`IF NOT EXISTS`, `CREATE OR REPLACE`, `DROP POLICY IF EXISTS`).
+Run each file in ascending numeric order (`001_init.sql` → `090_one_accomplishment_report_per_shift.sql`). All migrations are written idempotently (`IF NOT EXISTS`, `CREATE OR REPLACE`, `DROP POLICY IF EXISTS`).
 
 ## Optional Local Seeds
 Org-chart structural templates do not commit employee names in migrations. To assign local directory names outside version control, copy `supabase/seeds/org_chart.example.sql` to `supabase/seeds/org_chart.local.sql` (gitignored) or assign holders in `/org-chart`.
@@ -100,3 +100,4 @@ Org-chart structural templates do not commit employee names in migrations. To as
 - `087`: Adds `create_bulk_job_orders(jsonb, text, text)` RPC and per-row suppression support in `notify_on_job_order_created()` so billing bulk imports emit one grouped summary notification per assigned fieldman per batch instead of one alert per JO, and registers `087` probes in `public.setup_health_probes`.
 - `088`: Restricts `create_bulk_job_orders()` to `admin` and `manager` (the roles `job_orders insert` allows); the SECURITY DEFINER RPC bypassed RLS and also accepted `scheduler`.
 - `089`: Enriches auto-synced `consumable_movements.notes` across all 6 activity sync helpers (removing redundant `"Auto from "` prefixes and surfacing bag filter housing IDs/micron/counts, Raw/Product/Direct chlorine details, PAC/Polymer dosing units, DPD reagent test context & Free Cl₂ readings, genset fuel metadata, and stock transfer direction/packs), idempotently backfills legacy `"Auto from %"` rows while preserving manual notes, and registers the `089` probe in `public.setup_health_probes`.
+- `090`: Adds `guard_accomplishment_report_one_per_shift()` (BEFORE INSERT/UPDATE trigger): a person can have only one accomplishment report per date + shift (real and sample counted separately, any status). The second insert fails with SQLSTATE `P0409` / `DUPLICATE_SHIFT_REPORT` and the existing report's id in the error detail. Trigger, not a unique index, so existing duplicates are left alone and the migration cannot fail on them. Registers a `setup_health()` probe.

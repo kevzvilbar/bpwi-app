@@ -372,8 +372,13 @@ export function useAccomplishmentReports(p: AccomplishmentReportsProps) {
     }
 
     try {
-      const { data: saved, errorMessage } = await persistAccomplishmentReport(sb, { editingId, newReportId, payload });
+      const { data: saved, errorMessage, duplicateOf } = await persistAccomplishmentReport(sb, { editingId, newReportId, payload });
       setBusy(false);
+      if (!saved && duplicateOf) {
+        newReportRef.current = null; setEditingId(duplicateOf.id); // report already exists for this date + shift: open it
+        setReports((prev) => [duplicateOf, ...prev.filter((r) => r.id !== duplicateOf.id)]); setMsg({ kind: 'err', text: errorMessage ?? '' });
+        return;
+      }
       if (!saved) {
         const errText = errorMessage ?? 'Failed to save report.';
         if (isNetworkErrorMessage(errText)) {

@@ -344,7 +344,7 @@ export async function runRlsHardeningAndPiiPurge(ctx: SqlIntegrationContext) {
   await setAuthUid(db, null);
   const selfAssignedRepRes = await db.query<{ id: string }>(
     `insert into accomplishment_reports (organization_id, report_date, submitted_by, assigned_head_id, status)
-     values ($1, '2026-11-25', $2, $2, 'submitted') returning id`,
+     values ($1, '2026-11-23', $2, $2, 'submitted') returning id`, // another date: one report per person per shift (090)
     [orgId, assignedUserId],
   );
   await assert.rejects(

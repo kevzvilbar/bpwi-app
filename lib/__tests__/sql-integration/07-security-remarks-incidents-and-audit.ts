@@ -649,15 +649,16 @@ export async function runSecurityHardeningAndOrgChart(ctx: SqlIntegrationContext
   assert.equal(health69.checks.filter((c) => c.migration === 87).length, 2, 'setup_health() should report migration 087 probes');
   assert.equal(health69.checks.filter((c) => c.migration === 88).length, 1, 'setup_health() should report migration 088 probe');
   assert.equal(health69.checks.filter((c) => c.migration === 89).length, 1, 'setup_health() should report migration 089 probe');
+  assert.equal(health69.checks.filter((c) => c.migration === 90).length, 1, 'setup_health() should report migration 090 probe');
   assert.deepEqual(
     health69.checks.filter((c) => !c.ok),
     [],
-    'every setup_health() probe must pass after migration 089',
+    'every setup_health() probe must pass after migration 090',
   );
   assert.deepEqual(
     health69.checks.filter((c) => c.migration >= 67 && c.migration !== 69).map((c) => c.migration),
-    [67, 68, 70, 71, 71, 71, 71, 72, 72, 72, 73, 74, 74, 74, 75, 76, 76, 76, 76, 77, 78, 78, 78, 78, 79, 80, 81, 82, 83, 83, 83, 84, 84, 85, 86, 86, 87, 87, 88, 89],
-    'setup_health() should probe migrations 067, 068, 070, 071, 072, 073, 074, 075, 076, 077, 078, 079, 080, 081, 082, 083, 084, 085, 086, 087, 088 and 089',
+    [67, 68, 70, 71, 71, 71, 71, 72, 72, 72, 73, 74, 74, 74, 75, 76, 76, 76, 76, 77, 78, 78, 78, 78, 79, 80, 81, 82, 83, 83, 83, 84, 84, 85, 86, 86, 87, 87, 88, 89, 90],
+    'setup_health() should probe migrations 067, 068, 070, 071, 072, 073, 074, 075, 076, 077, 078, 079, 080, 081, 082, 083, 084, 085, 086, 087, 088, 089 and 090',
   );
 
   // 82: Future migrations can register a probe row in setup_health_probes without redefining setup_health()

@@ -9,17 +9,18 @@ This document is the day-one operational handover for incoming maintainers. It c
 - **Setup, env vars & local bootstrap:** [`README.md`](README.md)
 - **Security model, single-tenant architecture, RLS, triggers & RBAC matrix:** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 - **Photo retention & telemetry PII scrub policy:** [`docs/PRIVACY_AND_RETENTION.md`](docs/PRIVACY_AND_RETENTION.md)
-- **Full SQL migration index (`001`–`089`):** [`supabase/migrations/README.md`](supabase/migrations/README.md)
+- **Full SQL migration index (`001`–`090`):** [`supabase/migrations/README.md`](supabase/migrations/README.md)
 
 ---
 
 ## 1. Current Release State & Deployment Action Items
 
-- **Latest database migration:** [`supabase/migrations/089_consumable_movement_notes.sql`](supabase/migrations/089_consumable_movement_notes.sql)
-- **Action required before deploying frontend:** Apply migrations through `089` via `supabase db push` or the Supabase SQL Editor (full index in [`supabase/migrations/README.md`](supabase/migrations/README.md)). Recent milestone summary:
+- **Latest database migration:** [`supabase/migrations/090_one_accomplishment_report_per_shift.sql`](supabase/migrations/090_one_accomplishment_report_per_shift.sql)
+- **Action required before deploying frontend:** Apply migrations through `090` via `supabase db push` or the Supabase SQL Editor (full index in [`supabase/migrations/README.md`](supabase/migrations/README.md)). Recent milestone summary:
 
 | Migration(s) | Key Change & Deployment Notes |
 | --- | --- |
+| `090` | One accomplishment report per person, per date, per shift: the database now rejects a second report (SQLSTATE `P0409`, `DUPLICATE_SHIFT_REPORT`) while leaving existing duplicates editable and deletable by admins. The Reports tab opens the existing report instead, and a queued offline copy merges into an existing draft/returned report (or is dropped if it was already sent/checked). |
 | `089` | Replaces redundant `"Auto from ..."` consumable ledger notes with structured operational details across bag filter replacements/washing (BF housing numbers, `µm`, non-zero counts), chlorine refills/direct chlorination (Raw/Product/Both breakdown, sub-site, target tank & purpose), PAC/Polymer dosing units, DPD reagent tests (source activity, sample point/tank & Free Cl₂), genset fuel logs, and stock transfers; backfills existing auto-synced rows and registers `089` probe. |
 | `088` | Restricts `create_bulk_job_orders()` to `admin` and `manager`, matching the `job_orders insert` policy; the SECURITY DEFINER RPC previously also let `scheduler` create real job orders. |
 | `087` | Adds `create_bulk_job_orders(jsonb, text, text)` RPC and `bpwi.suppress_jo_insert_notify` guard in `notify_on_job_order_created()` so billing bulk disconnection/reconnection imports assign area codes + fieldmen cleanly and emit 1 grouped summary notification per fieldman per batch; registers `087` probes. |

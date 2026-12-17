@@ -21,6 +21,11 @@ import {
 } from '@/lib/accomplishment-shift-window';
 import { addIsoDays } from '@/lib/date';
 import { isMissingSignatureSchemaError, stripSignatureColumns } from '@/lib/signature-utils';
+import {
+  duplicateShiftReportId,
+  duplicateShiftReportMessage,
+  isDuplicateShiftReportError,
+} from '@/lib/accomplishment-duplicate';
 import type { ShiftOption } from './accomplishment-types';
 
 export async function ensureAssignmentsAroundDate(
@@ -161,7 +166,12 @@ export async function persistAccomplishmentReport(
     newReportId: string | null;
     payload: Record<string, unknown>;
   },
-): Promise<{ data: AccomplishmentReportRow | null; errorMessage: string | null }> {
+): Promise<{
+  data: AccomplishmentReportRow | null;
+  errorMessage: string | null;
+  /** Set when the database refused a second report for the same date + shift: the report that already exists. */
+  duplicateOf?: AccomplishmentReportRow | null;
+}> {
   const { editingId, newReportId, payload } = opts;
 
   const savePayloadOnce = (pl: Record<string, unknown>, cols: string) =>
@@ -192,6 +202,20 @@ export async function persistAccomplishmentReport(
         .select(ACCOMPLISHMENT_REPORT_COLUMNS)
         .single();
     }
+  }
+
+  if (res.error && isDuplicateShiftReportError(res.error)) {
+    const dupId = duplicateShiftReportId(res.error);
+    let existing: AccomplishmentReportRow | null = null;
+    if (dupId) {
+      const found = await sb
+        .from('accomplishment_reports')
+        .select(ACCOMPLISHMENT_REPORT_COLUMNS_058)
+        .eq('id', dupId)
+        .maybeSingle();
+      existing = found.error ? null : ((found.data as unknown as AccomplishmentReportRow | null) ?? null);
+    }
+    return { data: null, errorMessage: duplicateShiftReportMessage(existing?.status), duplicateOf: existing };
   }
 
   if (res.error || !res.data) {
