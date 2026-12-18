@@ -88,7 +88,7 @@ describe('rankPmLinkCandidates', () => {
 });
 
 /** Records pm_tasks / daily_activities updates; `rows` is how many PM rows the still-planned update touches. */
-function fakeSb(opts: { logs?: unknown[]; rows?: number; error?: string } = {}) {
+function fakeSb(opts: { logs?: unknown[]; rows?: number; error?: string; otherPms?: unknown[] } = {}) {
   const calls: { table: string; patch: Record<string, unknown>; filters: string[] }[] = [];
   const sb = {
     from(table: string) {
@@ -101,7 +101,7 @@ function fakeSb(opts: { logs?: unknown[]; rows?: number; error?: string } = {}) 
             if (isUpdate) calls.push(state);
             const result = isUpdate
               ? { data: Array.from({ length: table === 'pm_tasks' ? opts.rows ?? 1 : 1 }, () => ({ id: 'x' })), error: null }
-              : { data: opts.logs ?? [], error: opts.error ? { message: opts.error } : null };
+              : { data: table === 'pm_tasks' ? opts.otherPms ?? [] : opts.logs ?? [], error: opts.error ? { message: opts.error } : null };
             return (resolve: (v: unknown) => void) => resolve(result);
           }
           if (prop === 'update') return (patch: Record<string, unknown>) => ((state.patch = patch), self);
@@ -148,5 +148,50 @@ describe('manual PM link API', () => {
     assert.equal(res.ok, false);
     assert.match(res.errorMessage ?? '', /no longer planned/);
     assert.equal(calls.filter((c) => c.table === 'daily_activities').length, 0);
+  });
+});
+
+describe('moving a wrong-day link (log made on the 17th, linked to the PM of the 24th)', () => {
+  const dec24 = { id: 'dec24', scheduled_date: '2026-12-24', status: 'planned', completed_at: null };
+
+  it('offers the log and says which PM it moves from', () => {
+    const got = rankPmLinkCandidates({ ...task, id: 't1', scheduled_date: '2026-12-17' }, [
+      log({ activity_date: '2026-12-17', pm_task_id: 'dec24', linkedPm: dec24 }),
+    ]);
+    assert.equal(got.length, 1);
+    assert.equal(got[0].movesFrom?.id, 'dec24');
+  });
+
+  it('does not move a log off a PM it legitimately completed', () => {
+    const skipped = explainSkippedPmLogs({ ...task, id: 't1' }, [
+      log({ activity_date: '2026-12-10', pm_task_id: 'dec10', linkedPm: { id: 'dec10', scheduled_date: '2026-12-10', status: 'done', completed_at: '2026-12-10' } }),
+    ]);
+    assert.deepEqual(skipped.map((s) => s.reason), ['already completed the PM of 2026-12-10']);
+  });
+
+  it('fetch attaches the PM each log is linked to', async () => {
+    const { sb } = fakeSb({ logs: [log({ activity_date: '2026-12-17', pm_task_id: 'dec24' })], otherPms: [dec24] });
+    const res = await fetchPmLinkCandidates(() => sb, { ...task, scheduled_date: '2026-12-17' });
+    assert.equal(res.candidates[0]?.movesFrom?.id, 'dec24');
+  });
+
+  it('linking moves the log to this PM and leaves a still-planned PM alone', async () => {
+    const { sb, calls } = fakeSb();
+    const res = await linkLogToPmTask(() => sb, { ...task, scheduled_date: '2026-12-17' }, log({ pm_task_id: 'dec24', linkedPm: dec24 }));
+    assert.equal(res.ok, true);
+    const move = calls.find((c) => c.table === 'daily_activities')!;
+    assert.deepEqual(move.patch, { pm_task_id: 't1' });
+    assert.ok(move.filters.includes('eq:pm_task_id,dec24'), 'only moves the link it expects to find');
+    assert.equal(calls.filter((c) => c.table === 'pm_tasks').length, 1, 'the planned PM is not touched');
+  });
+
+  it('reopens a PM that this log had completed on the wrong day', async () => {
+    const wrong = { id: 'dec24', scheduled_date: '2026-12-24', status: 'done', completed_at: '2026-12-17' };
+    const { sb, calls } = fakeSb();
+    const res = await linkLogToPmTask(() => sb, { ...task, scheduled_date: '2026-12-17' }, log({ pm_task_id: 'dec24', linkedPm: wrong }));
+    assert.equal(res.ok, true);
+    const reopen = calls.filter((c) => c.table === 'pm_tasks').find((c) => c.patch.status === 'planned');
+    assert.ok(reopen, 'the wrong-day PM goes back to planned');
+    assert.ok(reopen.filters.includes('eq:id,dec24'));
   });
 });

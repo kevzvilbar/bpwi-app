@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { resolveActivityTypeFromPm } from './activity-types.ts';
 import { shiftIsoDate } from './pm-activity-match.ts';
-import { completePmTaskFromActivity } from './pm-activity-sync-api.ts';
+import { completePmTaskFromActivity, reopenWrongDayPmTask } from './pm-activity-sync-api.ts';
 import { buildPmActualPerformerIds } from './pm-credit.ts';
 import {
   PM_MANUAL_LINK_WINDOW_DAYS,
@@ -10,6 +10,7 @@ import {
   type PmSkippedLog,
   type PmLinkCandidate,
   type PmLinkLog,
+  type PmLinkedElsewhere,
   type PmLinkTask,
 } from './pm-log-candidates.ts';
 
@@ -37,6 +38,13 @@ export async function fetchPmLinkCandidates(
       .limit(500);
     if (error) return { candidates: [], skipped: [], error: error.message };
     const logs = (data ?? []) as PmLinkLog[];
+    // Logs linked to a different PM: look that PM up so a wrong-day link can be offered as a move.
+    const otherIds = [...new Set(logs.map((l) => l.pm_task_id).filter((id): id is string => Boolean(id) && id !== task.id))];
+    if (otherIds.length > 0) {
+      const others = await getClient().from('pm_tasks').select('id, scheduled_date, status, completed_at').in('id', otherIds);
+      const byId = new Map(((others.data ?? []) as PmLinkedElsewhere[]).map((t) => [t.id, t]));
+      for (const l of logs) l.linkedPm = l.pm_task_id ? (byId.get(l.pm_task_id) ?? null) : null;
+    }
     return {
       candidates: rankPmLinkCandidates(task, logs, pmActivityTypes),
       skipped: explainSkippedPmLogs(task, logs, pmActivityTypes),
@@ -56,13 +64,21 @@ export async function linkLogToPmTask(
   task: PmManualLinkTask,
   log: PmLinkLog,
 ): Promise<{ ok: boolean; errorMessage: string | null }> {
-  const res = await completePmTaskFromActivity(getClient(), {
+  const sb = getClient();
+  const from = log.pm_task_id && log.pm_task_id !== task.id ? (log.linkedPm ?? null) : null;
+  const res = await completePmTaskFromActivity(sb, {
     task: { ...task, locations: task.locations, status: 'planned', assigned_operator_ids: task.assigned_operator_ids ?? null },
     activity: log,
+    relinkFromTaskId: from?.id,
     performerIds: buildPmActualPerformerIds(log.lead_operator_id ?? '', log.crew_operator_ids ?? []),
     remarks: `Linked to the activity log of ${log.activity_date}${log.site_or_well ? ` (${log.site_or_well})` : ''}`,
   });
   if (res.error) return { ok: false, errorMessage: res.error };
   if (!res.completed) return { ok: false, errorMessage: 'This PM is no longer planned (someone completed or changed it). Refresh and check.' };
+  // The log was moved off a PM it had completed on the wrong day: put that PM back to planned unless another log covers it.
+  if (from?.status === 'done' && from.completed_at) {
+    const reopened = await reopenWrongDayPmTask(sb, from.id, from.completed_at);
+    if (reopened.error) return { ok: true, errorMessage: `Linked, but the earlier PM could not be reopened: ${reopened.error}` };
+  }
   return { ok: true, errorMessage: null };
 }

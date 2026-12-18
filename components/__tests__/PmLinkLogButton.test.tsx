@@ -21,6 +21,7 @@ const candidate = {
   log: { id: 'a1', activity_type: 'genset_monitoring', activity_date: '2026-12-17', site_or_well: 'Pavia Plant · Genset', status: 'submitted' },
   offsetDays: 7,
   siteMatch: true,
+  movesFrom: null,
 };
 
 afterEach(() => {
@@ -68,5 +69,16 @@ describe('PmLinkLogButton', () => {
     expect(await screen.findByText('No matching logs')).toBeTruthy();
     expect(screen.getByText(/already linked to another PM/)).toBeTruthy();
     expect(screen.getByText(/Sync from logs/)).toBeTruthy();
+  });
+
+  it('tells the user when choosing a log moves it off another PM', async () => {
+    fetchCandidates.mockResolvedValue({
+      candidates: [{ ...candidate, movesFrom: { id: 'dec24', scheduled_date: '2026-12-24', status: 'planned' } }],
+      skipped: [],
+      error: null,
+    });
+    render(<PmLinkLogButton task={task} activityTypes={[]} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Link a log' }));
+    expect(await screen.findByText(/Moves from the PM of 2026-12-24/)).toBeTruthy();
   });
 });

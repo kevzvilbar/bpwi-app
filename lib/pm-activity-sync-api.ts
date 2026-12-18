@@ -65,7 +65,7 @@ export async function completePmTaskFromActivity(
  * Reopens a future-dated PM task that had been wrongly marked done by an earlier-day log,
  * provided no other real non-draft activity log still points to it.
  */
-async function reopenWrongDayPmTask(
+export async function reopenWrongDayPmTask(
   sb: SupabaseClient,
   wrongTaskId: string,
   wrongCompletedAt: string,

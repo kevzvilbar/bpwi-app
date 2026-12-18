@@ -4,6 +4,8 @@ import { daysBetween, siteMatchesPmLocation, type PmMatchActivity } from './pm-a
 /** How far from a PM's scheduled day a log may be and still be offered for a manual link. */
 export const PM_MANUAL_LINK_WINDOW_DAYS = 21;
 export const PM_MANUAL_LINK_MAX_CANDIDATES = 30;
+/** A log may be moved off a completed PM only when that PM is scheduled more than this many days after the log. */
+const PM_MOVE_FROM_DONE_AFTER_DAYS = 1;
 
 export interface PmLinkTask {
   id?: string;
@@ -14,9 +16,18 @@ export interface PmLinkTask {
   status: string;
 }
 
+/** The PM a log is currently linked to, when that is a different PM from the one being linked. */
+export interface PmLinkedElsewhere {
+  id: string;
+  scheduled_date: string;
+  status: string;
+  completed_at?: string | null;
+}
+
 export interface PmLinkLog extends PmMatchActivity {
   lead_operator_id?: string | null;
   crew_operator_ids?: string[] | null;
+  linkedPm?: PmLinkedElsewhere | null;
 }
 
 export interface PmLinkCandidate<L extends PmLinkLog = PmLinkLog> {
@@ -25,6 +36,8 @@ export interface PmLinkCandidate<L extends PmLinkLog = PmLinkLog> {
   offsetDays: number;
   /** The log's site is the PM's location (or part of it). */
   siteMatch: boolean;
+  /** Set when choosing this log moves it off another PM (e.g. a log made on the 17th that was linked to the 24th). */
+  movesFrom: PmLinkedElsewhere | null;
 }
 
 type PmActivityTypes = Array<{ code: string; label: string; short_label?: string }>;
@@ -46,6 +59,7 @@ export function rankPmLinkCandidates<L extends PmLinkLog>(
       log,
       offsetDays: daysBetween(task.scheduled_date, log.activity_date),
       siteMatch: task.locations.some((loc) => siteMatchesPmLocation(loc, log.site_or_well)),
+      movesFrom: log.pm_task_id && log.pm_task_id !== task.id ? (log.linkedPm ?? null) : null,
     }))
     .sort(
       (a, b) =>
@@ -63,7 +77,14 @@ function skipReason(task: PmLinkTask, l: PmLinkLog, pmActivityTypes?: PmActivity
   if (Math.abs(daysBetween(task.scheduled_date, l.activity_date)) > PM_MANUAL_LINK_WINDOW_DAYS) return 'too far from the scheduled day';
   if (l.is_sample) return 'a sample log';
   if (l.status !== 'submitted' && l.status !== 'verified') return `not sent yet (status: ${l.status ?? 'unknown'})`;
-  if (l.pm_task_id && l.pm_task_id !== task.id) return 'already linked to another PM';
+  if (l.pm_task_id && l.pm_task_id !== task.id) {
+    const other = l.linkedPm;
+    if (!other || other.id !== l.pm_task_id) return 'already linked to another PM';
+    // Safe to move: the other PM is still planned, or it was completed by this log from a different day (wrong-day link).
+    if (other.status === 'planned') return null;
+    if (other.status === 'done' && daysBetween(l.activity_date, other.scheduled_date) > PM_MOVE_FROM_DONE_AFTER_DAYS) return null;
+    return `already completed the PM of ${other.scheduled_date}`;
+  }
   return null;
 }
 
