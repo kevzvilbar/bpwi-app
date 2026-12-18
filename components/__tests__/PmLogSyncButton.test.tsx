@@ -24,7 +24,7 @@ describe('PmLogSyncButton', () => {
     render(<PmLogSyncButton month="2026-12" today="2026-12-17" activityTypes={[]} />);
     await userEvent.click(screen.getByRole('button', { name: 'Sync from logs' }));
     expect(await screen.findByRole('status')).toHaveTextContent('Marked 2 PM tasks done from activity logs.');
-    expect(syncMock).toHaveBeenCalledWith(expect.any(Function), { from: '2026-12-01', to: '2026-12-17' }, []);
+    expect(syncMock).toHaveBeenCalledWith(expect.any(Function), { from: '2026-11-30', to: '2026-12-17' }, []);
     expect(refreshMock).toHaveBeenCalled();
   });
 
@@ -33,7 +33,7 @@ describe('PmLogSyncButton', () => {
     render(<PmLogSyncButton month="2026-11" today="2026-12-17" activityTypes={[]} />);
     await userEvent.click(screen.getByRole('button', { name: 'Sync from logs' }));
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('No planned PM tasks have a matching activity log.'));
-    expect(syncMock).toHaveBeenCalledWith(expect.any(Function), { from: '2026-11-01', to: '2026-11-30' }, []);
+    expect(syncMock).toHaveBeenCalledWith(expect.any(Function), { from: '2026-10-31', to: '2026-11-30' }, []);
     expect(refreshMock).not.toHaveBeenCalled();
   });
 

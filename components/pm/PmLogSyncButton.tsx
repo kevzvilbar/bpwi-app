@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { syncPmTasksFromActivityLogs } from '@/lib/pm-activity-sync-api';
+import { shiftIsoDate } from '@/lib/pm-activity-match';
 
 interface Props {
   /** Visible month, `YYYY-MM`. */
@@ -16,7 +17,8 @@ function monthRange(month: string, today: string): { from: string; to: string } 
   const [y, m] = month.split('-').map(Number);
   const last = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
   // A log cannot fulfil a PM task in the future.
-  return { from: `${month}-01`, to: last < today ? last : today };
+  // A log from the last day of the previous month can fulfil a PM task on the 1st.
+  return { from: shiftIsoDate(`${month}-01`, -1), to: last < today ? last : today };
 }
 
 /** Completes planned PM tasks that already have a matching activity log (same day, type and site). */

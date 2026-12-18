@@ -51,12 +51,37 @@ describe('matchPlannedPmTask', () => {
     assert.equal(matchPlannedPmTask(log(), [task()])?.id, 't1');
   });
 
-  it('needs the same day, the same activity type and a planned task', () => {
-    assert.equal(matchPlannedPmTask(log({ activity_date: '2026-12-18' }), [task()]), null);
+  it('needs the same activity type and a planned task', () => {
     assert.equal(matchPlannedPmTask(log({ activity_type: 'pump_monitoring' }), [task()]), null);
     assert.equal(matchPlannedPmTask(log(), [task({ status: 'done' })]), null);
     assert.equal(matchPlannedPmTask(log(), [task({ status: 'postponed' })]), null);
     assert.equal(matchPlannedPmTask(log({ site_or_well: 'BAR Well 3' }), [task()]), null);
+  });
+
+  it('accepts a PM task scheduled one day after or before the log, but nothing further away', () => {
+    assert.equal(matchPlannedPmTask(log(), [task({ id: 'next', scheduled_date: '2026-12-18' })])?.id, 'next');
+    assert.equal(matchPlannedPmTask(log(), [task({ id: 'prev', scheduled_date: '2026-12-16' })])?.id, 'prev');
+    assert.equal(matchPlannedPmTask(log(), [task({ scheduled_date: '2026-12-19' })]), null);
+    assert.equal(matchPlannedPmTask(log(), [task({ scheduled_date: '2026-12-15' })]), null);
+    // across a month boundary
+    assert.equal(matchPlannedPmTask(log({ activity_date: '2026-11-30' }), [task({ id: 'dec1', scheduled_date: '2026-12-01' })])?.id, 'dec1');
+  });
+
+  it('prefers the same day, then the next day, then the previous day', () => {
+    const prev = task({ id: 'prev', scheduled_date: '2026-12-16' });
+    const same = task({ id: 'same', scheduled_date: '2026-12-17' });
+    const next = task({ id: 'next', scheduled_date: '2026-12-18' });
+    assert.equal(matchPlannedPmTask(log(), [prev, next, same])?.id, 'same');
+    assert.equal(matchPlannedPmTask(log(), [prev, next])?.id, 'next');
+    assert.equal(matchPlannedPmTask(log(), [prev])?.id, 'prev');
+    // the same-day task is already done, so the log completes the next planned one
+    assert.equal(matchPlannedPmTask(log(), [task({ id: 'same', status: 'done' }), next])?.id, 'next');
+  });
+
+  it('can be limited to the log\'s own day', () => {
+    const next = task({ id: 'next', scheduled_date: '2026-12-18' });
+    assert.equal(matchPlannedPmTask(log(), [next], undefined, { allowAdjacentDays: false }), null);
+    assert.equal(matchPlannedPmTask(log(), [task()], undefined, { allowAdjacentDays: false })?.id, 't1');
   });
 
   it('skips logs that are already linked, drafts and sample logs', () => {
@@ -82,6 +107,19 @@ describe('planPmSyncFromActivities', () => {
   it('uses each task and each log once', () => {
     const pairs = planPmSyncFromActivities([task()], [log({ id: 'a1' }), log({ id: 'a2' })]);
     assert.deepEqual(pairs.map((p) => [p.task.id, p.activity.id]), [['t1', 'a1']]);
+  });
+
+  it('lets only the first log of a type and site on a day reach the neighbouring day', () => {
+    const next = task({ id: 'next', scheduled_date: '2026-12-18' });
+    const pairs = planPmSyncFromActivities([next], [log({ id: 'a1' }), log({ id: 'a2' })]);
+    assert.deepEqual(pairs.map((p) => [p.task.id, p.activity.id]), [['next', 'a1']]);
+    const other = planPmSyncFromActivities([next], [log({ id: 'a1', site_or_well: 'Pavia Plant · Genset' }), log({ id: 'a2', site_or_well: 'Pavia Plant' })]);
+    assert.equal(other.length, 1);
+  });
+
+  it('a log on the previous day completes a task scheduled on the sync day', () => {
+    const pairs = planPmSyncFromActivities([task({ id: 'd18', scheduled_date: '2026-12-18' })], [log()]);
+    assert.deepEqual(pairs.map((p) => [p.task.id, p.activity.id]), [['d18', 'a1']]);
   });
 
   it('pairs several days independently', () => {
@@ -162,6 +200,14 @@ describe('PM sync API', () => {
     const res = await autoLinkPmForActivity(client, { ...log({ status: 'submitted' }), lead_operator_id: 'op1', crew_operator_ids: [], notes: 'PMS done' }, undefined, ['op1', 'me']);
     assert.equal(res.linked?.id, 't1');
     assert.deepEqual(calls[0].patch, { status: 'done', completed_at: '2026-12-17', remarks: 'PMS done', completed_by_operator_ids: ['op1', 'me'] });
+  });
+
+  it('auto-link takes the next day\'s task, unless a repeat log already exists that day', async () => {
+    const next = task({ id: 'next', scheduled_date: '2026-12-18' });
+    const first = await autoLinkPmForActivity(fakeClient({ tasks: [next], acts: [] }).client, { ...log({ status: 'submitted' }), lead_operator_id: null, crew_operator_ids: [] });
+    assert.equal(first.linked?.id, 'next');
+    const repeat = await autoLinkPmForActivity(fakeClient({ tasks: [next], acts: [{ id: 'earlier' }] }).client, { ...log({ id: 'a2', status: 'submitted' }), lead_operator_id: null, crew_operator_ids: [] });
+    assert.equal(repeat.linked, null);
   });
 
   it('auto-link does nothing when no planned task matches, and never throws', async () => {

@@ -3,6 +3,8 @@ import { isMissingCompletedByColumnError, buildPmActualPerformerIds } from './pm
 import {
   planPmSyncFromActivities,
   matchPlannedPmTask,
+  shiftIsoDate,
+  PM_MATCH_WINDOW_DAYS,
   type PmActivityPair,
   type PmMatchActivity,
   type PmMatchTask,
@@ -59,9 +61,27 @@ export async function autoLinkPmForActivity(
   performerOverride?: string[],
 ): Promise<{ linked: PmMatchTask | null; performerIds: string[]; error: string | null }> {
   try {
-    const { data, error } = await sb.from('pm_tasks').select(PM_MATCH_COLUMNS).eq('scheduled_date', activity.activity_date).eq('status', 'planned');
+    const { data, error } = await sb
+      .from('pm_tasks')
+      .select(PM_MATCH_COLUMNS)
+      .gte('scheduled_date', shiftIsoDate(activity.activity_date, -PM_MATCH_WINDOW_DAYS))
+      .lte('scheduled_date', shiftIsoDate(activity.activity_date, PM_MATCH_WINDOW_DAYS))
+      .eq('status', 'planned');
     if (error) return { linked: null, performerIds: [], error: error.message };
-    const task = matchPlannedPmTask(activity, (data ?? []) as PmMatchTask[], pmActivityTypes);
+    // A repeat log of the same type and site on one day must not take the neighbouring day's PM.
+    const repeat = await sb
+      .from('daily_activities')
+      .select('id')
+      .eq('activity_date', activity.activity_date)
+      .eq('activity_type', activity.activity_type)
+      .eq('site_or_well', activity.site_or_well ?? '')
+      .eq('is_sample', false)
+      .neq('status', 'draft')
+      .neq('id', activity.id)
+      .limit(1);
+    const task = matchPlannedPmTask(activity, (data ?? []) as PmMatchTask[], pmActivityTypes, {
+      allowAdjacentDays: !repeat.error && (repeat.data ?? []).length === 0,
+    });
     if (!task) return { linked: null, performerIds: [], error: null };
     const performerIds = performerOverride ?? buildPmActualPerformerIds(activity.lead_operator_id ?? '', activity.crew_operator_ids ?? []);
     const done = await completePmTaskFromActivity(sb, {
@@ -82,7 +102,7 @@ export interface PmSyncResult {
   firstError: string | null;
 }
 
-/** Completes planned PM tasks in a date range that already have a matching, unlinked activity log. */
+/** Completes planned PM tasks that already have a matching, unlinked log made in the range (a day either side of it counts). */
 export async function syncPmTasksFromActivityLogs(
   getClient: () => SupabaseClient,
   range: { from: string; to: string },
@@ -90,7 +110,13 @@ export async function syncPmTasksFromActivityLogs(
 ): Promise<PmSyncResult> {
   const sb = getClient();
   const [tasksRes, actsRes] = await Promise.all([
-    sb.from('pm_tasks').select(PM_MATCH_COLUMNS).eq('status', 'planned').gte('scheduled_date', range.from).lte('scheduled_date', range.to).limit(2000),
+    sb
+      .from('pm_tasks')
+      .select(PM_MATCH_COLUMNS)
+      .eq('status', 'planned')
+      .gte('scheduled_date', shiftIsoDate(range.from, -PM_MATCH_WINDOW_DAYS))
+      .lte('scheduled_date', shiftIsoDate(range.to, PM_MATCH_WINDOW_DAYS))
+      .limit(2000),
     sb
       .from('daily_activities')
       .select(ACTIVITY_MATCH_COLUMNS)

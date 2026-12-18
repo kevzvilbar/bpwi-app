@@ -47,25 +47,58 @@ function isExactLocation(task: PmMatchTask, site: string | null | undefined): bo
   return act !== '' && task.locations.some((l) => normalizeLocationKey(l) === act);
 }
 
+/** How many days away from the log's date a PM task may be scheduled and still be fulfilled by that log. */
+export const PM_MATCH_WINDOW_DAYS = 1;
+
+/** Whole days from `from` to `to` (both `YYYY-MM-DD`); positive when `to` is later. */
+function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+}
+
+/** `YYYY-MM-DD` shifted by a number of days. */
+export function shiftIsoDate(date: string, days: number): string {
+  return new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+}
+
+/** Same day first, then the next scheduled day, then the day before (a PM that ran a day late). */
+function offsetPriority(offset: number): number {
+  return offset === 0 ? 0 : offset > 0 ? 1 : 2;
+}
+
+export interface PmMatchOptions {
+  /**
+   * When false only a PM task on the log's own day can match. Used for a second log of the same type and
+   * site on one day, which must not spill onto the neighbouring day's task.
+   */
+  allowAdjacentDays?: boolean;
+}
+
 /**
- * The single planned PM task an activity log fulfils: same day, same activity type, and a location match.
+ * The single planned PM task an activity log fulfils: same activity type, a location match, and scheduled on
+ * the log's day or the day after or before. The same day wins, then the next day, then the previous day.
  * Returns null when nothing matches or when more than one task fits and none is a clearly better match.
  */
 export function matchPlannedPmTask(
   activity: PmMatchActivity,
   tasks: readonly PmMatchTask[],
   pmActivityTypes?: PmActivityTypes,
+  options: PmMatchOptions = {},
 ): PmMatchTask | null {
   if (activity.pm_task_id || activity.is_sample || activity.status === 'draft') return null;
-  const candidates = tasks.filter(
-    (t) =>
-      t.status === 'planned' &&
-      t.scheduled_date === activity.activity_date &&
-      resolveActivityTypeFromPm(t, pmActivityTypes) === activity.activity_type &&
-      (t.locations.length === 0 || t.locations.some((l) => siteMatchesPmLocation(l, activity.site_or_well))),
-  );
+  const window = options.allowAdjacentDays === false ? 0 : PM_MATCH_WINDOW_DAYS;
+  const fits = tasks
+    .map((t) => ({ t, offset: daysBetween(activity.activity_date, t.scheduled_date) }))
+    .filter(
+      ({ t, offset }) =>
+        t.status === 'planned' &&
+        Math.abs(offset) <= window &&
+        resolveActivityTypeFromPm(t, pmActivityTypes) === activity.activity_type &&
+        (t.locations.length === 0 || t.locations.some((l) => siteMatchesPmLocation(l, activity.site_or_well))),
+    );
+  if (fits.length === 0) return null;
+  const best = Math.min(...fits.map(({ offset }) => offsetPriority(offset)));
+  const candidates = fits.filter(({ offset }) => offsetPriority(offset) === best).map(({ t }) => t);
   if (candidates.length === 1) return candidates[0];
-  if (candidates.length === 0) return null;
   const exact = candidates.filter((t) => isExactLocation(t, activity.site_or_well));
   return exact.length === 1 ? exact[0] : null;
 }
@@ -86,9 +119,14 @@ export function planPmSyncFromActivities(
 ): PmActivityPair[] {
   const remaining = [...tasks];
   const pairs: PmActivityPair[] = [];
+  const seenKeys = new Set<string>();
   const ordered = [...activities].sort((a, b) => a.activity_date.localeCompare(b.activity_date) || a.id.localeCompare(b.id));
   for (const activity of ordered) {
-    const task = matchPlannedPmTask(activity, remaining, pmActivityTypes);
+    // Only the first log of a type and site on a day may reach the neighbouring day's task.
+    const key = `${activity.activity_date}|${activity.activity_type}|${normalizeLocationKey(activity.site_or_well ?? '')}`;
+    const firstOfKey = !seenKeys.has(key);
+    seenKeys.add(key);
+    const task = matchPlannedPmTask(activity, remaining, pmActivityTypes, { allowAdjacentDays: firstOfKey });
     if (!task) continue;
     pairs.push({ task, activity });
     remaining.splice(remaining.indexOf(task), 1);
