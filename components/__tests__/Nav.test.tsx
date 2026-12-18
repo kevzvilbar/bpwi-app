@@ -82,6 +82,24 @@ describe('Nav role-based workspaces', () => {
     expect(screen.queryByRole('dialog', { name: 'App menu' })).not.toBeInTheDocument();
   });
 
+  it('filters only available pages and clears the search when the drawer reopens', async () => {
+    const user = userEvent.setup();
+    render(<Nav {...baseProps} role="operator" isAdmin={false} canGenerate={false} canApprove={false} canVerifyActivity={false} />);
+    const open = () => user.click(screen.getByRole('button', { name: /open menu/i }));
+    await open();
+    const menu = within(screen.getByRole('dialog', { name: 'App menu' }));
+    const filter = menu.getByRole('searchbox', { name: 'Filter pages' });
+    await user.type(filter, 'pAVia');
+    expect(menu.getByRole('link')).toHaveAttribute('href', '/pavia-plant');
+    await user.click(menu.getByRole('button', { name: 'Clear' }));
+    expect(menu.getByRole('link', { name: 'Schedule' })).toBeVisible();
+    await user.type(filter, 'operators');
+    expect(menu.getByRole('status')).toHaveTextContent('No matching pages');
+    await user.click(menu.getByRole('button', { name: 'Close menu' }));
+    await open();
+    expect(screen.getByRole('searchbox', { name: 'Filter pages' })).toHaveValue('');
+  });
+
   it('renders Operations Hub (5 bottom tabs with Sites + 4 domain sidebar groups) for admins', async () => {
     mockPathname = '/analytics';
     window.history.replaceState(null, '', '/analytics?tab=water-loss');

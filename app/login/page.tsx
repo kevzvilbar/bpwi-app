@@ -1,6 +1,7 @@
 'use client';
 
 import { Suspense, useEffect, useState } from 'react';
+import { ArrowRight, Eye, EyeOff, LockKeyhole } from 'lucide-react';
 import Image from 'next/image';
 import { useSearchParams } from 'next/navigation';
 import { supabaseBrowser } from '@/lib/supabase/client';
@@ -8,6 +9,45 @@ import { getSupabaseEnv } from '@/lib/supabase/env';
 import { getErrorMessage } from '@/lib/error-utils';
 import { isPublicSignupEnabled } from '@/lib/signup-policy';
 import { AlertBanner, SegmentedTabs } from '@/components/ui';
+
+function PasswordField({ label, value, onChange, current, loading, onForgot }: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  current?: boolean;
+  loading: boolean;
+  onForgot?: () => void;
+}) {
+  const [shown, setShown] = useState(false);
+  const id = label === 'Confirm password' ? 'confirm-password' : 'password';
+  const Icon = shown ? EyeOff : Eye;
+  return (
+    <div className="login-field">
+      <div className="login-label-row">
+        <label htmlFor={id}>{label}</label>
+        {onForgot && <button type="button" className="btn-link" disabled={loading} onClick={onForgot}>Forgot password?</button>}
+      </div>
+      <div className="login-password">
+        <input
+          id={id}
+          className="input"
+          type={shown ? 'text' : 'password'}
+          value={value}
+          onChange={e => onChange(e.target.value)}
+          autoComplete={current ? 'current-password' : 'new-password'}
+          minLength={current ? 6 : 12}
+          aria-describedby={!current ? 'password-rule' : undefined}
+          required
+          disabled={loading}
+        />
+        <button type="button" className="login-reveal" aria-label={(shown ? 'Hide ' : 'Show ') + (id === 'confirm-password' ? 'confirmation' : label.toLowerCase())}
+          aria-controls={id} onClick={() => setShown(!shown)}>
+          <Icon size={19} aria-hidden="true" />
+        </button>
+      </div>
+    </div>
+  );
+}
 
 function LoginForm() {
   const params = useSearchParams();
@@ -150,219 +190,159 @@ function LoginForm() {
 
   return (
     <div className="login-shell">
-      <div className="card login-card">
-        <div style={{ marginBottom: 20, display: 'flex', alignItems: 'center', gap: 12 }}>
-          <Image
-            src="/bpwi-logo.svg"
-            alt="BP Waterworks, Inc."
-            width={56}
-            height={42}
-            unoptimized
-            style={{ objectFit: 'contain', flexShrink: 0 }}
-          />
-          <div>
-            <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--accent)', textTransform: 'uppercase', letterSpacing: '0.07em' }}>
-              BP Waterworks, Inc.
-            </div>
-            <h1 style={{ fontSize: 20, fontWeight: 700, letterSpacing: '-0.025em', margin: '2px 0 0', color: 'var(--text)' }}>Plant Operations Schedule</h1>
+      <div className="login-panel">
+        <header className="login-brand">
+          <div className="login-company">
+            <Image src="/bpwi-logo.svg" alt="" width={64} height={48} unoptimized />
+            BP Waterworks, Inc.
           </div>
-        </div>
-        <p className="u-1c94fe4">
-          {mode === 'signin'
-            ? 'Sign in to manage schedules, field activity logs, maintenance, and job orders.'
-            : mode === 'signup'
-              ? 'Create an account to get started.'
-              : mode === 'forgot'
-                ? 'Enter your email address to receive a password reset link.'
-                : 'Choose a new password for your account.'}
-        </p>
-
-        {(mode === 'signin' || mode === 'signup') ? (
-          publicSignupEnabled ? (
-            <SegmentedTabs
-              ariaLabel="Authentication mode"
-              fullWidth
-              value={mode}
-              onChange={switchMode}
-              items={[
-                { id: 'signin', label: 'Sign in' },
-                { id: 'signup', label: 'Sign up' },
-              ]}
-              className="login-mode-tabs"
-            />
-          ) : (
-            <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 14 }}>
-              Invite-only access: contact a BP Waterworks administrator for an account.
-            </div>
-          )
-        ) : (
-          <button
-            type="button"
-            onClick={() => switchMode('signin')}
-            style={{
-              background: 'transparent',
-              border: 'none',
-              minHeight: 38,
-              padding: '6px 4px',
-              display: 'inline-flex',
-              alignItems: 'center',
-              marginBottom: 14,
-              fontSize: 12.5,
-              fontWeight: 600,
-              color: 'var(--accent)',
-              cursor: 'pointer',
-              textAlign: 'left',
-            }}
-          >
-            ← Back to Sign in
-          </button>
-        )}
-
-        {configWarning && (
-          <div className="u-margin-bottom-14px">
-            <AlertBanner tone="danger">
-              <div>{configWarning}</div>
-              {(!isConfigured || urlError === 'missing_config') && (
-                <details style={{ marginTop: 6, fontSize: 12, color: 'var(--danger-fg)' }}>
-                  <summary style={{ cursor: 'pointer', fontWeight: 600 }}>Administrator setup details</summary>
-                  <div className="u-margin-top-4px">
-                    Set <code>NEXT_PUBLIC_SUPABASE_URL</code> and <code>NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY</code> (or{' '}
-                    <code>NEXT_PUBLIC_SUPABASE_ANON_KEY</code>) in Vercel / <code>.env.local</code>, then redeploy.
-                  </div>
-                </details>
-              )}
-            </AlertBanner>
-          </div>
-        )}
-
-        {info && (
-          <div className="u-margin-bottom-14px">
-            <AlertBanner tone="ok">{info}</AlertBanner>
-          </div>
-        )}
-
-        <form onSubmit={submit} className="u-display-grid-gap-12px">
-          {mode === 'signup' && (
-            <label className="u-ad498c7">
-              Full name
-              <input
-                className="input"
-                type="text"
-                placeholder="Juan Dela Cruz"
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                autoComplete="name"
-                required
-                disabled={loading}
-              />
-              <span className="u-f5964ec">
-                Enter your full name as listed on the employee roster so an admin can validate and approve your account.
-              </span>
-            </label>
-          )}
-          {mode !== 'reset' && (
-            <label className="u-ad498c7">
-              Email
-              <input
-                className="input"
-                type="email"
-                placeholder="operator@bpwaterworks.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                autoComplete="email"
-                required
-                disabled={loading}
-              />
-            </label>
-          )}
-          {mode !== 'forgot' && (
-            <label className="u-ad498c7">
-              <span className="u-2efdb64">
-                <span>{mode === 'reset' ? 'New password' : 'Password'}</span>
-                {mode === 'signin' && (
-                  <button
-                    type="button"
-                    className="btn-link"
-                    onClick={() => switchMode('forgot')}
-                  >
-                    Forgot password?
-                  </button>
-                )}
-              </span>
-              <input
-                className="input"
-                type="password"
-                placeholder="••••••••••••"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
-                minLength={mode === 'signup' || mode === 'reset' ? 12 : 6}
-                required
-                disabled={loading}
-              />
-              {(mode === 'signup' || mode === 'reset') && (
-                <span className="u-f5964ec">
-                  Minimum 12 characters.
-                </span>
-              )}
-            </label>
-          )}
-          {(mode === 'signup' || mode === 'reset') && (
-            <label className="u-ad498c7">
-              Confirm password
-              <input
-                className="input"
-                type="password"
-                placeholder="••••••••••••"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                autoComplete="new-password"
-                minLength={12}
-                required
-                disabled={loading}
-              />
-            </label>
-          )}
-          <button
-            className="btn btn-primary"
-            type="submit"
-            disabled={loading || !isConfigured}
-            style={{ minHeight: 40, padding: '9px 14px', marginTop: 4 }}
-          >
-            {loading
-              ? mode === 'signin'
-                ? 'Signing in…'
+          <h1>Plant Operations Schedule</h1>
+        </header>
+        <div className="login-card">
+          <h2>{mode === 'signin' ? 'Sign in' : mode === 'signup' ? 'Create account' : mode === 'forgot' ? 'Reset password' : 'New password'}</h2>
+          <p className="login-intro">
+            {mode === 'signin'
+              ? 'Sign in to manage schedules, field activity logs, maintenance, and job orders.'
+              : mode === 'signup'
+                ? 'Use your work email to request access.'
                 : mode === 'forgot'
-                  ? 'Sending link…'
-                  : mode === 'reset'
-                    ? 'Updating password…'
-                    : 'Creating account…'
-              : mode === 'signin'
-                ? 'Sign in'
-                : mode === 'forgot'
-                  ? 'Send reset link'
-                  : mode === 'reset'
-                    ? 'Update password'
-                    : 'Create account'}
-          </button>
-          {err && (
-            <p role="alert" style={{ color: 'var(--danger)', fontSize: 13, margin: 0 }}>
-              {err}
-            </p>
-          )}
-        </form>
-        <div style={{ marginTop: 14, fontSize: 12, color: 'var(--text-muted)', lineHeight: 1.45 }}>
-          <p className="u-margin-0">
-            Internal BP Waterworks, Inc. operations platform. Access and logs are governed by company data privacy policy.
+                  ? 'Enter your email address to receive a password reset link.'
+                  : 'Choose a new password for your account.'}
           </p>
-          <details className="u-margin-top-6px">
-            <summary style={{ cursor: 'pointer', fontWeight: 600, color: 'var(--text-secondary)' }}>
-              Data privacy &amp; photo retention notice
-            </summary>
-            <p style={{ margin: '6px 0 0' }}>
-              Account details, shift/activity logs, and the GPS location of field activity logs are processed for utility dispatch and audit under the Data Privacy Act (RA 10173). Field photos expire after 30 days (180 days for meter tests and leak repairs, up to 365 days when held).
-            </p>
-          </details>
+
+          {(mode === 'signin' || mode === 'signup') ? (
+            publicSignupEnabled ? (
+              <SegmentedTabs
+                ariaLabel="Authentication mode"
+                fullWidth
+                value={mode}
+                onChange={switchMode}
+                items={[
+                  { id: 'signin', label: 'Sign in' },
+                  { id: 'signup', label: 'Sign up' },
+                ]}
+                className="login-mode-tabs"
+              />
+            ) : null
+          ) : (
+            <button
+              type="button"
+              onClick={() => switchMode('signin')}
+              className="login-back btn-link"
+            >
+              ← Back to Sign in
+            </button>
+          )}
+
+          {configWarning && (
+            <div className="u-margin-bottom-14px">
+              <AlertBanner tone="danger">
+                <div>{configWarning}</div>
+                {(!isConfigured || urlError === 'missing_config') && (
+                  <details className="login-setup">
+                    <summary>Administrator setup details</summary>
+                    <div className="u-margin-top-4px">
+                      Set <code>NEXT_PUBLIC_SUPABASE_URL</code> and <code>NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY</code> (or{' '}
+                      <code>NEXT_PUBLIC_SUPABASE_ANON_KEY</code>) in Vercel / <code>.env.local</code>, then redeploy.
+                    </div>
+                  </details>
+                )}
+              </AlertBanner>
+            </div>
+          )}
+
+          {info && (
+            <div className="u-margin-bottom-14px">
+              <AlertBanner tone="ok">{info}</AlertBanner>
+            </div>
+          )}
+
+          <form onSubmit={submit} className="login-form">
+            {mode === 'signup' && (
+              <label className="login-field">
+                Full name
+                <input
+                  className="input"
+                  type="text"
+                  placeholder="Juan Dela Cruz"
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  autoComplete="name"
+                  required
+                  disabled={loading}
+                />
+                <span className="login-help">
+                  Enter your full name as listed on the employee roster so an admin can validate and approve your account.
+                </span>
+              </label>
+            )}
+            {mode !== 'reset' && (
+              <label className="login-field">
+                Email
+                <input
+                  className="input"
+                  type="email"
+                  placeholder="operator@bpwaterworks.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  autoComplete="email"
+                  required
+                  disabled={loading}
+                />
+              </label>
+            )}
+            {mode !== 'forgot' && (
+              <PasswordField key={mode} label={mode === 'reset' ? 'New password' : 'Password'}
+                value={password} onChange={setPassword} current={mode === 'signin'} loading={loading}
+                onForgot={mode === 'signin' ? () => switchMode('forgot') : undefined} />
+            )}
+            {(mode === 'signup' || mode === 'reset') && (
+              <>
+                <span id="password-rule" className="login-help">Minimum 12 characters.</span>
+                <PasswordField label="Confirm password" value={confirmPassword} onChange={setConfirmPassword} loading={loading} />
+              </>
+            )}
+            <button
+              className="btn btn-primary login-submit"
+              type="submit"
+              disabled={loading || !isConfigured}
+            >
+              {loading
+                ? mode === 'signin'
+                  ? 'Signing in…'
+                  : mode === 'forgot'
+                    ? 'Sending link…'
+                    : mode === 'reset'
+                      ? 'Updating password…'
+                      : 'Creating account…'
+                : mode === 'signin'
+                  ? 'Sign in'
+                  : mode === 'forgot'
+                    ? 'Send reset link'
+                    : mode === 'reset'
+                      ? 'Update password'
+                      : 'Create account'}
+              {!loading && <ArrowRight size={18} aria-hidden="true" />}
+            </button>
+            {err && (
+              <p role="alert" className="login-error">
+                {err}
+              </p>
+            )}
+          </form>
+          <footer className="login-notice">
+            {!publicSignupEnabled && mode === 'signin' && (
+              <p><LockKeyhole size={16} aria-hidden="true" />Invite-only access: contact a BP Waterworks administrator for an account.</p>
+            )}
+            <details>
+              <summary>
+                Data privacy &amp; photo retention notice
+              </summary>
+              <p>Internal BP Waterworks, Inc. operations platform. Access and logs are governed by company data privacy policy.
+                Account details, shift/activity logs, and the GPS location of field activity logs are processed for utility dispatch and audit under the Data Privacy Act (RA 10173). Field photos expire after 30 days (180 days for meter tests and leak repairs, up to 365 days when held).
+              </p>
+            </details>
+          </footer>
         </div>
       </div>
     </div>
@@ -371,7 +351,7 @@ function LoginForm() {
 
 export default function Login() {
   return (
-    <Suspense fallback={<div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', color: 'var(--text-muted)' }}>Loading…</div>}>
+    <Suspense fallback={<div className="login-shell">Loading…</div>}>
       <LoginForm />
     </Suspense>
   );

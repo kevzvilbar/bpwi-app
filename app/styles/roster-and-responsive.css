@@ -468,14 +468,6 @@
     padding: calc(6px + env(safe-area-inset-top)) 12px 6px;
   }
 
-  .login-shell {
-    padding: 12px;
-  }
-
-  .login-card {
-    padding: 20px 16px;
-  }
-
   .notif-dropdown {
     position: fixed;
     top: 58px;

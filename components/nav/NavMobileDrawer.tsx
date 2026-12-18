@@ -1,6 +1,6 @@
 'use client';
 
-import type { RefObject } from 'react';
+import { useRef, useState, type RefObject } from 'react';
 import Link from 'next/link';
 import NavIcon from '@/components/NavIcon';
 import { isDrawerItemActive, type DrawerSection, type WorkspaceMode } from '@/lib/navigation';
@@ -35,7 +35,19 @@ export interface NavMobileDrawerProps {
 }
 
 export function NavMobileDrawer(p: NavMobileDrawerProps) {
-  if (!p.open) return null;
+  return p.open ? <OpenDrawer {...p} /> : null;
+}
+
+function OpenDrawer(p: NavMobileDrawerProps) {
+  const filterRef = useRef<HTMLInputElement>(null);
+  const [filter, setFilter] = useState('');
+  const query = filter.trim().toLowerCase();
+  const sections = p.drawerSections.map(section => ({
+    ...section,
+    items: section.items.filter(item =>
+      [section.title, item.label, item.matchPath].some(text => text.toLowerCase().includes(query))
+    ),
+  })).filter(section => section.items.length > 0);
 
   return (
     <div className="drawer-overlay no-print" onClick={p.onClose}>
@@ -49,11 +61,11 @@ export function NavMobileDrawer(p: NavMobileDrawerProps) {
         <div className="drawer-header">
           <div className="u-min-width-0">
             <div className="font-bold u-font-size-15px">{p.userName || 'BPWI User'}</div>
-            <div className="row-wrap" style={{ gap: 6, marginTop: 3 }}>
+            <div className="row-wrap drawer-identity">
               <span className={`workspace-pill${p.workspaceMode === 'field' ? ' is-field' : ''}`}>
                 {p.workspaceLabel}
               </span>
-              <span className="text-secondary-xs font-bold" style={{ textTransform: 'uppercase' }}>
+              <span className="text-secondary-xs font-bold drawer-role">
                 {p.roleLabel}
               </span>
             </div>
@@ -68,7 +80,13 @@ export function NavMobileDrawer(p: NavMobileDrawerProps) {
           </button>
         </div>
 
-        {p.drawerSections.map((section) => (
+        <div className="drawer-filter">
+          <input ref={filterRef} type="search" className="input" aria-label="Filter pages" placeholder="Find a page"
+            value={filter} onChange={event => setFilter(event.target.value)} />
+          {filter && <button className="btn" type="button" onClick={() => { setFilter(''); filterRef.current?.focus(); }}>Clear</button>}
+        </div>
+        {sections.length === 0 && <p role="status">No matching pages. Try another name.</p>}
+        {sections.map((section) => (
           <div key={section.id} className="drawer-section">
             <div className="drawer-section-label">{section.title}</div>
             <div className="drawer-nav-list">
@@ -85,7 +103,7 @@ export function NavMobileDrawer(p: NavMobileDrawerProps) {
                       if (item.matchTab) p.onSelectTab(item.matchTab);
                     }}
                   >
-                    <span>{item.label}</span>
+                    <span className="drawer-link-label"><NavIcon name={item.icon ?? 'schedule'} />{item.label}</span>{' '}
                     {(item.badgeCount ?? 0) > 0 && (
                       <span className={`drawer-badge${item.badgeTone === 'alert' ? ' is-alert' : ''}`}>
                         {item.badgeCount} pending
@@ -109,7 +127,7 @@ export function NavMobileDrawer(p: NavMobileDrawerProps) {
               onClick={p.onEditBranding}
             >
               <span>Edit App Title &amp; Company</span>
-              <span className="text-secondary-xs font-bold truncate" style={{ maxWidth: 110 }}>
+              <span className="text-secondary-xs font-bold truncate drawer-app-name">
                 {p.displayAppTitle}
               </span>
             </button>
@@ -147,7 +165,7 @@ export function NavMobileDrawer(p: NavMobileDrawerProps) {
           )}
         </div>
 
-        <div style={{ marginTop: 'auto', borderTop: '1px solid var(--border-light)', paddingTop: 12 }}>
+        <div className="drawer-sign-out">
           <button
             className="btn w-full u-color-var-danger"
             disabled={p.signingOut}
