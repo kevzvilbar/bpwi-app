@@ -1,0 +1,171 @@
+/* Monthly schedule. Sticky offsets and print overrides live in roster-and-responsive.css. */
+.schedule-container {
+  overflow: auto;
+  max-height: 78vh;
+  background: var(--surface);
+  border-radius: var(--radius);
+  border: 1px solid var(--border-light);
+  box-shadow: var(--shadow-sm);
+  touch-action: pan-x pan-y pinch-zoom;
+}
+
+.schedule-table {
+  --roster-header-muted: rgba(248, 250, 252, 0.85);
+  --roster-header-gold: #fde68a;
+  --roster-name-width: 205px;
+  --roster-total-width: 42px;
+}
+.roster-head { height: 28px; }
+.roster-head th,
+.sticky-header-days {
+  background: var(--header-bg);
+  color: var(--header-fg);
+  text-align: center;
+}
+.roster-head .sticky-corner-idx {
+  color: var(--roster-header-muted);
+  width: 36px;
+  min-width: 36px;
+}
+.roster-head .sticky-corner-name,
+.operator-row .sticky-col-name {
+  max-width: var(--roster-name-width);
+  padding: var(--space-1) var(--space-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.roster-head .sticky-corner-name { min-width: 165px; text-align: left; }
+.roster-head .sticky-header-month {
+  padding: var(--space-1) var(--space-2);
+  text-align: left;
+  font-size: var(--text-xs);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+.roster-month-label { position: sticky; left: 212px; display: inline-block; }
+.roster-head .roster-total-col { width: var(--roster-total-width); min-width: var(--roster-total-width); }
+.roster-head .sticky-col-oc { background: #4c1d95; color: #f5f3ff; }
+.roster-head .sticky-col-off { color: var(--roster-header-muted); }
+.roster-head .sticky-col-leaves,
+.roster-holiday-icon { color: var(--roster-header-gold); }
+.sticky-header-days { min-width: 58px; padding: 3px var(--space-1); white-space: nowrap; }
+.sticky-header-days[data-day='weekend'] { background: var(--surface-muted); color: var(--text); }
+.sticky-header-days[data-day='today'] { background: #0f6e8c; color: #fff; }
+.sticky-header-days[data-day='regular'] { background: #9f1239; color: #fff; }
+.sticky-header-days[data-day='special'] { background: #92400e; color: #fff; }
+.roster-day-number {
+  line-height: 1.15;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+.roster-holiday-icon { flex-shrink: 0; }
+.roster-weekday { font-size: var(--text-xs); font-weight: 500; opacity: 0.9; }
+.roster-empty { padding: 28px; text-align: center; color: var(--text-secondary); background: var(--surface); }
+
+.operator-row .sticky-col-idx {
+  background: var(--surface-muted);
+  color: var(--text-secondary);
+  text-align: center;
+  font-weight: 600;
+}
+.operator-row .sticky-col-name { background: var(--surface); font-weight: 600; }
+.operator-row [data-self='true'] { box-shadow: inset 0 0 0 999px rgba(3, 105, 161, 0.10); }
+.roster-name,
+.roster-position { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.roster-name { color: var(--text); }
+.roster-me { margin-left: 5px; font-weight: 700; color: var(--accent); }
+.roster-position { font-weight: 400; color: var(--text-secondary); }
+
+/* Keep the shift stripe visible underneath copy and paste previews. */
+.schedule-table[data-tool='edit'] { --roster-cursor: pointer; }
+.schedule-table[data-tool='select'] { --roster-cursor: crosshair; }
+.schedule-table[data-tool='paste'] { --roster-cursor: copy; }
+.schedule-table [role='gridcell'] {
+  position: relative;
+  text-align: center;
+  cursor: var(--roster-cursor, default);
+  height: 32px;
+  padding: 0 var(--space-1);
+  white-space: nowrap;
+}
+.operator-row [data-empty] { background: var(--surface); color: var(--text-muted); font-weight: 600; }
+.operator-row [data-empty='weekend'] { background: var(--surface-muted); }
+.operator-row [data-highlight] { outline-offset: -2px; }
+.operator-row [data-highlight='today'] { outline: 1.5px solid var(--accent); }
+.operator-row [data-highlight='source'] { outline: 2px dashed var(--accent); }
+.operator-row [data-highlight='paste'] {
+  outline: 2px solid var(--ok-fg);
+  --roster-overlay: inset 0 0 0 999px rgba(22, 163, 74, 0.22);
+}
+.operator-row [data-highlight='selection'] {
+  outline: 2px dashed var(--primary);
+  --roster-overlay: inset 0 0 0 999px rgba(14, 165, 233, 0.22);
+}
+.operator-row :is([data-highlight='selection'], [data-highlight='paste']) {
+  box-shadow: var(--roster-overlay);
+}
+.operator-row .roster-cell-work:is([data-highlight='selection'], [data-highlight='paste']) {
+  box-shadow: inset 3.5px 0 0 0 var(--shift-accent-light, var(--accent)), var(--roster-overlay);
+}
+
+.operator-row .roster-total-col { background: var(--surface); text-align: center; color: var(--text); }
+.operator-row .sticky-col-duty { font-weight: 700; }
+.operator-row .sticky-col-hours { font-weight: 600; }
+.operator-row .sticky-col-off { color: var(--text-secondary); }
+.operator-row [data-active] { color: var(--text-muted); font-weight: 700; }
+.sticky-col-oc[data-active='true'] { color: var(--violet); box-shadow: inset 0 0 0 999px rgba(124, 58, 237, 0.14); }
+.sticky-col-leaves[data-active='true'] { color: var(--warn-fg); box-shadow: inset 0 0 0 999px rgba(234, 179, 8, 0.16); }
+.schedule-table tfoot td {
+  position: sticky;
+  bottom: 0;
+  z-index: 30;
+  background: var(--surface-muted);
+  border-top: 2px solid var(--border);
+}
+.schedule-table tfoot .sticky-col-idx { color: var(--text); padding: 5px var(--space-2); font-weight: 700; }
+.schedule-table tfoot .tabular-nums {
+  z-index: 20;
+  text-align: center;
+  font-weight: 700;
+  color: var(--text);
+  padding: 5px 2px;
+}
+.schedule-table tfoot [data-empty='true'] { color: var(--text-muted); }
+.schedule-table tfoot .roster-total-col { right: 0; }
+
+.roster-key {
+  margin-top: var(--space-2);
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  align-items: center;
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+}
+.roster-key-item { display: inline-flex; align-items: center; gap: 5px; }
+.roster-today-swatch,
+.roster-leave-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  border: 1px solid var(--border);
+  background-color: var(--surface-muted);
+}
+.roster-today-swatch { background: var(--surface); box-shadow: inset 3px 0 0 0 var(--accent); }
+.roster-standby-swatch { width: 8px; height: 8px; border-radius: 50%; background: var(--violet); }
+.roster-pending-swatch { width: 8px; height: 8px; border-radius: 2px; background: var(--teal); }
+
+.roster-print {
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-2);
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--paper-form-muted);
+}
+.roster-print-brand { display: flex; align-items: center; gap: 10px; }
+.roster-print-logo { width: 34px; height: 26px; object-fit: contain; }
+.roster-print-title { font-size: 13px; font-weight: 800; color: var(--paper-form-ink); }
+.roster-print-month { font-size: 11px; font-weight: 600; color: #334155; }

@@ -120,24 +120,15 @@ export default function RosterGrid(p: RosterGridProps) {
   return (
     <>
       {/* Print-only header */}
-      <div
-        className="print-only"
-        style={{
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          marginBottom: 8,
-          paddingBottom: 6,
-          borderBottom: '1px solid #475569',
-        }}
-      >
-        <div className="u-786cae1">
+      <div className="print-only roster-print">
+        <div className="roster-print-brand">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/bpwi-logo.svg" alt="BPWI Logo" style={{ width: 34, height: 26, objectFit: 'contain' }} />
+          <img src="/bpwi-logo.svg" alt="BPWI Logo" className="roster-print-logo" />
           <div>
-            <div style={{ fontSize: 13, fontWeight: 800, color: '#0f172a' }}>
+            <div className="roster-print-title">
               BP Waterworks, Inc. — Operations &amp; Plant Schedule
             </div>
-            <div style={{ fontSize: 11, fontWeight: 600, color: '#334155' }}>
+            <div className="roster-print-month">
               {p.monthLabel}
             </div>
           </div>
@@ -145,53 +136,42 @@ export default function RosterGrid(p: RosterGridProps) {
       </div>
 
       {/* Desktop Spreadsheet Schedule Table (> 1024px only) */}
-      <div
-        className="schedule-container desktop-only-grid"
-        style={{
-          overflow: 'auto',
-          maxHeight: '78vh',
-          background: 'var(--surface)',
-          borderRadius: 12,
-          border: '1px solid var(--border-light)',
-          boxShadow: 'var(--shadow-sm)',
-          touchAction: 'pan-x pan-y pinch-zoom',
-        }}
-      >
+      <div className="schedule-container desktop-only-grid">
         <table
           ref={gridRef}
           className={`schedule-table${p.density === 'compact' ? ' is-compact' : ''}${p.showTotals ? '' : ' hide-totals'}`}
+          data-tool={!p.canOperate ? 'view' : p.mode !== 'copy' ? 'edit' : p.copyStep === 'paste' && p.copiedBlock ? 'paste' : 'select'}
           role="grid"
           aria-label={`Monthly schedule for ${p.monthLabel}`}
         >
           <thead>
-            <tr style={{ height: 28 }}>
-              <th rowSpan={2} className="sticky-corner-idx" style={{ background: 'var(--header-bg)', color: 'rgba(248, 250, 252, 0.85)', width: 36, minWidth: 36, textAlign: 'center' }}>
+            <tr className="roster-head">
+              <th rowSpan={2} className="sticky-corner-idx">
                 #
               </th>
-              <th rowSpan={2} className="sticky-corner-name" title={`Operator (${p.operators.length})`} style={{ background: 'var(--header-bg)', color: 'var(--header-fg)', minWidth: 165, maxWidth: 205, padding: '4px 8px', textAlign: 'left', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              <th rowSpan={2} className="sticky-corner-name" title={`Operator (${p.operators.length})`}>
                 Operator ({p.operators.length})
               </th>
               <th
                 colSpan={p.days.length}
                 className="sticky-header-month"
-                style={{ background: 'var(--header-bg)', color: 'var(--header-fg)', padding: '4px 8px', textAlign: 'left', fontSize: 12, letterSpacing: '0.03em', textTransform: 'uppercase' }}
               >
                 {/* Sticks just right of the operator column so the month stays readable while scrolling the days */}
-                <span style={{ position: 'sticky', left: 212, display: 'inline-block' }}>{p.monthLabel}</span>
+                <span className="roster-month-label">{p.monthLabel}</span>
               </th>
-              <th rowSpan={2} className="sticky-corner-stat sticky-col-duty roster-total-col u-72f1f73">
+              <th rowSpan={2} className="sticky-corner-stat sticky-col-duty roster-total-col">
                 Duty
               </th>
-              <th rowSpan={2} className="sticky-corner-stat sticky-col-oc roster-total-col" style={{ background: '#4c1d95', color: '#f5f3ff', width: 42, minWidth: 42, textAlign: 'center' }}>
+              <th rowSpan={2} className="sticky-corner-stat sticky-col-oc roster-total-col">
                 OC
               </th>
-              <th rowSpan={2} className="sticky-corner-stat sticky-col-hours roster-total-col u-72f1f73">
+              <th rowSpan={2} className="sticky-corner-stat sticky-col-hours roster-total-col">
                 Hrs
               </th>
-              <th rowSpan={2} className="sticky-corner-stat sticky-col-off roster-total-col" style={{ background: 'var(--header-bg)', color: 'rgba(248, 250, 252, 0.85)', width: 42, minWidth: 42, textAlign: 'center' }}>
+              <th rowSpan={2} className="sticky-corner-stat sticky-col-off roster-total-col">
                 Off
               </th>
-              <th rowSpan={2} className="sticky-corner-stat sticky-col-leaves roster-total-col" style={{ background: 'var(--header-bg)', color: '#fde68a', width: 42, minWidth: 42, textAlign: 'center' }}>
+              <th rowSpan={2} className="sticky-corner-stat sticky-col-leaves roster-total-col">
                 Lvs
               </th>
             </tr>
@@ -205,32 +185,17 @@ export default function RosterGrid(p: RosterGridProps) {
                     key={d.date}
                     className="sticky-header-days"
                     title={hol ? `${hol.name} (${hol.holiday_type.replace(/_/g, ' ')})` : undefined}
-                    style={{
-                      background: isToday
-                        ? '#0f6e8c'
-                        : hol
-                          ? hol.holiday_type === 'regular'
-                            ? '#9f1239'
-                            : '#92400e'
-                          : d.isWeekend
-                            ? 'var(--surface-muted)'
-                            : 'var(--header-bg)',
-                      color: isToday || hol ? '#ffffff' : d.isWeekend ? 'var(--text)' : 'var(--header-fg)',
-                      minWidth: 58,
-                      padding: '3px 4px',
-                      textAlign: 'center',
-                      whiteSpace: 'nowrap',
-                    }}
+                    data-day={isToday ? 'today' : hol ? (hol.holiday_type === 'regular' ? 'regular' : 'special') : d.isWeekend ? 'weekend' : undefined}
                   >
-                    <div style={{ lineHeight: 1.15, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 2 }}>
+                    <div className="roster-day-number">
                       <span>{d.dayNum}</span>
                       {hol && (
-                        <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" aria-label="Holiday" style={{ color: '#fde68a', flexShrink: 0 }}>
+                        <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" aria-label="Holiday" className="roster-holiday-icon">
                           <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
                         </svg>
                       )}
                     </div>
-                    <div style={{ fontSize: 12, fontWeight: 500, opacity: 0.9 }}>{d.dowLabel}</div>
+                    <div className="roster-weekday">{d.dowLabel}</div>
                   </th>
                 );
               })}
@@ -240,7 +205,7 @@ export default function RosterGrid(p: RosterGridProps) {
           <tbody onPointerLeave={() => setPasteOrigin(null)}>
             {p.operators.length === 0 ? (
               <tr>
-                <td colSpan={p.days.length + (p.showTotals ? 7 : 2)} style={{ padding: 28, textAlign: 'center', color: 'var(--text-secondary)', background: 'var(--surface)' }}>
+                <td colSpan={p.days.length + (p.showTotals ? 7 : 2)} className="roster-empty">
                   No operators found{p.totalOperatorsCount === 0 ? '. Import data or add operators under Operators & Setup.' : '.'}
                 </td>
               </tr>
@@ -277,31 +242,22 @@ export default function RosterGrid(p: RosterGridProps) {
 
                 return (
                   <tr key={o.id} className="operator-row">
-                    <td className="sticky-col-idx tabular-nums" style={{ background: 'var(--surface-muted)', color: 'var(--text-secondary)', textAlign: 'center', fontWeight: 600 }}>
+                    <td className="sticky-col-idx tabular-nums">
                       {rIdx + 1}
                     </td>
                     <td
                       className="sticky-col-name"
                       title={o.position ? `${o.full_name} — ${o.position}` : o.full_name}
-                      style={{
-                        background: 'var(--surface)',
-                        boxShadow: o.id === p.operatorId ? 'inset 0 0 0 999px rgba(3, 105, 161, 0.10)' : undefined,
-                        padding: '4px 8px',
-                        fontWeight: 600,
-                        whiteSpace: 'nowrap',
-                        maxWidth: 205,
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                      }}
+                      data-self={o.id === p.operatorId}
                     >
-                      <div style={{ color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      <div className="roster-name">
                         {o.full_name}
                         {o.id === p.operatorId && (
-                          <span style={{ marginLeft: 5, fontWeight: 700, color: 'var(--accent)' }}>(Me)</span>
+                          <span className="roster-me">(Me)</span>
                         )}
                       </div>
                       {o.position && (
-                        <div style={{ fontWeight: 400, color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        <div className="roster-position">
                           {o.position}
                         </div>
                       )}
@@ -347,52 +303,8 @@ export default function RosterGrid(p: RosterGridProps) {
                       const isInCopySelect = p.mode === 'copy' && isCellInRect(rIdx, fullCIdx, p.copySelection);
                       const isPastePreview = p.mode === 'copy' && isCellInRect(rIdx, cIdx, pastePreviewRect);
                       const isCopiedSource = p.mode === 'copy' && Boolean(p.copiedBlock?.sourceKeys.has(k));
-                      const copyOutline = isPastePreview
-                        ? '2px solid var(--ok-fg)'
-                        : isInCopySelect
-                          ? '2px dashed var(--primary)'
-                          : isCopiedSource
-                            ? '2px dashed var(--accent)'
-                            : d.date === p.today
-                              ? '1.5px solid var(--accent)'
-                              : undefined;
-                      const copyShadow = isPastePreview
-                        ? `${isWorkingCell ? 'inset 3.5px 0 0 0 var(--shift-accent-light, var(--accent)), ' : ''}inset 0 0 0 999px rgba(22, 163, 74, 0.22)`
-                        : isInCopySelect
-                          ? `${isWorkingCell ? 'inset 3.5px 0 0 0 var(--shift-accent-light, var(--accent)), ' : ''}inset 0 0 0 999px rgba(14, 165, 233, 0.22)`
-                          : undefined;
-                      const cellStyle: CSSProperties & {
-                        '--shift-accent-light'?: string;
-                        '--shift-accent-dark'?: string;
-                      } = {
-                        position: 'relative',
-                        textAlign: 'center',
-                        cursor: p.canOperate
-                          ? p.mode === 'copy'
-                            ? p.copyStep === 'paste' && p.copiedBlock
-                              ? 'copy'
-                              : 'crosshair'
-                            : 'pointer'
-                          : 'default',
-                        height: 32,
-                        padding: '0 4px',
-                        whiteSpace: 'nowrap',
-                        ...(isWorkingCell
-                          ? {
-                              '--shift-accent-light': shiftAccents.light,
-                              '--shift-accent-dark': shiftAccents.dark,
-                            }
-                          : !isOffCell
-                            ? {
-                                background: d.isWeekend ? 'var(--surface-muted)' : 'var(--surface)',
-                                color: 'var(--text-muted)',
-                                fontWeight: 600,
-                              }
-                            : {}),
-                        ...(copyShadow ? { boxShadow: copyShadow } : {}),
-                        outline: copyOutline,
-                        outlineOffset: copyOutline ? -2 : undefined,
-                      };
+                      const highlight = isPastePreview ? 'paste' : isInCopySelect ? 'selection'
+                        : isCopiedSource ? 'source' : d.date === p.today ? 'today' : undefined;
 
                       return (
                         <td
@@ -464,7 +376,12 @@ export default function RosterGrid(p: RosterGridProps) {
                           ]
                             .filter(Boolean)
                             .join('\n')}
-                          style={cellStyle}
+                          data-highlight={highlight}
+                          data-empty={!isWorkingCell && !isOffCell ? (d.isWeekend ? 'weekend' : 'weekday') : undefined}
+                          style={isWorkingCell ? {
+                            '--shift-accent-light': shiftAccents.light,
+                            '--shift-accent-dark': shiftAccents.dark,
+                          } as CSSProperties : undefined}
                         >
                           {pending && <span className="pending-corner-mark" title="Pending proposed change" />}
                           {cellText}
@@ -474,36 +391,24 @@ export default function RosterGrid(p: RosterGridProps) {
                       );
                     })}
 
-                    <td className="sticky-col-duty roster-total-col tabular-nums" style={{ background: 'var(--surface)', color: 'var(--text)', textAlign: 'center', fontWeight: 700 }}>
+                    <td className="sticky-col-duty roster-total-col tabular-nums">
                       {duty}
                     </td>
                     <td
                       className="sticky-col-oc roster-total-col tabular-nums"
-                      style={{
-                        background: 'var(--surface)',
-                        boxShadow: ocCount ? 'inset 0 0 0 999px rgba(124, 58, 237, 0.14)' : undefined,
-                        color: ocCount ? 'var(--violet)' : 'var(--text-muted)',
-                        textAlign: 'center',
-                        fontWeight: 700,
-                      }}
+                      data-active={Boolean(ocCount)}
                     >
                       {ocCount}
                     </td>
-                    <td className="sticky-col-hours roster-total-col tabular-nums" style={{ background: 'var(--surface)', color: 'var(--text)', textAlign: 'center', fontWeight: 600 }}>
+                    <td className="sticky-col-hours roster-total-col tabular-nums">
                       {hrs}
                     </td>
-                    <td className="sticky-col-off roster-total-col tabular-nums" style={{ background: 'var(--surface)', textAlign: 'center', color: 'var(--text-secondary)' }}>
+                    <td className="sticky-col-off roster-total-col tabular-nums">
                       {off}
                     </td>
                     <td
                       className="sticky-col-leaves roster-total-col tabular-nums"
-                      style={{
-                        background: 'var(--surface)',
-                        boxShadow: leaves ? 'inset 0 0 0 999px rgba(234, 179, 8, 0.16)' : undefined,
-                        color: leaves ? 'var(--warn-fg)' : 'var(--text-muted)',
-                        textAlign: 'center',
-                        fontWeight: 700,
-                      }}
+                      data-active={Boolean(leaves)}
                     >
                       {leaves}
                     </td>
@@ -516,29 +421,19 @@ export default function RosterGrid(p: RosterGridProps) {
           {p.operators.length > 0 && (
             <tfoot>
               <tr>
-                <td colSpan={2} className="sticky-col-idx" style={{ position: 'sticky', bottom: 0, zIndex: 30, background: 'var(--surface-muted)', color: 'var(--text)', padding: '5px 8px', fontWeight: 700, borderTop: '2px solid var(--border)' }}>
+                <td colSpan={2} className="sticky-col-idx">
                   On Duty Count
                 </td>
                 {p.dailyWorkingCounts.map((cnt, idx) => (
                   <td
                     key={p.days[idx].date}
                     className="tabular-nums"
-                    style={{
-                      position: 'sticky',
-                      bottom: 0,
-                      zIndex: 20,
-                      background: 'var(--surface-muted)',
-                      textAlign: 'center',
-                      fontWeight: 700,
-                      color: cnt === 0 ? 'var(--text-muted)' : 'var(--text)',
-                      borderTop: '2px solid var(--border)',
-                      padding: '5px 2px',
-                    }}
+                    data-empty={cnt === 0}
                   >
                     {cnt}
                   </td>
                 ))}
-                <td colSpan={5} className="roster-total-col" style={{ position: 'sticky', bottom: 0, right: 0, zIndex: 30, background: 'var(--surface-muted)', borderTop: '2px solid var(--border)' }} />
+                <td colSpan={5} className="roster-total-col" />
               </tr>
             </tfoot>
           )}
@@ -546,21 +441,21 @@ export default function RosterGrid(p: RosterGridProps) {
       </div>
 
       {/* Legend Strip */}
-      <div className="no-print" style={{ marginTop: 8, display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'center', fontSize: 12, color: 'var(--text-secondary)' }}>
-        <span className="u-9f4ce97">
-          <span style={{ width: 14, height: 14, borderRadius: 3, background: 'var(--surface)', border: '1px solid var(--border)', boxShadow: 'inset 3px 0 0 0 var(--accent)', display: 'inline-block' }} />
+      <div className="no-print roster-key">
+        <span className="roster-key-item">
+          <span className="roster-today-swatch" />
           Shift color bar = Working shift
         </span>
-        <span className="u-9f4ce97">
-          <span style={{ width: 8, height: 8, borderRadius: 999, background: 'var(--violet)', display: 'inline-block' }} />
+        <span className="roster-key-item">
+          <span className="roster-standby-swatch" />
           Violet dot = Standby (OC/DWP/ERP)
         </span>
-        <span className="u-9f4ce97">
-          <span className="cell-leave" style={{ width: 14, height: 14, borderRadius: 3, backgroundColor: 'var(--surface-muted)', border: '1px solid var(--border)', display: 'inline-block' }} />
+        <span className="roster-key-item">
+          <span className="cell-leave roster-leave-swatch" />
           Muted / stripe = Off / Rest / Leave / Holiday
         </span>
-        <span className="u-9f4ce97">
-          <span style={{ width: 8, height: 8, borderRadius: 2, background: 'var(--teal)', display: 'inline-block' }} />
+        <span className="roster-key-item">
+          <span className="roster-pending-swatch" />
           Teal / Rose dot = PM scheduled / overdue
         </span>
         <span>

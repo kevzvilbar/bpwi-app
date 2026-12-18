@@ -167,6 +167,23 @@ describe('RosterMobileViews Day view navigation and coverage', () => {
     expect(onGoMonth).toHaveBeenCalledWith(1);
   });
 
+  it('keeps the selected date and operator when switching between Month and Timeline', async () => {
+    const user = userEvent.setup();
+    renderRoster({ today: '2026-12-01', onGoMonth: vi.fn() });
+    const openView = (name: string) => user.click(screen.getByRole('tab', { name }));
+    const operator = () => screen.getByLabelText('Select operator for timeline');
+
+    await openView('Month');
+    expect(screen.getByRole('button', { name: /^1\s*2d/ })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(screen.getByRole('button', { name: /^2\s*0d/ }));
+    await openView('Timeline');
+    await user.selectOptions(operator(), 'op-2');
+    await openView('Month');
+    expect(screen.getByRole('button', { name: /^2\s*0d/ })).toHaveAttribute('aria-pressed', 'true');
+    await openView('Timeline');
+    expect(operator()).toHaveValue('op-2');
+  });
+
   it('brings month arrows back in the other views', async () => {
     const user = userEvent.setup();
     renderRoster({ today: '2026-12-01', onGoMonth: vi.fn() });

@@ -73,23 +73,12 @@ interface RosterToolbarProps {
 }
 
 export default function RosterToolbar(p: RosterToolbarProps) {
-  const offShift = findOffShift(p.shifts);
   return (
     <>
       <h1 className="sr-only">Plant Operations Monthly Schedule</h1>
       {/* Action & Filter Bar */}
-      <div
-        className="no-print card mobile-toolbar-compact desktop-only"
-        style={{
-          display: 'flex',
-          gap: 6,
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          marginBottom: 8,
-          padding: '8px 10px',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+      <div className="no-print card mobile-toolbar-compact desktop-only roster-toolbar">
+        <div className="roster-month-nav">
           <button className="btn" onClick={() => p.onGoMonth(-1)} aria-label="Previous month">
             ‹
           </button>
@@ -109,23 +98,21 @@ export default function RosterToolbar(p: RosterToolbarProps) {
           placeholder="Filter operator…"
           value={p.search}
           onChange={(e) => p.onSearchChange(e.target.value)}
-          className="input"
-          style={{ flex: '1 1 140px', maxWidth: 220, minWidth: 0 }}
+          className="input roster-filter"
         />
 
         {p.hasLinkedOp && (
           <button
             type="button"
-            className={`btn ${p.onlyMe ? 'btn-primary' : ''}`}
+            className={`btn roster-only-me ${p.onlyMe ? 'btn-primary' : ''}`}
             aria-pressed={p.onlyMe}
             onClick={p.onToggleOnlyMe}
-            style={{ fontSize: 12.5, fontWeight: 700 }}
           >
             My Schedule
           </button>
         )}
 
-        <div className="desktop-only" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', fontSize: 11.5 }}>
+        <div className="desktop-only roster-coverage">
           <strong className="u-color-var-text" title={p.today}>Today ({formatShortDayDate(p.today)}):</strong>
           <Badge tone="ok" size="sm">{p.todayCoverage.duty} On Duty</Badge>
           <Badge tone="violet" size="sm">{p.todayCoverage.sb} Standby</Badge>
@@ -135,40 +122,22 @@ export default function RosterToolbar(p: RosterToolbarProps) {
 
         <span
           aria-live="polite"
-          className={p.saveState === 'idle' ? 'sr-only' : undefined}
-          style={
-            p.saveState === 'idle'
-              ? undefined
-              : {
-                  minWidth: 72,
-                  fontSize: 12,
-                  color: p.saveState === 'error' ? 'var(--danger)' : p.saveState === 'saved' ? 'var(--ok-fg)' : 'var(--accent)',
-                  fontWeight: 600,
-                }
-          }
+          className={p.saveState === 'idle' ? 'sr-only' : 'roster-save'}
+          data-state={p.saveState}
         >
           {p.saveState === 'saving' ? 'Saving…' : p.saveState === 'saved' ? 'Saved ✓' : p.saveState === 'error' ? 'Not saved' : ''}
         </span>
 
         {p.msg && (
-          <span role="alert" style={{ fontSize: 12, color: 'var(--danger)', fontWeight: 500 }}>
+          <span role="alert" className="roster-save-alert">
             {p.msg}
           </span>
         )}
 
-        <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+        <div className="roster-actions">
           {p.isPropose && (
             <span
-              className="mobile-only-block"
-              style={{
-                padding: '4px 9px',
-                borderRadius: 6,
-                background: 'var(--warn-bg)',
-                color: 'var(--warn-fg)',
-                border: '1px solid var(--warn-border)',
-                fontSize: 11.5,
-                fontWeight: 700,
-              }}
+              className="mobile-only-block roster-mobile-brush"
             >
               Propose · needs approval
             </span>
@@ -241,17 +210,8 @@ export default function RosterToolbar(p: RosterToolbarProps) {
 
       {!p.orgId && (
         <div
-          className="no-print"
+          className="no-print roster-setup-warning"
           role="status"
-          style={{
-            marginBottom: 8,
-            padding: '10px 14px',
-            borderRadius: 8,
-            background: 'var(--warn-bg)',
-            border: '1px solid var(--warn-border)',
-            color: 'var(--warn-fg)',
-            fontSize: 12.5,
-          }}
         >
           Your account is signed in and pending administrator activation / organization assignment.
         </div>
@@ -259,22 +219,8 @@ export default function RosterToolbar(p: RosterToolbarProps) {
 
       {p.showHint && p.canOperate && (
         <div
-          className="no-print"
+          className="no-print roster-hint"
           role="note"
-          style={{
-            marginBottom: 8,
-            padding: '8px 12px',
-            borderRadius: 8,
-            background: 'var(--info-bg)',
-            border: '1px solid var(--info-border)',
-            color: 'var(--info-fg)',
-            fontSize: 12.5,
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            gap: 10,
-            flexWrap: 'wrap',
-          }}
         >
           <span>
             <b>Quick tips:</b>{' '}
@@ -298,31 +244,12 @@ export default function RosterToolbar(p: RosterToolbarProps) {
 
       {/* Shift Legend (shown for viewers or when editing/printing) */}
       {(!p.canOperate || p.editMode) && (
-        <div
-          className="card desktop-only"
-          style={{
-            display: 'flex',
-            gap: 10,
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            marginBottom: 8,
-            padding: '6px 12px',
-            fontSize: 11.5,
-          }}
-        >
-          <strong style={{ color: 'var(--text-secondary)', textTransform: 'uppercase', fontSize: 10.5 }}>Shift Legend:</strong>
+        <div className="card desktop-only roster-legend">
+          <strong className="roster-tool-label">Shift Legend:</strong>
           {p.shifts.map((s) => (
-            <span key={s.id} className="u-9f4ce97">
+            <span key={s.id} className="roster-key-item">
               <span
-                style={{
-                  background: s.background_color,
-                  color: s.text_color,
-                  border: '1px solid var(--border)',
-                  borderRadius: 4,
-                  padding: '1px 6px',
-                  fontWeight: 700,
-                  fontSize: 11,
-                }}
+                className="roster-shift-swatch" style={{ backgroundColor: s.background_color, color: s.text_color }}
               >
                 {formatShiftCode(s.code)}
               </span>
@@ -333,299 +260,24 @@ export default function RosterToolbar(p: RosterToolbarProps) {
         </div>
       )}
 
-      {/* Paint Palette Bar (only shown after clicking Edit / Propose) */}
-      {p.canOperate && p.editMode && (
-        <div
-          className="no-print card"
-          style={{
-            display: 'flex',
-            gap: 5,
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            marginBottom: 8,
-            padding: '7px 12px',
-          }}
-        >
-          {(() => {
-            const primaryModeLabel = p.isPropose
-              ? 'Propose Mode · Draft → Approval'
-              : p.canEdit && p.role === 'manager'
-                ? 'Direct Edit Mode · Live Window'
-                : 'Direct Edit Mode';
-            const modeSelectBg = p.mode === 'copy'
-              ? 'var(--primary)'
-              : p.isPropose
-                ? 'var(--warn-bg)'
-                : p.canEdit && p.role === 'manager'
-                  ? 'var(--ok-bg)'
-                  : 'var(--info-bg)';
-            const modeSelectFg = p.mode === 'copy'
-              ? 'var(--primary-fg)'
-              : p.isPropose
-                ? 'var(--warn-fg)'
-                : p.canEdit && p.role === 'manager'
-                  ? 'var(--ok-fg)'
-                  : 'var(--info-fg)';
-            const modeSelectBorder = p.mode === 'copy'
-              ? 'var(--primary)'
-              : p.isPropose
-                ? 'var(--warn-border)'
-                : p.canEdit && p.role === 'manager'
-                  ? 'var(--ok-border)'
-                  : 'var(--info-border)';
-            const modeTitle = p.mode === 'copy'
-              ? 'Copy existing cell(s) or a multi-day block and paste onto any target date or operator'
-              : p.isPropose
-                ? 'Edits save as draft change requests for admin approval'
-                : p.canEdit && p.role === 'manager'
-                  ? 'Admin edit window is active — changes save directly to the live schedule'
-                  : 'Changes save directly to the live schedule';
-            return (
-              <select
-                aria-label="Roster edit mode"
-                title={modeTitle}
-                value={p.mode === 'copy' ? 'copy' : 'direct'}
-                onChange={(e) => (e.target.value === 'copy' ? p.onToggleCopyMode() : p.setMode('paint'))}
-                style={{
-                  padding: '3px 8px',
-                  borderRadius: 5,
-                  fontSize: 11.5,
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  background: modeSelectBg,
-                  color: modeSelectFg,
-                  border: `1px solid ${modeSelectBorder}`,
-                  marginRight: 2,
-                }}
-              >
-                <option value="direct" className="u-48ab9f6">
-                  {primaryModeLabel}
-                </option>
-                <option value="copy" className="u-48ab9f6">
-                  Copy &amp; Paste Mode
-                </option>
-              </select>
-            );
-          })()}
-
-          <span
-            style={{
-              padding: '3px 9px',
-              borderRadius: 999,
-              background: p.mode === 'copy' ? 'var(--info-bg)' : 'var(--primary)',
-              color: p.mode === 'copy' ? 'var(--info-fg)' : 'var(--primary-fg)',
-              border: p.mode === 'copy' ? '1px solid var(--info-border)' : undefined,
-              fontSize: 11.5,
-              fontWeight: 700,
-              marginRight: 4,
-            }}
-          >
-            {p.mode === 'copy'
-              ? (p.copiedBlock ? `Copied: ${p.copiedBlock.label}` : 'Select cells to copy')
-              : `Brush: ${p.brushLabel}`}
-          </span>
-          {p.mode === 'copy' && p.copiedBlock && (
-            <button
-              type="button"
-              className="btn"
-              onClick={p.onResetCopySource}
-              style={{ padding: '2px 8px', fontSize: 11, fontWeight: 600, marginRight: 2 }}
-            >
-              Pick New Source
-            </button>
-          )}
-
-          <span style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Shifts:</span>
-          {p.shifts.map((s, i) => {
-            const safeFg = s.is_off
-              ? 'var(--text)'
-              : resolveContrastTextColor(s.background_color, s.text_color);
-            const btnBg = s.is_off ? 'var(--surface-muted)' : s.background_color;
-            return (
-              <button
-                key={s.id}
-                className="chip-btn"
-                onClick={() => {
-                  p.setMode('paint');
-                  p.setShiftId(s.id);
-                }}
-                title={i < 9 ? `${s.description ?? formatShiftCode(s.code)} (Key ${i + 1})` : (s.description ?? '')}
-                style={{
-                  padding: '3px 8px',
-                  borderRadius: 5,
-                  fontSize: 11.5,
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  background: btnBg,
-                  color: safeFg,
-                  border: p.mode === 'paint' && p.shiftId === s.id ? '2px solid var(--primary)' : '1px solid var(--border)',
-                }}
-              >
-                {formatShiftCode(s.code)}
-              </button>
-            );
-          })}
-
-          <span className="u-f03c4ac" />
-          <span style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Area / Leave:</span>
-          <button
-            className="chip-btn"
-            onClick={() => {
-              p.setMode('paint');
-              p.setAreaId(null);
-            }}
-            style={{
-              padding: '3px 8px',
-              borderRadius: 5,
-              fontSize: 11.5,
-              fontWeight: 600,
-              cursor: 'pointer',
-              background: 'var(--surface-muted)',
-              color: 'var(--text)',
-              border: p.mode === 'paint' && p.areaId === null ? '2px solid var(--primary)' : '1px solid var(--border)',
-            }}
-          >
-            {DEFAULT_STATION_CODE} (default)
-          </button>
-          {p.areas.map((a) => {
-            const isOffPartner = isOffPartnerArea(a);
-            const areaBg = isOffPartner ? 'var(--surface-muted)' : a.background_color;
-            const areaFg = isOffPartner
-              ? 'var(--text)'
-              : resolveContrastTextColor(a.background_color, a.text_color);
-            return (
-              <button
-                key={a.id}
-                onClick={() => {
-                  p.setMode('paint');
-                  p.setAreaId(a.id);
-                }}
-                title={
-                  isOffPartner
-                    ? `${a.name ?? a.code} (auto-paired with ${formatShiftCode(offShift?.code) || 'OFF'})`
-                    : (a.name ?? '')
-                }
-                className={isOffPartner ? 'cell-leave chip-btn' : 'chip-btn'}
-                style={{
-                  padding: '3px 7px',
-                  borderRadius: 5,
-                  fontSize: 11.5,
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  background: areaBg,
-                  color: areaFg,
-                  border: p.mode === 'paint' && p.areaId === a.id ? '2px solid var(--primary)' : '1px solid var(--border)',
-                }}
-              >
-                {a.code}
-              </button>
-            );
-          })}
-
-          <span className="u-f03c4ac" />
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-            <button
-              className="btn"
-              onClick={() => p.setMode(p.mode === 'standby' ? 'paint' : 'standby')}
-              style={{
-                padding: '3px 9px',
-                fontSize: 11.5,
-                border: p.mode === 'standby' ? '2px solid var(--violet)' : '1px solid var(--border)',
-                background: p.mode === 'standby' ? 'var(--violet-bg)' : 'var(--surface-muted)',
-                color: p.mode === 'standby' ? 'var(--violet-fg)' : 'var(--text)',
-                fontWeight: 700,
-              }}
-            >
-              Standby ({p.standbyType})
-            </button>
-            {p.mode === 'standby' && (
-              <select
-                aria-label="Standby type"
-                value={p.standbyType}
-                onChange={(e) => p.setStandbyType(e.target.value as 'OC' | 'DWP' | 'ERP')}
-                style={{
-                  padding: '3px 6px',
-                  borderRadius: 5,
-                  border: '1px solid var(--violet)',
-                  fontSize: 11.5,
-                  fontWeight: 600,
-                  color: 'var(--violet-fg)',
-                  background: 'var(--surface-muted)',
-                }}
-              >
-                <option value="OC">OC · General</option>
-                <option value="DWP">DWP · Deep Well</option>
-                <option value="ERP">ERP · Electro-Mech</option>
-              </select>
-            )}
-          </div>
-
-          <button
-            className="btn"
-            onClick={() => p.setMode(p.mode === 'erase' ? 'paint' : 'erase')}
-            style={{
-              padding: '3px 9px',
-              fontSize: 11.5,
-              border: p.mode === 'erase' ? '2px solid var(--danger)' : '1px solid var(--border)',
-              background: p.mode === 'erase' ? 'var(--danger-bg)' : 'var(--surface-muted)',
-              color: p.mode === 'erase' ? 'var(--danger-fg)' : 'var(--text)',
-              fontWeight: 600,
-            }}
-          >
-            Clear Cell
-          </button>
-
-          <span style={{ width: 1, height: 18, background: 'var(--border-light)', margin: '0 3px' }} />
-          <button className="btn" onClick={p.onUndo} disabled={!p.canUndo} style={{ padding: '3px 8px', fontSize: 11.5 }} title="Undo (Ctrl+Z)">
-            Undo
-          </button>
-          <button className="btn" onClick={p.onRedo} disabled={!p.canRedo} style={{ padding: '3px 8px', fontSize: 11.5 }} title="Redo (Ctrl+Y)">
-            Redo
-          </button>
-          <div style={{ width: '100%', fontSize: 11.5, color: 'var(--text-secondary)', paddingTop: 2 }}>
-            {p.mode === 'copy'
-              ? p.copyStep === 'select' || !p.copiedBlock
-                ? 'Copy & Paste mode (Step 1 — Copy): click or drag across existing cells to copy a single shift or multi-day block.'
-                : `Copy & Paste mode (Step 2 — Paste): click any target cell to paste ${p.copiedBlock.label} (works across months, Ctrl+Z to undo), or click Pick New Source.`
-              : p.mode === 'paint'
-                ? `Paint mode: click or drag across cells to apply ${p.brushLabel}.`
-                : p.mode === 'standby'
-                  ? `Standby mode: click a cell to toggle ${p.standbyType} standby status.`
-                  : 'Erase mode: click or drag across cells to clear shift assignments.'}
-          </div>
-        </div>
-      )}
+      {p.canOperate && p.editMode && <RosterPalette {...p} />}
 
       {p.canEdit && p.role === 'manager' && p.draftItems.length > 0 && (
         <div
-          className="no-print card"
+          className="no-print card roster-drafts"
           role="status"
-          style={{
-            marginBottom: 8,
-            padding: '8px 12px',
-            borderLeft: '4px solid var(--warn-fg)',
-            background: 'var(--warn-bg)',
-            color: 'var(--warn-fg)',
-            fontSize: 12.5,
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            gap: 10,
-            flexWrap: 'wrap',
-          }}
         >
           <span>
             <strong>Active Edit Window:</strong> edits now apply directly to the live schedule. You still have{' '}
             <b>{p.draftItems.length}</b> unsubmitted draft proposal item{p.draftItems.length === 1 ? '' : 's'} saved from before this window.
           </span>
-          <div className="u-2075ffb">
-            <Link href="/requests" className="btn" style={{ padding: '3px 10px', fontSize: 12, textDecoration: 'none' }}>
+          <div className="roster-draft-actions">
+            <Link href="/requests" className="btn">
               View Requests
             </Link>
             <button
               type="button"
               className="btn"
-              style={{ padding: '3px 10px', fontSize: 12, color: 'var(--danger)' }}
               onClick={p.onDiscardDrafts}
             >
               Discard Drafts
@@ -634,5 +286,170 @@ export default function RosterToolbar(p: RosterToolbarProps) {
         </div>
       )}
     </>
+  );
+}
+
+function RosterPalette(p: RosterToolbarProps) {
+  const offShift = findOffShift(p.shifts);
+  const primaryModeLabel = p.isPropose
+    ? 'Propose Mode · Draft → Approval'
+    : p.canEdit && p.role === 'manager'
+      ? 'Direct Edit Mode · Live Window'
+      : 'Direct Edit Mode';
+  const modeTone = p.mode === 'copy' ? 'copy' : p.isPropose ? 'propose'
+    : p.canEdit && p.role === 'manager' ? 'window' : 'direct';
+  const modeTitle = p.mode === 'copy'
+    ? 'Copy existing cell(s) or a multi-day block and paste onto any target date or operator'
+    : p.isPropose
+      ? 'Edits save as draft change requests for admin approval'
+      : p.canEdit && p.role === 'manager'
+        ? 'Admin edit window is active — changes save directly to the live schedule'
+        : 'Changes save directly to the live schedule';
+  return (
+    <div className="no-print card roster-palette">
+      <select
+        aria-label="Roster edit mode"
+        title={modeTitle}
+        value={p.mode === 'copy' ? 'copy' : 'direct'}
+        onChange={(e) => (e.target.value === 'copy' ? p.onToggleCopyMode() : p.setMode('paint'))}
+        className="roster-mode" data-mode={modeTone}
+      >
+        <option value="direct" className="roster-mode-option">
+          {primaryModeLabel}
+        </option>
+        <option value="copy" className="roster-mode-option">
+          Copy &amp; Paste Mode
+        </option>
+      </select>
+
+      <span
+        className="roster-brush" data-copy={p.mode === 'copy'}
+      >
+        {p.mode === 'copy'
+          ? (p.copiedBlock ? `Copied: ${p.copiedBlock.label}` : 'Select cells to copy')
+          : `Brush: ${p.brushLabel}`}
+      </span>
+      {p.mode === 'copy' && p.copiedBlock && (
+        <button
+          type="button"
+          className="btn roster-reset-copy"
+          onClick={p.onResetCopySource}
+        >
+          Pick New Source
+        </button>
+      )}
+
+      <span className="roster-tool-label">Shifts:</span>
+      {p.shifts.map((s, i) => {
+        const safeFg = s.is_off
+          ? 'var(--text)'
+          : resolveContrastTextColor(s.background_color, s.text_color);
+        const btnBg = s.is_off ? 'var(--surface-muted)' : s.background_color;
+        return (
+          <button
+            key={s.id}
+            className="chip-btn"
+            onClick={() => {
+              p.setMode('paint');
+              p.setShiftId(s.id);
+            }}
+            title={i < 9 ? `${s.description ?? formatShiftCode(s.code)} (Key ${i + 1})` : (s.description ?? '')}
+            aria-pressed={p.mode === 'paint' && p.shiftId === s.id}
+            style={{ backgroundColor: btnBg, color: safeFg }}
+          >
+            {formatShiftCode(s.code)}
+          </button>
+        );
+      })}
+
+      <span className="roster-separator" />
+      <span className="roster-tool-label">Area / Leave:</span>
+      <button
+        className="chip-btn roster-no-area"
+        onClick={() => {
+          p.setMode('paint');
+          p.setAreaId(null);
+        }}
+        aria-pressed={p.mode === 'paint' && p.areaId === null}
+      >
+        {DEFAULT_STATION_CODE} (default)
+      </button>
+      {p.areas.map((a) => {
+        const isOffPartner = isOffPartnerArea(a);
+        const areaBg = isOffPartner ? 'var(--surface-muted)' : a.background_color;
+        const areaFg = isOffPartner
+          ? 'var(--text)'
+          : resolveContrastTextColor(a.background_color, a.text_color);
+        return (
+          <button
+            key={a.id}
+            onClick={() => {
+              p.setMode('paint');
+              p.setAreaId(a.id);
+            }}
+            title={
+              isOffPartner
+                ? `${a.name ?? a.code} (auto-paired with ${formatShiftCode(offShift?.code) || 'OFF'})`
+                : (a.name ?? '')
+            }
+            className={isOffPartner ? 'cell-leave chip-btn roster-area' : 'chip-btn roster-area'}
+            aria-pressed={p.mode === 'paint' && p.areaId === a.id}
+            style={{ backgroundColor: areaBg, color: areaFg }}
+          >
+            {a.code}
+          </button>
+        );
+      })}
+
+      <span className="roster-separator" />
+      <div className="roster-standby-tools">
+        <button
+          className="btn roster-standby"
+          onClick={() => p.setMode(p.mode === 'standby' ? 'paint' : 'standby')}
+          aria-pressed={p.mode === 'standby'}
+        >
+          Standby ({p.standbyType})
+        </button>
+        {p.mode === 'standby' && (
+          <select
+            aria-label="Standby type"
+            value={p.standbyType}
+            onChange={(e) => p.setStandbyType(e.target.value as 'OC' | 'DWP' | 'ERP')}
+            className="roster-standby-type"
+          >
+            <option value="OC">OC · General</option>
+            <option value="DWP">DWP · Deep Well</option>
+            <option value="ERP">ERP · Electro-Mech</option>
+          </select>
+        )}
+      </div>
+
+      <button
+        className="btn roster-erase"
+        onClick={() => p.setMode(p.mode === 'erase' ? 'paint' : 'erase')}
+        aria-pressed={p.mode === 'erase'}
+      >
+        Clear Cell
+      </button>
+
+      <span className="roster-separator roster-separator-light" />
+      <button className="btn roster-history" onClick={p.onUndo} disabled={!p.canUndo} title="Undo (Ctrl+Z)">
+        Undo
+      </button>
+      <button className="btn roster-history" onClick={p.onRedo} disabled={!p.canRedo} title="Redo (Ctrl+Y)">
+        Redo
+      </button>
+      <div className="roster-tool-help">
+        {p.mode === 'copy'
+          ? p.copyStep === 'select' || !p.copiedBlock
+            ? 'Copy & Paste mode (Step 1 — Copy): click or drag across existing cells to copy a single shift or multi-day block.'
+            : `Copy & Paste mode (Step 2 — Paste): click any target cell to paste ${p.copiedBlock.label} (works across months, Ctrl+Z to undo), or click Pick New Source.`
+          : p.mode === 'paint'
+            ? `Paint mode: click or drag across cells to apply ${p.brushLabel}.`
+            : p.mode === 'standby'
+              ? `Standby mode: click a cell to toggle ${p.standbyType} standby status.`
+              : 'Erase mode: click or drag across cells to clear shift assignments.'}
+      </div>
+    </div>
   );
 }

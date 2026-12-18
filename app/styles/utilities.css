@@ -31,7 +31,6 @@
 .u-3c242b2.u-3c242b2{align-items:center;display:inline-flex;gap:6px}
 .u-3ee4d83.u-3ee4d83{align-items:center;display:flex;flex-wrap:wrap;gap:6px;justify-content:space-between}
 .u-4882067.u-4882067{color:var(--text-secondary);font-size:13px;margin:0}
-.u-48ab9f6.u-48ab9f6{background:var(--surface);color:var(--text)}
 .u-4c4b74f.u-4c4b74f{display:flex;flex-wrap:wrap;gap:5px;justify-content:flex-end}
 .u-4c52b31.u-4c52b31{align-items:center;background:var(--surface-muted);color:var(--text-secondary);display:flex;font-size:12px}
 .u-4d65a16.u-4d65a16{display:grid;font-size:13px;gap:4px}
@@ -53,7 +52,6 @@
 .u-6c37eb9.u-6c37eb9{color:var(--text-secondary);font-size:12px;margin-top:2px}
 .u-6f82f3b.u-6f82f3b{display:grid;gap:10px;grid-template-columns:repeat(auto-fit, minmax(min(240px, 100%), 1fr))}
 .u-7185b56.u-7185b56{display:grid;flex:1 1 160px;font-size:13px;gap:4px;min-width:0}
-.u-72f1f73.u-72f1f73{background:var(--header-bg);color:var(--header-fg);min-width:42px;text-align:center;width:42px}
 .u-7407f33.u-7407f33{display:grid;gap:12px;max-width:420px}
 .u-7527bef.u-7527bef{flex:1 1 200px;max-width:300px;min-width:0}
 .u-7783fdb.u-7783fdb{text-align:right;white-space:nowrap}
@@ -69,7 +67,6 @@
 .u-91f6ff1.u-91f6ff1{color:var(--text-muted);text-align:center}
 .u-9393df0.u-9393df0{display:grid;gap:8px;grid-template-columns:repeat(auto-fit, minmax(190px, 1fr))}
 .u-94a5240.u-94a5240{color:var(--text-muted);font-size:12px}
-.u-9f4ce97.u-9f4ce97{align-items:center;display:inline-flex;gap:5px}
 .u-9faf2d7.u-9faf2d7{flex:1 1 130px;font-size:12px;min-width:0;padding:4px 6px}
 .u-a2ffe2c.u-a2ffe2c{align-items:end;display:flex;gap:8px}
 .u-a4f12bb.u-a4f12bb{display:grid;font-size:12px;font-weight:600;gap:4px;min-width:0}
@@ -130,7 +127,6 @@
 .u-e074833.u-e074833{font-weight:700;text-decoration:none}
 .u-e773c31.u-e773c31{align-items:center;display:flex;flex-wrap:wrap;gap:6px}
 .u-e875932.u-e875932{display:grid;gap:12px;max-width:400px}
-.u-f03c4ac.u-f03c4ac{background:var(--border);height:18px;margin:0 3px;width:1px}
 .u-f0bc706.u-f0bc706{display:grid;gap:12px;padding:14px}
 .u-f0f6648.u-f0f6648{align-items:center;display:flex;gap:6px;justify-content:space-between}
 .u-f1fe4eb.u-f1fe4eb{align-items:center;display:flex;gap:8px;justify-content:space-between}
