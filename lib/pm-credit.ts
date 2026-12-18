@@ -53,6 +53,29 @@ export function buildPmActualPerformerIds(
 }
 
 /**
+ * Scopes actual-performer IDs to satisfy the operator PM close RLS/trigger policy:
+ * operators may only credit themselves plus originally assigned operators on the PM task,
+ * while supervisors/admins retain the full performer list (including unlisted substitutes).
+ */
+export function scopePmPerformersForRole(
+  performerIds: readonly string[],
+  opts: {
+    role?: string | null;
+    currentOperatorId?: string | null;
+    assignedOperatorIds?: readonly string[] | null;
+  },
+): string[] {
+  const unique = uniqueOperatorIds(performerIds);
+  const currentOp = typeof opts.currentOperatorId === 'string' ? opts.currentOperatorId.trim() : '';
+  if (opts.role !== 'operator' || !currentOp) {
+    return unique;
+  }
+  const allowed = new Set(uniqueOperatorIds([currentOp, ...(opts.assignedOperatorIds ?? [])]));
+  const scoped = unique.filter((id) => allowed.has(id));
+  return uniqueOperatorIds([currentOp, ...scoped]);
+}
+
+/**
  * Returns the operator IDs credited with completing a PM task:
  * - Non-done tasks credit nobody (`[]`).
  * - Done tasks with explicit `completed_by_operator_ids` credit strictly those actual performers.

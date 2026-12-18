@@ -448,11 +448,12 @@ export default function MobileView(p: {
             if (opts?.linkedWarning) {
               setMsg(opts.linkedWarning);
             }
-            if (linkedPmForLog && !act.is_sample && !opts?.offline && !opts?.pmUpdateFailed) {
+            const completedPmId = act.pm_task_id ?? linkedPmForLog?.id ?? null;
+            if (completedPmId && !act.is_sample && !opts?.offline && !opts?.pmUpdateFailed) {
               const performedByIds = opts?.completedByIds ?? buildPmActualPerformerIds(act.lead_operator_id, act.crew_operator_ids);
               setTasks((prev) =>
                 prev.map((x) =>
-                  x.id === linkedPmForLog.id
+                  x.id === completedPmId
                     ? { ...x, status: 'done', completed_at: effectiveLogDate, completed_by_operator_ids: performedByIds, remarks: act.notes || x.remarks }
                     : x,
                 ),

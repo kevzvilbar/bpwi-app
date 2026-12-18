@@ -3,7 +3,7 @@ import type { DailyActivityRow, LinkedJobOrder, LinkedPmTask } from '@/lib/activ
 import { getErrorMessage } from '@/lib/error-utils';
 import { type GpsSource } from '@/lib/gps-accuracy';
 import { isValidCoordinate } from '@/lib/route-footprints';
-import { buildPmActualPerformerIds, isMissingCompletedByColumnError } from '@/lib/pm-credit';
+import { buildPmActualPerformerIds, isMissingCompletedByColumnError, scopePmPerformersForRole } from '@/lib/pm-credit';
 import { autoLinkPmForActivity, resolveLinkedPmForLogDate } from '@/lib/pm-activity-sync-api';
 import { DAILY_ACTIVITY_LIST_COLUMNS } from '@/lib/query-columns';
 import { computePhotoExpiryIso } from '@/lib/photo-retention';
@@ -290,7 +290,13 @@ export async function persistActivitySubmission(
   let linkedPm = params.linkedPmTask ?? null;
   let pmMoveNote: string | undefined;
   if (!editingActivity?.id && !effectiveIsSample && linkedPm?.id) {
-    const resolved = await resolveLinkedPmForLogDate(sb, linkedPm, params.date, params.pmActivityTypes);
+    const resolved = await resolveLinkedPmForLogDate(
+      sb,
+      linkedPm,
+      payload.activity_date,
+      params.pmActivityTypes,
+      payload.site_or_well,
+    );
     if (resolved.linked.id !== linkedPm.id) {
       linkedPm = resolved.linked;
       pmMoveNote = resolved.note;
@@ -392,13 +398,20 @@ export async function persistActivitySubmission(
     params.leadOpId,
     params.role === 'operator' && params.operatorId ? [...params.crewOpIds, params.operatorId] : params.crewOpIds,
   );
-  let pmPerformers = !effectiveIsSample && linkedPm?.id ? performerIds : undefined;
+  let pmPerformers =
+    !effectiveIsSample && linkedPm?.id
+      ? scopePmPerformersForRole(performerIds, {
+          role: params.role,
+          currentOperatorId: params.operatorId,
+          assignedOperatorIds: linkedPm.assigned_operator_ids,
+        })
+      : undefined;
 
   let pmErrMsg: string | null = null;
   if (!effectiveIsSample && linkedPm?.id) {
     const pmBase = {
       status: 'done' as const,
-      completed_at: params.date,
+      completed_at: payload.activity_date,
       remarks: params.notes.trim() || `Logged via field activity (${params.activityType})`,
     };
     let pmRes = await sb.from('pm_tasks').update({ ...pmBase, completed_by_operator_ids: pmPerformers }).eq('id', linkedPm.id);
@@ -416,10 +429,11 @@ export async function persistActivitySubmission(
       { ...(data as DailyActivityRow), notes: params.notes } as Parameters<typeof autoLinkPmForActivity>[1],
       params.pmActivityTypes,
       performerIds,
+      { role: params.role, operatorId: params.operatorId },
     );
     if (auto.linked) {
       autoLinkedPm = { id: auto.linked.id, title: auto.linked.title };
-      pmPerformers = performerIds;
+      pmPerformers = auto.performerIds;
     } else if (auto.error) {
       pmErrMsg = auto.error;
     }
@@ -445,6 +459,7 @@ export async function persistActivitySubmission(
 
   const savedRow: DailyActivityRow = {
     ...(data as DailyActivityRow),
+    ...(autoLinkedPm ? { pm_task_id: autoLinkedPm.id } : {}),
     ...(sigData !== null ? { signature_data: sigData } : {}),
   };
 

@@ -84,10 +84,10 @@ export async function runCatalogAuditAndReagentGate(ctx: SqlIntegrationContext) 
   });
   assert.ok(health66.checks.length >= 10, 'setup_health() should probe objects from several migrations');
   assert.deepEqual(
-    // 067/068/071/084/085/086/089 objects are redefined by older migrations (042/043/045/049/053/059/060) this test re-runs earlier; all are re-applied and checked at 69g/71e.
+    // 067/068/071/084/085/086/089/091 objects are redefined by older migrations (042/043/045/049/053/059/060) this test re-runs earlier; all are re-applied and checked at 69g/71e.
     // The 076 incident photo policy is likewise overwritten by older storage-policy migrations this test re-runs; re-applied and checked at 69g.
     health66.checks.filter(
-      (c) => !c.ok && c.migration !== 67 && c.migration !== 68 && c.migration !== 71 && c.migration !== 85 && c.migration !== 86 && c.migration !== 89 && c.object !== 'activity-media incident photo upload policy' && c.object !== 'daily_activities lead operator edit policy',
+      (c) => !c.ok && c.migration !== 67 && c.migration !== 68 && c.migration !== 71 && c.migration !== 85 && c.migration !== 86 && c.migration !== 89 && c.migration !== 91 && c.object !== 'activity-media incident photo upload policy' && c.object !== 'daily_activities lead operator edit policy',
     ),
     [],
     'every setup_health() probe must pass once all migrations are applied (fix the probe name if an object was renamed)',
@@ -137,7 +137,7 @@ export async function runCatalogAuditAndReagentGate(ctx: SqlIntegrationContext) 
     runAs(subUserId, async () => {
       const res = await db.query<{ id: string }>(
         `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
-         values ($1, $2, 'chemical_dosing', '2026-12-03', 'Pavia Plant', $3::jsonb, false)
+         values ($1, $2, 'chemical_dosing', (now() at time zone 'Asia/Manila')::date, 'Pavia Plant', $3::jsonb, false)
          returning id`,
         [orgId, subUserId, JSON.stringify(details)],
       );
@@ -183,7 +183,7 @@ export async function runCatalogAuditAndReagentGate(ctx: SqlIntegrationContext) 
       runAs(subUserId, () =>
         db.query(
           `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
-           values ($1, $2, 'water_sampling', '2026-12-03', 'Pavia Plant', '{"chlorineResidual":"0.6"}'::jsonb, false)`,
+           values ($1, $2, 'water_sampling', (now() at time zone 'Asia/Manila')::date, 'Pavia Plant', '{"chlorineResidual":"0.6"}'::jsonb, false)`,
           [orgId, subUserId],
         ),
       ),
@@ -194,7 +194,7 @@ export async function runCatalogAuditAndReagentGate(ctx: SqlIntegrationContext) 
       runAs(subUserId, () =>
         db.query(
           `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
-           values ($1, $2, 'pump_monitoring', '2026-12-03', 'Pavia Plant', '{"chlorineResidual":"0.5","chlorineReagentSachets":0}'::jsonb, false)`,
+           values ($1, $2, 'pump_monitoring', (now() at time zone 'Asia/Manila')::date, 'Pavia Plant', '{"chlorineResidual":"0.5","chlorineReagentSachets":0}'::jsonb, false)`,
           [orgId, subUserId],
         ),
       ),
@@ -205,7 +205,7 @@ export async function runCatalogAuditAndReagentGate(ctx: SqlIntegrationContext) 
       runAs(subUserId, () =>
         db.query(
           `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
-           values ($1, $2, 'chlorine_refill', '2026-12-03', 'Pavia Plant', '{"chemicalType":"Calcium Hypochlorite 70% (granules)","amountAdded":2,"amountUnit":"kg","chlorineResidual":"0.7"}'::jsonb, false)`,
+           values ($1, $2, 'chlorine_refill', (now() at time zone 'Asia/Manila')::date, 'Pavia Plant', '{"chemicalType":"Calcium Hypochlorite 70% (granules)","amountAdded":2,"amountUnit":"kg","chlorineResidual":"0.7"}'::jsonb, false)`,
           [orgId, subUserId],
         ),
       ),
@@ -216,7 +216,7 @@ export async function runCatalogAuditAndReagentGate(ctx: SqlIntegrationContext) 
       runAs(subUserId, () =>
         db.query(
           `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
-           values ($1, $2, 'tank_cleaning', '2026-12-03', 'Pavia Plant Clarifier 1', '{"tankCleaning":{"chlorinePost":"0.4"}}'::jsonb, false)`,
+           values ($1, $2, 'tank_cleaning', (now() at time zone 'Asia/Manila')::date, 'Pavia Plant Clarifier 1', '{"tankCleaning":{"chlorinePost":"0.4"}}'::jsonb, false)`,
           [orgId, subUserId],
         ),
       ),
@@ -227,7 +227,7 @@ export async function runCatalogAuditAndReagentGate(ctx: SqlIntegrationContext) 
   const ws69 = await runAs(subUserId, async () => {
     const ins = await db.query<{ id: string }>(
       `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
-       values ($1, $2, 'water_sampling', '2026-12-03', 'Pavia Plant', '{"chlorineReagentSachets":2,"chlorineResidual":"0.65","turbidityNtu":"0.3"}'::jsonb, false)
+       values ($1, $2, 'water_sampling', (now() at time zone 'Asia/Manila')::date, 'Pavia Plant', '{"chlorineReagentSachets":2,"chlorineResidual":"0.65","turbidityNtu":"0.3"}'::jsonb, false)
        returning id`,
       [orgId, subUserId],
     );
@@ -265,7 +265,7 @@ export async function runCatalogAuditAndReagentGate(ctx: SqlIntegrationContext) 
   const cr69 = await runAs(subUserId, async () => {
     const ins = await db.query<{ id: string }>(
       `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
-       values ($1, $2, 'chlorine_refill', '2026-12-03', 'Pavia Plant Product Tank 1', '{"chemicalType":"Calcium Hypochlorite 70% (granules)","amountAdded":3,"amountUnit":"kg","chlorineReagentSachets":1,"chlorineResidual":"0.8"}'::jsonb, false)
+       values ($1, $2, 'chlorine_refill', (now() at time zone 'Asia/Manila')::date, 'Pavia Plant Product Tank 1', '{"chemicalType":"Calcium Hypochlorite 70% (granules)","amountAdded":3,"amountUnit":"kg","chlorineReagentSachets":1,"chlorineResidual":"0.8"}'::jsonb, false)
        returning id`,
       [orgId, subUserId],
     );
@@ -293,7 +293,7 @@ export async function runCatalogAuditAndReagentGate(ctx: SqlIntegrationContext) 
   const tc69 = await runAs(subUserId, async () => {
     const targetOnly = await db.query<{ id: string }>(
       `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
-       values ($1, $2, 'tank_cleaning', '2026-12-03', 'Pavia Plant Clarifier 1', '{"tankCleaning":{"chlorineDisinfection":"50"}}'::jsonb, false)
+       values ($1, $2, 'tank_cleaning', (now() at time zone 'Asia/Manila')::date, 'Pavia Plant Clarifier 1', '{"tankCleaning":{"chlorineDisinfection":"50"}}'::jsonb, false)
        returning id`,
       [orgId, subUserId],
     );
@@ -301,7 +301,7 @@ export async function runCatalogAuditAndReagentGate(ctx: SqlIntegrationContext) 
 
     const withReagent = await db.query<{ id: string }>(
       `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
-       values ($1, $2, 'tank_cleaning', '2026-12-03', 'Pavia Plant Clarifier 1', '{"chlorineReagentSachets":3,"tankCleaning":{"chlorineReagentSachets":"3","chlorinePre":"0.3","chlorinePost":"0.6"}}'::jsonb, false)
+       values ($1, $2, 'tank_cleaning', (now() at time zone 'Asia/Manila')::date, 'Pavia Plant Clarifier 1', '{"chlorineReagentSachets":3,"tankCleaning":{"chlorineReagentSachets":"3","chlorinePre":"0.3","chlorinePost":"0.6"}}'::jsonb, false)
        returning id`,
       [orgId, subUserId],
     );
@@ -327,7 +327,7 @@ export async function runCatalogAuditAndReagentGate(ctx: SqlIntegrationContext) 
       runAs(mgr1Id, () =>
         db.query(
           `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
-           values ($1, $2, 'water_sampling', '2026-12-03', 'Pavia Plant', '{"chlorineResidual":"0.5"}'::jsonb, true)`,
+           values ($1, $2, 'water_sampling', (now() at time zone 'Asia/Manila')::date, 'Pavia Plant', '{"chlorineResidual":"0.5"}'::jsonb, true)`,
           [orgId, mgr1Id],
         ),
       ),
@@ -336,7 +336,7 @@ export async function runCatalogAuditAndReagentGate(ctx: SqlIntegrationContext) 
   const sampleMovCount69 = await runAs(mgr1Id, async () => {
     const ins = await db.query<{ id: string }>(
       `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
-       values ($1, $2, 'water_sampling', '2026-12-03', 'Pavia Plant', '{"chlorineReagentSachets":2,"chlorineResidual":"0.5"}'::jsonb, true)
+       values ($1, $2, 'water_sampling', (now() at time zone 'Asia/Manila')::date, 'Pavia Plant', '{"chlorineReagentSachets":2,"chlorineResidual":"0.5"}'::jsonb, true)
        returning id`,
       [orgId, mgr1Id],
     );
@@ -355,7 +355,7 @@ export async function runCatalogAuditAndReagentGate(ctx: SqlIntegrationContext) 
   await db.exec(`alter table daily_activities disable trigger trg_daily_activities_chlorine_reagent_gate`);
   const legacyRow = await db.query<{ id: string }>(
     `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
-     values ($1, $2, 'water_sampling', '2026-12-03', 'Pavia Plant', '{"chlorineResidual":"0.5"}'::jsonb, false)
+     values ($1, $2, 'water_sampling', (now() at time zone 'Asia/Manila')::date, 'Pavia Plant', '{"chlorineResidual":"0.5"}'::jsonb, false)
      returning id`,
     [orgId, subUserId],
   );
@@ -377,7 +377,7 @@ export async function runCatalogAuditAndReagentGate(ctx: SqlIntegrationContext) 
   const noSiteLog = await runAs(subUserId, () =>
     db.query<{ id: string }>(
       `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
-       values ($1, $2, 'water_sampling', '2026-12-03', 'Nowhere Unknown Site', '{"chlorineResidual":"0.6","chlorineReagentSachets":2}'::jsonb, false)
+       values ($1, $2, 'water_sampling', (now() at time zone 'Asia/Manila')::date, 'Nowhere Unknown Site', '{"chlorineResidual":"0.6","chlorineReagentSachets":2}'::jsonb, false)
        returning id`,
       [orgId, subUserId],
     ),
@@ -454,7 +454,7 @@ export async function runSecurityHardeningAndOrgChart(ctx: SqlIntegrationContext
     runAs(adminId, () =>
       db.query(
         `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, status, is_sample)
-         values ($1, $2, 'pump_monitoring', '2026-12-03', 'verified', false)`,
+         values ($1, $2, 'pump_monitoring', (now() at time zone 'Asia/Manila')::date, 'verified', false)`,
         [orgId, adminId],
       ),
     ),
@@ -466,7 +466,7 @@ export async function runSecurityHardeningAndOrgChart(ctx: SqlIntegrationContext
     () =>
       db.query<{ id: string }>(
         `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, status, is_sample)
-         values ($1, $2, 'pump_monitoring', '2026-12-03', 'submitted', false)
+         values ($1, $2, 'pump_monitoring', (now() at time zone 'Asia/Manila')::date, 'submitted', false)
          returning id`,
         [orgId, adminId],
       ),
@@ -498,7 +498,7 @@ export async function runSecurityHardeningAndOrgChart(ctx: SqlIntegrationContext
     () =>
       db.query<{ id: string }>(
         `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, status, is_sample)
-         values ($1, $2, 'pump_monitoring', '2026-12-03', 'submitted', false)
+         values ($1, $2, 'pump_monitoring', (now() at time zone 'Asia/Manila')::date, 'submitted', false)
          returning id`,
         [orgId, subUserId],
       ),
@@ -566,7 +566,7 @@ export async function runSecurityHardeningAndOrgChart(ctx: SqlIntegrationContext
       runAs(subUserId, () =>
         db.query(
           `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, gps_lat, gps_lng, is_sample)
-           values ($1, $2, 'pump_monitoring', '2026-12-03', $3, $4, false)`,
+           values ($1, $2, 'pump_monitoring', (now() at time zone 'Asia/Manila')::date, $3, $4, false)`,
           [orgId, subUserId, lat, lng],
         ),
       ),
@@ -579,7 +579,7 @@ export async function runSecurityHardeningAndOrgChart(ctx: SqlIntegrationContext
     () =>
       db.query<{ id: string }>(
         `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, gps_lat, gps_lng, is_sample)
-         values ($1, $2, 'pump_monitoring', '2026-12-03', 10.775, 122.541, false)
+         values ($1, $2, 'pump_monitoring', (now() at time zone 'Asia/Manila')::date, 10.775, 122.541, false)
          returning id`,
         [orgId, subUserId],
       ),
@@ -611,6 +611,8 @@ export async function runSecurityHardeningAndOrgChart(ctx: SqlIntegrationContext
     '087_bulk_job_order_grouped_notifications.sql',
     '088_bulk_job_order_dispatch_roles.sql',
     '089_consumable_movement_notes.sql',
+    '090_one_accomplishment_report_per_shift.sql',
+    '091_allow_pm_task_link_sync.sql',
   ]) {
     await db.exec(fs.readFileSync(path.join(MIGRATIONS_DIR, f), 'utf8'));
   }
@@ -650,15 +652,16 @@ export async function runSecurityHardeningAndOrgChart(ctx: SqlIntegrationContext
   assert.equal(health69.checks.filter((c) => c.migration === 88).length, 1, 'setup_health() should report migration 088 probe');
   assert.equal(health69.checks.filter((c) => c.migration === 89).length, 1, 'setup_health() should report migration 089 probe');
   assert.equal(health69.checks.filter((c) => c.migration === 90).length, 1, 'setup_health() should report migration 090 probe');
+  assert.equal(health69.checks.filter((c) => c.migration === 91).length, 1, 'setup_health() should report migration 091 probe');
   assert.deepEqual(
     health69.checks.filter((c) => !c.ok),
     [],
-    'every setup_health() probe must pass after migration 090',
+    'every setup_health() probe must pass after migration 091',
   );
   assert.deepEqual(
     health69.checks.filter((c) => c.migration >= 67 && c.migration !== 69).map((c) => c.migration),
-    [67, 68, 70, 71, 71, 71, 71, 72, 72, 72, 73, 74, 74, 74, 75, 76, 76, 76, 76, 77, 78, 78, 78, 78, 79, 80, 81, 82, 83, 83, 83, 84, 84, 85, 86, 86, 87, 87, 88, 89, 90],
-    'setup_health() should probe migrations 067, 068, 070, 071, 072, 073, 074, 075, 076, 077, 078, 079, 080, 081, 082, 083, 084, 085, 086, 087, 088, 089 and 090',
+    [67, 68, 70, 71, 71, 71, 71, 72, 72, 72, 73, 74, 74, 74, 75, 76, 76, 76, 76, 77, 78, 78, 78, 78, 79, 80, 81, 82, 83, 83, 83, 84, 84, 85, 86, 86, 87, 87, 88, 89, 90, 91],
+    'setup_health() should probe migrations 067, 068, 070, 071, 072, 073, 074, 075, 076, 077, 078, 079, 080, 081, 082, 083, 084, 085, 086, 087, 088, 089, 090 and 091',
   );
 
   // 82: Future migrations can register a probe row in setup_health_probes without redefining setup_health()

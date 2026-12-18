@@ -27,6 +27,7 @@ import {
 import { runAccomplishmentRemindersAndNudge } from './sql-integration/08-accomplishment-reminders-and-nudge.ts';
 import { runConsumableMovementNotes } from './sql-integration/09-consumable-movement-notes.ts';
 import { runOneAccomplishmentReportPerShift } from './sql-integration/10-one-report-per-shift.ts';
+import { runPmTaskLinkSyncGuard } from './sql-integration/11-pm-task-link-sync.ts';
 
 describe('PGlite SQL migrations (all) execution & security invariants', () => {
   let ctx: SqlIntegrationContext;
@@ -101,5 +102,9 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
 
   it('rejects a second accomplishment report for the same person, date and shift while leaving existing duplicates editable (090)', async () => {
     await runOneAccomplishmentReportPerShift(ctx);
+  });
+
+  it('allows schedulers and department heads to sync daily_activities.pm_task_id within org while blocking cross-org or field edits (091)', async () => {
+    await runPmTaskLinkSyncGuard(ctx);
   });
 });

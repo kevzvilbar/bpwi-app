@@ -9,17 +9,18 @@ This document is the day-one operational handover for incoming maintainers. It c
 - **Setup, env vars & local bootstrap:** [`README.md`](README.md)
 - **Security model, single-tenant architecture, RLS, triggers & RBAC matrix:** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 - **Photo retention & telemetry PII scrub policy:** [`docs/PRIVACY_AND_RETENTION.md`](docs/PRIVACY_AND_RETENTION.md)
-- **Full SQL migration index (`001`–`090`):** [`supabase/migrations/README.md`](supabase/migrations/README.md)
+- **Full SQL migration index (`001`–`091`):** [`supabase/migrations/README.md`](supabase/migrations/README.md)
 
 ---
 
 ## 1. Current Release State & Deployment Action Items
 
-- **Latest database migration:** [`supabase/migrations/090_one_accomplishment_report_per_shift.sql`](supabase/migrations/090_one_accomplishment_report_per_shift.sql)
-- **Action required before deploying frontend:** Apply migrations through `090` via `supabase db push` or the Supabase SQL Editor (full index in [`supabase/migrations/README.md`](supabase/migrations/README.md)). Recent milestone summary:
+- **Latest database migration:** [`supabase/migrations/091_allow_pm_task_link_sync.sql`](supabase/migrations/091_allow_pm_task_link_sync.sql)
+- **Action required before deploying frontend:** Apply migrations through `091` via `supabase db push` or the Supabase SQL Editor (full index in [`supabase/migrations/README.md`](supabase/migrations/README.md)). Recent milestone summary:
 
 | Migration(s) | Key Change & Deployment Notes |
 | --- | --- |
+| `091` | Allows `scheduler` and `manager` (department head) roles to update `daily_activities.pm_task_id` (same-org validated) in `guard_dept_head_real_log_changes()` so "Sync from logs" on `/pm` can link and repair misdated activity-to-PM links without hitting `42501`; registers `091` probe in `setup_health_probes`. |
 | `090` | One accomplishment report per person, per date, per shift: the database now rejects a second report (SQLSTATE `P0409`, `DUPLICATE_SHIFT_REPORT`) while leaving existing duplicates editable and deletable by admins. The Reports tab opens the existing report instead, and a queued offline copy merges into an existing draft/returned report (or is dropped if it was already sent/checked). |
 | `089` | Replaces redundant `"Auto from ..."` consumable ledger notes with structured operational details across bag filter replacements/washing (BF housing numbers, `µm`, non-zero counts), chlorine refills/direct chlorination (Raw/Product/Both breakdown, sub-site, target tank & purpose), PAC/Polymer dosing units, DPD reagent tests (source activity, sample point/tank & Free Cl₂), genset fuel logs, and stock transfers; backfills existing auto-synced rows and registers `089` probe. |
 | `088` | Restricts `create_bulk_job_orders()` to `admin` and `manager`, matching the `job_orders insert` policy; the SECURITY DEFINER RPC previously also let `scheduler` create real job orders. |

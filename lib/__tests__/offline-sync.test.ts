@@ -32,9 +32,18 @@ import {
 type Err = { code?: string; message: string } | null;
 
 /** Minimal in-memory stand-in for the Supabase client calls the sync uses. */
-function fakeSb(opts: { insertFailsOnce?: boolean; updateFailsOnce?: boolean; pmError?: boolean; updateError?: boolean; pmMissingCol?: boolean } = {}) {
+function fakeSb(
+  opts: {
+    insertFailsOnce?: boolean;
+    updateFailsOnce?: boolean;
+    pmError?: boolean;
+    updateError?: boolean;
+    pmMissingCol?: boolean;
+    pmTasks?: Array<Record<string, unknown>>;
+  } = {},
+) {
   const rows = new Map<string, Record<string, unknown>>();
-  const pm: Record<string, unknown>[] = [];
+  const pm: Array<{ table: string; id?: string; patch: Record<string, unknown> }> = [];
   const updates: Array<{
     table: string;
     id: string | undefined;
@@ -80,8 +89,20 @@ function fakeSb(opts: { insertFailsOnce?: boolean; updateFailsOnce?: boolean; pm
           };
         },
         select: () => ({
-          eq: (_c: string, id: string) => ({
-            maybeSingle: async () => ({ data: rows.get(id) ?? null, error: null as Err }),
+          eq: (col: string, val: string) => ({
+            maybeSingle: async () => {
+              if (table === 'pm_tasks' && opts.pmTasks) {
+                const found = opts.pmTasks.find((t) => t.id === val) ?? null;
+                return { data: found, error: null as Err };
+              }
+              return { data: rows.get(val) ?? null, error: null as Err };
+            },
+            gte: () => ({
+              lte: async () => ({
+                data: (opts.pmTasks ?? []).filter((t) => col !== 'status' || t.status === val),
+                error: null as Err,
+              }),
+            }),
           }),
         }),
         update(patch: Record<string, unknown>) {
@@ -127,7 +148,8 @@ function fakeSb(opts: { insertFailsOnce?: boolean; updateFailsOnce?: boolean; pm
               return builder;
             },
             neq: async () => {
-              pm.push({ table, patch });
+              const id = eqFilters.find((f) => f.column === 'id')?.value;
+              pm.push({ table, id, patch });
               return { error: opts.pmError ? ({ message: 'pm failed' } as Err) : null };
             },
             select: runSelect,
@@ -206,6 +228,29 @@ describe('offline activity sync is idempotent', () => {
       remarks: 'x',
       completed_by_operator_ids: ['op-sub', 'op-helper'],
     });
+  });
+
+  it('redirects a queued Dec 17 offline activity linked to a Dec 24 PM onto the matching Dec 17 PM before insert & close', async () => {
+    const f = fakeSb({
+      pmTasks: [
+        { id: 't17', title: 'Genset Monitoring', activity_type: 'GENSET', locations: ['Pavia Plant'], scheduled_date: '2026-12-17', status: 'planned' },
+        { id: 't24', title: 'Genset Monitoring', activity_type: 'GENSET', locations: ['Pavia Plant'], scheduled_date: '2026-12-24', status: 'planned' },
+      ],
+    });
+    const p = {
+      ...payload(),
+      pm_task_id: 't24',
+      activity_type: 'genset_monitoring',
+      activity_date: '2026-12-17',
+      site_or_well: 'Pavia Plant · Genset',
+      lead_operator_id: 'ghelson',
+      crew_operator_ids: ['rheynante'],
+    };
+    const row = await syncQueuedActivity(f.sb, 'q-pm-redirect', p, okUpload);
+    assert.equal(row.pm_task_id, 't17');
+    assert.equal(f.pm.length, 1);
+    assert.equal(f.pm[0].id, 't17');
+    assert.equal(f.pm[0].patch.completed_at, '2026-12-17');
   });
 
   it('updates an existing activity when editingId is set, strips immutable/linked fields, and skips PM/JO side effects', async () => {

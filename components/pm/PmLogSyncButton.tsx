@@ -37,16 +37,23 @@ export default function PmLogSyncButton({ month, today, activityTypes }: Props) 
     setNote(null);
     const res = await syncPmTasksFromActivityLogs(supabaseBrowser, range, activityTypes);
     setBusy(false);
-    if (res.firstError && res.completed === 0) {
+    if (res.firstError && res.completed === 0 && !res.reopened) {
       setNote(`Could not sync: ${res.firstError}`);
       return;
     }
+    const details: string[] = [];
+    if (res.relinked) details.push(`${res.relinked} moved from the wrong day`);
+    if (res.reopened) details.push(`${res.reopened} wrong-day task${res.reopened === 1 ? '' : 's'} reopened`);
+    if (res.failed) details.push(`${res.failed} failed`);
+    const suffix = details.length > 0 ? ` (${details.join(', ')})` : '';
     setNote(
-      res.completed === 0
+      res.completed === 0 && !res.reopened
         ? 'No planned PM tasks have a matching activity log.'
-        : `Marked ${res.completed} PM task${res.completed === 1 ? '' : 's'} done from activity logs${res.relinked ? ` (${res.relinked} moved from the wrong day)` : ''}${res.failed ? ` (${res.failed} failed)` : ''}.`,
+        : res.completed === 0 && res.reopened
+          ? `Reopened ${res.reopened} wrong-day PM task${res.reopened === 1 ? '' : 's'}${res.relinked ? ` (${res.relinked} log${res.relinked === 1 ? '' : 's'} relinked)` : ''}${res.failed ? ` (${res.failed} failed)` : ''}.`
+          : `Marked ${res.completed} PM task${res.completed === 1 ? '' : 's'} done from activity logs${suffix}.`,
     );
-    if (res.completed > 0) router.refresh();
+    if (res.completed > 0 || res.reopened > 0) router.refresh();
   }
 
   return (

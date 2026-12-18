@@ -9,6 +9,8 @@ export interface PmMatchTask {
   locations: string[];
   scheduled_date: string;
   status: 'planned' | 'done' | 'postponed';
+  completed_at?: string | null;
+  assigned_operator_ids?: string[] | null;
 }
 
 /** The activity log fields needed to match it against a PM task. */
@@ -71,6 +73,8 @@ export interface PmMatchOptions {
    * site on one day, which must not spill onto the neighbouring day's task.
    */
   allowAdjacentDays?: boolean;
+  /** Task statuses eligible for matching. Defaults to `['planned']`. */
+  allowedStatuses?: readonly PmMatchTask['status'][];
 }
 
 /**
@@ -86,11 +90,12 @@ export function matchPlannedPmTask(
 ): PmMatchTask | null {
   if (activity.pm_task_id || activity.is_sample || activity.status === 'draft') return null;
   const window = options.allowAdjacentDays === false ? 0 : PM_MATCH_WINDOW_DAYS;
+  const allowedStatuses = options.allowedStatuses ?? ['planned'];
   const fits = tasks
     .map((t) => ({ t, offset: daysBetween(activity.activity_date, t.scheduled_date) }))
     .filter(
       ({ t, offset }) =>
-        t.status === 'planned' &&
+        allowedStatuses.includes(t.status) &&
         Math.abs(offset) <= window &&
         resolveActivityTypeFromPm(t, pmActivityTypes) === activity.activity_type &&
         (t.locations.length === 0 || t.locations.some((l) => siteMatchesPmLocation(l, activity.site_or_well))),

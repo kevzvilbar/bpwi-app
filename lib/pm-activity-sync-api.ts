@@ -1,6 +1,10 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { resolveActivityTypeFromPm } from './activity-types.ts';
-import { isMissingCompletedByColumnError, buildPmActualPerformerIds } from './pm-credit.ts';
+import {
+  isMissingCompletedByColumnError,
+  buildPmActualPerformerIds,
+  scopePmPerformersForRole,
+} from './pm-credit.ts';
 import {
   planPmSyncFromActivities,
   matchPlannedPmTask,
@@ -14,7 +18,7 @@ import {
 
 type PmActivityTypes = Array<{ code: string; label: string; short_label?: string }>;
 
-const PM_MATCH_COLUMNS = 'id, title, activity_type, locations, scheduled_date, status';
+const PM_MATCH_COLUMNS = 'id, title, activity_type, locations, scheduled_date, status, completed_at, assigned_operator_ids';
 const ACTIVITY_MATCH_COLUMNS = 'id, activity_type, activity_date, site_or_well, pm_task_id, status, is_sample, lead_operator_id, crew_operator_ids';
 
 export interface PmActivityLink {
@@ -43,15 +47,61 @@ export async function completePmTaskFromActivity(sb: SupabaseClient, link: PmAct
     res = await sb.from('pm_tasks').update(base).eq('id', link.task.id).eq('status', 'planned');
   }
   if (res.error) return { error: res.error.message };
+  if (link.activity.pm_task_id === link.task.id && !link.relinkFromTaskId) {
+    return { error: null };
+  }
   const unlinked = sb.from('daily_activities').update({ pm_task_id: link.task.id }).eq('id', link.activity.id);
   const act = await (link.relinkFromTaskId ? unlinked.eq('pm_task_id', link.relinkFromTaskId) : unlinked.is('pm_task_id', null));
   return { error: act.error ? act.error.message : null };
+}
+
+/**
+ * Reopens a future-dated PM task that had been wrongly marked done by an earlier-day log,
+ * provided no other real non-draft activity log still points to it.
+ */
+async function reopenWrongDayPmTask(
+  sb: SupabaseClient,
+  wrongTaskId: string,
+  wrongCompletedAt: string,
+): Promise<{ reopened: boolean; error: string | null }> {
+  const others = await sb
+    .from('daily_activities')
+    .select('id')
+    .eq('pm_task_id', wrongTaskId)
+    .eq('is_sample', false)
+    .neq('status', 'draft')
+    .limit(1);
+  if (others.error) return { reopened: false, error: others.error.message };
+  if ((others.data ?? []).length > 0) return { reopened: false, error: null };
+
+  const resetBase = { status: 'planned' as const, completed_at: null, remarks: null };
+  let res = await sb
+    .from('pm_tasks')
+    .update({ ...resetBase, completed_by_operator_ids: [] })
+    .eq('id', wrongTaskId)
+    .eq('status', 'done')
+    .eq('completed_at', wrongCompletedAt);
+  if (isMissingCompletedByColumnError(res.error)) {
+    res = await sb
+      .from('pm_tasks')
+      .update(resetBase)
+      .eq('id', wrongTaskId)
+      .eq('status', 'done')
+      .eq('completed_at', wrongCompletedAt);
+  }
+  if (res.error) return { reopened: false, error: res.error.message };
+  return { reopened: true, error: null };
 }
 
 interface SavedActivityForPm extends PmMatchActivity {
   lead_operator_id?: string | null;
   crew_operator_ids?: string[] | null;
   notes?: string | null;
+}
+
+export interface PmCallerRoleContext {
+  role?: string | null;
+  operatorId?: string | null;
 }
 
 /**
@@ -64,6 +114,7 @@ export async function autoLinkPmForActivity(
   pmActivityTypes?: PmActivityTypes,
   /** Overrides lead + crew from the saved row, e.g. when a logged-in operator is credited too. */
   performerOverride?: string[],
+  callerContext?: PmCallerRoleContext,
 ): Promise<{ linked: PmMatchTask | null; performerIds: string[]; error: string | null }> {
   try {
     const { data, error } = await sb
@@ -88,7 +139,12 @@ export async function autoLinkPmForActivity(
       allowAdjacentDays: !repeat.error && (repeat.data ?? []).length === 0,
     });
     if (!task) return { linked: null, performerIds: [], error: null };
-    const performerIds = performerOverride ?? buildPmActualPerformerIds(activity.lead_operator_id ?? '', activity.crew_operator_ids ?? []);
+    const rawPerformers = performerOverride ?? buildPmActualPerformerIds(activity.lead_operator_id ?? '', activity.crew_operator_ids ?? []);
+    const performerIds = scopePmPerformersForRole(rawPerformers, {
+      role: callerContext?.role,
+      currentOperatorId: callerContext?.operatorId,
+      assignedOperatorIds: task.assigned_operator_ids,
+    });
     const done = await completePmTaskFromActivity(sb, {
       task,
       activity,
@@ -107,6 +163,7 @@ interface LinkedPmLike {
   activity_type: string;
   locations?: string[];
   asset?: string | null;
+  assigned_operator_ids?: string[];
 }
 
 /**
@@ -119,6 +176,7 @@ export async function resolveLinkedPmForLogDate<T extends LinkedPmLike>(
   linked: T,
   logDate: string,
   pmActivityTypes?: PmActivityTypes,
+  siteOverride?: string | null,
 ): Promise<{ linked: T; note?: string }> {
   try {
     const own = await sb.from('pm_tasks').select(PM_MATCH_COLUMNS).eq('id', linked.id).maybeSingle();
@@ -131,7 +189,8 @@ export async function resolveLinkedPmForLogDate<T extends LinkedPmLike>(
       .gte('scheduled_date', shiftIsoDate(logDate, -PM_MATCH_WINDOW_DAYS))
       .lte('scheduled_date', shiftIsoDate(logDate, PM_MATCH_WINDOW_DAYS));
     if (near.error) return { linked };
-    const site = [(linked.locations ?? []).join(', '), linked.asset].filter(Boolean).join(' · ');
+    const fallbackSite = [(linked.locations ?? []).join(', '), linked.asset].filter(Boolean).join(' · ');
+    const site = (siteOverride ?? '').trim() || fallbackSite;
     const match = matchPlannedPmTask(
       { id: 'pending', activity_type: resolveActivityTypeFromPm(linked, pmActivityTypes), activity_date: logDate, site_or_well: site || null },
       (near.data ?? []) as PmMatchTask[],
@@ -139,7 +198,14 @@ export async function resolveLinkedPmForLogDate<T extends LinkedPmLike>(
     );
     if (!match || match.id === linked.id) return { linked };
     return {
-      linked: { ...linked, id: match.id, title: match.title, activity_type: match.activity_type, locations: match.locations },
+      linked: {
+        ...linked,
+        id: match.id,
+        title: match.title,
+        activity_type: match.activity_type,
+        locations: match.locations,
+        assigned_operator_ids: match.assigned_operator_ids ?? linked.assigned_operator_ids,
+      },
       note: `This log counted toward the PM scheduled ${match.scheduled_date}, not the one on ${task.scheduled_date}: a log only completes a PM within a day of its schedule.`,
     };
   } catch {
@@ -147,22 +213,75 @@ export async function resolveLinkedPmForLogDate<T extends LinkedPmLike>(
   }
 }
 
+/**
+ * Resolves a queued offline activity's `pm_task_id` before insert so an offline log started from a
+ * future PM card (e.g. Dec 24) still completes the matching planned task on the log's own day (Dec 17).
+ * Never throws; returns the original `pmTaskId` if lookup fails or no nearer task is planned.
+ */
+export async function resolveOfflinePmTaskId(
+  sb: SupabaseClient,
+  opts: {
+    pmTaskId: string;
+    activityDate: string;
+    activityType: string;
+    siteOrWell?: string | null;
+  },
+): Promise<{ pmTaskId: string; assignedOperatorIds?: string[] | null }> {
+  try {
+    const own = await sb.from('pm_tasks').select(PM_MATCH_COLUMNS).eq('id', opts.pmTaskId).maybeSingle();
+    const task = own.data as PmMatchTask | null;
+    if (own.error || !task) return { pmTaskId: opts.pmTaskId };
+    if (daysBetween(opts.activityDate, task.scheduled_date) <= PM_MATCH_WINDOW_DAYS) {
+      return { pmTaskId: task.id, assignedOperatorIds: task.assigned_operator_ids };
+    }
+    const near = await sb
+      .from('pm_tasks')
+      .select(PM_MATCH_COLUMNS)
+      .eq('status', 'planned')
+      .gte('scheduled_date', shiftIsoDate(opts.activityDate, -PM_MATCH_WINDOW_DAYS))
+      .lte('scheduled_date', shiftIsoDate(opts.activityDate, PM_MATCH_WINDOW_DAYS));
+    if (near.error) return { pmTaskId: task.id, assignedOperatorIds: task.assigned_operator_ids };
+    const site = (opts.siteOrWell ?? '').trim() || (task.locations ?? []).join(', ');
+    const match = matchPlannedPmTask(
+      { id: 'pending', activity_type: opts.activityType || resolveActivityTypeFromPm(task), activity_date: opts.activityDate, site_or_well: site || null },
+      (near.data ?? []) as PmMatchTask[],
+    );
+    if (!match || match.id === task.id) {
+      return { pmTaskId: task.id, assignedOperatorIds: task.assigned_operator_ids };
+    }
+    return { pmTaskId: match.id, assignedOperatorIds: match.assigned_operator_ids };
+  } catch {
+    return { pmTaskId: opts.pmTaskId };
+  }
+}
+
 export interface PmSyncResult {
   completed: number;
-  /** Of `completed`, logs that were linked to a PM on the wrong day and moved to the right one. */
+  /** Of `completed` + relinked-to-done, logs moved from a wrong-day PM to the right one. */
   relinked: number;
+  /** Wrong-day future PM tasks reopened to `planned` after their mislinked log was moved away. */
+  reopened: number;
   failed: number;
   firstError: string | null;
 }
 
 type SyncActivity = PmMatchActivity & { lead_operator_id: string | null; crew_operator_ids: string[] | null };
 
+interface PlannedSyncAction {
+  kind: 'complete' | 'relink_done';
+  task: PmMatchTask;
+  activity: SyncActivity;
+  relinkFromTaskId?: string;
+  reopenWrongTask?: { id: string; completedAt: string };
+}
+
 /**
  * Completes planned PM tasks that have a matching log made in the range (a day either side of it counts), and
- * repairs logs already linked to a PM that is still planned:
- * - linked to a task more than a day after the log: moved to the planned task of the same type and site due
- *   within a day of the log, when there is one;
- * - linked to a task due on or before the log's day (the earlier PM update did not go through): completes it.
+ * repairs logs already linked to a PM on the wrong day or a PM that is still planned:
+ * - linked to a task more than a day after the log (whether that task is still planned or was already marked done
+ *   on the log's date): moves the link to the matching task due within a day of the log, completes it if planned,
+ *   and reopens the wrong-day task back to planned if no other log points to it;
+ * - linked to a task due within a day of the log (or overdue) that is still planned: completes it.
  */
 export async function syncPmTasksFromActivityLogs(
   getClient: () => SupabaseClient,
@@ -183,7 +302,7 @@ export async function syncPmTasksFromActivityLogs(
     sb
       .from('pm_tasks')
       .select(PM_MATCH_COLUMNS)
-      .eq('status', 'planned')
+      .in('status', ['planned', 'done'])
       .gte('scheduled_date', shiftIsoDate(range.from, -PM_MATCH_WINDOW_DAYS))
       .lte('scheduled_date', shiftIsoDate(range.to, PM_MATCH_WINDOW_DAYS))
       .limit(2000),
@@ -191,59 +310,112 @@ export async function syncPmTasksFromActivityLogs(
     activityQuery().not('pm_task_id', 'is', null),
   ]);
   const loadError = tasksRes.error ?? unlinkedRes.error ?? linkedRes.error;
-  if (loadError) return { completed: 0, relinked: 0, failed: 0, firstError: loadError.message };
+  if (loadError) return { completed: 0, relinked: 0, reopened: 0, failed: 0, firstError: loadError.message };
 
-  const tasks = (tasksRes.data ?? []) as PmMatchTask[];
+  const allWindowTasks = (tasksRes.data ?? []) as PmMatchTask[];
+  const plannedTasks = allWindowTasks.filter((t) => t.status === 'planned');
+  const doneTasks = allWindowTasks.filter((t) => t.status === 'done');
   const unlinked = (unlinkedRes.data ?? []) as SyncActivity[];
   const linked = (linkedRes.data ?? []) as SyncActivity[];
-  const links: Array<{ task: PmMatchTask; activity: SyncActivity; relinkFromTaskId?: string }> = [];
+  const actions: PlannedSyncAction[] = [];
 
   const byId = new Map(unlinked.map((a) => [a.id, a]));
-  const pairs: PmActivityPair[] = planPmSyncFromActivities(tasks, unlinked, pmActivityTypes);
-  for (const { task, activity } of pairs) links.push({ task, activity: byId.get(activity.id) ?? (activity as SyncActivity) });
+  const pairs: PmActivityPair[] = planPmSyncFromActivities(plannedTasks, unlinked, pmActivityTypes);
+  for (const { task, activity } of pairs) {
+    actions.push({ kind: 'complete', task, activity: byId.get(activity.id) ?? (activity as SyncActivity) });
+  }
 
-  // Logs whose linked PM is still planned.
+  // Inspect ALL PM tasks referenced by linked logs (both `planned` and already-`done` wrong-day tasks).
   const linkedIds = [...new Set(linked.map((a) => a.pm_task_id).filter((id): id is string => Boolean(id)))];
-  const staleRes = linkedIds.length > 0 ? await sb.from('pm_tasks').select(PM_MATCH_COLUMNS).in('id', linkedIds).eq('status', 'planned') : null;
-  if (staleRes?.error) return { completed: 0, relinked: 0, failed: 0, firstError: staleRes.error.message };
-  const staleById = new Map(((staleRes?.data ?? []) as PmMatchTask[]).map((t) => [t.id, t]));
-  const pool = tasks.filter((t) => !links.some((l) => l.task.id === t.id));
-  const claimed = new Set<string>();
+  const refRes = linkedIds.length > 0 ? await sb.from('pm_tasks').select(PM_MATCH_COLUMNS).in('id', linkedIds) : null;
+  if (refRes?.error) return { completed: 0, relinked: 0, reopened: 0, failed: 0, firstError: refRes.error.message };
+  const refById = new Map(((refRes?.data ?? []) as PmMatchTask[]).map((t) => [t.id, t]));
+  const claimed = new Set<string>(actions.map((a) => a.task.id));
+
   for (const activity of [...linked].sort((a, b) => a.activity_date.localeCompare(b.activity_date) || a.id.localeCompare(b.id))) {
-    const stale = staleById.get(activity.pm_task_id ?? '');
-    if (!stale || claimed.has(stale.id)) continue;
-    if (daysBetween(activity.activity_date, stale.scheduled_date) > PM_MATCH_WINDOW_DAYS) {
+    const current = refById.get(activity.pm_task_id ?? '');
+    if (!current) continue;
+    const isFarAhead = daysBetween(activity.activity_date, current.scheduled_date) > PM_MATCH_WINDOW_DAYS;
+    if (isFarAhead) {
+      const wrongCompletedAt = current.completed_at ?? '';
+      const completedByThisLog =
+        current.status === 'done' &&
+        Boolean(wrongCompletedAt) &&
+        daysBetween(wrongCompletedAt, current.scheduled_date) > PM_MATCH_WINDOW_DAYS &&
+        Math.abs(daysBetween(activity.activity_date, wrongCompletedAt)) <= PM_MATCH_WINDOW_DAYS;
+      const reopenWrongTask = completedByThisLog
+        ? { id: current.id, completedAt: wrongCompletedAt }
+        : undefined;
       const better = matchPlannedPmTask(
         { ...activity, pm_task_id: null },
-        pool.filter((t) => !links.some((l) => l.task.id === t.id)),
+        plannedTasks.filter((t) => !claimed.has(t.id)),
         pmActivityTypes,
       );
-      if (better) links.push({ task: better, activity, relinkFromTaskId: stale.id });
-    } else {
-      claimed.add(stale.id);
-      links.push({ task: stale, activity });
+      if (better) {
+        claimed.add(better.id);
+        actions.push({ kind: 'complete', task: better, activity, relinkFromTaskId: current.id, reopenWrongTask });
+      } else if (reopenWrongTask) {
+        const alreadyCovered = [...doneTasks, ...plannedTasks.filter((t) => claimed.has(t.id))];
+        const existingDone = matchPlannedPmTask(
+          { ...activity, pm_task_id: null },
+          alreadyCovered,
+          pmActivityTypes,
+          { allowedStatuses: ['done', 'planned'] },
+        );
+        if (existingDone && existingDone.id !== current.id) {
+          actions.push({ kind: 'relink_done', task: existingDone, activity, relinkFromTaskId: current.id, reopenWrongTask });
+        }
+      }
+    } else if (current.status === 'planned' && !claimed.has(current.id)) {
+      claimed.add(current.id);
+      actions.push({ kind: 'complete', task: current, activity });
     }
   }
 
   let completed = 0;
   let relinked = 0;
+  let reopened = 0;
   let failed = 0;
   let firstError: string | null = null;
-  for (const { task, activity, relinkFromTaskId } of links) {
-    const res = await completePmTaskFromActivity(sb, {
-      task,
-      activity,
-      relinkFromTaskId,
-      performerIds: buildPmActualPerformerIds(activity.lead_operator_id ?? '', activity.crew_operator_ids ?? []),
-      remarks: `Logged via field activity (${activity.activity_type})`,
-    });
-    if (res.error) {
-      failed += 1;
-      firstError ??= res.error;
-    } else {
+  for (const action of actions) {
+    if (action.kind === 'complete') {
+      const res = await completePmTaskFromActivity(sb, {
+        task: action.task,
+        activity: action.activity,
+        relinkFromTaskId: action.relinkFromTaskId,
+        performerIds: buildPmActualPerformerIds(action.activity.lead_operator_id ?? '', action.activity.crew_operator_ids ?? []),
+        remarks: `Logged via field activity (${action.activity.activity_type})`,
+      });
+      if (res.error) {
+        failed += 1;
+        firstError ??= res.error;
+        continue;
+      }
       completed += 1;
-      if (relinkFromTaskId) relinked += 1;
+      if (action.relinkFromTaskId) relinked += 1;
+    } else {
+      const act = await sb
+        .from('daily_activities')
+        .update({ pm_task_id: action.task.id })
+        .eq('id', action.activity.id)
+        .eq('pm_task_id', action.relinkFromTaskId as string);
+      if (act.error) {
+        failed += 1;
+        firstError ??= act.error.message;
+        continue;
+      }
+      relinked += 1;
+    }
+
+    if (action.reopenWrongTask) {
+      const reo = await reopenWrongDayPmTask(sb, action.reopenWrongTask.id, action.reopenWrongTask.completedAt);
+      if (reo.error) {
+        failed += 1;
+        firstError ??= reo.error;
+      } else if (reo.reopened) {
+        reopened += 1;
+      }
     }
   }
-  return { completed, relinked, failed, firstError };
+  return { completed, relinked, reopened, failed, firstError };
 }

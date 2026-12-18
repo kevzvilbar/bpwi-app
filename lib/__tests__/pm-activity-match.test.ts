@@ -7,7 +7,14 @@ import {
   type PmMatchActivity,
   type PmMatchTask,
 } from '../pm-activity-match.ts';
-import { autoLinkPmForActivity, completePmTaskFromActivity, resolveLinkedPmForLogDate, syncPmTasksFromActivityLogs } from '../pm-activity-sync-api.ts';
+import {
+  autoLinkPmForActivity,
+  completePmTaskFromActivity,
+  resolveLinkedPmForLogDate,
+  resolveOfflinePmTaskId,
+  syncPmTasksFromActivityLogs,
+} from '../pm-activity-sync-api.ts';
+import { scopePmPerformersForRole } from '../pm-credit.ts';
 
 const task = (over: Partial<PmMatchTask> = {}): PmMatchTask => ({
   id: 't1',
@@ -133,7 +140,17 @@ describe('planPmSyncFromActivities', () => {
 
 interface Call { table: string; patch: Record<string, unknown>; filters: string[] }
 
-function fakeClient(opts: { tasks?: unknown[]; acts?: unknown[]; linkedActs?: unknown[]; stale?: unknown[]; own?: unknown; failPmUpdate?: boolean } = {}) {
+function fakeClient(
+  opts: {
+    tasks?: unknown[];
+    acts?: unknown[];
+    linkedActs?: unknown[];
+    stale?: unknown[];
+    own?: unknown;
+    remainingLinked?: unknown[];
+    failPmUpdate?: boolean;
+  } = {},
+) {
   const calls: Call[] = [];
   const client = {
     from(table: string) {
@@ -147,8 +164,14 @@ function fakeClient(opts: { tasks?: unknown[]; acts?: unknown[]; linkedActs?: un
             const data = has('maybeSingle:')
               ? opts.own ?? null
               : table === 'pm_tasks'
-                ? has('in:') ? opts.stale ?? [] : opts.tasks ?? []
-                : has('not:') ? opts.linkedActs ?? [] : opts.acts ?? [];
+                ? has('in:id,')
+                  ? opts.stale ?? []
+                  : opts.tasks ?? []
+                : has('eq:pm_task_id,')
+                  ? opts.remainingLinked ?? []
+                  : has('not:')
+                    ? opts.linkedActs ?? []
+                    : opts.acts ?? [];
             const isUpdate = Object.keys(state.patch).length > 0;
             const result = isUpdate
               ? { data: null, error: table === 'pm_tasks' && opts.failPmUpdate ? { message: 'rls denied', code: '42501' } : null }
@@ -196,7 +219,7 @@ describe('PM sync API', () => {
       acts: [{ ...log(), lead_operator_id: 'op1', crew_operator_ids: ['op2'] }],
     });
     const res = await syncPmTasksFromActivityLogs(() => client, { from: '2026-12-01', to: '2026-12-17' });
-    assert.deepEqual(res, { completed: 1, relinked: 0, failed: 0, firstError: null });
+    assert.deepEqual(res, { completed: 1, relinked: 0, reopened: 0, failed: 0, firstError: null });
     assert.deepEqual(calls[0].patch.completed_by_operator_ids, ['op1', 'op2']);
   });
 
@@ -205,6 +228,30 @@ describe('PM sync API', () => {
     const res = await autoLinkPmForActivity(client, { ...log({ status: 'submitted' }), lead_operator_id: 'op1', crew_operator_ids: [], notes: 'PMS done' }, undefined, ['op1', 'me']);
     assert.equal(res.linked?.id, 't1');
     assert.deepEqual(calls[0].patch, { status: 'done', completed_at: '2026-12-17', remarks: 'PMS done', completed_by_operator_ids: ['op1', 'me'] });
+  });
+
+  it('scopes operator-role auto-link performers to the closing operator plus originally assigned operators (028 RLS)', async () => {
+    const assignedTask = task({ assigned_operator_ids: ['rheynante', 'exo', 'franz', 'ghelson'] });
+    const { client, calls } = fakeClient({ tasks: [assignedTask] });
+    const res = await autoLinkPmForActivity(
+      client,
+      { ...log({ status: 'submitted' }), lead_operator_id: 'ghelson', crew_operator_ids: ['jose', 'rheynante'], notes: 'Genset PMS' },
+      undefined,
+      ['ghelson', 'jose', 'rheynante'],
+      { role: 'operator', operatorId: 'ghelson' },
+    );
+    assert.equal(res.linked?.id, 't1');
+    assert.deepEqual(res.performerIds, ['ghelson', 'rheynante']);
+    assert.deepEqual(calls[0].patch.completed_by_operator_ids, ['ghelson', 'rheynante']);
+    // Admin/scheduler keeps full crew list including unassigned helper
+    assert.deepEqual(
+      scopePmPerformersForRole(['ghelson', 'jose', 'rheynante'], {
+        role: 'admin',
+        currentOperatorId: 'admin-op',
+        assignedOperatorIds: ['rheynante', 'ghelson'],
+      }),
+      ['ghelson', 'jose', 'rheynante'],
+    );
   });
 
   it('auto-link takes the next day\'s task, unless a repeat log already exists that day', async () => {
@@ -229,10 +276,10 @@ describe('PM links to the wrong day', () => {
   const t24 = task({ id: 't24', scheduled_date: '2026-12-24' });
   const linkedTo = (id: string) => ({ ...log(), pm_task_id: id, lead_operator_id: 'op1', crew_operator_ids: [] });
 
-  it('sync moves a Dec 17 log linked to the Dec 24 task onto the Dec 17 task and completes it', async () => {
+  it('sync moves a Dec 17 log linked to the planned Dec 24 task onto the Dec 17 task and completes it', async () => {
     const { client, calls } = fakeClient({ tasks: [t17], linkedActs: [linkedTo('t24')], stale: [t24] });
     const res = await syncPmTasksFromActivityLogs(() => client, { from: '2026-12-01', to: '2026-12-18' });
-    assert.deepEqual(res, { completed: 1, relinked: 1, failed: 0, firstError: null });
+    assert.deepEqual(res, { completed: 1, relinked: 1, reopened: 0, failed: 0, firstError: null });
     assert.equal(calls[0].table, 'pm_tasks');
     assert.ok(calls[0].filters.includes('eq:id,t17'));
     assert.equal(calls[1].table, 'daily_activities');
@@ -240,28 +287,98 @@ describe('PM links to the wrong day', () => {
     assert.ok(calls[1].filters.includes('eq:pm_task_id,t24'), 'only moves a link that still points at the wrong task');
   });
 
+  it('sync repairs a Dec 17 log that already marked the Dec 24 task done: completes Dec 17, relinks log, and reopens Dec 24', async () => {
+    const t24Done = task({ id: 't24', scheduled_date: '2026-12-24', status: 'done', completed_at: '2026-12-17' });
+    const { client, calls } = fakeClient({ tasks: [t17], linkedActs: [linkedTo('t24')], stale: [t24Done] });
+    const res = await syncPmTasksFromActivityLogs(() => client, { from: '2026-12-01', to: '2026-12-18' });
+    assert.deepEqual(res, { completed: 1, relinked: 1, reopened: 1, failed: 0, firstError: null });
+    assert.equal(calls[0].table, 'pm_tasks');
+    assert.ok(calls[0].filters.includes('eq:id,t17'));
+    assert.equal(calls[0].patch.status, 'done');
+    assert.equal(calls[1].table, 'daily_activities');
+    assert.deepEqual(calls[1].patch, { pm_task_id: 't17' });
+    assert.equal(calls[2].table, 'pm_tasks');
+    assert.ok(calls[2].filters.includes('eq:id,t24'));
+    assert.ok(calls[2].filters.includes('eq:status,done'));
+    assert.ok(calls[2].filters.includes('eq:completed_at,2026-12-17'));
+    assert.deepEqual(calls[2].patch, { status: 'planned', completed_at: null, remarks: null, completed_by_operator_ids: [] });
+  });
+
+  it('sync also reopens Dec 24 when a Dec 17 log had stamped completed_at as Dec 18 (legacy today bug)', async () => {
+    const t24DoneNextDay = task({ id: 't24', scheduled_date: '2026-12-24', status: 'done', completed_at: '2026-12-18' });
+    const { client, calls } = fakeClient({ tasks: [t17], linkedActs: [linkedTo('t24')], stale: [t24DoneNextDay] });
+    const res = await syncPmTasksFromActivityLogs(() => client, { from: '2026-12-01', to: '2026-12-18' });
+    assert.deepEqual(res, { completed: 1, relinked: 1, reopened: 1, failed: 0, firstError: null });
+    assert.ok(calls[2].filters.includes('eq:completed_at,2026-12-18'));
+  });
+
+  it('sync relinks and reopens Dec 24 even if Dec 17 was already marked done', async () => {
+    const t17Done = task({ id: 't17', scheduled_date: '2026-12-17', status: 'done', completed_at: '2026-12-17' });
+    const t24Done = task({ id: 't24', scheduled_date: '2026-12-24', status: 'done', completed_at: '2026-12-17' });
+    const { client, calls } = fakeClient({ tasks: [t17Done], linkedActs: [linkedTo('t24')], stale: [t24Done] });
+    const res = await syncPmTasksFromActivityLogs(() => client, { from: '2026-12-01', to: '2026-12-18' });
+    assert.deepEqual(res, { completed: 0, relinked: 1, reopened: 1, failed: 0, firstError: null });
+    assert.equal(calls[0].table, 'daily_activities');
+    assert.deepEqual(calls[0].patch, { pm_task_id: 't17' });
+    assert.equal(calls[1].table, 'pm_tasks');
+    assert.ok(calls[1].filters.includes('eq:id,t24'));
+    assert.equal(calls[1].patch.status, 'planned');
+  });
+
+  it('sync does not reopen Dec 24 when it was completed on Dec 24 or another activity still points to it', async () => {
+    const t24DoneProperly = task({ id: 't24', scheduled_date: '2026-12-24', status: 'done', completed_at: '2026-12-24' });
+    const r1 = await syncPmTasksFromActivityLogs(
+      () => fakeClient({ tasks: [t17], linkedActs: [linkedTo('t24')], stale: [t24DoneProperly] }).client,
+      { from: '2026-12-01', to: '2026-12-18' },
+    );
+    assert.deepEqual(r1, { completed: 1, relinked: 1, reopened: 0, failed: 0, firstError: null });
+
+    const t24DoneWrong = task({ id: 't24', scheduled_date: '2026-12-24', status: 'done', completed_at: '2026-12-17' });
+    const r2 = await syncPmTasksFromActivityLogs(
+      () => fakeClient({ tasks: [t17], linkedActs: [linkedTo('t24')], stale: [t24DoneWrong], remainingLinked: [{ id: 'other-act' }] }).client,
+      { from: '2026-12-01', to: '2026-12-18' },
+    );
+    assert.deepEqual(r2, { completed: 1, relinked: 1, reopened: 0, failed: 0, firstError: null });
+  });
+
   it('sync leaves a far-ahead link alone when no task is due within a day of the log', async () => {
     const { client, calls } = fakeClient({ tasks: [], linkedActs: [linkedTo('t24')], stale: [t24] });
     const res = await syncPmTasksFromActivityLogs(() => client, { from: '2026-12-01', to: '2026-12-18' });
-    assert.deepEqual(res, { completed: 0, relinked: 0, failed: 0, firstError: null });
+    assert.deepEqual(res, { completed: 0, relinked: 0, reopened: 0, failed: 0, firstError: null });
     assert.equal(calls.length, 0);
   });
 
   it('sync completes a linked task that is due on the log day but was never marked done', async () => {
     const { client, calls } = fakeClient({ tasks: [t17], linkedActs: [linkedTo('t17')], stale: [t17] });
     const res = await syncPmTasksFromActivityLogs(() => client, { from: '2026-12-01', to: '2026-12-18' });
-    assert.deepEqual(res, { completed: 1, relinked: 0, failed: 0, firstError: null });
+    assert.deepEqual(res, { completed: 1, relinked: 0, reopened: 0, failed: 0, firstError: null });
+    assert.equal(calls.length, 1, 'should not redundantly update daily_activities when pm_task_id already matches');
     assert.ok(calls[0].filters.includes('eq:id,t17'));
   });
 
-  const card = { id: 't24', title: 'Genset Monitoring', activity_type: 'GENSET', locations: ['Pavia Plant'], asset: 'Genset' };
+  const card: { id: string; title: string; activity_type: string; locations: string[]; asset: string; assigned_operator_ids?: string[] } = {
+    id: 't24', title: 'Genset Monitoring', activity_type: 'GENSET', locations: ['Pavia Plant'], asset: 'Genset',
+  };
 
-  it('a log saved from the Dec 24 card on Dec 17 counts toward the Dec 17 task', async () => {
-    const { client } = fakeClient({ own: t24, tasks: [t17] });
-    const res = await resolveLinkedPmForLogDate(client, card, '2026-12-17');
+  it('a log saved from the Dec 24 card on Dec 17 counts toward the Dec 17 task and keeps its assigned operators', async () => {
+    const t17WithCrew = task({ id: 't17', scheduled_date: '2026-12-17', assigned_operator_ids: ['ghelson', 'rheynante'] });
+    const { client } = fakeClient({ own: t24, tasks: [t17WithCrew] });
+    const res = await resolveLinkedPmForLogDate(client, card, '2026-12-17', undefined, 'Pavia Plant · Genset');
     assert.equal(res.linked.id, 't17');
     assert.equal(res.linked.asset, 'Genset');
+    assert.deepEqual(res.linked.assigned_operator_ids, ['ghelson', 'rheynante']);
     assert.match(res.note ?? '', /2026-12-17.*2026-12-24/);
+  });
+
+  it('resolveOfflinePmTaskId redirects a queued Dec 17 log from Dec 24 to Dec 17', async () => {
+    const { client } = fakeClient({ own: t24, tasks: [t17] });
+    const resolved = await resolveOfflinePmTaskId(client, {
+      pmTaskId: 't24',
+      activityDate: '2026-12-17',
+      activityType: 'genset_monitoring',
+      siteOrWell: 'Pavia Plant · Genset',
+    });
+    assert.equal(resolved.pmTaskId, 't17');
   });
 
   it('keeps the card\'s task when it is due within a day, is overdue, or nothing nearer is planned', async () => {
