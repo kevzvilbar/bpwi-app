@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { before, describe, it } from 'node:test';
+import { runRecoveryDrill } from './sql-integration/recovery.ts';
 import {
   createMigratedTestContext,
   replayAllMigrationsInOrder,
@@ -131,5 +132,9 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
       [],
       'every setup_health() probe must still pass after replaying all migrations in order',
     );
+  });
+
+  it('restores a populated database archive with working schema probes and isolated writes', async () => {
+    await runRecoveryDrill(ctx);
   });
 });

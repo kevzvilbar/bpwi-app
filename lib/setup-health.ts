@@ -4,6 +4,8 @@
  * Uses zero `@/` imports so Node's native test runner executes it directly.
  */
 
+import { isValidAlertWebhookUrl } from './logger.ts';
+
 export interface SetupHealthCheck {
   migration: number;
   object: string;
@@ -23,8 +25,18 @@ export interface SetupIssue {
 }
 
 /** Summarizes failing schema probes, e.g. "Migration(s) 059, 061 not fully applied (user_signatures, nwrb_sources)". */
-export function describeSchemaHealth(h: Partial<SetupHealth> | null | undefined): SetupIssue | null {
-  const failing = (h?.checks ?? []).filter((c) => c && c.ok === false);
+export function describeSchemaHealth(h: unknown, error?: { code?: string } | null): SetupIssue | null {
+  if (error?.code === 'PGRST202' || error?.code === '42883') return schemaProbeMissingIssue();
+  if (error) {
+    return { area: 'schema', severity: 'error', message: 'The setup_health() database check failed. Check database connectivity and RPC permissions.' };
+  }
+  const checks = (h as Partial<SetupHealth> | null)?.checks;
+  if (!Array.isArray(checks) || !checks.length || !checks.every(c =>
+    c && Number.isInteger(c.migration) && typeof c.object === 'string' && c.object.trim() && typeof c.ok === 'boolean'
+  )) {
+    return { area: 'schema', severity: 'error', message: 'The setup_health() database check returned empty or invalid results. Verify the deployed migrations.' };
+  }
+  const failing = checks.filter(c => !c.ok);
   if (failing.length === 0) return null;
   const migrations = [...new Set(failing.map((c) => Number(c.migration)))].sort((a, b) => a - b);
   const objects = failing.map((c) => c.object);
@@ -74,6 +86,15 @@ export function evaluateServerEnv(
         severity: 'error',
         message:
           'CRON_SECRET is not set: the daily /api/activities/purge-photos cron cannot authenticate, so photo and telemetry retention will not run.',
+      });
+    }
+    if (!isValidAlertWebhookUrl(env.ALERT_WEBHOOK_URL, 'production')) {
+      issues.push({
+        area: 'env',
+        severity: 'warn',
+        message: isSet('ALERT_WEBHOOK_URL')
+          ? 'ALERT_WEBHOOK_URL is invalid. Configure a public HTTPS webhook to receive operational alerts.'
+          : 'ALERT_WEBHOOK_URL is unset. Operational alerts are only recorded in server logs.',
       });
     }
     if (isTrue('CSP_REPORT_ONLY')) {

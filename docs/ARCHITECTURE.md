@@ -77,10 +77,16 @@ All UI and helper checks derive from `computePermissions(ctx)` in `lib/permissio
 ## 4. Operations & Disaster Recovery Runbook
 
 ### 4.1 Database Backups & Restore
-- **Primary Backup / PITR:** Managed by Supabase automated daily backups and Point-in-Time Recovery (PITR) on the linked Postgres project.
+- **Hosted recovery coverage.** Check the actual Supabase project for the newest completed backup, retention window and available point-in-time recovery options. Record the latest recoverable time and compare it with the team's acceptable data loss. Track separately how to recover the files referenced by photo and signature records.
+- **Automated local drill.** Run `node --test lib/__tests__/sql-integration.test.ts`. After migration replay, the suite archives the populated PGlite database in memory and restores it into a fresh instance. It compares every test row in operators, user profiles and daily activities, runs the application schema probes and commits an isolated test write. This drill covers synthetic Postgres data only.
+- **Hosted drill.** Restore an approved backup to an isolated recovery project with outbound notifications and production integrations disabled. Record the source backup time, start and completion times, operator and recovery target. Verify the restored schema through the admin setup check, compare representative operator, activity and schedule records with the backup inventory, and open a recovered attachment. Confirm a disposable edit persists only in the recovery project. Record missing records or files and time to usable service before declaring the drill successful. Keep production traffic on its existing project during the drill.
 - **Idempotent JSON Import (`POST /api/import`):** Admins with an active session cookie can import or replay JSON backups (`operators`, `shift_types`, `area_codes`, `schedule_assignments`, `standby_assignments`, `pm_tasks`). Payloads are capped at 10 MB and validated via `validateImportPayload`.
 
 ### 4.2 Scheduled Maintenance & Retention Jobs
+
+The daily setup check reports `alertDelivered` as `null` when no notification was needed, `true` when the webhook accepted the request, or `false` when delivery did not succeed. An unset webhook produces a production warning. A configured webhook that fails during an alert makes the scheduled check return HTTP 500, even for a warning. Inspect server logs for `alert_delivery_failed` and the HTTP status or transport error. Monitor cron failures independently of that webhook.
+
+For a delivery drill, use an isolated staging deployment with a designated test receiver. Trigger a known setup warning, confirm the event arrives at the intended destination, then remove the warning and confirm a clean check. A clean check alone does not exercise delivery. Keep webhook URLs and authorization headers out of incident notes.
 | Job | Trigger / Schedule | Mechanism | Purpose |
 | --- | --- | --- | --- |
 | Hourly Sample Purge | `pg_cron` `bpwi-purge-expired-samples` (`15 * * * *`) | `public.purge_expired_sample_records()` (`035`, `037`) | Deletes expired 24h `is_sample` rows across 4 log tables; queues Storage paths in `sample_photo_cleanup`. Monitored by `sample_cleanup_health()`. |

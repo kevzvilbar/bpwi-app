@@ -111,8 +111,13 @@ export async function sendOperationalAlert(
       // A validated public webhook must not be able to bounce the request to a private host.
       redirect: 'error',
     });
+    if (!res.ok) {
+      logWarn('alert_delivery_failed', event, { status: res.status });
+    }
     return { delivered: res.ok };
   } catch {
+    // Transport errors can contain the webhook URL, including its secret path.
+    logWarn('alert_delivery_failed', event, { reason: 'transport_error' });
     return { delivered: false };
   }
 }

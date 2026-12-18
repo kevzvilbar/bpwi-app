@@ -3,8 +3,6 @@ import { getAuthProfile } from '@/lib/profile';
 import {
   describeSchemaHealth,
   evaluateServerEnv,
-  schemaProbeMissingIssue,
-  type SetupHealth,
   type SetupIssue,
 } from '@/lib/setup-health';
 
@@ -22,15 +20,8 @@ export async function GET() {
   const issues: SetupIssue[] = [];
 
   const { data, error } = await sb.rpc('setup_health');
-  if (error) {
-    // Function missing (migration 066 not applied) is itself a setup issue; other errors stay silent.
-    if (error.code === 'PGRST202' || error.code === '42883' || /setup_health/i.test(error.message ?? '')) {
-      issues.push(schemaProbeMissingIssue());
-    }
-  } else {
-    const schema = describeSchemaHealth(data as SetupHealth | null);
-    if (schema) issues.push(schema);
-  }
+  const schema = describeSchemaHealth(data, error);
+  if (schema) issues.push(schema);
 
   issues.push(...evaluateServerEnv(process.env, process.env.NODE_ENV));
 

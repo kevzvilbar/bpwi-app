@@ -15,6 +15,22 @@ describe('structured logger and operational alerting', () => {
     assert.equal(isValidAlertWebhookUrl('javascript:alert(1)', 'production'), null);
   });
 
+  it('reports rejected and unreachable deliveries without logging webhook URLs or response bodies', async t => {
+    const sink = t.mock.method(console, 'warn', () => {});
+    const webhookUrl = 'https://alerts.example.com/private-token';
+    for (const fetchImpl of [
+      async () => new Response('private-body', { status: 503 }),
+      async () => { throw new Error(webhookUrl); },
+    ]) {
+      const result = await sendOperationalAlert('test_delivery', {}, { webhookUrl, fetchImpl });
+      assert.equal(result.delivered, false);
+    }
+    const warnings = sink.mock.calls.map(call => JSON.parse(String(call.arguments[0])));
+    assert.deepEqual(warnings.map(w => w.meta), [{ status: 503 }, { reason: 'transport_error' }]);
+    assert.ok(warnings.every(w => w.tag === 'alert_delivery_failed'));
+    assert.doesNotMatch(JSON.stringify(warnings), /private-token|private-body/);
+  });
+
   it('delivers webhook alerts without throwing when configured or failing', async () => {
     const received: Array<{ url: string; body: Record<string, unknown> }> = [];
     const okFetch = (async (url: string | URL | Request, init?: RequestInit) => {

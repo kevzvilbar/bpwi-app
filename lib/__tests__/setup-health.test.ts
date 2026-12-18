@@ -3,9 +3,23 @@ import assert from 'node:assert/strict';
 import { describeSchemaHealth, evaluateServerEnv, schemaProbeMissingIssue } from '../setup-health.ts';
 
 describe('describeSchemaHealth', () => {
-  it('returns null when every probe passes or there is no data', () => {
-    assert.equal(describeSchemaHealth(null), null);
-    assert.equal(describeSchemaHealth({ checks: [] }), null);
+  it('reports missing, empty or malformed results as failed checks', () => {
+    for (const result of [null, {}, { checks: [] }, { checks: 'invalid' }, { checks: [null] },
+      { checks: [{ migration: 94, object: 'probe', ok: 'true' }] }]) {
+      assert.equal(describeSchemaHealth(result)?.severity, 'error');
+    }
+  });
+
+  it('distinguishes missing probes from RPC failures and omits raw errors', () => {
+    const raw = { code: '42501', message: 'secret database details' };
+    assert.equal(describeSchemaHealth(null, raw)?.severity, 'error');
+    assert.doesNotMatch(JSON.stringify(describeSchemaHealth(null, raw)), /secret database/);
+    for (const code of ['PGRST202', '42883']) {
+      assert.deepEqual(describeSchemaHealth(null, { code }), schemaProbeMissingIssue());
+    }
+  });
+
+  it('returns null when every probe passes', () => {
     assert.equal(
       describeSchemaHealth({ checks: [{ migration: 59, object: 'user_signatures', ok: true }] }),
       null,
@@ -39,11 +53,22 @@ describe('evaluateServerEnv', () => {
   const fullProd = {
     SUPABASE_SECRET_KEY: 'x',
     CRON_SECRET: 'y',
+    ALERT_WEBHOOK_URL: 'https://alerts.example.com/webhook',
     OSRM_BASE_URL: 'https://osrm.example.com',
   };
 
   it('is quiet for a fully configured production environment', () => {
     assert.deepEqual(evaluateServerEnv(fullProd, 'production'), []);
+  });
+
+  it('warns about missing or invalid production alerting without including webhook contents', () => {
+    for (const value of [undefined, '   ', 'http://alerts.example.com/secret-token']) {
+      const issues = evaluateServerEnv({ ...fullProd, ALERT_WEBHOOK_URL: value }, 'production');
+      assert.equal(issues.length, 1);
+      assert.equal(issues[0].severity, 'warn');
+      assert.match(issues[0].message, /ALERT_WEBHOOK_URL/);
+      assert.doesNotMatch(issues[0].message, /secret-token/);
+    }
   });
 
   it('reports missing required secrets as errors in production, by name only', () => {
