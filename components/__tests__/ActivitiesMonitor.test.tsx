@@ -172,6 +172,7 @@ function renderMonitor(overrides: Partial<React.ComponentProps<typeof Activities
       orgName="BPWI"
       userId="u-mgr"
       role="manager"
+      canDispatchJobOrders
       operatorId={null}
       canLogActivity={false}
       canLogSampleActivity={false}

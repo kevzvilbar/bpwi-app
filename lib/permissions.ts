@@ -26,6 +26,7 @@ export function computePermissions(ctx: PermissionContext) {
     canClosePm: isAdmin || isScheduler || isOperator || hasGrant,
     canLogActivity: isAdmin || isOperator,
     canLogSampleActivity: isAdmin || isManager,
+    canDispatchJobOrders: isAdmin || isManager,
     canVerifyActivity: isAdmin || isScheduler || isManager,
     canViewOrgChart: isAdmin || isScheduler || isManager,
     canEditOrgChart: isAdmin || isManager,

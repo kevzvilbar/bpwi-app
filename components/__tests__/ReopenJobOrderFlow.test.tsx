@@ -93,8 +93,7 @@ describe('Reopen Job Order flows', () => {
     const sharedProps = {
       orgId: 'org-1',
       userId: 'u-admin',
-      canManageJo: true,
-      canManageRealJo: true,
+      canDispatchJobOrders: true,
       canLogActivity: true,
       joFilter: 'completed' as const,
       onChangeJoFilter: vi.fn(),
@@ -111,7 +110,7 @@ describe('Reopen Job Order flows', () => {
       onBannerMsg: vi.fn(),
     };
 
-    const { rerender } = render(<JobOrdersTab {...sharedProps} role="operator" canManageJo={false} canManageRealJo={false} />);
+    const { rerender } = render(<JobOrdersTab {...sharedProps} role="operator" canDispatchJobOrders={false} />);
     expect(screen.queryByRole('button', { name: 'Reopen JO' })).not.toBeInTheDocument();
 
     rerender(<JobOrdersTab {...sharedProps} role="admin" />);
@@ -167,8 +166,7 @@ describe('Reopen Job Order flows', () => {
     const baseProps = {
       orgId: 'org-1',
       userId: 'u-op',
-      canManageJo: true,
-      canManageRealJo: true,
+      canDispatchJobOrders: true,
       canLogActivity: true,
       joFilter: 'open' as const,
       onChangeJoFilter: vi.fn(),
@@ -184,14 +182,16 @@ describe('Reopen Job Order flows', () => {
       onBannerMsg: vi.fn(),
     };
 
-    const { rerender } = render(<JobOrdersTab {...baseProps} role="operator" canManageJo={false} canManageRealJo={false} />);
+    const { rerender } = render(<JobOrdersTab {...baseProps} role="operator" canDispatchJobOrders={false} />);
     expect(screen.getByRole('region', { name: 'Job orders list' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Submit JO' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Complete JO' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Verify & Close' })).not.toBeInTheDocument();
 
     // Filter counts render, Switch to Cards view via pill toggle, and check supervisor Verify & Close / Return + manual JO Number
-    rerender(<JobOrdersTab {...baseProps} joCounts={{ open: 2, submitted: 1, completed: 0, all: 2 }} role="scheduler" userId="u-sched" canManageJo={false} canManageRealJo={false} />);
+    rerender(<JobOrdersTab {...baseProps} joCounts={{ open: 2, submitted: 1, completed: 0, all: 2 }} role="scheduler" userId="u-sched" canDispatchJobOrders={false} />);
+    expect(screen.queryByRole('button', { name: 'Bulk Import' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '+ Dispatch Job Order' })).not.toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Open (2)' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'For Verification (1)' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Verify & Close' })).toBeInTheDocument();

@@ -53,11 +53,10 @@ function fmtDateTimeManila(iso: string | null | undefined) {
 interface JobOrdersTabProps {
   orgId: string;
   userId: string;
-  canManageJo: boolean;
-  canManageRealJo?: boolean;
+  canDispatchJobOrders: boolean;
   canLogActivity: boolean;
   canLogSample?: boolean;
-  /** Viewer role; department heads ('manager') may change sample job orders only. */
+  /** Used for row actions such as verification, independently of dispatch. */
   role?: string;
   userSignatureData?: string | null;
   joFilter: 'open' | 'submitted' | 'completed' | 'all';
@@ -78,8 +77,7 @@ interface JobOrdersTabProps {
 export default function JobOrdersTab({
   orgId,
   userId,
-  canManageJo,
-  canManageRealJo,
+  canDispatchJobOrders: allowsRealDispatch,
   canLogActivity,
   canLogSample = false,
   role,
@@ -96,7 +94,7 @@ export default function JobOrdersTab({
   onJobOrderUpdated,
   onFulfillJobOrder, onPrintJobOrder, onEditJobOrder, onReopenJobOrder, attemptsByJoId, onBannerMsg,
 }: JobOrdersTabProps) {
-  const allowsRealDispatch = canManageRealJo ?? role === 'admin';
+  const canManageJo = allowsRealDispatch || canLogSample;
   const sampleOnlyDispatch = !allowsRealDispatch && canLogSample;
   const [joModalOpen, setJoModalOpen] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
@@ -282,7 +280,7 @@ export default function JobOrdersTab({
             <button type="button" className={`btn btn-xs${joView === 'list' ? ' btn-primary' : ''}`} aria-pressed={joView === 'list'} onClick={() => setJoView('list')}>List</button>
             <button type="button" className={`btn btn-xs${joView === 'cards' ? ' btn-primary' : ''}`} aria-pressed={joView === 'cards'} onClick={() => setJoView('cards')}>Cards</button>
           </div>
-          {canManageJo && allowsRealDispatch && (
+          {allowsRealDispatch && (
             <button type="button" className="btn" onClick={() => setBulkOpen(true)}>Bulk Import</button>
           )}
           {canManageJo && (
@@ -455,7 +453,7 @@ export default function JobOrdersTab({
         </div>
       )}
 
-      {bulkOpen && (
+      {allowsRealDispatch && bulkOpen && (
         <BulkJobOrderModal
           orgId={orgId} userId={userId} userSignatureData={userSignatureData} stationAreas={stationAreas} operators={operators}
           onClose={() => setBulkOpen(false)} onBannerMsg={onBannerMsg}
@@ -464,7 +462,7 @@ export default function JobOrdersTab({
       )}
 
       {/* Dispatch Job Order Modal */}
-      {joModalOpen && (() => {
+      {canManageJo && joModalOpen && (() => {
         const activeSla = joSlaId !== 'custom' ? JOB_ORDER_SLA_BY_ID[joSlaId] : null;
         return (
         <div className="modal-overlay no-print" role="dialog" aria-modal="true" onClick={() => !savingJo && setJoModalOpen(false)}>

@@ -220,7 +220,7 @@ export async function runDefinerAuthorizationAudit(ctx: SqlIntegrationContext) {
       setup?: () => Promise<void>;
       cleanup?: () => Promise<void>;
       permCtx: Parameters<typeof computePermissions>[0];
-      expectedSqlOnly: {
+      expectedOperational: {
         can_dispatch_job_orders: boolean;
         can_manage_gensets: boolean;
         can_manage_nwrb_sources: boolean;
@@ -231,7 +231,7 @@ export async function runDefinerAuthorizationAudit(ctx: SqlIntegrationContext) {
         label: 'active admin',
         uid: adminId,
         permCtx: { role: 'admin', isActive: true, canApproveFlag: false, hasLiveEditGrant: false },
-        expectedSqlOnly: {
+        expectedOperational: {
           can_dispatch_job_orders: true,
           can_manage_gensets: true,
           can_manage_nwrb_sources: true,
@@ -242,7 +242,7 @@ export async function runDefinerAuthorizationAudit(ctx: SqlIntegrationContext) {
         label: 'active scheduler (no delegated approval)',
         uid: schedUserId,
         permCtx: { role: 'scheduler', isActive: true, canApproveFlag: false, hasLiveEditGrant: false },
-        expectedSqlOnly: {
+        expectedOperational: {
           can_dispatch_job_orders: false,
           can_manage_gensets: true,
           can_manage_nwrb_sources: false,
@@ -259,7 +259,7 @@ export async function runDefinerAuthorizationAudit(ctx: SqlIntegrationContext) {
           await db.query(`update user_profiles set can_approve = false where id = $1`, [schedUserId]);
         },
         permCtx: { role: 'scheduler', isActive: true, canApproveFlag: true, hasLiveEditGrant: false },
-        expectedSqlOnly: {
+        expectedOperational: {
           can_dispatch_job_orders: false,
           can_manage_gensets: true,
           can_manage_nwrb_sources: false,
@@ -270,7 +270,7 @@ export async function runDefinerAuthorizationAudit(ctx: SqlIntegrationContext) {
         label: 'active manager (no edit grant)',
         uid: mgr1Id,
         permCtx: { role: 'manager', isActive: true, canApproveFlag: false, hasLiveEditGrant: false },
-        expectedSqlOnly: {
+        expectedOperational: {
           can_dispatch_job_orders: true,
           can_manage_gensets: false,
           can_manage_nwrb_sources: true,
@@ -291,7 +291,7 @@ export async function runDefinerAuthorizationAudit(ctx: SqlIntegrationContext) {
           await db.query(`delete from edit_grants where user_id = $1`, [mgr1Id]);
         },
         permCtx: { role: 'manager', isActive: true, canApproveFlag: false, hasLiveEditGrant: true },
-        expectedSqlOnly: {
+        expectedOperational: {
           can_dispatch_job_orders: true,
           can_manage_gensets: true,
           can_manage_nwrb_sources: true,
@@ -302,7 +302,7 @@ export async function runDefinerAuthorizationAudit(ctx: SqlIntegrationContext) {
         label: 'active operator',
         uid: assignedUserId,
         permCtx: { role: 'operator', isActive: true, canApproveFlag: false, hasLiveEditGrant: false },
-        expectedSqlOnly: {
+        expectedOperational: {
           can_dispatch_job_orders: false,
           can_manage_gensets: false,
           can_manage_nwrb_sources: false,
@@ -313,7 +313,7 @@ export async function runDefinerAuthorizationAudit(ctx: SqlIntegrationContext) {
         label: 'active viewer',
         uid: viewerUserId,
         permCtx: { role: 'viewer', isActive: true, canApproveFlag: false, hasLiveEditGrant: false },
-        expectedSqlOnly: {
+        expectedOperational: {
           can_dispatch_job_orders: false,
           can_manage_gensets: false,
           can_manage_nwrb_sources: false,
@@ -336,7 +336,7 @@ export async function runDefinerAuthorizationAudit(ctx: SqlIntegrationContext) {
           );
         },
         permCtx: { role: 'admin', isActive: false, canApproveFlag: true, hasLiveEditGrant: false },
-        expectedSqlOnly: {
+        expectedOperational: {
           can_dispatch_job_orders: false,
           can_manage_gensets: false,
           can_manage_nwrb_sources: false,
@@ -365,7 +365,7 @@ export async function runDefinerAuthorizationAudit(ctx: SqlIntegrationContext) {
           );
         },
         permCtx: { role: 'manager', isActive: false, canApproveFlag: true, hasLiveEditGrant: true },
-        expectedSqlOnly: {
+        expectedOperational: {
           can_dispatch_job_orders: false,
           can_manage_gensets: false,
           can_manage_nwrb_sources: false,
@@ -388,6 +388,7 @@ export async function runDefinerAuthorizationAudit(ctx: SqlIntegrationContext) {
             canClosePm: sql.can_close_pm,
             canLogActivity: sql.can_log_activity,
             canLogSampleActivity: sql.can_log_sample_activity,
+            canDispatchJobOrders: sql.can_dispatch_job_orders,
             canVerifyActivity: sql.can_verify_activity,
             canViewOrgChart: sql.can_view_org_chart,
             canEditOrgChart: sql.can_edit_org_chart,
@@ -402,6 +403,7 @@ export async function runDefinerAuthorizationAudit(ctx: SqlIntegrationContext) {
             canClosePm: client.canClosePm,
             canLogActivity: client.canLogActivity,
             canLogSampleActivity: client.canLogSampleActivity,
+            canDispatchJobOrders: client.canDispatchJobOrders,
             canVerifyActivity: client.canVerifyActivity,
             canViewOrgChart: client.canViewOrgChart,
             canEditOrgChart: client.canEditOrgChart,
@@ -417,7 +419,7 @@ export async function runDefinerAuthorizationAudit(ctx: SqlIntegrationContext) {
             can_manage_nwrb_sources: sql.can_manage_nwrb_sources,
             can_send_accomplishment_nudge: sql.can_send_accomplishment_nudge,
           },
-          sc.expectedSqlOnly,
+          sc.expectedOperational,
           `Operational SQL capability helpers drifted for ${sc.label}`,
         );
       } finally {

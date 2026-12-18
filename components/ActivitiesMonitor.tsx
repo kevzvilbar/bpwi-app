@@ -37,7 +37,7 @@ export default function ActivitiesMonitor(p: ActivitiesMonitorProps) {
   const [followUpSource, setFollowUpSource] = useState<FollowUpModalSource | null>(null);
   const [editingJo, setEditingJo] = useState<JobOrderRow | null>(null);
   const [reopeningJo, setReopeningJo] = useState<JobOrderRow | null>(null);
-  const canCreateFollowUp = p.isAdmin || p.role === 'manager';
+  const canCreateFollowUp = p.canDispatchJobOrders;
   const openFollowUpByActId = useMemo(() => buildOpenFollowUpMap(s.jobOrders), [s.jobOrders]);
   const selectedFollowUps = useMemo(
     () => (s.selectedActivity ? s.jobOrders.filter((jo) => jo.source_activity_id === s.selectedActivity!.id) : []),
@@ -301,7 +301,7 @@ export default function ActivitiesMonitor(p: ActivitiesMonitorProps) {
 
       {s.tab === 'job-orders' && (
         <JobOrdersTab
-          orgId={p.orgId} userId={p.userId} canManageJo={s.canManageJo} canManageRealJo={canCreateFollowUp} canLogActivity={p.canLogActivity} canLogSample={p.canLogSampleActivity} role={p.role} userSignatureData={s.mySignature}
+          orgId={p.orgId} userId={p.userId} canDispatchJobOrders={p.canDispatchJobOrders} canLogActivity={p.canLogActivity} canLogSample={p.canLogSampleActivity} role={p.role} userSignatureData={s.mySignature}
           joFilter={s.joFilter} onChangeJoFilter={s.setJoFilter} joCounts={s.joCounts} filteredJobOrders={s.filteredJobOrders} operators={p.operators} stationAreas={s.stationAreas} opBy={s.opBy} areaBy={s.areaBy}
           onJobOrderCreated={(jo) => s.setJobOrders((prev) => [jo, ...prev])}
           onJobOrderUpdated={(jo) => s.setJobOrders((prev) => prev.map((x) => (x.id === jo.id ? jo : x)))}

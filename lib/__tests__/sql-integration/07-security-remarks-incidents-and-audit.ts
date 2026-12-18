@@ -600,12 +600,12 @@ export async function runSecurityHardeningAndOrgChart(ctx: SqlIntegrationContext
   assert.deepEqual(
     health69.checks.filter((c) => !c.ok),
     [],
-    'every setup_health() probe must pass after migration 092',
+    'every setup_health() probe must pass after all migrations',
   );
   assert.deepEqual(
     health69.checks.filter((c) => c.migration >= 67 && c.migration !== 69).map((c) => c.migration),
-    [67, 68, 70, 71, 71, 71, 71, 72, 72, 72, 73, 74, 74, 74, 75, 76, 76, 76, 76, 77, 78, 78, 78, 78, 79, 80, 81, 82, 83, 83, 83, 84, 84, 85, 86, 86, 87, 87, 88, 89, 90, 91, 92],
-    'setup_health() should probe migrations 067, 068, 070, 071, 072, 073, 074, 075, 076, 077, 078, 079, 080, 081, 082, 083, 084, 085, 086, 087, 088, 089, 090, 091 and 092',
+    [67, 68, 70, 71, 71, 71, 71, 72, 72, 72, 73, 74, 74, 74, 75, 76, 76, 76, 76, 77, 78, 78, 78, 78, 79, 80, 81, 82, 83, 83, 83, 84, 84, 85, 86, 86, 87, 87, 88, 89, 90, 91, 92, 93],
+    'setup_health() should report the complete migration probe inventory',
   );
 
   // 82: Future migrations can register a probe row in setup_health_probes without redefining setup_health()
@@ -1383,6 +1383,13 @@ export async function runMeterRemarksIncidentsAndFinalPolicyAudit(ctx: SqlIntegr
     `delete from job_orders where id = $1`,
     [headJo.id],
     'manager cannot delete real job_orders',
+  );
+
+  await assertBlockedSql(
+    mgr1Id,
+    "insert into job_orders (organization_id, jo_number, title, activity_type, assigned_operator_ids, created_by, is_sample) values ($1, 'AUTO', 'Wrong creator', 'equipment_repair', '{}', $2, false)",
+    [orgId, adminId],
+    'manager dispatch must use the signed-in creator',
   );
 
   // Scheduler and viewer remain blocked from inserting real job_orders

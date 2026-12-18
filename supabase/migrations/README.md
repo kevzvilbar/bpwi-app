@@ -1,6 +1,6 @@
 # Supabase Migrations (`bpwi-app`)
 
-Migrations in this folder are strictly numbered (`001`–`092`) and verified by `npm test` (`lib/__tests__/migrations.test.ts`), which checks:
+Migrations in this folder are strictly numbered (`001`–`093`) and verified by `npm test` (`lib/__tests__/migrations.test.ts`), which checks:
 - Sequential numbering with no gaps or duplicates.
 - Documentation drift: every `001`–`NNN` range and "latest migration" reference in this file, the root `README.md`, and `HANDOVER.md` matches the newest file on disk, and every `NNN_name.sql` filename they cite exists. When you add a migration, update those references in the same PR.
 - Every newly created table enables Row Level Security (`ENABLE ROW LEVEL SECURITY`).
@@ -14,7 +14,7 @@ supabase db push
 ```
 
 ### Option B — Supabase SQL Editor (Manual Fallback)
-Run each file in ascending numeric order (`001_init.sql` → `092_centralized_role_capability_helpers.sql`). All migrations are written idempotently (`IF NOT EXISTS`, `CREATE OR REPLACE`, `DROP POLICY IF EXISTS`).
+Run each file in ascending numeric order (`001_init.sql` → `093_job_order_dispatch_policy.sql`). All migrations are written idempotently (`IF NOT EXISTS`, `CREATE OR REPLACE`, `DROP POLICY IF EXISTS`).
 
 ## Optional Local Seeds
 Org-chart structural templates do not commit employee names in migrations. To assign local directory names outside version control, copy `supabase/seeds/org_chart.example.sql` to `supabase/seeds/org_chart.local.sql` (gitignored) or assign holders in `/org-chart`.
@@ -103,3 +103,4 @@ Org-chart structural templates do not commit employee names in migrations. To as
 - `090`: Adds `guard_accomplishment_report_one_per_shift()` (BEFORE INSERT/UPDATE trigger): a person can have only one accomplishment report per date + shift (real and sample counted separately, any status). The second insert fails with SQLSTATE `P0409` / `DUPLICATE_SHIFT_REPORT` and the existing report's id in the error detail. Trigger, not a unique index, so existing duplicates are left alone and the migration cannot fail on them. Registers a `setup_health()` probe.
 - `091`: Updates `guard_dept_head_real_log_changes()` to include `pm_task_id` in the `daily_activities` allowlist for `scheduler` and `manager` (with same-organization validation against `pm_tasks`), allowing "Sync from logs" on `/pm` to link or repair wrong-day activity-to-PM links; registers the `091` probe in `public.setup_health_probes`.
 - `092`: Adds centralized `STABLE` SQL role capability helpers (`public.can_*()`) aligned with `lib/permissions.ts`, refactors duplicated role checks in key `SECURITY DEFINER` RPCs and triggers (`create_bulk_job_orders`, `update_org_chart_meta`, `seed_nwrb_sources_from_locations`, `transfer_genset`, `swap_gensets`, `send_accomplishment_nudge`, `touch_daily_activities_updated_at`), fixes `guard_dept_head_real_log_changes()` referencing `new.pm_task_id` on `accomplishment_reports` and restores the `is_sample` guard in `notify_on_accomplishment_report()`, and registers `092` in `public.setup_health_probes`.
+- `093`: Shares can_dispatch_job_orders() between direct inserts and bulk dispatch while preserving organization and creator checks.

@@ -188,6 +188,7 @@ export const getAuthProfile = cache(async () => {
     canApprove: perms.canApproveRequests,
     canLogActivity: perms.canLogActivity,
     canLogSampleActivity: perms.canLogSampleActivity,
+    canDispatchJobOrders: perms.canDispatchJobOrders,
     canVerifyActivity: perms.canVerifyActivity,
     canGenerate: perms.canGenerateSchedule,
     canExportLeaveCsv: perms.canExportLeaveCsv,
@@ -298,6 +299,7 @@ export const getProfile = cache(async () => {
     canLogActivity: perms.canLogActivity,
     /** Admins and department heads can log 24h auto-expiring sample logs across all 4 log tables. */
     canLogSampleActivity: perms.canLogSampleActivity,
+    canDispatchJobOrders: perms.canDispatchJobOrders,
     /** Admins, schedulers, and department heads can verify or flag logged activities. */
     canVerifyActivity: perms.canVerifyActivity,
     /** Bulk schedule generation stays with admins and schedulers. */

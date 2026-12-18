@@ -52,6 +52,7 @@ export type ActivitiesMonitorProps = {
   userSignatureData?: string | null;
   canLogActivity: boolean;
   canLogSampleActivity?: boolean;
+  canDispatchJobOrders: boolean;
   canVerifyActivity: boolean;
   isAdmin: boolean;
   operators: MonOp[];

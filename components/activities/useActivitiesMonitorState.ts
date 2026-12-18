@@ -118,7 +118,6 @@ export function useActivitiesMonitorState(p: ActivitiesMonitorProps) {
     if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
   }, []);
 
-  const canManageJo = Boolean(p.isAdmin || p.canLogSampleActivity);
   const [joFilter, setJoFilter] = useState<'open' | 'submitted' | 'completed' | 'all'>('open');
   const canLogHandover = Boolean(p.canLogActivity || p.canLogSampleActivity);
 
@@ -483,7 +482,7 @@ export function useActivitiesMonitorState(p: ActivitiesMonitorProps) {
     pendingDeleteAct, setPendingDeleteAct, deletingAct,
     paviaReminderDismissed, setPaviaReminderDismissed, banner, setBanner, handleExternalBannerMsg,
     selectedIds, setSelectedIds, focusedRowIdx, bulkVerifying, verifyUndoToast, setVerifyUndoToast,
-    canManageJo, joFilter, setJoFilter, joCounts, canLogHandover,
+    joFilter, setJoFilter, joCounts, canLogHandover,
     opBy, profileById, areaBy, stationAreas, dateAssignments, dateActivities, dutyMatrix,
     visibleDutyRows, idleOnDutyCount, filteredActivities, filteredJobOrders,
     verifiableFiltered, selectedIdSet, selectedVerifiableRows,

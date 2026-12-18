@@ -348,6 +348,7 @@ export default async function ActivitiesPage({
       userSignatureData={p.signatureData}
       canLogActivity={p.canLogActivity}
       canLogSampleActivity={p.canLogSampleActivity}
+      canDispatchJobOrders={p.canDispatchJobOrders}
       canVerifyActivity={p.canVerifyActivity}
       isAdmin={p.isAdmin}
       operators={attachPhoneNumbers(

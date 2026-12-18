@@ -89,6 +89,7 @@ function renderMonitor(activities: DailyActivityRow[]) {
       orgName="BPWI"
       userId="user-mgr"
       role="manager"
+      canDispatchJobOrders
       operatorId={null}
       userSignatureData={null}
       canLogActivity
