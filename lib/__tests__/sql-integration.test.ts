@@ -26,6 +26,7 @@ import {
 } from './sql-integration/07-security-remarks-incidents-and-audit.ts';
 import { runAccomplishmentRemindersAndNudge } from './sql-integration/08-accomplishment-reminders-and-nudge.ts';
 import { runConsumableMovementNotes } from './sql-integration/09-consumable-movement-notes.ts';
+import { runDefinerAuthorizationAudit } from './sql-integration/12-definer-authorization-audit.ts';
 import { runOneAccomplishmentReportPerShift } from './sql-integration/10-one-report-per-shift.ts';
 import { runPmTaskLinkSyncGuard } from './sql-integration/11-pm-task-link-sync.ts';
 
@@ -106,5 +107,9 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
 
   it('allows schedulers and department heads to sync daily_activities.pm_task_id within org while blocking cross-org or field edits (091)', async () => {
     await runPmTaskLinkSyncGuard(ctx);
+  });
+
+  it('audits callable SECURITY DEFINER functions for caller authorization', async () => {
+    await runDefinerAuthorizationAudit(ctx);
   });
 });
