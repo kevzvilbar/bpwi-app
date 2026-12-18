@@ -35,7 +35,7 @@ describe('PmLinkLogButton', () => {
   });
 
   it('lists matching logs and links the chosen one, then refreshes', async () => {
-    fetchCandidates.mockResolvedValue({ candidates: [candidate], error: null });
+    fetchCandidates.mockResolvedValue({ candidates: [candidate], skipped: [], error: null });
     linkLog.mockResolvedValue({ ok: true, errorMessage: null });
     render(<PmLinkLogButton task={task} activityTypes={[]} />);
     fireEvent.click(screen.getByRole('button', { name: 'Link a log' }));
@@ -48,7 +48,7 @@ describe('PmLinkLogButton', () => {
   });
 
   it('shows why nothing was linked and does not refresh', async () => {
-    fetchCandidates.mockResolvedValue({ candidates: [candidate], error: null });
+    fetchCandidates.mockResolvedValue({ candidates: [candidate], skipped: [], error: null });
     linkLog.mockResolvedValue({ ok: false, errorMessage: 'This PM is no longer planned.' });
     render(<PmLinkLogButton task={task} activityTypes={[]} />);
     fireEvent.click(screen.getByRole('button', { name: 'Link a log' }));
@@ -58,9 +58,15 @@ describe('PmLinkLogButton', () => {
   });
 
   it('explains the empty case and points to the status menu', async () => {
-    fetchCandidates.mockResolvedValue({ candidates: [], error: null });
+    fetchCandidates.mockResolvedValue({
+      candidates: [],
+      skipped: [{ log: { ...candidate.log, id: 'z' }, reason: 'already linked to another PM' }],
+      error: null,
+    });
     render(<PmLinkLogButton task={task} activityTypes={[]} />);
     fireEvent.click(screen.getByRole('button', { name: 'Link a log' }));
     expect(await screen.findByText('No matching logs')).toBeTruthy();
+    expect(screen.getByText(/already linked to another PM/)).toBeTruthy();
+    expect(screen.getByText(/Sync from logs/)).toBeTruthy();
   });
 });

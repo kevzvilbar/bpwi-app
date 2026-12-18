@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Badge, EmptyState, Modal } from '@/components/ui';
 import { supabaseBrowser } from '@/lib/supabase/client';
-import { describeOffset, type PmLinkCandidate } from '@/lib/pm-log-candidates';
+import { describeOffset, type PmLinkCandidate, type PmSkippedLog } from '@/lib/pm-log-candidates';
 import { fetchPmLinkCandidates, linkLogToPmTask, type PmManualLinkTask } from '@/lib/pm-manual-link-api';
 
 interface Props {
@@ -20,6 +20,7 @@ export default function PmLinkLogButton({ task, activityTypes }: Props) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [candidates, setCandidates] = useState<PmLinkCandidate[] | null>(null);
+  const [skipped, setSkipped] = useState<PmSkippedLog[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -31,6 +32,7 @@ export default function PmLinkLogButton({ task, activityTypes }: Props) {
     void fetchPmLinkCandidates(supabaseBrowser, task, activityTypes).then((res) => {
       if (cancelled) return;
       setCandidates(res.candidates);
+      setSkipped(res.skipped);
       setError(res.error);
     });
     return () => {
@@ -75,7 +77,7 @@ export default function PmLinkLogButton({ task, activityTypes }: Props) {
         ) : candidates && candidates.length === 0 ? (
           <EmptyState
             title="No matching logs"
-            description="No sent, unlinked log of this activity type within 3 weeks of the scheduled day. If the work was never logged, mark the PM done with the status menu instead."
+            description="No sent log of this activity type within 3 weeks of the scheduled day can be linked. If the work was never logged, mark the PM done with the status menu instead."
           />
         ) : (
           <ul className="pm-link-list">
@@ -99,6 +101,23 @@ export default function PmLinkLogButton({ task, activityTypes }: Props) {
               </li>
             ))}
           </ul>
+        )}
+        {skipped.length > 0 && (
+          <div className="pm-link-skipped" role="note">
+            <strong>Logs near this PM that cannot be linked</strong>
+            <ul>
+              {skipped.map((s) => (
+                <li key={s.log.id}>
+                  {s.log.activity_date} · {s.log.site_or_well || 'No site'}: {s.reason}
+                </li>
+              ))}
+            </ul>
+            {skipped.some((s) => s.reason.startsWith('already linked')) && (
+              <span className="text-muted-sm">
+                A log linked to another PM can be moved with &quot;Sync from logs&quot; at the top of the PM page.
+              </span>
+            )}
+          </div>
         )}
       </Modal>
     </>

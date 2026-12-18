@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { describeOffset, rankPmLinkCandidates, type PmLinkLog, type PmLinkTask } from '../pm-log-candidates.ts';
+import { describeOffset, explainSkippedPmLogs, rankPmLinkCandidates, type PmLinkLog, type PmLinkTask } from '../pm-log-candidates.ts';
 import { fetchPmLinkCandidates, linkLogToPmTask } from '../pm-manual-link-api.ts';
 
 const task: PmLinkTask & { id: string } = {
@@ -34,6 +34,25 @@ describe('rankPmLinkCandidates', () => {
     assert.equal(got.length, 1);
     assert.equal(got[0].offsetDays, 7);
     assert.equal(got[0].siteMatch, true);
+  });
+
+  it('offers a log that is already linked to this very PM (it only needs completing)', () => {
+    const got = rankPmLinkCandidates({ ...task, id: 't1' }, [log({ pm_task_id: 't1' }), log({ id: 'x', pm_task_id: 'other' })]);
+    assert.deepEqual(got.map((c) => c.log.id), ['a1']);
+  });
+
+  it('explains why a nearby same-site log is not offered', () => {
+    const skipped = explainSkippedPmLogs({ ...task, id: 't1' }, [
+      log({ id: 'linked', activity_date: '2026-12-10', pm_task_id: 'other' }),
+      log({ id: 'sent', activity_date: '2026-12-11', status: 'flagged' }),
+      log({ id: 'far', activity_date: '2026-12-17', pm_task_id: 'other' }),
+      log({ id: 'elsewhere', activity_date: '2026-12-10', site_or_well: 'BAR Well 3', pm_task_id: 'other' }),
+      log({ id: 'ok', activity_date: '2026-12-10' }),
+    ]);
+    assert.deepEqual(skipped.map((s) => [s.log.id, s.reason]), [
+      ['linked', 'already linked to another PM'],
+      ['sent', 'not sent yet (status: flagged)'],
+    ]);
   });
 
   it('leaves out drafts, samples, already linked logs, other types and logs too far away', () => {
@@ -101,11 +120,13 @@ describe('manual PM link API', () => {
     const res = await fetchPmLinkCandidates(() => sb, task);
     assert.equal(res.error, null);
     assert.deepEqual(res.candidates.map((c) => c.log.id), ['a1', 'b']);
+    assert.deepEqual(res.skipped, []);
   });
 
   it('reports a load error instead of throwing', async () => {
     const res = await fetchPmLinkCandidates(() => fakeSb({ error: 'rls denied' }).sb, task);
     assert.deepEqual(res.candidates, []);
+    assert.deepEqual(res.skipped, []);
     assert.equal(res.error, 'rls denied');
   });
 

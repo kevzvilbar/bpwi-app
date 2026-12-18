@@ -6,6 +6,7 @@ export const PM_MANUAL_LINK_WINDOW_DAYS = 21;
 export const PM_MANUAL_LINK_MAX_CANDIDATES = 30;
 
 export interface PmLinkTask {
+  id?: string;
   activity_type: string;
   title: string;
   locations: string[];
@@ -39,16 +40,8 @@ export function rankPmLinkCandidates<L extends PmLinkLog>(
   pmActivityTypes?: PmActivityTypes,
 ): PmLinkCandidate<L>[] {
   if (task.status !== 'planned') return [];
-  const type = resolveActivityTypeFromPm(task, pmActivityTypes);
   return logs
-    .filter(
-      (l) =>
-        l.activity_type === type &&
-        !l.is_sample &&
-        !l.pm_task_id &&
-        (l.status === 'submitted' || l.status === 'verified') &&
-        Math.abs(daysBetween(task.scheduled_date, l.activity_date)) <= PM_MANUAL_LINK_WINDOW_DAYS,
-    )
+    .filter((l) => skipReason(task, l, pmActivityTypes) === null)
     .map((log) => ({
       log,
       offsetDays: daysBetween(task.scheduled_date, log.activity_date),
@@ -62,6 +55,40 @@ export function rankPmLinkCandidates<L extends PmLinkLog>(
         a.log.id.localeCompare(b.log.id),
     )
     .slice(0, PM_MANUAL_LINK_MAX_CANDIDATES);
+}
+
+/** Why a log of the PM's type cannot be offered, or null when it can. A log already linked to this very PM can. */
+function skipReason(task: PmLinkTask, l: PmLinkLog, pmActivityTypes?: PmActivityTypes): string | null {
+  if (l.activity_type !== resolveActivityTypeFromPm(task, pmActivityTypes)) return 'a different activity type';
+  if (Math.abs(daysBetween(task.scheduled_date, l.activity_date)) > PM_MANUAL_LINK_WINDOW_DAYS) return 'too far from the scheduled day';
+  if (l.is_sample) return 'a sample log';
+  if (l.status !== 'submitted' && l.status !== 'verified') return `not sent yet (status: ${l.status ?? 'unknown'})`;
+  if (l.pm_task_id && l.pm_task_id !== task.id) return 'already linked to another PM';
+  return null;
+}
+
+export interface PmSkippedLog<L extends PmLinkLog = PmLinkLog> {
+  log: L;
+  reason: string;
+}
+
+/** Logs close to the PM (same site, within 3 days) that are not offered, with the reason, so "nothing found" can be explained. */
+export function explainSkippedPmLogs<L extends PmLinkLog>(
+  task: PmLinkTask,
+  logs: readonly L[],
+  pmActivityTypes?: PmActivityTypes,
+): PmSkippedLog<L>[] {
+  return logs
+    .filter(
+      (l) =>
+        Math.abs(daysBetween(task.scheduled_date, l.activity_date)) <= 3 &&
+        task.locations.some((loc) => siteMatchesPmLocation(loc, l.site_or_well)),
+    )
+    .flatMap((log) => {
+      const reason = skipReason(task, log, pmActivityTypes);
+      return reason ? [{ log, reason }] : [];
+    })
+    .slice(0, 10);
 }
 
 /** "same day", "3 days later", "1 day earlier". */

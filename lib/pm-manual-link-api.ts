@@ -5,7 +5,9 @@ import { completePmTaskFromActivity } from './pm-activity-sync-api.ts';
 import { buildPmActualPerformerIds } from './pm-credit.ts';
 import {
   PM_MANUAL_LINK_WINDOW_DAYS,
+  explainSkippedPmLogs,
   rankPmLinkCandidates,
+  type PmSkippedLog,
   type PmLinkCandidate,
   type PmLinkLog,
   type PmLinkTask,
@@ -22,23 +24,26 @@ export async function fetchPmLinkCandidates(
   getClient: () => SupabaseClient,
   task: PmManualLinkTask,
   pmActivityTypes?: PmActivityTypes,
-): Promise<{ candidates: PmLinkCandidate[]; error: string | null }> {
+): Promise<{ candidates: PmLinkCandidate[]; skipped: PmSkippedLog[]; error: string | null }> {
   try {
     const { data, error } = await getClient()
       .from('daily_activities')
       .select(LOG_COLUMNS)
       .eq('is_sample', false)
       .eq('activity_type', resolveActivityTypeFromPm(task, pmActivityTypes))
-      .in('status', ['submitted', 'verified'])
-      .is('pm_task_id', null)
       .gte('activity_date', shiftIsoDate(task.scheduled_date, -PM_MANUAL_LINK_WINDOW_DAYS))
       .lte('activity_date', shiftIsoDate(task.scheduled_date, PM_MANUAL_LINK_WINDOW_DAYS))
       .order('activity_date', { ascending: false })
       .limit(500);
-    if (error) return { candidates: [], error: error.message };
-    return { candidates: rankPmLinkCandidates(task, (data ?? []) as PmLinkLog[], pmActivityTypes), error: null };
+    if (error) return { candidates: [], skipped: [], error: error.message };
+    const logs = (data ?? []) as PmLinkLog[];
+    return {
+      candidates: rankPmLinkCandidates(task, logs, pmActivityTypes),
+      skipped: explainSkippedPmLogs(task, logs, pmActivityTypes),
+      error: null,
+    };
   } catch (err) {
-    return { candidates: [], error: err instanceof Error ? err.message : 'Could not load activity logs.' };
+    return { candidates: [], skipped: [], error: err instanceof Error ? err.message : 'Could not load activity logs.' };
   }
 }
 
