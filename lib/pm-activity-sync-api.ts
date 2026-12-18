@@ -1,7 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { resolveActivityTypeFromPm } from './activity-types.ts';
 import {
-  isMissingCompletedByColumnError,
   buildPmActualPerformerIds,
   scopePmPerformersForRole,
 } from './pm-credit.ts';
@@ -40,17 +39,17 @@ export async function completePmTaskFromActivity(
   sb: SupabaseClient,
   link: PmActivityLink,
 ): Promise<{ error: string | null; completed: boolean }> {
-  const base = {
-    status: 'done' as const,
-    completed_at: link.activity.activity_date,
-    remarks: link.remarks,
-  };
-  const closePlanned = (patch: Record<string, unknown>) =>
-    sb.from('pm_tasks').update(patch).eq('id', link.task.id).eq('status', 'planned').select('id');
-  let res = await closePlanned({ ...base, completed_by_operator_ids: link.performerIds });
-  if (isMissingCompletedByColumnError(res.error)) {
-    res = await closePlanned(base);
-  }
+  const res = await sb
+    .from('pm_tasks')
+    .update({
+      status: 'done' as const,
+      completed_at: link.activity.activity_date,
+      remarks: link.remarks,
+      completed_by_operator_ids: link.performerIds,
+    })
+    .eq('id', link.task.id)
+    .eq('status', 'planned')
+    .select('id');
   if (res.error) return { error: res.error.message, completed: false };
   if ((res.data ?? []).length === 0) return { error: null, completed: false };
   if (link.activity.pm_task_id === link.task.id && !link.relinkFromTaskId) {
@@ -80,21 +79,12 @@ export async function reopenWrongDayPmTask(
   if (others.error) return { reopened: false, error: others.error.message };
   if ((others.data ?? []).length > 0) return { reopened: false, error: null };
 
-  const resetBase = { status: 'planned' as const, completed_at: null, remarks: null };
-  let res = await sb
+  const res = await sb
     .from('pm_tasks')
-    .update({ ...resetBase, completed_by_operator_ids: [] })
+    .update({ status: 'planned' as const, completed_at: null, remarks: null, completed_by_operator_ids: [] })
     .eq('id', wrongTaskId)
     .eq('status', 'done')
     .eq('completed_at', wrongCompletedAt);
-  if (isMissingCompletedByColumnError(res.error)) {
-    res = await sb
-      .from('pm_tasks')
-      .update(resetBase)
-      .eq('id', wrongTaskId)
-      .eq('status', 'done')
-      .eq('completed_at', wrongCompletedAt);
-  }
   if (res.error) return { reopened: false, error: res.error.message };
   return { reopened: true, error: null };
 }

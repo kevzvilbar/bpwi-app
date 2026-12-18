@@ -97,23 +97,10 @@ function makeChain(
 }
 
 describe('pm-planner-api', () => {
-  it('savePmTaskOrSeries inserts split location series and retries without completed_by_operator_ids when column is missing', async () => {
+  it('savePmTaskOrSeries inserts split location series with completed_by_operator_ids and fails loudly on schema errors', async () => {
     const calls: RecordedCall[] = [];
-    let insertCount = 0;
     const sb = {
-      from: (table: string) =>
-        makeChain(calls, table, () => {
-          insertCount += 1;
-          if (insertCount === 1) {
-            return {
-              error: {
-                code: '42703',
-                message: 'column pm_tasks.completed_by_operator_ids does not exist',
-              },
-            };
-          }
-          return { error: null };
-        }),
+      from: (table: string) => makeChain(calls, table, () => ({ error: null })),
     } as unknown as SupabaseClient;
 
     const res = await savePmTaskOrSeries(() => sb, {
@@ -135,16 +122,43 @@ describe('pm-planner-api', () => {
 
     assert.equal(res.error, null);
     const inserts = calls.filter((c) => c.op === 'insert');
-    assert.equal(inserts.length, 2);
+    assert.equal(inserts.length, 1);
     const firstRows = inserts[0].args[0] as Array<Record<string, unknown>>;
-    const retryRows = inserts[1].args[0] as Array<Record<string, unknown>>;
     assert.equal(firstRows.length, 4);
     assert.deepEqual(firstRows[0].locations, ['Site A']);
     assert.deepEqual(firstRows[0].completed_by_operator_ids, ['op-1']);
+    assert.equal(firstRows[0].remarks, 'clean');
     assert.equal(firstRows[1].status, 'planned');
     assert.deepEqual(firstRows[1].completed_by_operator_ids, []);
-    assert.equal('completed_by_operator_ids' in retryRows[0], false);
-    assert.equal(retryRows[0].remarks, 'clean');
+
+    const failCalls: RecordedCall[] = [];
+    const failSb = {
+      from: (table: string) =>
+        makeChain(failCalls, table, () => ({
+          error: {
+            code: '42703',
+            message: 'column pm_tasks.completed_by_operator_ids does not exist',
+          },
+        })),
+    } as unknown as SupabaseClient;
+    const failed = await savePmTaskOrSeries(() => failSb, {
+      orgId: 'org-1',
+      activityType: 'pm_cleaning',
+      title: 'Tank Wash',
+      locations: ['Site A'],
+      splitLocations: false,
+      assetInput: '',
+      gensets: [],
+      assignees: ['op-1'],
+      completedBy: ['op-1'],
+      date: '2026-04-01',
+      repeatDates: ['2026-04-01'],
+      today: '2026-04-01',
+      status: 'done',
+      remarks: '',
+    });
+    assert.match(failed.error ?? '', /completed_by_operator_ids/);
+    assert.equal(failCalls.filter((c) => c.op === 'insert').length, 1);
   });
 
   it('deletePmTaskScope handles one vs following scopes', async () => {
@@ -174,17 +188,16 @@ describe('pm-planner-api', () => {
     assert.ok(calls.some((c) => c.op === 'gte' && c.args[0] === 'scheduled_date' && c.args[1] === '2026-04-15'));
   });
 
-  it('updatePmTaskFields retries without completed_by_operator_ids and reschedule/upsert succeed', async () => {
+  it('updatePmTaskFields surfaces completed_by_operator_ids errors loudly and reschedule/upsert succeed', async () => {
     const calls: RecordedCall[] = [];
-    let updateAttempt = 0;
     const sb = {
       from: (table: string) =>
         makeChain(calls, table, (_op, chain) => {
-          if (table === 'pm_tasks' && chain.some((c) => c.op === 'update')) {
-            updateAttempt += 1;
-            if (updateAttempt === 1) {
-              return { error: { message: 'Could not find the completed_by_operator_ids column' } };
-            }
+          if (
+            table === 'pm_tasks' &&
+            chain.some((c) => c.op === 'update' && 'completed_by_operator_ids' in (c.args[0] as Record<string, unknown>))
+          ) {
+            return { error: { message: 'Could not find the completed_by_operator_ids column' } };
           }
           return { error: null };
         }),
@@ -194,10 +207,9 @@ describe('pm-planner-api', () => {
       status: 'done',
       completed_by_operator_ids: ['op-2'],
     });
-    assert.equal(upd.error, null);
+    assert.match(upd.error ?? '', /completed_by_operator_ids/);
     const updates = calls.filter((c) => c.op === 'update');
-    assert.equal(updates.length, 2);
-    assert.equal('completed_by_operator_ids' in (updates[1].args[0] as Record<string, unknown>), false);
+    assert.equal(updates.length, 1);
 
     const resched = await reschedulePmTaskDate(() => sb, 't-9', '2026-05-01');
     assert.equal(resched.error, null);

@@ -6,7 +6,6 @@ import type { DailyActivityRow } from './activity-types.ts';
 import { addIsoDays } from './date.ts';
 import { getErrorMessage } from './error-utils.ts';
 import { isMissingGensetsTableError, isMissingWave2ColumnError, type GensetRow } from './gensets.ts';
-import { isMissingCompletedByColumnError } from './pm-credit.ts';
 import {
   ACCOMPLISHMENT_REPORT_COLUMNS,
   ACCOMPLISHMENT_REPORT_COLUMNS_058,
@@ -17,7 +16,6 @@ import {
   DAILY_ACTIVITY_REPORT_COLUMNS,
   JOB_ORDER_KPI_COLUMNS,
   PM_TASK_KPI_COLUMNS,
-  PM_TASK_KPI_COLUMNS_LEGACY,
   buildOwnActivityOrFilter,
   fetchPaviaReadingsForReport,
 } from './query-columns.ts';
@@ -108,12 +106,11 @@ export async function fetchKpiDashboardData(
   const bufferedStart = addIsoDays(fetchStart, -1);
   const bufferedEnd = addIsoDays(anchorDate, 1);
 
-  const fetchPmTasks = (withCompletedBy: boolean) =>
+  const fetchPmTasks = () =>
     fetchAllClient<KpiPmRow>(async (from, to) => {
-      const base = withCompletedBy
-        ? sb.from('pm_tasks').select(PM_TASK_KPI_COLUMNS)
-        : sb.from('pm_tasks').select(PM_TASK_KPI_COLUMNS_LEGACY);
-      const { data, error } = await base
+      const { data, error } = await sb
+        .from('pm_tasks')
+        .select(PM_TASK_KPI_COLUMNS)
         .gte('scheduled_date', fetchStart)
         .lte('scheduled_date', anchorDate)
         .order('scheduled_date')
@@ -133,7 +130,7 @@ export async function fetchKpiDashboardData(
       .order('activity_date', { ascending: false })
       .limit(100);
 
-  const [actsRes, gensetPrimaryRes, gensetListRes, asgRes, pmPrimaryRes, joRes, reportsRes] = await Promise.all([
+  const [actsRes, gensetPrimaryRes, gensetListRes, asgRes, pmRes, joRes, reportsRes] = await Promise.all([
     fetchAllClient<KpiActRow>(async (from, to) => {
       const { data, error } = await sb
         .from('daily_activities')
@@ -160,7 +157,7 @@ export async function fetchKpiDashboardData(
         .range(from, to);
       return { data: data as KpiAsgRow[] | null, error };
     }),
-    fetchPmTasks(true),
+    fetchPmTasks(),
     fetchAllClient<KpiJoRow>(async (from, to) => {
       const { data, error } = await sb
         .from('job_orders')
@@ -188,11 +185,6 @@ export async function fetchKpiDashboardData(
     gensetPrimaryRes.error && isMissingWave2ColumnError(gensetPrimaryRes.error)
       ? await fetchGensetActs(false)
       : gensetPrimaryRes;
-
-  const pmRes =
-    pmPrimaryRes.error && isMissingCompletedByColumnError({ message: pmPrimaryRes.error })
-      ? await fetchPmTasks(false)
-      : pmPrimaryRes;
 
   const firstErr =
     actsRes.error || gensetRes.error?.message || asgRes.error || pmRes.error || joRes.error || null;

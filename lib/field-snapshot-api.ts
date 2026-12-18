@@ -2,7 +2,6 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from './supabase/database.types.ts';
 import { addIsoDays } from './date.ts';
 import { computePermissions } from './permissions.ts';
-import { isMissingCompletedByColumnError } from './pm-credit.ts';
 import { fetchPmLocations, isMissingPmLocationsTableError, type PmLocationRow } from './pm-locations.ts';
 import type { GensetRow } from './gensets.ts';
 import { isMissingPaviaPlantTableError } from './pavia-plant-ops.ts';
@@ -10,7 +9,6 @@ import {
   buildOwnActivityOrFilter,
   DAILY_ACTIVITY_LIST_COLUMNS,
   PM_TASK_COLUMNS,
-  PM_TASK_COLUMNS_LEGACY,
 } from './query-columns.ts';
 import { reviewWindowStart } from './activity-review-queue.ts';
 import { isMissingSignatureSchemaError } from './signature-utils.ts';
@@ -185,21 +183,8 @@ export async function fetchAndPersistFieldSnapshot(
     })(),
   ]);
 
-  let tasksData = (tasksPrimary.data ?? []) as FieldSnapshotTask[];
-  let tasksError = tasksPrimary.error;
-  if (isMissingCompletedByColumnError(tasksPrimary.error)) {
-    const legacyRes = await sb
-      .from('pm_tasks')
-      .select(PM_TASK_COLUMNS_LEGACY)
-      .gte('scheduled_date', pmFrom)
-      .lte('scheduled_date', pmTo)
-      .order('scheduled_date');
-    tasksData = ((legacyRes.data ?? []) as FieldSnapshotTask[]).map((t) => ({
-      ...t,
-      completed_by_operator_ids: [],
-    }));
-    tasksError = legacyRes.error;
-  }
+  const tasksData = (tasksPrimary.data ?? []) as FieldSnapshotTask[];
+  const tasksError = tasksPrimary.error;
 
   const areasRes = areasPrimary.error
     ? await sb.from('area_codes').select('id, code, name, category')

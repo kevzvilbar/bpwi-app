@@ -5,7 +5,6 @@ import {
   classifyPmCompletionRoles,
   computeOperatorPmKpis,
   getDefaultPmPerformers,
-  isMissingCompletedByColumnError,
   resolvePmCreditedOperators,
   uniqueOperatorIds,
 } from '../pm-credit.ts';
@@ -126,14 +125,5 @@ describe('PM actual-performer credit helpers', () => {
       missedAssignedCount: 0,
       compliancePct: null,
     });
-  });
-
-  it('detects missing completed_by_operator_ids column errors for pre-migration fallback', () => {
-    assert.equal(
-      isMissingCompletedByColumnError({ message: 'column pm_tasks.completed_by_operator_ids does not exist' }),
-      true,
-    );
-    assert.equal(isMissingCompletedByColumnError({ message: 'permission denied' }), false);
-    assert.equal(isMissingCompletedByColumnError(null), false);
   });
 });

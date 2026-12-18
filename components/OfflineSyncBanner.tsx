@@ -32,9 +32,11 @@ import {
   describeQueuedReport,
   isSyncConflictError,
 } from '@/lib/offline-sync-core';
+import { watchOutboxLockRelease } from '@/lib/offline-lock';
 import OfflineQueueRow from '@/components/OfflineQueueRow';
 
 const OTHER_TAB_NOTE = 'Another tab or window is already syncing. Your items are safe; check again in a moment.';
+const ALREADY_PROCESSED_NOTE = 'Already synced or removed in another tab.';
 
 export default function OfflineSyncBanner({ userId }: { userId?: string }) {
   const [online, setOnline] = useState<boolean>(true);
@@ -42,6 +44,7 @@ export default function OfflineSyncBanner({ userId }: { userId?: string }) {
   const [reps, setReps] = useState<PendingOfflineReport[]>([]);
   const [muts, setMuts] = useState<PendingOfflineMutation[]>([]);
   const [syncing, setSyncing] = useState<boolean>(false);
+  const [lockedByOtherTab, setLockedByOtherTab] = useState<boolean>(false);
   const [busyItemId, setBusyItemId] = useState<string | null>(null);
   const [confirmDiscardId, setConfirmDiscardId] = useState<string | null>(null);
   const [confirmOverwriteId, setConfirmOverwriteId] = useState<string | null>(null);
@@ -52,6 +55,8 @@ export default function OfflineSyncBanner({ userId }: { userId?: string }) {
   const didAutoSyncOnMountRef = useRef<boolean>(false);
   const totalQueuedRef = useRef<number>(0);
   const syncingRef = useRef<boolean>(false);
+  const cancelLockWatchRef = useRef<(() => void) | null>(null);
+  const noteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const refreshQueue = useCallback(async () => {
     const [nextActs, nextReps, nextMuts] = await Promise.all([
@@ -73,19 +78,51 @@ export default function OfflineSyncBanner({ userId }: { userId?: string }) {
     return total;
   }, [userId]);
 
+  const setTimedNote = useCallback((note: { kind: 'ok' | 'err' | 'info'; text: string } | null, clearAfterMs?: number) => {
+    if (noteTimerRef.current) {
+      clearTimeout(noteTimerRef.current);
+      noteTimerRef.current = null;
+    }
+    setStatusNote(note);
+    if (note && clearAfterMs) {
+      noteTimerRef.current = setTimeout(() => {
+        noteTimerRef.current = null;
+        setStatusNote(null);
+      }, clearAfterMs);
+    }
+  }, []);
+
+  const clearLockWatch = useCallback(() => {
+    cancelLockWatchRef.current?.();
+    cancelLockWatchRef.current = null;
+  }, []);
+
+  const handleLockHeld = useCallback(() => {
+    setLockedByOtherTab(true);
+    setTimedNote({ kind: 'info', text: OTHER_TAB_NOTE });
+    clearLockWatch();
+    cancelLockWatchRef.current = watchOutboxLockRelease(() => {
+      cancelLockWatchRef.current = null;
+      setLockedByOtherTab(false);
+      setStatusNote((prev) => (prev?.text === OTHER_TAB_NOTE ? null : prev));
+      void refreshQueue();
+    });
+  }, [clearLockWatch, refreshQueue, setTimedNote]);
+
   const syncAll = useCallback(async (manual = false) => {
     if (typeof navigator !== 'undefined' && !navigator.onLine) return;
     setSyncing(true);
-    setStatusNote(null);
+    setTimedNote(null);
     const sb = supabaseBrowser();
     const res = await flushAllOfflineWork(sb, userId, { manual });
     await refreshQueue();
     setSyncing(false);
     if (res.skippedDueToLock) {
-      // Background runs stay quiet; a person who tapped Sync Now needs to know why nothing happened.
-      if (manual) setStatusNote({ kind: 'info', text: OTHER_TAB_NOTE });
+      handleLockHeld();
       return;
     }
+    clearLockWatch();
+    setLockedByOtherTab(false);
 
     const actRes = res.activities;
     const repRes = res.reports;
@@ -138,13 +175,15 @@ export default function OfflineSyncBanner({ userId }: { userId?: string }) {
         setDetailsOpen(true);
       }
     } else if (totalSynced > 0) {
-      setStatusNote({
-        kind: 'ok',
-        text: `Synced ${totalSynced} queued item${totalSynced === 1 ? '' : 's'}.`,
-      });
-      setTimeout(() => setStatusNote(null), 4000);
+      setTimedNote(
+        {
+          kind: 'ok',
+          text: `Synced ${totalSynced} queued item${totalSynced === 1 ? '' : 's'}.`,
+        },
+        4000,
+      );
     }
-  }, [refreshQueue, userId]);
+  }, [clearLockWatch, handleLockHeld, refreshQueue, setTimedNote, userId]);
 
   useEffect(() => {
     totalQueuedRef.current = acts.length + reps.length + muts.length;
@@ -195,8 +234,13 @@ export default function OfflineSyncBanner({ userId }: { userId?: string }) {
       window.removeEventListener('focus', tryForegroundSync);
       document.removeEventListener('visibilitychange', tryForegroundSync);
       clearInterval(retryInterval);
+      clearLockWatch();
+      if (noteTimerRef.current) {
+        clearTimeout(noteTimerRef.current);
+        noteTimerRef.current = null;
+      }
     };
-  }, [refreshQueue, syncAll]);
+  }, [clearLockWatch, refreshQueue, syncAll]);
 
   const actCount = acts.length;
   const repCount = reps.length;
@@ -222,62 +266,50 @@ export default function OfflineSyncBanner({ userId }: { userId?: string }) {
           ? 'sync-tone-info'
           : 'sync-tone-ok';
 
-  async function retryActivity(item: PendingOfflineActivity, forceOverwrite = false) {
-    setBusyItemId(item.queueId);
-    const res = await retrySingleOfflineActivity(supabaseBrowser(), item, { forceOverwrite });
+  async function runItemRetry(
+    queueId: string,
+    work: () => Promise<{ ok: boolean; error: string | null; skippedDueToLock?: boolean; alreadyProcessed?: boolean }>,
+    okText: string,
+  ) {
+    setBusyItemId(queueId);
+    const res = await work();
     setConfirmOverwriteId(null);
     await refreshQueue();
     setBusyItemId(null);
     if (res.skippedDueToLock) {
-      setStatusNote({ kind: 'info', text: OTHER_TAB_NOTE });
-    } else if (res.row) {
-      setStatusNote({
-        kind: 'ok',
-        text: forceOverwrite ? 'Overwrote server record with your queued activity.' : 'Synced queued activity.',
-      });
-      setTimeout(() => setStatusNote(null), 3500);
+      handleLockHeld();
+    } else if (res.alreadyProcessed) {
+      setTimedNote({ kind: 'info', text: ALREADY_PROCESSED_NOTE }, 3500);
+    } else if (res.ok) {
+      setTimedNote({ kind: 'ok', text: okText }, 3500);
     } else if (res.error) {
-      setStatusNote({ kind: 'err', text: `Retry failed: ${res.error}` });
+      setTimedNote({ kind: 'err', text: `Retry failed: ${res.error}` });
     }
   }
 
-  async function retryReport(item: PendingOfflineReport, forceOverwrite = false) {
-    setBusyItemId(item.queueId);
-    const res = await retrySingleOfflineReport(supabaseBrowser(), item, { forceOverwrite });
-    setConfirmOverwriteId(null);
-    await refreshQueue();
-    setBusyItemId(null);
-    if (res.skippedDueToLock) {
-      setStatusNote({ kind: 'info', text: OTHER_TAB_NOTE });
-    } else if (res.ok) {
-      setStatusNote({
-        kind: 'ok',
-        text: forceOverwrite ? 'Overwrote server report with your queued changes.' : 'Synced queued report.',
-      });
-      setTimeout(() => setStatusNote(null), 3500);
-    } else if (res.error) {
-      setStatusNote({ kind: 'err', text: `Retry failed: ${res.error}` });
-    }
-  }
+  const retryActivity = (item: PendingOfflineActivity, forceOverwrite = false) =>
+    runItemRetry(
+      item.queueId,
+      async () => {
+        const r = await retrySingleOfflineActivity(supabaseBrowser(), item, { forceOverwrite });
+        return { ...r, ok: Boolean(r.row) };
+      },
+      forceOverwrite ? 'Overwrote server record with your queued activity.' : 'Synced queued activity.',
+    );
 
-  async function retryMutation(item: PendingOfflineMutation, forceOverwrite = false) {
-    setBusyItemId(item.queueId);
-    const res = await retrySingleOfflineMutation(supabaseBrowser(), item, { forceOverwrite });
-    setConfirmOverwriteId(null);
-    await refreshQueue();
-    setBusyItemId(null);
-    if (res.skippedDueToLock) {
-      setStatusNote({ kind: 'info', text: OTHER_TAB_NOTE });
-    } else if (res.ok) {
-      setStatusNote({
-        kind: 'ok',
-        text: forceOverwrite ? 'Overwrote server status with your queued update.' : 'Synced queued update.',
-      });
-      setTimeout(() => setStatusNote(null), 3500);
-    } else if (res.error) {
-      setStatusNote({ kind: 'err', text: `Retry failed: ${res.error}` });
-    }
-  }
+  const retryReport = (item: PendingOfflineReport, forceOverwrite = false) =>
+    runItemRetry(
+      item.queueId,
+      () => retrySingleOfflineReport(supabaseBrowser(), item, { forceOverwrite }),
+      forceOverwrite ? 'Overwrote server report with your queued changes.' : 'Synced queued report.',
+    );
+
+  const retryMutation = (item: PendingOfflineMutation, forceOverwrite = false) =>
+    runItemRetry(
+      item.queueId,
+      () => retrySingleOfflineMutation(supabaseBrowser(), item, { forceOverwrite }),
+      forceOverwrite ? 'Overwrote server status with your queued update.' : 'Synced queued update.',
+    );
 
   async function discardItem(kind: 'activity' | 'report' | 'mutation', queueId: string) {
     setBusyItemId(queueId);
@@ -293,7 +325,7 @@ export default function OfflineSyncBanner({ userId }: { userId?: string }) {
   function rowProps(queueId: string) {
     return {
       online,
-      busy: syncing || busyItemId === queueId,
+      busy: syncing || lockedByOtherTab || busyItemId === queueId,
       retrying: busyItemId === queueId,
       confirmingDiscard: confirmDiscardId === queueId,
       confirmingOverwrite: confirmOverwriteId === queueId,
@@ -342,7 +374,8 @@ export default function OfflineSyncBanner({ userId }: { userId?: string }) {
                 {oldestAgeLabel ? ` · oldest ${oldestAgeLabel}` : ''}
                 {actCount > 0 ? ` · ${actCount} activit${actCount === 1 ? 'y' : 'ies'}` : ''}
                 {repCount > 0 ? ` · ${repCount} report${repCount === 1 ? '' : 's'}` : ''}
-                {mutCount > 0 ? ` · ${mutCount} field update${mutCount === 1 ? '' : 's'}` : ''} ready to sync.
+                {mutCount > 0 ? ` · ${mutCount} field update${mutCount === 1 ? '' : 's'}` : ''}
+                {lockedByOtherTab ? '.' : ' ready to sync.'}
               </>
             ) : (
               <strong>{statusNote?.text}</strong>
@@ -372,8 +405,14 @@ export default function OfflineSyncBanner({ userId }: { userId?: string }) {
               </button>
             )}
             {online && totalQueued > 0 && (
-              <button type="button" className="btn btn-primary btn-sm" disabled={syncing} onClick={() => void syncAll(true)}>
-                {syncing ? 'Syncing…' : `Sync Now (${totalQueued})`}
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                disabled={syncing || lockedByOtherTab}
+                title={lockedByOtherTab ? OTHER_TAB_NOTE : undefined}
+                onClick={() => void syncAll(true)}
+              >
+                {syncing ? 'Syncing…' : lockedByOtherTab ? 'Syncing in another tab…' : `Sync Now (${totalQueued})`}
               </button>
             )}
           </div>

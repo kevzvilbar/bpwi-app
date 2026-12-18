@@ -255,11 +255,17 @@ export function retrySingleOfflineActivity(
   sb: SupabaseClient,
   item: PendingOfflineActivity,
   opts?: { forceOverwrite?: boolean },
-): Promise<{ row: DailyActivityRow | null; error: string | null; skippedDueToLock?: boolean }> {
-  return runLockedItemRetry<PendingOfflineActivity, { row: DailyActivityRow | null; error: string | null; skippedDueToLock?: boolean }>(
+): Promise<{ row: DailyActivityRow | null; error: string | null; skippedDueToLock?: boolean; alreadyProcessed?: boolean }> {
+  return runLockedItemRetry<
+    PendingOfflineActivity,
+    { row: DailyActivityRow | null; error: string | null; skippedDueToLock?: boolean; alreadyProcessed?: boolean }
+  >(
     async () => (await getOfflineQueue(item.ownerUserId)).find((x) => x.queueId === item.queueId) ?? null,
     (latest) => syncActivityItem(sb, latest, opts),
-    { busy: { row: null, error: null, skippedDueToLock: true }, gone: { row: null, error: null } },
+    {
+      busy: { row: null, error: null, skippedDueToLock: true },
+      gone: { row: null, error: null, alreadyProcessed: true },
+    },
   );
 }
 
@@ -403,11 +409,17 @@ export function retrySingleOfflineReport(
   sb: SupabaseClient,
   item: PendingOfflineReport,
   opts?: { forceOverwrite?: boolean },
-): Promise<{ ok: boolean; error: string | null; skippedDueToLock?: boolean }> {
-  return runLockedItemRetry<PendingOfflineReport, { ok: boolean; error: string | null; skippedDueToLock?: boolean }>(
+): Promise<{ ok: boolean; error: string | null; skippedDueToLock?: boolean; alreadyProcessed?: boolean }> {
+  return runLockedItemRetry<
+    PendingOfflineReport,
+    { ok: boolean; error: string | null; skippedDueToLock?: boolean; alreadyProcessed?: boolean }
+  >(
     async () => (await getOfflineReports(item.ownerUserId)).find((x) => x.queueId === item.queueId) ?? null,
     (latest) => syncReportItem(sb, latest, opts),
-    { busy: { ok: false, error: null, skippedDueToLock: true }, gone: { ok: false, error: null } },
+    {
+      busy: { ok: false, error: null, skippedDueToLock: true },
+      gone: { ok: false, error: null, alreadyProcessed: true },
+    },
   );
 }
 
@@ -554,11 +566,17 @@ export function retrySingleOfflineMutation(
   sb: SupabaseClient,
   item: PendingOfflineMutation,
   opts?: { forceOverwrite?: boolean },
-): Promise<{ ok: boolean; error: string | null; skippedDueToLock?: boolean }> {
-  return runLockedItemRetry<PendingOfflineMutation, { ok: boolean; error: string | null; skippedDueToLock?: boolean }>(
+): Promise<{ ok: boolean; error: string | null; skippedDueToLock?: boolean; alreadyProcessed?: boolean }> {
+  return runLockedItemRetry<
+    PendingOfflineMutation,
+    { ok: boolean; error: string | null; skippedDueToLock?: boolean; alreadyProcessed?: boolean }
+  >(
     async () => (await getOfflineMutations(item.ownerUserId)).find((x) => x.queueId === item.queueId) ?? null,
     (latest) => syncMutationItem(sb, latest, opts),
-    { busy: { ok: false, error: null, skippedDueToLock: true }, gone: { ok: false, error: null } },
+    {
+      busy: { ok: false, error: null, skippedDueToLock: true },
+      gone: { ok: false, error: null, alreadyProcessed: true },
+    },
   );
 }
 

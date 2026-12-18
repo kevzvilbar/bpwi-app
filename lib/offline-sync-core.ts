@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { classifySyncError } from './error-utils.ts';
 import { resolveReportInsertConflict } from './offline-sync-report-conflict.ts';
-import { buildPmActualPerformerIds, isMissingCompletedByColumnError } from './pm-credit.ts';
+import { buildPmActualPerformerIds } from './pm-credit.ts';
 import { autoLinkPmForActivity, resolveOfflinePmTaskId } from './pm-activity-sync-api.ts';
 import {
   ACCOMPLISHMENT_REPORT_COLUMNS,
@@ -433,10 +433,11 @@ export async function syncQueuedActivity(
     const crewIds = Array.isArray(payload.crew_operator_ids) ? payload.crew_operator_ids.filter((id): id is string => typeof id === 'string') : [];
     const performedBy = buildPmActualPerformerIds(leadId, crewIds);
     const basePmPatch = { status: 'done', completed_at: activityDate, remarks: notes || `Synced from offline activity (${type})` };
-    let r = await sb.from('pm_tasks').update(performedBy.length > 0 ? { ...basePmPatch, completed_by_operator_ids: performedBy } : basePmPatch).eq('id', effectivePmTaskId).neq('status', 'done');
-    if (r.error && performedBy.length > 0 && isMissingCompletedByColumnError(r.error)) {
-      r = await sb.from('pm_tasks').update(basePmPatch).eq('id', effectivePmTaskId).neq('status', 'done');
-    }
+    const r = await sb
+      .from('pm_tasks')
+      .update(performedBy.length > 0 ? { ...basePmPatch, completed_by_operator_ids: performedBy } : basePmPatch)
+      .eq('id', effectivePmTaskId)
+      .neq('status', 'done');
     if (r.error) throw new Error(r.error.message);
   } else if (!isSample && activityDate && typeof row.id === 'string' && typeof row.activity_type === 'string') {
     await autoLinkPmForActivity(sb, {
@@ -524,21 +525,11 @@ export async function syncQueuedPmTaskStatus(
   expectedStatus?: string | null,
 ): Promise<Row> {
   const { taskTitle: _omitTitle, ...dbPatch } = patch;
-  const { completed_by_operator_ids: _omitCompletedBy, ...basePatch } = dbPatch;
   const expected = typeof expectedStatus === 'string' && expectedStatus.trim() ? expectedStatus.trim() : null;
 
-  const runUpdate = async (body: Row) => {
-    let query = sb.from('pm_tasks').update(body).eq('id', taskId);
-    if (expected) query = query.eq('status', expected);
-    return query.select('id, status').maybeSingle();
-  };
-
-  let effectivePatch = dbPatch;
-  let res = await runUpdate(dbPatch);
-  if (res.error && 'completed_by_operator_ids' in dbPatch && isMissingCompletedByColumnError(res.error)) {
-    effectivePatch = basePatch;
-    res = await runUpdate(basePatch);
-  }
+  let query = sb.from('pm_tasks').update(dbPatch).eq('id', taskId);
+  if (expected) query = query.eq('status', expected);
+  const res = await query.select('id, status').maybeSingle();
   if (res.error) throw new Error(res.error.message);
   if (!res.data) {
     if (expected) {
@@ -546,15 +537,15 @@ export async function syncQueuedPmTaskStatus(
       if (!current.error && current.data) {
         const cur = current.data as Row;
         const statusOnlyPatch =
-          !('completed_at' in effectivePatch) &&
-          !('remarks' in effectivePatch) &&
-          !('completed_by_operator_ids' in effectivePatch);
+          !('completed_at' in dbPatch) &&
+          !('remarks' in dbPatch) &&
+          !('completed_by_operator_ids' in dbPatch);
         const ambiguousOtherCompletion =
           statusOnlyPatch &&
           (cur.completed_at != null ||
             cur.remarks != null ||
             (Array.isArray(cur.completed_by_operator_ids) && cur.completed_by_operator_ids.length > 0));
-        if (!ambiguousOtherCompletion && rowAlreadyMatchesPatch(cur, effectivePatch)) {
+        if (!ambiguousOtherCompletion && rowAlreadyMatchesPatch(cur, dbPatch)) {
           return cur;
         }
       }

@@ -3,7 +3,7 @@ import { getAuthProfile, fetchAll } from '@/lib/profile';
 import { logError } from '@/lib/logger';
 import { manilaToday } from '@/lib/date';
 import { csvQuote } from '@/lib/csv';
-import { classifyPmCompletionRoles, isMissingCompletedByColumnError } from '@/lib/pm-credit';
+import { classifyPmCompletionRoles } from '@/lib/pm-credit';
 import { parsePmExportQuery } from '@/lib/api-schemas';
 
 const PRESET_LABELS: Record<string, string> = {
@@ -42,32 +42,25 @@ export async function GET(req: NextRequest) {
     remarks: string | null;
   };
 
-  const fetchPmExport = (withCompletedBy: boolean) =>
+  const [tasksRes, actTypesRes, opsRes] = await Promise.all([
     fetchAll<PmExportRow>(async (start, end) => {
-      let q = withCompletedBy
-        ? sb.from('pm_tasks').select(
-            'scheduled_date, activity_type, title, locations, asset, assigned_operator_ids, completed_by_operator_ids, status, completed_at, remarks',
-          )
-        : sb.from('pm_tasks').select(
-            'scheduled_date, activity_type, title, locations, asset, assigned_operator_ids, status, completed_at, remarks',
-          );
-      q = q.gte('scheduled_date', from).lte('scheduled_date', to).order('scheduled_date', { ascending: true }).range(start, end);
+      let q = sb
+        .from('pm_tasks')
+        .select(
+          'scheduled_date, activity_type, title, locations, asset, assigned_operator_ids, completed_by_operator_ids, status, completed_at, remarks',
+        )
+        .gte('scheduled_date', from)
+        .lte('scheduled_date', to)
+        .order('scheduled_date', { ascending: true })
+        .range(start, end);
       if (typeFilter) q = q.eq('activity_type', typeFilter);
       if (typedStatusFilter) q = q.eq('status', typedStatusFilter);
       const { data, error } = await q;
       return { data: data as PmExportRow[] | null, error };
-    });
-
-  const [tasksPrimary, actTypesRes, opsRes] = await Promise.all([
-    fetchPmExport(true),
+    }),
     sb.from('pm_activity_types').select('code, label'),
     sb.from('operators').select('id, full_name'),
   ]);
-
-  const tasksRes =
-    tasksPrimary.error && isMissingCompletedByColumnError({ message: tasksPrimary.error })
-      ? await fetchPmExport(false)
-      : tasksPrimary;
 
   if (tasksRes.error) {
     logError('pm/export', 'Failed to query pm_tasks', { error: tasksRes.error });

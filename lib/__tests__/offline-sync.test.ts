@@ -529,7 +529,7 @@ describe('offline queue user ownership scoping and descriptions', () => {
 });
 
 describe('offline PM task, shift handover, and job order mutations', () => {
-  it('syncs queued PM task status with expected-status conflict protection and legacy column fallback', async () => {
+  it('syncs queued PM task status with expected-status conflict protection and surfaces missing completed_by_operator_ids loudly', async () => {
     const f = fakeSb();
     f.rows.set('pm-1', { id: 'pm-1', status: 'planned' });
 
@@ -548,13 +548,16 @@ describe('offline PM task, shift handover, and job order mutations', () => {
 
     const legacySb = fakeSb({ pmMissingCol: true });
     legacySb.rows.set('pm-2', { id: 'pm-2', status: 'done' });
-    const reopened = await syncQueuedPmTaskStatus(
-      legacySb.sb,
-      'pm-2',
-      { status: 'planned', completed_at: null, completed_by_operator_ids: [] },
-      'done',
+    await assert.rejects(
+      () =>
+        syncQueuedPmTaskStatus(
+          legacySb.sb,
+          'pm-2',
+          { status: 'planned', completed_at: null, completed_by_operator_ids: [] },
+          'done',
+        ),
+      /completed_by_operator_ids/,
     );
-    assert.equal(reopened.status, 'planned');
   });
 
   it('syncs queued shift handovers idempotently on 23505 retry', async () => {

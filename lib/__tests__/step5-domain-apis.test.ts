@@ -142,18 +142,13 @@ describe('lib/activity-ops-api', () => {
     assert.equal(res.data?.id, 'act-9');
   });
 
-  it('retries pm_tasks status update without completed_by_operator_ids on legacy schema', async () => {
-    let attempt = 0;
-    const mock = makeChainClient(() => {
-      attempt += 1;
-      if (attempt === 1) {
-        return { error: { message: 'column "completed_by_operator_ids" of relation "pm_tasks" does not exist' } };
-      }
-      return { error: null };
-    });
+  it('surfaces pm_tasks completed_by_operator_ids errors loudly without silent retry', async () => {
+    const mock = makeChainClient(() => ({
+      error: { message: 'column "completed_by_operator_ids" of relation "pm_tasks" does not exist' },
+    }));
     const res = await updateMobilePmTaskStatus(mock.getClient, 'pm-1', { status: 'completed' }, ['op-1']);
-    assert.deepEqual(res, { error: null });
-    assert.equal(mock.calls.length, 2);
+    assert.match(res.error ?? '', /completed_by_operator_ids/);
+    assert.equal(mock.calls.length, 1);
   });
 
   it('fetches pump frequency activities and paginates water loss activities with is_sample=false', async () => {
@@ -182,7 +177,7 @@ describe('lib/activity-ops-api', () => {
 });
 
 describe('lib/reporting-queries-api', () => {
-  it('loads KPI dashboard data with wave2/completed_by legacy fallbacks and missing gensets tolerance', async () => {
+  it('loads KPI dashboard data with wave2 fallback, missing gensets tolerance, and direct pm_tasks query', async () => {
     let gensetActCalls = 0;
     let pmCalls = 0;
     const mock = makeChainClient((call) => {
@@ -191,10 +186,18 @@ describe('lib/reporting-queries-api', () => {
       }
       if (call.target === 'pm_tasks') {
         pmCalls += 1;
-        if (pmCalls === 1) {
-          return { error: { message: 'column "completed_by_operator_ids" does not exist' } };
-        }
-        return { data: [{ id: 'pm-1', scheduled_date: '2026-04-01', completed_at: null, status: 'pending', assigned_operator_ids: [] }] };
+        return {
+          data: [
+            {
+              id: 'pm-1',
+              scheduled_date: '2026-04-01',
+              completed_at: null,
+              status: 'pending',
+              assigned_operator_ids: [],
+              completed_by_operator_ids: [],
+            },
+          ],
+        };
       }
       if (call.target === 'daily_activities') {
         const isGenset = call.ops.some((o) => o.method === 'in' && o.args[0] === 'activity_type');
@@ -217,7 +220,15 @@ describe('lib/reporting-queries-api', () => {
     assert.equal(res.gensets.length, 0);
     assert.equal(res.pmTasks.length, 1);
     assert.equal(gensetActCalls, 2);
-    assert.equal(pmCalls, 2);
+    assert.equal(pmCalls, 1);
+
+    const errMock = makeChainClient((call) =>
+      call.target === 'pm_tasks'
+        ? { error: { message: 'column "completed_by_operator_ids" does not exist' } }
+        : { data: [] },
+    );
+    const errRes = await fetchKpiDashboardData(errMock.getClient, '2026-03-01', '2026-04-01');
+    assert.match(errRes.error ?? '', /completed_by_operator_ids/);
   });
 
   it('fetches operator adjacent assignments and employee accomplishment sources', async () => {

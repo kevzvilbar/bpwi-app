@@ -3,7 +3,7 @@ import type { DailyActivityRow, LinkedJobOrder, LinkedPmTask } from '@/lib/activ
 import { getErrorMessage } from '@/lib/error-utils';
 import { type GpsSource } from '@/lib/gps-accuracy';
 import { isValidCoordinate } from '@/lib/route-footprints';
-import { buildPmActualPerformerIds, isMissingCompletedByColumnError, scopePmPerformersForRole } from '@/lib/pm-credit';
+import { buildPmActualPerformerIds, scopePmPerformersForRole } from '@/lib/pm-credit';
 import { autoLinkPmForActivity, resolveLinkedPmForLogDate } from '@/lib/pm-activity-sync-api';
 import { DAILY_ACTIVITY_LIST_COLUMNS } from '@/lib/query-columns';
 import { computePhotoExpiryIso } from '@/lib/photo-retention';
@@ -409,15 +409,15 @@ export async function persistActivitySubmission(
 
   let pmErrMsg: string | null = null;
   if (!effectiveIsSample && linkedPm?.id) {
-    const pmBase = {
-      status: 'done' as const,
-      completed_at: payload.activity_date,
-      remarks: params.notes.trim() || `Logged via field activity (${params.activityType})`,
-    };
-    let pmRes = await sb.from('pm_tasks').update({ ...pmBase, completed_by_operator_ids: pmPerformers }).eq('id', linkedPm.id);
-    if (isMissingCompletedByColumnError(pmRes.error)) {
-      pmRes = await sb.from('pm_tasks').update(pmBase).eq('id', linkedPm.id);
-    }
+    const pmRes = await sb
+      .from('pm_tasks')
+      .update({
+        status: 'done' as const,
+        completed_at: payload.activity_date,
+        remarks: params.notes.trim() || `Logged via field activity (${params.activityType})`,
+        completed_by_operator_ids: pmPerformers,
+      })
+      .eq('id', linkedPm.id);
     if (pmRes.error) pmErrMsg = pmRes.error.message;
   }
 

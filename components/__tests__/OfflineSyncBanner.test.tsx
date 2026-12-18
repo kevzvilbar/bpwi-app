@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import OfflineSyncBanner from '@/components/OfflineSyncBanner';
@@ -7,7 +7,9 @@ import type { PendingOfflineActivity } from '@/lib/offline-queue';
 const getOfflineQueueMock = vi.fn<() => Promise<PendingOfflineActivity[]>>();
 const getOfflineReportsMock = vi.fn(async () => []);
 const getOfflineMutationsMock = vi.fn(async () => []);
-const retrySingleOfflineActivityMock = vi.fn(async () => ({ row: { id: 'act-1' }, error: null }));
+const retrySingleOfflineActivityMock = vi.fn<
+  () => Promise<{ row: { id: string } | null; error: string | null; skippedDueToLock?: boolean; alreadyProcessed?: boolean }>
+>(async () => ({ row: { id: 'act-1' }, error: null }));
 const removeOfflineItemMock = vi.fn(async () => undefined);
 const flushOfflineQueueMock = vi.fn(async () => ({ synced: [], failed: 0, errors: [] }));
 const flushOfflineReportsMock = vi.fn(async () => ({ synced: 0, failed: 0, errors: [] }));
@@ -15,10 +17,19 @@ const flushOfflineMutationsMock = vi.fn(async () => ({ synced: 0, failed: 0, err
 
 const getStorageEstimateMock = vi.fn<() => Promise<{ usage: number; quota: number; percentUsed: number } | null>>(async () => null);
 const requestPersistentStorageMock = vi.fn<() => Promise<boolean | null>>(async () => true);
+const watchOutboxLockReleaseMock = vi.fn<(onRelease: () => void) => (() => void) | null>(() => null);
 
 vi.mock('@/lib/supabase/client', () => ({
   supabaseBrowser: () => ({}),
 }));
+
+vi.mock('@/lib/offline-lock', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/offline-lock')>();
+  return {
+    ...actual,
+    watchOutboxLockRelease: (onRelease: () => void) => watchOutboxLockReleaseMock(onRelease),
+  };
+});
 
 vi.mock('@/lib/offline-queue', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/offline-queue')>();
@@ -40,7 +51,7 @@ vi.mock('@/lib/offline-queue', async (importOriginal) => {
       activities: await flushOfflineQueueMock(),
       reports: await flushOfflineReportsMock(),
       mutations: await flushOfflineMutationsMock(),
-      locked: false,
+      skippedDueToLock: false,
     }),
     getPersistentStorageState: () => null,
     getStorageEstimate: () => getStorageEstimateMock(),
@@ -67,6 +78,7 @@ const CONFLICT_ACT: PendingOfflineActivity = {
 describe('OfflineSyncBanner conflict resolution UX', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    watchOutboxLockReleaseMock.mockReturnValue(null);
     Object.defineProperty(window.navigator, 'onLine', { configurable: true, value: true });
     getOfflineQueueMock.mockResolvedValue([CONFLICT_ACT]);
     getOfflineReportsMock.mockResolvedValue([]);
@@ -117,6 +129,7 @@ describe('OfflineSyncBanner conflict resolution UX', () => {
 describe('OfflineSyncBanner sync feedback and storage warnings', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    watchOutboxLockReleaseMock.mockReturnValue(null);
     Object.defineProperty(window.navigator, 'onLine', { configurable: true, value: true });
     getOfflineQueueMock.mockResolvedValue([{ ...CONFLICT_ACT, attempts: 0, lastError: null }]);
     getOfflineReportsMock.mockResolvedValue([]);
@@ -125,8 +138,14 @@ describe('OfflineSyncBanner sync feedback and storage warnings', () => {
     flushOfflineQueueMock.mockResolvedValue({ synced: [], failed: 0, errors: [] } as never);
   });
 
-  it('tells the user when Sync Now is skipped because another tab holds the lock', async () => {
-    const user = userEvent.setup();
+  it('surfaces a visible notice and disables Sync Now immediately when another tab holds the lock on auto-sync, then clears on release', async () => {
+    let triggerRelease: (() => void) | null = null;
+    watchOutboxLockReleaseMock.mockImplementation((onRelease) => {
+      triggerRelease = onRelease;
+      return () => {
+        triggerRelease = null;
+      };
+    });
     const queue = await import('@/lib/offline-queue');
     const spy = vi.spyOn(queue, 'flushAllOfflineWork').mockResolvedValue({
       activities: { synced: [], failed: 0, errors: [] },
@@ -134,13 +153,67 @@ describe('OfflineSyncBanner sync feedback and storage warnings', () => {
       mutations: { synced: 0, failed: 0, errors: [] },
       skippedDueToLock: true,
     });
+
+    render(<OfflineSyncBanner userId="user-1" />);
+
+    expect(await screen.findByText(/already syncing/i)).toBeInTheDocument();
+    const lockedBtn = screen.getByRole('button', { name: /Syncing in another tab/i });
+    expect(lockedBtn).toBeDisabled();
+    expect(triggerRelease).not.toBeNull();
+
+    getOfflineQueueMock.mockResolvedValue([]);
+    await act(async () => {
+      triggerRelease?.();
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByText(/already syncing/i)).not.toBeInTheDocument();
+    });
+    spy.mockRestore();
+  });
+
+  it('tells the user and locks the Sync button when manual Sync Now hits a held cross-tab lock', async () => {
+    const user = userEvent.setup();
+    const queue = await import('@/lib/offline-queue');
+    const spy = vi
+      .spyOn(queue, 'flushAllOfflineWork')
+      .mockResolvedValueOnce({
+        activities: { synced: [], failed: 0, errors: [] },
+        reports: { synced: 0, failed: 0, errors: [] },
+        mutations: { synced: 0, failed: 0, errors: [] },
+        skippedDueToLock: false,
+      })
+      .mockResolvedValueOnce({
+        activities: { synced: [], failed: 0, errors: [] },
+        reports: { synced: 0, failed: 0, errors: [] },
+        mutations: { synced: 0, failed: 0, errors: [] },
+        skippedDueToLock: true,
+      });
     render(<OfflineSyncBanner userId="user-1" />);
     const button = await screen.findByRole('button', { name: /Sync Now/ });
     await waitFor(() => expect(button).toBeEnabled());
-    expect(screen.queryByText(/already syncing/i)).not.toBeInTheDocument();
     await user.click(button);
     expect(await screen.findByText(/already syncing/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Syncing in another tab/i })).toBeDisabled();
     spy.mockRestore();
+  });
+
+  it('shows a visible notice when a single-item retry was already synced or removed in another tab', async () => {
+    const user = userEvent.setup();
+    retrySingleOfflineActivityMock.mockResolvedValueOnce({
+      row: null,
+      error: null,
+      alreadyProcessed: true,
+    });
+    render(<OfflineSyncBanner userId="user-1" />);
+    const inspectBtn = await screen.findByRole('button', { name: /Inspect Queue/i });
+    await user.click(inspectBtn);
+
+    getOfflineQueueMock.mockResolvedValue([]);
+    const retryBtn = await screen.findByRole('button', { name: 'Retry' });
+    await user.click(retryBtn);
+
+    expect(await screen.findByText(/Already synced or removed in another tab/i)).toBeInTheDocument();
   });
 
   it('warns when device storage is almost full, even with nothing queued', async () => {

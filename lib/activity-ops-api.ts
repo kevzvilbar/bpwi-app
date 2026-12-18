@@ -1,7 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { DailyActivityRow } from './activity-types.ts';
 import { getErrorMessage } from './error-utils.ts';
-import { isMissingCompletedByColumnError } from './pm-credit.ts';
 import { DAILY_ACTIVITY_LIST_COLUMNS, DAILY_ACTIVITY_WATER_LOSS_COLUMNS } from './query-columns.ts';
 import { isMissingSignatureSchemaError } from './signature-utils.ts';
 import type { SampleCleanupHealth } from './sample-logs.ts';
@@ -141,14 +140,10 @@ export async function updateMobilePmTaskStatus(
   completedByOperatorIds: string[],
 ): Promise<{ error: string | null }> {
   try {
-    const sb = getClient();
-    let { error } = await sb
+    const { error } = await getClient()
       .from('pm_tasks')
       .update({ ...basePayload, completed_by_operator_ids: completedByOperatorIds })
       .eq('id', taskId);
-    if (error && isMissingCompletedByColumnError(error)) {
-      ({ error } = await sb.from('pm_tasks').update(basePayload).eq('id', taskId));
-    }
     return { error: error ? error.message : null };
   } catch (err: unknown) {
     return { error: err instanceof Error ? err.message : 'PM task update failed' };

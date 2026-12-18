@@ -1,9 +1,9 @@
 import { notFound } from 'next/navigation';
 import { getProfile } from '@/lib/profile';
 import { addIsoDays, manilaToday } from '@/lib/date';
-import { DAILY_ACTIVITY_LIST_COLUMNS, PM_TASK_COLUMNS, PM_TASK_COLUMNS_LEGACY } from '@/lib/query-columns';
+import { DAILY_ACTIVITY_LIST_COLUMNS, PM_TASK_COLUMNS } from '@/lib/query-columns';
 import { buildSavedLocationCatalog, fetchPmLocations } from '@/lib/pm-locations';
-import { isMissingCompletedByColumnError } from '@/lib/pm-credit';
+import { logError } from '@/lib/logger';
 import { resolveSiteMetadata } from '@/lib/site-topology';
 import {
   computeInventorySummariesFromBalances,
@@ -149,20 +149,10 @@ export default async function SiteDetailPage({
         })
       : movPrimaryRes;
 
-  let pmRows = (pmPrimaryRes.error ? [] : pmPrimaryRes.data) as SitePmTask[];
-  if (isMissingCompletedByColumnError(pmPrimaryRes.error)) {
-    const legacyPm = await fetchAllPages((from, to) =>
-      p.sb
-        .from('pm_tasks')
-        .select(PM_TASK_COLUMNS_LEGACY)
-        .gte('scheduled_date', from90)
-        .lte('scheduled_date', pmTo)
-        .order('scheduled_date', { ascending: true })
-        .order('id', { ascending: true })
-        .range(from, to),
-    );
-    pmRows = (legacyPm.error ? [] : legacyPm.data) as SitePmTask[];
+  if (pmPrimaryRes.error) {
+    logError('sites/detail', 'Failed to query pm_tasks', { error: pmPrimaryRes.error.message });
   }
+  const pmRows = (pmPrimaryRes.error ? [] : pmPrimaryRes.data) as SitePmTask[];
 
   const catalogNames = buildSavedLocationCatalog(pmLocations, areas).map((c) => c.name);
   const allSites = catalogNames.some((n) => matchesSiteName(n, siteName))

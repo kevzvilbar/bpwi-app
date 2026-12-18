@@ -167,10 +167,3 @@ export function computeOperatorPmKpis(
     compliancePct: assignedCount > 0 ? Math.round((doneCount / assignedCount) * 100) : null,
   };
 }
-
-/** Detects a PostgREST/Postgres missing-column error before migration 024 has been applied. */
-export function isMissingCompletedByColumnError(
-  err: { message?: string | null } | null | undefined,
-): boolean {
-  return Boolean(err?.message && /completed_by_operator_ids/i.test(err.message));
-}

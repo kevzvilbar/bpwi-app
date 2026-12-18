@@ -10,7 +10,6 @@ import {
   JOB_ORDER_COLUMNS,
   JOB_ORDER_COLUMNS_LEGACY,
   PM_TASK_MONITOR_COLUMNS,
-  PM_TASK_MONITOR_COLUMNS_LEGACY,
   SHIFT_HANDOVER_COLUMNS,
 } from '@/lib/query-columns';
 import type {
@@ -19,7 +18,6 @@ import type {
   ComplianceReportInput,
   ComplianceUserLinkInput,
 } from '@/lib/accomplishment-compliance';
-import { isMissingCompletedByColumnError } from '@/lib/pm-credit';
 import { fetchPmLocations, isMissingPmLocationsTableError, type PmLocationRow } from '@/lib/pm-locations';
 import { type GensetRow } from '@/lib/gensets';
 import { isMissingRouteBasesTableError, type RouteBaseRow } from '@/lib/route-bases';
@@ -260,18 +258,8 @@ export default async function ActivitiesPage({
     ? []
     : mergeJobOrders(openJoRes.data, recentClosedJoRes.data);
 
-  let pmTasksData = pmPrimary.data ?? [];
-  let pmError = pmPrimary.error;
-  if (isMissingCompletedByColumnError(pmPrimary.error)) {
-    const legacyPm = await p.sb
-      .from('pm_tasks')
-      .select(PM_TASK_MONITOR_COLUMNS_LEGACY)
-      .or(`completed_at.eq.${date},and(status.neq.done,scheduled_date.lt.${date},scheduled_date.gte.${overdueFrom})`)
-      .order('scheduled_date')
-      .limit(1000);
-    pmTasksData = (legacyPm.data ?? []).map((t) => ({ ...t, completed_by_operator_ids: [] as string[] }));
-    pmError = legacyPm.error;
-  }
+  const pmTasksData = pmPrimary.data ?? [];
+  const pmError = pmPrimary.error;
 
   const areasRes = areasPrimary.error
     ? await p.sb
