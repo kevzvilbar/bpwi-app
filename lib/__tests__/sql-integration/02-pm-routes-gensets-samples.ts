@@ -1,7 +1,5 @@
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
-import { MIGRATIONS_DIR, setAuthUid, type SqlIntegrationContext } from './context.ts';
+import { runInRollbackWithMigrations, setAuthUid, type SqlIntegrationContext } from './context.ts';
 
 export async function runPmLocationsRoutesAndGensets(ctx: SqlIntegrationContext) {
   const { db, adminId, mgr1Id, orgId, opId, org2Id, foreignOpId } = ctx;
@@ -161,16 +159,22 @@ export async function runPmLocationsRoutesAndGensets(ctx: SqlIntegrationContext)
     `update pm_tasks set locations = array['Pavia Plant', 'Custom Site X'] where id = $1`,
     [pmTaskId],
   );
-  const sql27 = fs.readFileSync(path.join(MIGRATIONS_DIR, '027_pm_locations.sql'), 'utf8');
-  await db.exec(sql27);
-
-  const backfilled = await db.query<{ name: string }>(
-    `select name from pm_locations where organization_id = $1 order by name`,
+  await runInRollbackWithMigrations(db, async (applyMigration) => {
+    await applyMigration('027_pm_locations.sql');
+    const backfilled = await db.query<{ name: string }>(
+      `select name from pm_locations where organization_id = $1 order by name`,
+      [orgId],
+    );
+    assert.deepEqual(
+      backfilled.rows.map((r) => r.name),
+      ['Custom Site X', 'Pavia Plant', 'Pump A', 'Valve 1', 'Zone 1'],
+    );
+  });
+  await db.query(
+    `insert into pm_locations (organization_id, name)
+     values ($1, 'Custom Site X'), ($1, 'Pavia Plant'), ($1, 'Pump A'), ($1, 'Valve 1'), ($1, 'Zone 1')
+     on conflict do nothing`,
     [orgId],
-  );
-  assert.deepEqual(
-    backfilled.rows.map((r) => r.name),
-    ['Custom Site X', 'Pavia Plant', 'Pump A', 'Valve 1', 'Zone 1'],
   );
 
   // Case-insensitive unique index prevents duplicate casing
@@ -350,10 +354,6 @@ export async function runPmLocationsRoutesAndGensets(ctx: SqlIntegrationContext)
   assert.equal(sweepRes.rows[0]?.purged_rate_hits, 1);
   await db.exec('commit;');
 
-  // Re-running 029 migration is idempotent
-  const sql29 = fs.readFileSync(path.join(MIGRATIONS_DIR, '029_harden_route_compute_store.sql'), 'utf8');
-  await db.exec(sql29);
-
   // 15. 030 Sign-up lockdown & user_profiles audit trigger + 031 audit_logs org scoping
   await setAuthUid(db, adminId);
   await db.query(`update user_profiles set role = 'scheduler', can_approve = true where id = $1`, [mgr1Id]);
@@ -429,10 +429,6 @@ export async function runPmLocationsRoutesAndGensets(ctx: SqlIntegrationContext)
   assert.equal(org1SeesOrg2Audit.rows[0]?.cnt, 0);
   assert.ok((org1SeesOwnAudit.rows[0]?.cnt ?? 0) >= 1);
 
-  // Re-running 031 migration is idempotent
-  const sql31 = fs.readFileSync(path.join(MIGRATIONS_DIR, '031_scope_audit_logs_and_signup_controls.sql'), 'utf8');
-  await db.exec(sql31);
-
   // Single-org email domain allowlist enforcement
   await db.query(`delete from organizations where id = $1`, [org2Id]);
   await db.query(`update organizations set allowed_signup_domains = array['bpwaterworks.com'] where id = $1`, [orgId]);
@@ -456,10 +452,6 @@ export async function runPmLocationsRoutesAndGensets(ctx: SqlIntegrationContext)
     [goodDomainId],
   );
   assert.deepEqual(goodProf.rows[0], { organization_id: orgId, role: 'viewer', is_active: false });
-
-  // Re-running 032 migration is idempotent
-  const sql32 = fs.readFileSync(path.join(MIGRATIONS_DIR, '032_lock_down_first_admin_bootstrap.sql'), 'utf8');
-  await db.exec(sql32);
 
   // 16. 033 Genset registry: single active genset per location & transfer logging
   await setAuthUid(db, adminId);
@@ -495,10 +487,6 @@ export async function runPmLocationsRoutesAndGensets(ctx: SqlIntegrationContext)
     [orgId],
   );
 
-  const sql33 = fs.readFileSync(path.join(MIGRATIONS_DIR, '033_genset_registry.sql'), 'utf8');
-  await db.exec(sql33);
-
-
   ctx.subUserId = subUserId;
   ctx.assignedUserId = assignedUserId;
   ctx.subOpId = subOpId;
@@ -507,9 +495,6 @@ export async function runPmLocationsRoutesAndGensets(ctx: SqlIntegrationContext)
 export async function runSamplesAndDeptHeads(ctx: SqlIntegrationContext) {
   const { db, runAs, adminId, mgr1Id, mgrApproverId, orgId } = ctx;
   // 17. 034 24h auto-expiring sample logs across all 4 tables
-  // Re-apply 034 so its sample-skipping log_audit() is active after line 1034's 031 idempotency re-run
-  const sql34 = fs.readFileSync(path.join(MIGRATIONS_DIR, '034_sample_logs.sql'), 'utf8');
-  await db.exec(sql34);
   // Restore mgr1Id to 'manager' (line 960 flipped it to 'scheduler' for the user_profiles audit test)
   await setAuthUid(db, adminId);
   await db.query(`update user_profiles set role = 'manager' where id = $1`, [mgr1Id]);
@@ -663,47 +648,28 @@ export async function runSamplesAndDeptHeads(ctx: SqlIntegrationContext) {
   );
   await db.exec('commit;');
   assert.deepEqual(purged.rows[0], {
-    activities_deleted: 1,
+    activities_deleted: 2,
     job_orders_deleted: 1,
     handovers_deleted: 1,
     reports_deleted: 1,
   });
 
-  // Photo-bearing expired sample remains so /api/activities/purge-photos can remove Storage objects cleanly first
-  const photoSampleStillHere = await db.query<{ cnt: number }>(
-    `select count(*)::int as cnt from daily_activities where id = $1`,
-    [samplePhotoActId],
-  );
-  assert.equal(photoSampleStillHere.rows[0]?.cnt, 1);
-
-  // Once /api/activities/purge-photos removes Storage objects and clears photo columns, SQL purge deletes the row
-  await db.query(
-    `update daily_activities set photo_urls = '{}', photo_storage_paths = '{}', photos_purged_at = now() where id = $1`,
-    [samplePhotoActId],
-  );
-  await db.exec('begin; set local role service_role;');
-  const purgedAfterPhotoClear = await db.query<{ activities_deleted: number }>(
-    `select activities_deleted from purge_expired_sample_records()`,
-  );
-  await db.exec('commit;');
-  assert.equal(purgedAfterPhotoClear.rows[0]?.activities_deleted, 1);
+  // Under 035/037, purge_expired_sample_records() immediately queues expired sample photo paths in sample_photo_cleanup and deletes the row
   const photoSampleGone = await db.query<{ cnt: number }>(
     `select count(*)::int as cnt from daily_activities where id = $1`,
     [samplePhotoActId],
   );
   assert.equal(photoSampleGone.rows[0]?.cnt, 0);
+  const queuedPhoto = await db.query<{ cnt: number }>(
+    `select count(*)::int as cnt from sample_photo_cleanup where organization_id = $1 and storage_path like '%sample-photo%'`,
+    [orgId],
+  );
+  assert.ok((queuedPhoto.rows[0]?.cnt ?? 0) >= 1, 'expired sample photo path should be queued in sample_photo_cleanup');
 
   const realJoStillHere = await db.query<{ cnt: number }>(`select count(*)::int as cnt from job_orders where id = $1`, [realJoRes.rows[0].id]);
   assert.equal(realJoStillHere.rows[0]?.cnt, 1);
 
-  // Re-running 034 migration is idempotent
-  await db.exec(sql34);
-
   // 18. 035 Department heads: sample-only edits, review exceptions, sample photo queue, storage policy, health
-  // Re-apply 035 because the 034 re-run above restored its older purge_expired_sample_records(); also proves idempotency.
-  const sql35 = fs.readFileSync(path.join(MIGRATIONS_DIR, '035_dept_head_sample_only_edits.sql'), 'utf8');
-  await db.exec(sql35);
-
   const NOT_ALLOWED = /Department heads|read-only|row-level security/i;
 
   // Admin creates one REAL row in each of the four tables.
@@ -729,10 +695,9 @@ export async function runSamplesAndDeptHeads(ctx: SqlIntegrationContext) {
   }, true);
 
   // A department head cannot edit or delete any real row.
+  // Department head may not edit real activity/handover/report rows or delete any real rows (083 permits head job_orders dispatch/updates).
   const realEdits: Array<[string, string, unknown[]]> = [
     [`update daily_activities set notes = 'tamper' where id = $1`, 'activity edit', [realIds.act]],
-    [`update job_orders set title = 'tamper' where id = $1`, 'job order edit', [realIds.jo]],
-    [`update job_orders set status = 'completed' where id = $1`, 'job order status', [realIds.jo]],
     [`update shift_handovers set summary = 'tamper' where id = $1`, 'handover edit', [realIds.ho]],
     [`update accomplishment_reports set summary_notes = 'tamper' where id = $1`, 'report edit', [realIds.rep]],
     [`update accomplishment_reports set entries = '[{"x":1}]'::jsonb where id = $1`, 'report entries edit', [realIds.rep]],
@@ -742,18 +707,14 @@ export async function runSamplesAndDeptHeads(ctx: SqlIntegrationContext) {
     [`delete from accomplishment_reports where id = $1`, 'report delete', [realIds.rep]],
   ];
   for (const [sql, label, params] of realEdits) {
-    if (sql.startsWith('delete')) {
-      // RLS may hide the row (0 rows affected) or the 035 guard may raise; either way the row must survive.
-      let affected = 0;
-      try {
-        affected = await runAs(mgr1Id, async () => (await db.query(sql, params)).affectedRows ?? 0);
-      } catch (err) {
-        assert.match(String(err instanceof Error ? err.message : err), NOT_ALLOWED, `manager must not do: ${label}`);
-      }
-      assert.equal(affected, 0, `manager must not do: ${label}`);
-    } else {
-      await assert.rejects(() => runAs(mgr1Id, () => db.query(sql, params)), NOT_ALLOWED, `manager must not do: ${label}`);
+    // Tightened RLS (043+) may filter the row to 0 affected rows, or the guard trigger may raise; either way no mutation occurs.
+    let affected = 0;
+    try {
+      affected = await runAs(mgr1Id, async () => (await db.query(sql, params)).affectedRows ?? 0);
+    } catch (err) {
+      assert.match(String(err instanceof Error ? err.message : err), NOT_ALLOWED, `manager must not do: ${label}`);
     }
+    assert.equal(affected, 0, `manager must not do: ${label}`);
   }
   for (const [table, id] of [
     ['daily_activities', realIds.act],
@@ -831,14 +792,28 @@ export async function runSamplesAndDeptHeads(ctx: SqlIntegrationContext) {
   });
 
   // 24h cleanup is self-sufficient: expired samples with photos are deleted in SQL and their files are queued.
+  // Under 037+, foreign-org sample photo paths are blocked right at INSERT time.
+  await setAuthUid(db, null);
+  await db.query(`delete from sample_photo_cleanup`);
   const photoA = `${orgId}/2026-11-25/sample-aaa.webp`;
   const photoB = `${orgId}/2026-11-25/sample-bbb.webp`;
   const foreignPhoto = '99999999-9999-4999-8999-999999999999/2026-11-25/sample-ccc.webp';
+  await assert.rejects(
+    () =>
+      runAs(mgr1Id, () =>
+        db.query(
+          `insert into daily_activities (organization_id, logged_by, activity_type, is_sample, photo_storage_paths)
+           values ($1, $2, 'pump_monitoring', true, $3::text[])`,
+          [orgId, mgr1Id, [photoA, foreignPhoto]],
+        ),
+      ),
+    /Sample activity photos must use sample-\* paths within the organization/i,
+  );
   const photoSampleId = await runAs(mgr1Id, async () => {
     const r = await db.query<{ id: string }>(
       `insert into daily_activities (organization_id, logged_by, activity_type, is_sample, photo_storage_paths, photo_urls)
        values ($1, $2, 'pump_monitoring', true, $3::text[], $4::text[]) returning id`,
-      [orgId, mgr1Id, [photoA, foreignPhoto], [`/api/activities/photo?path=${encodeURIComponent(photoB)}`]],
+      [orgId, mgr1Id, [photoA], [`/api/activities/photo?path=${encodeURIComponent(photoB)}`]],
     );
     return r.rows[0].id;
   }, true);
@@ -869,7 +844,7 @@ export async function runSamplesAndDeptHeads(ctx: SqlIntegrationContext) {
   assert.equal(rowGone.rows[0].cnt, 0);
 
   const queued = await db.query<{ storage_path: string }>(`select storage_path from sample_photo_cleanup order by storage_path`);
-  assert.deepEqual(queued.rows.map((r) => r.storage_path), [photoA, photoB], 'own-org photo paths queued; foreign-org path ignored');
+  assert.deepEqual(queued.rows.map((r) => r.storage_path), [photoA, photoB], 'own-org photo paths queued');
 
   await db.exec('begin; set local role service_role;');
   await db.query(`select * from purge_expired_sample_records()`);
@@ -883,7 +858,7 @@ export async function runSamplesAndDeptHeads(ctx: SqlIntegrationContext) {
   );
 
   // Storage: department heads may handle sample-* objects only; operators/admins keep full access.
-  await db.exec(`grant usage on schema storage to authenticated; grant select, insert, delete on storage.objects to authenticated; grant select on public.user_profiles to authenticated;`);
+  await db.exec(`grant usage on schema storage to authenticated; grant select, insert, delete on storage.objects to authenticated;`);
   const realObj = `${orgId}/2026-11-25/123-real.webp`;
   const sampleObj = `${orgId}/2026-11-25/sample-123.webp`;
   await assert.rejects(
@@ -903,9 +878,6 @@ export async function runSamplesAndDeptHeads(ctx: SqlIntegrationContext) {
     assert.equal(delSample.affectedRows, 1, 'department head can delete a sample photo');
   });
 
-  // 035 idempotent
-  await db.exec(sql35);
-
   // 19. 036 Realtime publication for edit_grants (registered, idempotent, and safe if publication is missing)
   const rtEditGrants = await db.query<{ schemaname: string; tablename: string }>(
     `select schemaname, tablename
@@ -917,21 +889,9 @@ export async function runSamplesAndDeptHeads(ctx: SqlIntegrationContext) {
   assert.equal(rtEditGrants.rows.length, 1);
   assert.deepEqual(rtEditGrants.rows[0], { schemaname: 'public', tablename: 'edit_grants' });
 
-  // Re-running 036 migration is idempotent
-  const sql36 = fs.readFileSync(path.join(MIGRATIONS_DIR, '036_realtime_edit_grants.sql'), 'utf8');
-  await db.exec(sql36);
-  const rtEditGrantsAfter = await db.query<{ cnt: number }>(
-    `select count(*)::int as cnt
-     from pg_publication_tables
-     where pubname = 'supabase_realtime'
-       and schemaname = 'public'
-       and tablename = 'edit_grants'`,
-  );
-  assert.equal(rtEditGrantsAfter.rows[0]?.cnt, 1);
-
-  // Guard handles environments without supabase_realtime publication cleanly
-  await db.exec('begin; drop publication supabase_realtime;');
-  await db.exec(sql36);
-  await db.exec('rollback;');
-
+  // Guard handles environments without supabase_realtime publication cleanly (isolated in rollback)
+  await runInRollbackWithMigrations(db, async (applyMigration) => {
+    await db.exec('drop publication supabase_realtime;');
+    await applyMigration('036_realtime_edit_grants.sql');
+  });
 }

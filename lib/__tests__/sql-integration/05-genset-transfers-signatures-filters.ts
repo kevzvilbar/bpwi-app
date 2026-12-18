@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
-import { MIGRATIONS_DIR, VALID_PNG_SIG, VALID_WEBP_SIG, setAuthUid, type SqlIntegrationContext } from './context.ts';
+import {
+  VALID_PNG_SIG,
+  VALID_WEBP_SIG,
+  runInRollbackWithMigrations,
+  setAuthUid,
+  type SqlIntegrationContext,
+} from './context.ts';
 
 export async function runGensetTransfersAndCustomMeters(ctx: SqlIntegrationContext) {
   const { db, runAs, adminId, mgr1Id, orgId, org2Id, subUserId, subOpId, manilaTodaySql } = ctx;
@@ -10,27 +14,18 @@ export async function runGensetTransfersAndCustomMeters(ctx: SqlIntegrationConte
     `select count(*)::text as count from pm_locations where organization_id = $1`,
     [org2Id],
   );
-  const sql55 = fs.readFileSync(
-    path.join(MIGRATIONS_DIR, '055_non_destructive_seed_and_genset_hardening.sql'),
-    'utf8',
-  );
+  // Simulate upgrading an existing 054 database that does not yet have max_active_gensets (isolated in rollback)
+  await runInRollbackWithMigrations(db, async (applyMigration) => {
+    await db.exec(`alter table pm_locations drop column if exists max_active_gensets;`);
+    await applyMigration('055_non_destructive_seed_and_genset_hardening.sql');
+    const org2LocsAfter55 = await db.query<{ count: string }>(
+      `select count(*)::text as count from pm_locations where organization_id = $1`,
+      [org2Id],
+    );
+    assert.equal(org2LocsAfter55.rows[0]?.count, org2LocsBefore55.rows[0]?.count);
+  });
   await setAuthUid(db, null);
-  // Simulate upgrading an existing 054 database that does not yet have max_active_gensets,
-  // then re-apply 056 so 056 triggers/FKs and functions stay in sync.
-  const sql56 = fs.readFileSync(
-    path.join(MIGRATIONS_DIR, '056_location_fks_genset_assignments_and_event_genset_ids.sql'),
-    'utf8',
-  );
-  await db.exec(`alter table pm_locations drop column if exists max_active_gensets;`);
-  await db.exec(sql55);
-  await db.exec(sql56);
-
-  // 055 must NOT seed BPWI sites into unrelated org2Id
-  const org2LocsAfter55 = await db.query<{ count: string }>(
-    `select count(*)::text as count from pm_locations where organization_id = $1`,
-    [org2Id],
-  );
-  assert.equal(org2LocsAfter55.rows[0]?.count, org2LocsBefore55.rows[0]?.count);
+  await db.query(`select seed_bpwi_site_topology($1::uuid)`, [orgId]);
 
   // Check max_active_gensets defaults (Pavia Plant = 2, Zones/Bulk = 0, BAR Well 1 = 1)
   const capCheck = await db.query<{ name: string; max_active_gensets: number }>(
@@ -274,12 +269,8 @@ export async function runGensetTransfersAndCustomMeters(ctx: SqlIntegrationConte
   ]);
   await db.query(`update gensets set status = 'retired', current_location = null where id = $1`, [gsBar1Id]);
 
-  // Re-running 055 migration is idempotent
-  await db.exec(sql55);
-
   // 27d. 056 Location FKs, pm_task_locations, rename propagation, temporal genset_assignments/swap & event-time genset_id
   await setAuthUid(db, null);
-  await db.exec(sql56);
 
   // Dual-write location_id + backfill + rename propagation across all tables without fake transfers
   const renSrc = await db.query<{ id: string }>(
@@ -443,13 +434,8 @@ export async function runGensetTransfersAndCustomMeters(ctx: SqlIntegrationConte
   ]);
   await db.query(`delete from pm_locations where id = $1`, [renSrcId]);
 
-  // Re-running 056 migration is idempotent
-  await db.exec(sql56);
-
   // 27e. Migration 057: Pavia Plant configurable meter labels, custom_meters, and Belcy Bldg. 1" Commercial tap
-  const sql57 = fs.readFileSync(path.join(MIGRATIONS_DIR, '057_pavia_plant_meters.sql'), 'utf8');
   await setAuthUid(db, null);
-  await db.exec(sql57);
 
   await runAs(
     adminId,
@@ -558,20 +544,37 @@ export async function runGensetTransfersAndCustomMeters(ctx: SqlIntegrationConte
   );
   assert.equal(Number(afterOpVerifiedCheck.rows[0]?.belcy_commercial_m3), 26);
   await db.query(`delete from pavia_plant_daily_readings where id = $1`, [paviaRead057]);
-  await db.exec(sql57);
-
 }
 
 export async function runSignaturesAndWashedFilters(ctx: SqlIntegrationContext) {
   const { db, runAs, adminId, mgr1Id, orgId, opId, subUserId, assignedUserId, schedUserId, manilaTodaySql } = ctx;
-  // 27f. Migration 058: User profile signatures, save_my_signature() RPC & report/activity signature stamps
-  const sql58 = fs.readFileSync(path.join(MIGRATIONS_DIR, '058_user_signatures_and_report_stamps.sql'), 'utf8');
-  await setAuthUid(db, null);
-  await db.exec(sql58);
   const validPngSig = VALID_PNG_SIG;
   const validWebpSig = VALID_WEBP_SIG;
 
-  // save_my_signature saves caller signature cleanly, clears on null, and rejects invalid formats or >200 KB payloads
+  // 27f. Migration 058 -> 059: legacy user_profiles.signature_data backfill + column drop (isolated in rollback)
+  await runInRollbackWithMigrations(db, async (applyMigration) => {
+    await applyMigration('058_user_signatures_and_report_stamps.sql');
+    await db.query(
+      `update user_profiles set signature_data = $2, signature_updated_at = now() where id = $1`,
+      [subUserId, validPngSig],
+    );
+    await applyMigration('059_server_bound_signatures_and_private_table.sql');
+    const droppedCols = await db.query<{ column_name: string }>(
+      `select column_name
+         from information_schema.columns
+        where table_schema = 'public'
+          and table_name = 'user_profiles'
+          and column_name in ('signature_data', 'signature_updated_at')`,
+    );
+    assert.equal(droppedCols.rows.length, 0, '059 must drop signature columns from org-readable user_profiles');
+    const backfilled = await db.query<{ signature_data: string | null }>(
+      `select signature_data from public.user_signatures where user_id = $1`,
+      [subUserId],
+    );
+    assert.equal(backfilled.rows[0]?.signature_data ?? null, validPngSig, '059 must backfill signature_data into user_signatures');
+  });
+
+  // Live schema: save_my_signature saves caller signature into private user_signatures, clears on null, and rejects invalid formats or >200 KB payloads
   const saveOpRes = await runAs(
     subUserId,
     async () =>
@@ -587,12 +590,12 @@ export async function runSignaturesAndWashedFilters(ctx: SqlIntegrationContext) 
   assert.ok(saveOpRes.signature_updated_at);
 
   await setAuthUid(db, null);
-  const profAfterOpSave = await db.query<{ id: string; signature_data: string | null }>(
-    `select id, signature_data from user_profiles where id in ($1, $2)`,
+  const sigAfterOpSave = await db.query<{ user_id: string; signature_data: string | null }>(
+    `select user_id, signature_data from public.user_signatures where user_id in ($1, $2)`,
     [subUserId, mgr1Id],
   );
-  assert.equal(profAfterOpSave.rows.find((r) => r.id === subUserId)?.signature_data, validPngSig);
-  assert.equal(profAfterOpSave.rows.find((r) => r.id === mgr1Id)?.signature_data ?? null, null);
+  assert.equal(sigAfterOpSave.rows.find((r) => r.user_id === subUserId)?.signature_data, validPngSig);
+  assert.equal(sigAfterOpSave.rows.find((r) => r.user_id === mgr1Id)?.signature_data ?? null, null);
 
   await assert.rejects(
     () => runAs(subUserId, () => db.query(`select save_my_signature('data:image/svg+xml;base64,PHN2Zz4=')`)),
@@ -616,18 +619,21 @@ export async function runSignaturesAndWashedFilters(ctx: SqlIntegrationContext) 
   assert.equal(clearOpRes.saved, false);
   assert.equal(clearOpRes.signature_updated_at, null);
 
+  // Restore operator + manager + scheduler signatures so server-bound triggers stamp them cleanly
+  await runAs(subUserId, () => db.query(`select save_my_signature($1)`, [validPngSig]), true);
   await runAs(mgr1Id, () => db.query(`select save_my_signature($1)`, [validWebpSig]), true);
+  await runAs(schedUserId, () => db.query(`select save_my_signature($1)`, [validWebpSig]), true);
 
-  // accomplishment_reports: submitter can stamp prepared_signature_data, cannot forge checked_signature_data; returning clears checked_signature_data
+  // accomplishment_reports: submitter cannot forge checked_signature_data; checking stamps server-bound signature; returning clears it
   const rep058Id = await runAs(
     subUserId,
     async () =>
       (
         await db.query<{ id: string }>(
           `insert into accomplishment_reports (
-             organization_id, report_date, submitted_by, assigned_head_id, status, prepared_signature_data
-           ) values ($1, '2026-12-29', $2, $3, 'draft', $4) returning id`,
-          [orgId, subUserId, mgr1Id, validPngSig],
+             organization_id, report_date, submitted_by, assigned_head_id, status
+           ) values ($1, '2026-12-29', $2, $3, 'draft') returning id`,
+          [orgId, subUserId, mgr1Id],
         )
       ).rows[0].id,
     true,
@@ -652,9 +658,9 @@ export async function runSignaturesAndWashedFilters(ctx: SqlIntegrationContext) 
     () =>
       db.query(
         `update accomplishment_reports
-            set status = 'checked', checked_by = $2, checked_at = now(), checked_signature_data = $3
+            set status = 'checked', checked_by = $2, checked_at = now()
           where id = $1`,
-        [rep058Id, mgr1Id, validWebpSig],
+        [rep058Id, mgr1Id],
       ),
     true,
   );
@@ -670,7 +676,7 @@ export async function runSignaturesAndWashedFilters(ctx: SqlIntegrationContext) 
     () =>
       db.query(
         `update accomplishment_reports
-            set status = 'returned', head_remarks = 'Recheck readings', checked_by = null, checked_at = null, checked_signature_data = null
+            set status = 'returned', head_remarks = 'Recheck readings', checked_by = null, checked_at = null
           where id = $1`,
         [rep058Id],
       ),
@@ -684,16 +690,16 @@ export async function runSignaturesAndWashedFilters(ctx: SqlIntegrationContext) 
   assert.equal(returnedRepRow.rows[0]?.checked_signature_data ?? null, null);
   await db.query(`delete from accomplishment_reports where id = $1`, [rep058Id]);
 
-  // daily_activities: operator can stamp prepared_signature_data, cannot forge verified_signature_data; self-undo & flagging clear verified_signature_data
+  // daily_activities: operator cannot forge verified_signature_data; self-undo & flagging clear verified_signature_data
   const act058Id = await runAs(
     subUserId,
     async () =>
       (
         await db.query<{ id: string }>(
           `insert into daily_activities (
-             organization_id, logged_by, activity_type, activity_date, site_or_well, status, prepared_signature_data, is_sample
-           ) values ($1, $2, 'backwash', $3, 'Pavia Plant', 'submitted', $4, false) returning id`,
-          [orgId, subUserId, manilaTodaySql, validPngSig],
+             organization_id, logged_by, activity_type, activity_date, site_or_well, status, is_sample
+           ) values ($1, $2, 'backwash', $3, 'Pavia Plant', 'submitted', false) returning id`,
+          [orgId, subUserId, manilaTodaySql],
         )
       ).rows[0].id,
     true,
@@ -711,9 +717,9 @@ export async function runSignaturesAndWashedFilters(ctx: SqlIntegrationContext) 
     () =>
       db.query(
         `update daily_activities
-            set status = 'verified', verified_by = $2, verified_at = now(), verified_signature_data = $3
+            set status = 'verified', verified_by = $2, verified_at = now()
           where id = $1`,
-        [act058Id, mgr1Id, validWebpSig],
+        [act058Id, mgr1Id],
       ),
     true,
   );
@@ -723,7 +729,7 @@ export async function runSignaturesAndWashedFilters(ctx: SqlIntegrationContext) 
     () =>
       db.query(
         `update daily_activities
-            set status = 'submitted', verified_by = null, verified_at = null, review_note = null, verified_signature_data = null
+            set status = 'submitted', verified_by = null, verified_at = null, review_note = null
           where id = $1`,
         [act058Id],
       ),
@@ -737,15 +743,15 @@ export async function runSignaturesAndWashedFilters(ctx: SqlIntegrationContext) 
   assert.equal(undoneActRow.rows[0]?.status, 'submitted');
   assert.equal(undoneActRow.rows[0]?.verified_signature_data ?? null, null);
 
-  // Scheduler verifies with signature, then flags and trigger clears verified_signature_data
+  // Scheduler verifies with server-bound signature, then flags and trigger clears verified_signature_data
   await runAs(
     schedUserId,
     () =>
       db.query(
         `update daily_activities
-            set status = 'verified', verified_by = $2, verified_at = now(), verified_signature_data = $3
+            set status = 'verified', verified_by = $2, verified_at = now()
           where id = $1`,
-        [act058Id, schedUserId, validWebpSig],
+        [act058Id, schedUserId],
       ),
     true,
   );
@@ -754,7 +760,7 @@ export async function runSignaturesAndWashedFilters(ctx: SqlIntegrationContext) 
     () =>
       db.query(
         `update daily_activities
-            set status = 'flagged', verified_by = $2, verified_at = now(), review_note = 'Photo blurry', verified_signature_data = null
+            set status = 'flagged', verified_by = $2, verified_at = now(), review_note = 'Photo blurry'
           where id = $1`,
         [act058Id, schedUserId],
       ),
@@ -769,25 +775,9 @@ export async function runSignaturesAndWashedFilters(ctx: SqlIntegrationContext) 
   assert.equal(flaggedActRow.rows[0]?.verified_signature_data ?? null, null);
 
   await db.query(`delete from daily_activities where id = $1`, [act058Id]);
-  await db.query(`update user_profiles set signature_data = null, signature_updated_at = null where id in ($1, $2)`, [
-    subUserId,
-    mgr1Id,
-  ]);
-  await db.exec(sql58);
+  await db.query(`delete from public.user_signatures where user_id = $1`, [schedUserId]);
 
   // 27g. Migration 059: Private `user_signatures` isolation, server-bound stamps, and post-submission immutability
-  const sql59 = fs.readFileSync(
-    path.join(MIGRATIONS_DIR, '059_server_bound_signatures_and_private_table.sql'),
-    'utf8',
-  );
-  // Seed a legacy `user_profiles.signature_data` value to verify backfill + column drop
-  await setAuthUid(db, null);
-  await db.query(
-    `update user_profiles set signature_data = $2, signature_updated_at = now() where id = $1`,
-    [subUserId, validPngSig],
-  );
-  await db.exec(sql59);
-
   const droppedSigCols = await db.query<{ column_name: string }>(
     `select column_name
        from information_schema.columns
@@ -796,19 +786,6 @@ export async function runSignaturesAndWashedFilters(ctx: SqlIntegrationContext) 
         and column_name in ('signature_data', 'signature_updated_at')`,
   );
   assert.equal(droppedSigCols.rows.length, 0, '059 must drop signature columns from org-readable user_profiles');
-
-  const backfilledSubSig = await runAs(
-    subUserId,
-    async () =>
-      (
-        await db.query<{ signature_data: string | null }>(
-          `select signature_data from public.user_signatures where user_id = $1`,
-          [subUserId],
-        )
-      ).rows[0]?.signature_data ?? null,
-    true,
-  );
-  assert.equal(backfilledSubSig, validPngSig, '059 must backfill signature_data into user_signatures');
 
   // Owner-only RLS isolation on `user_signatures`: colleagues AND admins cannot read another user's signature
   await runAs(mgr1Id, () => db.query(`select save_my_signature($1)`, [validWebpSig]), true);
@@ -1103,15 +1080,9 @@ export async function runSignaturesAndWashedFilters(ctx: SqlIntegrationContext) 
     adminId,
   ]);
   await setAuthUid(db, null);
-  await db.exec(sql59);
 
   // 27h. Migration 060: Washed bag filter ready-stock SKUs, washing restocks, and transfers
-  const sql60 = fs.readFileSync(
-    path.join(MIGRATIONS_DIR, '060_washed_bag_filter_inventory.sql'),
-    'utf8',
-  );
-  await setAuthUid(db, null);
-  await db.exec(sql60);
+  await db.query(`select seed_default_consumables($1)`, [orgId]);
 
   const washedSkusRes = await db.query<{ code: string; unit: string; unit_cost: string }>(
     `select code, unit, unit_cost::text
@@ -1262,6 +1233,4 @@ export async function runSignaturesAndWashedFilters(ctx: SqlIntegrationContext) 
     comboBfActId,
     washedXferActId,
   ]);
-  await db.exec(sql60);
-
 }

@@ -107,6 +107,8 @@ export async function initSupabaseShim(db: PGlite) {
       owner uuid default auth.uid()
     );
     alter table storage.objects enable row level security;
+    grant usage on schema storage to authenticated;
+    grant select, insert, update, delete on storage.objects to authenticated;
 
     do $$ begin
       create publication supabase_realtime;
@@ -174,6 +176,9 @@ export async function createMigratedTestContext(): Promise<SqlIntegrationContext
 
   const runAs = createRunAs(db);
   const assertBlockedSql = createAssertBlockedSql(db, runAs);
+  const manilaTodaySql = (
+    await db.query<{ d: string }>(`select to_char((now() at time zone 'Asia/Manila')::date, 'YYYY-MM-DD') as d`)
+  ).rows[0].d;
 
   return {
     db,
@@ -192,7 +197,7 @@ export async function createMigratedTestContext(): Promise<SqlIntegrationContext
     unlinkedOpUserId: '',
     schedUserId: '',
     viewerUserId: '',
-    manilaTodaySql: '',
+    manilaTodaySql,
   };
 }
 
@@ -232,4 +237,47 @@ export async function assertReviewerEditsRejected(
       await db.exec('rollback;');
     }
   }
+}
+
+/**
+ * Executes one or more historical migration files inside a rolled-back transaction so
+ * legacy backfill or upgrade-path tests never revert the live schema for subsequent tests.
+ */
+export async function runInRollbackWithMigrations<T>(
+  db: PGlite,
+  fn: (applyMigration: (filename: string) => Promise<void>) => Promise<T>,
+): Promise<T> {
+  await setAuthUid(db, null);
+  await db.exec('begin;');
+  try {
+    const applyMigration = async (filename: string) => {
+      const sql = fs.readFileSync(path.join(MIGRATIONS_DIR, filename), 'utf8');
+      await db.exec(sql);
+    };
+    return await fn(applyMigration);
+  } finally {
+    await db.exec('rollback;');
+  }
+}
+
+/**
+ * Re-executes modern SQL migrations (`fromMigration`..latest, defaulting to `082`) in strict
+ * ascending order so idempotency is verified without ever reverting functions, triggers, or policies.
+ */
+export async function replayAllMigrationsInOrder(db: PGlite, fromMigration = 82): Promise<number> {
+  await setAuthUid(db, null);
+  const files = fs
+    .readdirSync(MIGRATIONS_DIR)
+    .filter((f) => f.endsWith('.sql') && Number(f.slice(0, 3)) >= fromMigration)
+    .sort();
+  for (const f of files) {
+    const sql = fs.readFileSync(path.join(MIGRATIONS_DIR, f), 'utf8');
+    try {
+      await db.exec(sql);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      assert.fail(`Idempotent re-run of migration ${f} failed in PGlite: ${msg}`);
+    }
+  }
+  return files.length;
 }

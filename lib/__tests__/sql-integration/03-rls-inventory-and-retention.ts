@@ -1,14 +1,9 @@
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
-import { MIGRATIONS_DIR, setAuthUid, type SqlIntegrationContext } from './context.ts';
+import { setAuthUid, type SqlIntegrationContext } from './context.ts';
 
 export async function runRlsHardeningAndPiiPurge(ctx: SqlIntegrationContext) {
   const { db, runAs, adminId, mgr1Id, mgrApproverId, orgId, opId, subUserId, assignedUserId, subOpId } = ctx;
   // 20. 037 Harden RLS, trigger integrity guards, and sample photo isolation
-  // Re-apply 037 because sections 17-18 re-ran 034 and 035; also re-run at end for idempotency.
-  const sql37 = fs.readFileSync(path.join(MIGRATIONS_DIR, '037_harden_rls_and_sample_photo_isolation.sql'), 'utf8');
-  await db.exec(sql37);
 
   // Ensure two distinct operators, an unlinked operator, and a scheduler exist in orgId
   const unlinkedOpUserId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -412,13 +407,9 @@ export async function runRlsHardeningAndPiiPurge(ctx: SqlIntegrationContext) {
     assert.equal(updOpen.affectedRows, 1, 'linked operator can claim unassigned job order');
   });
 
-  // Re-running 037 migration is idempotent
   await setAuthUid(db, null);
-  await db.exec(sql37);
 
   // 21. 038 GIN indexes on daily_activities photo arrays & RA 10173 telemetry PII retention purge
-  const sql38 = fs.readFileSync(path.join(MIGRATIONS_DIR, '038_photo_paths_gin_and_telemetry_retention.sql'), 'utf8');
-  await db.exec(sql38);
 
   // 21a. Verify both GIN indexes exist on daily_activities
   const ginIdxRes = await db.query<{ indexname: string; indexdef: string }>(
@@ -593,19 +584,15 @@ export async function runRlsHardeningAndPiiPurge(ctx: SqlIntegrationContext) {
   await db.exec('commit;');
   assert.deepEqual(purgePiiSecond.rows[0], { activities_scrubbed: 0, job_orders_scrubbed: 0 });
 
-  // Re-running 038 migration is idempotent
-  await db.exec(sql38);
-
-
   ctx.unlinkedOpUserId = unlinkedOpUserId;
   ctx.schedUserId = schedUserId;
 }
 
 export async function runInventoryAndFieldIntegrity(ctx: SqlIntegrationContext) {
-  const { db, runAs, adminId, mgr1Id, orgId, assignedUserId } = ctx;
+  const { db, runAs, adminId, mgr1Id, orgId, assignedUserId, manilaTodaySql } = ctx;
   // 22. 039 Per-site consumables inventory, RLS & auto-sync triggers from daily_activities
-  const sql39 = fs.readFileSync(path.join(MIGRATIONS_DIR, '039_consumables_inventory.sql'), 'utf8');
-  await db.exec(sql39);
+  await setAuthUid(db, null);
+  await db.query(`select seed_default_consumables($1)`, [orgId]);
 
   // 22a. Starter items seeded automatically for existing org
   const starterItemsRes = await db.query<{ id: string; code: string; unit: string }>(
@@ -708,14 +695,14 @@ export async function runInventoryAndFieldIntegrity(ctx: SqlIntegrationContext) 
   await runAs(assignedUserId, async () => {
     const r1 = await db.query<{ id: string }>(
       `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
-       values ($1, $2, 'chlorine_refill', '2026-11-24', 'Well 4 BAR', $3::jsonb, false) returning id`,
-      [orgId, assignedUserId, JSON.stringify({ chemicalType: 'Calcium Hypochlorite 70% (granules)', amountAdded: 4.5, amountUnit: 'kg' })],
+       values ($1, $2, 'chlorine_refill', $4, 'Well 4 BAR', $3::jsonb, false) returning id`,
+      [orgId, assignedUserId, JSON.stringify({ chemicalType: 'Calcium Hypochlorite 70% (granules)', amountAdded: 4.5, amountUnit: 'kg' }), manilaTodaySql],
     );
     clActId = r1.rows[0].id;
 
     const rDist = await db.query<{ id: string }>(
       `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
-       values ($1, $2, 'genset_fuel_distribution', '2026-11-25', 'Depot', $3::jsonb, false) returning id`,
+       values ($1, $2, 'genset_fuel_distribution', $4, 'Depot', $3::jsonb, false) returning id`,
       [
         orgId,
         assignedUserId,
@@ -726,28 +713,29 @@ export async function runInventoryAndFieldIntegrity(ctx: SqlIntegrationContext) 
             { destinationSite: 'Well 6 PR2', liters: 20 },
           ],
         }),
+        manilaTodaySql,
       ],
     );
     distActId = rDist.rows[0].id;
 
     const rRefill = await db.query<{ id: string }>(
       `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
-       values ($1, $2, 'genset_fuel_refill', '2026-11-25', 'Well 4 BAR', $3::jsonb, false) returning id`,
-      [orgId, assignedUserId, JSON.stringify({ fuelType: 'Diesel', fuelSource: 'Stock Drum / Container', litersAdded: 15 })],
+       values ($1, $2, 'genset_fuel_refill', $4, 'Well 4 BAR', $3::jsonb, false) returning id`,
+      [orgId, assignedUserId, JSON.stringify({ fuelType: 'Diesel', fuelSource: 'Stock Drum / Container', litersAdded: 15 }), manilaTodaySql],
     );
     refillActId = rRefill.rows[0].id;
 
     const rDirect = await db.query<{ id: string }>(
       `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
-       values ($1, $2, 'genset_fuel_refill', '2026-11-25', 'Well 4 BAR', $3::jsonb, false) returning id`,
-      [orgId, assignedUserId, JSON.stringify({ fuelType: 'Diesel', fuelSource: 'Direct Purchase', litersAdded: 30 })],
+       values ($1, $2, 'genset_fuel_refill', $4, 'Well 4 BAR', $3::jsonb, false) returning id`,
+      [orgId, assignedUserId, JSON.stringify({ fuelType: 'Diesel', fuelSource: 'Direct Purchase', litersAdded: 30 }), manilaTodaySql],
     );
     directRefillActId = rDirect.rows[0].id;
 
     const rPurch = await db.query<{ id: string }>(
       `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
-       values ($1, $2, 'genset_fuel_purchase', '2026-11-25', 'Pavia Plant', $3::jsonb, false) returning id`,
-      [orgId, assignedUserId, JSON.stringify({ fuelType: 'Gasoline', litersPurchased: 25, receiptNumber: 'OR-991' })],
+       values ($1, $2, 'genset_fuel_purchase', $4, 'Pavia Plant', $3::jsonb, false) returning id`,
+      [orgId, assignedUserId, JSON.stringify({ fuelType: 'Gasoline', litersPurchased: 25, receiptNumber: 'OR-991' }), manilaTodaySql],
     );
     purchaseActId = rPurch.rows[0].id;
   }, true);
@@ -755,8 +743,8 @@ export async function runInventoryAndFieldIntegrity(ctx: SqlIntegrationContext) 
   await runAs(mgr1Id, async () => {
     const rSample = await db.query<{ id: string }>(
       `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
-       values ($1, $2, 'chlorine_refill', '2026-11-24', 'Well 4 BAR', $3::jsonb, true) returning id`,
-      [orgId, mgr1Id, JSON.stringify({ chemicalType: 'Calcium Hypochlorite 70% (granules)', amountAdded: 99, amountUnit: 'kg' })],
+       values ($1, $2, 'chlorine_refill', $4, 'Well 4 BAR', $3::jsonb, true) returning id`,
+      [orgId, mgr1Id, JSON.stringify({ chemicalType: 'Calcium Hypochlorite 70% (granules)', amountAdded: 99, amountUnit: 'kg' }), manilaTodaySql],
     );
     sampleClActId = rSample.rows[0].id;
   }, true);
@@ -807,12 +795,7 @@ export async function runInventoryAndFieldIntegrity(ctx: SqlIntegrationContext) 
   );
   assert.equal(distMovesAfterDel.rows[0].cnt, 0);
 
-  // Re-running 039 migration is idempotent
-  await db.exec(sql39);
-
   // 23. 040 Field Integrity & Inventory Hardening
-  const sql40 = fs.readFileSync(path.join(MIGRATIONS_DIR, '040_field_integrity_and_inventory_hardening.sql'), 'utf8');
-  await db.exec(sql40);
 
   // 23a. Operator cannot delete verified or flagged logs, while submitted & admin deletes work
   let opFuelActId = '';
@@ -821,22 +804,22 @@ export async function runInventoryAndFieldIntegrity(ctx: SqlIntegrationContext) 
   await runAs(assignedUserId, async () => {
     const rFuel = await db.query<{ id: string }>(
       `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
-       values ($1, $2, 'genset_fuel_refill', '2026-11-26', 'Well 4 BAR', $3::jsonb, false) returning id`,
-      [orgId, assignedUserId, JSON.stringify({ fuelType: 'Diesel', fuelSource: 'Stock Drum / Container', litersAdded: 50 })],
+       values ($1, $2, 'genset_fuel_refill', $4, 'Well 4 BAR', $3::jsonb, false) returning id`,
+      [orgId, assignedUserId, JSON.stringify({ fuelType: 'Diesel', fuelSource: 'Stock Drum / Container', litersAdded: 50 }), manilaTodaySql],
     );
     opFuelActId = rFuel.rows[0].id;
 
     const rFlagged = await db.query<{ id: string }>(
       `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
-       values ($1, $2, 'chlorine_refill', '2026-11-26', 'Well 4 BAR', $3::jsonb, false) returning id`,
-      [orgId, assignedUserId, JSON.stringify({ chemicalType: 'Calcium Hypochlorite 70% (granules)', amountAdded: 2, amountUnit: 'kg' })],
+       values ($1, $2, 'chlorine_refill', $4, 'Well 4 BAR', $3::jsonb, false) returning id`,
+      [orgId, assignedUserId, JSON.stringify({ chemicalType: 'Calcium Hypochlorite 70% (granules)', amountAdded: 2, amountUnit: 'kg' }), manilaTodaySql],
     );
     opFlaggedActId = rFlagged.rows[0].id;
 
     const rDraft = await db.query<{ id: string }>(
       `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, status, is_sample)
-       values ($1, $2, 'pump_inspection', '2026-11-26', 'Well 4 BAR', 'submitted', false) returning id`,
-      [orgId, assignedUserId],
+       values ($1, $2, 'pump_inspection', $3, 'Well 4 BAR', 'submitted', false) returning id`,
+      [orgId, assignedUserId, manilaTodaySql],
     );
     opSubmittedActId = rDraft.rows[0].id;
   }, true);
@@ -901,9 +884,9 @@ export async function runInventoryAndFieldIntegrity(ctx: SqlIntegrationContext) 
   await runAs(assignedUserId, async () => {
     const backRes = await db.query<{ id: string; created_at: string; received_at: string; diff_days: number }>(
       `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, created_at, received_at, is_sample)
-       values ($1, $2, 'pump_inspection', '2026-08-01', 'Well 4 BAR', '2026-08-01T00:00:00Z', '2026-08-01T00:00:00Z', false)
+       values ($1, $2, 'pump_inspection', $3, 'Well 4 BAR', '2026-08-01T00:00:00Z', '2026-08-01T00:00:00Z', false)
        returning id, created_at::text, received_at::text, extract(epoch from (received_at - created_at)) / 86400.0 as diff_days`,
-      [orgId, assignedUserId],
+      [orgId, assignedUserId, manilaTodaySql],
     );
     backdatedId = backRes.rows[0].id;
     assert.ok(backRes.rows[0].created_at.startsWith('2026-08-01'));
@@ -945,7 +928,7 @@ export async function runInventoryAndFieldIntegrity(ctx: SqlIntegrationContext) 
     `select count(*)::int as cnt from consumable_items where organization_id = $1`,
     [seededOrgRes.rows[0].id],
   );
-  assert.equal(triggeredSeedCount.rows[0].cnt, 4);
+  assert.equal(triggeredSeedCount.rows[0].cnt, 15);
 
   // 23d. Reject comma quantities, ambiguous chlorine types, and unrecognized fuel types
   await assert.rejects(
@@ -953,8 +936,8 @@ export async function runInventoryAndFieldIntegrity(ctx: SqlIntegrationContext) 
       runAs(assignedUserId, () =>
         db.query(
           `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
-           values ($1, $2, 'genset_fuel_refill', '2026-11-26', 'Well 4 BAR', $3::jsonb, false)`,
-          [orgId, assignedUserId, JSON.stringify({ fuelType: 'Diesel', fuelSource: 'Stock Drum / Container', litersAdded: '1,000' })],
+           values ($1, $2, 'genset_fuel_refill', $4, 'Well 4 BAR', $3::jsonb, false)`,
+          [orgId, assignedUserId, JSON.stringify({ fuelType: 'Diesel', fuelSource: 'Stock Drum / Container', litersAdded: '1,000' }), manilaTodaySql],
         ),
       ),
     /Invalid consumable quantity/i,
@@ -964,8 +947,8 @@ export async function runInventoryAndFieldIntegrity(ctx: SqlIntegrationContext) 
       runAs(assignedUserId, () =>
         db.query(
           `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
-           values ($1, $2, 'genset_fuel_refill', '2026-11-26', 'Well 4 BAR', $3::jsonb, false)`,
-          [orgId, assignedUserId, JSON.stringify({ fuelType: 'Kerosene', fuelSource: 'Stock Drum / Container', litersAdded: 10 })],
+           values ($1, $2, 'genset_fuel_refill', $4, 'Well 4 BAR', $3::jsonb, false)`,
+          [orgId, assignedUserId, JSON.stringify({ fuelType: 'Kerosene', fuelSource: 'Stock Drum / Container', litersAdded: 10 }), manilaTodaySql],
         ),
       ),
     /Unrecognized fuelType/i,
@@ -975,11 +958,11 @@ export async function runInventoryAndFieldIntegrity(ctx: SqlIntegrationContext) 
       runAs(assignedUserId, () =>
         db.query(
           `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
-           values ($1, $2, 'chlorine_refill', '2026-11-26', 'Well 4 BAR', $3::jsonb, false)`,
-          [orgId, assignedUserId, JSON.stringify({ chemicalType: 'Unclear Chemical', amountAdded: 5, amountUnit: 'kg' })],
+           values ($1, $2, 'chlorine_refill', $4, 'Well 4 BAR', $3::jsonb, false)`,
+          [orgId, assignedUserId, JSON.stringify({ chemicalType: 'Unclear Chemical', amountAdded: 5, amountUnit: 'kg' }), manilaTodaySql],
         ),
       ),
-    /Unrecognized chlorine chemicalType/i,
+    /Unrecognized (?:or missing )?chlorine chemicalType/i,
   );
 
   // 23e. DB balance aggregation RPC returns accurate org-scoped balances for authenticated users
@@ -1001,15 +984,7 @@ export async function runInventoryAndFieldIntegrity(ctx: SqlIntegrationContext) 
     assert.equal(byCell.get(`pavia plant::${gasId}`), 25);
   });
 
-  // Re-running 040 migration is idempotent
-  await db.exec(sql40);
-
   // 24. 041 Harden Reviewed Deletes & Chlorine Units
-  const sql41 = fs.readFileSync(
-    path.join(MIGRATIONS_DIR, '041_harden_reviewed_deletes_and_chlorine_units.sql'),
-    'utf8',
-  );
-  await db.exec(sql41);
 
   // 24a. Two-step bypass (flagged -> reset status='submitted' -> delete) is blocked by verified_at IS NOT NULL
   let flaggedBypassId = '';
@@ -1017,8 +992,8 @@ export async function runInventoryAndFieldIntegrity(ctx: SqlIntegrationContext) 
   await runAs(assignedUserId, async () => {
     const rFuel = await db.query<{ id: string }>(
       `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
-       values ($1, $2, 'genset_fuel_refill', '2026-11-27', 'Well 4 BAR', $3::jsonb, false) returning id`,
-      [orgId, assignedUserId, JSON.stringify({ fuelType: 'Diesel', fuelSource: 'Stock Drum / Container', litersAdded: 50 })],
+       values ($1, $2, 'genset_fuel_refill', $4, 'Well 4 BAR', $3::jsonb, false) returning id`,
+      [orgId, assignedUserId, JSON.stringify({ fuelType: 'Diesel', fuelSource: 'Stock Drum / Container', litersAdded: 50 }), manilaTodaySql],
     );
     flaggedBypassId = rFuel.rows[0].id;
   }, true);
@@ -1026,8 +1001,8 @@ export async function runInventoryAndFieldIntegrity(ctx: SqlIntegrationContext) 
   await runAs(mgr1Id, async () => {
     const rSample = await db.query<{ id: string }>(
       `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, is_sample)
-       values ($1, $2, 'pump_inspection', '2026-11-27', 'Well 4 BAR', true) returning id`,
-      [orgId, mgr1Id],
+       values ($1, $2, 'pump_inspection', $3, 'Well 4 BAR', true) returning id`,
+      [orgId, mgr1Id, manilaTodaySql],
     );
     sampleOwnFlaggedId = rSample.rows[0].id;
   }, true);
@@ -1083,8 +1058,8 @@ export async function runInventoryAndFieldIntegrity(ctx: SqlIntegrationContext) 
       runAs(assignedUserId, () =>
         db.query(
           `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
-           values ($1, $2, 'chlorine_refill', '2026-11-27', 'Well 4 BAR', $3::jsonb, false)`,
-          [orgId, assignedUserId, JSON.stringify({ chemicalType: '', amountAdded: 5, amountUnit: 'kg' })],
+           values ($1, $2, 'chlorine_refill', $4, 'Well 4 BAR', $3::jsonb, false)`,
+          [orgId, assignedUserId, JSON.stringify({ chemicalType: '', amountAdded: 5, amountUnit: 'kg' }), manilaTodaySql],
         ),
       ),
     /Unrecognized or missing chlorine chemicalType/i,
@@ -1094,8 +1069,8 @@ export async function runInventoryAndFieldIntegrity(ctx: SqlIntegrationContext) 
       runAs(assignedUserId, () =>
         db.query(
           `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
-           values ($1, $2, 'chlorine_refill', '2026-11-27', 'Well 4 BAR', $3::jsonb, false)`,
-          [orgId, assignedUserId, JSON.stringify({ chemicalType: 'Sodium Hypochlorite 12.5% (liquid)', amountAdded: 5, amountUnit: 'kg' })],
+           values ($1, $2, 'chlorine_refill', $4, 'Well 4 BAR', $3::jsonb, false)`,
+          [orgId, assignedUserId, JSON.stringify({ chemicalType: 'Sodium Hypochlorite 12.5% (liquid)', amountAdded: 5, amountUnit: 'kg' }), manilaTodaySql],
         ),
       ),
     /Liquid chlorine .* requires unit L/i,
@@ -1105,8 +1080,8 @@ export async function runInventoryAndFieldIntegrity(ctx: SqlIntegrationContext) 
       runAs(assignedUserId, () =>
         db.query(
           `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
-           values ($1, $2, 'chlorine_refill', '2026-11-27', 'Well 4 BAR', $3::jsonb, false)`,
-          [orgId, assignedUserId, JSON.stringify({ chemicalType: 'Calcium Hypochlorite 70% (granules)', amountAdded: 5, amountUnit: 'L' })],
+           values ($1, $2, 'chlorine_refill', $4, 'Well 4 BAR', $3::jsonb, false)`,
+          [orgId, assignedUserId, JSON.stringify({ chemicalType: 'Calcium Hypochlorite 70% (granules)', amountAdded: 5, amountUnit: 'L' }), manilaTodaySql],
         ),
       ),
     /Granular chlorine .* requires unit kg/i,
@@ -1116,8 +1091,8 @@ export async function runInventoryAndFieldIntegrity(ctx: SqlIntegrationContext) 
   await runAs(assignedUserId, async () => {
     const liqOk = await db.query<{ id: string }>(
       `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
-       values ($1, $2, 'chlorine_refill', '2026-11-27', 'Well 4 BAR', $3::jsonb, false) returning id`,
-      [orgId, assignedUserId, JSON.stringify({ chemicalType: 'Sodium Hypochlorite 12.5% (liquid)', amountAdded: 12.5, amountUnit: 'L' })],
+       values ($1, $2, 'chlorine_refill', $4, 'Well 4 BAR', $3::jsonb, false) returning id`,
+      [orgId, assignedUserId, JSON.stringify({ chemicalType: 'Sodium Hypochlorite 12.5% (liquid)', amountAdded: 12.5, amountUnit: 'L' }), manilaTodaySql],
     );
     const mv = await db.query<{ item_id: string; delta: string }>(
       `select item_id::text, quantity_delta::text as delta from consumable_movements where activity_id = $1`,
@@ -1127,17 +1102,12 @@ export async function runInventoryAndFieldIntegrity(ctx: SqlIntegrationContext) 
     assert.equal(Number(mv.rows[0]?.delta), -12.5);
   }, true);
 
-  // Re-running 041 migration is idempotent
-  await db.exec(sql41);
-
 }
 
 export async function runPhotoRetentionAndRoleBoundaries(ctx: SqlIntegrationContext) {
-  const { db, runAs, assertBlockedSql, adminId, mgr1Id, orgId, opId, subUserId, assignedUserId, subOpId, schedUserId } = ctx;
+  const { db, runAs, assertBlockedSql, adminId, mgr1Id, orgId, opId, subUserId, assignedUserId, subOpId, schedUserId, manilaTodaySql } = ctx;
   // 25. 042 Photo storage RLS, photo_hold, 180d/365d retention, expanded PII cleanup, and viewer JO exclusion
-  const sql42 = fs.readFileSync(path.join(MIGRATIONS_DIR, '042_photo_storage_retention_and_jo_rls.sql'), 'utf8');
   await setAuthUid(db, null);
-  await db.exec(sql42);
   await db.exec(`
     grant usage on schema storage to authenticated;
     grant select on storage.objects to authenticated;
@@ -1168,8 +1138,8 @@ export async function runPhotoRetentionAndRoleBoundaries(ctx: SqlIntegrationCont
     () =>
       db.query(
         `insert into daily_activities (organization_id, logged_by, lead_operator_id, activity_type, activity_date, photo_urls, photo_storage_paths, is_sample)
-         values ($1, $2, $3, 'pump_monitoring', '2026-11-28', array[$4], array[$5], false)`,
-        [orgId, assignedUserId, opId, `/api/activities/photo?path=${pathAssignedOp}`, pathAssignedOp],
+         values ($1, $2, $3, 'pump_monitoring', $6, array[$4], array[$5], false)`,
+        [orgId, assignedUserId, opId, `/api/activities/photo?path=${pathAssignedOp}`, pathAssignedOp, manilaTodaySql],
       ),
     true,
   );
@@ -1178,8 +1148,8 @@ export async function runPhotoRetentionAndRoleBoundaries(ctx: SqlIntegrationCont
     () =>
       db.query(
         `insert into daily_activities (organization_id, logged_by, lead_operator_id, activity_type, activity_date, photo_urls, photo_storage_paths, is_sample)
-         values ($1, $2, $3, 'pump_monitoring', '2026-11-28', array[$4], array[$5], false)`,
-        [orgId, subUserId, subOpId, `/api/activities/photo?path=${pathSubOp}`, pathSubOp],
+         values ($1, $2, $3, 'pump_monitoring', $6, array[$4], array[$5], false)`,
+        [orgId, subUserId, subOpId, `/api/activities/photo?path=${pathSubOp}`, pathSubOp, manilaTodaySql],
       ),
     true,
   );
@@ -1188,8 +1158,8 @@ export async function runPhotoRetentionAndRoleBoundaries(ctx: SqlIntegrationCont
     () =>
       db.query(
         `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, photo_urls, photo_storage_paths, is_sample)
-         values ($1, $2, 'pump_monitoring', '2026-11-28', array[$3], array[$4], true)`,
-        [orgId, mgr1Id, `/api/activities/photo?path=${pathMgrSample}`, pathMgrSample],
+         values ($1, $2, 'pump_monitoring', $5, array[$3], array[$4], true)`,
+        [orgId, mgr1Id, `/api/activities/photo?path=${pathMgrSample}`, pathMgrSample, manilaTodaySql],
       ),
     true,
   );
@@ -1233,8 +1203,8 @@ export async function runPhotoRetentionAndRoleBoundaries(ctx: SqlIntegrationCont
       runAs(subUserId, () =>
         db.query(
           `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, photo_hold)
-           values ($1, $2, 'pump_monitoring', '2026-11-28', true)`,
-          [orgId, subUserId],
+           values ($1, $2, 'pump_monitoring', $3, true)`,
+          [orgId, subUserId, manilaTodaySql],
         ),
       ),
     /Only supervisors can place an evidence photo hold/i,
@@ -1245,9 +1215,9 @@ export async function runPhotoRetentionAndRoleBoundaries(ctx: SqlIntegrationCont
     () =>
       db.query<{ id: string }>(
         `insert into daily_activities (organization_id, logged_by, lead_operator_id, activity_type, activity_date, photos_expires_at)
-         values ($1, $2, $3, 'meter_test', '2026-11-28', null)
+         values ($1, $2, $3, 'meter_test', $4, null)
          returning id`,
-        [orgId, subUserId, subOpId],
+        [orgId, subUserId, subOpId, manilaTodaySql],
       ),
     true,
   );
@@ -1280,15 +1250,15 @@ export async function runPhotoRetentionAndRoleBoundaries(ctx: SqlIntegrationCont
       db.query<{ exp_days: number; capped_days: number }>(
         `with ins1 as (
            insert into daily_activities (organization_id, logged_by, lead_operator_id, activity_type, activity_date, photo_urls, photos_expires_at)
-           values ($1, $2, $3, 'meter_test', '2026-11-28', array['https://x.test/a.webp'], null)
+           values ($1, $2, $3, 'meter_test', $4, array['https://x.test/a.webp'], null)
            returning extract(epoch from (photos_expires_at - created_at)) / 86400.0 as exp_days
          ), ins2 as (
            insert into daily_activities (organization_id, logged_by, lead_operator_id, activity_type, activity_date, photo_urls, photos_expires_at)
-           values ($1, $2, $3, 'leak_repair', '2026-11-28', array['https://x.test/b.webp'], now() + interval '500 days')
+           values ($1, $2, $3, 'leak_repair', $4, array['https://x.test/b.webp'], now() + interval '500 days')
            returning extract(epoch from (photos_expires_at - created_at)) / 86400.0 as capped_days
          )
          select round(ins1.exp_days)::int as exp_days, round(ins2.capped_days)::int as capped_days from ins1, ins2`,
-        [orgId, subUserId, subOpId],
+        [orgId, subUserId, subOpId, manilaTodaySql],
       ),
     true,
   );
@@ -1340,16 +1310,11 @@ export async function runPhotoRetentionAndRoleBoundaries(ctx: SqlIntegrationCont
     assert.ok((joOpRes.rows[0]?.cnt ?? 0) > 0);
   });
 
-  // Re-running 042 migration is idempotent
-  await setAuthUid(db, null);
-  await db.exec(sql42);
-
   // 26. 043 Role boundaries (user_profiles WITH CHECK, scheduler/manager limits) and log date/created_at locks
-  const sql43 = fs.readFileSync(path.join(MIGRATIONS_DIR, '043_harden_role_boundaries_and_log_dates.sql'), 'utf8');
   await setAuthUid(db, null);
-  await db.exec(sql43);
   await db.exec(`
-    grant select, insert, update, delete on user_profiles, daily_activities, job_orders, shift_handovers, accomplishment_reports to authenticated;
+    grant insert, update, delete on user_profiles to authenticated;
+    grant select, insert, update, delete on daily_activities, job_orders, shift_handovers, accomplishment_reports to authenticated;
   `);
 
 
@@ -1391,8 +1356,8 @@ export async function runPhotoRetentionAndRoleBoundaries(ctx: SqlIntegrationCont
     () =>
       db.query<{ id: string }>(
         `insert into daily_activities (organization_id, logged_by, lead_operator_id, activity_type, activity_date, created_at, is_sample)
-         values ($1, $2, $3, 'pump_monitoring', '2026-11-28', '2026-11-28T01:00:00Z', false) returning id`,
-        [orgId, assignedUserId, opId],
+         values ($1, $2, $3, 'pump_monitoring', $4, '2026-11-28T01:00:00Z', false) returning id`,
+        [orgId, assignedUserId, opId, manilaTodaySql],
       ),
     true,
   );
@@ -1402,7 +1367,7 @@ export async function runPhotoRetentionAndRoleBoundaries(ctx: SqlIntegrationCont
   await assert.rejects(
     () =>
       runAs(assignedUserId, () =>
-        db.query(`update daily_activities set activity_date = '2026-11-18' where id = $1`, [opAct26Id]),
+        db.query(`update daily_activities set activity_date = ($2::date - 2) where id = $1`, [opAct26Id, manilaTodaySql]),
       ),
     /Only admins can change activity_date after submission/i,
   );
@@ -1421,13 +1386,13 @@ export async function runPhotoRetentionAndRoleBoundaries(ctx: SqlIntegrationCont
 
   // Admin can fix activity_date while created_at stays locked
   await runAs(adminId, async () => {
-    const res = await db.query<{ activity_date: string; same_created: boolean }>(
-      `update daily_activities set activity_date = '2026-11-27', created_at = '2020-01-01T00:00:00Z'
+    const res = await db.query<{ matches_prev: boolean; same_created: boolean }>(
+      `update daily_activities set activity_date = ($2::date - 1), created_at = '2020-01-01T00:00:00Z'
        where id = $1
-       returning activity_date::text, (created_at = '2026-11-28T01:00:00Z'::timestamptz) as same_created`,
-      [opAct26Id],
+       returning (activity_date = ($2::date - 1)) as matches_prev, (created_at = '2026-11-28T01:00:00Z'::timestamptz) as same_created`,
+      [opAct26Id, manilaTodaySql],
     );
-    assert.equal(res.rows[0]?.activity_date, '2026-11-27');
+    assert.equal(res.rows[0]?.matches_prev, true);
     assert.equal(res.rows[0]?.same_created, true, 'created_at must remain locked even for admins');
   });
 
@@ -1497,9 +1462,9 @@ export async function runPhotoRetentionAndRoleBoundaries(ctx: SqlIntegrationCont
   );
   const jo26Id = jo26Res.rows[0].id;
 
+  // 083/086: scheduler/operator/viewer cannot insert real job_orders; manager can dispatch real job_orders (083) but cannot delete them
   for (const [roleName, uid] of [
     ['scheduler', schedUserId],
-    ['manager', mgr1Id],
     ['operator', assignedUserId],
     ['viewer', viewerUserId],
   ] as const) {
@@ -1509,6 +1474,13 @@ export async function runPhotoRetentionAndRoleBoundaries(ctx: SqlIntegrationCont
       [orgId, uid],
       `${roleName} insert real job_orders`,
     );
+  }
+  for (const [roleName, uid] of [
+    ['scheduler', schedUserId],
+    ['manager', mgr1Id],
+    ['operator', assignedUserId],
+    ['viewer', viewerUserId],
+  ] as const) {
     await assertBlockedSql(
       uid,
       `delete from job_orders where id = $1`,
@@ -1518,7 +1490,6 @@ export async function runPhotoRetentionAndRoleBoundaries(ctx: SqlIntegrationCont
   }
   for (const [roleName, uid] of [
     ['scheduler', schedUserId],
-    ['manager', mgr1Id],
     ['viewer', viewerUserId],
   ] as const) {
     await assertBlockedSql(
@@ -1527,13 +1498,13 @@ export async function runPhotoRetentionAndRoleBoundaries(ctx: SqlIntegrationCont
       [jo26Id],
       `${roleName} update real job_orders title`,
     );
-    await assertBlockedSql(
-      uid,
-      `update job_orders set status = 'completed' where id = $1`,
-      [jo26Id],
-      `${roleName} complete real job_orders`,
-    );
   }
+  await assertBlockedSql(
+    viewerUserId,
+    `update job_orders set status = 'completed' where id = $1`,
+    [jo26Id],
+    `viewer complete real job_orders`,
+  );
   await runAs(assignedUserId, async () => {
     const res = await db.query(`update job_orders set status = 'submitted' where id = $1`, [jo26Id]);
     assert.equal(res.affectedRows, 1, 'assigned operator can submit real JO for verification');
@@ -1617,9 +1588,7 @@ export async function runPhotoRetentionAndRoleBoundaries(ctx: SqlIntegrationCont
     true,
   );
 
-  // Re-running 043 migration is idempotent
   await setAuthUid(db, null);
-  await db.exec(sql43);
 
   // 26b. 044 route_bases shared multi-base starting points, constraints, and RLS
   let paviaBaseId = '';

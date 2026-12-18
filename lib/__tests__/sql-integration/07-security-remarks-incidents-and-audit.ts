@@ -1,8 +1,5 @@
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
 import {
-  MIGRATIONS_DIR,
   SERVICE_ROLE_ONLY_TABLES,
   assertReviewerEditsRejected,
   setAuthUid,
@@ -84,19 +81,13 @@ export async function runCatalogAuditAndReagentGate(ctx: SqlIntegrationContext) 
   });
   assert.ok(health66.checks.length >= 10, 'setup_health() should probe objects from several migrations');
   assert.deepEqual(
-    // 067/068/071/084/085/086/089/091 objects are redefined by older migrations (042/043/045/049/053/059/060) this test re-runs earlier; all are re-applied and checked at 69g/71e.
-    // The 076 incident photo policy is likewise overwritten by older storage-policy migrations this test re-runs; re-applied and checked at 69g.
-    health66.checks.filter(
-      (c) => !c.ok && c.migration !== 67 && c.migration !== 68 && c.migration !== 71 && c.migration !== 85 && c.migration !== 86 && c.migration !== 89 && c.migration !== 91 && c.object !== 'activity-media incident photo upload policy' && c.object !== 'daily_activities lead operator edit policy',
-    ),
+    health66.checks.filter((c) => !c.ok),
     [],
     'every setup_health() probe must pass once all migrations are applied (fix the probe name if an object was renamed)',
   );
   await assert.rejects(() => runAs(mgr1Id, () => db.query(`select setup_health()`)), /Only admins/i);
 
   // 67: operators read only unassigned / own-assigned / self-created job orders (013 intent, lost in 034/042)
-  const sql67 = fs.readFileSync(path.join(MIGRATIONS_DIR, '067_restore_job_order_read_scope.sql'), 'utf8');
-  await db.exec(sql67); // idempotent re-run
   await setAuthUid(db, null);
   await db.query(
     `insert into job_orders (organization_id, jo_number, title, assigned_operator_ids, created_by)
@@ -129,10 +120,6 @@ export async function runCatalogAuditAndReagentGate(ctx: SqlIntegrationContext) 
   );
 
   // 68: Polymer can be logged in grams. 500 g deducts 0.5 kg (not 500 kg); sacks and kg still work.
-  // Earlier steps re-run 045/049, which redefine sync_consumable_chemical_dosing(), so apply 068 explicitly.
-  const sql68 = fs.readFileSync(path.join(MIGRATIONS_DIR, '068_polymer_grams_unit.sql'), 'utf8');
-  await db.exec(sql68);
-  await db.exec(sql68); // idempotent re-run
   const polymerKgFor = async (details: Record<string, unknown>) =>
     runAs(subUserId, async () => {
       const res = await db.query<{ id: string }>(
@@ -172,10 +159,6 @@ export async function runCatalogAuditAndReagentGate(ctx: SqlIntegrationContext) 
   );
 
   // 69: Strict Chlorine DPD Reagent gate on chlorine residual readings + auto-deduction of CHLORINE_REAGENT
-  // Earlier steps re-run 049 (redefining sync_consumable_inventory_from_activity), so apply 069 explicitly.
-  const sql69 = fs.readFileSync(path.join(MIGRATIONS_DIR, '069_chlorine_reagent_quality_checks.sql'), 'utf8');
-  await db.exec(sql69);
-  await db.exec(sql69); // idempotent re-run
 
   // 69a: Reject chlorine residual readings when chlorineReagentSachets is missing or 0 across all 4 types
   await assert.rejects(
@@ -370,10 +353,7 @@ export async function runCatalogAuditAndReagentGate(ctx: SqlIntegrationContext) 
   await setAuthUid(db, null);
   await db.query(`delete from daily_activities where id = $1`, [legacyRow.rows[0].id]);
 
-  // 70: skipped reagent deductions warn instead of failing the log; the function stays idempotent
-  const sql70 = fs.readFileSync(path.join(MIGRATIONS_DIR, '070_reagent_deduction_warning_and_health_probes.sql'), 'utf8');
-  await db.exec(sql70);
-  await db.exec(sql70);
+  // 70: skipped reagent deductions warn instead of failing the log
   const noSiteLog = await runAs(subUserId, () =>
     db.query<{ id: string }>(
       `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
@@ -386,12 +366,6 @@ export async function runCatalogAuditAndReagentGate(ctx: SqlIntegrationContext) 
   const noSiteMoves = await db.query(`select 1 from consumable_movements where activity_id = $1`, [noSiteLog.rows[0].id]);
   assert.equal(noSiteMoves.rows.length, 0, 'no stock moves when the site cannot be resolved');
   await db.query(`delete from daily_activities where id = $1`, [noSiteLog.rows[0].id]);
-
-  // 71: integrity & security hardening (job order completed_at guard, admin self-verify block, viewer phone restriction, GPS bounds)
-  const sql71 = fs.readFileSync(path.join(MIGRATIONS_DIR, '071_integrity_security_hardening.sql'), 'utf8');
-  await db.exec(sql71);
-  await db.exec(sql71);
-
 }
 
 export async function runSecurityHardeningAndOrgChart(ctx: SqlIntegrationContext) {
@@ -589,38 +563,7 @@ export async function runSecurityHardeningAndOrgChart(ctx: SqlIntegrationContext
   await setAuthUid(db, null);
   await db.query(`delete from daily_activities where id = $1`, [validGpsLog.rows[0].id]);
 
-  // Re-apply 067/068/072/073/074/075/076 (older migrations re-run earlier in this test redefine those objects) so their probes can pass.
-  for (const f of [
-    '067_restore_job_order_read_scope.sql',
-    '068_polymer_grams_unit.sql',
-    '072_org_chart_atomic_rpcs_and_definer_hardening.sql',
-    '073_setup_health_caller_check.sql',
-    '074_pavia_meter_remarks_and_repair.sql',
-    '075_pavia_meter_remark_resolution_fixes.sql',
-    '076_incident_reports.sql',
-    '077_incident_review_guard_and_policy_probe.sql',
-    '078_accomplishment_reminders_and_nudge.sql',
-    '079_shift_window_accomplishment_reminders.sql',
-    '080_incident_noted_reedit.sql',
-    '081_incident_flag_noted_return.sql',
-    '082_table_driven_setup_health.sql',
-    '083_followup_job_orders_and_head_dispatch.sql',
-    '084_proxy_activity_edit_and_lead_compliance.sql',
-    '085_admin_proxy_activity_verification.sql',
-    '086_job_order_submit_and_verify_workflow.sql',
-    '087_bulk_job_order_grouped_notifications.sql',
-    '088_bulk_job_order_dispatch_roles.sql',
-    '089_consumable_movement_notes.sql',
-    '090_one_accomplishment_report_per_shift.sql',
-    '091_allow_pm_task_link_sync.sql',
-  ]) {
-    await db.exec(fs.readFileSync(path.join(MIGRATIONS_DIR, f), 'utf8'));
-  }
-
-  // Re-running 082 must be strictly idempotent (ON CONFLICT DO UPDATE)
-  await db.exec(fs.readFileSync(path.join(MIGRATIONS_DIR, '082_table_driven_setup_health.sql'), 'utf8'));
-
-  // 69g + 71e + 72 + 74 + 76 + 78 + 79 + 82..87: setup_health() includes migration 69..87 probes and all pass
+  // 69g + 71e + 72 + 74 + 76 + 78 + 79 + 82..91: setup_health() includes all registered probes and all pass
   const health69 = await runAs(adminId, async () => {
     const r = await db.query<{ h: { checks: Array<{ migration: number; object: string; ok: boolean }> } }>(
       `select setup_health() as h`,
@@ -653,15 +596,16 @@ export async function runSecurityHardeningAndOrgChart(ctx: SqlIntegrationContext
   assert.equal(health69.checks.filter((c) => c.migration === 89).length, 1, 'setup_health() should report migration 089 probe');
   assert.equal(health69.checks.filter((c) => c.migration === 90).length, 1, 'setup_health() should report migration 090 probe');
   assert.equal(health69.checks.filter((c) => c.migration === 91).length, 1, 'setup_health() should report migration 091 probe');
+  assert.equal(health69.checks.filter((c) => c.migration === 92).length, 1, 'setup_health() should report migration 092 probe');
   assert.deepEqual(
     health69.checks.filter((c) => !c.ok),
     [],
-    'every setup_health() probe must pass after migration 091',
+    'every setup_health() probe must pass after migration 092',
   );
   assert.deepEqual(
     health69.checks.filter((c) => c.migration >= 67 && c.migration !== 69).map((c) => c.migration),
-    [67, 68, 70, 71, 71, 71, 71, 72, 72, 72, 73, 74, 74, 74, 75, 76, 76, 76, 76, 77, 78, 78, 78, 78, 79, 80, 81, 82, 83, 83, 83, 84, 84, 85, 86, 86, 87, 87, 88, 89, 90, 91],
-    'setup_health() should probe migrations 067, 068, 070, 071, 072, 073, 074, 075, 076, 077, 078, 079, 080, 081, 082, 083, 084, 085, 086, 087, 088, 089, 090 and 091',
+    [67, 68, 70, 71, 71, 71, 71, 72, 72, 72, 73, 74, 74, 74, 75, 76, 76, 76, 76, 77, 78, 78, 78, 78, 79, 80, 81, 82, 83, 83, 83, 84, 84, 85, 86, 86, 87, 87, 88, 89, 90, 91, 92],
+    'setup_health() should probe migrations 067, 068, 070, 071, 072, 073, 074, 075, 076, 077, 078, 079, 080, 081, 082, 083, 084, 085, 086, 087, 088, 089, 090, 091 and 092',
   );
 
   // 82: Future migrations can register a probe row in setup_health_probes without redefining setup_health()
@@ -1520,9 +1464,6 @@ export async function runMeterRemarksIncidentsAndFinalPolicyAudit(ctx: SqlIntegr
   await db.query(`delete from daily_activities where id = $1`, [proxyAct.id]);
 
   // 85: Admin can verify a real proxy log created on behalf of another lead operator, while self-verification stays blocked
-  const sql85 = fs.readFileSync(path.join(MIGRATIONS_DIR, '085_admin_proxy_activity_verification.sql'), 'utf8');
-  await db.exec(sql85);
-  await db.exec(sql85); // idempotent re-run
 
   // Admin proxy-logged for opId (another operator) -> Admin CAN verify
   const proxyForVerify = await runAs(
@@ -1646,9 +1587,6 @@ export async function runMeterRemarksIncidentsAndFinalPolicyAudit(ctx: SqlIntegr
   ]);
 
   // 86: Job Order Submit -> Verify -> Auto-Close workflow, operator submit-only guard, scheduler verify, and manual JO #
-  const sql86 = fs.readFileSync(path.join(MIGRATIONS_DIR, '086_job_order_submit_and_verify_workflow.sql'), 'utf8');
-  await db.exec(sql86);
-  await db.exec(sql86); // idempotent re-run
 
   // Head/Admin can insert standalone JO with manual JO number; duplicate manual number is rejected (23505)
   const manualJo = await runAs(
@@ -1744,9 +1682,6 @@ export async function runMeterRemarksIncidentsAndFinalPolicyAudit(ctx: SqlIntegr
   await db.query(`delete from job_orders where id = $1`, [jo86Id]);
 
   // 87: Bulk Job Order intake RPC (`create_bulk_job_orders`) + 1 grouped notification per fieldman
-  const sql87 = fs.readFileSync(path.join(MIGRATIONS_DIR, '087_bulk_job_order_grouped_notifications.sql'), 'utf8');
-  await db.exec(sql87);
-  await db.exec(sql87); // idempotent re-run
 
   // Operators & viewers cannot execute create_bulk_job_orders
   await assert.rejects(
@@ -1760,9 +1695,6 @@ export async function runMeterRemarksIncidentsAndFinalPolicyAudit(ctx: SqlIntegr
   );
 
   // 88: Schedulers cannot insert real job orders (RLS), so the SECURITY DEFINER bulk RPC must not let them either
-  const sql88 = fs.readFileSync(path.join(MIGRATIONS_DIR, '088_bulk_job_order_dispatch_roles.sql'), 'utf8');
-  await db.exec(sql88);
-  await db.exec(sql88); // idempotent re-run
   await assert.rejects(
     runAs(schedUserId, () =>
       db.query(

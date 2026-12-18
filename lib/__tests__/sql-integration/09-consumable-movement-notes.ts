@@ -1,7 +1,5 @@
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
-import { MIGRATIONS_DIR, setAuthUid, type SqlIntegrationContext } from './context.ts';
+import { runInRollbackWithMigrations, setAuthUid, type SqlIntegrationContext } from './context.ts';
 
 export async function runConsumableMovementNotes(ctx: SqlIntegrationContext) {
   const { db, runAs, adminId, orgId, subUserId, manilaTodaySql } = ctx;
@@ -314,32 +312,33 @@ export async function runConsumableMovementNotes(ctx: SqlIntegrationContext) {
     'Transfer ← Pavia Plant · 2 × 45 kg drum · ABC-123 · Juan',
   );
 
-  // 7. Idempotent backfill upgrades legacy "Auto from ..." notes while preserving manual notes
-  await db.query(
-    `update consumable_movements set notes = 'Auto from Bag Filter Replacement (5 um, New: 2, Washed: 0)' where activity_id = $1`,
-    [bfNewId],
-  );
-  await db.query(
-    `update consumable_movements set notes = 'Auto from Chlorine Refill log' where activity_id = $1`,
-    [chlDirectId],
-  );
+  // 7. Idempotent backfill upgrades legacy "Auto from ..." notes while preserving manual notes (isolated in rollback)
+  await runInRollbackWithMigrations(db, async (applyMigration) => {
+    await db.query(
+      `update consumable_movements set notes = 'Auto from Bag Filter Replacement (5 um, New: 2, Washed: 0)' where activity_id = $1`,
+      [bfNewId],
+    );
+    await db.query(
+      `update consumable_movements set notes = 'Auto from Chlorine Refill log' where activity_id = $1`,
+      [chlDirectId],
+    );
 
-  // Re-run migration 089 to verify idempotency and historical backfill
-  await db.exec(fs.readFileSync(path.join(MIGRATIONS_DIR, '089_consumable_movement_notes.sql'), 'utf8'));
+    await applyMigration('089_consumable_movement_notes.sql');
 
-  assert.equal(
-    (await db.query<{ notes: string }>(`select notes from consumable_movements where activity_id = $1`, [bfNewId])).rows[0].notes,
-    'Bag Filter Replacement · BF1, BF2 (5 µm · 2 new)',
-  );
-  assert.equal(
-    (await db.query<{ notes: string }>(`select notes from consumable_movements where activity_id = $1`, [chlDirectId])).rows[0].notes,
-    'Direct Chlorination · Channel Tank · Shock chlorination',
-  );
-  // Manual movement note must remain untouched by backfill
-  assert.equal(
-    (await db.query<{ notes: string }>(`select notes from consumable_movements where id = $1`, [seedStockId])).rows[0].notes,
-    'Manual seed for 089 transfer test',
-  );
+    assert.equal(
+      (await db.query<{ notes: string }>(`select notes from consumable_movements where activity_id = $1`, [bfNewId])).rows[0].notes,
+      'Bag Filter Replacement · BF1, BF2 (5 µm · 2 new)',
+    );
+    assert.equal(
+      (await db.query<{ notes: string }>(`select notes from consumable_movements where activity_id = $1`, [chlDirectId])).rows[0].notes,
+      'Direct Chlorination · Channel Tank · Shock chlorination',
+    );
+    // Manual movement note must remain untouched by backfill
+    assert.equal(
+      (await db.query<{ notes: string }>(`select notes from consumable_movements where id = $1`, [seedStockId])).rows[0].notes,
+      'Manual seed for 089 transfer test',
+    );
+  });
 
   // Cleanup test rows
   await db.query(`delete from daily_activities where id = any($1::uuid[])`, [

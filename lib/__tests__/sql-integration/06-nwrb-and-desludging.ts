@@ -1,19 +1,13 @@
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
-import { MIGRATIONS_DIR, VALID_PNG_SIG, VALID_WEBP_SIG, setAuthUid, type SqlIntegrationContext } from './context.ts';
+import { VALID_PNG_SIG, VALID_WEBP_SIG, setAuthUid, type SqlIntegrationContext } from './context.ts';
 
 export async function runNwrbAndDesludging(ctx: SqlIntegrationContext) {
   const { db, runAs, adminId, mgr1Id, orgId, subUserId, manilaTodaySql } = ctx;
   const validPngSig = VALID_PNG_SIG;
   const validWebpSig = VALID_WEBP_SIG;
   // 27i. Migration 061: NWRB Water Extraction reporting, source seeding, server-bound signatures & activity sync
-  const sql61 = fs.readFileSync(
-    path.join(MIGRATIONS_DIR, '061_nwrb_water_extraction.sql'),
-    'utf8',
-  );
+  await runAs(adminId, () => db.query(`select seed_nwrb_sources_from_locations($1)`, [orgId]), true);
   await setAuthUid(db, null);
-  await db.exec(sql61);
 
   const paviaSrcRes = await db.query<{
     id: string;
@@ -429,15 +423,9 @@ export async function runNwrbAndDesludging(ctx: SqlIntegrationContext) {
   await db.query(`delete from nwrb_quarterly_submissions where id = $1`, [sub061Id]);
   await db.query(`delete from nwrb_meter_replacements where id = $1`, [rep061Id]);
   await db.query(`delete from nwrb_monthly_readings where source_id = $1 and reading_year = 2026`, [well4SourceId]);
-  await db.exec(sql61);
 
   // 27j. Migration 062: Wakeboard Plant NWRB correction (well sources only; no surfacewater source)
-  const sql62 = fs.readFileSync(
-    path.join(MIGRATIONS_DIR, '062_nwrb_wakeboard_well_only.sql'),
-    'utf8',
-  );
   await setAuthUid(db, null);
-  await db.exec(sql62);
 
   const wakeboardPlantSrcRes = await db.query<{ id: string }>(
     `select id
@@ -518,7 +506,6 @@ export async function runNwrbAndDesludging(ctx: SqlIntegrationContext) {
 
   await db.query(`delete from daily_activities where id = $1`, [wbWellActId]);
   await db.query(`delete from nwrb_monthly_readings where source_id = $1 and reading_year = 2026`, [wbWell1Id]);
-  await db.exec(sql62);
 
   // 27k. Migration 064: NWRB permittee profiles (well groups)
   const profA = (
@@ -585,12 +572,7 @@ export async function runNwrbAndDesludging(ctx: SqlIntegrationContext) {
   await db.query(`delete from organizations where id = $1`, [profOrgId]);
 
   // 27l. Migration 065: Desludging site validation and two-way PMS task auto-sync
-  const sql65 = fs.readFileSync(
-    path.join(MIGRATIONS_DIR, '065_desludging_activity_and_pm_sync.sql'),
-    'utf8',
-  );
   await setAuthUid(db, null);
-  await db.exec(sql65);
 
   const subOpLookup = await db.query<{ operator_id: string | null }>(
     `select operator_id from user_profiles where id = $1`,
@@ -711,6 +693,4 @@ export async function runNwrbAndDesludging(ctx: SqlIntegrationContext) {
 
   await db.query(`delete from daily_activities where id in ($1, $2)`, [disludgeAct1Id, disludgeAct2Id]);
   await db.query(`delete from pm_tasks where id in ($1, $2, $3, $4)`, [pmFloc1Id, pmClarAnyId, pmFloc2Id, pmFlocAllId]);
-  await db.exec(sql65);
-
 }

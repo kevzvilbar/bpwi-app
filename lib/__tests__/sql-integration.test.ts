@@ -1,5 +1,10 @@
+import assert from 'node:assert/strict';
 import { before, describe, it } from 'node:test';
-import { createMigratedTestContext, type SqlIntegrationContext } from './sql-integration/context.ts';
+import {
+  createMigratedTestContext,
+  replayAllMigrationsInOrder,
+  type SqlIntegrationContext,
+} from './sql-integration/context.ts';
 import { runBootstrapAndChangeRequests } from './sql-integration/01-bootstrap-and-change-requests.ts';
 import {
   runPmLocationsRoutesAndGensets,
@@ -111,5 +116,20 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
 
   it('audits callable SECURITY DEFINER functions for caller authorization', async () => {
     await runDefinerAuthorizationAudit(ctx);
+  });
+
+  it('keeps every migration idempotent when replayed in strictly ascending order', async () => {
+    await replayAllMigrationsInOrder(ctx.db);
+    const health = await ctx.runAs(ctx.adminId, async () => {
+      const res = await ctx.db.query<{ health: { checks: { migration: number; object: string; ok: boolean }[] } }>(
+        `select setup_health() as health`,
+      );
+      return res.rows[0].health;
+    });
+    assert.deepEqual(
+      health.checks.filter((c) => !c.ok),
+      [],
+      'every setup_health() probe must still pass after replaying all migrations in order',
+    );
   });
 });

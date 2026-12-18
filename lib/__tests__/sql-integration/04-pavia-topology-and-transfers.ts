@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
-import { MIGRATIONS_DIR, setAuthUid, type SqlIntegrationContext } from './context.ts';
+import { setAuthUid, type SqlIntegrationContext } from './context.ts';
 
 export async function runPaviaChemicalsAndTransfers(ctx: SqlIntegrationContext) {
-  const { db, runAs, assertBlockedSql, adminId, mgr1Id, orgId, opId, subUserId } = ctx;
+  const { db, runAs, assertBlockedSql, adminId, mgr1Id, orgId, opId, subUserId, manilaTodaySql } = ctx;
   // 27. Migration 045: PAC & Polymer (Cationic) seeding + Pavia Plant chemical_dosing inventory sync
-  const sql45 = fs.readFileSync(path.join(MIGRATIONS_DIR, '045_pac_polymer_consumables.sql'), 'utf8');
-  await db.exec(sql45);
+  await setAuthUid(db, null);
+  // Remove stub Pavia Plant created by 02- before running canonical non-destructive topology seed
+  await db.query(
+    `delete from pm_locations where organization_id = $1 and lower(btrim(name)) = 'pavia plant' and site_type <> 'plant'`,
+    [orgId],
+  );
+  await db.query(`select seed_bpwi_site_topology($1), seed_default_consumables($1)`, [orgId]);
 
   const chemSeedRes = await db.query<{ code: string; name: string; unit: string; low_stock_threshold: string }>(
     `select code, name, unit, low_stock_threshold::text
@@ -30,11 +33,11 @@ export async function runPaviaChemicalsAndTransfers(ctx: SqlIntegrationContext) 
       runAs(subUserId, () =>
         db.query(
           `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
-           values ($1, $2, 'chemical_dosing', '2026-12-03', 'Wakeboard Plant', '{"pacAmount":2,"pacUnit":"sacks","pacKg":50}'::jsonb, false)`,
-          [orgId, subUserId],
+           values ($1, $2, 'chemical_dosing', $3, 'Wakeboard Plant', '{"pacAmount":2,"pacUnit":"sacks","pacKg":50}'::jsonb, false)`,
+          [orgId, subUserId, manilaTodaySql],
         ),
       ),
-    /applicable only at Pavia Plant/i,
+    /applicable only at Pavia Plant|can only be logged at Pavia Plant/i,
   );
 
   // Reject chemical_dosing when both PAC and Polymer are empty / non-positive
@@ -43,8 +46,8 @@ export async function runPaviaChemicalsAndTransfers(ctx: SqlIntegrationContext) 
       runAs(subUserId, () =>
         db.query(
           `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
-           values ($1, $2, 'chemical_dosing', '2026-12-03', 'Pavia Plant', '{}'::jsonb, false)`,
-          [orgId, subUserId],
+           values ($1, $2, 'chemical_dosing', $3, 'Pavia Plant', '{}'::jsonb, false)`,
+          [orgId, subUserId, manilaTodaySql],
         ),
       ),
     /requires at least one positive quantity/i,
@@ -54,9 +57,9 @@ export async function runPaviaChemicalsAndTransfers(ctx: SqlIntegrationContext) 
   const sampleChemRes = await runAs(mgr1Id, () =>
     db.query<{ id: string }>(
       `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
-       values ($1, $2, 'chemical_dosing', '2026-12-03', 'Pavia Plant', '{"pacAmount":2,"pacUnit":"sacks","pacKg":50}'::jsonb, true)
+       values ($1, $2, 'chemical_dosing', $3, 'Pavia Plant', '{"pacAmount":2,"pacUnit":"sacks","pacKg":50}'::jsonb, true)
        returning id`,
-      [orgId, mgr1Id],
+      [orgId, mgr1Id, manilaTodaySql],
     ),
   );
   const sampleChemMovs = await runAs(mgr1Id, () =>
@@ -71,9 +74,9 @@ export async function runPaviaChemicalsAndTransfers(ctx: SqlIntegrationContext) 
   const chemMovs = await runAs(subUserId, async () => {
     const realChemRes = await db.query<{ id: string }>(
       `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
-       values ($1, $2, 'chemical_dosing', '2026-12-03', 'Pavia Plant', '{"pacAmount":2,"pacUnit":"sacks","polymerAmount":10,"polymerUnit":"kg"}'::jsonb, false)
+       values ($1, $2, 'chemical_dosing', $3, 'Pavia Plant', '{"pacAmount":2,"pacUnit":"sacks","polymerAmount":10,"polymerUnit":"kg"}'::jsonb, false)
        returning id`,
-      [orgId, subUserId],
+      [orgId, subUserId, manilaTodaySql],
     );
     const realChemId = realChemRes.rows[0].id;
     const movs = await db.query<{ code: string; site_name: string; quantity_delta: string; movement_type: string }>(
@@ -97,17 +100,11 @@ export async function runPaviaChemicalsAndTransfers(ctx: SqlIntegrationContext) 
     ],
   );
 
-  // Re-running 045 migration is idempotent
-  await db.exec(sql45);
-
   // 27b. Migration 046: Bag Filter SKUs, New-only stock deduction (washed = 0), Pavia daily meters & Head/Admin-only cost rates
-  const sql46 = fs.readFileSync(path.join(MIGRATIONS_DIR, '046_pavia_plant_ops_and_bag_filters.sql'), 'utf8');
-  await db.exec(sql46);
-
   const bfSeedRes = await db.query<{ code: string; unit: string; unit_cost: string }>(
     `select code, unit, unit_cost::text
      from consumable_items
-     where organization_id = $1 and code like 'BAG_FILTER_%'
+     where organization_id = $1 and code like 'BAG_FILTER_%' and code not like '%_WASHED'
      order by sort_order`,
     [orgId],
   );
@@ -118,56 +115,62 @@ export async function runPaviaChemicalsAndTransfers(ctx: SqlIntegrationContext) 
       ['BAG_FILTER_50UM', 'pcs', 0],
       ['BAG_FILTER_100UM', 'pcs', 0],
       ['BAG_FILTER_150UM', 'pcs', 0],
-      ['BAG_FILTER_5UM_WASHED', 'pcs', 0],
-      ['BAG_FILTER_50UM_WASHED', 'pcs', 0],
-      ['BAG_FILTER_100UM_WASHED', 'pcs', 0],
-      ['BAG_FILTER_150UM_WASHED', 'pcs', 0],
     ],
   );
 
-  // Bag filter at Pavia Plant: 3 new + 4 washed deducts ONLY -3 pcs from BAG_FILTER_5UM
+  // Bag filter at Pavia Plant: 3 new + 4 washed deducts -3 from BAG_FILTER_5UM and -4 from BAG_FILTER_5UM_WASHED (060)
   const bfMovsPavia = await runAs(subUserId, async () => {
     const bfAct = await db.query<{ id: string }>(
       `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
-       values ($1, $2, 'bag_filter_replacement', '2026-12-03', 'Pavia Plant', '{"micronRating":"5","newCount":3,"washedCount":4,"housings":["BF1","BF2"]}'::jsonb, false)
+       values ($1, $2, 'bag_filter_replacement', $3, 'Pavia Plant', '{"micronRating":"5","newCount":3,"washedCount":4,"housings":["BF1","BF2"]}'::jsonb, false)
        returning id`,
-      [orgId, subUserId],
+      [orgId, subUserId, manilaTodaySql],
     );
     const actId = bfAct.rows[0].id;
     const movs = await db.query<{ code: string; site_name: string; quantity_delta: string }>(
       `select ci.code, cm.site_name, cm.quantity_delta::text
        from consumable_movements cm
        join consumable_items ci on ci.id = cm.item_id
-       where cm.activity_id = $1`,
+       where cm.activity_id = $1
+       order by ci.sort_order`,
       [actId],
     );
     await db.query(`delete from daily_activities where id = $1`, [actId]);
     return movs.rows.map((r) => [r.code, r.site_name, Number(r.quantity_delta)]);
   });
-  assert.deepEqual(bfMovsPavia, [['BAG_FILTER_5UM', 'Pavia Plant', -3]]);
+  assert.deepEqual(bfMovsPavia, [
+    ['BAG_FILTER_5UM', 'Pavia Plant', -3],
+    ['BAG_FILTER_5UM_WASHED', 'Pavia Plant', -4],
+  ]);
 
-  // Washed-only replacement at Pavia Plant succeeds with 0 stock movements (no double charge!)
+  // Washed-only replacement at Pavia Plant deducts -5 from BAG_FILTER_5UM_WASHED without touching new stock (060)
   const bfWashedMovs = await runAs(subUserId, async () => {
     const bfAct = await db.query<{ id: string }>(
       `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
-       values ($1, $2, 'bag_filter_replacement', '2026-12-03', 'Pavia Plant', '{"micronRating":"5","newCount":0,"washedCount":5}'::jsonb, false)
+       values ($1, $2, 'bag_filter_replacement', $3, 'Pavia Plant', '{"micronRating":"5","newCount":0,"washedCount":5}'::jsonb, false)
        returning id`,
-      [orgId, subUserId],
+      [orgId, subUserId, manilaTodaySql],
     );
     const actId = bfAct.rows[0].id;
-    const movs = await db.query(`select id from consumable_movements where activity_id = $1`, [actId]);
+    const movs = await db.query<{ code: string; quantity_delta: string }>(
+      `select ci.code, cm.quantity_delta::text
+       from consumable_movements cm
+       join consumable_items ci on ci.id = cm.item_id
+       where cm.activity_id = $1`,
+      [actId],
+    );
     await db.query(`delete from daily_activities where id = $1`, [actId]);
-    return movs.rows;
+    return movs.rows.map((r) => [r.code, Number(r.quantity_delta)]);
   });
-  assert.equal(bfWashedMovs.length, 0);
+  assert.deepEqual(bfWashedMovs, [['BAG_FILTER_5UM_WASHED', -5]]);
 
   // Well replacement using 100 um deducts -2 pcs from BAG_FILTER_100UM
   const bfWellMovs = await runAs(subUserId, async () => {
     const bfAct = await db.query<{ id: string }>(
       `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
-       values ($1, $2, 'bag_filter_replacement', '2026-12-03', 'Well 4 BAR', '{"micronRating":"100","newCount":2,"washedCount":0}'::jsonb, false)
+       values ($1, $2, 'bag_filter_replacement', $3, 'Well 4 BAR', '{"micronRating":"100","newCount":2,"washedCount":0}'::jsonb, false)
        returning id`,
-      [orgId, subUserId],
+      [orgId, subUserId, manilaTodaySql],
     );
     const actId = bfAct.rows[0].id;
     const movs = await db.query<{ code: string; site_name: string; quantity_delta: string }>(
@@ -270,13 +273,10 @@ export async function runPaviaChemicalsAndTransfers(ctx: SqlIntegrationContext) 
     true,
   );
 
-  // Re-running 046 migration is idempotent
   await setAuthUid(db, null);
-  await db.exec(sql46);
+  await db.query(`insert into pavia_plant_config (organization_id) values ($1) on conflict do nothing`, [orgId]);
 
   // 27c. Migration 047: Decoupled pavia_plant_config, diesel_cost_per_l, meter proof photos & equipment snapshot
-  const sql47 = fs.readFileSync(path.join(MIGRATIONS_DIR, '047_pavia_plant_overhaul.sql'), 'utf8');
-  await db.exec(sql47);
 
   // Org-seeded config is readable by operator, writable ONLY by Head/Admin
   await runAs(subUserId, async () => {
@@ -365,13 +365,9 @@ export async function runPaviaChemicalsAndTransfers(ctx: SqlIntegrationContext) 
     true,
   );
 
-  // Re-running 047 migration is idempotent
   await setAuthUid(db, null);
-  await db.exec(sql47);
 
   // 27d. Migration 048: Chemical & Consumable Stock Transfers (field activity + transfer_group_id)
-  const sql48 = fs.readFileSync(path.join(MIGRATIONS_DIR, '048_consumable_stock_transfers.sql'), 'utf8');
-  await db.exec(sql48);
 
   // Same source and destination site is rejected (errcode 22023)
   await assert.rejects(
@@ -379,8 +375,8 @@ export async function runPaviaChemicalsAndTransfers(ctx: SqlIntegrationContext) 
       runAs(subUserId, () =>
         db.query(
           `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
-           values ($1, $2, 'stock_transfer', '2026-12-03', 'Pavia Plant', '{"destinationSite":"  pavia plant ","items":[{"itemCode":"CHLORINE_GRAN","quantity":1,"packUnit":"drum_45kg","baseQty":45,"baseUnit":"kg"}]}'::jsonb, false)`,
-          [orgId, subUserId],
+           values ($1, $2, 'stock_transfer', $3, 'Pavia Plant', '{"destinationSite":"  pavia plant ","items":[{"itemCode":"CHLORINE_GRAN","quantity":1,"packUnit":"drum_45kg","baseQty":45,"baseUnit":"kg"}]}'::jsonb, false)`,
+          [orgId, subUserId, manilaTodaySql],
         ),
       ),
     /must be different/i,
@@ -390,26 +386,39 @@ export async function runPaviaChemicalsAndTransfers(ctx: SqlIntegrationContext) 
   await runAs(mgr1Id, async () => {
     const sRes = await db.query<{ id: string }>(
       `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
-       values ($1, $2, 'stock_transfer', '2026-12-03', 'Pavia Plant', '{"destinationSite":"Wakeboard Plant","items":[{"itemCode":"CHLORINE_GRAN","quantity":2,"packUnit":"drum_45kg","baseQty":90,"baseUnit":"kg"}]}'::jsonb, true)
+       values ($1, $2, 'stock_transfer', $3, 'Pavia Plant', '{"destinationSite":"Wakeboard Plant","items":[{"itemCode":"CHLORINE_GRAN","quantity":2,"packUnit":"drum_45kg","baseQty":90,"baseUnit":"kg"}]}'::jsonb, true)
        returning id`,
-      [orgId, mgr1Id],
+      [orgId, mgr1Id, manilaTodaySql],
     );
     const sMovs = await db.query(`select id from consumable_movements where activity_id = $1`, [sRes.rows[0].id]);
     assert.equal(sMovs.rows.length, 0);
     await db.query(`delete from daily_activities where id = $1`, [sRes.rows[0].id]);
   }, true);
 
+  // Seed opening stock at Pavia Plant so live 049 stock-availability validation permits the 90 kg + 4 pcs transfer
+  await setAuthUid(db, null);
+  const seedXferStock = await db.query<{ id: string }>(
+    `insert into consumable_movements (organization_id, item_id, site_name, movement_type, quantity_delta, movement_date, created_by)
+     select $1, ci.id, 'Pavia Plant', 'opening_stock',
+            case when ci.code = 'CHLORINE_GRAN' then 200 else 20 end,
+            $2::date, $3
+       from consumable_items ci
+      where ci.organization_id = $1 and ci.code in ('CHLORINE_GRAN', 'BAG_FILTER_5UM')
+     returning id`,
+    [orgId, manilaTodaySql, adminId],
+  );
+
   // Operator logs 2 x 45 kg drums of Chlorine Granules + 4 pcs 5um Bag Filter from Pavia Plant -> Wakeboard Plant
   const xferMovs = await runAs(subUserId, async () => {
     const ins = await db.query<{ id: string }>(
       `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
        values (
-         $1, $2, 'stock_transfer', '2026-12-03', 'Pavia Plant',
+         $1, $2, 'stock_transfer', $3, 'Pavia Plant',
          '{"destinationSite":"Wakeboard Plant","referenceNo":"XFER-048","vehicleOrPlate":"ABC-1234","items":[{"itemCode":"CHLORINE_GRAN","quantity":2,"packUnit":"drum_45kg","baseQty":90,"baseUnit":"kg"},{"itemCode":"BAG_FILTER_5UM","quantity":4,"packUnit":"pcs","baseQty":4,"baseUnit":"pcs"}]}'::jsonb,
          false
        )
        returning id`,
-      [orgId, subUserId],
+      [orgId, subUserId, manilaTodaySql],
     );
     const actId = ins.rows[0].id;
     const movs = await db.query<{
@@ -438,6 +447,8 @@ export async function runPaviaChemicalsAndTransfers(ctx: SqlIntegrationContext) 
     assert.equal(postDel.rows.length, 0);
     return movs.rows.map((r) => [r.code, r.site_name, r.movement_type, Number(r.quantity_delta), r.reference_no]);
   });
+  await setAuthUid(db, null);
+  await db.query(`delete from consumable_movements where id = any($1::uuid[])`, [seedXferStock.rows.map((r) => r.id)]);
   assert.deepEqual(xferMovs, [
     ['BAG_FILTER_5UM', 'Wakeboard Plant', 'transfer_in', 4, 'XFER-048'],
     ['BAG_FILTER_5UM', 'Pavia Plant', 'transfer_out', -4, 'XFER-048'],
@@ -445,16 +456,9 @@ export async function runPaviaChemicalsAndTransfers(ctx: SqlIntegrationContext) 
     ['CHLORINE_GRAN', 'Pavia Plant', 'transfer_out', -90, 'XFER-048'],
   ]);
 
-  // Re-running 048 migration is idempotent
   await setAuthUid(db, null);
-  await db.exec(sql48);
 
   // 27e. Migration 049: Operator RESTRICT, Transfer Validation + Pack Table, 14-day Backdate & Flagged Revisions
-  const sql49 = fs.readFileSync(
-    path.join(MIGRATIONS_DIR, '049_data_integrity_and_transfer_hardening.sql'),
-    'utf8',
-  );
-  await db.exec(sql49);
 
   // Deleting an operator with schedule_assignments history MUST fail with ON DELETE RESTRICT (23503)
   await assert.rejects(
@@ -502,12 +506,9 @@ export async function runPaviaChemicalsAndTransfers(ctx: SqlIntegrationContext) 
     true,
   );
 
-  const manilaDateRes = await db.query<{ today: string; old_date: string }>(
-    `select
-       to_char((now() at time zone 'Asia/Manila')::date, 'YYYY-MM-DD') as today,
-       to_char(((now() at time zone 'Asia/Manila')::date - 20), 'YYYY-MM-DD') as old_date`,
+  const manilaDateRes = await db.query<{ old_date: string }>(
+    `select to_char(((now() at time zone 'Asia/Manila')::date - 20), 'YYYY-MM-DD') as old_date`,
   );
-  const manilaTodaySql = manilaDateRes.rows[0].today;
   const oldBackdateSql = manilaDateRes.rows[0].old_date;
 
   // Unknown typo site ("Pavai Plnat") rejected
@@ -642,39 +643,25 @@ export async function runPaviaChemicalsAndTransfers(ctx: SqlIntegrationContext) 
     async () => {
       await db.query(`delete from daily_activities where id = $1`, [revActId]);
       if (openMovId) await db.query(`delete from consumable_movements where id = $1`, [openMovId]);
-      await db.query(
-        `delete from pm_locations where organization_id = $1 and name in ('Pavia Plant', 'Wakeboard Plant')`,
-        [orgId],
-      );
     },
     true,
   );
 
-  // Re-running 049 migration is idempotent
   await setAuthUid(db, null);
-  await db.exec(sql49);
-
-
   ctx.manilaTodaySql = manilaTodaySql;
 }
 
 export async function runSiteTopologyAndHierarchy(ctx: SqlIntegrationContext) {
   const { db, runAs, adminId, mgr1Id, orgId, subUserId, subOpId, schedUserId, manilaTodaySql } = ctx;
   // 27f. Migration 050: BPWI Service Areas & Site Topology + Wakeboard Sub-Assets + Chlorine DPD Reagent
-  const sql50 = fs.readFileSync(
-    path.join(MIGRATIONS_DIR, '050_service_areas_and_site_topology.sql'),
-    'utf8',
-  );
-  await db.exec(sql50);
-
   await setAuthUid(db, null);
   await db.query(`select seed_bpwi_site_topology($1), seed_default_consumables($1)`, [orgId]);
 
   const topoCheck = await runAs(
     adminId,
     () =>
-      db.query<{ name: string; area_code: string | null; site_type: string; inventory_site_name: string | null; is_active: boolean }>(
-        `select name, area_code, site_type, inventory_site_name, is_active
+      db.query<{ id: string; name: string; area_code: string | null; site_type: string; parent_id: string | null; is_active: boolean }>(
+        `select id, name, area_code, site_type, parent_id, is_active
          from pm_locations
          where organization_id = $1
            and name in (
@@ -690,8 +677,9 @@ export async function runSiteTopologyAndHierarchy(ctx: SqlIntegrationContext) {
   assert.equal(topoCheck.rows.length, 14);
   const legWell2 = topoCheck.rows.find((r) => r.name === 'LEG Well 2');
   assert.equal(legWell2?.is_active, false);
+  const wbPlant = topoCheck.rows.find((r) => r.name === 'Wakeboard Plant');
   const wbWell1 = topoCheck.rows.find((r) => r.name === 'Wakeboard Well 1');
-  assert.equal(wbWell1?.inventory_site_name, 'Wakeboard Plant');
+  assert.equal(wbWell1?.parent_id, wbPlant?.id);
 
   const reagentPack = await db.query<{ factor: string }>(
     `select factor::text from consumable_pack_sizes where item_code = 'CHLORINE_REAGENT' and pack_unit = 'box_100'`,
@@ -716,16 +704,9 @@ export async function runSiteTopologyAndHierarchy(ctx: SqlIntegrationContext) {
   assert.equal(wbConsolidated.site_name, 'Wakeboard Plant');
   assert.equal(Number(wbConsolidated.quantity_delta), -10);
 
-  // Re-running 050 migration is idempotent
   await setAuthUid(db, null);
-  await db.exec(sql50);
 
   // 27g. Migration 051: Server-side activity-site validation & admin merge_pm_location RPC
-  const sql51 = fs.readFileSync(
-    path.join(MIGRATIONS_DIR, '051_activity_site_validation_and_location_merge.sql'),
-    'utf8',
-  );
-  await db.exec(sql51);
 
   // Mismatched well_pull_out & flushing against Tank, plus inactive LEG Well 2, plus non-admin merge_pm_location must be rejected
   await assert.rejects(
@@ -865,14 +846,9 @@ export async function runSiteTopologyAndHierarchy(ctx: SqlIntegrationContext) {
   assert.equal(mergeResult.movSite, 'BAR Well 1');
   assert.equal(mergeResult.srcCount, 0);
 
-  // Re-running 051 migration is idempotent
   await setAuthUid(db, null);
-  await db.exec(sql51);
 
   // 27d. Migration 052: Schedulers and department heads can undo their own recent verification (<= 10m)
-  const sql52 = fs.readFileSync(path.join(MIGRATIONS_DIR, '052_allow_self_verification_undo.sql'), 'utf8');
-  await setAuthUid(db, null);
-  await db.exec(sql52);
 
   const undoActIdRes = await runAs(
     subUserId,
@@ -992,13 +968,9 @@ export async function runSiteTopologyAndHierarchy(ctx: SqlIntegrationContext) {
 
   await setAuthUid(db, null);
   await db.query(`delete from daily_activities where id = $1`, [undoActId]);
-  // Re-running 052 migration is idempotent
-  await db.exec(sql52);
 
   // 27e. Migration 053: Hierarchy (parent_id), pumphouses, multi-tank children, & parent stock rollup
-  const sql53 = fs.readFileSync(path.join(MIGRATIONS_DIR, '053_site_hierarchy_and_topology_alignment.sql'), 'utf8');
   await setAuthUid(db, null);
-  await db.exec(sql53);
 
   const locs53 = await db.query<{
     id: string;
@@ -1098,14 +1070,9 @@ export async function runSiteTopologyAndHierarchy(ctx: SqlIntegrationContext) {
   assert.equal(Number(rolledUpMov.rows[0]?.quantity_delta), -5);
   await db.query(`delete from daily_activities where id = $1`, [phActId]);
 
-  // Re-running 053 migration is idempotent
   await setAuthUid(db, null);
-  await db.exec(sql53);
 
   // 27b. 054 Pavia Plant PFD process units hierarchy, tank_cleaning support & parent stock rollup
-  const sql54 = fs.readFileSync(path.join(MIGRATIONS_DIR, '054_pavia_plant_process_units.sql'), 'utf8');
-  await setAuthUid(db, null);
-  await db.exec(sql54);
 
   const locs54 = await db.query<{
     id: string;
@@ -1196,8 +1163,5 @@ export async function runSiteTopologyAndHierarchy(ctx: SqlIntegrationContext) {
   assert.equal(Number(paviaRolledUpMov.rows[0]?.quantity_delta), -4);
   await db.query(`delete from daily_activities where id in ($1, $2)`, [paviaClarifierActId, paviaTankClActId]);
 
-  // Re-running 054 migration is idempotent
   await setAuthUid(db, null);
-  await db.exec(sql54);
-
 }

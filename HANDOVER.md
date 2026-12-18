@@ -9,17 +9,18 @@ This document is the day-one operational handover for incoming maintainers. It c
 - **Setup, env vars & local bootstrap:** [`README.md`](README.md)
 - **Security model, single-tenant architecture, RLS, triggers & RBAC matrix:** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 - **Photo retention & telemetry PII scrub policy:** [`docs/PRIVACY_AND_RETENTION.md`](docs/PRIVACY_AND_RETENTION.md)
-- **Full SQL migration index (`001`–`091`):** [`supabase/migrations/README.md`](supabase/migrations/README.md)
+- **Full SQL migration index (`001`–`092`):** [`supabase/migrations/README.md`](supabase/migrations/README.md)
 
 ---
 
 ## 1. Current Release State & Deployment Action Items
 
-- **Latest database migration:** [`supabase/migrations/091_allow_pm_task_link_sync.sql`](supabase/migrations/091_allow_pm_task_link_sync.sql)
-- **Action required before deploying frontend:** Apply migrations through `091` via `supabase db push` or the Supabase SQL Editor (full index in [`supabase/migrations/README.md`](supabase/migrations/README.md)). Recent milestone summary:
+- **Latest database migration:** [`supabase/migrations/092_centralized_role_capability_helpers.sql`](supabase/migrations/092_centralized_role_capability_helpers.sql)
+- **Action required before deploying frontend:** Apply migrations through `092` via `supabase db push` or the Supabase SQL Editor (full index in [`supabase/migrations/README.md`](supabase/migrations/README.md)). Recent milestone summary:
 
 | Migration(s) | Key Change & Deployment Notes |
 | --- | --- |
+| `092` | Introduces centralized `STABLE` SQL role capability helpers (`public.can_*()`) aligned 1:1 with `computePermissions()` in `lib/permissions.ts`, refactors duplicated role checks in key `SECURITY DEFINER` RPCs and triggers to use them, fixes two real trigger regressions uncovered after removing stale test replays (`guard_dept_head_real_log_changes()` crashing on `accomplishment_reports` due to `new.pm_task_id`, and `notify_on_accomplishment_report()` firing on sample reports), and registers `092` probe in `setup_health_probes`. |
 | `091` | Allows `scheduler` and `manager` (department head) roles to update `daily_activities.pm_task_id` (same-org validated) in `guard_dept_head_real_log_changes()` so "Sync from logs" on `/pm` can link and repair misdated activity-to-PM links without hitting `42501`; registers `091` probe in `setup_health_probes`. |
 | `090` | One accomplishment report per person, per date, per shift: the database now rejects a second report (SQLSTATE `P0409`, `DUPLICATE_SHIFT_REPORT`) while leaving existing duplicates editable and deletable by admins. The Reports tab opens the existing report instead, and a queued offline copy merges into an existing draft/returned report (or is dropped if it was already sent/checked). |
 | `089` | Replaces redundant `"Auto from ..."` consumable ledger notes with structured operational details across bag filter replacements/washing (BF housing numbers, `µm`, non-zero counts), chlorine refills/direct chlorination (Raw/Product/Both breakdown, sub-site, target tank & purpose), PAC/Polymer dosing units, DPD reagent tests (source activity, sample point/tank & Free Cl₂), genset fuel logs, and stock transfers; backfills existing auto-synced rows and registers `089` probe. |

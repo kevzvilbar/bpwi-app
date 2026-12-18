@@ -681,6 +681,23 @@ describe('Supabase SQL migrations integrity', () => {
       `Non-trigger SECURITY DEFINER functions missing REVOKE EXECUTE FROM PUBLIC/anon: ${missing.join(', ')}`,
     );
   });
+
+  it('prevents SQL integration test modules from replaying individual migrations outside context.ts', () => {
+    const sqlIntegrationDir = path.resolve(process.cwd(), 'lib', '__tests__', 'sql-integration');
+    const offenders: string[] = [];
+    for (const entry of fs.readdirSync(sqlIntegrationDir).sort()) {
+      if (!entry.endsWith('.ts') || entry === 'context.ts') continue;
+      const body = fs.readFileSync(path.join(sqlIntegrationDir, entry), 'utf8');
+      if (/\bMIGRATIONS_DIR\b/.test(body) || /readFileSync\s*\([^)]*\.sql/.test(body)) {
+        offenders.push(entry);
+      }
+    }
+    assert.deepEqual(
+      offenders,
+      [],
+      `SQL integration modules must not read or replay individual migration files directly (use context.ts helpers instead): ${offenders.join(', ')}`,
+    );
+  });
 });
 
 describe('Migration documentation stays in sync with supabase/migrations', () => {

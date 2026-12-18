@@ -1,17 +1,10 @@
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
-import { MIGRATIONS_DIR, setAuthUid, type SqlIntegrationContext } from './context.ts';
+import { setAuthUid, type SqlIntegrationContext } from './context.ts';
 
 /** 091: schedulers and department heads can sync daily_activities.pm_task_id within their org only. */
 export async function runPmTaskLinkSyncGuard(ctx: SqlIntegrationContext) {
   const { db, runAs, assertBlockedSql, orgId, opId, assignedUserId, schedUserId, mgr1Id, manilaTodaySql } = ctx;
   await setAuthUid(db, null);
-
-  // Earlier test 14 re-runs 086 for idempotency (redefining guard_dept_head_real_log_changes); re-apply 091 idempotently.
-  const sql91 = fs.readFileSync(path.join(MIGRATIONS_DIR, '091_allow_pm_task_link_sync.sql'), 'utf8');
-  await db.exec(sql91);
-  await db.exec(sql91);
 
   const foreignOrgId = (
     await db.query<{ id: string }>(`insert into organizations (name) values ('Foreign Org 091') returning id`)
