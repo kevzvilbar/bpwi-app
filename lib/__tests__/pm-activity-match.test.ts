@@ -149,6 +149,8 @@ function fakeClient(
     own?: unknown;
     remainingLinked?: unknown[];
     failPmUpdate?: boolean;
+    /** Rows a still-planned PM update touches; 0 simulates the task having been completed meanwhile. */
+    pmUpdateRows?: number;
   } = {},
 ) {
   const calls: Call[] = [];
@@ -173,8 +175,12 @@ function fakeClient(
                     ? opts.linkedActs ?? []
                     : opts.acts ?? [];
             const isUpdate = Object.keys(state.patch).length > 0;
+            const touched = table === 'pm_tasks' ? opts.pmUpdateRows ?? 1 : 1;
             const result = isUpdate
-              ? { data: null, error: table === 'pm_tasks' && opts.failPmUpdate ? { message: 'rls denied', code: '42501' } : null }
+              ? {
+                  data: Array.from({ length: touched }, () => ({ id: 'row' })),
+                  error: table === 'pm_tasks' && opts.failPmUpdate ? { message: 'rls denied', code: '42501' } : null,
+                }
               : done(data);
             if (isUpdate) calls.push(state);
             return (resolve: (v: unknown) => void) => resolve(result);
@@ -206,6 +212,13 @@ describe('PM sync API', () => {
     assert.deepEqual(calls[1].patch, { pm_task_id: 't1' });
   });
 
+  it('does nothing when the task was completed meanwhile: no link, not counted as completed', async () => {
+    const { client, calls } = fakeClient({ pmUpdateRows: 0 });
+    const res = await completePmTaskFromActivity(client, { task: task(), activity: log(), performerIds: [], remarks: 'x' });
+    assert.deepEqual(res, { error: null, completed: false });
+    assert.equal(calls.filter((c) => c.table === 'daily_activities').length, 0);
+  });
+
   it('does not link the log when the PM update is refused', async () => {
     const { client, calls } = fakeClient({ failPmUpdate: true });
     const res = await completePmTaskFromActivity(client, { task: task(), activity: log(), performerIds: [], remarks: 'x' });
@@ -221,6 +234,21 @@ describe('PM sync API', () => {
     const res = await syncPmTasksFromActivityLogs(() => client, { from: '2026-12-01', to: '2026-12-17' });
     assert.deepEqual(res, { completed: 1, relinked: 0, reopened: 0, failed: 0, firstError: null });
     assert.deepEqual(calls[0].patch.completed_by_operator_ids, ['op1', 'op2']);
+  });
+
+  it('sync skips a task someone else completed meanwhile instead of counting it', async () => {
+    const { client, calls } = fakeClient({ tasks: [task()], acts: [{ ...log(), lead_operator_id: 'op1', crew_operator_ids: [] }], pmUpdateRows: 0 });
+    const res = await syncPmTasksFromActivityLogs(() => client, { from: '2026-12-01', to: '2026-12-17' });
+    assert.deepEqual(res, { completed: 0, relinked: 0, reopened: 0, failed: 0, firstError: null });
+    assert.equal(calls.filter((c) => c.table === 'daily_activities').length, 0);
+  });
+
+  it('auto-link reports nothing linked when the PM was completed meanwhile', async () => {
+    const { client, calls } = fakeClient({ tasks: [task()], pmUpdateRows: 0 });
+    const res = await autoLinkPmForActivity(client, { ...log({ status: 'submitted' }), lead_operator_id: 'op1', crew_operator_ids: [], notes: 'x' });
+    assert.equal(res.linked, null);
+    assert.equal(res.error, null);
+    assert.equal(calls.filter((c) => c.table === 'daily_activities').length, 0);
   });
 
   it('auto-links a freshly saved standalone log and credits the supplied performers', async () => {

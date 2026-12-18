@@ -31,28 +31,34 @@ export interface PmActivityLink {
   remarks: string;
 }
 
-/** Marks the PM task done and points the activity log at it. Only moves a task that is still planned. */
-export async function completePmTaskFromActivity(sb: SupabaseClient, link: PmActivityLink): Promise<{ error: string | null }> {
+/**
+ * Marks the PM task done and points the activity log at it. Only moves a task that is still planned:
+ * `completed` is false (and the log is left unlinked) when the task was no longer planned, e.g. another log or
+ * another person completed it a moment earlier, so callers never report or count a completion that did not happen.
+ */
+export async function completePmTaskFromActivity(
+  sb: SupabaseClient,
+  link: PmActivityLink,
+): Promise<{ error: string | null; completed: boolean }> {
   const base = {
     status: 'done' as const,
     completed_at: link.activity.activity_date,
     remarks: link.remarks,
   };
-  let res = await sb
-    .from('pm_tasks')
-    .update({ ...base, completed_by_operator_ids: link.performerIds })
-    .eq('id', link.task.id)
-    .eq('status', 'planned');
+  const closePlanned = (patch: Record<string, unknown>) =>
+    sb.from('pm_tasks').update(patch).eq('id', link.task.id).eq('status', 'planned').select('id');
+  let res = await closePlanned({ ...base, completed_by_operator_ids: link.performerIds });
   if (isMissingCompletedByColumnError(res.error)) {
-    res = await sb.from('pm_tasks').update(base).eq('id', link.task.id).eq('status', 'planned');
+    res = await closePlanned(base);
   }
-  if (res.error) return { error: res.error.message };
+  if (res.error) return { error: res.error.message, completed: false };
+  if ((res.data ?? []).length === 0) return { error: null, completed: false };
   if (link.activity.pm_task_id === link.task.id && !link.relinkFromTaskId) {
-    return { error: null };
+    return { error: null, completed: true };
   }
   const unlinked = sb.from('daily_activities').update({ pm_task_id: link.task.id }).eq('id', link.activity.id);
   const act = await (link.relinkFromTaskId ? unlinked.eq('pm_task_id', link.relinkFromTaskId) : unlinked.is('pm_task_id', null));
-  return { error: act.error ? act.error.message : null };
+  return { error: act.error ? act.error.message : null, completed: true };
 }
 
 /**
@@ -151,7 +157,7 @@ export async function autoLinkPmForActivity(
       performerIds,
       remarks: (activity.notes ?? '').trim() || `Logged via field activity (${activity.activity_type})`,
     });
-    return { linked: done.error ? null : task, performerIds, error: done.error };
+    return { linked: done.error || !done.completed ? null : task, performerIds, error: done.error };
   } catch (err) {
     return { linked: null, performerIds: [], error: err instanceof Error ? err.message : 'PM link failed' };
   }
@@ -391,6 +397,8 @@ export async function syncPmTasksFromActivityLogs(
         firstError ??= res.error;
         continue;
       }
+      // Someone completed the task since it was loaded: nothing was changed, so nothing to count or reopen.
+      if (!res.completed) continue;
       completed += 1;
       if (action.relinkFromTaskId) relinked += 1;
     } else {

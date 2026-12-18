@@ -16,7 +16,10 @@ vi.mock('@/lib/pm-locations', () => ({
   resolveSavedLocation: () => null,
   validateSingleSavedLocation: () => ({ ok: true, value: 'Site A' }),
 }));
-vi.mock('@/lib/activities/registry', () => ({ validateActivityDetails: () => null }));
+vi.mock('@/lib/activities/registry', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/activities/registry')>()),
+  validateActivityDetails: () => null,
+}));
 vi.mock('@/lib/gps-accuracy', () => ({ validateRequiredGps: () => null }));
 vi.mock('@/lib/activity-logger-submit', () => ({
   buildActivitySubmitPayload: vi.fn(),
