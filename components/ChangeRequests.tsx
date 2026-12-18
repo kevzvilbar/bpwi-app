@@ -1,34 +1,25 @@
 'use client';
 
 import { useEffect, useRef, useState, useTransition } from 'react';
-import type { ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabaseBrowser } from '@/lib/supabase/client';
-import { formatManila, formatDateOnly } from '@/lib/date';
+import { formatManila } from '@/lib/date';
 import type { ChangeRequest, ChangeRequestItem } from '@/lib/profile';
 import { approveChangeRequestRpc, rejectChangeRequestRpc } from '@/lib/field-ops-api';
 
-import { findOffShift, formatShiftCode, isOffPartnerArea } from '@/lib/roster-helpers';
-import { conflictLabel, describeReviewResult, toggleAllSelection, type ReviewRpcResult } from '@/lib/change-request-conflicts';
+import { describeReviewResult, toggleAllSelection, type ReviewRpcResult } from '@/lib/change-request-conflicts';
 import { AlertBanner, Badge, EmptyState, PageHeader, SegmentedTabs, type BadgeTone } from '@/components/ui';
 import {
   ChangeRequestOverrideDialog,
   ChangeRequestRejectDialog,
-  type ChangeRequestSnap,
   type OverrideDialog,
   type RejectDialog,
 } from '@/components/ChangeRequestDialogs';
-import ChangeRequestMobileCards from '@/components/ChangeRequestMobileCards';
+import ChangeRequestItems from './ChangeRequestItems';
+import { createRequestSnapshots, type RequestDirectory } from './ChangeRequestSnapshots';
 
-type Shift = { id: string; code: string; description?: string | null; background_color: string; text_color: string; is_off?: boolean };
-type Area = { id: string; code: string; name?: string | null; category?: string; background_color: string; text_color: string };
-type Op = { id: string; full_name: string; position?: string | null };
-
-type Props = {
+type Props = RequestDirectory & {
   requests: ChangeRequest[];
-  operators: Op[];
-  shifts: Shift[];
-  areas: Area[];
   canApprove: boolean;
   isAdmin?: boolean;
   isManager: boolean;
@@ -61,8 +52,6 @@ function statusTone(status: string): BadgeTone {
   }
 }
 
-const dash = <span className="u-color-var-text-muted">—</span>;
-
 export default function ChangeRequests(p: Props) {
   const router = useRouter();
   const [tab, setTab] = useState<Tab>('pending');
@@ -87,11 +76,7 @@ export default function ChangeRequests(p: Props) {
     msgRef.current?.scrollIntoView({ block: 'nearest' });
   }, [actionMsg, dialogOpen]);
 
-  const opMap = new Map(p.operators.map((o) => [o.id, o.full_name]));
-  const shiftMap = new Map(p.shifts.map((s) => [s.id, s]));
-  const areaMap = new Map(p.areas.map((a) => [a.id, a]));
-  const offShift = findOffShift(p.shifts.map((s) => ({ ...s, is_off: Boolean(s.is_off) })));
-
+  const snapshots = createRequestSnapshots(p);
   const counts = {
     pending: p.requests.filter(isOpenRequest).length,
     approved: p.requests.filter(isClosedApproved).length,
@@ -200,101 +185,6 @@ export default function ChangeRequests(p: Props) {
     if (ok) setOverrideDialog(null);
   }
 
-  // ---------- renderers ----------
-
-  function renderShiftBadge(shiftId: string | null | undefined, areaId: string | null | undefined, emptyLabel = 'Off / Cleared') {
-    if (!shiftId && !areaId) return <span className="u-color-var-text-muted">{emptyLabel}</span>;
-    const s = shiftId ? shiftMap.get(shiftId) : null;
-    const a = areaId ? areaMap.get(areaId) : null;
-    const isOffArea = Boolean(a && isOffPartnerArea({ code: a.code, category: a.category ?? '' }));
-    const effShift = isOffArea ? (offShift ?? s) : s;
-
-    return (
-      <span
-        className={isOffArea ? 'cell-leave' : undefined}
-        style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: 4,
-          padding: '2px 6px',
-          borderRadius: 4,
-          fontSize: 11.5,
-          fontWeight: 700,
-          background: isOffArea ? (offShift?.background_color ?? s?.background_color ?? '#f8fafc') : (s?.background_color ?? 'var(--surface-muted)'),
-          color: isOffArea ? (a?.text_color ?? offShift?.text_color ?? 'var(--text)') : (s?.text_color ?? 'var(--text)'),
-          border: '1px solid var(--border)',
-        }}
-      >
-        {formatShiftCode(effShift?.code) || 'Off'}
-        {a && !isOffArea && <span className="u-opacity-0-85">· {a.code}</span>}
-        {a && isOffArea && effShift && formatShiftCode(effShift.code) !== a.code && <span className="u-opacity-0-85">· {a.code}</span>}
-      </span>
-    );
-  }
-
-  const names = (ids?: string[] | null) => (ids && ids.length ? ids.map((id) => opMap.get(id) ?? 'Unknown').join(', ') : null);
-  const range = (start?: string | null, end?: string | null) =>
-    start ? (end && end !== start ? `${formatDateOnly(start)} – ${formatDateOnly(end)}` : formatDateOnly(start)) : null;
-
-  type Snap = ChangeRequestSnap;
-
-  /** Renders a state snapshot (original or live) for any target table. */
-  function renderSnapshot(item: ChangeRequestItem, s: Snap | null | undefined, emptyLabel: string): ReactNode {
-    if (item.target_table === 'schedule_assignments') return renderShiftBadge(s?.shift_type_id, s?.area_code_id, emptyLabel);
-    if (item.target_table === 'standby_assignments') return s?.standby_type ? <strong>{s.standby_type}</strong> : <span className="u-color-var-text-muted">{emptyLabel}</span>;
-    if (!s || Object.keys(s).length === 0) return dash;
-    if (item.target_table === 'pm_tasks') {
-      const who = names(s.assigned_operator_ids);
-      return (
-        <div>
-          <strong>{s.title ?? 'PM Task'}</strong>
-          {s.status ? ` (${s.status})` : ''}
-          {s.scheduled_date && <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>{formatDateOnly(s.scheduled_date)}</div>}
-          {who && <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>Assigned: {who}</div>}
-        </div>
-      );
-    }
-    return (
-      <div>
-        <strong>{s.leave_code ?? 'Leave'}</strong>
-        {range(s.start_date, s.end_date) && <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>{range(s.start_date, s.end_date)}</div>}
-      </div>
-    );
-  }
-
-  function renderProposed(item: ChangeRequestItem): ReactNode {
-    if (item.action === 'delete') return <span className="u-color-var-danger-font-weight-700">Delete{item.target_table === 'schedule_assignments' ? ' assignment' : ''}</span>;
-    return renderSnapshot(
-      item,
-      {
-        shift_type_id: item.shift_type_id,
-        area_code_id: item.area_code_id,
-        standby_type: item.standby_type ?? 'OC',
-        title: item.pm_title ?? 'PM Task',
-        status: item.pm_status ?? 'planned',
-        scheduled_date: item.schedule_date,
-        assigned_operator_ids: item.pm_assigned_operator_ids,
-        leave_code: item.leave_code ?? 'Leave',
-        start_date: item.leave_start_date ?? item.schedule_date,
-        end_date: item.leave_end_date ?? item.schedule_date,
-      },
-      'Off / Cleared',
-    );
-  }
-
-  const categoryLabel = (t: ChangeRequestItem['target_table']) =>
-    t === 'schedule_assignments' ? 'Schedule' : t === 'standby_assignments' ? 'Standby (OC)' : t === 'pm_tasks' ? 'PM Task' : 'Leave';
-
-  function renderDate(item: ChangeRequestItem) {
-    if (item.target_table === 'leave_records') return range(item.leave_start_date ?? item.schedule_date, item.leave_end_date ?? item.schedule_date) ?? 'N/A';
-    return item.schedule_date ? formatDateOnly(item.schedule_date) : 'N/A';
-  }
-
-  function renderLive(item: ChangeRequestItem): ReactNode {
-    if (item.conflict_reason === 'target_missing') return <span className="u-color-var-danger-font-weight-700">Deleted</span>;
-    return renderSnapshot(item, item.live_state as Snap | null, 'Empty cell');
-  }
-
   // A failed action leaves its dialog open, and the page banner sits behind the overlay: show the error in the dialog.
   const dialogError =
     actionMsg?.type === 'err' ? <AlertBanner tone="danger">{actionMsg.text}</AlertBanner> : null;
@@ -310,22 +200,7 @@ export default function ChangeRequests(p: Props) {
   };
 
   return (
-    <div style={{ maxWidth: 1100, width: '100%', margin: '0 auto', padding: '16px 12px' }}>
-      <style>{`
-        .override-diff-row {
-          display: grid;
-          grid-template-columns: minmax(120px, 0.4fr) minmax(220px, 1fr);
-          gap: 8px;
-          align-items: start;
-          font-size: 13px;
-        }
-        @media (max-width: 480px) {
-          .override-diff-row {
-            grid-template-columns: 1fr;
-            gap: 2px;
-          }
-        }
-      `}</style>
+    <div className="request-review">
       {/* Header */}
       <PageHeader
         className="mobile-toolbar-compact"
@@ -390,7 +265,7 @@ export default function ChangeRequests(p: Props) {
           title={tab === 'pending' ? 'No pending change requests awaiting approval.' : `No ${tab} change requests found.`}
         />
       ) : (
-        <div style={{ display: 'grid', gap: 16 }}>
+        <div className="request-list">
           {filteredRequests.map((req) => {
             const items = req.items ?? [];
             const openItems = getOpenItems(req);
@@ -409,14 +284,14 @@ export default function ChangeRequests(p: Props) {
             return (
               <div
                 key={req.id}
-                className="card"
-                style={{ border: open ? '1px solid var(--accent)' : '1px solid var(--border)', borderRadius: 'var(--radius)', padding: 16, background: 'var(--surface)' }}
+                className="card request-card"
+                data-open={open}
               >
                 {/* Request Header */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
+                <div className="request-header">
                   <div>
-                    <div className="u-1a87edb">
-                      <span style={{ fontWeight: 800, fontSize: 15, color: 'var(--text)' }}>{req.requester_name || 'Department Head'}</span>
+                    <div className="request-identity">
+                      <span className="request-requester">{req.requester_name || 'Department Head'}</span>
                       <Badge size="sm" tone="neutral">
                         {((req.requester_role === 'manager' ? 'Department Head' : req.requester_role) ?? '').toUpperCase()}
                       </Badge>
@@ -425,41 +300,40 @@ export default function ChangeRequests(p: Props) {
                       </Badge>
                     </div>
 
-                    <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4 }}>
+                    <div className="request-metadata">
                       Submitted {req.submitted_at ? formatManila(req.submitted_at) : formatManila(req.created_at)}
                       {req.reviewed_at && ` · Last reviewed ${formatManila(req.reviewed_at)} by ${req.reviewed_by_name || 'Admin'}`}
                     </div>
-                    <div className="u-6c37eb9">
+                    <div className="request-summary">
                       {items.length} item{items.length === 1 ? '' : 's'}: {approvedN} approved · {rejectedN} rejected · {openItems.length} open
                       {conflictCount > 0 && <strong className="u-color-var-warn-fg"> · {conflictCount} in conflict</strong>}
                     </div>
 
                     {req.note && (
-                      <div style={{ marginTop: 6, fontSize: 13, background: 'var(--surface-muted)', padding: '6px 10px', borderRadius: 6, fontStyle: 'italic' }}>
+                      <div className="request-message">
                         &ldquo;{req.note}&rdquo;
                       </div>
                     )}
 
                     {req.review_notes && (
-                      <div style={{ marginTop: 6, fontSize: 12.5, whiteSpace: 'pre-line', color: req.status === 'rejected' ? 'var(--danger)' : 'var(--text-secondary)' }}>
+                      <div className="request-response" data-rejected={req.status === 'rejected'}>
                         <strong>Approver notes:</strong> {req.review_notes}
                       </div>
                     )}
                   </div>
 
                   {p.canApprove && open && !canActOnSelf && (
-                    <span style={{ padding: '5px 10px', borderRadius: 6, fontSize: 12, fontWeight: 600, background: 'var(--surface-muted)', color: 'var(--text-secondary)', border: '1px solid var(--border)' }}>
+                    <span className="request-self-notice">
                       Submitted by you — requires another approver
                     </span>
                   )}
 
                   {canAct && (
-                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end', maxWidth: '100%' }}>
+                    <div className="request-actions">
                       {approvable.length > 0 && (
                         <button
                           type="button"
-                          className="btn"
-                          style={{ background: 'var(--ok-bg)', color: 'var(--ok-fg)', borderColor: 'var(--ok-border)', fontWeight: 700 }}
+                          className="btn request-approve"
                           onClick={() => runReview(req, { approveIds: approvable.map((i) => i.id), note: notes[req.id] })}
                           disabled={busy}
                           title={isSelfRequest ? 'Explicit admin override to approve your own change request' : conflictCount > 0 ? 'Items in conflict are left open for individual review' : undefined}
@@ -480,7 +354,7 @@ export default function ChangeRequests(p: Props) {
                           </button>
                           <button
                             type="button"
-                            className="btn u-28c0f52"
+                            className="btn request-reject"
                             onClick={() => openRejectDialog({ request: req, itemIds: selectedOpenIds, count: selectedOpenIds.length })}
                             disabled={busy}
                           >
@@ -491,7 +365,7 @@ export default function ChangeRequests(p: Props) {
 
                       <button
                         type="button"
-                        className="btn u-28c0f52"
+                        className="btn request-reject"
                         onClick={() => openRejectDialog({ request: req, itemIds: null, count: openItems.length })}
                         disabled={busy}
                       >
@@ -504,108 +378,16 @@ export default function ChangeRequests(p: Props) {
                 {canAct && (
                   <input
                     type="text"
-                    className="input"
+                    className="input request-note"
                     aria-label="Approver note (optional)"
                     placeholder="Note for the requester (optional) — saved with this review"
                     value={notes[req.id] ?? ''}
                     onChange={(e) => setNotes((prev) => ({ ...prev, [req.id]: e.target.value }))}
                     maxLength={300}
-                    style={{ marginBottom: 12, fontSize: 13 }}
                   />
                 )}
 
-                {/* Items Table (Desktop) */}
-                <div className="responsive-table-wrap scroll-x" style={{ border: '1px solid var(--border-light)', borderRadius: 6 }}>
-                  <table className="data-table data-table-sticky u-text-align-left">
-                    <thead>
-                      <tr style={{ background: 'var(--surface-muted)', borderBottom: '1px solid var(--border)' }}>
-                        {canAct && (
-                          <th style={{ padding: '6px 8px', width: 32 }}>
-                            <input
-                              type="checkbox"
-                              aria-label="Select all open items"
-                              checked={openItems.length > 0 && selectedOpenIds.length === openItems.length}
-                              onChange={() => toggleAllItemsForRequest(req)}
-                            />
-                          </th>
-                        )}
-                        <th className="u-padding-6px-8px">Category</th>
-                        <th className="u-padding-6px-8px">Operator</th>
-                        <th className="u-padding-6px-8px">Date</th>
-                        <th className="u-padding-6px-8px">When proposed</th>
-                        <th className="u-padding-6px-8px">Proposed change</th>
-                        <th className="u-padding-6px-8px">Status</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {items.map((item) => {
-                        const opName = item.operator_id ? (opMap.get(item.operator_id) ?? 'Unknown Operator') : item.target_table === 'pm_tasks' ? 'See assignees' : 'N/A';
-                        const isConflict = item.status === 'conflict';
-                        const isItemOpen = isOpenItem(item);
-                        const isSelected = isItemOpen && selected.has(item.id);
-
-                        return (
-                          <tr
-                            key={item.id}
-                            style={{
-                              borderBottom: '1px solid var(--border-light)',
-                              verticalAlign: 'top',
-                              background: isConflict ? 'var(--warn-bg)' : isSelected ? 'rgba(59, 130, 246, 0.08)' : undefined,
-                            }}
-                          >
-                            {canAct && (
-                              <td className="u-padding-6px-8px">
-                                {isItemOpen ? (
-                                  <input
-                                    type="checkbox"
-                                    checked={isSelected}
-                                    onChange={() => toggleItemSelection(req.id, item.id)}
-                                    aria-label={`Select item for ${opName} on ${item.schedule_date ?? 'n/a'}`}
-                                  />
-                                ) : null}
-                              </td>
-                            )}
-                            <td style={{ padding: '6px 8px', fontWeight: 600 }}>{categoryLabel(item.target_table)}</td>
-                            <td style={{ padding: '6px 8px', fontWeight: 700 }}>{opName}</td>
-                            <td className="u-d65a6fb">{renderDate(item)}</td>
-                            <td className="u-padding-6px-8px">{renderSnapshot(item, item.original_state as Snap | null, 'Empty cell')}</td>
-                            <td className="u-padding-6px-8px">
-                              {renderProposed(item)}
-                              {item.notes && <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>Note: {item.notes}</div>}
-                            </td>
-                            <td className="u-padding-6px-8px">
-                              {isConflict ? (
-                                <div style={{ display: 'grid', gap: 4, justifyItems: 'start' }}>
-                                  <span style={{ color: 'var(--warn-fg)', fontWeight: 700 }}>
-                                    Conflict: {conflictLabel(item.conflict_reason)}
-                                  </span>
-                                  {item.conflict_reason && <span style={{ fontSize: 11.5 }}>Now: {renderLive(item)}</span>}
-                                  {canAct && (
-                                    <button type="button" className="btn" style={{ fontSize: 11.5, padding: '2px 8px' }} disabled={busy} onClick={() => openOverrideDialog({ request: req, item })}>
-                                      {item.conflict_reason === 'target_missing' ? 'Discard…' : 'Review & override…'}
-                                    </button>
-                                  )}
-                                </div>
-                              ) : item.status === 'approved' ? (
-                                <span className="u-color-var-ok-fg-font-weight-700">Approved</span>
-                              ) : item.status === 'rejected' ? (
-                                <div>
-                                  <span className="u-color-var-danger-font-weight-700">Rejected</span>
-                                  {item.rejection_reason && <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>{item.rejection_reason}</div>}
-                                </div>
-                              ) : (
-                                <span className="u-color-var-text-secondary">Pending</span>
-                              )}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-
-                {/* Items Cards (Mobile <= 640px) */}
-                <ChangeRequestMobileCards
+                <ChangeRequestItems
                   request={req}
                   items={items}
                   openItems={openItems}
@@ -613,13 +395,8 @@ export default function ChangeRequests(p: Props) {
                   selectedOpenIds={selectedOpenIds}
                   canAct={canAct}
                   busy={busy}
-                  opMap={opMap}
+                  {...snapshots}
                   isOpenItem={isOpenItem}
-                  categoryLabel={categoryLabel}
-                  renderDate={renderDate}
-                  renderSnapshot={renderSnapshot}
-                  renderProposed={renderProposed}
-                  renderLive={renderLive}
                   onToggleAll={() => toggleAllItemsForRequest(req)}
                   onToggleItem={(itemId) => toggleItemSelection(req.id, itemId)}
                   onOpenOverrideDialog={openOverrideDialog}
@@ -650,12 +427,7 @@ export default function ChangeRequests(p: Props) {
           overrideDialog={overrideDialog}
           busy={busy}
           dialogError={dialogError}
-          opMap={opMap}
-          categoryLabel={categoryLabel}
-          renderDate={renderDate}
-          renderSnapshot={renderSnapshot}
-          renderLive={renderLive}
-          renderProposed={renderProposed}
+          {...snapshots}
           onCancel={() => setOverrideDialog(null)}
           onConfirm={handleOverrideConfirm}
         />

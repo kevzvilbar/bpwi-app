@@ -5,6 +5,26 @@ import type { ChangeRequest, ChangeRequestItem } from '@/lib/profile';
 import { Badge } from '@/components/ui';
 import type { ChangeRequestSnap, OverrideDialog } from '@/components/ChangeRequestDialogs';
 
+export type ChangeRequestItemsProps = {
+  request: ChangeRequest;
+  items: ChangeRequestItem[];
+  openItems: ChangeRequestItem[];
+  selected: Set<string>;
+  selectedOpenIds: string[];
+  canAct: boolean;
+  busy: boolean;
+  opMap: Map<string, string>;
+  isOpenItem: (item: ChangeRequestItem) => boolean;
+  categoryLabel: (t: ChangeRequestItem['target_table']) => string;
+  renderDate: (item: ChangeRequestItem) => string;
+  renderSnapshot: (item: ChangeRequestItem, s: ChangeRequestSnap | null | undefined, emptyLabel: string) => ReactNode;
+  renderProposed: (item: ChangeRequestItem) => ReactNode;
+  renderLive: (item: ChangeRequestItem) => ReactNode;
+  onToggleAll: () => void;
+  onToggleItem: (itemId: string) => void;
+  onOpenOverrideDialog: (dialog: OverrideDialog) => void;
+};
+
 /** Mobile card view for proposed change request items (<= 640px). */
 export default function ChangeRequestMobileCards({
   request,
@@ -24,41 +44,11 @@ export default function ChangeRequestMobileCards({
   onToggleAll,
   onToggleItem,
   onOpenOverrideDialog,
-}: {
-  request: ChangeRequest;
-  items: ChangeRequestItem[];
-  openItems: ChangeRequestItem[];
-  selected: Set<string>;
-  selectedOpenIds: string[];
-  canAct: boolean;
-  busy: boolean;
-  opMap: Map<string, string>;
-  isOpenItem: (item: ChangeRequestItem) => boolean;
-  categoryLabel: (t: ChangeRequestItem['target_table']) => string;
-  renderDate: (item: ChangeRequestItem) => string;
-  renderSnapshot: (item: ChangeRequestItem, s: ChangeRequestSnap | null | undefined, emptyLabel: string) => ReactNode;
-  renderProposed: (item: ChangeRequestItem) => ReactNode;
-  renderLive: (item: ChangeRequestItem) => ReactNode;
-  onToggleAll: () => void;
-  onToggleItem: (itemId: string) => void;
-  onOpenOverrideDialog: (dialog: OverrideDialog) => void;
-}) {
+}: ChangeRequestItemsProps) {
   return (
     <div className="responsive-cards">
       {canAct && openItems.length > 1 && (
-        <label
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 8,
-            minHeight: 38,
-            padding: '4px 8px',
-            borderRadius: 6,
-            background: 'var(--surface-muted)',
-            fontSize: 12.5,
-            fontWeight: 600,
-          }}
-        >
+        <label className="request-select-all">
           <input
             type="checkbox"
             aria-label="Select all open items (mobile)"
@@ -87,19 +77,13 @@ export default function ChangeRequestMobileCards({
         return (
           <div
             key={`m-${item.id}`}
-            style={{
-              border: isConflict ? '1px solid var(--warn-border)' : '1px solid var(--border)',
-              borderRadius: 8,
-              padding: 12,
-              display: 'grid',
-              gap: 8,
-              background: isConflict ? 'var(--warn-bg)' : isSelected ? 'rgba(59, 130, 246, 0.08)' : 'var(--surface-muted)',
-            }}
+            className="request-item"
+            data-state={isConflict ? 'conflict' : isSelected ? 'selected' : undefined}
           >
-            <div className="u-5ff2624">
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', minWidth: 0 }}>
+            <div className="request-item-header">
+              <div className="request-item-category">
                 {canAct && isItemOpen && (
-                  <label style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minWidth: 32, minHeight: 32, cursor: 'pointer' }}>
+                  <label className="request-item-select">
                     <input
                       type="checkbox"
                       checked={isSelected}
@@ -122,35 +106,25 @@ export default function ChangeRequestMobileCards({
             </div>
 
             <div className="u-display-grid-gap-2px">
-              <div style={{ fontWeight: 700, fontSize: 13.5, color: 'var(--text)' }}>{opName}</div>
-              <div className="u-567f4b5">{renderDate(item)}</div>
+              <div className="request-item-operator">{opName}</div>
+              <div className="request-item-date">{renderDate(item)}</div>
             </div>
 
-            <div
-              style={{
-                display: 'grid',
-                gap: 6,
-                padding: '8px 10px',
-                borderRadius: 6,
-                background: 'var(--surface)',
-                border: '1px solid var(--border-light)',
-                fontSize: 12.5,
-              }}
-            >
+            <div className="request-comparison">
               <div className="u-display-grid-gap-2px">
-                <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-secondary)' }}>When proposed</span>
+                <span className="request-comparison-label">When proposed</span>
                 <div>{renderSnapshot(item, item.original_state as ChangeRequestSnap | null, 'Empty cell')}</div>
               </div>
               <div className="u-display-grid-gap-2px">
-                <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-secondary)' }}>Proposed change</span>
+                <span className="request-comparison-label">Proposed change</span>
                 <div>{renderProposed(item)}</div>
-                {item.notes && <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>Note: {item.notes}</div>}
+                {item.notes && <div className="request-item-note">Note: {item.notes}</div>}
               </div>
             </div>
 
             {isConflict && (
               <div className="u-display-grid-gap-6px">
-                <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--warn-fg)' }}>{mobileConflictNote}</div>
+                <div className="request-item-warning">{mobileConflictNote}</div>
                 {item.conflict_reason && (
                   <div className="u-font-size-12px">
                     <span className="u-color-var-text-secondary">Now: </span>

@@ -1,6 +1,6 @@
 'use client';
 
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import type { ChangeRequest, ChangeRequestItem } from '@/lib/profile';
 import { overrideExplanation } from '@/lib/change-request-conflicts';
 
@@ -19,8 +19,6 @@ export type ChangeRequestSnap = {
   start_date?: string | null;
   end_date?: string | null;
 };
-
-const DLG_TEXT_STYLE: CSSProperties = { fontSize: 13, color: 'var(--text-secondary)', margin: 0 };
 
 /** Confirmation modal for rejecting selected or all open items in a change request. */
 export function ChangeRequestRejectDialog({
@@ -56,37 +54,25 @@ export function ChangeRequestRejectDialog({
             ? `Reject ${rejectDialog.count} selected item${rejectDialog.count === 1 ? '' : 's'}`
             : `Reject ${rejectDialog.count} open item${rejectDialog.count === 1 ? '' : 's'}`}
         </h2>
-        <p style={DLG_TEXT_STYLE}>
+        <p className="request-dialog-copy">
           From <strong>{rejectDialog.request.requester_name || 'Department Head'}</strong>. Items that were already approved stay applied
           {rejectDialog.itemIds ? '; other open items stay open.' : '.'}
         </p>
         <textarea
           aria-label="Reason for rejection"
-          style={{
-            width: '100%',
-            padding: '8px 10px',
-            borderRadius: 6,
-            border: '1px solid var(--border)',
-            background: 'var(--surface)',
-            color: 'var(--text)',
-            fontSize: 13,
-            minHeight: 80,
-            resize: 'vertical',
-            boxSizing: 'border-box',
-          }}
+          className="request-reason"
           placeholder="e.g. Schedule already locked for payroll; please revise weekend shifts."
           value={rejectReason}
           onChange={(e) => onChangeReason(e.target.value)}
         />
         {dialogError}
-        <div className="u-116a793">
+        <div className="request-dialog-actions">
           <button type="button" className="btn" disabled={busy} onClick={onCancel}>
             Cancel
           </button>
           <button
             type="button"
-            className="btn"
-            style={{ background: '#dc2626', borderColor: '#dc2626', color: '#ffffff', fontWeight: 700 }}
+            className="btn request-confirm-reject"
             onClick={onConfirm}
             disabled={busy}
           >
@@ -127,7 +113,7 @@ export function ChangeRequestOverrideDialog({
   const { item } = overrideDialog;
   const missing = item.conflict_reason === 'target_missing';
   const row = (label: string, body: ReactNode) => (
-    <div className="override-diff-row">
+    <div className="request-diff">
       <span className="u-color-var-text-secondary">{label}</span>
       <span>{body}</span>
     </div>
@@ -145,22 +131,21 @@ export function ChangeRequestOverrideDialog({
         <h2 id="override-dialog-title" className="u-font-size-17px-margin-0">
           {missing ? 'Discard this item?' : 'Override live change?'}
         </h2>
-        <p style={DLG_TEXT_STYLE}>
+        <p className="request-dialog-copy">
           <strong>{categoryLabel(item.target_table)}</strong> · {item.operator_id ? (opMap.get(item.operator_id) ?? 'Unknown Operator') : 'PM task'} · {renderDate(item)}
         </p>
         {row('When proposed', renderSnapshot(item, item.original_state as ChangeRequestSnap | null, 'Empty cell'))}
         {item.conflict_reason && row('Now (live)', renderLive(item))}
         {row(missing ? 'Requested' : 'Will be applied', renderProposed(item))}
-        <p style={DLG_TEXT_STYLE}>{overrideExplanation(item.conflict_reason)}</p>
+        <p className="request-dialog-copy">{overrideExplanation(item.conflict_reason)}</p>
         {dialogError}
-        <div className="u-116a793">
+        <div className="request-dialog-actions">
           <button type="button" className="btn" disabled={busy} onClick={onCancel}>
             Cancel
           </button>
           <button
             type="button"
-            className="btn"
-            style={{ background: '#b45309', borderColor: '#b45309', color: '#ffffff', fontWeight: 700 }}
+            className="btn request-confirm-override"
             disabled={busy}
             onClick={onConfirm}
           >

@@ -143,6 +143,30 @@ describe('ChangeRequests', () => {
     });
   });
 
+  it('keeps selection in sync across the table and mobile cards', async () => {
+    const user = userEvent.setup();
+    render(
+      <ChangeRequests
+        requests={[makeRequest({})]}
+        operators={OPERATORS}
+        shifts={SHIFTS}
+        areas={AREAS}
+        canApprove
+        isManager={false}
+        currentUserId="admin-1"
+      />,
+    );
+
+    const mobile = screen.getByRole('checkbox', { name: /Select mobile item for Alice/ });
+    const desktop = screen.getByRole('checkbox', { name: /Select item for Alice/ });
+    await user.click(mobile);
+    expect(desktop).toBeChecked();
+    expect(screen.getByRole('button', { name: 'Approve selected (1)' })).toBeEnabled();
+    await user.click(desktop);
+    expect(mobile).not.toBeChecked();
+    expect(screen.queryByRole('button', { name: /Approve selected/ })).not.toBeInTheDocument();
+  });
+
   it('invokes approve_change_request when clicking Approve all', async () => {
     const user = userEvent.setup();
     const pendingReq = makeRequest({

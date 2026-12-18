@@ -33,7 +33,6 @@ const GRANDFATHERED_CEILINGS: Record<string, number> = {
   'lib/accomplishment-shift-window.ts': 684,
   'components/ActivitiesPaviaPlantTab.tsx': 589,
   'components/useRosterActions.ts': 681,
-  'components/ChangeRequests.tsx': 669,
   'lib/nwrb-extraction.ts': 679,
   'components/ReportSheetPrimitives.tsx': 674,
   'components/ActivitiesWaterLossTab.tsx': 646,
