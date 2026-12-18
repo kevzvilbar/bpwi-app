@@ -1,0 +1,4 @@
+
+/* Manual "Link a log" picker (PmLinkLogButton) */
+.pm-link-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.pm-link-row { padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }

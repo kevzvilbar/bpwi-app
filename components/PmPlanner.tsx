@@ -482,6 +482,7 @@ export default function PmPlanner(p: PmPlannerProps) {
           onEditTask={(t) => pm.openDraft(pm.edit(t))}
           onRemoveTask={(target) => pm.remove('one', target)}
           onCreateNewTask={() => pm.openDraft(pm.blank(pm.selectedDate))}
+          activityTypes={p.activityTypes}
         />
       </div>
 

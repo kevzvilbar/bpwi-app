@@ -2,6 +2,7 @@
 
 import type { PmActivityChip, PmOp, PmTask } from '@/components/PmPlannerModals';
 import { Badge } from '@/components/ui';
+import PmLinkLogButton from '@/components/pm/PmLinkLogButton';
 import { classifyPmCompletionRoles } from '@/lib/pm-credit';
 
 interface PmDayInspectorProps {
@@ -28,6 +29,8 @@ interface PmDayInspectorProps {
   onEditTask: (t: PmTask) => void;
   onRemoveTask: (target: { id: string; legacy_key: string | null; date: string }) => void;
   onCreateNewTask: () => void;
+  /** PM activity types; when given, planned tasks get a "Link a log" action. */
+  activityTypes?: Array<{ code: string; label: string; short_label?: string }>;
 }
 
 export default function PmDayInspector({
@@ -51,6 +54,7 @@ export default function PmDayInspector({
   onEditTask,
   onRemoveTask,
   onCreateNewTask,
+  activityTypes,
 }: PmDayInspectorProps) {
   return (
     <aside
@@ -335,6 +339,7 @@ export default function PmDayInspector({
                         Edit crew
                       </button>
                     )}
+                    {activityTypes && <PmLinkLogButton task={t} activityTypes={activityTypes} />}
                     <button className="btn btn-xs" onClick={() => onEditTask(t)}>
                       Edit
                     </button>
