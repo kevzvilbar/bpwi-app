@@ -4,7 +4,7 @@ import { getErrorMessage } from '@/lib/error-utils';
 import { type GpsSource } from '@/lib/gps-accuracy';
 import { isValidCoordinate } from '@/lib/route-footprints';
 import { buildPmActualPerformerIds, isMissingCompletedByColumnError } from '@/lib/pm-credit';
-import { autoLinkPmForActivity } from '@/lib/pm-activity-sync-api';
+import { autoLinkPmForActivity, resolveLinkedPmForLogDate } from '@/lib/pm-activity-sync-api';
 import { DAILY_ACTIVITY_LIST_COLUMNS } from '@/lib/query-columns';
 import { computePhotoExpiryIso } from '@/lib/photo-retention';
 import {
@@ -286,6 +286,18 @@ export async function persistActivitySubmission(
   const { payload, sigData, editingActivity, newLogId, effectiveIsSample } = params;
   const { tat_justification: _omitTat, ...dbInsertPayload } = payload;
 
+  // A card for a PM due more than a day after the log's date counts toward the PM due on the log's day instead.
+  let linkedPm = params.linkedPmTask ?? null;
+  let pmMoveNote: string | undefined;
+  if (!editingActivity?.id && !effectiveIsSample && linkedPm?.id) {
+    const resolved = await resolveLinkedPmForLogDate(sb, linkedPm, params.date, params.pmActivityTypes);
+    if (resolved.linked.id !== linkedPm.id) {
+      linkedPm = resolved.linked;
+      pmMoveNote = resolved.note;
+      dbInsertPayload.pm_task_id = resolved.linked.id;
+    }
+  }
+
   if (editingActivity?.id) {
     const updatePayload: Omit<Partial<ActivitySubmitPayload>, 'tat_justification'> = {
       lead_operator_id: payload.lead_operator_id,
@@ -380,25 +392,25 @@ export async function persistActivitySubmission(
     params.leadOpId,
     params.role === 'operator' && params.operatorId ? [...params.crewOpIds, params.operatorId] : params.crewOpIds,
   );
-  let pmPerformers = !effectiveIsSample && params.linkedPmTask?.id ? performerIds : undefined;
+  let pmPerformers = !effectiveIsSample && linkedPm?.id ? performerIds : undefined;
 
   let pmErrMsg: string | null = null;
-  if (!effectiveIsSample && params.linkedPmTask?.id) {
+  if (!effectiveIsSample && linkedPm?.id) {
     const pmBase = {
       status: 'done' as const,
       completed_at: params.date,
       remarks: params.notes.trim() || `Logged via field activity (${params.activityType})`,
     };
-    let pmRes = await sb.from('pm_tasks').update({ ...pmBase, completed_by_operator_ids: pmPerformers }).eq('id', params.linkedPmTask.id);
+    let pmRes = await sb.from('pm_tasks').update({ ...pmBase, completed_by_operator_ids: pmPerformers }).eq('id', linkedPm.id);
     if (isMissingCompletedByColumnError(pmRes.error)) {
-      pmRes = await sb.from('pm_tasks').update(pmBase).eq('id', params.linkedPmTask.id);
+      pmRes = await sb.from('pm_tasks').update(pmBase).eq('id', linkedPm.id);
     }
     if (pmRes.error) pmErrMsg = pmRes.error.message;
   }
 
   // A log made outside a PM card still fulfils a planned PM task for the same day, type and site.
   let autoLinkedPm: { id: string; title: string } | undefined;
-  if (!effectiveIsSample && !params.linkedPmTask?.id && data) {
+  if (!effectiveIsSample && !linkedPm?.id && data) {
     const auto = await autoLinkPmForActivity(
       sb,
       { ...(data as DailyActivityRow), notes: params.notes } as Parameters<typeof autoLinkPmForActivity>[1],
@@ -429,7 +441,7 @@ export async function persistActivitySubmission(
   const warnParts: string[] = [];
   if (pmErrMsg) warnParts.push(`PM task could not be marked done (${pmErrMsg})`);
   if (joErrMsg) warnParts.push(`Job Order could not be submitted for verification (${joErrMsg})`);
-  const linkedWarning = warnParts.length > 0 ? `Activity saved, but ${warnParts.join('; ')}.` : undefined;
+  const linkedWarning = warnParts.length > 0 ? `Activity saved, but ${warnParts.join('; ')}.` : pmMoveNote;
 
   const savedRow: DailyActivityRow = {
     ...(data as DailyActivityRow),

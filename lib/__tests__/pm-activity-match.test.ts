@@ -7,7 +7,7 @@ import {
   type PmMatchActivity,
   type PmMatchTask,
 } from '../pm-activity-match.ts';
-import { autoLinkPmForActivity, completePmTaskFromActivity, syncPmTasksFromActivityLogs } from '../pm-activity-sync-api.ts';
+import { autoLinkPmForActivity, completePmTaskFromActivity, resolveLinkedPmForLogDate, syncPmTasksFromActivityLogs } from '../pm-activity-sync-api.ts';
 
 const task = (over: Partial<PmMatchTask> = {}): PmMatchTask => ({
   id: 't1',
@@ -133,7 +133,7 @@ describe('planPmSyncFromActivities', () => {
 
 interface Call { table: string; patch: Record<string, unknown>; filters: string[] }
 
-function fakeClient(opts: { tasks?: unknown[]; acts?: unknown[]; failPmUpdate?: boolean } = {}) {
+function fakeClient(opts: { tasks?: unknown[]; acts?: unknown[]; linkedActs?: unknown[]; stale?: unknown[]; own?: unknown; failPmUpdate?: boolean } = {}) {
   const calls: Call[] = [];
   const client = {
     from(table: string) {
@@ -143,7 +143,12 @@ function fakeClient(opts: { tasks?: unknown[]; acts?: unknown[]; failPmUpdate?: 
       const self = new Proxy(chain, {
         get(_t, prop: string) {
           if (prop === 'then') {
-            const data = table === 'pm_tasks' ? opts.tasks ?? [] : opts.acts ?? [];
+            const has = (prefix: string) => state.filters.some((f) => f.startsWith(prefix));
+            const data = has('maybeSingle:')
+              ? opts.own ?? null
+              : table === 'pm_tasks'
+                ? has('in:') ? opts.stale ?? [] : opts.tasks ?? []
+                : has('not:') ? opts.linkedActs ?? [] : opts.acts ?? [];
             const isUpdate = Object.keys(state.patch).length > 0;
             const result = isUpdate
               ? { data: null, error: table === 'pm_tasks' && opts.failPmUpdate ? { message: 'rls denied', code: '42501' } : null }
@@ -191,7 +196,7 @@ describe('PM sync API', () => {
       acts: [{ ...log(), lead_operator_id: 'op1', crew_operator_ids: ['op2'] }],
     });
     const res = await syncPmTasksFromActivityLogs(() => client, { from: '2026-12-01', to: '2026-12-17' });
-    assert.deepEqual(res, { completed: 1, failed: 0, firstError: null });
+    assert.deepEqual(res, { completed: 1, relinked: 0, failed: 0, firstError: null });
     assert.deepEqual(calls[0].patch.completed_by_operator_ids, ['op1', 'op2']);
   });
 
@@ -216,5 +221,53 @@ describe('PM sync API', () => {
     const broken = await autoLinkPmForActivity({ from() { throw new Error('offline'); } } as never, log());
     assert.equal(broken.linked, null);
     assert.equal(broken.error, 'offline');
+  });
+});
+
+describe('PM links to the wrong day', () => {
+  const t17 = task({ id: 't17', scheduled_date: '2026-12-17' });
+  const t24 = task({ id: 't24', scheduled_date: '2026-12-24' });
+  const linkedTo = (id: string) => ({ ...log(), pm_task_id: id, lead_operator_id: 'op1', crew_operator_ids: [] });
+
+  it('sync moves a Dec 17 log linked to the Dec 24 task onto the Dec 17 task and completes it', async () => {
+    const { client, calls } = fakeClient({ tasks: [t17], linkedActs: [linkedTo('t24')], stale: [t24] });
+    const res = await syncPmTasksFromActivityLogs(() => client, { from: '2026-12-01', to: '2026-12-18' });
+    assert.deepEqual(res, { completed: 1, relinked: 1, failed: 0, firstError: null });
+    assert.equal(calls[0].table, 'pm_tasks');
+    assert.ok(calls[0].filters.includes('eq:id,t17'));
+    assert.equal(calls[1].table, 'daily_activities');
+    assert.deepEqual(calls[1].patch, { pm_task_id: 't17' });
+    assert.ok(calls[1].filters.includes('eq:pm_task_id,t24'), 'only moves a link that still points at the wrong task');
+  });
+
+  it('sync leaves a far-ahead link alone when no task is due within a day of the log', async () => {
+    const { client, calls } = fakeClient({ tasks: [], linkedActs: [linkedTo('t24')], stale: [t24] });
+    const res = await syncPmTasksFromActivityLogs(() => client, { from: '2026-12-01', to: '2026-12-18' });
+    assert.deepEqual(res, { completed: 0, relinked: 0, failed: 0, firstError: null });
+    assert.equal(calls.length, 0);
+  });
+
+  it('sync completes a linked task that is due on the log day but was never marked done', async () => {
+    const { client, calls } = fakeClient({ tasks: [t17], linkedActs: [linkedTo('t17')], stale: [t17] });
+    const res = await syncPmTasksFromActivityLogs(() => client, { from: '2026-12-01', to: '2026-12-18' });
+    assert.deepEqual(res, { completed: 1, relinked: 0, failed: 0, firstError: null });
+    assert.ok(calls[0].filters.includes('eq:id,t17'));
+  });
+
+  const card = { id: 't24', title: 'Genset Monitoring', activity_type: 'GENSET', locations: ['Pavia Plant'], asset: 'Genset' };
+
+  it('a log saved from the Dec 24 card on Dec 17 counts toward the Dec 17 task', async () => {
+    const { client } = fakeClient({ own: t24, tasks: [t17] });
+    const res = await resolveLinkedPmForLogDate(client, card, '2026-12-17');
+    assert.equal(res.linked.id, 't17');
+    assert.equal(res.linked.asset, 'Genset');
+    assert.match(res.note ?? '', /2026-12-17.*2026-12-24/);
+  });
+
+  it('keeps the card\'s task when it is due within a day, is overdue, or nothing nearer is planned', async () => {
+    assert.equal((await resolveLinkedPmForLogDate(fakeClient({ own: t17, tasks: [] }).client, { ...card, id: 't17' }, '2026-12-17')).linked.id, 't17');
+    assert.equal((await resolveLinkedPmForLogDate(fakeClient({ own: task({ id: 'old', scheduled_date: '2026-12-10' }), tasks: [t17] }).client, { ...card, id: 'old' }, '2026-12-17')).linked.id, 'old');
+    assert.equal((await resolveLinkedPmForLogDate(fakeClient({ own: t24, tasks: [] }).client, card, '2026-12-17')).linked.id, 't24');
+    assert.equal((await resolveLinkedPmForLogDate({ from() { throw new Error('offline'); } } as never, card, '2026-12-17')).linked.id, 't24');
   });
 });

@@ -51,7 +51,7 @@ function isExactLocation(task: PmMatchTask, site: string | null | undefined): bo
 export const PM_MATCH_WINDOW_DAYS = 1;
 
 /** Whole days from `from` to `to` (both `YYYY-MM-DD`); positive when `to` is later. */
-function daysBetween(from: string, to: string): number {
+export function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 }
 

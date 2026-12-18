@@ -44,7 +44,7 @@ export default function PmLogSyncButton({ month, today, activityTypes }: Props) 
     setNote(
       res.completed === 0
         ? 'No planned PM tasks have a matching activity log.'
-        : `Marked ${res.completed} PM task${res.completed === 1 ? '' : 's'} done from activity logs${res.failed ? ` (${res.failed} failed)` : ''}.`,
+        : `Marked ${res.completed} PM task${res.completed === 1 ? '' : 's'} done from activity logs${res.relinked ? ` (${res.relinked} moved from the wrong day)` : ''}${res.failed ? ` (${res.failed} failed)` : ''}.`,
     );
     if (res.completed > 0) router.refresh();
   }
