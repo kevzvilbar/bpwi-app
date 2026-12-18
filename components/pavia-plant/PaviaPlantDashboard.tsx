@@ -40,6 +40,7 @@ interface PaviaPlantDashboardProps {
   /** Daily log shown in the status view; `logFirst` puts it ahead of the KPI grid (operators). */
   logSlot?: ReactNode;
   logFirst?: boolean;
+  operatorView?: boolean;
 }
 
 /**
@@ -58,7 +59,7 @@ export default function PaviaPlantDashboard({
   onLogMissingDate,
   view = 'all',
   logSlot,
-  logFirst = false,
+  logFirst = false, operatorView = false,
 }: PaviaPlantDashboardProps) {
   const { totals, compliance, days } = summary;
   const [missingOpen, setMissingOpen] = useState(false);
@@ -164,6 +165,7 @@ export default function PaviaPlantDashboard({
   const showStatus = view !== 'analysis';
   const showAnalysis = view !== 'status';
 
+  const extraCount = alerts.filter(a => a.id !== 'reading-due').slice(1).filter(a => a.tone !== 'danger').length;
   const statusTop = (
     <>
       {/* Operational Anomaly Alerts (non-cost, visible to all roles) */}
@@ -171,17 +173,17 @@ export default function PaviaPlantDashboard({
         <div className="stack-xs pavia-alert-stack" data-expanded={alertsExpanded ? 'true' : 'false'}>
           {alerts.map((al) => {
             // Phone: the compliance card below already says "Reading Due", so that alert is
-            // desktop-only; of the rest only the first stays visible until expanded.
+            // desktop-only. Always keep critical alerts visible, even when collapsed.
             const phoneRank = alerts.filter((a) => a.id !== 'reading-due').indexOf(al);
             const cls =
-              al.id === 'reading-due' ? 'desktop-only' : phoneRank > 0 ? 'pavia-alert-extra' : undefined;
+              al.id === 'reading-due' ? 'desktop-only' : phoneRank > 0 && al.tone !== 'danger' ? 'pavia-alert-extra' : undefined;
             return (
               <AlertBanner key={al.id} tone={al.tone} className={cls}>
                 <strong>{al.title}:</strong> {al.detail}
               </AlertBanner>
             );
           })}
-          {alerts.filter((a) => a.id !== 'reading-due').length > 1 && (
+          {extraCount > 0 && (
             <button
               type="button"
               className="btn btn-sm pavia-alert-toggle"
@@ -190,7 +192,7 @@ export default function PaviaPlantDashboard({
             >
               {alertsExpanded
                 ? 'Show fewer alerts'
-                : `Show ${alerts.filter((a) => a.id !== 'reading-due').length - 1} more alert${alerts.filter((a) => a.id !== 'reading-due').length - 1 === 1 ? '' : 's'}`}
+                : `Show ${extraCount} more alert${extraCount === 1 ? '' : 's'}`}
             </button>
           )}
         </div>
@@ -549,9 +551,15 @@ export default function PaviaPlantDashboard({
   return (
     <div className="stack-md">
       {showStatus && statusTop}
-      {showStatus && logFirst && logSlot}
-      {showStatus && statusKpis}
-      {showStatus && !logFirst && logSlot}
+      {showStatus && operatorView && <>
+        <details className="card shift-fold"><summary>Daily meter log &amp; readings</summary>{logSlot}</details>
+        <details className="card shift-fold"><summary>Production, stock &amp; equipment details</summary>{statusKpis}</details>
+      </>}
+      {showStatus && !operatorView && <>
+        {logFirst && logSlot}
+        {statusKpis}
+        {!logFirst && logSlot}
+      </>}
       {showAnalysis && analysisBlocks}
     </div>
   );

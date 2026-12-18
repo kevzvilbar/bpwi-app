@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { fmtTimeManila, formatShortDayDate } from '@/lib/date';
 import { isValidCoordinate } from '@/lib/route-footprints';
+import PaviaShiftHistory from './pavia-plant/PaviaShiftHistory';
+import SiteActivityHistory from './SiteActivityHistory';
 import { ACTIVITY_BY_ID, type DailyActivityRow } from '@/lib/activity-types';
 import { formatTelemetrySummary } from '@/lib/activity-telemetry';
 import { resolveActivityPhotoUrl } from '@/lib/activity-media';
@@ -75,6 +77,7 @@ export interface SitePmTask {
 export interface SiteDetailViewProps {
   siteName: string;
   today: string;
+  operatorView?: boolean;
   allSites: string[];
   activities: DailyActivityRow[];
   operators: Array<{ id: string; full_name: string }>;
@@ -104,13 +107,12 @@ const STOCK_LABEL: Record<StockStatus, string> = {
 
 export default function SiteDetailView({
   siteName,
-  today,
+  today, operatorView,
   allSites,
   activities,
   operators,
   areas,
-  siteInventory,
-  itemById,
+  siteInventory, itemById,
   movements,
   pmTasks,
   siteMeta,
@@ -504,11 +506,13 @@ export default function SiteDetailView({
 
       {tab === 'overview' && (
         <div className="site-hub-grid">
-          {isPaviaPlant && (
-            <div className="u-grid-column-1-1">
+          {!isPaviaPlant && <SiteActivityHistory activities={activities} today={today} />}
+          {isPaviaPlant && <div className="u-grid-column-1-1 stack-sm">
+            {operatorView && <PaviaShiftHistory today={today} />}
+            {operatorView ? <details className="card shift-fold"><summary>Plant process diagram</summary>
               <PaviaProcessFlowDiagram showOpsDashboardLink />
-            </div>
-          )}
+            </details> : <PaviaProcessFlowDiagram showOpsDashboardLink />}
+          </div>}
 
           {childSites.length > 0 && (
             <section className="card card-pad stack-sm u-grid-column-1-1">

@@ -40,6 +40,7 @@ const ACCESS: Record<string, Access> = {
   seed_bpwi_iloilo_org_chart: { kind: 'roles', roles: ['admin'] },
   seed_nwrb_sources_from_locations: { kind: 'roles', roles: ['admin', 'manager'] },
   send_accomplishment_nudge: { kind: 'roles', roles: ['admin', 'manager', 'scheduler'], note: 'or any user with can_approve' },
+  pavia_shift_history: { kind: 'roles', roles: ['admin', 'manager', 'operator', 'scheduler'] },
   setup_health: { kind: 'roles', roles: ['admin'], note: 'the service role is also allowed' },
   submit_change_request: { kind: 'roles', roles: ['admin'] },
   swap_gensets: { kind: 'roles', roles: ['admin', 'scheduler'] },

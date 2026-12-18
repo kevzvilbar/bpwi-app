@@ -196,6 +196,7 @@ export default async function SiteDetailPage({
       siteName={siteName}
       initialTab={Array.isArray(rawTab) ? rawTab[0] : rawTab}
       today={today}
+      operatorView={p.role === 'operator' && p.canLogActivity}
       allSites={allSites}
       activities={siteActivities}
       operators={opsRes.error ? [] : (opsRes.data ?? [])}

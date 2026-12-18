@@ -2485,9 +2485,10 @@ export type Database = {
         };
         Returns: undefined;
       };
-      sample_cleanup_health: {
+      sample_cleanup_health: { Args: Record<PropertyKey, never>; Returns: Json };
+      pavia_shift_history: {
         Args: Record<PropertyKey, never>;
-        Returns: Json;
+        Returns: { task: string; unit_name: string; log_date: string; finished_at: string | null }[];
       };
       setup_health: { Args: Record<PropertyKey, never>; Returns: Json };
       generate_accomplishment_reminders: { Args: { p_target_user_id?: string | null; p_now?: string }; Returns: number };
@@ -2495,11 +2496,7 @@ export type Database = {
       send_accomplishment_nudge: { Args: { p_target_user_id: string; p_report_date: string; p_shift_type_id?: string | null; p_note?: string | null }; Returns: Json };
       list_staff_phone_numbers: {
         Args: Record<PropertyKey, never>;
-        Returns: Array<{
-          entity_type: string;
-          entity_id: string;
-          phone_number: string;
-        }>;
+        Returns: Array<{ entity_type: string; entity_id: string; phone_number: string }>;
       };
       get_consumable_site_balances: {
         Args: Record<PropertyKey, never>;

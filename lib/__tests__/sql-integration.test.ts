@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { before, describe, it } from 'node:test';
+import { checkShiftHistory } from './sql-integration/pavia-shift-history.ts';
 import { runRecoveryDrill } from './sql-integration/recovery.ts';
 import {
   createMigratedTestContext,
@@ -117,6 +118,10 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
 
   it('audits callable SECURITY DEFINER functions for caller authorization', async () => {
     await runDefinerAuthorizationAudit(ctx);
+  });
+
+  it('shares only latest Pavia equipment work across shifts (095)', async () => {
+    await checkShiftHistory(ctx);
   });
 
   it('keeps every migration idempotent when replayed in strictly ascending order', async () => {

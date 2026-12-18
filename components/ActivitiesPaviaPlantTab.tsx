@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
+import PaviaShiftHistory from '@/components/pavia-plant/PaviaShiftHistory';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { BAG_FILTER_ACTIVITY_TYPE } from '@/lib/bag-filter';
 import { CHEMICAL_DOSING_ACTIVITY_TYPE } from '@/lib/chemical-dosing';
@@ -128,6 +129,7 @@ export default function ActivitiesPaviaPlantTab({
   const [consumableItems, setConsumableItems] = useState<ConsumableRunwayItemRow[]>([]);
   const [siteBalances, setSiteBalances] = useState<ConsumableSiteBalanceRow[]>([]);
 
+  const [historyRevision, setHistoryRevision] = useState(0);
   const [loading, setLoading] = useState<boolean>(true);
   const [schemaMissing, setSchemaMissing] = useState<boolean>(false);
   const [errMsg, setErrMsg] = useState<string>('');
@@ -421,7 +423,13 @@ export default function ActivitiesPaviaPlantTab({
         />
       )}
 
+      {role === 'operator' && (
+        <PaviaShiftHistory today={today} revision={historyRevision}
+          onLog={canLogActivity && operators.length ? setQuickLoggerType : undefined} />
+      )}
+
       <PaviaPlantDashboard
+        operatorView={role === 'operator'}
         view={activeView}
         logFirst={!canViewAnalysis}
         summary={summary}
@@ -534,6 +542,7 @@ export default function ActivitiesPaviaPlantTab({
             setQuickLoggerType(null);
             setQuickLoggerMeterKey(null);
             if (!opts?.offline && savedAct) {
+              if (!savedAct.is_sample) setHistoryRevision(value => value + 1);
               if (savedAct.activity_date >= fromDate && savedAct.activity_date <= toDate && !savedAct.is_sample) {
                 setActivities((prev) => {
                   const nextRow: PaviaPlantActivityRow = {

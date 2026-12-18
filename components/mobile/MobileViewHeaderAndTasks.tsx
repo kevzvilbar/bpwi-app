@@ -1,7 +1,8 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
+import PaviaShiftHistory from '@/components/pavia-plant/PaviaShiftHistory';
 import type { LinkedPmTask } from '@/components/ActivityLoggerModal';
 import type { MobileOp } from '@/components/MobileActivitiesAndSchedule';
 import type { MobileTask } from '@/components/MobileTaskCard';
@@ -10,6 +11,17 @@ import type { DailyActivityRow } from '@/lib/activity-types';
 import type { ActivityProfileLookup } from '@/lib/activity-report-parameters';
 import { formatShortDayDate } from '@/lib/date';
 import { AlertBanner, Badge, SegmentedTabs } from '@/components/ui';
+
+function FieldShiftHistory({ today }: { today: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <details className="card shift-fold" onToggle={e => setOpen(e.currentTarget.open)}>
+      <summary>Pavia · Filters &amp; last maintenance</summary>
+      {open && <PaviaShiftHistory today={today} />}
+      <Link className="btn" href="/pavia-plant">Open Pavia Plant</Link>
+    </details>
+  );
+}
 
 export interface MobileUndoToastState {
   task: MobileTask;
@@ -229,6 +241,8 @@ export function MobileViewHeaderAndTasks(p: MobileViewHeaderAndTasksProps) {
           </span>
         </Link>
       )}
+
+      {p.tab === 'tasks' && p.role === 'operator' && p.canLogActivity && <FieldShiftHistory today={p.liveToday} />}
 
       <div className="card card-pad-sm stack-xs mobile-toolbar-compact">
         <div className="row-between" style={{ gap: 6, flexWrap: 'nowrap' }}>

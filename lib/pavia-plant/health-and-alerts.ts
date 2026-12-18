@@ -11,7 +11,7 @@ import {
   isDesludgingSite,
 } from '../desludging.ts';
 import { extractBackwashWaterLoss } from '../water-loss-tabulation.ts';
-import { backwashIncludesUnit, parseBackwashUnits, PAVIA_MMF_UNITS } from '../backwash-units.ts';
+import { backwashIncludesUnit, parseBackwashUnits, PAVIA_MMF_UNITS, resolveRawBackwashUnits } from '../backwash-units.ts';
 import { evaluateWaterQualityComplianceAlerts } from '../water-quality.ts';
 import { isoDayDiff, nonNegNum, optNonNegNum, round2, round3 } from './meters-and-rates.ts';
 import {
@@ -271,15 +271,15 @@ export function buildPaviaAssetHealth(params: {
 }): PaviaAssetHealth {
   const { readings, activities, today } = params;
   const paviaActs = activities
-    .filter((a) => !a.is_sample && (isPaviaPlantSite(a.site_or_well) || isDesludgingSite(a.site_or_well)))
+    .filter((a) => !a.is_sample && a.status !== 'draft' && a.status !== 'flagged' && (isPaviaPlantSite(a.site_or_well) || isDesludgingSite(a.site_or_well)))
     .slice()
-    .sort((a, b) => a.activity_date.localeCompare(b.activity_date));
+    .sort((a, b) => a.activity_date.localeCompare(b.activity_date) || (a.completed_at ?? '').localeCompare(b.completed_at ?? ''));
 
-  const backwashedUnits = (d: Record<string, unknown>) => parseBackwashUnits(d.filterUnits ?? d.filterUnit);
+  const backwashedUnits = (d: Record<string, unknown>) => parseBackwashUnits(resolveRawBackwashUnits(d.filterUnits, d.filterUnit));
   const mmfUnits: PaviaMmfUnitHealth[] = PAVIA_MMF_UNITS.map((unitName) => {
     const matching = paviaActs.filter((a) => {
       if (a.activity_type !== 'backwash') return false;
-      return backwashIncludesUnit(a.details?.filterUnits ?? a.details?.filterUnit, unitName);
+      return backwashIncludesUnit(resolveRawBackwashUnits(a.details?.filterUnits, a.details?.filterUnit), unitName);
     });
     const latest = matching[matching.length - 1] ?? null;
     const ld = latest?.details ?? {};
@@ -310,7 +310,11 @@ export function buildPaviaAssetHealth(params: {
     return 'MMF 4';
   };
 
-  const bfActs = paviaActs.filter((a) => a.activity_type === BAG_FILTER_ACTIVITY_TYPE);
+  const bfActs = paviaActs.filter(a => {
+    if (a.activity_type !== BAG_FILTER_ACTIVITY_TYPE) return false;
+    const counts = extractBagFilterCounts(a.details ?? {});
+    return counts.newCount + counts.washedCount > 0;
+  });
   const bfHousings: PaviaBfHousingHealth[] = PAVIA_BAG_FILTER_HOUSINGS.map((housing) => {
     const matching = bfActs.filter((a) => extractBagFilterCounts(a.details ?? {}).housings.includes(housing));
     const latest = matching[matching.length - 1] ?? null;

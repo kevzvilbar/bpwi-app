@@ -1,0 +1,75 @@
+.shift-history.card, .shift-fold.card {
+  min-width: 0;
+  padding: 0;
+  overflow-wrap: anywhere;
+}
+.shift-history, .shift-fold {
+  font-size: 14px;
+  line-height: 1.45;
+}
+.shift-history-title, .shift-history summary, .shift-fold > summary, .shift-history dl > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+}
+.shift-history-title {
+  padding: 6px 12px 6px 16px;
+  background: var(--surface-muted);
+  border-radius: inherit;
+}
+.shift-history .btn { min-height: 44px; gap: 5px; }
+.shift-history summary, .shift-fold > summary {
+  min-height: 50px;
+  padding: 12px 16px;
+  cursor: pointer;
+  list-style: none;
+  font-weight: 650;
+}
+.shift-history summary::-webkit-details-marker, .shift-fold > summary::-webkit-details-marker { display: none; }
+.shift-history summary:focus-visible, .shift-fold > summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -3px;
+}
+.shift-fold > summary::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border: solid var(--text-secondary);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  margin: 0 4px 4px;
+}
+.shift-fold[open] > summary::after { transform: rotate(225deg); margin-block: 4px 0; }
+.shift-fold[open] > summary { border-bottom: 1px solid var(--border); }
+.shift-fold > :is(.btn, .shift-history) { margin: 10px; }
+.shift-equipment, .shift-other { border-top: 1px solid var(--border); }
+.shift-equipment { position: relative; }
+.shift-equipment:has(> button) summary { padding-right: 90px; }
+.shift-equipment > button { position: absolute; right: 12px; top: 14px; }
+.shift-history summary > svg { flex: none; color: var(--text-secondary); }
+.shift-history summary > svg:first-child { color: var(--accent); }
+.shift-history details[open] > summary > svg:last-child { transform: rotate(180deg); }
+.shift-equipment summary > span { flex: 1; min-width: 0; }
+.shift-history time, .shift-history small, .shift-unknown, .shift-footnote {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.shift-clock { white-space: nowrap; }
+.shift-history time b { display: block; color: var(--accent); }
+.shift-equipment summary time b { font-size: 16px; margin-top: 2px; }
+@media (max-width: 374px) {
+  .shift-equipment summary > svg:first-child { display: none; }
+  .shift-equipment:has(> button) summary { padding-right: 82px; gap: 6px; }
+}
+.shift-equipment small { color: var(--text); }
+.shift-history dl { margin: 0; padding: 0 16px; background: var(--surface-muted); }
+.shift-history dl > div { border-top: 1px solid var(--border); padding: 8px 0; }
+.shift-history dt { font-weight: 650; }
+.shift-history dd { margin: 0; text-align: right; }
+.shift-footnote { padding: 0 16px 12px; font-size: 12px; }
+.shift-history [role="status"] { margin: 0; padding: 12px 16px; color: var(--warn-fg); background: var(--warn-bg); }
