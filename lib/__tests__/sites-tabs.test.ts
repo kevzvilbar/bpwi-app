@@ -8,20 +8,23 @@ import {
 } from '../sites-tabs.ts';
 
 test('resolveSitesTab restricts non-managers to directory regardless of query param', () => {
-  assert.equal(resolveSitesTab('locations', false), 'directory');
-  assert.equal(resolveSitesTab('gensets', false), 'directory');
-  assert.equal(resolveSitesTab('sites', false), 'directory');
-  assert.equal(resolveSitesTab(undefined, false), 'directory');
+  assert.equal(resolveSitesTab('locations', false, false), 'directory');
+  assert.equal(resolveSitesTab('gensets', false, false), 'directory');
+  assert.equal(resolveSitesTab('sites', false, false), 'directory');
+  assert.equal(resolveSitesTab(undefined, false, false), 'directory');
 });
 
 test('resolveSitesTab resolves valid management tabs for authorized roles', () => {
-  assert.equal(resolveSitesTab('locations', true), 'locations');
-  assert.equal(resolveSitesTab('sites', true), 'locations');
-  assert.equal(resolveSitesTab('GEN', true), 'directory');
-  assert.equal(resolveSitesTab('gensets', true), 'gensets');
-  assert.equal(resolveSitesTab(['locations', 'gensets'], true), 'locations');
-  assert.equal(resolveSitesTab('', true), 'directory');
-  assert.equal(resolveSitesTab(null, true), 'directory');
+  assert.equal(resolveSitesTab('gensets', true, false), 'directory');
+  assert.equal(resolveSitesTab('locations', false, true), 'directory');
+  assert.equal(resolveSitesTab('gensets', false, true), 'gensets');
+  assert.equal(resolveSitesTab('locations', true, true), 'locations');
+  assert.equal(resolveSitesTab('sites', true, true), 'locations');
+  assert.equal(resolveSitesTab('GEN', true, true), 'directory');
+  assert.equal(resolveSitesTab('gensets', true, true), 'gensets');
+  assert.equal(resolveSitesTab(['locations', 'gensets'], true, true), 'locations');
+  assert.equal(resolveSitesTab('', true, true), 'directory');
+  assert.equal(resolveSitesTab(null, true, true), 'directory');
 });
 
 test('buildSitesTabHref produces clean canonical URLs', () => {

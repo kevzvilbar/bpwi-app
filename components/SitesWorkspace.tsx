@@ -22,6 +22,7 @@ export interface SitesWorkspaceProps {
   today: string;
   orgId: string;
   canManageAssets: boolean;
+  canManageGensets: boolean;
   initialTab?: string | null;
   pmLocations: PmLocationRow[];
   pmLocationsTableReady: boolean;
@@ -35,6 +36,7 @@ export default function SitesWorkspace({
   today,
   orgId,
   canManageAssets,
+  canManageGensets,
   initialTab,
   pmLocations: initialPmLocations,
   pmLocationsTableReady,
@@ -43,9 +45,8 @@ export default function SitesWorkspace({
   gensetsTableReady,
 }: SitesWorkspaceProps) {
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<SitesTabId>(() =>
-    resolveSitesTab(initialTab, canManageAssets),
-  );
+  const [requestedTab, setRequestedTab] = useState(initialTab);
+  const activeTab = resolveSitesTab(requestedTab, canManageAssets, canManageGensets);
   const [pmLocations, setPmLocations] = useState<PmLocationRow[]>(initialPmLocations);
   const [gensets, setGensets] = useState<GensetRow[]>(initialGensets);
   const locationsDirtyRef = useRef(false);
@@ -58,8 +59,8 @@ export default function SitesWorkspace({
   useEffect(() => {
     if (lastUrlTabRef.current === urlTab) return;
     lastUrlTabRef.current = urlTab;
-    setActiveTab(resolveSitesTab(urlTab, canManageAssets));
-  }, [urlTab, canManageAssets]);
+    setRequestedTab(urlTab);
+  }, [urlTab]);
 
   const savedLocations = useMemo(
     () => buildSavedLocationCatalog(pmLocations, areas),
@@ -67,8 +68,8 @@ export default function SitesWorkspace({
   );
 
   const handleTabChange = (nextTab: SitesTabId) => {
-    const resolved = resolveSitesTab(nextTab, canManageAssets);
-    setActiveTab(resolved);
+    const resolved = resolveSitesTab(nextTab, canManageAssets, canManageGensets);
+    setRequestedTab(resolved);
     if (typeof window !== 'undefined') {
       const nextHref = buildSitesTabHref(resolved);
       if (`${window.location.pathname}${window.location.search}` !== nextHref) {
@@ -81,7 +82,7 @@ export default function SitesWorkspace({
     }
   };
 
-  if (!canManageAssets) {
+  if (!canManageAssets && !canManageGensets) {
     return <SiteDirectoryView entries={entries} today={today} />;
   }
 
@@ -105,8 +106,8 @@ export default function SitesWorkspace({
           onChange={handleTabChange}
           items={[
             { id: 'directory', label: `Directory (${entries.length})` },
-            { id: 'locations', label: `Sites & Locations (${pmLocations.length})` },
-            { id: 'gensets', label: `Gensets & Assignments (${gensets.length})` },
+            ...(canManageAssets ? [{ id: 'locations' as const, label: `Sites & Locations (${pmLocations.length})` }] : []),
+            ...(canManageGensets ? [{ id: 'gensets' as const, label: `Gensets & Assignments (${gensets.length})` }] : []),
           ]}
         />
       </div>
@@ -135,7 +136,7 @@ export default function SitesWorkspace({
         <section aria-label="Manage Gensets and Site Assignments">
           <GensetsManager
             orgId={orgId}
-            canEdit={canManageAssets}
+            canEdit={canManageGensets}
             tableReady={gensetsTableReady}
             gensets={gensets}
             setGensets={setGensets}

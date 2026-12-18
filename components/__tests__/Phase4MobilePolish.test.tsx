@@ -177,6 +177,7 @@ describe('Phase 4 mobile UX polish', () => {
         standby={[]}
         orgId="org-1"
         canEdit
+        canManageGensets
         canExportCsv
         error=""
       />,

@@ -28,7 +28,7 @@ export default async function NwrbPage() {
 
   const today = manilaToday();
   const currentYear = Number(today.slice(0, 4)) || 2026;
-  const canManage = p.isAdmin || p.role === 'manager';
+  const canManage = p.canManageNwrbSources;
   const canLogReadings = canManage || p.canLogActivity;
 
   const emptyPermittee: NwrbPermitteeProfile = {

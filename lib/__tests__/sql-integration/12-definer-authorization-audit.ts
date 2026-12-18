@@ -112,6 +112,16 @@ async function queryCapabilitiesAs(
          can_manage_nwrb_sources() as can_manage_nwrb_sources,
          can_send_accomplishment_nudge() as can_send_accomplishment_nudge`,
     );
+    // Both organizations have a matching fixture. RLS must only allow the caller's own row.
+    const gensets = await db.query<{ organization_id: string }>(
+      "update gensets set notes = 'checked' where control_no = 'GS-PERM-094' returning organization_id",
+    );
+    const sources = await db.query<{ organization_id: string }>(
+      "update nwrb_sources set meter_brand = 'checked' where source_name = 'Permission well 094' returning organization_id",
+    );
+    const ownRow = [{ organization_id: ctx.orgId }];
+    assert.deepEqual(gensets.rows, res.rows[0].can_manage_gensets ? ownRow : [], 'genset RLS for ' + uid);
+    assert.deepEqual(sources.rows, res.rows[0].can_manage_nwrb_sources ? ownRow : [], 'source RLS for ' + uid);
     return res.rows[0];
   } finally {
     await db.exec('reset role;');
@@ -214,6 +224,20 @@ export async function runDefinerAuthorizationAudit(ctx: SqlIntegrationContext) {
     await db.query(`update user_profiles set can_approve = false, is_active = true where id = $1`, [mgr1Id]);
     await db.query(`delete from edit_grants where user_id = $1`, [mgr1Id]);
 
+    const foreign = await db.query<{ id: string }>(
+      "insert into organizations (name) values ('Asset policy test org') returning id",
+    );
+    for (const organization of [orgId, foreign.rows[0].id]) {
+      await db.query(
+        "insert into gensets (organization_id, control_no, status) values ($1, 'GS-PERM-094', 'standby_yard')",
+        [organization],
+      );
+      await db.query(
+        "insert into nwrb_sources (organization_id, source_name) values ($1, 'Permission well 094')",
+        [organization],
+      );
+    }
+
     const scenarios: {
       label: string;
       uid: string;
@@ -310,6 +334,23 @@ export async function runDefinerAuthorizationAudit(ctx: SqlIntegrationContext) {
         },
       },
       {
+        label: 'operator with delegated approval',
+        uid: assignedUserId,
+        setup: async () => {
+          await db.query('update user_profiles set can_approve = true where id = $1', [assignedUserId]);
+        },
+        cleanup: async () => {
+          await db.query('update user_profiles set can_approve = false where id = $1', [assignedUserId]);
+        },
+        permCtx: { role: 'operator', isActive: true, canApproveFlag: true },
+        expectedOperational: {
+          can_dispatch_job_orders: false,
+          can_manage_gensets: false,
+          can_manage_nwrb_sources: false,
+          can_send_accomplishment_nudge: true,
+        },
+      },
+      {
         label: 'active viewer',
         uid: viewerUserId,
         permCtx: { role: 'viewer', isActive: true, canApproveFlag: false, hasLiveEditGrant: false },
@@ -389,6 +430,9 @@ export async function runDefinerAuthorizationAudit(ctx: SqlIntegrationContext) {
             canLogActivity: sql.can_log_activity,
             canLogSampleActivity: sql.can_log_sample_activity,
             canDispatchJobOrders: sql.can_dispatch_job_orders,
+            canSendAccomplishmentNudge: sql.can_send_accomplishment_nudge,
+            canManageNwrbSources: sql.can_manage_nwrb_sources,
+            canManageGensets: sql.can_manage_gensets,
             canVerifyActivity: sql.can_verify_activity,
             canViewOrgChart: sql.can_view_org_chart,
             canEditOrgChart: sql.can_edit_org_chart,
@@ -404,6 +448,9 @@ export async function runDefinerAuthorizationAudit(ctx: SqlIntegrationContext) {
             canLogActivity: client.canLogActivity,
             canLogSampleActivity: client.canLogSampleActivity,
             canDispatchJobOrders: client.canDispatchJobOrders,
+            canSendAccomplishmentNudge: client.canSendAccomplishmentNudge,
+            canManageNwrbSources: client.canManageNwrbSources,
+            canManageGensets: client.canManageGensets,
             canVerifyActivity: client.canVerifyActivity,
             canViewOrgChart: client.canViewOrgChart,
             canEditOrgChart: client.canEditOrgChart,

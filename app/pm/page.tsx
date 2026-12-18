@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function PmPage({ searchParams }: { searchParams: Promise<{ m?: string }> }) {
   const sp = await searchParams;
-  const { sb, orgId, operatorId, canEdit, isAdmin, isManager, role } = await getProfile();
+  const { sb, orgId, operatorId, canManageGensets, canEdit, isAdmin, isManager, role } = await getProfile();
   const today = manilaToday();
   const month = /^\d{4}-\d{2}$/.test(sp.m ?? '') ? sp.m! : today.slice(0, 7);
   const [y, mo] = month.split('-').map(Number);
@@ -106,6 +106,7 @@ export default async function PmPage({ searchParams }: { searchParams: Promise<{
       gensetsTableReady={gensetsTableReady}
       orgId={orgId}
       operatorId={operatorId}
+      canManageGensets={canManageGensets}
       canEdit={canEdit}
       canExportCsv={isAdmin || isManager}
       error={error}

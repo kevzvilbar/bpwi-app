@@ -302,6 +302,7 @@ describe('Phase 3 mobile density & sheet refinements', () => {
         standby={[]}
         orgId="org-1"
         canEdit
+        canManageGensets
         canExportCsv
         error=""
       />,

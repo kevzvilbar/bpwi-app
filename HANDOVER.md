@@ -9,17 +9,18 @@ This document is the day-one operational handover for incoming maintainers. It c
 - **Setup, env vars & local bootstrap:** [`README.md`](README.md)
 - **Security model, single-tenant architecture, RLS, triggers & RBAC matrix:** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 - **Photo retention & telemetry PII scrub policy:** [`docs/PRIVACY_AND_RETENTION.md`](docs/PRIVACY_AND_RETENTION.md)
-- **Full SQL migration index (`001`–`093`):** [`supabase/migrations/README.md`](supabase/migrations/README.md)
+- **Full SQL migration index (`001`–`094`):** [`supabase/migrations/README.md`](supabase/migrations/README.md)
 
 ---
 
 ## 1. Current Release State & Deployment Action Items
 
-- **Latest database migration:** [`supabase/migrations/093_job_order_dispatch_policy.sql`](supabase/migrations/093_job_order_dispatch_policy.sql)
-- **Action required before deploying frontend:** Apply migrations through `093` via `supabase db push` or the Supabase SQL Editor (full index in [`supabase/migrations/README.md`](supabase/migrations/README.md)). Recent milestone summary:
+- **Latest database migration:** [`supabase/migrations/094_asset_management_policies.sql`](supabase/migrations/094_asset_management_policies.sql)
+- **Action required before deploying frontend:** Apply migrations through `094` via `supabase db push` or the Supabase SQL Editor (full index in [`supabase/migrations/README.md`](supabase/migrations/README.md)). Recent milestone summary:
 
 | Migration(s) | Key Change & Deployment Notes |
 | --- | --- |
+| `094` | Uses the shared genset and NWRB source capabilities for organization-scoped writes. |
 | `093` | Shares can_dispatch_job_orders() between direct inserts and bulk dispatch while preserving organization and creator checks. |
 | `092` | Introduces centralized `STABLE` SQL role capability helpers (`public.can_*()`) aligned 1:1 with `computePermissions()` in `lib/permissions.ts`, refactors duplicated role checks in key `SECURITY DEFINER` RPCs and triggers to use them, fixes two real trigger regressions uncovered after removing stale test replays (`guard_dept_head_real_log_changes()` crashing on `accomplishment_reports` due to `new.pm_task_id`, and `notify_on_accomplishment_report()` firing on sample reports), and registers `092` probe in `setup_health_probes`. |
 | `091` | Allows `scheduler` and `manager` (department head) roles to update `daily_activities.pm_task_id` (same-org validated) in `guard_dept_head_real_log_changes()` so "Sync from logs" on `/pm` can link and repair misdated activity-to-PM links without hitting `42501`; registers `091` probe in `setup_health_probes`. |

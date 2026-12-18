@@ -108,7 +108,7 @@ describe('SitesWorkspace', () => {
         entries={SAMPLE_ENTRIES}
         today="2026-12-09"
         orgId="org-1"
-        canManageAssets={false}
+        canManageAssets={false} canManageGensets={false}
         initialTab="locations"
         pmLocations={SAMPLE_PM_LOCATIONS}
         pmLocationsTableReady={true}
@@ -132,7 +132,7 @@ describe('SitesWorkspace', () => {
         entries={SAMPLE_ENTRIES}
         today="2026-12-09"
         orgId="org-1"
-        canManageAssets={true}
+        canManageAssets={true} canManageGensets={true}
         initialTab="directory"
         pmLocations={SAMPLE_PM_LOCATIONS}
         pmLocationsTableReady={true}
@@ -181,7 +181,7 @@ describe('SitesWorkspace', () => {
         entries={SAMPLE_ENTRIES}
         today="2026-12-09"
         orgId="org-1"
-        canManageAssets={true}
+        canManageAssets={true} canManageGensets={true}
         initialTab="gensets"
         pmLocations={SAMPLE_PM_LOCATIONS}
         pmLocationsTableReady={true}
@@ -230,6 +230,7 @@ describe('SitesWorkspace', () => {
       today: '2026-12-09',
       orgId: 'org-1',
       canManageAssets: true,
+      canManageGensets: true,
       pmLocations: SAMPLE_PM_LOCATIONS,
       pmLocationsTableReady: true,
       areas: [],
@@ -270,10 +271,19 @@ describe('SitesWorkspace', () => {
       expect(selected(/Gensets/)).toBe('true');
     });
 
+    it('closes the genset tab when only location management remains available', () => {
+      const { rerender } = render(<SitesWorkspace {...props} initialTab="gensets" />);
+      expect(selected(/Gensets/)).toBe('true');
+      rerender(<SitesWorkspace {...props} initialTab="gensets" canManageGensets={false} />);
+      expect(screen.queryByRole('tab', { name: /Gensets/ })).toBeNull();
+      expect(selected(/Directory/)).toBe('true');
+      expect(selected(/Sites & Locations/)).toBe('false');
+    });
+
     it('never lets a read-only role reach a management tab through the URL', () => {
-      const { rerender } = render(<SitesWorkspace {...props} canManageAssets={false} initialTab={null} />);
+      const { rerender } = render(<SitesWorkspace {...props} canManageAssets={false} canManageGensets={false} initialTab={null} />);
       nav.params = new URLSearchParams('tab=gensets');
-      rerender(<SitesWorkspace {...props} canManageAssets={false} initialTab="gensets" />);
+      rerender(<SitesWorkspace {...props} canManageAssets={false} canManageGensets={false} initialTab="gensets" />);
       expect(screen.queryByRole('tab', { name: /Gensets/ })).toBeNull();
       expect(screen.getByRole('heading', { name: /Sites & Wells Directory/i })).toBeInTheDocument();
     });

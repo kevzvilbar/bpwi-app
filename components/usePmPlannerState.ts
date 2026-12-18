@@ -5,11 +5,7 @@ import { useRouter } from 'next/navigation';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { subscribeVisibilityAwareChannel } from '@/lib/supabase/realtime';
 import { createInitialRecurrence, generatePmRepeatDates } from '@/lib/pm-recurrence';
-import {
-  buildSavedLocationCatalog,
-  validateSelectedLocations,
-  type PmLocationRow,
-} from '@/lib/pm-locations';
+import { buildSavedLocationCatalog, validateSelectedLocations, type PmLocationRow } from '@/lib/pm-locations';
 import type { GensetRow } from '@/lib/gensets';
 import {
   deletePmTaskScope,
@@ -61,6 +57,7 @@ export interface PmPlannerProps {
   orgId: string;
   operatorId?: string | null;
   canEdit: boolean;
+  canManageGensets: boolean;
   canExportCsv?: boolean;
   error: string;
 }

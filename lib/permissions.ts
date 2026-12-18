@@ -16,12 +16,17 @@ export function computePermissions(ctx: PermissionContext) {
   const isOperator = active && role === 'operator';
   const hasGrant = isManager && Boolean(ctx.hasLiveEditGrant);
 
+  const canApproveRequests = isAdmin || (active && Boolean(ctx.canApproveFlag));
+
   return {
     isAdmin,
     isManager,
     canEditSchedule: isAdmin || isScheduler || hasGrant,
     canGenerateSchedule: isAdmin || isScheduler,
-    canApproveRequests: isAdmin || (active && Boolean(ctx.canApproveFlag)),
+    canApproveRequests,
+    canSendAccomplishmentNudge: isManager || isScheduler || canApproveRequests,
+    canManageGensets: isAdmin || isScheduler || hasGrant,
+    canManageNwrbSources: isAdmin || isManager,
     canProposeRequests: isManager && !hasGrant,
     canClosePm: isAdmin || isScheduler || isOperator || hasGrant,
     canLogActivity: isAdmin || isOperator,

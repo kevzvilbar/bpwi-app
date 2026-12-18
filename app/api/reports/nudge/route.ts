@@ -5,9 +5,8 @@ import { getProfile } from '@/lib/profile';
 export const dynamic = 'force-dynamic';
 
 /**
- * Authenticated supervisor endpoint to send a manual Accomplishment Report reminder notification
- * to an employee with a missing, draft, or returned report. Authorization, org boundaries,
- * already-submitted checks, and the 4-hour cooldown are enforced both here and in Postgres.
+ * Check reminder access before parsing the request. Postgres rechecks access, organization,
+ * submission status, and the four-hour cooldown.
  */
 export async function POST(req: Request) {
   const profile = await getProfile();
@@ -15,9 +14,9 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: 'Authentication required' }, { status: 401 });
   }
 
-  if (!profile.canVerifyActivity) {
+  if (!profile.canSendAccomplishmentNudge) {
     return NextResponse.json(
-      { ok: false, error: 'Only supervisors, department heads, or admins can send report reminders.' },
+      { ok: false, error: 'You do not have permission to send report reminders.' },
       { status: 403 },
     );
   }
@@ -47,7 +46,7 @@ export async function POST(req: Request) {
 
   if (error) {
     const isMissingMigration =
-      error.code === 'PGRST202' || error.code === '42883' || /send_accomplishment_nudge/i.test(error.message ?? '');
+      error.code === 'PGRST202' || error.code === '42883';
     if (isMissingMigration) {
       return NextResponse.json(
         { ok: false, error: 'Database migration 078 is required before sending reminders.' },
@@ -56,7 +55,7 @@ export async function POST(req: Request) {
     }
     if (error.code === '42501') {
       return NextResponse.json(
-        { ok: false, error: 'Only supervisors, department heads, or admins can send report reminders.' },
+        { ok: false, error: 'You do not have permission to send report reminders.' },
         { status: 403, headers: { 'Cache-Control': 'no-store' } },
       );
     }

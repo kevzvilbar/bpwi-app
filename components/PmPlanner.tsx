@@ -131,7 +131,7 @@ export default function PmPlanner(p: PmPlannerProps) {
                 </button>
               )}
               {p.canEdit && <PmLogSyncButton month={p.month} today={p.today} activityTypes={p.activityTypes} />}
-              {p.canEdit && (
+              {p.canManageGensets && (
                 <button
                   className="btn"
                   onClick={() => pm.setManageGensetsOpen(true)}
@@ -509,7 +509,7 @@ export default function PmPlanner(p: PmPlannerProps) {
         savedLocationCatalog={pm.savedLocationCatalog}
         onOpenManageLocations={() => pm.setManageLocsOpen(true)}
         gensets={pm.gensets}
-        onOpenManageGensets={() => pm.setManageGensetsOpen(true)}
+        onOpenManageGensets={p.canManageGensets ? () => pm.setManageGensetsOpen(true) : undefined}
         modalError={pm.msg}
       />
 
@@ -526,11 +526,11 @@ export default function PmPlanner(p: PmPlannerProps) {
         />
       )}
 
-      {pm.manageGensetsOpen && (
+      {p.canManageGensets && pm.manageGensetsOpen && (
         <PmGensetsModal
           open
           orgId={p.orgId}
-          canEdit={p.canEdit}
+          canEdit={p.canManageGensets}
           tableReady={p.gensetsTableReady ?? !isMissingGensetsTableError(null)}
           gensets={pm.gensets}
           setGensets={pm.setGensets}
@@ -580,29 +580,29 @@ export default function PmPlanner(p: PmPlannerProps) {
           >
             Jump to Today
           </button>
+          {p.canManageGensets && (
+            <button
+              type="button"
+              className="btn w-full"
+              onClick={() => {
+                setMoreOpen(false);
+                pm.setManageGensetsOpen(true);
+              }}
+            >
+              Gensets ({pm.gensets.length})
+            </button>
+          )}
           {p.canEdit && (
-            <>
-              <button
-                type="button"
-                className="btn w-full"
-                onClick={() => {
-                  setMoreOpen(false);
-                  pm.setManageGensetsOpen(true);
-                }}
-              >
-                Gensets ({pm.gensets.length})
-              </button>
-              <button
-                type="button"
-                className="btn w-full"
-                onClick={() => {
-                  setMoreOpen(false);
-                  pm.openEditActivities();
-                }}
-              >
-                Edit Activity Categories
-              </button>
-            </>
+            <button
+              type="button"
+              className="btn w-full"
+              onClick={() => {
+                setMoreOpen(false);
+                pm.openEditActivities();
+              }}
+            >
+              Edit Activity Categories
+            </button>
           )}
           <button
             type="button"

@@ -23,13 +23,13 @@ export interface ManageableLocationLike {
  */
 export function resolveSitesTab(
   rawTab: string | string[] | null | undefined,
-  canManageAssets: boolean,
+  canManageLocations: boolean,
+  canManageGensets: boolean,
 ): SitesTabId {
-  if (!canManageAssets) return 'directory';
   const value = Array.isArray(rawTab) ? rawTab[0] : rawTab;
   const normalized = (value ?? '').trim().toLowerCase();
-  if (normalized === 'locations' || normalized === 'sites') return 'locations';
-  if (normalized === 'gensets') return 'gensets';
+  if (canManageLocations && (normalized === 'locations' || normalized === 'sites')) return 'locations';
+  if (canManageGensets && normalized === 'gensets') return 'gensets';
   return 'directory';
 }
 

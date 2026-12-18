@@ -63,7 +63,7 @@ export default async function SitesPage({
         .order('id', { ascending: true })
         .range(from, to),
     ),
-    p.canEdit
+    p.canManageGensets
       ? p.sb
           .from('gensets')
           .select('id, control_no, brand_model, kva_rating, fuel_type, status, current_location, notes')
@@ -118,6 +118,7 @@ export default async function SitesPage({
       today={today}
       orgId={p.orgId}
       canManageAssets={p.canEdit}
+      canManageGensets={p.canManageGensets}
       initialTab={initialTab}
       pmLocations={pmLocations}
       pmLocationsTableReady={pmLocationsTableReady}
