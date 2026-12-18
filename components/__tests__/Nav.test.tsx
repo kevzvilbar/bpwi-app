@@ -142,7 +142,7 @@ describe('Nav role-based workspaces', () => {
 
     const sidebarNav = screen.getByRole('navigation', { name: 'Main navigation' });
     expect(within(sidebarNav).getByText('Team & Setup')).toBeInTheDocument();
-    expect(within(sidebarNav).getByRole('link', { name: 'Operations Monitor' })).toBeInTheDocument();
+    expect(within(sidebarNav).getByRole('link', { name: 'Activities' })).toBeInTheDocument();
     expect(within(sidebarNav).getByRole('link', { name: 'Analytics' })).toBeInTheDocument();
     expect(within(sidebarNav).getByRole('link', { name: 'Change Requests' })).toBeInTheDocument();
     expect(within(sidebarNav).getByRole('link', { name: 'Org Chart' })).toBeInTheDocument();
@@ -211,7 +211,7 @@ describe('Nav role-based workspaces', () => {
     );
 
     const banner = screen.getByRole('banner');
-    expect(within(banner).getByText('Monitor')).toBeInTheDocument();
+    expect(within(banner).getByText('Activities')).toBeInTheDocument();
     const avatarBtn = within(banner).getByRole('button', { name: /open menu/i });
     // Initials are drawn from data-initials by CSS so they are not part of the button's visible text (name-in-label).
     expect(avatarBtn.querySelector('[data-initials="KV"]')).not.toBeNull();

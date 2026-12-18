@@ -8,8 +8,14 @@ import { addIsoDays, manilaToday } from '@/lib/date';
 const loadSnapshotMock = vi.fn<() => Promise<FieldReferenceSnapshot | null>>();
 const saveSnapshotMock = vi.fn<() => Promise<boolean>>();
 
+const router = { replace: vi.fn(), refresh: vi.fn(), push: vi.fn() };
+const fetchSnapshot = vi.fn();
+vi.mock('@/lib/field-snapshot-api', () => ({
+  fetchAndPersistFieldSnapshot: () => fetchSnapshot(),
+}));
+
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ replace: vi.fn(), refresh: vi.fn(), push: vi.fn() }),
+  useRouter: () => router,
 }));
 
 vi.mock('@/lib/supabase/client', () => ({
@@ -39,6 +45,22 @@ describe('FieldOfflineShell', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
+  });
+
+  it('keeps the workspace loading until the first online refresh finishes without a cache', async () => {
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
+    loadSnapshotMock.mockResolvedValue(null);
+    let finish!: () => void;
+    fetchSnapshot.mockReturnValueOnce(new Promise(resolve => {
+      finish = () => resolve({ status: 'error', message: 'Field data unavailable' });
+    }));
+    render(<FieldOfflineShell />);
+    await waitFor(() => expect(fetchSnapshot).toHaveBeenCalledOnce());
+    expect(screen.getByRole('status', { name: 'Loading field workspace' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Retry Sync' })).toBeNull();
+    finish();
+    expect(await screen.findByText('Field data unavailable')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Retry Sync' })).toBeInTheDocument();
   });
 
   it('shows empty-state guidance when offline without any cached snapshot', async () => {

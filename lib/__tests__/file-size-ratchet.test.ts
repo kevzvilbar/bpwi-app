@@ -21,8 +21,6 @@ const GRANDFATHERED_CEILINGS: Record<string, number> = {
   'lib/supabase/database.types.ts': 2611,
   'components/nwrb/NwrbManager.tsx': 724,
   'components/pavia-plant/PaviaDailyReadingModal.tsx': 592,
-  'lib/offline-sync-core.ts': 821,
-  'lib/offline-queue.ts': 799,
   'components/SiteDetailView.tsx': 773,
   'lib/roster-helpers.ts': 770,
   'components/nwrb/NwrbSourceSetupModal.tsx': 732,

@@ -3,13 +3,15 @@ import { fetchAll, getProfile, type ChangeRequestItem } from '@/lib/profile';
 import { manilaToday } from '@/lib/date';
 import { resolveDefaultHomePath } from '@/lib/home-route';
 import { CHANGE_REQUEST_ITEM_COLUMNS } from '@/lib/query-columns';
+import PendingWork from '@/components/PendingWork';
 import Roster from '@/components/Roster';
 
 export const dynamic = 'force-dynamic';
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ m?: string; view?: string }> }) {
   const sp = await searchParams;
-  const { sb, user, role, orgId, operatorId, name, canEdit, canPropose, editGrant } = await getProfile();
+  const profile = await getProfile();
+  const { sb, user, role, orgId, operatorId, name, canEdit, canPropose, editGrant } = profile;
   const defaultHome = resolveDefaultHomePath(role, sp);
   if (defaultHome) redirect(defaultHome);
   const today = manilaToday();
@@ -104,29 +106,32 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ m
   );
 
   return (
-    <Roster
-      key={month}
-      month={month}
-      today={today}
-      operators={ops.data ?? []}
-      shifts={shifts.data ?? []}
-      areas={areas.data ?? []}
-      rows={rows.data ?? []}
-      standby={standby.data ?? []}
-      pmTasks={pmTasks.data ?? []}
-      holidays={holidaysRes.error ? [] : (holidaysRes.data ?? [])}
-      orgId={orgId}
-      operatorId={operatorId}
-      role={role}
-      userName={name}
-      canEdit={canEdit}
-      canPropose={canPropose}
-      editGrant={editGrant}
-      userId={user?.id}
-      pendingItems={pendingReqItems.data ?? []}
-      initialDraftRequestId={initialDraftRequestId}
-      initialDraftItems={draftItems}
-      initialError={errors.join(' · ')}
-    />
+    <>
+      <PendingWork profile={profile} />
+      <Roster
+        key={month}
+        month={month}
+        today={today}
+        operators={ops.data ?? []}
+        shifts={shifts.data ?? []}
+        areas={areas.data ?? []}
+        rows={rows.data ?? []}
+        standby={standby.data ?? []}
+        pmTasks={pmTasks.data ?? []}
+        holidays={holidaysRes.error ? [] : (holidaysRes.data ?? [])}
+        orgId={orgId}
+        operatorId={operatorId}
+        role={role}
+        userName={name}
+        canEdit={canEdit}
+        canPropose={canPropose}
+        editGrant={editGrant}
+        userId={user?.id}
+        pendingItems={pendingReqItems.data ?? []}
+        initialDraftRequestId={initialDraftRequestId}
+        initialDraftItems={draftItems}
+        initialError={errors.join(' · ')}
+      />
+    </>
   );
 }

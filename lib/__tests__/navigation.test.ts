@@ -36,7 +36,7 @@ describe('navigation workspace & role helpers', () => {
       fieldNav.map((i) => ({ label: i.label, href: i.href })),
       [
         { label: 'Today', href: '/field' },
-        { label: 'Activity', href: '/activities' },
+        { label: 'Activities', href: '/activities' },
         { label: 'PM Plan', href: '/pm' },
         { label: 'Inventory', href: '/inventory' },
         { label: 'Reports', href: '/reports' },
@@ -50,7 +50,7 @@ describe('navigation workspace & role helpers', () => {
         opsNav.map((i) => ({ label: i.label, href: i.href })),
         [
           { label: 'Schedule', href: '/' },
-          { label: 'Monitor', href: '/activities' },
+          { label: 'Activities', href: '/activities' },
           { label: 'Sites', href: '/sites' },
           { label: 'PM Plan', href: '/pm' },
           { label: 'Reports', href: '/reports' },

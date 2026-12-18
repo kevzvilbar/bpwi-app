@@ -14,6 +14,7 @@ import {
   getOldestQueuedAt,
   isItemNeedsAttention,
   isItemReadyForAutoRetry,
+  shouldFlushItem,
   isOwnedByUser,
   isSyncConflictError,
   MAX_OFFLINE_SYNC_ATTEMPTS,
@@ -827,6 +828,16 @@ describe('offline queue durability: backoff, retry cap, age, and cross-tab lock'
     assert.equal(computeBackoffDelayMs(6), 160_000);
     assert.equal(computeBackoffDelayMs(7), 300_000);
     assert.equal(computeBackoffDelayMs(20), 300_000);
+  });
+
+  it('keeps conflicts out of bulk sync even at the retry cap', () => {
+    const capped = { attempts: MAX_OFFLINE_SYNC_ATTEMPTS, lastError: 'Network error' };
+    const conflict = { ...capped, lastError: 'Conflict: this record was updated by someone else while you were offline.' };
+    assert.equal(shouldFlushItem(capped, false, 0), false);
+    assert.equal(shouldFlushItem(capped, true, 0), true);
+    assert.equal(shouldFlushItem(conflict, false, 0), false);
+    assert.equal(shouldFlushItem(conflict, true, 0), false);
+    assert.equal(shouldFlushItem({ ...conflict, attempts: 1 }, true, 0), false);
   });
 
   it('pauses auto-retry during backoff window and stops permanently at MAX_OFFLINE_SYNC_ATTEMPTS without deleting', () => {

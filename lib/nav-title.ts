@@ -5,7 +5,7 @@ export const DEFAULT_APP_TITLE = 'Plant Operations';
 const ROUTE_TITLES: Array<{ prefix: string; title: string; mobileTitle?: string }> = [
   { prefix: '/field', title: 'Tasks', mobileTitle: 'Today' },
   { prefix: '/mobile', title: 'Tasks', mobileTitle: 'Today' },
-  { prefix: '/activities', title: 'Operations Monitor', mobileTitle: 'Monitor' },
+  { prefix: '/activities', title: 'Operations Monitor', mobileTitle: 'Activities' },
   { prefix: '/pavia-plant', title: 'Pavia Plant', mobileTitle: 'Pavia Plant' },
   { prefix: '/sites', title: 'Sites & Wells', mobileTitle: 'Sites' },
   { prefix: '/pm', title: 'PM Plan', mobileTitle: 'PM Plan' },
@@ -25,7 +25,7 @@ const ROUTE_TITLES: Array<{ prefix: string; title: string; mobileTitle?: string 
 
 /** Field staff see the same page as "My Activities" (everyone else sees "Operations Monitor"). */
 const FIELD_ROUTE_TITLES: Record<string, { title: string; mobileTitle: string }> = {
-  '/activities': { title: 'My Activities', mobileTitle: 'My Activities' },
+  '/activities': { title: 'My Activities', mobileTitle: 'Activities' },
 };
 
 function findRouteTitle(pathname: string, mode?: WorkspaceMode) {

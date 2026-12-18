@@ -66,10 +66,11 @@ export default function Setup(p: {
   orgId: string;
   currentUserId?: string;
   isAdmin: boolean;
+  initialTab?: 'operators' | 'users';
   allowedSignupDomains?: string[];
   error: string;
 }) {
-  const [tab, setTab] = useState<SetupTabId>('operators');
+  const [tab, setTab] = useState<SetupTabId>(p.initialTab ?? 'operators');
   const [ops, setOps] = useState<Op[]>(p.operators);
   const [shifts, setShifts] = useState<Shift[]>(p.shifts);
   const [areas, setAreas] = useState<Area[]>(p.areas);

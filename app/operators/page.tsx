@@ -6,7 +6,8 @@ import type { SetupUserProfile } from '@/components/SetupUsersAndAudit';
 
 export const dynamic = 'force-dynamic';
 
-export default async function OperatorsPage() {
+export default async function OperatorsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
+  const { tab } = await searchParams;
   const { sb, user, orgId, isAdmin, role } = await getProfile();
   const allowPhones = canViewStaffPhones(role);
 
@@ -71,6 +72,7 @@ export default async function OperatorsPage() {
 
   return (
     <Setup
+      initialTab={isAdmin && tab === 'users' ? 'users' : 'operators'}
       operators={attachPhoneNumbers(ops.data ?? [], operatorPhoneMap, allowPhones)}
       shifts={shifts.data ?? []}
       areas={areas.data ?? []}

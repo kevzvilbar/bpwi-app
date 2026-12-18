@@ -140,7 +140,7 @@ export default function FieldOfflineShell() {
     };
   }, [refreshOnlineData]);
 
-  if (loadingInitial && !snapshot) {
+  if (!snapshot && (loadingInitial || (online && refreshing))) {
     return <FieldWorkspaceSkeleton label="Loading field workspace" />;
   }
 

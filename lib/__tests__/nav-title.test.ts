@@ -17,8 +17,8 @@ describe('getDocumentTitle & getMobileHeaderLabel', () => {
   it('returns short single-label titles for the mobile phone header', () => {
     assert.equal(getMobileHeaderLabel('/'), 'Schedule');
     assert.equal(getMobileHeaderLabel('/field'), 'Today');
-    assert.equal(getMobileHeaderLabel('/activities'), 'Monitor');
-    assert.equal(getMobileHeaderLabel('/activities', 'field'), 'My Activities');
+    assert.equal(getMobileHeaderLabel('/activities'), 'Activities');
+    assert.equal(getMobileHeaderLabel('/activities', 'field'), 'Activities');
     assert.equal(getMobileHeaderLabel('/pm', 'field'), 'PM Plan');
     assert.equal(getMobileHeaderLabel('/pavia-plant'), 'Pavia Plant');
     assert.equal(getMobileHeaderLabel('/analytics'), 'Analytics');

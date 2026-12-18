@@ -98,7 +98,8 @@ test.describe('BPWI Workflow & PWA Integrity E2E', () => {
     expect(cspErrors).toEqual([]);
   });
 
-  test('operator logs activity + photo offline on /field, reconnects to sync, and admin verifies and holds evidence on /activities', async ({ browser }) => {
+  test('operator reopens /field offline with queued photo, syncs, and admin verifies and holds evidence', async ({ browser }) => {
+    test.setTimeout(120_000);
     test.skip(
       !hasOfflineWorkflowEnv,
       `Mutation E2E skipped (${mutationGuard.reason || 'credentials missing'}). Set E2E_ALLOW_MUTATIONS=true, E2E_STAGING_PROJECT_REF, E2E_OPERATOR_EMAIL/PASSWORD, and E2E_ADMIN_EMAIL/PASSWORD to run authenticated offline workflow tests`,
@@ -125,6 +126,9 @@ test.describe('BPWI Workflow & PWA Integrity E2E', () => {
       const logBtn = opPage.getByRole('button', { name: '+ Log Activity' });
       await expect(logBtn).toBeVisible({ timeout: 20_000 });
 
+      await opPage.waitForFunction(async () =>
+        Boolean(navigator.serviceWorker.controller && await caches.match('/field')),
+      );
       await opContext.setOffline(true);
       await expect(opPage.getByText(/Offline Mode:/i)).toBeVisible({ timeout: 10_000 });
 
@@ -132,6 +136,9 @@ test.describe('BPWI Workflow & PWA Integrity E2E', () => {
       const dialog = opPage.getByRole('dialog');
       await expect(dialog).toBeVisible();
 
+      await dialog.getByLabel(/Activity Type/).selectOption('pump_monitoring');
+      await dialog.getByRole('combobox', { name: /Well \/ Pump \/ Site/ }).fill('BAR Well 1');
+      await dialog.getByRole('option', { name: /BAR Well 1\b/ }).click();
       await dialog.getByRole('button', { name: /Attach GPS/i }).click();
       await expect(dialog.getByText(/GPS ±/i)).toBeVisible({ timeout: 10_000 });
 
@@ -148,21 +155,37 @@ test.describe('BPWI Workflow & PWA Integrity E2E', () => {
       await expect(dialog).toBeHidden({ timeout: 10_000 });
       await expect(opPage.getByText(/1 waiting/i)).toBeVisible({ timeout: 10_000 });
 
+      // Discard the app's entire in-memory state, retaining only this device's browser storage.
+      await opPage.close();
+      const reopened = await opContext.newPage();
+      const reopenedErrors = attachBrowserErrorListeners(reopened);
+      await reopened.goto('/field', { waitUntil: 'domcontentloaded' });
+      await expect(reopened.getByText(/Offline Mode:/i)).toBeVisible();
+      await expect(reopened.getByText(/1 waiting\b/i)).toBeVisible();
+
       await opContext.setOffline(false);
-      await expect(opPage.getByText(/Synced 1 queued item/i)).toBeVisible({ timeout: 25_000 });
+      await expect(reopened.getByText(/Synced 1 queued item/i)).toBeVisible({ timeout: 25_000 });
 
       await signIn(adminPage, adminEmail, adminPassword);
       await adminPage.goto('/activities');
 
-      const card = adminPage.locator('.card').filter({ hasText: noteText }).first();
+      const cards = adminPage.getByRole('button', { name: 'Cards', exact: true });
+      await cards.click();
+      const card = adminPage.locator('.card').filter({ hasText: noteText });
       await expect(card).toBeVisible({ timeout: 20_000 });
 
       await card.getByRole('button', { name: /Verify/i }).click();
-      await expect(card.getByText(/Verified/i)).toBeVisible({ timeout: 15_000 });
+      await expect(card.getByText('Verified', { exact: true })).toBeVisible({ timeout: 15_000 });
 
       await card.getByRole('button', { name: 'Hold Photos' }).click();
       await expect(card.getByRole('button', { name: 'Release Hold' })).toBeVisible({ timeout: 15_000 });
 
+      await adminPage.reload();
+      await cards.click();
+      await expect(card.getByRole('button', { name: 'Release Hold' })).toBeVisible();
+      await expect(card.getByText('Verified', { exact: true })).toBeVisible();
+      expect(reopenedErrors.pageErrors).toEqual([]);
+      expect(reopenedErrors.cspErrors).toEqual([]);
       expect(opErrors.pageErrors).toEqual([]);
       expect(opErrors.cspErrors).toEqual([]);
       expect(adminErrors.pageErrors).toEqual([]);
@@ -172,8 +195,15 @@ test.describe('BPWI Workflow & PWA Integrity E2E', () => {
         if (!adminPage.isClosed()) {
           const cleanupCard = adminPage.locator('.card').filter({ hasText: noteText }).first();
           if (await cleanupCard.isVisible().catch(() => false)) {
-            await cleanupCard.getByRole('button', { name: 'Delete' }).click();
+            const release = cleanupCard.getByRole('button', { name: 'Release Hold' });
+            if (await release.isVisible()) {
+              await release.click();
+              await expect(cleanupCard.getByRole('button', { name: 'Hold Photos' })).toBeVisible();
+            }
+            await cleanupCard.getByRole('button', { name: 'More log actions' }).click();
+            await adminPage.getByRole('menuitem', { name: 'Delete', exact: true }).click();
             await adminPage.getByRole('button', { name: 'Delete log' }).click();
+            await expect(cleanupCard).toHaveCount(0);
           }
         }
       } catch {
@@ -199,44 +229,50 @@ test.describe('BPWI Workflow & PWA Integrity E2E', () => {
     const adminPage = await adminContext.newPage();
     const adminErrors = attachBrowserErrorListeners(adminPage);
 
-    let proposalSubmitted = false;
+    test.setTimeout(90_000);
     try {
       await signIn(mgrPage, managerEmail, managerPassword);
-      await mgrPage.goto('/');
-
+      await mgrPage.goto('/?view=roster');
       const grid = mgrPage.getByRole('grid');
       await expect(grid).toBeVisible({ timeout: 20_000 });
+      await mgrPage.getByRole('button', { name: 'Propose Changes', exact: true }).click();
 
-      // Queue one brush/tap edit in propose mode if editable cells exist in the staging org.
-      const firstCell = mgrPage.locator('td[data-rc="0-0"]');
-      if (await firstCell.isVisible().catch(() => false)) {
-        await firstCell.click();
-        const submitForApprovalBtn = mgrPage.getByRole('button', { name: 'Submit for Approval' });
-        if (await submitForApprovalBtn.isVisible().catch(() => false)) {
-          await submitForApprovalBtn.click();
-          await mgrPage.locator('#submit-note-input').fill(tag);
-          await mgrPage.getByRole('button', { name: /Submit \d+ Change/i }).click();
-          await expect(mgrPage.getByRole('dialog')).toBeHidden({ timeout: 15_000 });
-          proposalSubmitted = true;
-        }
-      }
+      const submit = mgrPage.getByRole('button', { name: 'Submit for Approval' });
+      await expect(submit, 'Use a dedicated staging manager with no existing drafts').toHaveCount(0);
+      const target = grid.locator('td[data-rc="0-0"]');
+      await expect(target).toBeVisible();
+      await expect(target).not.toHaveAccessibleName(/Pending proposal/);
+      const current = await target.getAttribute('aria-label');
+      const shifts = mgrPage.locator('.roster-palette > button.chip-btn:not(.roster-area, .roster-no-area)');
+      const index = (await shifts.allTextContents()).findIndex(code => !current?.includes(', ' + code.trim() + ', '));
+      expect(index, 'Seed an alternative shift for the first roster cell').toBeGreaterThanOrEqual(0);
+      await shifts.nth(index).click();
+      await target.click();
+      await submit.click();
+      const proposal = mgrPage.getByRole('dialog', { name: 'Submit Schedule Proposal' });
+      await proposal.locator('#submit-note-input').fill(tag);
+      await proposal.getByRole('button', { name: 'Submit 1 Change', exact: true }).click();
+      await expect(proposal).toBeHidden({ timeout: 15_000 });
+      await expect(submit).toHaveCount(0);
 
       await mgrPage.goto('/requests');
-      await expect(mgrPage.getByRole('tab', { name: /Pending/i })).toBeVisible({ timeout: 15_000 });
+      const ownRequest = mgrPage.locator('.request-card').filter({ hasText: tag });
+      await expect(ownRequest).toBeVisible();
 
       await signIn(adminPage, adminEmail, adminPassword);
       await adminPage.goto('/requests');
-      await expect(adminPage.getByRole('tab', { name: /Pending/i })).toBeVisible({ timeout: 15_000 });
+      const request = adminPage.locator('.request-card').filter({ hasText: tag });
+      await request.getByRole('button', { name: /Reject all/ }).click();
+      const rejection = adminPage.getByRole('dialog', { name: 'Reject 1 open item' });
+      await rejection.getByLabel('Reason for rejection').fill('E2E cleanup');
+      await rejection.getByRole('button', { name: 'Confirm rejection' }).click();
+      await expect(rejection).toBeHidden();
+      await expect(request).toHaveCount(0);
 
-      if (proposalSubmitted) {
-        const reqCard = adminPage.locator('.card').filter({ hasText: tag }).first();
-        await expect(reqCard).toBeVisible({ timeout: 15_000 });
-        await reqCard.getByRole('button', { name: /Reject (?:all|remaining)/i }).click();
-        const rejectDialog = adminPage.getByRole('dialog');
-        await rejectDialog.getByLabel('Reason for rejection').fill('E2E cleanup');
-        await rejectDialog.getByRole('button', { name: 'Confirm rejection' }).click();
-        await expect(rejectDialog).toBeHidden({ timeout: 15_000 });
-      }
+      await mgrPage.reload();
+      await mgrPage.getByRole('tab', { name: /Rejected/i }).click();
+      await expect(ownRequest).toContainText('1 rejected');
+      await expect(ownRequest).toContainText('E2E cleanup');
 
       expect(mgrErrors.pageErrors).toEqual([]);
       expect(mgrErrors.cspErrors).toEqual([]);
@@ -254,6 +290,7 @@ test.describe('BPWI Workflow & PWA Integrity E2E', () => {
       `Mutation E2E skipped (${mutationGuard.reason || 'credentials missing'}). Set E2E_ALLOW_MUTATIONS=true, E2E_STAGING_PROJECT_REF, E2E_OPERATOR_EMAIL/PASSWORD, and E2E_ADMIN_EMAIL/PASSWORD to run Pavia Plant & PM E2E workflow`,
     );
 
+    test.setTimeout(90_000);
     const adminContext = await browser.newContext();
     const adminPage = await adminContext.newPage();
     const adminErrors = attachBrowserErrorListeners(adminPage);
@@ -263,21 +300,39 @@ test.describe('BPWI Workflow & PWA Integrity E2E', () => {
 
       // 1. Verify interactive activity-aligned site filtering in Schedule PM Task
       await adminPage.goto('/pm');
-      await expect(adminPage.getByRole('button', { name: /\+ New Task/i })).toBeVisible({ timeout: 20_000 });
-      await adminPage.getByRole('button', { name: /\+ New Task/i }).click();
+      await expect(adminPage.getByRole('button', { name: /^\+ Schedule PM$/i })).toBeVisible({ timeout: 20_000 });
+      await adminPage.getByRole('button', { name: /^\+ Schedule PM$/i }).click();
       const pmDialog = adminPage.getByRole('dialog');
-      await pmDialog.getByLabel(/Activity/i).selectOption('PULL');
+      const activity = pmDialog.getByLabel(/Activity/i);
+      const location = pmDialog.getByRole('combobox', { name: /Locations \/ areas/i });
+      await activity.selectOption('TANK');
+      await location.fill('LEG Tank 1');
+      await expect(pmDialog.getByRole('option', { name: /LEG Tank 1\b/ })).toBeVisible();
+      await activity.selectOption('PULL');
       await expect(pmDialog.getByText(/\(Wells only\)/i)).toBeVisible();
-      await pmDialog.getByRole('combobox', { name: /Locations \/ areas/i }).click();
-      await expect(pmDialog.getByRole('option', { name: /Tank 1/i })).toHaveCount(0);
+      await location.fill('LEG Tank 1');
+      await expect(pmDialog.getByText(/No saved area\/site matches "LEG Tank 1"/)).toBeVisible();
+      await location.fill('BAR Well 1');
+      const locations = pmDialog.getByRole('listbox');
+      await expect(locations.getByRole('option', { name: /BAR Well 1\b/ })).toBeVisible();
       await pmDialog.getByRole('button', { name: 'Cancel' }).click();
 
-      // 2. Verify Pavia Plant Daily Meter Reading entry in Reports Employee Accomplishment Generator
+      // Use the dedicated, unsaved staging fixture documented in docs/STAGING_E2E.md.
       await adminPage.goto('/pavia-plant');
-      await expect(adminPage.getByText(/Pavia Water Treatment Plant/i)).toBeVisible({ timeout: 20_000 });
+      await expect(adminPage.getByRole('heading', { name: 'Pavia Plant — Ops' })).toBeVisible({ timeout: 20_000 });
 
       await adminPage.goto('/reports?tab=generate');
-      await expect(adminPage.getByText(/Generate Employee BPEMS-F-002 Report/i)).toBeVisible({ timeout: 20_000 });
+      await adminPage.getByLabel('Employee report date').fill('2025-01-15');
+      const employee = adminPage.getByLabel('Employee', { exact: true });
+      const fixture = employee.getByRole('option', { name: /^E2E Pavia Operator(?: ·|$)/ });
+      await expect(fixture).toHaveCount(1);
+      await employee.selectOption({ label: await fixture.innerText() });
+      await adminPage.getByLabel('Employee Shift').selectOption('');
+      const reading = adminPage.locator('tr').filter({ hasText: 'E2E-PAVIA-20250115' });
+      await expect(reading).toContainText('PLANT METERS', { timeout: 15_000 });
+      await expect(reading).toContainText('Pavia Plant Daily Meter Reading');
+      await expect(reading).toContainText('Power: 12,345 kWh');
+      await expect(adminPage.getByRole('button', { name: 'Load Saved Report' })).toHaveCount(0);
 
       expect(adminErrors.pageErrors).toEqual([]);
       expect(adminErrors.cspErrors).toEqual([]);

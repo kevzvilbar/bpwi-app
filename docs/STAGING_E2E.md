@@ -17,7 +17,10 @@ Mutation tests refuse to run unless `E2E_STAGING_PROJECT_REF` is set **and** mat
    - an `admin`,
    - a department head (`manager`),
    - an `operator`. Link it to an operator record so the roster, area and shift context the field logger auto-fills exist. Run the offline test once by hand to confirm.
-5. **Seed enough data for the tests to be meaningful**: the manager test only submits a proposal when an editable roster cell exists (`td[data-rc="0-0"]`), so create a current-month roster with at least one cell. Pavia Plant sites come from the topology migrations.
+5. **Prepare the staging fixtures.** Missing data should fail the workflow so that a passing run always exercises its assertions.
+   - Give the dedicated manager no active direct-edit grant and no existing drafts. Provide an active operator in the first row of the current month's roster, no pending proposal on day one, and at least two distinct shifts. The test submits one change, rejects it as admin, and checks the manager's rejected tab after reloading.
+   - Make the active well `BAR Well 1` available to the field operator and PM planner. Include an active tank named `LEG Tank 1` in the site catalog. The offline test closes the field tab and opens a fresh one in the same offline browser context before reconnecting. It checks the verification and photo hold again after a page reload.
+   - Create an active operator named `E2E Pavia Operator`. Reserve 15 January 2025 for a single Pavia daily reading logged by that operator, with power meter `12345` kWh and notes `E2E-PAVIA-20250115`. Keep the reading time within that Manila calendar day and leave the employee's report unsaved. The test reads the fixture and checks the printed report row. It never edits that reading.
 6. **Check the Setup banner**: sign in as admin and open `/activities`. A "Setup needs attention" banner means a migration or env setting is missing. Staging should show none (a missing `OSRM_BASE_URL` notice is expected and harmless).
 
 ## GitHub configuration
@@ -53,5 +56,5 @@ The skip message of each test states exactly which setting blocked it.
 
 ## Known limits
 
-- The tests clean up after themselves on a best-effort basis (the offline test deletes its log, the proposal test rejects its request). Occasionally prune stray `E2E-` rows from staging.
+- The tests clean up after themselves on a best-effort basis (the offline test deletes its log, the proposal test rejects its request). After an interrupted run, check for leftover test logs, pending proposals and manager drafts. Keep the reserved Pavia fixture.
 - Retention jobs (`/api/activities/purge-photos`, `purge_expired_telemetry_pii`) and approval *conflicts* are covered by unit and SQL tests but not yet by a browser workflow. They are the next candidates to add here.
