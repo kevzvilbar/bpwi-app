@@ -10,16 +10,6 @@ import {
 } from '@/lib/leak-volume-loss';
 import {
   BPWI_COMPANY_ADDRESS,
-  PRINT_CALLOUT_STYLE,
-  PRINT_INK,
-  PRINT_META_GRID_STYLE,
-  PRINT_MUTED,
-  PRINT_NAVY,
-  PRINT_RULE_NAVY,
-  PRINT_SURFACE_TINT,
-  PRINT_TABLE_STYLE,
-  PRINT_TD_STYLE,
-  PRINT_TH_STYLE,
   PrintSectionHeader,
   PrintStatusTag,
   ReportLetterhead,
@@ -113,7 +103,7 @@ export default function LeakVolumeLossReportSheet({
   ];
 
   return (
-    <div style={{ color: PRINT_INK, fontSize: 11.5, lineHeight: 1.35, display: 'grid', gap: 14, fontVariantNumeric: 'tabular-nums' }}>
+    <div className="paper-volume">
       <ReportLetterhead
         variant="calm"
         orgName={orgName}
@@ -125,12 +115,12 @@ export default function LeakVolumeLossReportSheet({
       />
 
       {/* Incident / Site Metadata */}
-      <div style={PRINT_META_GRID_STYLE}>
+      <div className="paper-meta">
         <div><b>Business Area / Station:</b> {areaLabel || '—'}</div>
         <div><b>Location / Site:</b> {locationLine}</div>
         <div><b>Pipe Size &amp; Spec:</b> {pipeSize}</div>
         <div><b>Leak Classification / Cause:</b> {leakType}</div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+        <div className="paper-fault">
           <b>Fault Attribution:</b>
           <PrintStatusTag
             label={isThirdParty ? 'Customer / 3rd-Party Fault (Chargeable)' : 'Natural / Wear & Tear (Company NRW)'}
@@ -139,7 +129,7 @@ export default function LeakVolumeLossReportSheet({
         </div>
         <div><b>GPS Position:</b> {gpsInfo ? `${gpsInfo.coords} (${gpsInfo.sourceLabel})` : 'Not tagged'}</div>
         {verifiedByName && (
-          <div style={{ gridColumn: isThirdParty ? '1 / -1' : undefined }}>
+          <div className={isThirdParty ? 'paper-full' : undefined}>
             <b>Checked / Verified By:</b> {verifiedByName}
             {verifiedAt ? ` (${formatReportPrintedTs(verifiedAt)})` : ''}
           </div>
@@ -156,63 +146,43 @@ export default function LeakVolumeLossReportSheet({
       <div>
         <PrintSectionHeader title="I. Computation of Volume Loss" />
 
-        <div
-          style={{
-            ...PRINT_CALLOUT_STYLE,
-            display: 'grid',
-            gridTemplateColumns: '1.2fr 0.8fr',
-            gap: 12,
-            marginBottom: 10,
-            alignItems: 'center',
-          }}
-        >
-          <div style={{ fontSize: 11 }}>
-            <div style={{ fontWeight: 700, color: PRINT_NAVY, marginBottom: 4 }}>Formula Used (Torricelli Orifice Equation):</div>
-            <div style={{ fontFamily: 'ui-monospace, monospace', fontSize: 11.5, paddingLeft: 10, display: 'grid', gap: 2 }}>
+        <div className="paper-callout paper-leak-callout">
+          <div className="paper-formula">
+            <div className="paper-formula-title">Formula Used (Torricelli Orifice Equation):</div>
+            <div className="paper-equation">
               <div>Q = μ × A × √(2ΔP / ρ)</div>
               <div>V = Q × t</div>
               <div>{calc?.formulaAreaText ?? (leak.openingShape === 'slit' ? 'A = L × W' : 'A = π(d/2)²')}</div>
             </div>
-            <div style={{ fontSize: 9.8, color: PRINT_MUTED, marginTop: 4 }}>
+            <div className="paper-formula-note">
               Theoretical orifice discharge estimate based on field observed data.
             </div>
           </div>
 
-          <div style={{ display: 'grid', gap: 4 }}>
-            <div style={{ fontWeight: 700, fontSize: 10.5, color: PRINT_MUTED, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+          <div className="paper-result">
+            <div className="paper-result-label">
               Total Volume
             </div>
-            <div
-              style={{
-                border: PRINT_RULE_NAVY,
-                borderRadius: 6,
-                background: '#ffffff',
-                color: PRINT_NAVY,
-                padding: '6px 10px',
-                textAlign: 'center',
-                fontWeight: 700,
-                fontSize: 16,
-              }}
-            >
+            <div className="paper-result-value">
               {calc ? `${calc.totalVolumeM3.toFixed(2)} m³` : 'Not computed'}
             </div>
-            <div style={{ textAlign: 'center', fontSize: 10, color: PRINT_MUTED }}>
+            <div className="paper-result-unit">
               cubic meters
             </div>
           </div>
         </div>
 
         {/* Field Observed Data */}
-        <table style={PRINT_TABLE_STYLE}>
+        <table className="paper-table">
           <thead>
             <tr>
-              <th style={{ ...PRINT_TH_STYLE, width: '58%' }}>
+              <th className="paper-parameter-column">
                 Symbol &amp; Parameter Description
               </th>
-              <th style={{ ...PRINT_TH_STYLE, textAlign: 'right', width: '24%' }}>
+              <th className="paper-number paper-value-column">
                 Field Observed Data
               </th>
-              <th style={{ ...PRINT_TH_STYLE, width: '18%' }}>Unit</th>
+              <th className="paper-unit-column">Unit</th>
             </tr>
           </thead>
           <tbody>
@@ -237,11 +207,11 @@ export default function LeakVolumeLossReportSheet({
                   ],
             ].map(([label, value, unit], i) => (
               <tr key={i}>
-                <td style={PRINT_TD_STYLE}>{label}</td>
-                <td style={{ ...PRINT_TD_STYLE, textAlign: 'right', fontWeight: 700 }}>
+                <td>{label}</td>
+                <td className="paper-number paper-strong">
                   {value}
                 </td>
-                <td style={PRINT_TD_STYLE}>{unit}</td>
+                <td>{unit}</td>
               </tr>
             ))}
           </tbody>
@@ -251,60 +221,60 @@ export default function LeakVolumeLossReportSheet({
       {/* Section II: Items Summary (Quantity & Unit Only; Cost left blank for Billing area tariff) */}
       <div>
         <PrintSectionHeader title="II. Chargeable Items & Materials Used" />
-        <table style={PRINT_TABLE_STYLE}>
+        <table className="paper-table">
           <thead>
             <tr>
-              <th style={{ ...PRINT_TH_STYLE, width: '48%' }}>Items</th>
-              <th style={{ ...PRINT_TH_STYLE, textAlign: 'right', width: '16%' }}>Quantity</th>
-              <th style={{ ...PRINT_TH_STYLE, textAlign: 'center', width: '14%' }}>Unit</th>
-              <th style={{ ...PRINT_TH_STYLE, textAlign: 'right', width: '22%' }}>Cost (For Billing)</th>
+              <th className="paper-item-column">Items</th>
+              <th className="paper-number paper-quantity-column">Quantity</th>
+              <th className="paper-center paper-billing-unit-column">Unit</th>
+              <th className="paper-number paper-cost-column">Cost (For Billing)</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td style={{ ...PRINT_TD_STYLE, fontWeight: 700 }}>Water Loss</td>
-              <td style={{ ...PRINT_TD_STYLE, textAlign: 'right', fontWeight: 700 }}>
+              <td className="paper-strong">Water Loss</td>
+              <td className="paper-number paper-strong">
                 {calc ? calc.totalVolumeM3.toFixed(2) : '—'}
               </td>
-              <td style={{ ...PRINT_TD_STYLE, textAlign: 'center' }}>m³</td>
-              <td style={{ ...PRINT_TD_STYLE, textAlign: 'right', color: PRINT_MUTED }}></td>
+              <td className="paper-center">m³</td>
+              <td className="paper-number paper-muted"></td>
             </tr>
             <tr>
-              <td style={{ ...PRINT_TD_STYLE, fontWeight: 700 }}>Labor</td>
-              <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>1</td>
-              <td style={{ ...PRINT_TD_STYLE, textAlign: 'center' }}>lot</td>
-              <td style={{ ...PRINT_TD_STYLE, textAlign: 'right', color: PRINT_MUTED }}></td>
+              <td className="paper-strong">Labor</td>
+              <td className="paper-number">1</td>
+              <td className="paper-center">lot</td>
+              <td className="paper-number paper-muted"></td>
             </tr>
-            <tr style={{ background: PRINT_SURFACE_TINT }}>
-              <td colSpan={4} style={{ ...PRINT_TD_STYLE, fontWeight: 700, color: PRINT_NAVY }}>Materials Used</td>
+            <tr className="paper-band">
+              <td colSpan={4} className="paper-strong paper-heading">Materials Used</td>
             </tr>
             {materials.length === 0 ? (
               <tr>
-                <td colSpan={4} style={{ ...PRINT_TD_STYLE, paddingLeft: 12, color: PRINT_MUTED, fontStyle: 'italic' }}>
+                <td colSpan={4} className="paper-muted paper-empty">
                   No materials recorded
                 </td>
               </tr>
             ) : (
               materials.map((m, idx) => (
                 <tr key={idx}>
-                  <td style={{ ...PRINT_TD_STYLE, paddingLeft: 16 }}>{m.item}</td>
-                  <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>{m.qty}</td>
-                  <td style={{ ...PRINT_TD_STYLE, textAlign: 'center' }}>{m.unit}</td>
-                  <td style={PRINT_TD_STYLE}></td>
+                  <td className="paper-material">{m.item}</td>
+                  <td className="paper-number">{m.qty}</td>
+                  <td className="paper-center">{m.unit}</td>
+                  <td></td>
                 </tr>
               ))
             )}
-            <tr style={{ background: PRINT_SURFACE_TINT, fontWeight: 700 }}>
-              <td colSpan={3} style={{ ...PRINT_TD_STYLE, borderBottom: PRINT_RULE_NAVY, textAlign: 'right', color: PRINT_NAVY }}>
+            <tr className="paper-total">
+              <td colSpan={3} className="paper-number paper-heading">
                 TOTAL CHARGEABLE AMOUNT (Php — per Area Rate):
               </td>
-              <td style={{ ...PRINT_TD_STYLE, borderBottom: PRINT_RULE_NAVY }}></td>
+              <td></td>
             </tr>
           </tbody>
         </table>
       </div>
 
-      <div style={{ fontSize: 10, color: PRINT_MUTED }}>
+      <div className="paper-footnote">
         Note: Water tariff rate per m³, labor valuation, and material unit prices vary per area and are priced manually by Billing / Accounting.
       </div>
 

@@ -9,16 +9,6 @@ import { formatPrintDate } from '@/lib/date';
 import { buildPrintDocumentTitle } from '@/lib/print-document';
 import PrintableDocumentShell from '@/components/PrintableDocumentShell';
 import {
-  PRINT_HAIRLINE,
-  PRINT_INK,
-  PRINT_META_GRID_STYLE,
-  PRINT_MUTED,
-  PRINT_NAVY,
-  PRINT_RULE_NAVY,
-  PRINT_SURFACE_TINT,
-  PRINT_TABLE_STYLE,
-  PRINT_TD_STYLE,
-  PRINT_TH_STYLE,
   PrintSectionHeader,
   PrintStatusTag,
   ReportLetterhead,
@@ -80,7 +70,7 @@ export default function PrintableWaterLossReport({
       pagePreset="a4-portrait"
       maxWidth={880}
       scrollHint="Swipe sideways to see the whole sheet. Print / Save PDF gives the full page."
-      sheetStyle={{ display: 'grid', gap: 14 }}
+      stacked
       onClose={onClose}
     >
       <ReportLetterhead
@@ -94,7 +84,7 @@ export default function PrintableWaterLossReport({
         printedTs={printedTs}
       />
 
-      <div style={PRINT_META_GRID_STYLE}>
+      <div className="paper-meta">
         <div>
           <b>Reporting Period:</b> {formatPrintDate(fromDate)} – {formatPrintDate(toDate)}
         </div>
@@ -107,51 +97,41 @@ export default function PrintableWaterLossReport({
         <div>
           <b>Review Status:</b> {formatStatusFilterLabel(statusFilter)}
         </div>
-        <div style={{ fontVariantNumeric: 'tabular-nums' }}>
+        <div className="paper-tabular">
           <b>Total Runs Logged:</b> {totals.totalRuns} ({totals.locationCount} location
           {totals.locationCount === 1 ? '' : 's'})
         </div>
-        <div style={{ fontVariantNumeric: 'tabular-nums' }}>
+        <div className="paper-tabular">
           <b>Total Water Loss:</b> {totals.totalVolumeM3.toFixed(2)} m³ (
           {Math.round(totals.totalVolumeM3 * 1000).toLocaleString()} L)
         </div>
       </div>
 
       {/* Highlight Totals Bar */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(3, 1fr)',
-          border: PRINT_HAIRLINE,
-          borderRadius: 6,
-          background: PRINT_SURFACE_TINT,
-          fontSize: 11,
-          fontVariantNumeric: 'tabular-nums',
-        }}
-      >
-        <div style={{ padding: '8px 12px', borderRight: PRINT_HAIRLINE }}>
-          <div style={{ color: PRINT_MUTED, fontSize: 10 }}>Backwash Water Loss</div>
-          <div style={{ fontWeight: 700, fontSize: 13.5, color: PRINT_NAVY }}>
+      <div className="paper-summary">
+        <div className="paper-metric">
+          <div className="paper-metric-label">Backwash Water Loss</div>
+          <div className="paper-metric-value">
             {totals.backwashVolumeM3.toFixed(2)} m³{' '}
-            <span style={{ fontWeight: 600, fontSize: 10.5, color: PRINT_MUTED }}>
+            <span className="paper-metric-count">
               ({totals.backwashRuns} run{totals.backwashRuns === 1 ? '' : 's'})
             </span>
           </div>
         </div>
-        <div style={{ padding: '8px 12px', borderRight: PRINT_HAIRLINE }}>
-          <div style={{ color: PRINT_MUTED, fontSize: 10 }}>Flushing Water Loss</div>
-          <div style={{ fontWeight: 700, fontSize: 13.5, color: PRINT_NAVY }}>
+        <div className="paper-metric">
+          <div className="paper-metric-label">Flushing Water Loss</div>
+          <div className="paper-metric-value">
             {totals.flushingVolumeM3.toFixed(2)} m³{' '}
-            <span style={{ fontWeight: 600, fontSize: 10.5, color: PRINT_MUTED }}>
+            <span className="paper-metric-count">
               ({totals.flushingRuns} run{totals.flushingRuns === 1 ? '' : 's'})
             </span>
           </div>
         </div>
-        <div style={{ padding: '8px 12px' }}>
-          <div style={{ color: PRINT_MUTED, fontSize: 10 }}>Combined Total Water Loss</div>
-          <div style={{ fontWeight: 700, fontSize: 13.5, color: PRINT_NAVY }}>
+        <div className="paper-metric">
+          <div className="paper-metric-label">Combined Total Water Loss</div>
+          <div className="paper-metric-value">
             {totals.totalVolumeM3.toFixed(2)} m³{' '}
-            <span style={{ fontWeight: 600, fontSize: 10.5, color: PRINT_MUTED }}>
+            <span className="paper-metric-count">
               ({totals.totalRuns} run{totals.totalRuns === 1 ? '' : 's'})
             </span>
           </div>
@@ -161,24 +141,24 @@ export default function PrintableWaterLossReport({
       {/* Table 1: Summary by Location */}
       <div>
         <PrintSectionHeader title="1. WATER LOSS SUMMARY BY LOCATION" />
-        <table style={PRINT_TABLE_STYLE}>
+        <table className="paper-table">
           <thead>
             <tr>
-              <th style={PRINT_TH_STYLE}>Location / Site</th>
-              <th style={PRINT_TH_STYLE}>Station</th>
-              <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>BW Runs</th>
-              <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>Backwash (m³)</th>
-              <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>FL Runs</th>
-              <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>Flushing (m³)</th>
-              <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>Total Runs</th>
-              <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>Total Loss (m³)</th>
-              <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>Share</th>
+              <th>Location / Site</th>
+              <th>Station</th>
+              <th className="paper-number">BW Runs</th>
+              <th className="paper-number">Backwash (m³)</th>
+              <th className="paper-number">FL Runs</th>
+              <th className="paper-number">Flushing (m³)</th>
+              <th className="paper-number">Total Runs</th>
+              <th className="paper-number">Total Loss (m³)</th>
+              <th className="paper-number">Share</th>
             </tr>
           </thead>
           <tbody>
             {tabulation.byLocation.length === 0 ? (
               <tr>
-                <td colSpan={9} style={{ ...PRINT_TD_STYLE, textAlign: 'center', color: PRINT_MUTED }}>
+                <td colSpan={9} className="paper-center paper-muted">
                   No Backwash or Flushing logs match the selected filters.
                 </td>
               </tr>
@@ -186,31 +166,31 @@ export default function PrintableWaterLossReport({
               <>
                 {tabulation.byLocation.map((loc) => (
                   <tr key={loc.locationKey}>
-                    <td style={{ ...PRINT_TD_STYLE, fontWeight: 700 }}>{loc.location}</td>
-                    <td style={PRINT_TD_STYLE}>{loc.areaCodes.join(', ') || '—'}</td>
-                    <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>{loc.backwashRuns}</td>
-                    <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>{loc.backwashVolumeM3.toFixed(2)}</td>
-                    <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>{loc.flushingRuns}</td>
-                    <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>{loc.flushingVolumeM3.toFixed(2)}</td>
-                    <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>{loc.totalRuns}</td>
-                    <td style={{ ...PRINT_TD_STYLE, textAlign: 'right', fontWeight: 700 }}>
+                    <td className="paper-strong">{loc.location}</td>
+                    <td>{loc.areaCodes.join(', ') || '—'}</td>
+                    <td className="paper-number">{loc.backwashRuns}</td>
+                    <td className="paper-number">{loc.backwashVolumeM3.toFixed(2)}</td>
+                    <td className="paper-number">{loc.flushingRuns}</td>
+                    <td className="paper-number">{loc.flushingVolumeM3.toFixed(2)}</td>
+                    <td className="paper-number">{loc.totalRuns}</td>
+                    <td className="paper-number paper-strong">
                       {loc.totalVolumeM3.toFixed(2)}
                     </td>
-                    <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>
+                    <td className="paper-number">
                       {loc.sharePct.toFixed(1)}%
                     </td>
                   </tr>
                 ))}
-                <tr style={{ background: PRINT_SURFACE_TINT, fontWeight: 700 }}>
-                  <td style={{ ...PRINT_TD_STYLE, borderBottom: PRINT_RULE_NAVY, color: PRINT_NAVY }}>GRAND TOTAL</td>
-                  <td style={{ ...PRINT_TD_STYLE, borderBottom: PRINT_RULE_NAVY, color: PRINT_NAVY }}>{totals.locationCount} loc</td>
-                  <td style={{ ...PRINT_TD_STYLE, borderBottom: PRINT_RULE_NAVY, textAlign: 'right', color: PRINT_NAVY }}>{totals.backwashRuns}</td>
-                  <td style={{ ...PRINT_TD_STYLE, borderBottom: PRINT_RULE_NAVY, textAlign: 'right', color: PRINT_NAVY }}>{totals.backwashVolumeM3.toFixed(2)}</td>
-                  <td style={{ ...PRINT_TD_STYLE, borderBottom: PRINT_RULE_NAVY, textAlign: 'right', color: PRINT_NAVY }}>{totals.flushingRuns}</td>
-                  <td style={{ ...PRINT_TD_STYLE, borderBottom: PRINT_RULE_NAVY, textAlign: 'right', color: PRINT_NAVY }}>{totals.flushingVolumeM3.toFixed(2)}</td>
-                  <td style={{ ...PRINT_TD_STYLE, borderBottom: PRINT_RULE_NAVY, textAlign: 'right', color: PRINT_NAVY }}>{totals.totalRuns}</td>
-                  <td style={{ ...PRINT_TD_STYLE, borderBottom: PRINT_RULE_NAVY, textAlign: 'right', color: PRINT_NAVY }}>{totals.totalVolumeM3.toFixed(2)}</td>
-                  <td style={{ ...PRINT_TD_STYLE, borderBottom: PRINT_RULE_NAVY, textAlign: 'right', color: PRINT_NAVY }}>
+                <tr className="paper-total">
+                  <td className="paper-heading">GRAND TOTAL</td>
+                  <td className="paper-heading">{totals.locationCount} loc</td>
+                  <td className="paper-number paper-heading">{totals.backwashRuns}</td>
+                  <td className="paper-number paper-heading">{totals.backwashVolumeM3.toFixed(2)}</td>
+                  <td className="paper-number paper-heading">{totals.flushingRuns}</td>
+                  <td className="paper-number paper-heading">{totals.flushingVolumeM3.toFixed(2)}</td>
+                  <td className="paper-number paper-heading">{totals.totalRuns}</td>
+                  <td className="paper-number paper-heading">{totals.totalVolumeM3.toFixed(2)}</td>
+                  <td className="paper-number paper-heading">
                     {totals.totalVolumeM3 > 0 ? '100.0%' : '0.0%'}
                   </td>
                 </tr>
@@ -223,23 +203,23 @@ export default function PrintableWaterLossReport({
       {/* Table 2: Detailed Logs */}
       <div>
         <PrintSectionHeader title="2. DETAILED BACKWASH & FLUSHING LOGS" />
-        <table style={PRINT_TABLE_STYLE}>
+        <table className="paper-table">
           <thead>
             <tr>
-              <th style={PRINT_TH_STYLE}>Date</th>
-              <th style={PRINT_TH_STYLE}>Type</th>
-              <th style={PRINT_TH_STYLE}>Location / Site</th>
-              <th style={PRINT_TH_STYLE}>Station</th>
-              <th style={PRINT_TH_STYLE}>Lead Operator</th>
-              <th style={PRINT_TH_STYLE}>Method / Basis</th>
-              <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>Volume (m³)</th>
-              <th style={PRINT_TH_STYLE}>Status</th>
+              <th>Date</th>
+              <th>Type</th>
+              <th>Location / Site</th>
+              <th>Station</th>
+              <th>Lead Operator</th>
+              <th>Method / Basis</th>
+              <th className="paper-number">Volume (m³)</th>
+              <th>Status</th>
             </tr>
           </thead>
           <tbody>
             {tabulation.entries.length === 0 ? (
               <tr>
-                <td colSpan={8} style={{ ...PRINT_TD_STYLE, textAlign: 'center', color: PRINT_MUTED }}>
+                <td colSpan={8} className="paper-center paper-muted">
                   No detailed entries to display.
                 </td>
               </tr>
@@ -251,34 +231,34 @@ export default function PrintableWaterLossReport({
                   const statusText = `${entry.status.charAt(0).toUpperCase()}${entry.status.slice(1)}${entry.verifiedByName ? ` (${entry.verifiedByName})` : ''}`;
                   return (
                     <tr key={entry.id}>
-                      <td style={{ ...PRINT_TD_STYLE, whiteSpace: 'nowrap', color: PRINT_INK }}>{formatPrintDate(entry.activityDate)}</td>
-                      <td style={PRINT_TD_STYLE}>{entry.typeLabel}</td>
-                      <td style={{ ...PRINT_TD_STYLE, fontWeight: 700 }}>{entry.location}</td>
-                      <td style={PRINT_TD_STYLE}>{entry.areaCode}</td>
-                      <td style={PRINT_TD_STYLE}>{entry.leadOperatorName}</td>
-                      <td style={PRINT_TD_STYLE}>
+                      <td className="paper-date">{formatPrintDate(entry.activityDate)}</td>
+                      <td>{entry.typeLabel}</td>
+                      <td className="paper-strong">{entry.location}</td>
+                      <td>{entry.areaCode}</td>
+                      <td>{entry.leadOperatorName}</td>
+                      <td>
                         {entry.methodLabel}
                         {entry.basisDetail ? (
-                          <div style={{ fontSize: 9.5, color: PRINT_MUTED }}>{entry.basisDetail}</div>
+                          <div className="paper-basis">{entry.basisDetail}</div>
                         ) : null}
                       </td>
-                      <td style={{ ...PRINT_TD_STYLE, textAlign: 'right', fontWeight: 700 }}>
+                      <td className="paper-number paper-strong">
                         {entry.volumeM3 !== null ? entry.volumeM3.toFixed(2) : '—'}
                       </td>
-                      <td style={PRINT_TD_STYLE}>
+                      <td>
                         <PrintStatusTag label={statusText} tone={tone} />
                       </td>
                     </tr>
                   );
                 })}
-                <tr style={{ background: PRINT_SURFACE_TINT, fontWeight: 700 }}>
-                  <td colSpan={6} style={{ ...PRINT_TD_STYLE, borderBottom: PRINT_RULE_NAVY, color: PRINT_NAVY }}>
+                <tr className="paper-total">
+                  <td colSpan={6} className="paper-heading">
                     FILTERED TOTAL ({totals.totalRuns} run{totals.totalRuns === 1 ? '' : 's'})
                   </td>
-                  <td style={{ ...PRINT_TD_STYLE, borderBottom: PRINT_RULE_NAVY, textAlign: 'right', color: PRINT_NAVY }}>
+                  <td className="paper-number paper-heading">
                     {totals.totalVolumeM3.toFixed(2)}
                   </td>
-                  <td style={{ ...PRINT_TD_STYLE, borderBottom: PRINT_RULE_NAVY }} />
+                  <td />
                 </tr>
               </>
             )}

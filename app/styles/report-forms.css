@@ -1,0 +1,145 @@
+/* Form-specific layouts use the shared palette and tables in report-sheets.css. */
+.paper-toolbar-title { gap: var(--space-2); }
+.paper-stack,
+.paper-volume { display: grid; gap: 14px; }
+.paper-full { grid-column: 1 / -1; }
+.paper-keep { break-inside: avoid; }
+.paper-ink { color: var(--paper-ink); }
+
+/* Flushing volume and leak loss calculations */
+.paper-volume {
+  font-size: 11.5px;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+  color: var(--paper-ink);
+}
+.paper-fault { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.paper-formula { font-size: 11px; }
+.paper-formula-title { font-weight: 700; color: var(--paper-navy); margin-bottom: 4px; }
+.paper-equation {
+  font-family: ui-monospace, monospace;
+  font-size: 11.5px;
+  padding-left: 10px;
+  display: grid;
+  gap: 2px;
+}
+.paper-formula-note { font-size: 9.8px; color: var(--paper-muted); margin-top: 4px; }
+.paper-result { display: grid; gap: 4px; }
+.paper-result-label {
+  color: var(--paper-muted);
+  font-weight: 700;
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.paper-result-value {
+  border: var(--paper-rule);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--paper-navy);
+  padding: 6px 10px;
+  text-align: center;
+  font-weight: 700;
+  font-size: 16px;
+}
+.paper-result-unit { text-align: center; }
+.paper-footnote,
+.paper-result-unit,
+.paper-metric-label { font-size: 10px; color: var(--paper-muted); }
+.paper-volume-note { border: var(--paper-hairline); border-radius: 6px; padding: 8px 10px; font-size: 11px; }
+
+/* Water loss tabulation */
+.paper-summary {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border: var(--paper-hairline);
+  border-radius: 6px;
+  background: var(--paper-tint);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.paper-metric { padding: 8px 12px; }
+.paper-metric:not(:last-child) { border-right: var(--paper-hairline); }
+.paper-metric-value { font-weight: 700; font-size: 13.5px; color: var(--paper-navy); }
+.paper-metric-count { font-weight: 600; font-size: 10.5px; color: var(--paper-muted); }
+.paper-basis { font-size: 9.5px; color: var(--paper-muted); }
+
+/* Field activities and meter certificates */
+.paper-activity {
+  display: grid;
+  gap: 16px;
+  font-size: 12px;
+  color: var(--paper-ink);
+  margin-top: 14px;
+}
+.paper-activity-status { display: flex; align-items: center; gap: 6px; }
+.paper-map { color: var(--paper-navy); text-decoration: underline; }
+.paper-activity-box { border: var(--paper-hairline); border-radius: 6px; padding: 12px; }
+.paper-description { margin-bottom: 6px; }
+.paper-readings {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+.paper-genset { display: grid; gap: 6px; }
+.paper-guidance { font-size: 11px; color: var(--paper-muted); }
+.paper-findings { font-size: 11px; color: #b45309; }
+.paper-findings[data-verdict='CRITICAL'] { color: #dc2626; }
+.paper-observations { font-size: 11px; }
+.paper-meter-verdict { display: inline-flex; align-items: center; gap: 8px; justify-content: flex-end; }
+.paper-meter-note { border: var(--paper-hairline); border-radius: 6px; padding: 10px; font-size: 11.5px; }
+
+/* Tank cleaning checklist and photo documentation */
+.paper-tank {
+  display: grid;
+  gap: 12px;
+  color: var(--paper-ink);
+  font-variant-numeric: tabular-nums;
+}
+.paper-tank-notes { font-size: 9.5px; line-height: 1.45; color: var(--paper-ink); }
+.paper-checklist { display: grid; gap: 4px; }
+.paper-scope { display: flex; align-items: flex-start; gap: 6px; font-size: 9.5px; line-height: 1.35; }
+.paper-check {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-top: 1px;
+  border-radius: 2px;
+  border: 1.5px solid #6b7280;
+  background: #fff;
+  color: #fff;
+  font-size: 8.5px;
+  font-weight: 900;
+  line-height: 10px;
+  text-align: center;
+  flex-shrink: 0;
+}
+.paper-check[data-checked='true'] { border-color: var(--paper-teal); background: var(--paper-teal); }
+.paper-disinfection { font-size: 9px; margin-top: 4px; color: var(--paper-muted); }
+.paper-inspection-note { margin-top: 2px; }
+.paper-photos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.paper-photo {
+  border: var(--paper-hairline);
+  border-radius: 6px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.paper-photo-frame {
+  height: 156px;
+  background: var(--paper-tint);
+  display: grid;
+  place-items: center;
+  padding: 6px;
+  border-bottom: var(--paper-hairline);
+  text-align: center;
+}
+.paper-photo-image { max-width: 100%; max-height: 144px; object-fit: contain; border-radius: 2px; }
+.paper-photo-message,
+.paper-photo-missing { color: var(--paper-muted); font-size: 9px; }
+.paper-photo-message { padding: 0 12px; line-height: 1.4; }
+.paper-photo-title { font-weight: 700; color: var(--paper-navy); margin-bottom: 2px; }
+.paper-photo-info { padding: 5px 7px; font-size: 8.8px; line-height: 1.35; color: var(--paper-muted); }
+.paper-photo-note { font-size: 8.2px; color: var(--paper-muted); margin-top: 3px; }

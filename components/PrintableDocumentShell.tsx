@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { printDocument, type PrintPagePreset } from '@/lib/print-document';
 import { SamplePrintWatermark } from '@/components/SampleBadge';
 
@@ -13,7 +13,7 @@ export interface PrintableDocumentShellProps {
   compactPrint?: boolean;
   isSample?: boolean;
   scrollHint?: string;
-  sheetStyle?: CSSProperties;
+  stacked?: boolean;
   headerExtra?: ReactNode;
   printLabel?: string;
   printDisabled?: boolean;
@@ -33,7 +33,7 @@ export default function PrintableDocumentShell({
   compactPrint = false,
   isSample = false,
   scrollHint = 'Swipe sideways to see the whole form. Print / Save PDF gives the full page.',
-  sheetStyle,
+  stacked = false,
   headerExtra,
   printLabel = 'Print / Save PDF',
   printDisabled = false,
@@ -64,7 +64,7 @@ export default function PrintableDocumentShell({
         {isSample && <SamplePrintWatermark />}
 
         <div className="no-print bpwi-print-toolbar">
-          <div className="row-wrap" style={{ gap: 8 }}>
+          <div className="row-wrap paper-toolbar-title">
             <strong className="bpwi-print-toolbar-title">{previewTitle}</strong>
             {headerExtra}
           </div>
@@ -85,7 +85,7 @@ export default function PrintableDocumentShell({
 
         <p className="report-scroll-hint no-print">{scrollHint}</p>
         <div className="report-scroll">
-          <div className="report-sheet" style={sheetStyle}>
+          <div className={stacked ? 'report-sheet paper-stack' : 'report-sheet'}>
             {children}
           </div>
         </div>

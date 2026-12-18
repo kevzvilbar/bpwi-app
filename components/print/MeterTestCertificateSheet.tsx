@@ -5,14 +5,6 @@ import { formatPrintDate } from '@/lib/date';
 import type { resolveActivityVerifier } from '@/lib/activity-report-parameters';
 import type { formatTaggedGpsPosition } from '@/lib/gps-accuracy';
 import {
-  PRINT_HAIRLINE,
-  PRINT_INK,
-  PRINT_META_GRID_STYLE,
-  PRINT_NAVY,
-  PRINT_SURFACE_TINT,
-  PRINT_TABLE_STYLE,
-  PRINT_TD_STYLE,
-  PRINT_TH_STYLE,
   PrintSectionHeader,
   PrintStatusTag,
   ReportLetterhead,
@@ -87,26 +79,26 @@ export default function MeterTestCertificateSheet({
         printedTs={fmtTs(new Date().toISOString())}
       />
 
-      <div style={{ display: 'grid', gap: 16, fontSize: 12, color: PRINT_INK, marginTop: 14 }}>
-        <div style={PRINT_META_GRID_STYLE}>
-          <div><b>Customer Account #:</b> <span style={{ fontVariantNumeric: 'tabular-nums' }}>{detPrim('accountNumber') ?? jo?.account_number ?? 'N/A'}</span></div>
+      <div className="paper-activity">
+        <div className="paper-meta">
+          <div><b>Customer Account #:</b> <span className="paper-tabular">{detPrim('accountNumber') ?? jo?.account_number ?? 'N/A'}</span></div>
           <div><b>Account Name:</b> {detPrim('accountName') ?? jo?.account_name ?? 'N/A'}</div>
           <div><b>Area / Station:</b> {areaObj ? `${areaObj.code}${areaObj.name ? ` (${areaObj.name})` : ''}` : 'N/A'}</div>
           <div><b>Block &amp; Lot / Site:</b> {act?.block_lot ?? jo?.block_lot ?? act?.site_or_well ?? 'N/A'}</div>
           <div><b>Meter Brand:</b> {detPrim('meterBrand') ?? 'N/A'}</div>
-          <div><b>Serial #:</b> <span style={{ fontVariantNumeric: 'tabular-nums' }}>{detPrim('meterSerialNumber') ?? 'N/A'}</span></div>
+          <div><b>Serial #:</b> <span className="paper-tabular">{detPrim('meterSerialNumber') ?? 'N/A'}</span></div>
           <div><b>Size:</b> {detPrim('meterSize') ?? '1/2"'} ({detPrim('meterNature') ?? 'Old'})</div>
           <div><b>Test Type:</b> {detPrim('testNature') ?? 'Re-testing'} (Ref: {detPrim('refVolumeM3') ?? 0.01} m³)</div>
           {verifier && (
-            <div style={{ gridColumn: gpsInfo ? undefined : '1 / -1' }}>
+            <div className={gpsInfo ? undefined : 'paper-full'}>
               <b>Checked / Verified By:</b> {verifier.name}
               {verifier.reviewedAt ? ` (${fmtTs(verifier.reviewedAt)})` : ''}
             </div>
           )}
           {gpsInfo && (
-            <div style={{ gridColumn: verifier ? undefined : '1 / -1', fontVariantNumeric: 'tabular-nums' }}>
+            <div className={verifier ? 'paper-tabular' : 'paper-tabular paper-full'}>
               <b>GPS Position:</b>{' '}
-              <a href={gpsInfo.mapUrl} target="_blank" rel="noreferrer" style={{ color: PRINT_NAVY, textDecoration: 'underline' }}>
+              <a href={gpsInfo.mapUrl} target="_blank" rel="noreferrer" className="paper-map">
                 {gpsInfo.coords}
               </a>{' '}
               ({gpsInfo.sourceLabel})
@@ -116,41 +108,41 @@ export default function MeterTestCertificateSheet({
 
         <div>
           <PrintSectionHeader title="Volumetric Calibration Trials" />
-          <table style={{ ...PRINT_TABLE_STYLE, fontSize: 11.5 }}>
+          <table className="paper-table paper-table-large">
             <thead>
               <tr>
-                <th style={PRINT_TH_STYLE}>Test Stage</th>
-                <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>Reading (m³)</th>
-                <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>% Error (Allowed: ±5.00%)</th>
+                <th>Test Stage</th>
+                <th className="paper-number">Reading (m³)</th>
+                <th className="paper-number">% Error (Allowed: ±5.00%)</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <td style={PRINT_TD_STYLE}>Initial Reading</td>
-                <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>{detPrim('initialReading') ?? '—'}</td>
-                <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>—</td>
+                <td>Initial Reading</td>
+                <td className="paper-number">{detPrim('initialReading') ?? '—'}</td>
+                <td className="paper-number">—</td>
               </tr>
               <tr>
-                <td style={PRINT_TD_STYLE}>Trial 1 ({detPrim('refVolumeM3') ?? 0.01} m³)</td>
-                <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>{detPrim('reading1') ?? '—'}</td>
-                <td style={{ ...PRINT_TD_STYLE, textAlign: 'right', fontWeight: 700 }}>{detPrim('err1') !== null ? `${detPrim('err1')}%` : '—'}</td>
+                <td>Trial 1 ({detPrim('refVolumeM3') ?? 0.01} m³)</td>
+                <td className="paper-number">{detPrim('reading1') ?? '—'}</td>
+                <td className="paper-number paper-strong">{detPrim('err1') !== null ? `${detPrim('err1')}%` : '—'}</td>
               </tr>
               <tr>
-                <td style={PRINT_TD_STYLE}>Trial 2 ({detPrim('refVolumeM3') ?? 0.01} m³)</td>
-                <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>{detPrim('reading2') ?? '—'}</td>
-                <td style={{ ...PRINT_TD_STYLE, textAlign: 'right', fontWeight: 700 }}>{detPrim('err2') !== null ? `${detPrim('err2')}%` : '—'}</td>
+                <td>Trial 2 ({detPrim('refVolumeM3') ?? 0.01} m³)</td>
+                <td className="paper-number">{detPrim('reading2') ?? '—'}</td>
+                <td className="paper-number paper-strong">{detPrim('err2') !== null ? `${detPrim('err2')}%` : '—'}</td>
               </tr>
               <tr>
-                <td style={PRINT_TD_STYLE}>Trial 3 ({detPrim('refVolumeM3') ?? 0.01} m³)</td>
-                <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>{detPrim('reading3') ?? '—'}</td>
-                <td style={{ ...PRINT_TD_STYLE, textAlign: 'right', fontWeight: 700 }}>{detPrim('err3') !== null ? `${detPrim('err3')}%` : '—'}</td>
+                <td>Trial 3 ({detPrim('refVolumeM3') ?? 0.01} m³)</td>
+                <td className="paper-number">{detPrim('reading3') ?? '—'}</td>
+                <td className="paper-number paper-strong">{detPrim('err3') !== null ? `${detPrim('err3')}%` : '—'}</td>
               </tr>
-              <tr style={{ background: PRINT_SURFACE_TINT, fontWeight: 700 }}>
-                <td colSpan={2} style={{ ...PRINT_TD_STYLE, borderBottom: `1.5px solid ${PRINT_NAVY}` }}>
+              <tr className="paper-total">
+                <td colSpan={2}>
                   Average Volumetric Error &amp; Verdict
                 </td>
-                <td style={{ ...PRINT_TD_STYLE, borderBottom: `1.5px solid ${PRINT_NAVY}`, textAlign: 'right' }}>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, justifyContent: 'flex-end' }}>
+                <td className="paper-number">
+                  <span className="paper-meter-verdict">
                     {detPrim('avgErr') !== null && <span>{detPrim('avgErr')}%</span>}
                     <PrintStatusTag label={verdictLabel} tone={verdictTone} />
                   </span>
@@ -161,7 +153,7 @@ export default function MeterTestCertificateSheet({
         </div>
 
         {act?.notes && (
-          <div style={{ border: PRINT_HAIRLINE, borderRadius: 6, padding: 10, fontSize: 11.5 }}>
+          <div className="paper-meter-note">
             <b>Remarks:</b> {act.notes}
           </div>
         )}

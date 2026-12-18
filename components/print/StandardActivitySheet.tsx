@@ -15,15 +15,6 @@ import {
 } from '@/lib/genset-monitoring';
 import { computeJobOrderSlaStatus, formatSlaDurationLabel } from '@/lib/job-order-sla';
 import {
-  PRINT_CALLOUT_STYLE,
-  PRINT_HAIRLINE,
-  PRINT_INK,
-  PRINT_META_GRID_STYLE,
-  PRINT_MUTED,
-  PRINT_NAVY,
-  PRINT_TABLE_STYLE,
-  PRINT_TD_STYLE,
-  PRINT_TH_STYLE,
   PrintSectionHeader,
   PrintStatusTag,
   ReportLetterhead,
@@ -127,10 +118,10 @@ export default function StandardActivitySheet({
         printedTs={fmtTs(new Date().toISOString())}
       />
 
-      <div style={{ display: 'grid', gap: 16, fontSize: 12, color: PRINT_INK, marginTop: 14 }}>
-        <div style={PRINT_META_GRID_STYLE}>
+      <div className="paper-activity">
+        <div className="paper-meta">
           <div><b>Activity / Job:</b> {actDef?.label ?? jo?.title ?? act?.activity_type}</div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <div className="paper-activity-status">
             <b>Status:</b> <PrintStatusTag label={statusLabel} tone={statusTone} />
           </div>
           <div><b>Area / Station:</b> {areaObj ? `${areaObj.code}${areaObj.name ? ` · ${areaObj.name}` : ''}` : 'N/A'}</div>
@@ -138,7 +129,7 @@ export default function StandardActivitySheet({
           <div><b>Lead Operator:</b> {leadOp?.full_name ?? 'Unspecified'}</div>
           <div><b>Crew Tagged:</b> {crewOps.length > 0 ? crewOps.join(', ') : 'None'}</div>
           <div><b>Shift:</b> {shiftObj ? `${formatShiftCode(shiftObj.code)}${shiftObj.description ? ` (${shiftObj.description})` : ''}` : 'N/A'}</div>
-          <div style={{ fontVariantNumeric: 'tabular-nums' }}>
+          <div className="paper-tabular">
             <b>Turnaround Time:</b> {calcTatHours(jo?.created_at ?? act?.started_at, jo?.completed_at ?? act?.completed_at) ?? 'N/A'}
           </div>
           <div><b>Started / Created:</b> {fmtTs(jo?.created_at ?? act?.started_at ?? act?.created_at)}</div>
@@ -154,10 +145,10 @@ export default function StandardActivitySheet({
           )}
           {act && (
             <>
-              <div style={{ fontVariantNumeric: 'tabular-nums' }}>
+              <div className="paper-tabular">
                 <b>GPS Position:</b>{' '}
                 {gpsInfo ? (
-                  <a href={gpsInfo.mapUrl} target="_blank" rel="noreferrer" style={{ color: PRINT_NAVY, textDecoration: 'underline' }}>
+                  <a href={gpsInfo.mapUrl} target="_blank" rel="noreferrer" className="paper-map">
                     {gpsInfo.coords}
                   </a>
                 ) : (
@@ -176,11 +167,11 @@ export default function StandardActivitySheet({
         </div>
 
         {(jo?.description || jo?.tat_justification || act?.notes) && (
-          <div style={{ border: PRINT_HAIRLINE, borderRadius: 6, padding: 12 }}>
+          <div className="paper-activity-box">
             <PrintSectionHeader title="Work Description & Field Observations" />
-            {jo?.description && <div style={{ marginBottom: 6 }}>{jo.description}</div>}
+            {jo?.description && <div className="paper-description">{jo.description}</div>}
             {jo?.tat_justification && (
-              <div style={{ marginBottom: 6 }}>
+              <div className="paper-description">
                 <b>TAT / SLA Justification:</b> {jo.tat_justification}
               </div>
             )}
@@ -189,9 +180,9 @@ export default function StandardActivitySheet({
         )}
 
         {act && isLeakRepairEligible && (leakLossCalc || leakLossState?.faultAttribution === 'third_party') && (
-          <div style={PRINT_CALLOUT_STYLE}>
+          <div className="paper-callout">
             <PrintSectionHeader title="Theoretical Water Wastage & Fault Attribution" />
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, fontSize: 11.5, fontVariantNumeric: 'tabular-nums' }}>
+            <div className="paper-readings">
               <div>
                 <b>Fault Attribution:</b>{' '}
                 {leakLossState?.faultAttribution === 'third_party'
@@ -215,9 +206,9 @@ export default function StandardActivitySheet({
         )}
 
         {act && isFlushingEligible && flushingSummary && (flushingSummary.meterStatus !== 'metered' || flushingSummary.totalVolumeM3 !== null) && (
-          <div style={PRINT_CALLOUT_STYLE}>
+          <div className="paper-callout">
             <PrintSectionHeader title="Flushing Volume Summary" />
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, fontSize: 11.5, fontVariantNumeric: 'tabular-nums' }}>
+            <div className="paper-readings">
               <div><b>Mother Meter Status:</b> {formatFlushingMeterStatusLabel(flushingSummary.meterStatus)}</div>
               <div>
                 <b>{flushingSummary.meterStatus === 'metered' ? 'Total Flushed Volume:' : 'Est. Theoretical Volume:'}</b>{' '}
@@ -228,7 +219,7 @@ export default function StandardActivitySheet({
         )}
 
         {act && gensetChecklist && gensetHealth && (
-          <div style={{ border: PRINT_HAIRLINE, borderRadius: 6, padding: 12, display: 'grid', gap: 6 }}>
+          <div className="paper-activity-box paper-genset">
             <PrintSectionHeader
               title="Genset Weekly PMS Inspection Checklist"
               right={
@@ -244,7 +235,7 @@ export default function StandardActivitySheet({
                 />
               }
             />
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, fontSize: 11.5, fontVariantNumeric: 'tabular-nums' }}>
+            <div className="paper-readings">
               <div><b>Unit Fuel Type:</b> {gensetChecklist.unitFuelType}</div>
               <div><b>Run / Exercise Mode:</b> {formatGensetRunModeLabel(gensetChecklist.runMode)}</div>
               {detStr('gensetCause') && (
@@ -284,17 +275,17 @@ export default function StandardActivitySheet({
               </div>
             </div>
             {gensetGuidance && (
-              <div style={{ fontSize: 11, color: PRINT_MUTED }}>
+              <div className="paper-guidance">
                 <b>Exercise Standard Check:</b> {gensetGuidance.message}
               </div>
             )}
             {gensetHealth.findings.length > 0 && (
-              <div style={{ fontSize: 11, color: gensetHealth.verdict === 'CRITICAL' ? '#dc2626' : '#b45309' }}>
+              <div className="paper-findings" data-verdict={gensetHealth.verdict}>
                 <b>Flagged Findings:</b> {gensetHealth.findings.join(' · ')}
               </div>
             )}
             {gensetChecklist.standbyNote && (
-              <div style={{ fontSize: 11 }}>
+              <div className="paper-observations">
                 <b>Additional Observations / Maintenance Needed:</b> {gensetChecklist.standbyNote}
               </div>
             )}
@@ -304,18 +295,18 @@ export default function StandardActivitySheet({
         {act && telemetryEntries.length > 0 && (
           <div>
             <PrintSectionHeader title="Recorded Field Telemetry & Parameters" />
-            <table style={{ ...PRINT_TABLE_STYLE, fontSize: 11.5 }}>
+            <table className="paper-table paper-table-large">
               <thead>
                 <tr>
-                  <th style={{ ...PRINT_TH_STYLE, width: '35%' }}>Parameter</th>
-                  <th style={PRINT_TH_STYLE}>Recorded Value</th>
+                  <th className="paper-telemetry-column">Parameter</th>
+                  <th>Recorded Value</th>
                 </tr>
               </thead>
               <tbody>
                 {telemetryEntries.map(({ key, label, value }) => (
                   <tr key={key}>
-                    <td style={{ ...PRINT_TD_STYLE, fontWeight: 600 }}>{label}</td>
-                    <td style={PRINT_TD_STYLE}>{value}</td>
+                    <td className="paper-label">{label}</td>
+                    <td>{value}</td>
                   </tr>
                 ))}
               </tbody>

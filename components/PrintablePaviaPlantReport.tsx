@@ -11,18 +11,11 @@ import { formatPrintDate, formatShortDayDate } from '@/lib/date';
 import { buildPrintDocumentTitle } from '@/lib/print-document';
 import PrintableDocumentShell from '@/components/PrintableDocumentShell';
 import {
-  PRINT_META_GRID_STYLE,
-  PRINT_TABLE_STYLE,
-  PRINT_TD_STYLE,
-  PRINT_TH_STYLE,
   PrintSectionHeader,
   ReportLetterhead,
   ReportSignatureGrid,
   formatReportPrintedTs,
 } from '@/components/ReportSheetPrimitives';
-
-const PRINT_TH_RIGHT = { ...PRINT_TH_STYLE, textAlign: 'right' as const };
-const PRINT_TD_RIGHT = { ...PRINT_TD_STYLE, textAlign: 'right' as const };
 
 export interface PrintablePaviaPlantReportProps {
   orgName: string;
@@ -84,7 +77,7 @@ export default function PrintablePaviaPlantReport({
       pagePreset="a4-landscape"
       maxWidth={1020}
       scrollHint="Swipe sideways to see the whole sheet. Print / Save PDF gives the full page."
-      sheetStyle={{ display: 'grid', gap: 14 }}
+      stacked
       onClose={onClose}
     >
       <ReportLetterhead
@@ -102,7 +95,7 @@ export default function PrintablePaviaPlantReport({
         printedTs={printedTs}
       />
 
-      <div style={{ ...PRINT_META_GRID_STYLE, fontVariantNumeric: 'tabular-nums' }}>
+      <div className="paper-meta paper-tabular">
         <div>
           <strong>{lblIntake}:</strong> {fmt(totals.intakeRawM3, 1)} m³
         </div>
@@ -163,37 +156,37 @@ export default function PrintablePaviaPlantReport({
 
       <div>
         <PrintSectionHeader title="Daily Breakdown" />
-        <table style={PRINT_TABLE_STYLE}>
+        <table className="paper-table">
           <thead>
             <tr>
-              <th style={PRINT_TH_STYLE}>Date</th>
-              <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>{lblPower} (kWh)</th>
-              <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>{lblIntake} (m³)</th>
-              <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>{lblPreMmf} (m³)</th>
-              {showBelcy && <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>{lblBelcy} (m³)</th>}
-              <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>{lblDist} (m³)</th>
-              <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>{lblFree} (m³)</th>
+              <th>Date</th>
+              <th className="paper-number">{lblPower} (kWh)</th>
+              <th className="paper-number">{lblIntake} (m³)</th>
+              <th className="paper-number">{lblPreMmf} (m³)</th>
+              {showBelcy && <th className="paper-number">{lblBelcy} (m³)</th>}
+              <th className="paper-number">{lblDist} (m³)</th>
+              <th className="paper-number">{lblFree} (m³)</th>
               {activeCustomMeters.map((cm) => (
-                <th key={cm.key} style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>
+                <th key={cm.key} className="paper-number">
                   {cm.name} ({cm.unit})
                 </th>
               ))}
-              <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>BW (m³)</th>
-              <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>PAC (kg)</th>
-              <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>Poly (kg)</th>
-              <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>Cl₂ (kg/L)</th>
-              <th style={PRINT_TH_RIGHT}>DPD (pcs)</th>
-              <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>Bags N/W</th>
+              <th className="paper-number">BW (m³)</th>
+              <th className="paper-number">PAC (kg)</th>
+              <th className="paper-number">Poly (kg)</th>
+              <th className="paper-number">Cl₂ (kg/L)</th>
+              <th className="paper-number">DPD (pcs)</th>
+              <th className="paper-number">Bags N/W</th>
               {canManageCosts && (
                 <>
-                  <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>Chem ₱</th>
-                  <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>Power ₱</th>
+                  <th className="paper-number">Chem ₱</th>
+                  <th className="paper-number">Power ₱</th>
                   {totals.gensetDieselCostPhp > 0 && (
-                    <th style={PRINT_TH_RIGHT}>Diesel ₱</th>
+                    <th className="paper-number">Diesel ₱</th>
                   )}
-                  <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>Bag Filt ₱</th>
-                  <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>Prod ₱</th>
-                  <th style={{ ...PRINT_TH_STYLE, textAlign: 'right' }}>₱/m³ (Dist)</th>
+                  <th className="paper-number">Bag Filt ₱</th>
+                  <th className="paper-number">Prod ₱</th>
+                  <th className="paper-number">₱/m³ (Dist)</th>
                 </>
               )}
             </tr>
@@ -201,44 +194,44 @@ export default function PrintablePaviaPlantReport({
           <tbody>
             {activeDays.map((d) => (
               <tr key={d.date}>
-                <td style={{ ...PRINT_TD_STYLE, whiteSpace: 'nowrap' }} title={d.date}>
+                <td className="paper-date" title={d.date}>
                   {formatShortDayDate(d.date)}
                 </td>
-                <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>{fmt(d.powerKwh, 1)}</td>
-                <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>{fmt(d.intakeRawM3, 1)}</td>
-                <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>{fmt(d.preMmfM3, 1)}</td>
-                {showBelcy && <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>{fmt(d.belcyCommercialM3, 1)}</td>}
-                <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>{fmt(d.distributionM3, 1)}</td>
-                <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>{fmt(d.freeWaterM3, 1)}</td>
+                <td className="paper-number">{fmt(d.powerKwh, 1)}</td>
+                <td className="paper-number">{fmt(d.intakeRawM3, 1)}</td>
+                <td className="paper-number">{fmt(d.preMmfM3, 1)}</td>
+                {showBelcy && <td className="paper-number">{fmt(d.belcyCommercialM3, 1)}</td>}
+                <td className="paper-number">{fmt(d.distributionM3, 1)}</td>
+                <td className="paper-number">{fmt(d.freeWaterM3, 1)}</td>
                 {activeCustomMeters.map((cm) => (
-                  <td key={cm.key} style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>
+                  <td key={cm.key} className="paper-number">
                     {fmt(d.customMeterDeltas[cm.key], 1)}
                   </td>
                 ))}
-                <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>{fmt(d.backwashM3, 1)}</td>
-                <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>{fmt(d.pacKg, 1)}</td>
-                <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>{fmt(d.polymerKg, 1)}</td>
-                <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>
+                <td className="paper-number">{fmt(d.backwashM3, 1)}</td>
+                <td className="paper-number">{fmt(d.pacKg, 1)}</td>
+                <td className="paper-number">{fmt(d.polymerKg, 1)}</td>
+                <td className="paper-number">
                   {d.chlorineGranKg > 0 || d.chlorineLiqL > 0
                     ? `${fmt(d.chlorineGranKg, 1)}/${fmt(d.chlorineLiqL, 1)}`
                     : '0'}
                 </td>
-                <td style={PRINT_TD_RIGHT}>{d.chlorineReagentPcs}</td>
-                <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>
+                <td className="paper-number">{d.chlorineReagentPcs}</td>
+                <td className="paper-number">
                   {d.newBagFilters}/{d.washedBagFilters}
                 </td>
                 {canManageCosts && (
                   <>
-                    <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>{formatPhp(d.totalChemCostPhp)}</td>
-                    <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>{formatPhp(d.powerCostPhp)}</td>
+                    <td className="paper-number">{formatPhp(d.totalChemCostPhp)}</td>
+                    <td className="paper-number">{formatPhp(d.powerCostPhp)}</td>
                     {totals.gensetDieselCostPhp > 0 && (
-                      <td style={PRINT_TD_RIGHT}>{formatPhp(d.gensetDieselCostPhp)}</td>
+                      <td className="paper-number">{formatPhp(d.gensetDieselCostPhp)}</td>
                     )}
-                    <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>{formatPhp(d.newBagFilterCostPhp)}</td>
-                    <td style={{ ...PRINT_TD_STYLE, textAlign: 'right', fontWeight: 700 }}>
+                    <td className="paper-number">{formatPhp(d.newBagFilterCostPhp)}</td>
+                    <td className="paper-number paper-strong">
                       {formatPhp(d.productionCostPhp)}
                     </td>
-                    <td style={{ ...PRINT_TD_STYLE, textAlign: 'right' }}>{formatPhp(d.costPerDistM3)}</td>
+                    <td className="paper-number">{formatPhp(d.costPerDistM3)}</td>
                   </>
                 )}
               </tr>
