@@ -36,6 +36,7 @@ import { runConsumableMovementNotes } from './sql-integration/09-consumable-move
 import { runDefinerAuthorizationAudit } from './sql-integration/12-definer-authorization-audit.ts';
 import { runOneAccomplishmentReportPerShift } from './sql-integration/10-one-report-per-shift.ts';
 import { runPmTaskLinkSyncGuard } from './sql-integration/11-pm-task-link-sync.ts';
+import { runAccomplishmentLogReviewGuard } from './sql-integration/13-accomplishment-log-review-guard.ts';
 
 describe('PGlite SQL migrations (all) execution & security invariants', () => {
   let ctx: SqlIntegrationContext;
@@ -122,6 +123,10 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
 
   it('shares only latest Pavia equipment work across shifts (095)', async () => {
     await checkShiftHistory(ctx);
+  });
+
+  it('refuses to send a report with flagged logs or approve it with unverified logs, and returns a report when one of its logs is flagged (096)', async () => {
+    await runAccomplishmentLogReviewGuard(ctx);
   });
 
   it('keeps every migration idempotent when replayed in strictly ascending order', async () => {

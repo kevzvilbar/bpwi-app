@@ -11,6 +11,12 @@ export const DAILY_ACTIVITY_LIST_COLUMNS =
 export const DAILY_ACTIVITY_REPORT_COLUMNS =
   'id, activity_date, logged_by, lead_operator_id, crew_operator_ids, shift_type_id, area_code_id, site_or_well, block_lot, activity_type, started_at, completed_at, notes, details';
 
+/**
+ * The report columns plus what is needed to judge a log that is already inside a report: its review status, the
+ * head's note and whether it is a sample. Used to look logs up by id, wherever they fall in time.
+ */
+export const DAILY_ACTIVITY_LINKED_LOG_COLUMNS = `${DAILY_ACTIVITY_REPORT_COLUMNS}, status, review_note, is_sample, updated_at`;
+
 /** Ultra-slim columns needed for 7/30/90-day KPI aggregations (excludes details JSONB, photos, notes, signatures). */
 export const DAILY_ACTIVITY_KPI_COLUMNS =
   'id, activity_date, activity_type, status, logged_by, lead_operator_id, crew_operator_ids, area_code_id, shift_type_id, started_at, completed_at, created_at';

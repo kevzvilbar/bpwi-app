@@ -532,6 +532,17 @@
   min-height: 36px;
 }
 
+/* Why a report cannot be sent or approved yet (flagged / unverified logs inside it). */
+.acc-send-block {
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--warn-border);
+  background: var(--warn-bg);
+  color: var(--warn-fg);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
 .acc-review-actions {
   display: inline-flex;
   flex-wrap: wrap;

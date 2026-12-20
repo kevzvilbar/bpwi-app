@@ -9,18 +9,19 @@ This document is the day-one operational handover for incoming maintainers. It c
 - **Setup, env vars & local bootstrap:** [`README.md`](README.md)
 - **Security model, single-tenant architecture, RLS, triggers & RBAC matrix:** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 - **Photo retention & telemetry PII scrub policy:** [`docs/PRIVACY_AND_RETENTION.md`](docs/PRIVACY_AND_RETENTION.md)
-- **Full SQL migration index (`001`–`095`):** [`supabase/migrations/README.md`](supabase/migrations/README.md)
+- **Full SQL migration index (`001`–`096`):** [`supabase/migrations/README.md`](supabase/migrations/README.md)
 
 ---
 
 ## 1. Current Release State & Deployment Action Items
 
-- **Latest database migration:** [`supabase/migrations/095_pavia_shift_history.sql`](supabase/migrations/095_pavia_shift_history.sql)
-- **Action required before deploying frontend:** Apply migrations through `095` via `supabase db push` or the Supabase SQL Editor (full index in [`supabase/migrations/README.md`](supabase/migrations/README.md)). Recent milestone summary:
+- **Latest database migration:** [`supabase/migrations/096_accomplishment_log_review_guard.sql`](supabase/migrations/096_accomplishment_log_review_guard.sql)
+- **Action required before deploying frontend:** Apply migrations through `096` via `supabase db push` or the Supabase SQL Editor (full index in [`supabase/migrations/README.md`](supabase/migrations/README.md)). Recent milestone summary:
 
 | Migration(s) | Key Change & Deployment Notes |
 | --- | --- |
 | `095` | Shows operators the latest Pavia maintenance dates across shifts, including individual bag housings and MMF units. |
+| `096` | Accomplishment reports can no longer be sent with flagged logs or approved with unverified logs, and flagging a log returns the report that contains it. |
 | `094` | Uses the shared genset and NWRB source capabilities for organization-scoped writes. |
 | `093` | Shares can_dispatch_job_orders() between direct inserts and bulk dispatch while preserving organization and creator checks. |
 | `092` | Introduces centralized `STABLE` SQL role capability helpers (`public.can_*()`) aligned 1:1 with `computePermissions()` in `lib/permissions.ts`, refactors duplicated role checks in key `SECURITY DEFINER` RPCs and triggers to use them, fixes two real trigger regressions uncovered after removing stale test replays (`guard_dept_head_real_log_changes()` crashing on `accomplishment_reports` due to `new.pm_task_id`, and `notify_on_accomplishment_report()` firing on sample reports), and registers `092` probe in `setup_health_probes`. |

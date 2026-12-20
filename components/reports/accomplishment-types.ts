@@ -1,4 +1,5 @@
 import type { DailyActivityRow } from '@/lib/activity-types';
+import { refreshEntriesFromLogs } from '@/lib/accomplishment-log-review';
 import {
   buildReportEntriesFromSources,
   type AccomplishmentEntry,
@@ -104,7 +105,9 @@ export function mergeActivitiesIntoEntries(
   const meaningfulExisting = existing.filter((e) => !isStarterBlank(e));
   const seenActivityIds = new Set(meaningfulExisting.map((e) => e.source_activity_id).filter(Boolean));
   const newOnes = mapped.filter((m) => m.source_activity_id && !seenActivityIds.has(m.source_activity_id));
-  const merged = [...meaningfulExisting, ...newOnes];
+  // Rows already in the report follow their log when it was corrected (hand-edited rows are kept).
+  const refreshed = refreshEntriesFromLogs(meaningfulExisting, acts, areaCodeById).entries;
+  const merged = [...refreshed, ...newOnes];
   return merged.length ? merged : [emptyEntry(0)];
 }
 

@@ -32,6 +32,8 @@ export interface AccomplishmentInboxPanelProps {
   busy: boolean;
   onSelectReport: (report: AccomplishmentReportRow) => void;
   onReviewReport: (report: AccomplishmentReportRow, decision: 'checked' | 'returned') => void;
+  /** Why the selected report cannot be approved yet (logs not verified), or null. */
+  approveBlockReason?: string | null;
   onSwitchTab: (tab: ReportsTabId) => void;
   onOpenBulkPrint?: () => void;
   /** Every loaded report (not just the filtered inbox) so duplicates are found whatever the filter. */
@@ -63,6 +65,7 @@ export default function AccomplishmentInboxPanel({
   busy,
   onSelectReport,
   onReviewReport,
+  approveBlockReason = null,
   onSwitchTab,
   onOpenBulkPrint,
   allReports = [],
@@ -194,11 +197,17 @@ export default function AccomplishmentInboxPanel({
                 value={headRemarksInput}
                 onChange={(e) => onChangeHeadRemarks(e.target.value)}
               />
+              {approveBlockReason && selectedInboxReport.status !== 'checked' && (
+                <div role="alert" className="acc-send-block">
+                  <strong>Can&apos;t approve yet.</strong> {approveBlockReason}
+                </div>
+              )}
               <div className="acc-review-actions">
                 <button
                   type="button"
                   className="btn btn-primary"
-                  disabled={busy || selectedInboxReport.status === 'checked'}
+                  title={approveBlockReason ?? undefined}
+                  disabled={busy || selectedInboxReport.status === 'checked' || Boolean(approveBlockReason)}
                   onClick={() => onReviewReport(selectedInboxReport, 'checked')}
                 >
                   {selectedInboxReport.status === 'checked' ? '✓ Checked' : 'Check & Approve'}

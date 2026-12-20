@@ -48,6 +48,19 @@ export interface AccomplishmentEntry {
   time_started: string; // e.g. "3:10 PM" or "15:10"
   time_finished: string;
   remarks: string;
+  /**
+   * The row exactly as it was generated from its log (see `entrySnapshotKey`). A row that still equals this has
+   * not been hand-edited, so it can be refreshed when the log is corrected; a row that differs keeps the edit.
+   */
+  source_snapshot?: string | null;
+}
+
+/** Compact fingerprint of the fields a log fills in, used to tell an untouched synced row from an edited one. */
+export function entrySnapshotKey(e: AccomplishmentEntry): string {
+  return JSON.stringify([
+    e.column_id, e.others_specify, e.location_project, e.location_ph, e.location_blk, e.location_lot,
+    e.time_started, e.time_finished, e.remarks,
+  ]);
 }
 
 export interface AccomplishmentReportRow {
@@ -223,7 +236,7 @@ export function activityToAccomplishmentEntry(
   const mapped = mapActivityToFormColumn(a.activity_type);
   const loc = parseLocationParts(a.block_lot);
   const siteParts = !loc.ph && a.site_or_well ? parseLocationParts(a.site_or_well) : null;
-  return {
+  const entry: AccomplishmentEntry = {
     id: `act-${a.id}`,
     source_activity_id: a.id,
     column_id: mapped.column_id,
@@ -236,6 +249,7 @@ export function activityToAccomplishmentEntry(
     time_finished: formatManilaTime12(a.completed_at ?? a.started_at),
     remarks: buildActivityRemarks(a),
   };
+  return { ...entry, source_snapshot: entrySnapshotKey(entry) };
 }
 
 export function createBlankAccomplishmentEntry(idx = 0): AccomplishmentEntry {

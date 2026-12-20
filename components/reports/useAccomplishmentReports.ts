@@ -25,9 +25,10 @@ import {
   resolvePreferredShiftForDate,
   type AccomplishmentReportsProps,
 } from './accomplishment-types';
+import { guardReportLogs, useLinkedLogs, useRefreshEntriesFromLogs } from './useLinkedLogs';
+import { useMissingReportSignatures } from './useMissingReportSignatures';
 import {
   ensureAssignmentsAroundDate,
-  fetchMissingReportSignatures,
   fetchScopedSourcesForWindow,
   persistAccomplishmentReport,
   persistAccomplishmentReview,
@@ -204,7 +205,7 @@ export function useAccomplishmentReports(p: AccomplishmentReportsProps) {
     if (!isEditable) return;
     const res = await loadWindowSources({ targetDate, targetShiftId, excludeReportId, assignments });
     if (res.activities.length || res.paviaReadings.length) {
-      setEntries(mergeActivitiesIntoEntries(baseEntries, res.activities, areaCodeById, res.paviaReadings));
+      setEntries((prev) => mergeActivitiesIntoEntries(prev.length ? prev : baseEntries, res.activities, areaCodeById, res.paviaReadings));
     }
     if (res.warnings.length) {
       setMsg({ kind: 'err', text: `Partial sync warning (${res.warnings.join(' · ')}). Some logged rows may be missing.` });
@@ -339,11 +340,14 @@ export function useAccomplishmentReports(p: AccomplishmentReportsProps) {
       return;
     }
     const cleanEntries = filterCleanAccomplishmentEntries(entries);
+    const payloadIsSample = sampleOnlyReport || (p.canLogSample && isSample);
     if (targetStatus === 'submitted' && !cleanEntries.length) {
       setMsg({ kind: 'err', text: 'Add at least one accomplishment row before sending.' });
       return;
     }
 
+    const logBlock = targetStatus === 'submitted' && !payloadIsSample ? await guardReportLogs(sb, p.orgId, cleanEntries, 'submit') : null;
+    if (logBlock) { setMsg({ kind: 'err', text: logBlock }); return; }
     setBusy(true);
     setMsg(null);
     const payload = buildAccomplishmentSavePayload({
@@ -422,6 +426,8 @@ export function useAccomplishmentReports(p: AccomplishmentReportsProps) {
   }
 
   async function reviewReport(report: AccomplishmentReportRow, nextStatus: 'checked' | 'returned') {
+    const logBlock = nextStatus === 'checked' && !report.is_sample ? await guardReportLogs(sb, p.orgId, report.entries, 'approve') : null;
+    if (logBlock) { setMsg({ kind: 'err', text: logBlock }); return; }
     setBusy(true);
     setMsg(null);
     const { data: updated, errorMessage } = await persistAccomplishmentReview(sb, {
@@ -467,21 +473,14 @@ export function useAccomplishmentReports(p: AccomplishmentReportsProps) {
   );
   const isLocked = activeReportForMy?.status === 'checked';
 
-  useEffect(() => {
-    const candidates = [existingForDate, rawSelectedInboxReport].filter(
-      (r): r is AccomplishmentReportRow =>
-        Boolean(r && r.id && r.prepared_signature_data === undefined && r.checked_signature_data === undefined && !reportSigCache[r.id]),
-    );
-    const ids = Array.from(new Set(candidates.map((c) => c.id)));
-    if (ids.length === 0) return;
-    let cancelled = false;
-    void fetchMissingReportSignatures(sb, ids).then((map) => {
-      if (!cancelled && map) setReportSigCache((prev) => ({ ...prev, ...map }));
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [existingForDate, rawSelectedInboxReport, reportSigCache, sb]);
+  useMissingReportSignatures(sb, [existingForDate, rawSelectedInboxReport], reportSigCache, setReportSigCache);
+  const editorLogs = useLinkedLogs(sb, p.orgId, entries, existingForDate?.updated_at);
+  const inboxLogs = useLinkedLogs(sb, p.orgId, rawSelectedInboxReport?.entries ?? [], rawSelectedInboxReport?.updated_at);
+  useRefreshEntriesFromLogs({
+    sb, orgId: p.orgId, reportId: editingId, entries, areaCodeById, setEntries,
+    editable: existingForDate?.status === 'draft' || existingForDate?.status === 'returned',
+    onNotice: (text) => setMsg({ kind: 'ok', text }),
+  });
 
   return {
     headById, shiftsById, canSubmitReport, sampleOnlyReport, canReviewRole,
@@ -494,6 +493,6 @@ export function useAccomplishmentReports(p: AccomplishmentReportsProps) {
     sigModalMode, setSigModalMode, isSample, busy, msg,
     inboxReports, pendingCount, selectedInboxReport, setSelectedInboxId, activeReportForMy, isLocked,
     loadReportContextIntoEditor, handleShiftChange, pullActivitiesForDate, updateEntry,
-    toggleSample, saveReport, reviewReport, sb, reports, setReports, setMsg,
+    toggleSample, saveReport, reviewReport, sb, reports, setReports, setMsg, editorLogs, inboxLogs,
   };
 }

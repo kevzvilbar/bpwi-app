@@ -11,6 +11,7 @@ import AccomplishmentFormSheet from '@/components/AccomplishmentFormSheet';
 import AccomplishmentEntryEditor from '@/components/AccomplishmentEntryEditor';
 import { SampleBadge } from '@/components/SampleBadge';
 import { Badge, DatePickerButton } from '@/components/ui';
+import type { LogReviewState } from '@/lib/accomplishment-log-review';
 import type { HeadOption, ShiftOption } from './accomplishment-types';
 
 type Props = {
@@ -50,6 +51,9 @@ type Props = {
   onRemoveEntry: (idx: number) => void;
   onTogglePreview: () => void;
   onSaveReport: (status: 'draft' | 'submitted') => void;
+  /** Review state of the log behind each row, and why the report cannot be sent yet (flagged logs). */
+  logStates?: ReadonlyMap<string, LogReviewState>;
+  sendBlockReason?: string | null;
 };
 
 export default function MyShiftReportPanel(p: Props) {
@@ -230,6 +234,7 @@ export default function MyShiftReportPanel(p: Props) {
           isLocked={p.isLocked}
           onUpdate={p.onUpdateEntry}
           onRemove={p.onRemoveEntry}
+          logStates={p.logStates}
         />
 
         <div className="report-editor-footer">
@@ -237,11 +242,16 @@ export default function MyShiftReportPanel(p: Props) {
             {p.showPreview ? 'Hide Form Preview' : 'Show Official Form Preview'}
           </button>
 
+          {p.sendBlockReason && !p.isLocked && (
+            <div role="alert" className="acc-send-block">
+              <strong>Can&apos;t send yet.</strong> {p.sendBlockReason} The report updates itself from the corrected log.
+            </div>
+          )}
           <div className="mobile-action-grid">
             <button type="button" className="btn" disabled={p.busy || p.isLocked} onClick={() => p.onSaveReport('draft')}>
               Save Draft
             </button>
-            <button type="button" className="btn btn-primary" disabled={p.busy || p.isLocked} onClick={() => p.onSaveReport('submitted')}>
+            <button type="button" className="btn btn-primary" disabled={p.busy || p.isLocked || Boolean(p.sendBlockReason)} title={p.sendBlockReason ?? undefined} onClick={() => p.onSaveReport('submitted')}>
               {p.activeReportForMy?.status === 'submitted' ? 'Update & Re-send to Head' : 'Send to Assigned Head'}
             </button>
           </div>

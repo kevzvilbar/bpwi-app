@@ -1,15 +1,30 @@
 'use client';
 
 import { ALL_FORM_COLUMNS, type AccomplishmentEntry } from '@/lib/accomplishment-form';
+import { LOG_REVIEW_STATE_LABEL, type LogReviewState } from '@/lib/accomplishment-log-review';
+import { Badge, type BadgeTone } from '@/components/ui/Badge';
 
 interface Props {
   entries: AccomplishmentEntry[];
   isLocked: boolean;
   onUpdate: (idx: number, patch: Partial<AccomplishmentEntry>) => void;
   onRemove: (idx: number) => void;
+  /** Review state of the log behind each row (by entry id); rows without a log have none. */
+  logStates?: ReadonlyMap<string, LogReviewState>;
 }
 
-export default function AccomplishmentEntryEditor({ entries, isLocked, onUpdate, onRemove }: Props) {
+const STATE_TONE: Record<LogReviewState, BadgeTone> = { verified: 'ok', awaiting: 'warn', flagged: 'danger', draft: 'neutral' };
+
+function LogStateChip({ state }: { state: LogReviewState | undefined }) {
+  if (!state) return null;
+  return (
+    <Badge tone={STATE_TONE[state]} size="sm" title="Review status of the activity log this row came from">
+      {LOG_REVIEW_STATE_LABEL[state]}
+    </Badge>
+  );
+}
+
+export default function AccomplishmentEntryEditor({ entries, isLocked, onUpdate, onRemove, logStates }: Props) {
   return (
     <>
       {/* Mobile Stacked Card Editor (<= 640px) */}
@@ -30,6 +45,7 @@ export default function AccomplishmentEntryEditor({ entries, isLocked, onUpdate,
               <strong className="u-font-size-12px">
                 Entry #{idx + 1}{row.source_activity_id ? ' · Synced' : ''}
               </strong>
+              <LogStateChip state={logStates?.get(row.id)} />
               {!isLocked && (
                 <button
                   type="button"
@@ -137,6 +153,7 @@ export default function AccomplishmentEntryEditor({ entries, isLocked, onUpdate,
             {entries.map((row, idx) => (
               <tr key={row.id}>
                 <td>
+                  <LogStateChip state={logStates?.get(row.id)} />
                   <select
                     className="input entry-table-input"
                     disabled={isLocked}

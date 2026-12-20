@@ -3,6 +3,7 @@ import {
   ACCOMPLISHMENT_REPORT_COLUMNS,
   ACCOMPLISHMENT_REPORT_COLUMNS_058,
   buildOwnActivityOrFilter,
+  DAILY_ACTIVITY_LINKED_LOG_COLUMNS,
   DAILY_ACTIVITY_REPORT_COLUMNS,
   fetchPaviaReadingsForReport,
 } from '@/lib/query-columns';
@@ -320,4 +321,24 @@ export async function deleteAccomplishmentReport(
     return { ok: false, errorMessage: 'Not deleted: only admins can delete reports, or it was already removed.' };
   }
   return { ok: true, errorMessage: null };
+}
+
+/**
+ * Looks up the logs a report was built from, by id, wherever they fall in time (so a log the operator corrected
+ * into another day is still found). Logs the caller cannot read simply do not come back. A failed lookup returns
+ * `ok: false`: callers then skip their pre-check, because the database enforces the same rules when it saves.
+ */
+export async function fetchLinkedLogs(
+  sb: SupabaseClient,
+  orgId: string,
+  ids: readonly string[],
+): Promise<{ ok: boolean; logs: DailyActivityRow[] }> {
+  if (!ids.length) return { ok: true, logs: [] };
+  const { data, error } = await sb
+    .from('daily_activities')
+    .select(DAILY_ACTIVITY_LINKED_LOG_COLUMNS)
+    .eq('organization_id', orgId)
+    .in('id', ids as string[]);
+  if (error || !Array.isArray(data)) return { ok: false, logs: [] };
+  return { ok: true, logs: data as unknown as DailyActivityRow[] };
 }

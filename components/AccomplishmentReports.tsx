@@ -149,6 +149,7 @@ export default function AccomplishmentReports(p: AccomplishmentReportsProps) {
             s.setHeadRemarksInput(r.head_remarks ?? '');
           }}
           onReviewReport={(r, decision) => void s.reviewReport(r, decision)}
+          approveBlockReason={s.selectedInboxReport?.is_sample ? null : s.inboxLogs.approveBlockReason}
           onSwitchTab={s.setTab}
           onOpenBulkPrint={() => s.setBulkPrintOpen(true)}
           allReports={s.reports}
@@ -211,6 +212,8 @@ export default function AccomplishmentReports(p: AccomplishmentReportsProps) {
           onRemoveEntry={(idx) => s.setEntries((prev) => prev.filter((_, i) => i !== idx))}
           onTogglePreview={() => s.setShowPreview((v) => !v)}
           onSaveReport={(status) => void s.saveReport(status)}
+          logStates={s.editorLogs.states}
+          sendBlockReason={s.isSample ? null : s.editorLogs.sendBlockReason}
         />
       )}
 
