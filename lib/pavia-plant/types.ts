@@ -242,6 +242,8 @@ export interface PaviaMmfUnitHealth {
   totalBackwashM3: number;
   lastBackwashDate: string | null;
   daysSinceBackwash: number | null;
+  /** Last backwash across all periods (shift history); falls back to the period value. */
+  lastEverDate?: string | null;
   latestDeltaPsi: number | null;
   latestEndTurbidityNtu: number | null;
   latestClarity: string | null;
@@ -252,6 +254,8 @@ export interface PaviaBfHousingHealth {
   mmfGroup: 'MMF 1' | 'MMF 2' | 'MMF 3' | 'MMF 4';
   lastChangedDate: string | null;
   daysSinceChange: number | null;
+  /** Last bag filter change across all periods (shift history); falls back to the period value. */
+  lastEverDate?: string | null;
   lastMode: 'new' | 'washed' | 'mixed' | 'unlogged';
   swapCount: number;
 }

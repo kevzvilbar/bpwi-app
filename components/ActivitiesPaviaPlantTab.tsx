@@ -3,6 +3,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import PaviaShiftHistory from '@/components/pavia-plant/PaviaShiftHistory';
+import PaviaEquipmentHealthCard from '@/components/pavia-plant/PaviaEquipmentHealthCard';
+import { usePaviaShiftHistory } from '@/components/pavia-plant/usePaviaShiftHistory';
+import { mergeLastEverDates } from '@/lib/pavia-plant/equipment-due';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { BAG_FILTER_ACTIVITY_TYPE } from '@/lib/bag-filter';
 import { CHEMICAL_DOSING_ACTIVITY_TYPE } from '@/lib/chemical-dosing';
@@ -251,10 +254,12 @@ export default function ActivitiesPaviaPlantTab({
     [priorReading, readings],
   );
 
+  const shiftHistory = usePaviaShiftHistory({ today, revision: historyRevision });
   const assetHealth = useMemo(
-    () => buildPaviaAssetHealth({ readings: allExistingReadings, activities, today }),
-    [allExistingReadings, activities, today],
+    () => mergeLastEverDates(buildPaviaAssetHealth({ readings: allExistingReadings, activities, today }), shiftHistory.rows),
+    [allExistingReadings, activities, today, shiftHistory.rows],
   );
+  const logEquipment = canLogActivity && operators.length ? setQuickLoggerType : undefined;
 
   const visibleRows = useMemo(
     () =>
@@ -423,10 +428,10 @@ export default function ActivitiesPaviaPlantTab({
         />
       )}
 
-      {role === 'operator' && (
-        <PaviaShiftHistory today={today} revision={historyRevision}
-          onLog={canLogActivity && operators.length ? setQuickLoggerType : undefined} />
-      )}
+      {role === 'operator' && <>
+        <PaviaEquipmentHealthCard assetHealth={assetHealth} today={today} onLog={logEquipment} />
+        <PaviaShiftHistory today={today} history={shiftHistory} showEquipment={false} onLog={logEquipment} />
+      </>}
 
       <PaviaPlantDashboard
         operatorView={role === 'operator'}

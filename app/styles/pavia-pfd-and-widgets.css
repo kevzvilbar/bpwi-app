@@ -859,3 +859,12 @@
   border-bottom: 1px dotted var(--info-fg, var(--text-secondary));
   padding-bottom: 1px;
 }
+
+/* Equipment Health card (MMF, bag filters, boosters) */
+.pavia-eq-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.pavia-eq-grid { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); }
+.pavia-eq-grid-bf { grid-template-columns: repeat(auto-fit, minmax(min(265px, 100%), 1fr)); }
+.pavia-eq-tiles { display: grid; gap: 6px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.pavia-eq-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px; }
+.pavia-eq-log { display: inline-flex; align-items: center; gap: 5px; min-height: 40px; }
+.pavia-eq-tilehead { gap: 3px 4px; align-items: center; }

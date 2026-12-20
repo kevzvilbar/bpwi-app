@@ -1,13 +1,7 @@
 'use client';
 
-import type {
-  PaviaAssetHealth,
-  PaviaBfHousingHealth,
-  PaviaPlantConfigRow,
-  PaviaStockRunwayItem,
-  PumpDutyMode,
-} from '@/lib/pavia-plant-ops';
-import { PAVIA_BAG_FILTER_HOUSING_GROUPS } from '@/lib/bag-filter';
+import type { PaviaAssetHealth, PaviaPlantConfigRow, PaviaStockRunwayItem } from '@/lib/pavia-plant-ops';
+import PaviaEquipmentHealthCard from '@/components/pavia-plant/PaviaEquipmentHealthCard';
 import PaviaProcessFlowDiagram, { type PaviaPfdWaterTotals } from '@/components/pavia-plant/PaviaProcessFlowDiagram';
 import { Badge, type BadgeTone } from '@/components/ui';
 
@@ -16,6 +10,8 @@ interface PaviaAssetHealthBoardProps {
   assetHealth: PaviaAssetHealth;
   waterTotals?: PaviaPfdWaterTotals | null;
   plantConfig?: Partial<PaviaPlantConfigRow> | null;
+  /** Operators see the equipment card at the top of the page instead. */
+  showEquipment?: boolean;
 }
 
 const RUNWAY_TONE: Record<PaviaStockRunwayItem['status'], BadgeTone> = {
@@ -25,32 +21,18 @@ const RUNWAY_TONE: Record<PaviaStockRunwayItem['status'], BadgeTone> = {
   ok: 'ok',
 };
 
-const BF_TONE: Record<PaviaBfHousingHealth['lastMode'], BadgeTone> = {
-  new: 'ok',
-  washed: 'info',
-  mixed: 'ok',
-  unlogged: 'neutral',
-};
-
-function fmtMode(m: PumpDutyMode): string {
-  if (m === 'main') return 'Main Booster';
-  if (m === 'spare') return 'Spare Booster';
-  if (m === 'both') return 'Both Running';
-  return 'Not logged';
-}
-
 /**
- * Pavia Plant consumables "Days Left" stock runway, the process flow diagram, and per-unit
- * equipment health (MMF 1-4, BF1-12, Booster/Spare alternation). Product tank levels and
- * clarifier desludge counts are rendered by the PFD itself, so they are not repeated here.
+ * Pavia Plant consumables "Days Left" stock runway, the process flow diagram, and (unless the page
+ * shows it elsewhere) the equipment health card. Tank levels and clarifier desludge counts are
+ * rendered by the PFD itself, so they are not repeated here.
  */
 export default function PaviaAssetHealthBoard({
   stockRunway,
   assetHealth,
   waterTotals = null,
   plantConfig = null,
+  showEquipment = true,
 }: PaviaAssetHealthBoardProps) {
-  const bfById = new Map(assetHealth.bfHousings.map((h) => [h.housing, h]));
 
   return (
     <div className="stack-md">
@@ -101,103 +83,7 @@ export default function PaviaAssetHealthBoard({
       {/* Visual 8-Stage Process Flow Diagram */}
       <PaviaProcessFlowDiagram assetHealth={assetHealth} waterTotals={waterTotals} plantConfig={plantConfig} />
 
-      {/* Equipment Train Health Board */}
-      <div className="card card-pad stack-sm">
-        <div>
-          <strong className="u-font-size-14px">Equipment Health (MMF, Bag Filters &amp; Boosters)</strong>
-          <div className="text-secondary-xs">
-            Live status from Backwash logs, Bag Filter swaps, and daily Plant Snapshots. Tank levels and clarifier
-            desludge counts are shown on the flow diagram above.
-          </div>
-        </div>
-
-        {/* MMF 1-4 */}
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(min(210px, 100%), 1fr))',
-            gap: 8,
-          }}
-        >
-          {assetHealth.mmfUnits.map((mmf) => (
-            <div key={mmf.unitName} className="field-subpanel stack-xs">
-              <div className="row-between-wrap">
-                <strong className="u-font-size-13px">{mmf.unitName}</strong>
-                <Badge tone={mmf.runs > 0 ? 'info' : 'neutral'} size="sm">
-                  {mmf.runs} BW
-                </Badge>
-              </div>
-              <div className="text-secondary-xs tabular-nums">
-                Last BW: <strong>{mmf.lastBackwashDate ?? 'None in period'}</strong>
-                {mmf.daysSinceBackwash !== null ? ` (${mmf.daysSinceBackwash}d ago)` : ''}
-              </div>
-              <div className="text-secondary-xs tabular-nums">
-                Vol: {mmf.totalBackwashM3.toFixed(1)} m³
-                {mmf.latestDeltaPsi !== null ? ` · ΔP: ${mmf.latestDeltaPsi} PSI` : ''}
-                {mmf.latestEndTurbidityNtu !== null ? ` · End: ${mmf.latestEndTurbidityNtu} NTU` : ''}
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {/* BF1-BF12 grouped by MMF train */}
-        <div className="stack-xs">
-          <strong className="u-font-size-12-5px">Bag Filter Housings (BF1–BF12)</strong>
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(min(265px, 100%), 1fr))',
-              gap: 8,
-            }}
-          >
-            {PAVIA_BAG_FILTER_HOUSING_GROUPS.map((grp) => (
-              <div key={grp.unitLabel} className="field-subpanel stack-xs">
-                <span className="text-secondary-xs u-font-weight-700">
-                  {grp.unitLabel} Train
-                </span>
-                <div className="u-d110ddf">
-                  {grp.housings.map((tag) => {
-                    const info = bfById.get(tag);
-                    const mode = info?.lastMode ?? 'unlogged';
-                    return (
-                      <div key={tag} className="bf-housing-tile">
-                        <div className="row-between-wrap" style={{ gap: '3px 4px', alignItems: 'center' }}>
-                          <strong className="u-font-size-12px">{tag}</strong>
-                          <Badge tone={BF_TONE[mode]} size="sm">
-                            {mode === 'unlogged'
-                              ? '—'
-                              : mode === 'new'
-                                ? 'New'
-                                : mode === 'washed'
-                                  ? 'Wash'
-                                  : 'Mix'}
-                          </Badge>
-                        </div>
-                        <span className="text-secondary-xs u-font-size-12px">
-                          {info?.lastChangedDate ? info.lastChangedDate.slice(5) : 'No log'}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Booster / spare alternation (tank levels and desludge counts live on the PFD) */}
-        <div className="field-subpanel stack-xs">
-          <strong className="u-font-size-12-5px">Booster &amp; Spare Pump Alternation</strong>
-          <div className="text-secondary-xs tabular-nums">
-            Pre-MMF: <strong>{fmtMode(assetHealth.preMmfPumpCounts.latest)}</strong> (Main{' '}
-            {assetHealth.preMmfPumpCounts.main}d · Spare {assetHealth.preMmfPumpCounts.spare}d)
-          </div>
-          <div className="text-secondary-xs tabular-nums">
-            Distribution: <strong>{fmtMode(assetHealth.distPumpCounts.latest)}</strong> (Main{' '}
-            {assetHealth.distPumpCounts.main}d · Spare {assetHealth.distPumpCounts.spare}d)
-          </div>
-        </div>
-      </div>
+      {showEquipment && <PaviaEquipmentHealthCard assetHealth={assetHealth} />}
     </div>
   );
 }

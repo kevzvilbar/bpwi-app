@@ -1,17 +1,15 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { ChevronDown, Filter, Plus, RefreshCw, Waves } from 'lucide-react';
-import { fetchPaviaShiftHistory } from '@/lib/pavia-shift-history-api';
-import type { Database } from '@/lib/supabase/database.types';
+import { ChevronDown, Plus, RefreshCw } from 'lucide-react';
+import { usePaviaShiftHistory, type PaviaShiftHistoryEntry, type PaviaShiftHistoryState } from '@/components/pavia-plant/usePaviaShiftHistory';
 import { formatDateOnly, fmtTimeManila } from '@/lib/date';
 import { BAG_FILTER_ACTIVITY_TYPE, PAVIA_BAG_FILTER_HOUSINGS } from '@/lib/bag-filter';
 import { PAVIA_MMF_UNITS } from '@/lib/backwash-units';
 
-type Entry = Database['public']['Functions']['pavia_shift_history']['Returns'][number];
+type Entry = PaviaShiftHistoryEntry;
 const equipment = [
-  { task: BAG_FILTER_ACTIVITY_TYPE, title: 'Bag filter replacement', units: PAVIA_BAG_FILTER_HOUSINGS, Icon: Filter },
-  { task: 'backwash', title: 'MMF backwash', units: PAVIA_MMF_UNITS, Icon: Waves },
+  { task: BAG_FILTER_ACTIVITY_TYPE, title: 'Bag filter replacement', units: PAVIA_BAG_FILTER_HOUSINGS },
+  { task: 'backwash', title: 'MMF backwash', units: PAVIA_MMF_UNITS },
 ];
 const otherTasks = [
   ['water_sampling', 'Water sample'], ['pump_monitoring', 'Pump monitoring'],
@@ -31,64 +29,29 @@ export function Recorded({ entry, today }: { entry?: Pick<Entry, 'log_date' | 'f
   );
 }
 
-export default function PaviaShiftHistory({ today, revision = 0, onLog }: {
+export default function PaviaShiftHistory({ today, revision = 0, onLog, history, showEquipment = true }: {
   today: string;
   revision?: number;
   onLog?: (type: string) => void;
+  /** Shared state from a parent that already loads shift history; otherwise this loads its own. */
+  history?: PaviaShiftHistoryState;
+  /** Off on the Pavia page, where the Equipment Health card already covers MMF and bag filters. */
+  showEquipment?: boolean;
 }) {
-  const [refresh, setRefresh] = useState(0);
-  const [rows, setRows] = useState<Entry[] | null>(null);
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(true);
-
-  useEffect(() => {
-    let active = true;
-    let request = 0;
-    async function load() {
-      const current = ++request;
-      setBusy(true);
-      try {
-        const result = await fetchPaviaShiftHistory();
-        if (!active || current !== request) return;
-        if (result.error || !Array.isArray(result.data)) {
-          if (['PGRST202', '42883'].includes(result.error?.code ?? '')) {
-            setError('Shift history needs database migration 095. Please contact your administrator.');
-            return;
-          }
-          throw new Error('History unavailable');
-        }
-        setRows(result.data);
-        setError('');
-      } catch {
-        if (active && current === request) setError('Could not refresh shift history. Check your connection and retry.');
-      } finally {
-        if (active && current === request) setBusy(false);
-      }
-    }
-    const reload = () => { if (!document.hidden) void load(); };
-    void load();
-    window.addEventListener('online', reload);
-    window.addEventListener('bpwi-offline-activity-synced', reload);
-    document.addEventListener('visibilitychange', reload);
-    return () => {
-      active = false;
-      window.removeEventListener('online', reload);
-      window.removeEventListener('bpwi-offline-activity-synced', reload);
-      document.removeEventListener('visibilitychange', reload);
-    };
-  }, [today, refresh, revision]);
+  const own = usePaviaShiftHistory({ today, revision, enabled: !history });
+  const { rows, error, busy, refresh } = history ?? own;
 
   return (
     <section className="card shift-history no-print" aria-label="Pavia shift history" aria-busy={busy}>
       <div className="shift-history-title">
         <strong>Last logged at Pavia</strong>
-        <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setRefresh(n => n + 1)}>
+        <button type="button" className="btn btn-sm" disabled={busy} onClick={refresh}>
           <RefreshCw size={15} aria-hidden="true" /> {busy ? 'Loading…' : 'Refresh'}
         </button>
       </div>
       {error && <p role="status">{error} {rows && 'Showing the previous results.'}</p>}
       {rows && <>
-        {equipment.map(({ task, title, units, Icon }) => {
+        {showEquipment && equipment.map(({ task, title, units }) => {
           const matches = rows.filter(row => row.task === task).sort((a, b) =>
             b.log_date.localeCompare(a.log_date) || (b.finished_at ?? '').localeCompare(a.finished_at ?? '')
           );
@@ -99,7 +62,6 @@ export default function PaviaShiftHistory({ today, revision = 0, onLog }: {
             <div className="shift-equipment" key={task}>
               <details>
                 <summary>
-                  <Icon size={20} aria-hidden="true" />
                   <span>
                     <strong>{title}</strong>
                     <Recorded entry={latest} today={today} />
@@ -126,7 +88,15 @@ export default function PaviaShiftHistory({ today, revision = 0, onLog }: {
           <summary>Water checks, chemicals &amp; desludging <ChevronDown size={18} aria-hidden="true" /></summary>
           <dl>
             {otherTasks.map(([task, label]) => (
-              <div key={task}><dt>{label}</dt><dd><Recorded entry={rows.find(row => row.task === task)} today={today} /></dd></div>
+              <div key={task} className="shift-task">
+                <dt>{label}</dt>
+                <dd>
+                  <Recorded entry={rows.find(row => row.task === task)} today={today} />
+                  {onLog && <button className="btn btn-sm" type="button" aria-label={'Log ' + label} onClick={() => onLog(task)}>
+                    <Plus size={15} aria-hidden="true" />Log
+                  </button>}
+                </dd>
+              </div>
             ))}
           </dl>
         </details>

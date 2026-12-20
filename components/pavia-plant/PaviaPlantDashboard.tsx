@@ -391,7 +391,7 @@ export default function PaviaPlantDashboard({
             <PaviaAssetHealthBoard
               stockRunway={stockRunway}
               assetHealth={assetHealth}
-              plantConfig={plantConfig}
+              plantConfig={plantConfig} showEquipment={!operatorView}
               waterTotals={{
                 intakeRawM3: totals.intakeRawM3,
                 preMmfM3: totals.preMmfM3,

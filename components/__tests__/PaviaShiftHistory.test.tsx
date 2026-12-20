@@ -30,6 +30,21 @@ it('shows Manila dates, keeps unit lists folded and opens the right logger', asy
   expect(units).toBeVisible();
 });
 
+it('can hide MMF and bag filter rows (the Pavia page has Equipment Health) and still logs the other tasks', async () => {
+  const onLog = vi.fn();
+  rpc.mockResolvedValueOnce({ data: [
+    { task: 'bag_filter_replacement', unit_name: 'BF1', log_date: '2026-12-03', finished_at: null },
+    { task: 'chlorine_refill', unit_name: '', log_date: '2026-12-02', finished_at: null },
+  ] });
+  render(<PaviaShiftHistory today="2026-12-03" onLog={onLog} showEquipment={false} />);
+  expect(await screen.findByText('Chlorine refill')).toBeInTheDocument();
+  expect(screen.queryByText('MMF backwash')).toBeNull();
+  expect(screen.queryByText('Bag filter replacement')).toBeNull();
+  fireEvent.click(screen.getByText(/Water checks, chemicals/));
+  fireEvent.click(screen.getByRole('button', { name: 'Log Chlorine refill' }));
+  expect(onLog).toHaveBeenCalledWith('chlorine_refill');
+});
+
 it('identifies a missing migration and retries without inventing dates', async () => {
   rpc.mockResolvedValueOnce({ error: { code: 'PGRST202' } }).mockResolvedValueOnce({ data: [] });
   render(<PaviaShiftHistory today="2026-12-03" />);
