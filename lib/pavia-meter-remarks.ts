@@ -156,6 +156,15 @@ export function getOpenRemarksByMeter(
   return map;
 }
 
+/** Open Stuck or Damaged remarks by meter key: those meters have no trustworthy reading. */
+export function getBrokenMeterRemarks(remarks: readonly PaviaMeterRemarkRow[]): Map<string, PaviaMeterRemarkRow> {
+  const broken = new Map<string, PaviaMeterRemarkRow>();
+  for (const [key, remark] of getOpenRemarksByMeter(remarks)) {
+    if (isRepairableRemarkStatus(remark.status)) broken.set(key, remark);
+  }
+  return broken;
+}
+
 /** Remarks that apply to a specific operating day, at most one per meter (the latest start wins). */
 export function getActiveRemarksForDate(
   remarks: readonly PaviaMeterRemarkRow[],

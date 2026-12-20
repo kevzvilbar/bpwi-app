@@ -5,7 +5,6 @@ import { formatShortDayDate } from '@/lib/date';
 import { buildDailyMeterSeries } from '@/lib/sparklines';
 import {
   formatPhp,
-  resolvePaviaMeterLabel,
   type PaviaAssetHealth,
   type PaviaPlantAlert,
   type PaviaPlantConfigRow,
@@ -13,6 +12,8 @@ import {
   type PaviaStockRunwayItem,
 } from '@/lib/pavia-plant-ops';
 import PaviaAssetHealthBoard from '@/components/pavia-plant/PaviaAssetHealthBoard';
+import PaviaIntakeDistributionKpis from '@/components/pavia-plant/PaviaIntakeDistributionKpis';
+import type { PaviaMeterRemarkRow } from '@/lib/pavia-meter-remarks';
 import PaviaChartsPanel from '@/components/pavia-plant/charts/PaviaChartsPanel';
 import WaterQualityTrendChart from '@/components/WaterQualityTrendChart';
 import { AlertBanner, Badge, ChipButton, Sparkline, StatCard } from '@/components/ui';
@@ -41,6 +42,8 @@ interface PaviaPlantDashboardProps {
   logSlot?: ReactNode;
   logFirst?: boolean;
   operatorView?: boolean;
+  /** Meters with an open Stuck or Damaged remark, by meter key. */
+  brokenMeters?: ReadonlyMap<string, PaviaMeterRemarkRow>;
 }
 
 /**
@@ -60,6 +63,7 @@ export default function PaviaPlantDashboard({
   view = 'all',
   logSlot,
   logFirst = false, operatorView = false,
+  brokenMeters,
 }: PaviaPlantDashboardProps) {
   const { totals, compliance, days } = summary;
   const [missingOpen, setMissingOpen] = useState(false);
@@ -260,33 +264,12 @@ export default function PaviaPlantDashboard({
       <div
         className="u-6f82f3b"
       >
-        <StatCard
-          label="Distribution Volume"
-          value={`${fmtNum(totals.distributionM3, 1)} m³`}
-          subtitle={
-            <>
-              {totals.belcyCommercialDaysCount > 0 || totals.belcyCommercialM3 > 0 ? (
-                <>
-                  {resolvePaviaMeterLabel(plantConfig, 'belcy_commercial_m3', { short: true })}:{' '}
-                  <strong>{fmtNum(totals.belcyCommercialM3, 1)} m³</strong> ·{' '}
-                </>
-              ) : null}
-              Free Water: <strong>{fmtNum(totals.freeWaterM3, 1)} m³</strong> · Total Delivered:{' '}
-              <strong>{fmtNum(totals.totalDeliveredM3, 1)} m³</strong>
-            </>
-          }
-          sparkline={<Sparkline points={distSeries} label="Distribution meter trend" unit="m³" tone="accent" />}
-        />
-        <StatCard
-          label="Intake Raw & Recovery"
-          value={`${fmtNum(totals.intakeRawM3, 1)} m³`}
-          subtitle={
-            totals.recoveryPct !== null
-              ? `${totals.recoveryPct.toFixed(1)}% Total Recovery (${totals.distributionRecoveryPct?.toFixed(1) ?? '—'}% Dist)`
-              : 'Need consecutive readings for delta'
-          }
-          subtitleTone={totals.recoveryPct !== null && totals.recoveryPct < 75 ? 'warn' : 'ok'}
-          sparkline={<Sparkline points={intakeSeries} label="Intake raw water trend" unit="m³" tone="ok" />}
+        <PaviaIntakeDistributionKpis
+          totals={totals}
+          plantConfig={plantConfig}
+          distSeries={distSeries}
+          intakeSeries={intakeSeries}
+          brokenMeters={brokenMeters}
         />
         <StatCard
           label="Clarifier / Settling Loss"

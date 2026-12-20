@@ -2,6 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   getActiveRemarksForDate,
+  getBrokenMeterRemarks,
   getOpenRemarksByMeter,
   isMissingPaviaRemarksColumnError,
   isMissingPaviaRemarksTableError,
@@ -196,5 +197,18 @@ describe('pavia-meter-remarks pure helpers', () => {
     assert.equal(confirmed.error, null);
     assert.equal(confirmed.data?.id, 'rem-draft-1');
     assert.equal(confirmed.data?.resolution_note, null);
+  });
+});
+
+describe('getBrokenMeterRemarks', () => {
+  it('keeps open Stuck and Damaged remarks and drops reading errors, no flow and resolved ones', () => {
+    const broken = getBrokenMeterRemarks([
+      mkRemark({ id: 'a', meter_key: 'distribution_m3', status: 'damaged' }),
+      mkRemark({ id: 'b', meter_key: 'intake_raw_m3', status: 'stuck' }),
+      mkRemark({ id: 'c', meter_key: 'pre_mmf_m3', status: 'reading_error' }),
+      mkRemark({ id: 'd', meter_key: 'post_bf_product_m3', status: 'no_flow' }),
+      mkRemark({ id: 'e', meter_key: 'power_meter_kwh', status: 'damaged', resolved_at: '2026-12-10T00:00:00Z' }),
+    ]);
+    assert.deepEqual([...broken.keys()].sort(), ['distribution_m3', 'intake_raw_m3']);
   });
 });

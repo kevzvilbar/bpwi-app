@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import { formatShortDayDate } from '@/lib/date';
 import type { JobOrderRow } from '@/lib/activity-types';
 import { formatMeterJoStatusLabel } from '@/lib/pavia-meter-jo';
@@ -35,11 +36,35 @@ export default function PaviaMeterRemarkStrip({
   onCreateJobOrder,
 }: PaviaMeterRemarkStripProps) {
   const open = [...getOpenRemarksByMeter(remarks).values()].sort((a, b) => a.meter_key.localeCompare(b.meter_key));
+  const [expanded, setExpanded] = useState(true);
+  // Several flagged meters would fill a phone screen; start as one summary line there.
+  useEffect(() => {
+    if (window.innerWidth <= 640) setExpanded(false);
+  }, []);
   if (open.length === 0) return null;
+
+  const labels = open.map((r) => resolvePaviaMeterShortLabel(r.meter_key, plantConfig as PaviaPlantConfigRow | null));
+  const statuses = new Set(open.map((r) => r.status));
+  const sharedStatus = statuses.size === 1 ? PAVIA_METER_REMARK_STATUS_LABELS[open[0].status] : null;
+  const collapsible = open.length > 1;
 
   return (
     <section className="pavia-remark-strip" aria-label="Open meter remarks">
-      {open.map((remark) => {
+      {collapsible && (
+        <button
+          type="button"
+          className="pavia-remark-summary"
+          aria-expanded={expanded}
+          onClick={() => setExpanded((v) => !v)}
+        >
+          <span className={`pavia-remark-dot${open.some((r) => isRepairableRemarkStatus(r.status)) ? ' is-repairable' : ''}`} aria-hidden="true" />
+          <strong>{open.length} meters flagged</strong>
+          <span className="pavia-remark-summary-meters">{labels.join(' · ')}</span>
+          {sharedStatus && <span className="pavia-remark-status is-repairable">{sharedStatus}</span>}
+          <span aria-hidden="true">{expanded ? '▴' : '▾'}</span>
+        </button>
+      )}
+      {(!collapsible || expanded) && open.map((remark) => {
         const meter = resolvePaviaMeterShortLabel(remark.meter_key, plantConfig as PaviaPlantConfigRow | null);
         const statusLabel = PAVIA_METER_REMARK_STATUS_LABELS[remark.status];
         const repairable = isRepairableRemarkStatus(remark.status);

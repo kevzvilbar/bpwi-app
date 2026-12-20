@@ -37,6 +37,7 @@ import PaviaPlantDailyLogSection from '@/components/pavia-plant/PaviaPlantDailyL
 import { usePaviaMeterRemarks } from '@/components/pavia-plant/usePaviaMeterRemarks';
 import { AlertBanner, SegmentedTabs } from '@/components/ui';
 import PaviaMeterRemarkStrip from '@/components/pavia-plant/PaviaMeterRemarkStrip';
+import { getBrokenMeterRemarks } from '@/lib/pavia-meter-remarks';
 
 const PaviaDailyReadingModal = dynamic(() => import('@/components/pavia-plant/PaviaDailyReadingModal'), { ssr: false });
 const PumpFrequencyMonitorModal = dynamic(() => import('@/components/pump/PumpFrequencyMonitorModal'), { ssr: false });
@@ -214,6 +215,7 @@ export default function ActivitiesPaviaPlantTab({
     return () => window.removeEventListener('bpwi-pavia-reading-synced', onSynced);
   }, [loadData]);
 
+  const brokenMeters = useMemo(() => getBrokenMeterRemarks(remarksCtrl.remarks), [remarksCtrl.remarks]);
   const summary = useMemo(
     () =>
       buildPaviaPlantSummary({
@@ -435,6 +437,7 @@ export default function ActivitiesPaviaPlantTab({
 
       <PaviaPlantDashboard
         operatorView={role === 'operator'}
+        brokenMeters={brokenMeters}
         view={activeView}
         logFirst={!canViewAnalysis}
         summary={summary}
