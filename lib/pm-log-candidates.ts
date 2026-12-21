@@ -12,6 +12,7 @@ export interface PmLinkTask {
   activity_type: string;
   title: string;
   locations: string[];
+  locationIds?: readonly string[];
   scheduled_date: string;
   status: string;
 }
@@ -36,8 +37,14 @@ export interface PmLinkCandidate<L extends PmLinkLog = PmLinkLog> {
   offsetDays: number;
   /** The log's site is the PM's location (or part of it). */
   siteMatch: boolean;
+  verifiedSite?: boolean;
   /** Set when choosing this log moves it off another PM (e.g. a log made on the 17th that was linked to the 24th). */
   movesFrom: PmLinkedElsewhere | null;
+}
+
+function sameSite(task: PmLinkTask, log: PmLinkLog) {
+  if (log.location_id && task.locationIds?.length) return task.locationIds.includes(log.location_id);
+  return task.locations.some(loc => siteMatchesPmLocation(loc, log.site_or_well));
 }
 
 type PmActivityTypes = Array<{ code: string; label: string; short_label?: string }>;
@@ -58,7 +65,8 @@ export function rankPmLinkCandidates<L extends PmLinkLog>(
     .map((log) => ({
       log,
       offsetDays: daysBetween(task.scheduled_date, log.activity_date),
-      siteMatch: task.locations.some((loc) => siteMatchesPmLocation(loc, log.site_or_well)),
+      siteMatch: sameSite(task, log),
+      verifiedSite: !!log.location_id && !!task.locationIds?.includes(log.location_id),
       movesFrom: log.pm_task_id && log.pm_task_id !== task.id ? (log.linkedPm ?? null) : null,
     }))
     .sort(
@@ -103,7 +111,7 @@ export function explainSkippedPmLogs<L extends PmLinkLog>(
     .filter(
       (l) =>
         Math.abs(daysBetween(task.scheduled_date, l.activity_date)) <= 3 &&
-        task.locations.some((loc) => siteMatchesPmLocation(loc, l.site_or_well)),
+        sameSite(task, l),
     )
     .flatMap((log) => {
       const reason = skipReason(task, log, pmActivityTypes);

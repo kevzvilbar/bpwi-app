@@ -180,7 +180,7 @@ export function MobileViewHeaderAndTasks(p: MobileViewHeaderAndTasksProps) {
                 onClick={() => {
                   if (!p.nextUpTask) return;
                   p.onOpenLinkedLog({
-                    id: p.nextUpTask.id,
+                    id: p.nextUpTask.id, scheduled_date: p.nextUpTask.scheduled_date,
                     title: p.nextUpTask.title,
                     activity_type: p.nextUpTask.activity_type,
                     locations: p.nextUpTask.locations,

@@ -1,5 +1,6 @@
 'use client';
 import ActivityTypeField from './activities/ActivityTypeField';
+import { usePmSelection } from './activity-logger/usePmSelection';
 import { currentMeterType } from '@/lib/meter-registry';
 
 import { useEffect, useState } from 'react';
@@ -48,6 +49,7 @@ const STRUCTURED_MODAL_ACTIVITY_TYPES = new Set([
 /** Modal dialog for logging or editing field activities, linked PM completions, and Job Order fulfillments. */
 export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
   const f = useActivityLoggerForm(p);
+  const pm = usePmSelection(p, f);
   const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
   const [sigModalOpen, setSigModalOpen] = useState(false);
 
@@ -79,7 +81,7 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
         open={p.open}
         onClose={handleAttemptClose}
         asForm
-        onSubmit={f.handleSubmit}
+        onSubmit={e => f.handleSubmit(e, pm.task)}
         size={modalSize}
         busy={f.submitting}
         titleId="activity-logger-title"
@@ -108,7 +110,7 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
               <button type="button" className="btn" onClick={handleAttemptClose} disabled={f.submitting}>
                 Cancel
               </button>
-              <button type="submit" className="btn btn-primary" disabled={f.submitting || f.uploadingPhoto}>
+              <button type="submit" className="btn btn-primary" disabled={f.submitting || f.uploadingPhoto || pm.blocked}>
                 {f.submitting
                   ? 'Saving Activity…'
                   : p.editingActivity
@@ -325,6 +327,8 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
           setShowAllOps={f.setShowAllOps}
         />
 
+        {pm.field}
+        {pm.confirmation}
         <ActivityCategoryFields
           activityType={f.activityType}
           fields={f.details}

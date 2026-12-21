@@ -87,7 +87,7 @@ export default function PmLinkLogButton({ task, activityTypes }: Props) {
                   <strong>{c.log.activity_date}</strong> · {c.log.site_or_well || 'No site'}
                   <br />
                   <span className="text-muted-sm">{describeOffset(c.offsetDays)}</span>{' '}
-                  {c.siteMatch && <Badge tone="ok" size="sm">Same site</Badge>}{' '}
+                  {c.verifiedSite ? <Badge tone="ok" size="sm">Same site</Badge> : <Badge tone="warn" size="sm">{c.siteMatch ? 'Check site name' : 'Check location'}</Badge>}{' '}
                   {c.movesFrom && <Badge tone="warn" size="sm">Moves from the PM of {c.movesFrom.scheduled_date}</Badge>}{' '}
                   <Badge tone="neutral" size="sm">{c.log.status}</Badge>
                 </span>

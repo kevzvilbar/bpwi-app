@@ -1,6 +1,6 @@
 # Supabase Migrations (`bpwi-app`)
 
-Migrations in this folder are strictly numbered (`001`–`099`) and verified by `npm test` (`lib/__tests__/migrations.test.ts`), which checks:
+Migrations in this folder are strictly numbered (`001`–`100`) and verified by `npm test` (`lib/__tests__/migrations.test.ts`), which checks:
 - Sequential numbering with no gaps or duplicates.
 - Documentation drift: every `001`–`NNN` range and "latest migration" reference in this file, the root `README.md`, and `HANDOVER.md` matches the newest file on disk, and every `NNN_name.sql` filename they cite exists. When you add a migration, update those references in the same PR.
 - Every newly created table enables Row Level Security (`ENABLE ROW LEVEL SECURITY`).
@@ -14,7 +14,7 @@ supabase db push
 ```
 
 ### Option B — Supabase SQL Editor (Manual Fallback)
-Run each file in ascending numeric order (`001_init.sql` → `099_shared_meters.sql`). All migrations are written idempotently (`IF NOT EXISTS`, `CREATE OR REPLACE`, `DROP POLICY IF EXISTS`).
+Run each file in ascending numeric order (`001_init.sql` → `100_pm_site_identity.sql`). All migrations are written idempotently (`IF NOT EXISTS`, `CREATE OR REPLACE`, `DROP POLICY IF EXISTS`).
 
 ## Optional Local Seeds
 Org-chart structural templates do not commit employee names in migrations. To assign local directory names outside version control, copy `supabase/seeds/org_chart.example.sql` to `supabase/seeds/org_chart.local.sql` (gitignored) or assign holders in `/org-chart`.
@@ -110,3 +110,4 @@ Org-chart structural templates do not commit employee names in migrations. To as
 - `097`: Adds pressure monitoring to saved sites and stamps the point, service area and minimum PSI on logs.
 - `098`: Daily well readings and genset tank balances. Configure linked wells in NWRB before logging official readings.
 - `099`: Shared operational meter registry, Pavia daily linkage and Wakeboard distribution and Network A points.
+- `100`: Resolve submitted locations by ID and complete matched PM tasks and activity links in one transaction.

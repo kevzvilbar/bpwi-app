@@ -26,7 +26,7 @@ const pmLocationInsertSingleMock = vi.fn<() => PmLocationInsertResult>();
 const pmLocationInsertPayloads: Record<string, unknown>[] = [];
 const pmUpdateEqMock = vi.fn<(col: string, val: string) => UpdateResult>();
 const pmUpdateMock = vi.fn((_values: Record<string, unknown>) => ({
-  eq: pmUpdateEqMock,
+  eq: (col:string, id:string) => ({eq: () => ({select:()=>pmUpdateEqMock(col,id)})}),
 }));
 const joUpdateEqMock = vi.fn<(col: string, val: string) => UpdateResult>();
 const joUpdateMock = vi.fn((_values: Record<string, unknown>) => ({
@@ -915,6 +915,22 @@ describe('ActivityLoggerModal', () => {
     { id: 'loc-2', name: 'Wakeboard Plant', sort_order: 1 },
     { id: 'loc-3', name: 'BAR Phase 2', sort_order: 2 },
   ];
+
+  it('keeps the chosen PM date and requires confirmation for earlier work', async () => {
+    const user = userEvent.setup();
+    const modal = (open: boolean) => <ActivityLoggerModal {...loggerProps} open={open}
+      pmLocations={SAVED_PM_LOCATIONS} onClose={vi.fn()} onSaved={vi.fn()}
+      linkedPmTask={{ ...LINKED_PM, locations: ['BAR Phase 2'], scheduled_date: '2026-04-17' }} />;
+    const { rerender } = render(modal(true));
+    const submit = screen.getByRole('button', { name: /Log Activity & Complete PM/i });
+    expect(submit).toBeDisabled();
+    const confirm = await screen.findByRole('checkbox', { name: /Confirm this work/i });
+    await user.click(confirm);
+    expect(submit).toBeEnabled();
+    rerender(modal(false));
+    rerender(modal(true));
+    expect(screen.getByRole('button', { name: /Log Activity & Complete PM/i })).toBeDisabled();
+  });
 
   it('requires selecting Well / Pump / Site * from Saved PM Locations', async () => {
     const user = userEvent.setup();

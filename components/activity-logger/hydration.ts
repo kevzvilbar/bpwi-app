@@ -218,7 +218,7 @@ export function computeNewFormDefaults(
           desludging: { ...INITIAL_DESLUDGING_STATE, units: pmUnits },
         };
       }
-    } else if (pmLocs.length === 1 && !props.linkedPmTask.asset) {
+    } else if (pmLocs.length === 1) {
       const matched = resolveSavedLocation(initCatalog, pmLocs[0]);
       if (matched) {
         initialSite = matched.name;
@@ -227,8 +227,7 @@ export function computeNewFormDefaults(
         legacyAllowed = [pmLocs[0]];
       }
     } else {
-      initialSite = [pmLocs.join(', '), props.linkedPmTask.asset].filter(Boolean).join(' · ');
-      if (initialSite) legacyAllowed = [initialSite];
+      initialSite = ''; // A multi-site task needs one explicit saved site.
     }
   } else if (props.initialSiteOrWell) {
     initialSite = props.initialSiteOrWell;

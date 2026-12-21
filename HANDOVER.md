@@ -4,6 +4,12 @@
 **Product:** **Plant Operations** (`BP Waterworks, Inc.`)  
 **Stack:** Next.js 16 (App Router, React 19, strict TypeScript), Supabase (PostgreSQL, Auth, Storage, Realtime), MapLibre GL (`maplibre-gl`), Vercel
 
+### PM links (migration 100)
+
+Use the saved location ID and the task locations in pm_task_locations. The task card keeps its own ID. Confirm the scheduled and performed dates for early or late work. Standalone activities can match one planned task at the same site, on the same day and of the corresponding activity type. Adjacent dates require explicit selection. Asset labels are separate from sites.
+
+Sync from logs only fills unlinked, unambiguous matches. It leaves existing links in place. For unresolved history, open the intended task in PM Plan and use Link log. The operation uses the caller's normal permissions. No backfill rewrites existing signed logs.
+
 ### Shared operational meters (migration 099)
 
 Apply 099 after 098 before enabling the updated forms. Check **Sites & Wells → Meters** as a manager or admin. Confirm the serial and multiplier for each Wakeboard Plant meter (Distribution and Network A). These start at ×1 with no scheduled time. Each uses its own daily register. Wakeboard Wells 1 and 2 remain separate NWRB sources. Pavia meter definitions follow Plant settings. Add other standalone points at their saved locations, once per physical meter. Customer billing remains external.
@@ -29,18 +35,19 @@ This document is the day-one operational handover for incoming maintainers. It c
 - **Setup, env vars & local bootstrap:** [`README.md`](README.md)
 - **Security model, single-tenant architecture, RLS, triggers & RBAC matrix:** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 - **Photo retention & telemetry PII scrub policy:** [`docs/PRIVACY_AND_RETENTION.md`](docs/PRIVACY_AND_RETENTION.md)
-- **Full SQL migration index (`001`–`099`):** [`supabase/migrations/README.md`](supabase/migrations/README.md)
+- **Full SQL migration index (`001`–`100`):** [`supabase/migrations/README.md`](supabase/migrations/README.md)
 
 ---
 
 ## 1. Current Release State & Deployment Action Items
 
-- **Latest database migration:** [`supabase/migrations/099_shared_meters.sql`](supabase/migrations/099_shared_meters.sql)
-- **Action required before deploying frontend:** Apply migrations through `099` via `supabase db push` or the Supabase SQL Editor (full index in [`supabase/migrations/README.md`](supabase/migrations/README.md)). Recent milestone summary:
+- **Latest database migration:** [`supabase/migrations/100_pm_site_identity.sql`](supabase/migrations/100_pm_site_identity.sql)
+- **Action required before deploying frontend:** Apply migrations through `100` via `supabase db push` or the Supabase SQL Editor (full index in [`supabase/migrations/README.md`](supabase/migrations/README.md)). Recent milestone summary:
 
 | Migration(s) | Key Change & Deployment Notes |
 | --- | --- |
 | `095` | Shows operators the latest Pavia maintenance dates across shifts, including individual bag housings and MMF units. |
+| `100` | Saved site identity and transactional automatic PM linking. |
 | `099` | Shared meter registry, official readings, spot checks and meter repair outcomes. |
 | `098` | Daily well registers, automatic NWRB months and separate genset tank events. |
 | `097` | Adds named network pressure points and records the applicable minimum with each reading. |

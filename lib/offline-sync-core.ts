@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { rowAlreadyMatchesPatch } from './offline-patch.ts';
 import { resolveReportInsertConflict } from './offline-sync-report-conflict.ts';
 import { buildPmActualPerformerIds } from './pm-credit.ts';
-import { autoLinkPmForActivity, resolveOfflinePmTaskId } from './pm-activity-sync-api.ts';
+import { autoLinkPmForActivity } from './pm-activity-sync-api.ts';
 import {
   ACCOMPLISHMENT_REPORT_COLUMNS,
   ACCOMPLISHMENT_REPORT_COLUMNS_058,
@@ -209,18 +209,8 @@ export async function syncQueuedActivity(
   if (typeof body.id !== 'string' || !body.id) body.id = newClientId();
   const isSample = body.is_sample === true;
   const activityDate = typeof body.activity_date === 'string' ? body.activity_date : null;
-  let pmTaskId = !isSample && typeof body.pm_task_id === 'string' ? body.pm_task_id : null;
-  if (pmTaskId && activityDate) {
-    const resolved = await resolveOfflinePmTaskId(sb, {
-      pmTaskId,
-      activityDate,
-      activityType: typeof body.activity_type === 'string' ? body.activity_type : '',
-      siteOrWell: typeof body.site_or_well === 'string' ? body.site_or_well : null,
-    });
-    pmTaskId = resolved.pmTaskId;
-    body.pm_task_id = pmTaskId;
-  }
-
+  // The queue retains the exact PM chosen in the form, including early or late work.
+  const pmTaskId = !isSample && typeof body.pm_task_id === 'string' ? body.pm_task_id : null;
   let ins = await sb.from('daily_activities').insert(body).select(DAILY_ACTIVITY_LIST_COLUMNS).single();
   if (ins.error && isMissingWave2SyncColumnError(ins.error)) {
     ins = await sb
@@ -247,7 +237,10 @@ export async function syncQueuedActivity(
 
   // Side effects are re-run on retry; they only move a task/job order forward, never duplicate rows.
   // Never mark real PM tasks or job orders completed when syncing a 24h sample log.
-  const effectivePmTaskId = !isSample && typeof row.pm_task_id === 'string' ? row.pm_task_id : pmTaskId;
+  if (!isSample && pmTaskId && 'pm_task_id' in row && row.pm_task_id !== pmTaskId) {
+    throw new Error('Conflict: saved activity has a different PM link. Check PM Plan.');
+  }
+  const effectivePmTaskId = pmTaskId;
   if (effectivePmTaskId) {
     const notes = typeof payload.notes === 'string' ? payload.notes : '';
     const type = typeof payload.activity_type === 'string' ? payload.activity_type : 'activity';
@@ -259,11 +252,12 @@ export async function syncQueuedActivity(
       .from('pm_tasks')
       .update(performedBy.length > 0 ? { ...basePmPatch, completed_by_operator_ids: performedBy } : basePmPatch)
       .eq('id', effectivePmTaskId)
-      .neq('status', 'done');
+      .eq('status', 'planned');
     if (r.error) throw new Error(r.error.message);
-  } else if (!isSample && activityDate && typeof row.id === 'string' && typeof row.activity_type === 'string') {
+  } else if (!isSample && !row.pm_task_id && activityDate && typeof row.id === 'string' && typeof row.activity_type === 'string') {
     await autoLinkPmForActivity(sb, {
       id: row.id, activity_type: row.activity_type, activity_date: activityDate, pm_task_id: null, is_sample: false,
+      location_id: typeof body.location_id === 'string' ? body.location_id : null,
       site_or_well: typeof row.site_or_well === 'string' ? row.site_or_well : null,
       status: typeof row.status === 'string' ? row.status : 'submitted',
       lead_operator_id: typeof row.lead_operator_id === 'string' ? row.lead_operator_id : null,

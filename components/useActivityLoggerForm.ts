@@ -453,10 +453,10 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
     e.target.value = '';
   }
 
-  async function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent, linkedPmTask: ActivityLoggerModalProps['linkedPmTask'] = p.linkedPmTask) {
     e.preventDefault();
     await submitActivityLoggerForm({
-      props: p, activityType, isPaviaOnlyActivity: loc.isPaviaOnlyActivity,
+      props: { ...p, linkedPmTask }, activityType, isPaviaOnlyActivity: loc.isPaviaOnlyActivity,
       paviaPlantSiteName: loc.paviaPlantSiteName, siteOrWell,
       locationCatalog: loc.locationCatalog, legacyAllowedSites,
       canManagePmLocations: loc.canManagePmLocations, selectedGensetId,

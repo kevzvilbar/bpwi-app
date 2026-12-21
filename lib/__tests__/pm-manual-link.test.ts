@@ -29,6 +29,17 @@ function log(over: Partial<PmLinkLog> = {}): PmLinkLog {
 }
 
 describe('rankPmLinkCandidates', () => {
+  it('trusts saved IDs across renames and distinguishes conflicting IDs from legacy hints', () => {
+    const candidates = rankPmLinkCandidates({ ...task, locationIds: ['plant'] }, [
+      log({ id: 'other', location_id: 'other' }),
+      log({ id: 'legacy' }),
+      log({ id: 'same', location_id: 'plant', site_or_well: 'Previous name' }),
+    ]);
+    assert.deepEqual(candidates.map(c => [c.log.id, c.siteMatch, c.verifiedSite]).sort(), [
+      ['legacy', true, false], ['other', false, false], ['same', true, true],
+    ]);
+  });
+
   it('offers sent, unlinked, same-type logs within three weeks, even a week late', () => {
     const got = rankPmLinkCandidates(task, [log()]);
     assert.equal(got.length, 1);

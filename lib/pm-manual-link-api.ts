@@ -15,7 +15,7 @@ import {
 } from './pm-log-candidates.ts';
 
 type PmActivityTypes = Array<{ code: string; label: string; short_label?: string }>;
-const LOG_COLUMNS = 'id, activity_type, activity_date, site_or_well, pm_task_id, status, is_sample, lead_operator_id, crew_operator_ids';
+const LOG_COLUMNS = 'id, activity_type, activity_date, site_or_well, location_id, pm_task_id, status, is_sample, lead_operator_id, crew_operator_ids';
 
 /** The task fields the manual link needs; `id` is the pm_tasks row. */
 export type PmManualLinkTask = PmLinkTask & { id: string; assigned_operator_ids?: string[] | null };
@@ -27,7 +27,11 @@ export async function fetchPmLinkCandidates(
   pmActivityTypes?: PmActivityTypes,
 ): Promise<{ candidates: PmLinkCandidate[]; skipped: PmSkippedLog[]; error: string | null }> {
   try {
-    const { data, error } = await getClient()
+    const sb = getClient();
+    const sites = await sb.from('pm_task_locations').select('location_id').eq('pm_task_id', task.id);
+    if (sites.error) return { candidates: [], skipped: [], error: sites.error.message };
+    const linkedTask = { ...task, locationIds: (sites.data ?? []).map(row=>row.location_id).filter(Boolean) };
+    const { data, error } = await sb
       .from('daily_activities')
       .select(LOG_COLUMNS)
       .eq('is_sample', false)
@@ -46,8 +50,8 @@ export async function fetchPmLinkCandidates(
       for (const l of logs) l.linkedPm = l.pm_task_id ? (byId.get(l.pm_task_id) ?? null) : null;
     }
     return {
-      candidates: rankPmLinkCandidates(task, logs, pmActivityTypes),
-      skipped: explainSkippedPmLogs(task, logs, pmActivityTypes),
+      candidates: rankPmLinkCandidates(linkedTask, logs, pmActivityTypes),
+      skipped: explainSkippedPmLogs(linkedTask, logs, pmActivityTypes),
       error: null,
     };
   } catch (err) {

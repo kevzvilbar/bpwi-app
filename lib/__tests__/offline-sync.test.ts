@@ -148,6 +148,10 @@ function fakeSb(
               eqFilters.push({ column, value });
               return builder;
             },
+            then(resolve: (v: unknown) => void) {
+              assert.ok(eqFilters.some(f => f.column === 'status' && f.value === 'planned'));
+              return builder.neq().then(resolve);
+            },
             neq: async () => {
               const id = eqFilters.find((f) => f.column === 'id')?.value;
               pm.push({ table, id, patch });
@@ -177,6 +181,17 @@ describe('offline activity sync is idempotent', () => {
     const row = await syncQueuedActivity(f.sb, 'q-1', payload(), okUpload);
     assert.equal(f.rows.size, 1);
     assert.equal(row.id, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+  });
+
+  it('leaves a changed or cleared PM link untouched when replaying an old selection', async () => {
+    for (const saved of [null, 't17']) {
+      const f = fakeSb();
+      f.rows.set(payload().id, { ...payload(), pm_task_id: saved });
+      await assert.rejects(() => syncQueuedActivity(f.sb, 'retry', {
+        ...payload(), pm_task_id: 't24', activity_date: '2026-12-17',
+      }, okUpload), /different PM link/);
+      assert.equal(f.pm.length, 0);
+    }
   });
 
   it('generates an id when a legacy queued item has none', async () => {
@@ -231,7 +246,7 @@ describe('offline activity sync is idempotent', () => {
     });
   });
 
-  it('redirects a queued Dec 17 offline activity linked to a Dec 24 PM onto the matching Dec 17 PM before insert & close', async () => {
+  it('preserves the selected Dec 24 task when Dec 17 work is synced', async () => {
     const f = fakeSb({
       pmTasks: [
         { id: 't17', title: 'Genset Monitoring', activity_type: 'GENSET', locations: ['Pavia Plant'], scheduled_date: '2026-12-17', status: 'planned' },
@@ -248,9 +263,9 @@ describe('offline activity sync is idempotent', () => {
       crew_operator_ids: ['rheynante'],
     };
     const row = await syncQueuedActivity(f.sb, 'q-pm-redirect', p, okUpload);
-    assert.equal(row.pm_task_id, 't17');
+    assert.equal(row.pm_task_id, 't24');
     assert.equal(f.pm.length, 1);
-    assert.equal(f.pm[0].id, 't17');
+    assert.equal(f.pm[0].id, 't24');
     assert.equal(f.pm[0].patch.completed_at, '2026-12-17');
   });
 

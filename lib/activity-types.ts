@@ -307,7 +307,7 @@ export type ShiftHandoverRow = {
 };
 
 export type LinkedPmTask = {
-  id: string; title: string; activity_type: string; locations?: string[];
+  id: string; title: string; activity_type: string; locations?: string[]; scheduled_date?: string;
   asset?: string | null; assigned_operator_ids?: string[];
 };
 

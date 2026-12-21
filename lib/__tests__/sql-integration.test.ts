@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { before, describe, it } from 'node:test';
+import { checkPmSiteIdentity } from './sql-integration/pm-site-identity.ts';
 import { checkRegisters } from './sql-integration/field-registers.ts';
 import { checkPressure } from './sql-integration/pressure.ts';
 import { checkShiftHistory } from './sql-integration/pavia-shift-history.ts';
@@ -135,6 +136,7 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
     await checkPressure(ctx);
   });
 
+  it('uses site IDs and commits the PM and log together (100)', async () => checkPmSiteIdentity(ctx));
   it('enforces daily readings, NWRB boundaries and genset tank events (098)', async () => checkRegisters(ctx));
 
   it('keeps every migration idempotent when replayed in strictly ascending order', async () => {

@@ -21,6 +21,7 @@ const candidate = {
   log: { id: 'a1', activity_type: 'genset_monitoring', activity_date: '2026-12-17', site_or_well: 'Pavia Plant · Genset', status: 'submitted' },
   offsetDays: 7,
   siteMatch: true,
+  verifiedSite: true,
   movesFrom: null,
 };
 
