@@ -1,5 +1,5 @@
 .request-review {
-  --request-selected: rgba(59, 130, 246, 0.08);
+  --request-selected: color-mix(in srgb, var(--accent) 8%, transparent);
   --request-caption: 11px;
   --request-small: 11.5px;
   --request-body: 12.5px;
@@ -263,8 +263,8 @@
   box-sizing: border-box;
 }
 
-.request-confirm-reject { --request-action: #dc2626; }
-.request-confirm-override { --request-action: #b45309; }
+.request-confirm-reject { --request-action: var(--danger); }
+.request-confirm-override { --request-action: var(--status-pending-border); }
 .request-dialog-actions :is(.request-confirm-reject, .request-confirm-override),
 .request-dialog-actions :is(.request-confirm-reject, .request-confirm-override):hover {
   background: var(--request-action);

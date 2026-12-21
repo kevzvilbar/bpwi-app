@@ -5,6 +5,7 @@ import { fetchAllPages } from '@/lib/query-pagination';
 import { buildOwnActivityOrFilter } from '@/lib/query-columns';
 import { pressureReading } from '@/lib/pressure';
 import PressureMonitor from '@/components/pressure/PressureMonitor';
+import { AlertBanner, PageHeader } from '@/components/ui';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,11 +31,14 @@ export default async function PressurePage() {
     }),
   ]);
   if (locations.error || logs.error || locations.truncated || logs.truncated) {
-    return <main className="card card-pad"><h1>Pressure Monitor</h1><p role="alert">
-      {locations.error?.message.includes('pressure_min_psi')
-        ? 'Apply database migration 097 to enable pressure monitoring.'
-        : 'Could not load a complete pressure history. Reload to try again.'}
-    </p></main>;
+    return <div className="psi-page stack-md">
+      <PageHeader title="Pressure Monitor" />
+      <AlertBanner tone="danger">
+        {locations.error?.message.includes('pressure_min_psi')
+          ? 'Apply database migration 097 to enable pressure monitoring.'
+          : 'Could not load a complete pressure history. Reload to try again.'}
+      </AlertBanner>
+    </div>;
   }
   return <PressureMonitor today={today} sites={locations.data} orgId={p.orgId}
     readings={logs.data.map(pressureReading).filter(r => r !== null)}

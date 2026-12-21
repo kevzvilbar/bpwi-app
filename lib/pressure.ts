@@ -2,7 +2,7 @@ import type { RealServiceAreaCode } from './site-topology.ts';
 
 export const PRESSURE_AREAS: RealServiceAreaCode[] = ['BAR', 'LEG', 'DHP', 'PRR', 'PR2'];
 export const DEFAULT_MIN_PSI = 5;
-export function pressureLabel(area: string) { return area === 'PR2' ? 'PRR2' : area; }
+// Area codes are displayed exactly as stored (BAR, LEG, DHP, PRR, PR2); never rename or alias them in the UI.
 
 export interface Reading {
   id: string;

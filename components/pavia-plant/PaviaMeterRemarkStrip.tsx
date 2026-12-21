@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import { formatShortDayDate } from '@/lib/date';
 import type { JobOrderRow } from '@/lib/activity-types';
 import { formatMeterJoStatusLabel } from '@/lib/pavia-meter-jo';
@@ -61,7 +62,7 @@ export default function PaviaMeterRemarkStrip({
           <strong>{open.length} meters flagged</strong>
           <span className="pavia-remark-summary-meters">{labels.join(' · ')}</span>
           {sharedStatus && <span className="pavia-remark-status is-repairable">{sharedStatus}</span>}
-          <span aria-hidden="true">{expanded ? '▴' : '▾'}</span>
+          {expanded ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}
         </button>
       )}
       {(!collapsible || expanded) && open.map((remark) => {

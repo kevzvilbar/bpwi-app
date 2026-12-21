@@ -11,7 +11,7 @@ it('shows daily lows, all individual readings, missing days and a 5 PSI default'
   render(<PressureMonitor sites={[{id:'p',name:'Block 12', area_code:'PR2', pressure_min_psi:5}]}
     today={row.date} readings={[{...row,id:'1',psi:0},{...row,id:'2',psi:8}]}
     orgId="org" canManage canLog personal={false}/>);
-  expect(screen.getByText('PRR2 · Min 5')).toBeVisible();
+  expect(screen.getByText('PR2 · Min 5')).toBeVisible();
   expect(screen.getByRole('button',{name:/12-20 no reading/})).toHaveTextContent('–');
   fireEvent.click(screen.getByRole('button',{name:/12-21 0 PSI below/}));
   expect(screen.getByRole('img')).toBeVisible();

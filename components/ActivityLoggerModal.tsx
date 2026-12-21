@@ -254,7 +254,7 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
                 }}>
                 <option value="">{f.locationCatalog.length ? 'Select one point' : 'No active points available'}</option>
                 {f.locationCatalog.filter(x => x.pressure_min_psi != null && x.is_active !== false).map(x =>
-                  <option key={x.id} value={x.name}>{x.area_code === 'PR2' ? 'PRR2' : x.area_code} / {x.name}</option>)}
+                  <option key={x.id} value={x.name}>{x.area_code} / {x.name}</option>)}
               </select>
             </FormField>
           ) : f.isPaviaOnlyActivity ? (

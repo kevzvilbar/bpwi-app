@@ -3,9 +3,10 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ChevronLeft, ChevronRight, Plus, RefreshCw } from 'lucide-react';
+import { ArrowDown, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Plus, RefreshCw } from 'lucide-react';
 import { addIsoDays, formatDateOnly, fmtTimeManila } from '@/lib/date';
-import { byPoint, pressureLabel, PRESSURE_AREAS, pressureStats, type Reading } from '@/lib/pressure';
+import { byPoint, PRESSURE_AREAS, pressureStats, type Reading } from '@/lib/pressure';
+import { Button, EmptyState, PageHeader, StatStrip, Toolbar } from '@/components/ui';
 import PressurePoints, { type PointSite } from './PressurePoints';
 
 type Props = {
@@ -26,10 +27,10 @@ function PointChart({ rows, dates, name }: { rows: Reading[]; dates: string[]; n
           {min && <>
             <rect x="-14" width="28" y={110-height} height={height} rx="3"
               fill={min.psi < min.minimum ? 'var(--danger)' : 'var(--accent)'} />
-            <path d={'M-20 ' + threshold + ' h40'} stroke="currentColor" strokeWidth="2" strokeDasharray="4 2" />
+            <path className="psi-threshold" d={'M-20 ' + threshold + ' h40'} strokeWidth="2" strokeDasharray="4 2" />
           </>}
-          <text textAnchor="middle" y={101-height} fill="currentColor">{min ? min.psi : '–'}</text>
-          <text textAnchor="middle" y="131" fill="currentColor">{date.slice(8)}</text>
+          <text className="psi-value" textAnchor="middle" y={101-height}>{min ? min.psi : '–'}</text>
+          <text className="psi-axis" textAnchor="middle" y="131">{date.slice(8)}</text>
         </g>;
       })}
     </svg>
@@ -62,36 +63,40 @@ export default function PressureMonitor({ sites, readings, today, orgId, canMana
     const logs = groups.get(id) ?? [];
     return { ...p, id, logs, low: pressureStats(logs).low };
   }).sort((a,b) => b.low - a.low || a.area.localeCompare(b.area) || a.name.localeCompare(b.name));
-  return <main className="psi-page stack-md">
-    <div className="row-between">
-      <h1>Pressure Monitor</h1>
-      <div className="row-wrap">
-        <button className="btn" aria-label="Refresh readings" onClick={() => router.refresh()}><RefreshCw size={16}/></button>
-        {canLog && <Link className="btn btn-primary" href="/activities?log=pressure"><Plus size={16}/> Log pressure</Link>}
-      </div>
-    </div>
-    <div className="psi-toolbar">
+  // The app shell already provides the single <main id="main-content"> landmark.
+  return <div className="psi-page stack-md">
+    <PageHeader
+      title="Pressure Monitor"
+      subtitle={personal ? 'Daily lowest pressure per monitoring point · your logs only' : 'Daily lowest pressure per monitoring point · Manila time'}
+      actions={<>
+        <Button aria-label="Refresh readings" title="Refresh readings" onClick={() => router.refresh()}><RefreshCw size={16} aria-hidden="true"/></Button>
+        {canLog && <Link className="btn btn-primary" href="/activities?log=pressure"><Plus size={16} aria-hidden="true"/> Log pressure</Link>}
+      </>}
+    />
+    <Toolbar className="psi-toolbar">
       <select className="input" aria-label="Service area" value={area} onChange={e => { setArea(e.target.value); setSelected(''); }}>
         <option value="">All areas</option>
-        {PRESSURE_AREAS.map(code => <option key={code} value={code}>{pressureLabel(code)}</option>)}
+        {PRESSURE_AREAS.map(code => <option key={code} value={code}>{code}</option>)}
       </select>
-      <div className="row-between">
-        <button className="btn" aria-label="Previous seven days" disabled={week===3} onClick={() => setWeek(week+1)}><ChevronLeft size={16}/></button>
+      <div className="psi-weeknav">
+        <Button aria-label="Previous seven days" disabled={week===3} onClick={() => setWeek(week+1)}><ChevronLeft size={16} aria-hidden="true"/></Button>
         <strong>{formatDateOnly(dates[0])} – {formatDateOnly(dates[6])}</strong>
-        <button className="btn" aria-label="Next seven days" disabled={!week} onClick={() => setWeek(week-1)}><ChevronRight size={16}/></button>
+        <Button aria-label="Next seven days" disabled={!week} onClick={() => setWeek(week-1)}><ChevronRight size={16} aria-hidden="true"/></Button>
       </div>
-    </div>
+    </Toolbar>
+    <StatStrip ariaLabel="Pressure summary for the selected week" items={[
+      { label: 'Readings', value: stats.count },
+      { label: 'Below minimum', value: stats.low, tone: stats.low ? 'danger' : 'default' },
+      { label: 'Lowest PSI', value: stats.min?.psi ?? '–', detail: stats.min ? stats.min.name : undefined,
+        tone: stats.min && stats.min.psi < stats.min.minimum ? 'danger' : 'default' },
+    ]} />
     <section className="card psi-panel">
-      <div className="psi-totals">
-        <div>Readings<b>{stats.count}</b></div>
-        <div>Below min.<b className={stats.low ? 'psi-danger' : ''}>{stats.low}</b></div>
-        <div>Lowest PSI<b>{stats.min?.psi ?? '–'}</b></div>
-      </div>
-      <div className="psi-note">
-        <strong>Daily low · PSI</strong> · Tap a point for its chart and all readings.
-        <div>↓ Below minimum · – No reading · Manila time</div>
-        {personal && <div>Only logs you submitted or worked on are shown.</div>}
-      </div>
+      <div className="psi-note"><strong>Daily low · PSI</strong> · Tap a point for its chart and all readings.</div>
+      <ul className="psi-legend" aria-label="Legend">
+        <li><span className="psi-key psi-low"><ArrowDown size={12} aria-hidden="true"/></span>Below minimum</li>
+        <li><span className="psi-key psi-ok"/>At or above minimum</li>
+        <li><span className="psi-key">–</span>No reading</li>
+      </ul>
       {ordered.length ? <div className="psi-scroll">
         <table aria-label="Daily minimum pressure in PSI">
           <thead><tr><th scope="col">Point</th>{newestFirst.map(d => <th key={d} scope="col">{d.slice(5).replace('-','/')}</th>)}</tr></thead>
@@ -100,16 +105,19 @@ export default function PressureMonitor({ sites, readings, today, orgId, canMana
             const toggle = () => setSelected(open ? '' : p.id);
             return <tbody key={p.id}>
               <tr>
-                <th scope="row"><button aria-expanded={open} onClick={toggle}>
-                  <small>{pressureLabel(p.area)} · {p.minimum == null ? 'Past logs' : 'Min ' + p.minimum}</small>
-                  {p.name} {open ? '▴' : '▾'}
+                <th scope="row"><button type="button" aria-expanded={open} onClick={toggle}>
+                  <span className="psi-point">
+                    <small>{p.area} · {p.minimum == null ? 'Past logs' : 'Min ' + p.minimum}</small>
+                    {p.name}
+                  </span>
+                  {open ? <ChevronUp size={16} aria-hidden="true"/> : <ChevronDown size={16} aria-hidden="true"/>}
                 </button></th>
                 {newestFirst.map(date => {
                   const { min,low } = pressureStats(p.logs.filter(r => r.date === date));
                   return <td key={date}>
-                    <button aria-expanded={open} onClick={toggle} className={low ? 'psi-low' : min ? 'psi-ok' : ''}
+                    <button type="button" aria-expanded={open} onClick={toggle} className={low ? 'psi-low' : min ? 'psi-ok' : ''}
                       aria-label={p.name + ' ' + date + (min ? ' ' + min.psi + ' PSI' + (low ? ' below minimum' : '') : ' no reading')}>
-                      {low > 0 && '↓'}{min?.psi ?? '–'}
+                      {low > 0 && <ArrowDown size={13} aria-hidden="true"/>}{min?.psi ?? '–'}
                     </button>
                   </td>;
                 })}
@@ -118,8 +126,10 @@ export default function PressureMonitor({ sites, readings, today, orgId, canMana
             </tbody>;
           })}
         </table>
-      </div> : <p className="psi-note">{canManage ? 'Add a monitoring point below to start tracking pressure.' : 'No points in this view. Ask a site editor to add a monitoring point.'}</p>}
+      </div> : <EmptyState
+        title="No monitoring points in this view"
+        description={canManage ? 'Add a monitoring point below to start tracking pressure.' : 'Ask a site editor to add a monitoring point.'} />}
     </section>
     {canManage && <PressurePoints sites={sites} orgId={orgId} />}
-  </main>;
+  </div>;
 }
