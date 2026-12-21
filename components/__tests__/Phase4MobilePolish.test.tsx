@@ -91,6 +91,9 @@ describe('Phase 4 mobile UX polish', () => {
 
     const logBtn = screen.getByRole('button', { name: 'Log & Complete' });
     expect(logBtn).toHaveClass('w-full');
+    expect(logBtn.querySelector('svg')).toBeNull();
+    expect(screen.getByText('BAR Phase 1 Flushing')).not.toHaveClass('badge');
+    expect(screen.getByText('BAR Phase 1')).toHaveClass('mobile-task-location');
     expect(screen.getByRole('button', { name: '+ Notes' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Quick Done' })).toBeInTheDocument();
   });

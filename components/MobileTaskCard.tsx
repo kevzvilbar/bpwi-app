@@ -75,45 +75,31 @@ export default function MobileTaskCard({
   const canModifyTask = canCloseThis && !(role === 'operator' && isDone);
 
   return (
-    <div
-      className="card card-pad-sm stack-sm"
-      style={{ borderLeft: `4px solid ${isOverdue ? 'var(--danger)' : color}` }}
-    >
-      <div className="row-between-wrap u-gap-6px">
-        <span
-          className="badge"
-          style={{
-            background: 'var(--surface-muted)',
-            color: 'var(--text)',
-            border: '1px solid var(--border)',
-          }}
-        >
-          <span
-            aria-hidden="true"
-            style={{ width: 7, height: 7, borderRadius: '50%', background: color, flexShrink: 0 }}
-          />
-          {actTypeMeta?.label ?? t.title}
-        </span>
-        <Badge tone={isDone ? 'ok' : isOverdue ? 'danger' : isToday ? 'info' : 'neutral'} size="sm">
-          {isDone
-            ? `Done${t.completed_at ? ` · ${formatShortDayDate(t.completed_at)}` : ''}`
-            : isOverdue
-              ? `Delayed · ${formatShortDayDate(t.scheduled_date)}`
-              : isToday
-                ? 'Today'
-                : formatShortDayDate(t.scheduled_date)}
-        </Badge>
-      </div>
-
-      {t.locations.length > 0 && <div className="font-bold u-font-size-14px">{t.locations.join(', ')}</div>}
-      {t.asset && <div className="text-secondary-sm">Asset: {t.asset}</div>}
-      <div className="text-secondary-sm">
-        {isDone ? 'Planned: ' : 'Assigned: '}
-        <b>{crew.length ? crew.join(', ') : 'Unassigned'}</b>
+    <div className="card mobile-task-card stack-sm">
+      <div className="mobile-task-info">
+        <span className="mobile-task-accent" aria-hidden="true" style={{ backgroundColor: isOverdue ? 'var(--danger)' : color }} />
+        <div className="row-between-wrap u-gap-6px">
+          <strong className="mobile-task-label">{actTypeMeta?.label ?? t.title}</strong>
+          <Badge tone={isDone ? 'ok' : isOverdue ? 'danger' : isToday ? 'info' : 'neutral'} size="sm">
+            {isDone
+              ? `Done${t.completed_at ? ` · ${formatShortDayDate(t.completed_at)}` : ''}`
+              : isOverdue
+                ? `Delayed · ${formatShortDayDate(t.scheduled_date)}`
+                : isToday
+                  ? 'Today'
+                  : formatShortDayDate(t.scheduled_date)}
+          </Badge>
+        </div>
+        {t.locations.length > 0 && <div className="mobile-task-location">{t.locations.join(', ')}</div>}
+        {t.asset && <div className="text-secondary-sm">Asset: {t.asset}</div>}
+        <div className="text-secondary-sm">
+          {isDone ? 'Planned: ' : 'Assigned: '}
+          <b>{crew.length ? crew.join(', ') : 'Unassigned'}</b>
+        </div>
       </div>
 
       {isDone && (
-        <div className="stack-xs text-sm" style={{ gap: 2 }}>
+        <div className="stack-xs text-sm mobile-task-credit">
           <div className="row-wrap u-gap-4px">
             <span className="text-secondary-sm">Performed by:</span>
             {roles.creditedIds.length === 0 ? (
@@ -159,10 +145,6 @@ export default function MobileTaskCard({
                 disabled={busy}
                 onClick={() => onOpenLogger(t)}
               >
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
-                  <rect x="8" y="2" width="8" height="4" rx="1" ry="1" />
-                </svg>
                 Log &amp; Complete
               </button>
               <div className="row-wrap u-gap-6px">
