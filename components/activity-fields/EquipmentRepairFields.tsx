@@ -24,7 +24,7 @@ export function EquipmentRepairFields({ fields, setFields }: EquipmentRepairFiel
 
   return (
     <FieldSection
-      title="Equipment / Pump Repair & Declogging"
+      title="Equipment Maintenance"
       tone="warn"
     >
       <div className="stack-xs">

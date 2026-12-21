@@ -1,9 +1,9 @@
 'use client';
-import {currentMeterType} from '@/lib/meter-registry';
+import ActivityTypeField from './ActivityTypeField';
 
 import { useEffect, useState } from 'react';
 import { EQUIPMENT_REPAIR_ACTIVITY_TYPE } from '@/lib/activities/equipment-repair';
-import { ACTIVITY_BY_ID, ACTIVITY_TYPES, type DailyActivityRow, type JobOrderRow } from '@/lib/activity-types';
+import { ACTIVITY_BY_ID, type DailyActivityRow, type JobOrderRow } from '@/lib/activity-types';
 import { createJobOrderRow, updateJobOrderDetailsRow, updateJobOrderStatusRow } from '@/lib/field-ops-api';
 import { findJobOrderSlaByActivityType } from '@/lib/job-order-sla';
 import { supabaseBrowser } from '@/lib/supabase/client';
@@ -288,19 +288,7 @@ export default function FollowUpTaskModal({
               placeholder="e.g. Declog chlorine dosing pump"
             />
           </FormField>
-          <FormField label="Repair / Activity Type">
-            <select
-              className="input"
-              value={activityType}
-              onChange={(e) => handleActivityTypeChange(e.target.value)}
-            >
-              {ACTIVITY_TYPES.filter(a=>currentMeterType(a.id)===a.id || activityType===a.id).map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.label}
-                </option>
-              ))}
-            </select>
-          </FormField>
+          <ActivityTypeField label="Repair / Activity Type" value={activityType} onChange={handleActivityTypeChange} />
         </div>
 
         <div className="form-grid-sm">

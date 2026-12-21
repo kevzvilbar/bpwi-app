@@ -1,5 +1,5 @@
 'use client';
-import {currentMeterType} from '@/lib/meter-registry';
+import { matchesActivityFilter } from '@/lib/activity-choices';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -210,7 +210,7 @@ export function useActivitiesMonitorState(p: ActivitiesMonitorProps) {
   const filteredActivities = useMemo(() => {
     return sortForReview(dateActivities).filter((a) => {
       if (filterAreaId && a.area_code_id !== filterAreaId) return false;
-      if (filterType && currentMeterType(a.activity_type) !== currentMeterType(filterType)) return false;
+      if (!matchesActivityFilter(a.activity_type, filterType)) return false;
       if (filterStatus === 'revised' ? !isRevisedLog(a) : filterStatus !== 'all' && a.status !== filterStatus) return false;
       if (filterOpId && a.lead_operator_id !== filterOpId && !(a.crew_operator_ids ?? []).includes(filterOpId)) return false;
       return true;

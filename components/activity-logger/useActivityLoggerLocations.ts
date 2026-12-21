@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FUEL_ACTIVITY_TYPES, hydrateFuelActivitiesDetails } from '@/lib/fuel-activities';
 import { parse12DigitAccount } from '@/lib/activity-types';
 import type { ActivityDetailFieldsState } from '@/lib/activity-logger-details';
 import { PLANT_METER_REPAIR_ACTIVITY_TYPE } from '@/lib/activities/plant-meter-repair';
@@ -76,6 +77,10 @@ export function useActivityLoggerLocations({
   setDetails,
 }: Params) {
   const [localPmLocations, setLocalPmLocations] = useState<PmLocationRow[]>(() => p.pmLocations ?? []);
+  // A purchase quantity is never a refill quantity. Keep each transaction's
+  // draft isolated for the lifetime of this form, including vehicle fuel.
+  const fuelDrafts = useRef(new Map<string, ActivityDetailFieldsState['fuel']>());
+  useEffect(() => { fuelDrafts.current.clear(); }, [p.open, p.editingActivity?.id, p.date, siteOrWell]);
   const lastParsedRef = useRef('');
 
   const { onPmLocationAdded } = p;
@@ -172,6 +177,13 @@ export function useActivityLoggerLocations({
 
   const handleActivityTypeChange = useCallback(
     (nextType: string) => {
+      if (nextType !== activityType) {
+        if (FUEL_ACTIVITY_TYPES.has(activityType)) fuelDrafts.current.set(activityType, details.fuel);
+        if (FUEL_ACTIVITY_TYPES.has(nextType)) {
+          const fuel = fuelDrafts.current.get(nextType) ?? hydrateFuelActivitiesDetails({});
+          setDetails(prev => ({ ...prev, fuel }));
+        }
+      }
       setActivityType(nextType);
       if (nextType!==activityType) setDetails(prev=>({...prev,meterId:'',meterClass:'',workPerformed:'',repairResult:'',
         plantMeterRepair:{...prev.plantMeterRepair,issueFound:'',meterKey:'',meterLabel:''},
@@ -198,7 +210,7 @@ export function useActivityLoggerLocations({
         });
       }
     },
-    [activityType, setDetails, p.editingActivity, locationCatalog, detectedAccountArea, legacyAllowedSites, paviaPlantSiteName, setActivityType, setSiteOrWell],
+    [activityType, details.fuel, setDetails, p.editingActivity, locationCatalog, detectedAccountArea, legacyAllowedSites, paviaPlantSiteName, setActivityType, setSiteOrWell],
   );
 
   useEffect(() => {

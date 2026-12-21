@@ -51,15 +51,13 @@ export default function BagFilterFields({ fields, setFields, siteOrWell }: BagFi
 
   return (
     <FieldSection
-      title="Bag Filter Replacement & Washing"
+      title="Bag Filter Maintenance"
       tone="info"
       badge={<Badge tone="info" size="sm">{bf.micronRating} µm</Badge>}
     >
       <div className="text-secondary-xs">
-        Pavia Plant uses <strong>5 µm</strong> (BF1–BF12); Deep Wells use <strong>50 / 100 / 150 µm</strong>.{' '}
-        <strong>New</strong> deducts new stock and adds cost; <strong>Washed Installed</strong> deducts ready washed stock at{' '}
-        <strong>₱0</strong>; <strong>Dirty Filters Washed &amp; Restocked</strong> adds cleaned bags back into ready washed stock at{' '}
-        <strong>₱0</strong> (can be logged on its own).
+        Enter the quantities installed, washed and returned to stock during this visit.
+        Only new filters add cost. Pavia uses 5 µm filters and deep wells use 50, 100 or 150 µm.
       </div>
 
       <FormField label="Bag Filter Micron Rating *">

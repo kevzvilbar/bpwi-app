@@ -1,14 +1,11 @@
 'use client';
+import ActivityTypeField from './activities/ActivityTypeField';
 import {currentMeterType} from '@/lib/meter-registry';
 
 import { useState } from 'react';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import {
-  ACTIVITY_CATEGORIES,
-  ACTIVITY_CATEGORY_LABELS,
-  ACTIVITY_TYPES,
   parse12DigitAccount,
-  type ActivityCategory,
   type DailyActivityRow,
   type JobOrderRow,
 } from '@/lib/activity-types';
@@ -505,18 +502,7 @@ export default function JobOrdersTab({
               </label>
             )}
             <div className="u-262af04">
-              <label className="u-bb13ec8">
-                Linked Activity Type
-                <select className="input" value={joActivityType} onChange={(e) => setJoActivityType(e.target.value)}>
-                  {ACTIVITY_CATEGORIES.map((cat: ActivityCategory) => (
-                    <optgroup key={cat} label={ACTIVITY_CATEGORY_LABELS[cat]}>
-                      {ACTIVITY_TYPES.filter((a) => a.category === cat && currentMeterType(a.id)===a.id).map((a) => (
-                        <option key={a.id} value={a.id}>{a.label}</option>
-                      ))}
-                    </optgroup>
-                  ))}
-                </select>
-              </label>
+              <ActivityTypeField label="Linked Activity Type" value={joActivityType} onChange={setJoActivityType} />
               <label className="u-bb13ec8">
                 Priority
                 <select className="input" value={joPriority} onChange={(e) => setJoPriority(e.target.value as 'low' | 'medium' | 'high')}>

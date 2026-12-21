@@ -20,7 +20,7 @@ const QUICK_LOG_ACTIONS = [
   { activityType: DESLUDGING_ACTIVITY_TYPE, label: '+ Desludging' },
   { activityType: BAG_FILTER_ACTIVITY_TYPE, label: '+ 5 µm Bag Filter / Wash' },
   { activityType: 'water_sampling', label: '+ Water Sample' },
-  { activityType: 'genset_fuel_refill', label: '+ Genset Fuel' },
+  { activityType: 'genset_fuel_refill', label: '+ Genset Fuel Refill' },
   { activityType: PLANT_METER_REPAIR_ACTIVITY_TYPE, label: '+ Meter Repair' },
 ] as const;
 

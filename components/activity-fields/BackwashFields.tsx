@@ -50,7 +50,7 @@ export default function BackwashFields({ fields, setFields, siteOrWell }: Backwa
 
   return (
     <FieldSection
-      title="MMF / Filter Backwash Telemetry"
+      title="Backwashing"
       tone="violet"
       badge={
         bwVol.volumeM3 !== null ? (

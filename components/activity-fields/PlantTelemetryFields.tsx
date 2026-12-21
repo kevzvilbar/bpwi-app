@@ -301,7 +301,7 @@ export function WaterSamplingFields({ fields, setFields, siteOrWell }: PlantFiel
   };
 
   return (
-    <FieldSection title="Water Quality / Chlorination Readings" tone="teal">
+    <FieldSection title="Water Quality Sampling" tone="teal">
       <div className="form-grid-xs">
         <FormField label="Cl₂ DPD Reagents Used (pcs)">
           <input

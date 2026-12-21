@@ -1,13 +1,10 @@
 'use client';
+import ActivityTypeField from './activities/ActivityTypeField';
 import { currentMeterType } from '@/lib/meter-registry';
 
 import { useEffect, useState } from 'react';
 import {
   ACTIVITY_BY_ID,
-  ACTIVITY_CATEGORIES,
-  ACTIVITY_CATEGORY_LABELS,
-  ACTIVITY_TYPES,
-  type ActivityCategory,
   type LinkedJobOrder,
   type LinkedPmTask,
 } from '@/lib/activity-types';
@@ -165,7 +162,7 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
         )}
 
         <div className="grid-auto-md u-align-items-start">
-          <FormField
+          <ActivityTypeField
             label="Activity Type *"
             hint={
               p.linkedPmTask ? (
@@ -174,24 +171,10 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
                 </span>
               ) : undefined
             }
-          >
-            <select
-              className="input"
-              value={f.activityType}
-              onChange={(e) => f.setActivityType(e.target.value)}
-              required
-            >
-              {ACTIVITY_CATEGORIES.map((cat: ActivityCategory) => (
-                <optgroup key={cat} label={ACTIVITY_CATEGORY_LABELS[cat]}>
-                  {ACTIVITY_TYPES.filter((a) => a.category === cat && (currentMeterType(a.id) === a.id || f.activityType === a.id)).map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.label}
-                    </option>
-                  ))}
-                </optgroup>
-              ))}
-            </select>
-          </FormField>
+            required
+            value={f.activityType}
+            onChange={f.setActivityType}
+          />
 
           <FormField label="Station / Area (from Setup)">
             <select

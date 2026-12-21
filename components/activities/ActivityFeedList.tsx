@@ -1,9 +1,9 @@
 'use client';
-import {currentMeterType} from '@/lib/meter-registry';
+import { ActivityTypeFilter } from './ActivityTypeField';
 
 import type { ReactNode } from 'react';
 import { fmtTimeManila, formatShortDayDate } from '@/lib/date';
-import { ACTIVITY_BY_ID, ACTIVITY_TYPES, canEditActivity, type DailyActivityRow } from '@/lib/activity-types';
+import { ACTIVITY_BY_ID, canEditActivity, type DailyActivityRow } from '@/lib/activity-types';
 import { canVerifyActivityRow } from '@/lib/sample-logs';
 import ActivityStatusChips, { type ActivityStatusFilter } from '@/components/activities/ActivityStatusChips';
 import { Badge, EmptyState } from '@/components/ui';
@@ -76,20 +76,7 @@ export default function ActivityFeedList(p: Props) {
             </select>
           </div>
 
-          <div className={`filter-chip-select${p.filterType ? ' is-active' : ''}`}>
-            <select
-              aria-label="Filter by activity type"
-              value={p.filterType}
-              onChange={(e) => p.onChangeFilterType(e.target.value)}
-            >
-              <option value="">Type: All</option>
-              {ACTIVITY_TYPES.filter(t=>currentMeterType(t.id)===t.id).map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.shortLabel ?? t.label}
-                </option>
-              ))}
-            </select>
-          </div>
+          <ActivityTypeFilter value={p.filterType} onChange={p.onChangeFilterType} />
 
           {p.canVerifyActivity && (
             <div className={`filter-chip-select${p.filterOpId ? ' is-active' : ''}`}>

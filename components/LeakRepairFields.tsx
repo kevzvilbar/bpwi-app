@@ -61,7 +61,7 @@ export default function LeakRepairFields({
 
   return (
     <FieldSection
-      title={isValve ? 'Valve Details & Materials' : 'Leak Details, Water Loss & Materials'}
+      title={isValve ? 'Valve Details & Materials' : isRepair ? 'Leak Repair, Water Loss & Materials' : 'Leak Detection & Materials'}
       tone={isValve ? 'teal' : 'danger'}
       badge={
         computed ? (

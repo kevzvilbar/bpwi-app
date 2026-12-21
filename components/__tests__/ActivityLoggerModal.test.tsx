@@ -462,6 +462,34 @@ describe('ActivityLoggerModal', () => {
     sampleOnly: false,
   };
 
+  it('keeps tank refill and purchase quantities separate when switching fuel actions', async () => {
+    const user = userEvent.setup();
+    render(<ActivityLoggerModal {...loggerProps} onClose={vi.fn()} onSaved={vi.fn()} />);
+    await user.selectOptions(screen.getByLabelText(/Activity Type \*/i), 'group:fuel');
+    await user.click(within(screen.getByRole('dialog', {name:'Genset Fuel'})).getByText('Purchase'));
+    await user.type(screen.getByLabelText(/Liters Purchased/), '50');
+    const transaction = screen.getByLabelText('Fuel transaction');
+    await user.selectOptions(transaction,'genset_fuel_refill');
+    expect(screen.getByLabelText(/Liters Refilled/)).toHaveValue(null);
+    await user.type(screen.getByLabelText(/Liters Refilled/), '12');
+    await user.selectOptions(transaction,'genset_fuel_purchase');
+    expect(screen.getByLabelText(/Liters Purchased/)).toHaveValue(50);
+    await user.selectOptions(transaction,'genset_fuel_refill');
+    expect(screen.getByLabelText(/Liters Refilled/)).toHaveValue(12);
+    expect(activityInsertPayloads).toHaveLength(0);
+    await user.selectOptions(transaction, 'genset_fuel_purchase');
+    await selectLocation(user);
+    await user.click(screen.getByRole('button', { name: 'Test attach GPS' }));
+    activityInsertSingleMock.mockResolvedValue({ data: makeSavedRow({ activity_type: 'genset_fuel_purchase' }), error: null });
+    await user.click(screen.getByRole('button', { name: 'Submit Activity Log' }));
+    await waitFor(() => expect(activityInsertPayloads).toHaveLength(1));
+    expect(activityInsertPayloads[0]).toMatchObject({
+      activity_type: 'genset_fuel_purchase',
+      details: { litersPurchased: 50 },
+    });
+    expect(activityInsertPayloads[0].details).not.toHaveProperty('litersAdded');
+  });
+
   it.each(['TypeError: Failed to fetch', 'TypeError: Load failed'])(
     'queues under the same id as the first attempt when the response is lost (%s)',
     async (message) => {
