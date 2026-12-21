@@ -25,7 +25,6 @@
   text-decoration: none;
 }
 .roster-queue:hover { background: var(--surface-hover); border-color: var(--accent); text-decoration: none; }
-.roster-queue svg { color: var(--accent); flex-shrink: 0; }
 .roster-queue b {
   margin-left: auto;
   padding: 3px 7px;
@@ -37,7 +36,6 @@
   .roster-review-links { padding: 12px 12px 0; }
   .roster-queues { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .roster-queue { padding: 6px 8px; gap: 6px; }
-  .roster-queue-chevron { display: none; }
   .roster-queue:last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
 @media (max-width: 359px) {

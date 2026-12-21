@@ -13,6 +13,17 @@ it('keeps the roster clear when only personal drafts or requests exist', () => {
   expect(screen.queryByRole('navigation')).toBeNull();
 });
 
+it('keeps all pending work links free of decorative icons', () => {
+  render(<PendingWork profile={{
+    ...profile, isAdmin: true, canApprove: true, pendingUsersCount: 1,
+    pendingReportsCount: 3, pendingIncidentsCount: 4, pendingPaviaRemarksCount: 5,
+  }} />);
+  const nav = screen.getByRole('navigation', { name: 'Pending work' });
+  expect(nav.querySelector('svg')).toBeNull();
+  expect(screen.getAllByRole('link')).toHaveLength(5);
+  expect(screen.getByRole('link', { name: 'Open meter remarks 5' })).toHaveAttribute('href', '/pavia-plant');
+});
+
 it('links a head directly to submitted reports without exposing setup or personal drafts', () => {
   render(<PendingWork profile={{ ...profile, pendingReportsCount: 4, pendingUsersCount: 1 }} />);
   expect(screen.getByRole('link')).toHaveAttribute('href', '/reports?tab=inbox');
