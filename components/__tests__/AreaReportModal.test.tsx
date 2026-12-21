@@ -23,6 +23,11 @@ function sampleBundle() {
     data: {
       activities: [
         {
+          id: 'pressure-1', activity_date: '2026-12-15', activity_type: 'pressure_monitoring',
+          status: 'submitted', site_or_well: 'Far end, Blk 12',
+          details: { pressureArea: 'BAR', pressurePointId: 'pt', pressurePsi: 0, minimumPsi: 5 },
+        },
+        {
           id: 'a1',
           activity_date: '2026-12-15',
           activity_type: 'pump_monitoring',
@@ -131,6 +136,8 @@ describe('AreaReportModal', () => {
 
     // Executive print preview sheet appears with Combined + Pavia Ops + Production Cost + WQ
     expect(await screen.findByRole('heading', { name: /Area Report — Pavia Plant, BAR/i })).toBeInTheDocument();
+    expect(screen.getByText(/BAR.*Far end, Blk 12/)).toBeInTheDocument();
+    expect(screen.getAllByText(/1 of 1 below minimum.*Lowest 0 PSI/)).toHaveLength(2);
     expect(screen.getByText('Pavia Plant operations')).toBeInTheDocument();
     expect(screen.getByLabelText('Pavia Plant production cost summary')).toBeInTheDocument();
     expect(screen.getAllByText('Water Quality Summary').length).toBeGreaterThanOrEqual(1);

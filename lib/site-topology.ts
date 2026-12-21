@@ -507,7 +507,7 @@ export const STATION_QUICK_ACTIVITIES: Record<string, readonly string[]> = {
     'stock_transfer',
   ],
   FD: [
-    'flushing',
+    'pressure_monitoring', 'flushing',
     'leak_repair',
     'meter_inst',
     'meter_replacement',

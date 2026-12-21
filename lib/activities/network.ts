@@ -132,6 +132,27 @@ export const NETWORK_ACTIVITY_PLUGINS: readonly ActivityPlugin[] = [
     parameterSpecs: LEAK_REPAIR_SPECS,
   },
   {
+    id: 'pressure_monitoring',
+    label: 'Pressure Monitoring',
+    shortLabel: 'Pressure',
+    color: '#0369a1',
+    category: 'network',
+    formColumn: { column_id: null, others_specify: 'PRESSURE MONITORING' },
+    validate: ({ details }) => details.pressurePsi.trim() && Number.isFinite(Number(details.pressurePsi)) && Number(details.pressurePsi) >= 0
+      ? null : 'Enter the measured pressure in PSI (zero or higher).',
+    buildDetails: f => ({ pressurePsi: Number(f.pressurePsi) }),
+    formatTelemetry: ({ details: d }) => [
+      String(d.pressurePsi) + ' PSI',
+      ...(typeof d.minimumPsi === 'number' ? [Number(d.pressurePsi) < d.minimumPsi ? 'Below minimum' : 'Meets minimum'] : []),
+    ],
+    parameterSpecs: [
+      { key: 'pressurePsi', label: 'Network pressure', format: withUnit('PSI') },
+      { key: 'minimumPsi', label: 'Point minimum', format: withUnit('PSI') },
+      { key: 'pressureArea', label: 'Service area' },
+    ],
+    parameterConfig: { skipKeys: new Set(['pressurePointId']) },
+  },
+  {
     id: 'low_pressure',
     label: 'Low Pressure Complaint',
     shortLabel: 'Low Press',

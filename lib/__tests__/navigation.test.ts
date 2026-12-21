@@ -73,7 +73,7 @@ describe('navigation workspace & role helpers', () => {
     );
     assert.deepEqual(
       opSections[0].items.map((i) => i.href),
-      ['/field', '/activities', '/pavia-plant', '/reports', '/incidents'],
+      ['/field', '/activities', '/pressure', '/pavia-plant', '/reports', '/incidents'],
     );
 
     const delegatedOpSections = getDrawerSections({
@@ -115,7 +115,7 @@ describe('navigation workspace & role helpers', () => {
     );
     assert.deepEqual(
       adminSections[1].items.map((i) => i.id),
-      ['ops-sites', 'ops-pavia', 'ops-pm', 'ops-inventory'],
+      ['ops-pressure', 'ops-sites', 'ops-pavia', 'ops-pm', 'ops-inventory'],
     );
     assert.deepEqual(
       adminSections[2].items.map((i) => i.id),

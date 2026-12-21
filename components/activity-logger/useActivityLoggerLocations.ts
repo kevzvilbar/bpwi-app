@@ -105,6 +105,7 @@ export function useActivityLoggerLocations({
   );
   const activityLocationCatalog = useMemo(
     () =>
+      activityType === 'pressure_monitoring' ? locationCatalog.filter(p => p.pressure_min_psi != null && p.is_active !== false) :
       filterLocationsForActivity(locationCatalog, activityType, {
         areaCodeFilter: detectedAccountArea?.code ?? null,
         legacyAllowed: legacyAllowedSites,
@@ -170,6 +171,11 @@ export function useActivityLoggerLocations({
   const handleActivityTypeChange = useCallback(
     (nextType: string) => {
       setActivityType(nextType);
+      if (nextType !== activityType && [nextType, activityType].includes('pressure_monitoring')) {
+        setDetails(prev => ({ ...prev, pressurePsi: '' }));
+        setSiteOrWell('');
+        if (nextType === 'pressure_monitoring') return;
+      }
       if (!p.editingActivity && nextType === DESLUDGING_ACTIVITY_TYPE) {
         setSiteOrWell((prev) => (isDesludgingSite(prev) ? prev : paviaPlantSiteName));
         return;
@@ -187,7 +193,7 @@ export function useActivityLoggerLocations({
         });
       }
     },
-    [p.editingActivity, locationCatalog, detectedAccountArea, legacyAllowedSites, paviaPlantSiteName, setActivityType, setSiteOrWell],
+    [activityType, setDetails, p.editingActivity, locationCatalog, detectedAccountArea, legacyAllowedSites, paviaPlantSiteName, setActivityType, setSiteOrWell],
   );
 
   useEffect(() => {

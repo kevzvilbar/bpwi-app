@@ -472,6 +472,7 @@ export type Database = {
           inventory_site_name: string | null;
           is_active: boolean;
           notes: string | null;
+          pressure_min_psi: number | null;
           max_active_gensets: number;
           created_at: string;
         };
@@ -488,6 +489,7 @@ export type Database = {
           inventory_site_name?: string | null;
           is_active?: boolean;
           notes?: string | null;
+          pressure_min_psi?: number | null;
           max_active_gensets?: number;
           created_at?: string;
         };
@@ -504,6 +506,7 @@ export type Database = {
           inventory_site_name?: string | null;
           is_active?: boolean;
           notes?: string | null;
+          pressure_min_psi?: number | null;
           max_active_gensets?: number;
           created_at?: string;
         };

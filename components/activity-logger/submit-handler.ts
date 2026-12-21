@@ -138,6 +138,11 @@ async function runActivityLoggerSubmit(params: SubmitActivityLoggerParams): Prom
     setErrMsg(siteCheck.error);
     return;
   }
+  if (activityType === 'pressure_monitoring' && !locationCatalog.some(point =>
+    point.name === siteCheck.value && point.is_active !== false && point.pressure_min_psi != null)) {
+    setErrMsg('Select an active point configured in Pressure Monitor.');
+    return;
+  }
   const detailProblem = validateActivityDetails({
     activityType,
     startedHHMM,

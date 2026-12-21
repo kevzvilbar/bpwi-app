@@ -84,7 +84,7 @@ export function useActivitiesMonitorState(p: ActivitiesMonitorProps) {
   const [selectedActivityId, setSelectedActivityId] = useState<string | null>(null);
   const [matrixExpanded, setMatrixExpanded] = useState(false);
 
-  const [loggerOpen, setLoggerOpen] = useState(false);
+  const [loggerOpen, setLoggerOpen] = useState(Boolean(p.openPressure));
   const [loggerLeadOpId, setLoggerLeadOpId] = useState<string | null>(null);
   const [linkedJoForLog, setLinkedJoForLog] = useState<LinkedJobOrder | null>(null);
   const [editingActivity, setEditingActivity] = useState<DailyActivityRow | null>(null);

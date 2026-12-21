@@ -1070,6 +1070,24 @@ describe('ActivityLoggerModal', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/Well \/ Pump \/ Site is required/i);
   });
 
+  it('offers active pressure points only and warns on zero PSI without rejecting the measurement', async () => {
+    render(<ActivityLoggerModal {...loggerProps} initialActivityType="pressure_monitoring"
+      onClose={vi.fn()} onSaved={vi.fn()} pmLocations={[
+        { id:'pt', name:'Far end', sort_order:0, area_code:'BAR', pressure_min_psi:7 },
+        { id:'inactive', name:'Inactive', sort_order:1, pressure_min_psi:5, is_active:false },
+        { id:'ordinary', name:'Ordinary site', sort_order:2 },
+      ]} />);
+    const points = screen.getByLabelText('Pressure monitoring point');
+    expect(within(points).getAllByRole('option')).toHaveLength(2);
+    fireEvent.change(points, { target: { value:'Far end' } });
+    const input = screen.getByLabelText('Line pressure (PSI)');
+    fireEvent.change(input, { target: { value:'0' } });
+    expect(input).toBeValid();
+    expect(screen.getByText(/Below minimum.*7 PSI/)).toBeVisible();
+    fireEvent.change(input, { target: { value:'7' } });
+    expect(screen.getByText(/Meets minimum.*7 PSI/)).toBeVisible();
+  });
+
   it('matches 3-char service area prefix from 12-digit customer account, offers sub-unit chips without guessing chars 4-6, and leaves field empty if unmatched', async () => {
     const user = userEvent.setup();
     const { rerender } = render(

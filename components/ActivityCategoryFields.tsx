@@ -54,6 +54,7 @@ interface ActivityCategoryFieldsProps {
   leadOpName?: string;
   performedBySummary?: string;
   siteOrWell?: string;
+  pressureMinimum?: number | null;
   savedSiteNames?: string[];
 }
 
@@ -110,6 +111,18 @@ const ACTIVITY_FIELD_RENDERERS: Record<string, FieldRenderer> = {
   leak_repair: renderPipeWork,
   leak_detection: renderPipeWork,
   valve_replacement: renderPipeWork,
+  pressure_monitoring: ({ fields, setFields, pressureMinimum }) => (
+    <label className="field-subpanel stack-xs">
+      <strong>Line pressure (PSI) *</strong>
+      <input className="input" aria-label="Line pressure (PSI)" type="number" min="0" step="any" required
+        inputMode="decimal" placeholder="Enter gauge reading" value={fields.pressurePsi}
+        onChange={e => { const pressurePsi = e.target.value; setFields(prev => ({ ...prev, pressurePsi })); }} />
+      {pressureMinimum != null && <span role="status" className={fields.pressurePsi && Number(fields.pressurePsi) < pressureMinimum ? 'tone-warn' : ''}>
+        {fields.pressurePsi && (Number(fields.pressurePsi) < pressureMinimum ? 'Below minimum. ' : 'Meets minimum. ')}
+        Point minimum {pressureMinimum} PSI
+      </span>}
+    </label>
+  ),
   low_pressure: renderPressureComplaint,
   no_water_supply: renderPressureComplaint,
   tankering: (p) => <TankeringFields fields={p.fields} setFields={p.setFields} leadOpName={p.leadOpName} />,

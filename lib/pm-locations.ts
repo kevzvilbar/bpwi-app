@@ -17,6 +17,7 @@ export interface PmLocationRow {
   inventory_site_name?: string | null;
   is_active?: boolean | null;
   notes?: string | null;
+  pressure_min_psi?: number | null;
   max_active_gensets?: number | null;
 }
 
@@ -41,6 +42,7 @@ export interface PmLocationOption {
   inventory_site_name?: string | null;
   is_active?: boolean | null;
   notes?: string | null;
+  pressure_min_psi?: number | null;
   max_active_gensets?: number | null;
 }
 
@@ -71,6 +73,7 @@ export function buildSavedLocationCatalog(
         inventory_site_name: row.inventory_site_name ?? null,
         is_active: row.is_active ?? true,
         notes: row.notes ?? null,
+        pressure_min_psi: row.pressure_min_psi ?? null,
         max_active_gensets: row.max_active_gensets ?? null,
       });
     }
@@ -341,10 +344,13 @@ export async function fetchPmLocations(
   const primaryCols = opts?.includeOrganizationId
     ? PM_LOCATION_COLUMNS_WITH_ORG
     : PM_LOCATION_COLUMNS;
-  const primary = await fromLocations()
-    .select(primaryCols)
+  let primary = await fromLocations()
+    .select(primaryCols + ', pressure_min_psi')
     .order('sort_order')
     .order('name');
+  if (primary.error && /pressure_min_psi/i.test(primary.error.message ?? '')) {
+    primary = await fromLocations().select(primaryCols).order('sort_order').order('name');
+  }
   if (!primary.error || !isMissingPmLocationMetadataError(primary.error)) {
     return primary;
   }
@@ -394,6 +400,7 @@ export interface PmLocationInsertPayload {
   network_group?: string | null;
   is_active?: boolean;
   notes?: string | null;
+  pressure_min_psi?: number | null;
   max_active_gensets?: number | null;
 }
 

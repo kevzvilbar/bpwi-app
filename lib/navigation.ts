@@ -114,6 +114,7 @@ export function getDrawerSections(ctx: NavRoleContext): DrawerSection[] {
         items: [
           { id: 'field-tasks', href: '/field', matchPath: '/field', label: 'Today', icon: 'tasks' },
           { id: 'field-logs', href: '/activities', matchPath: '/activities', label: 'Activities', icon: 'activity' },
+          { id: 'field-pressure', href: '/pressure', matchPath: '/pressure', label: 'Pressure Monitor', icon: 'activity' },
           { id: 'field-pavia', href: '/pavia-plant', matchPath: '/pavia-plant', label: 'Pavia Plant Ops', icon: 'plant' },
           { id: 'field-report', href: '/reports', matchPath: '/reports', label: 'Reports', icon: 'reports' },
           { id: 'field-incidents', href: '/incidents', matchPath: '/incidents', label: 'Incident Reports', icon: 'incident' },
@@ -193,6 +194,7 @@ export function getDrawerSections(ctx: NavRoleContext): DrawerSection[] {
       id: 'assets',
       title: 'Assets & Maintenance',
       items: [
+        { id: 'ops-pressure', href: '/pressure', matchPath: '/pressure', label: 'Pressure Monitor', icon: 'activity' },
         { id: 'ops-sites', href: '/sites', matchPath: '/sites', label: 'Sites & Wells', icon: 'sites' },
         {
           id: 'ops-pavia',

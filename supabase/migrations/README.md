@@ -1,6 +1,6 @@
 # Supabase Migrations (`bpwi-app`)
 
-Migrations in this folder are strictly numbered (`001`–`096`) and verified by `npm test` (`lib/__tests__/migrations.test.ts`), which checks:
+Migrations in this folder are strictly numbered (`001`–`097`) and verified by `npm test` (`lib/__tests__/migrations.test.ts`), which checks:
 - Sequential numbering with no gaps or duplicates.
 - Documentation drift: every `001`–`NNN` range and "latest migration" reference in this file, the root `README.md`, and `HANDOVER.md` matches the newest file on disk, and every `NNN_name.sql` filename they cite exists. When you add a migration, update those references in the same PR.
 - Every newly created table enables Row Level Security (`ENABLE ROW LEVEL SECURITY`).
@@ -14,7 +14,7 @@ supabase db push
 ```
 
 ### Option B — Supabase SQL Editor (Manual Fallback)
-Run each file in ascending numeric order (`001_init.sql` → `096_accomplishment_log_review_guard.sql`). All migrations are written idempotently (`IF NOT EXISTS`, `CREATE OR REPLACE`, `DROP POLICY IF EXISTS`).
+Run each file in ascending numeric order (`001_init.sql` → `097_pressure_monitoring.sql`). All migrations are written idempotently (`IF NOT EXISTS`, `CREATE OR REPLACE`, `DROP POLICY IF EXISTS`).
 
 ## Optional Local Seeds
 Org-chart structural templates do not commit employee names in migrations. To assign local directory names outside version control, copy `supabase/seeds/org_chart.example.sql` to `supabase/seeds/org_chart.local.sql` (gitignored) or assign holders in `/org-chart`.
@@ -107,3 +107,4 @@ Org-chart structural templates do not commit employee names in migrations. To as
 - `094`: Uses the shared genset and NWRB source capabilities for organization-scoped writes.
 - `095`: Shares the latest Pavia maintenance dates and equipment labels across shifts within the organization.
 - `096`: Keeps accomplishment reports and their activity logs consistent: a report cannot be sent while a log in it is flagged, cannot be approved while a log in it is not verified, and flagging a log returns the submitted or approved report that contains it (an approved one loses the head's check and signature); registers the `096` probes in `public.setup_health_probes`.
+- `097`: Adds pressure monitoring to saved sites and stamps the point, service area and minimum PSI on logs.

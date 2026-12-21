@@ -4,6 +4,7 @@
  * Zero `@/` imports so Node's native test runner executes this module directly.
  */
 
+import { pressureReading, type Reading } from './pressure.ts';
 import { SERVICE_AREAS } from './site-topology.ts';
 import type { SiteCatalogEntry } from './site-topology.ts';
 import {
@@ -102,6 +103,7 @@ export interface OutageEvent {
 }
 
 export interface AreaMetrics {
+  pressure: Reading[];
   activities: { total: number; flagged: number; byType: Record<string, number> };
   jobOrders: { opened: number; completed: number; openAtEnd: number; overdue: number };
   pm: { scheduled: number; done: number; postponed: number; planned: number; completionPct: number | null };
@@ -152,6 +154,7 @@ const OPEN_JO = new Set(['pending', 'in_progress', 'submitted']);
 
 export function emptyMetrics(): AreaMetrics {
   return {
+    pressure: [],
     activities: { total: 0, flagged: 0, byType: {} },
     jobOrders: { opened: 0, completed: 0, openAtEnd: 0, overdue: 0 },
     pm: { scheduled: 0, done: 0, postponed: 0, planned: 0, completionPct: null },
@@ -216,12 +219,14 @@ function computePeriod(
     if (a.is_sample || a.status === 'draft') continue;
     if (!inPeriod(a.activity_date, period)) continue;
     const account = str(a.details?.accountNumber) || str(a.details?.accountNo) || null;
-    const area = resolveRecordArea({ sites: [a.site_or_well], account }, catalog);
+    const reading = pressureReading(a);
+    const area = reading?.area ?? resolveRecordArea({ sites: [a.site_or_well], account }, catalog);
     const list = actsByArea.get(area) ?? [];
     list.push(a);
     actsByArea.set(area, list);
 
     const m = get(area);
+    if (reading) m.pressure.push(reading);
     m.activities.total += 1;
     if (a.status === 'flagged') m.activities.flagged += 1;
     m.activities.byType[a.activity_type] = (m.activities.byType[a.activity_type] ?? 0) + 1;
@@ -330,6 +335,7 @@ function combinedWaterQualityForAreas(
 export function sumMetrics(list: readonly AreaMetrics[]): AreaMetrics {
   const out = emptyMetrics();
   for (const m of list) {
+    out.pressure.push(...m.pressure);
     out.activities.total += m.activities.total;
     out.activities.flagged += m.activities.flagged;
     for (const [k, v] of Object.entries(m.activities.byType)) {

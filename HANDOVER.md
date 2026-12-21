@@ -9,18 +9,19 @@ This document is the day-one operational handover for incoming maintainers. It c
 - **Setup, env vars & local bootstrap:** [`README.md`](README.md)
 - **Security model, single-tenant architecture, RLS, triggers & RBAC matrix:** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 - **Photo retention & telemetry PII scrub policy:** [`docs/PRIVACY_AND_RETENTION.md`](docs/PRIVACY_AND_RETENTION.md)
-- **Full SQL migration index (`001`–`096`):** [`supabase/migrations/README.md`](supabase/migrations/README.md)
+- **Full SQL migration index (`001`–`097`):** [`supabase/migrations/README.md`](supabase/migrations/README.md)
 
 ---
 
 ## 1. Current Release State & Deployment Action Items
 
-- **Latest database migration:** [`supabase/migrations/096_accomplishment_log_review_guard.sql`](supabase/migrations/096_accomplishment_log_review_guard.sql)
-- **Action required before deploying frontend:** Apply migrations through `096` via `supabase db push` or the Supabase SQL Editor (full index in [`supabase/migrations/README.md`](supabase/migrations/README.md)). Recent milestone summary:
+- **Latest database migration:** [`supabase/migrations/097_pressure_monitoring.sql`](supabase/migrations/097_pressure_monitoring.sql)
+- **Action required before deploying frontend:** Apply migrations through `097` via `supabase db push` or the Supabase SQL Editor (full index in [`supabase/migrations/README.md`](supabase/migrations/README.md)). Recent milestone summary:
 
 | Migration(s) | Key Change & Deployment Notes |
 | --- | --- |
 | `095` | Shows operators the latest Pavia maintenance dates across shifts, including individual bag housings and MMF units. |
+| `097` | Adds named network pressure points and records the applicable minimum with each reading. |
 | `096` | Accomplishment reports can no longer be sent with flagged logs or approved with unverified logs, and flagging a log returns the report that contains it. |
 | `094` | Uses the shared genset and NWRB source capabilities for organization-scoped writes. |
 | `093` | Shares can_dispatch_job_orders() between direct inserts and bulk dispatch while preserving organization and creator checks. |

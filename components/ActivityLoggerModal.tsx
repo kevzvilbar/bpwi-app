@@ -242,7 +242,22 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
         })()}
 
         <div className="grid-auto-sm u-align-items-start">
-          {f.isPaviaOnlyActivity ? (
+          {f.activityType === 'pressure_monitoring' ? (
+            <FormField label="Pressure monitoring point *" hint="Points are managed in Pressure Monitor.">
+              <select className="input" aria-label="Pressure monitoring point" required value={f.siteOrWell}
+                onChange={e => {
+                  const point = f.locationCatalog.find(x => x.name === e.target.value);
+                  f.setSiteOrWell(e.target.value);
+                  f.setDetails(prev => ({ ...prev, pressurePsi: '' }));
+                  const area = f.stationAreas.find(a => a.code === point?.area_code);
+                  if (area) { f.setAreaCodeId(area.id); f.setAreaTouched(true); }
+                }}>
+                <option value="">{f.locationCatalog.length ? 'Select one point' : 'No active points available'}</option>
+                {f.locationCatalog.filter(x => x.pressure_min_psi != null && x.is_active !== false).map(x =>
+                  <option key={x.id} value={x.name}>{x.area_code === 'PR2' ? 'PRR2' : x.area_code} / {x.name}</option>)}
+              </select>
+            </FormField>
+          ) : f.isPaviaOnlyActivity ? (
             <FormField
               label="Site / Well / Location *"
               hint={f.activityType === 'plant_meter_repair' ? 'Locked to Pavia Plant (Plant Meter Repair is Pavia Plant only)' : 'Locked to Pavia Plant (PAC & Polymer Dosing is Pavia Plant only)'}
@@ -338,6 +353,9 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
           leadOpName={f.leadOpName}
           performedBySummary={f.performedBySummary}
           siteOrWell={f.siteOrWell}
+          pressureMinimum={p.editingActivity?.activity_type === 'pressure_monitoring' &&
+            p.editingActivity.site_or_well === f.siteOrWell && typeof p.editingActivity.details.minimumPsi === 'number'
+            ? p.editingActivity.details.minimumPsi : f.locationCatalog.find(x => x.name === f.siteOrWell)?.pressure_min_psi}
           savedSiteNames={f.locationCatalog.map((l) => l.name)}
         />
 

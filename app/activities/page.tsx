@@ -87,7 +87,7 @@ async function fetchAllOpenJobOrders(
 export default async function ActivitiesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ d?: string; tab?: string; op?: string }>;
+  searchParams: Promise<{ d?: string; tab?: string; op?: string; log?: string }>;
 }) {
   const sp = await searchParams;
   const p = await getProfile();
@@ -339,7 +339,7 @@ export default async function ActivitiesPage({
       date={date}
       today={today}
       initialTab={initialTab}
-      initialOpId={initialOpId}
+      initialOpId={initialOpId} openPressure={p.canLogActivity && sp.log === 'pressure'}
       orgId={p.orgId}
       orgName={p.orgName}
       userId={p.user?.id ?? ''}

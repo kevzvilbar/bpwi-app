@@ -322,6 +322,7 @@ export default function ActivitiesMonitor(p: ActivitiesMonitorProps) {
 
       {(p.canLogActivity || p.canLogSampleActivity) && s.loggerOpen && (
         <ActivityLoggerModal
+          initialActivityType={p.openPressure ? 'pressure_monitoring' : undefined}
           open={s.loggerOpen} role={p.role} sampleOnly={!p.canLogActivity} canLogSample={Boolean(p.canLogSampleActivity)}
           onClose={() => { s.setLoggerOpen(false); s.setLinkedJoForLog(null); s.setEditingActivity(null); }}
           onQueuedOffline={async (

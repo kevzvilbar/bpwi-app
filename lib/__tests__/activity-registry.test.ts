@@ -47,9 +47,9 @@ function makeDummyActivity(activityType: string, details: Record<string, unknown
 }
 
 describe('activity plugin registry invariants', () => {
-  it('registers all 40 unique activity plugins in canonical ACTIVITY_TYPES order', () => {
-    assert.equal(ACTIVITY_PLUGINS.length, 40);
-    assert.equal(ACTIVITY_PLUGIN_BY_ID.size, 40);
+  it('registers all 41 unique activity plugins in canonical ACTIVITY_TYPES order', () => {
+    assert.equal(ACTIVITY_PLUGINS.length, 41);
+    assert.equal(ACTIVITY_PLUGIN_BY_ID.size, 41);
     assert.deepEqual(
       ACTIVITY_PLUGINS.map((p) => p.id),
       ACTIVITY_TYPES.map((t) => t.id),

@@ -1,5 +1,6 @@
 'use client';
 
+import PressureReport from './PressureReport';
 import { useState, type ReactNode } from 'react';
 import type {
   AreaMetricChanges,
@@ -328,6 +329,7 @@ function AreaSection({
       {visuals !== undefined && <SectionVisuals sec={sec} cols={cols} />}
       {visuals}
       {extra}
+      <PressureReport sec={sec} />
       <WaterQualityAndLossBlock sec={sec} />
       <SectionDetailTables sec={sec} />
     </section>

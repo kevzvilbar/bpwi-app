@@ -44,6 +44,7 @@ export type ActivitiesMonitorProps = {
   today: string;
   initialTab?: ActivitiesTabId;
   initialOpId?: string;
+  openPressure?: boolean;
   orgId: string;
   orgName: string;
   userId: string;

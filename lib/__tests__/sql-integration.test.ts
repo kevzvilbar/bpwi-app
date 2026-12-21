@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { before, describe, it } from 'node:test';
+import { checkPressure } from './sql-integration/pressure.ts';
 import { checkShiftHistory } from './sql-integration/pavia-shift-history.ts';
 import { runRecoveryDrill } from './sql-integration/recovery.ts';
 import {
@@ -127,6 +128,10 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
 
   it('refuses to send a report with flagged logs or approve it with unverified logs, and returns a report when one of its logs is flagged (096)', async () => {
     await runAccomplishmentLogReviewGuard(ctx);
+  });
+
+  it('validates pressure readings and preserves their original minimum (097)', async () => {
+    await checkPressure(ctx);
   });
 
   it('keeps every migration idempotent when replayed in strictly ascending order', async () => {
