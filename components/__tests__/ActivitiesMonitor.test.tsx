@@ -8,8 +8,9 @@ import type { DailyActivityRow } from '@/lib/activity-types';
 const updatePayloads: Array<{ payload: Record<string, unknown>; ids: string[] }> = [];
 const mockRows = new Map<string, DailyActivityRow>();
 
+const push = vi.fn();
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }),
+  useRouter: () => ({ push, refresh: vi.fn(), replace: vi.fn() }),
 }));
 
 vi.mock('@/lib/supabase/realtime', () => ({
@@ -203,6 +204,12 @@ describe('ActivitiesMonitor Stage 1 & Stage 2 upgrades', () => {
     for (const row of BASE_ACTIVITIES) mockRows.set(row.id, { ...row });
   });
 
+  it('opens Pressure Monitor from the Activities tabs', () => {
+    renderMonitor();
+    fireEvent.click(screen.getByRole('tab', { name: 'Pressure Monitor' }));
+    expect(push).toHaveBeenCalledWith('/activities/pressure');
+  });
+
   it('renders joined Today summary band, 1-line crew strip, aligned list headers, and dedicated SlideOver detail panel', async () => {
     const user = userEvent.setup();
     renderMonitor();
@@ -327,7 +334,7 @@ describe('ActivitiesMonitor Stage 1 & Stage 2 upgrades', () => {
     expect(updatePayloads[0].payload.status).toBe('verified');
   });
 
-  it('shows "meter due" once: the banner carries the alarm with a link to /pavia-plant?log=1, the KPI stays calm, and Monitor has 4 tabs', () => {
+  it('shows "meter due" once: the banner carries the alarm with a link to /pavia-plant?log=1, the KPI stays calm, and Monitor has 5 tabs', () => {
     renderMonitor({ paviaTodayReadingLogged: false, canLogActivity: true });
     expect(screen.getByRole('heading', { level: 1, name: 'Operations Monitor' })).toBeInTheDocument();
     const logLink = screen.getByRole('link', { name: /^Log/ });
@@ -335,9 +342,10 @@ describe('ActivitiesMonitor Stage 1 & Stage 2 upgrades', () => {
     const summary = screen.getByRole('region', { name: 'Today operations summary' });
     expect(within(summary).getByText('Not yet')).toBeInTheDocument();
     expect(within(summary).queryByText('Due')).not.toBeInTheDocument();
-    // Monitor exposes only the 4 daily-work tabs
+    // Pressure is available beside the feed for field and office users.
     const tabList = screen.getByRole('tablist', { name: 'Activity monitoring sections' });
-    expect(within(tabList).getAllByRole('tab')).toHaveLength(4);
+    expect(within(tabList).getAllByRole('tab')).toHaveLength(5);
+    expect(within(tabList).getByRole('tab', { name: 'Pressure Monitor' })).toBeVisible();
     expect(within(tabList).queryByRole('tab', { name: 'Pavia Plant' })).not.toBeInTheDocument();
     expect(within(tabList).queryByRole('tab', { name: 'KPIs & Fuel' })).not.toBeInTheDocument();
     expect(within(tabList).queryByRole('tab', { name: 'Water Loss' })).not.toBeInTheDocument();

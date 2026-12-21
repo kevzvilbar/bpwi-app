@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { addIsoDays as addDays, fmtTimeManila, formatShortDayDate, manilaNowMinutes } from '@/lib/date';
+import ActivitySections from './activities/ActivitySections';
 import { isValidCoordinate } from '@/lib/route-footprints';
 import { ACTIVITY_BY_ID, canDeleteActivity, canEditActivity, type DailyActivityRow, type JobOrderRow } from '@/lib/activity-types';
 import { updateJobOrderStatusRow } from '@/lib/field-ops-api';
@@ -21,7 +22,7 @@ import MonitorSummaryBand from '@/components/activities/MonitorSummaryBand';
 import ActivityFeedList from '@/components/activities/ActivityFeedList';
 import { MATRIX_PREVIEW_COUNT, useActivitiesMonitorState } from '@/components/activities/useActivitiesMonitorState';
 import type { ActivitiesMonitorProps } from '@/components/activities/monitor-types';
-import { AlertBanner, DatePickerButton, PageHeader, SegmentedTabs, SlideOver } from '@/components/ui';
+import { AlertBanner, DatePickerButton, PageHeader, SlideOver } from '@/components/ui';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { buildJobOrderAttemptsMap, summarizeOpenStillDownJobOrders } from '@/lib/job-order-attempts';
 import { enqueueOfflineActivity } from '@/lib/offline-queue';
@@ -191,19 +192,17 @@ export default function ActivitiesMonitor(p: ActivitiesMonitorProps) {
         trends={p.trends}
       />
 
-      <div className="mobile-scroll-tabs">
-        <SegmentedTabs
-          ariaLabel="Activity monitoring sections"
-          value={s.tab}
-          onChange={s.handleTabChange}
-          items={[
-            { id: 'monitor', label: `${p.canVerifyActivity ? 'Duty Feed' : 'My Logs'} (${s.dateActivities.length})` },
-            { id: 'routes', label: `Routes (${s.dateActivities.filter((a) => isValidCoordinate(a.gps_lat, a.gps_lng)).length})` },
-            { id: 'job-orders', label: `Job Orders (${s.openJoCount} open)` },
-            { id: 'handovers', label: `Handovers (${s.handovers.filter((h) => !h.is_sample && h.handover_date === p.date).length})` },
-          ]}
-        />
-      </div>
+      <ActivitySections
+        personal={!p.canVerifyActivity}
+        value={s.tab}
+        onChange={s.handleTabChange}
+        counts={{
+          monitor: s.dateActivities.length,
+          routes: s.dateActivities.filter(a => isValidCoordinate(a.gps_lat, a.gps_lng)).length,
+          'job-orders': s.openJoCount,
+          handovers: s.handovers.filter(h => !h.is_sample && h.handover_date === p.date).length,
+        }}
+      />
 
       {s.tab === 'monitor' && (
         <div className="stack-sm">

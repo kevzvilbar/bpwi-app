@@ -1,5 +1,6 @@
 'use client';
 
+import ActivitySections from '@/components/activities/ActivitySections';
 import Link from 'next/link';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -73,6 +74,7 @@ export default function PressureMonitor({ sites, readings, today, orgId, canMana
         {canLog && <Link className="btn btn-primary" href="/activities?log=pressure"><Plus size={16} aria-hidden="true"/> Log pressure</Link>}
       </>}
     />
+    <ActivitySections value="pressure" personal={personal} />
     <Toolbar className="psi-toolbar">
       <select className="input" aria-label="Service area" value={area} onChange={e => { setArea(e.target.value); setSelected(''); }}>
         <option value="">All areas</option>

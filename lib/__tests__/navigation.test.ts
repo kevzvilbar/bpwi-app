@@ -73,7 +73,7 @@ describe('navigation workspace & role helpers', () => {
     );
     assert.deepEqual(
       opSections[0].items.map((i) => i.href),
-      ['/field', '/activities', '/pressure', '/pavia-plant', '/reports', '/incidents'],
+      ['/field', '/activities', '/pavia-plant', '/reports', '/incidents'],
     );
 
     const delegatedOpSections = getDrawerSections({
@@ -115,7 +115,7 @@ describe('navigation workspace & role helpers', () => {
     );
     assert.deepEqual(
       adminSections[1].items.map((i) => i.id),
-      ['ops-pressure', 'ops-sites', 'ops-pavia', 'ops-pm', 'ops-inventory'],
+      ['ops-sites', 'ops-pavia', 'ops-pm', 'ops-inventory'],
     );
     assert.deepEqual(
       adminSections[2].items.map((i) => i.id),
@@ -176,6 +176,7 @@ describe('navigation workspace & role helpers', () => {
     assert.equal(isPrimaryNavActive({ matchPath: '/' }, '/'), true);
     assert.equal(isPrimaryNavActive({ matchPath: '/' }, '/activities'), false);
     assert.equal(isPrimaryNavActive({ matchPath: '/activities' }, '/activities'), true);
+    assert.equal(isPrimaryNavActive({ matchPath: '/activities' }, '/activities/pressure'), true);
     assert.equal(isPrimaryNavActive({ matchPath: '/sites' }, '/sites/Well%201'), true);
 
     assert.equal(
@@ -211,7 +212,7 @@ describe('navigation workspace & role helpers', () => {
     assert.equal(resolveActivitiesLegacyRedirect('water-loss', '2026-12-01', false), null);
     assert.equal(resolveActivitiesLegacyRedirect('job-orders', '2026-12-01', true), null);
 
-    // Operations Monitor keeps only the 4 daily-work tabs
+    // Four sections use query tabs. Pressure has its own nested route.
     assert.equal(resolveActivitiesTab('monitor'), 'monitor');
     assert.equal(resolveActivitiesTab('routes'), 'routes');
     assert.equal(resolveActivitiesTab('job-orders'), 'job-orders');

@@ -2,7 +2,8 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import PressureMonitor from '@/components/pressure/PressureMonitor';
 
-vi.mock('next/navigation', () => ({useRouter: () => ({refresh:vi.fn()})}));
+const push = vi.fn();
+vi.mock('next/navigation', () => ({useRouter: () => ({push, refresh:vi.fn()})}));
 const save = vi.fn();
 vi.mock('@/lib/pressure-api', () => ({savePressurePoint: (...args: unknown[]) => save(...args)}));
 
@@ -11,6 +12,10 @@ it('shows daily lows, all individual readings, missing days and a 5 PSI default'
   render(<PressureMonitor sites={[{id:'p',name:'Block 12', area_code:'PR2', pressure_min_psi:5}]}
     today={row.date} readings={[{...row,id:'1',psi:0},{...row,id:'2',psi:8}]}
     orgId="org" canManage canLog personal={false}/>);
+  expect(screen.getByRole('tab',{name:'Pressure Monitor'})).toHaveAttribute('aria-selected','true');
+  expect(screen.getByRole('link',{name:'Log pressure'})).toHaveAttribute('href','/activities?log=pressure');
+  fireEvent.click(screen.getByRole('tab',{name:'Duty Feed'}));
+  expect(push).toHaveBeenCalledWith('/activities');
   expect(screen.getByText('PR2 · Min 5')).toBeVisible();
   expect(screen.getByRole('button',{name:/12-20 no reading/})).toHaveTextContent('–');
   fireEvent.click(screen.getByRole('button',{name:/12-21 0 PSI below/}));
