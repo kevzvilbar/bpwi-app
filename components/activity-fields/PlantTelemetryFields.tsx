@@ -8,6 +8,7 @@ import {
   type PumpVfdFieldSpec,
 } from '@/lib/pump-vfd';
 import { ChipButton, FieldSection, FormField } from '@/components/ui';
+import { PumpHouseReadings } from './PumpHouseReadings';
 import {
   defaultCauseFor,
   FACILITY_OUTAGE_CAUSES,
@@ -213,16 +214,10 @@ export function PumpMonitoringFields({ fields, setFields, siteOrWell }: PlantFie
 
   return (
     <FieldSection title="Pump House Readings" tone="info">
-      <div className="form-grid-xs">
-        <FormField label="Pressure (PSI)">
-          <input className="input" type="number" step="0.1" value={fields.pressurePsi} onChange={(e) => patch({ pressurePsi: e.target.value })} />
-        </FormField>
-        <FormField label="Flow (LPS)">
-          <input className="input" type="number" step="0.1" value={fields.flowLps} onChange={(e) => patch({ flowLps: e.target.value })} />
-        </FormField>
-        <FormField label="Totalizer (m³)">
-          <input className="input" type="number" step="0.01" value={fields.totalizerReading} onChange={(e) => patch({ totalizerReading: e.target.value })} />
-        </FormField>
+      <PumpHouseReadings fields={fields} patch={patch} siteOrWell={siteOrWell} />
+      <div className="phr-group">
+        <div className="phr-title">Chlorine</div>
+        <div className="form-grid-sm">
         <FormField label="Cl₂ DPD Reagents Used (pcs)">
           <input
             className="input"
@@ -244,17 +239,18 @@ export function PumpMonitoringFields({ fields, setFields, siteOrWell }: PlantFie
             min="0"
             step="0.01"
             disabled={!chlorineUnlocked}
-            placeholder={chlorineUnlocked ? 'e.g. 0.50' : 'Use DPD reagent first'}
+            placeholder={chlorineUnlocked ? 'e.g. 0.50' : 'Locked'}
             aria-label="Chlorine Res. (mg/L / ppm)"
             value={chlorineUnlocked ? fields.chlorineResidual : ''}
             onChange={(e) => patch({ chlorineResidual: e.target.value })}
           />
         </FormField>
-      </div>
-      <div className="text-secondary-xs">
-        {chlorineUnlocked
-          ? `Free Cl₂ unlocked — will deduct ${fields.chlorineReagentSachets.trim()} pc(s) from Chlorine DPD Reagent inventory.`
-          : CHLORINE_REAGENT_LOCK_HINT}
+        </div>
+        <div className="text-secondary-xs">
+          {chlorineUnlocked
+            ? `Free Cl₂ unlocked — will deduct ${fields.chlorineReagentSachets.trim()} pc(s) from Chlorine DPD Reagent inventory.`
+            : CHLORINE_REAGENT_LOCK_HINT}
+        </div>
       </div>
       <WaterQualityInputsBlock fields={fields} patch={patch} siteOrWell={siteOrWell} />
       {vfdFields.length > 0 && (

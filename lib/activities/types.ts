@@ -118,7 +118,15 @@ export interface ActivityDetailFieldsState {
   // 2. Pump Monitoring
   pressurePsi: string;
   flowLps: string;
+  /** Seconds taken to fill 100 L; flow (LPS) is worked out from it. */
+  fillSecondsPer100L: string;
+  /** Meter reading (m³); `meterMultiplier` scales it for meters that have one. */
   totalizerReading: string;
+  meterMultiplier: string;
+  /** Filter in/out gauges keyed by unit name (MMF 1, Zeomedia Filter 2, IMF, ...). */
+  filterPressures: Record<string, { inPsi: string; outPsi: string }>;
+  /** Bag filter inlet pressure (PSI); there is no outlet gauge. */
+  bagFilterInPsi: string;
   chlorineResidual: string;
   chlorineReagentSachets: string;
   vfdSetFreqHz: string;

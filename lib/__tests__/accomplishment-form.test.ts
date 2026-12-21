@@ -385,7 +385,7 @@ describe('BPEMS-F-002 accomplishment form mapping', () => {
     } as never);
     assert.equal(
       paviaPumpRemarks,
-      'Pavia Plant — 58 PSI · 18.5 LPS · Totalizer: 12340 m³ · Cl₂: 0.9 mg/L · Raw VFD: 46.5 Hz · Booster→MMF VFD: 50 Hz · Dist. VFD: 48.2 Hz',
+      'Pavia Plant — 58 PSI · 18.5 LPS · Meter: 12340 m³ · Cl₂: 0.9 mg/L · Raw VFD: 46.5 Hz · Booster→MMF VFD: 50 Hz · Dist. VFD: 48.2 Hz',
     );
 
     const singleVfdPumpRemarks = buildActivityRemarks({

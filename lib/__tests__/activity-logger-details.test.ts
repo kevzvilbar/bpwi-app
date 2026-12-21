@@ -360,7 +360,7 @@ describe('activity-telemetry formatTelemetrySummary', () => {
           chlorineResidual: 0.5,
         }),
       ),
-      ['45 PSI', '14 LPS', 'Totalizer: 500 m³', 'Cl₂: 0.5 mg/L'],
+      ['45 PSI', '14 LPS', 'Meter: 500 m³', 'Cl₂: 0.5 mg/L'],
     );
 
     assert.deepEqual(

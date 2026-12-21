@@ -193,3 +193,44 @@ describe('Pavia Plant DPD Reagent cost visibility and confidentiality', () => {
     expect(screen.queryByText(/₱/)).not.toBeInTheDocument();
   });
 });
+
+function ReadingsHarness({ site }: { site: string }) {
+  const [fields, setFields] = useState<ActivityDetailFieldsState>(INITIAL_ACTIVITY_DETAIL_FIELDS);
+  return <PumpMonitoringFields fields={fields} setFields={setFields} siteOrWell={site} />;
+}
+
+describe('Pump house readings', () => {
+  it('shows MMF 1-4 in/out gauges and a bag filter in gauge at Pavia Plant, with no well pressure', async () => {
+    const user = userEvent.setup();
+    render(<ReadingsHarness site="Pavia Plant" />);
+    for (const n of [1, 2, 3, 4]) {
+      expect(screen.getByLabelText(`MMF ${n} in pressure (PSI)`)).toBeInTheDocument();
+      expect(screen.getByLabelText(`MMF ${n} out pressure (PSI)`)).toBeInTheDocument();
+    }
+    expect(screen.getByLabelText('Bag Filter In (PSI)')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Well Pressure (PSI)')).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText('MMF 1 in pressure (PSI)'), '32');
+    await user.type(screen.getByLabelText('MMF 1 out pressure (PSI)'), '15');
+    expect(screen.getByLabelText('MMF 1 pressure drop')).toHaveTextContent('−17');
+  });
+
+  it('shows the well pressure and one IMF in/out pair at PRR Well 1, and only the well pressure at other wells', () => {
+    const { unmount } = render(<ReadingsHarness site="PRR Well 1" />);
+    expect(screen.getByLabelText('Well Pressure (PSI)')).toBeInTheDocument();
+    expect(screen.getByLabelText('IMF in pressure (PSI)')).toBeInTheDocument();
+    unmount();
+    render(<ReadingsHarness site="BAR Well 1" />);
+    expect(screen.getByLabelText('Well Pressure (PSI)')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Bag Filter In (PSI)')).not.toBeInTheDocument();
+  });
+
+  it('calculates flow from the time to fill 100 L and the meter volume from the multiplier', async () => {
+    const user = userEvent.setup();
+    render(<ReadingsHarness site="BAR Well 1" />);
+    await user.type(screen.getByLabelText('Time to fill 100 L (sec)'), '12.5');
+    expect(screen.getByLabelText('Flow (LPS), calculated')).toHaveTextContent('8');
+    await user.type(screen.getByLabelText('Meter Reading (m³)'), '123.4');
+    await user.type(screen.getByLabelText('Meter Multiplier (×)'), '10');
+    expect(screen.getByText(/Meter volume:/)).toHaveTextContent('123.4 × 10 = 1234 m³');
+  });
+});

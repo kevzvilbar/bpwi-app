@@ -26,6 +26,14 @@ import {
   validateChlorineResidualWithReagent,
 } from '../chlorine-reagent.ts';
 import {
+  buildFilterPressureEntries,
+  flowLpsFromFillSeconds,
+  formatFilterPressure,
+  formatMeterReading,
+  readFilterPressureEntries,
+  validatePumpHouseReadings,
+} from '../pump-house-readings.ts';
+import {
   parseOptionalWaterQualityNum,
   validateWaterQualityReadings,
 } from '../water-quality.ts';
@@ -33,7 +41,10 @@ import {
 const PUMP_MONITORING_SPECS: readonly ActivityFieldSpec[] = [
   { key: 'pressurePsi', label: 'Pressure (PSI)', format: withUnit('PSI') },
   { key: 'flowLps', label: 'Flow (LPS)', format: withUnit('LPS') },
-  { key: 'totalizerReading', label: 'Totalizer (m³)', format: withUnit('m³') },
+  { key: 'fillSecondsPer100L', label: 'Time to fill 100 L (s)', format: withUnit('s') },
+  { key: 'totalizerReading', label: 'Meter Reading (m³)', format: withUnit('m³') },
+  { key: 'meterMultiplier', label: 'Meter Multiplier (×)' },
+  { key: 'bagFilterInPsi', label: 'Bag Filter In (PSI)', format: withUnit('PSI') },
   { key: 'chlorineReagentSachets', label: 'Cl₂ DPD Reagents Used (pcs)', format: withUnit('pcs') },
   { key: 'chlorineResidual', label: 'Chlorine Res. (mg/L)', format: withUnit('mg/L') },
   { key: 'rawTurbidityNtu', label: 'Raw Turbidity (NTU)', format: withUnit('NTU') },
@@ -99,7 +110,14 @@ export const PLANT_PUMP_AND_GENSET_PLUGINS: readonly ActivityPlugin[] = [
         readingLabel: 'Chlorine Res. (mg/L / ppm)',
       }) ??
       validateWaterQualityReadings(ctx.details) ??
-      validatePumpVfdFrequencies(ctx.details),
+      validatePumpVfdFrequencies(ctx.details) ??
+      validatePumpHouseReadings({
+        site: ctx.siteOrWell,
+        filterPressures: ctx.details.filterPressures,
+        bagFilterInPsi: ctx.details.bagFilterInPsi,
+        fillSecondsPer100L: ctx.details.fillSecondsPer100L,
+        meterMultiplier: ctx.details.meterMultiplier,
+      }),
     buildDetails: (f) => {
       const vfdSetFreqHz = parseOptionalVfdFreqHz(f.vfdSetFreqHz);
       const vfdRawPumpFreqHz = parseOptionalVfdFreqHz(f.vfdRawPumpFreqHz);
@@ -113,10 +131,20 @@ export const PLANT_PUMP_AND_GENSET_PLUGINS: readonly ActivityPlugin[] = [
       const prodTurb = parseOptionalWaterQualityNum(f.productTurbidityNtu);
       const rawTds = parseOptionalWaterQualityNum(f.rawTdsPpm);
       const prodTds = parseOptionalWaterQualityNum(f.productTdsPpm);
+      const fillSeconds = f.fillSecondsPer100L.trim() ? Number(f.fillSecondsPer100L) : null;
+      const computedFlow = flowLpsFromFillSeconds(f.fillSecondsPer100L);
+      const multiplier = f.meterMultiplier.trim() ? Number(f.meterMultiplier) : null;
+      const bagIn = f.bagFilterInPsi.trim() ? Number(f.bagFilterInPsi) : null;
+      const filterPressures = buildFilterPressureEntries(f.filterPressures, Object.keys(f.filterPressures ?? {}));
       return {
         pressurePsi: f.pressurePsi ? Number(f.pressurePsi) : null,
-        flowLps: f.flowLps ? Number(f.flowLps) : null,
+        // A flow worked out from the fill time wins; an older log keeps its typed LPS value.
+        flowLps: computedFlow ?? (f.flowLps ? Number(f.flowLps) : null),
         totalizerReading: f.totalizerReading ? Number(f.totalizerReading) : null,
+        ...(fillSeconds !== null && Number.isFinite(fillSeconds) ? { fillSecondsPer100L: fillSeconds } : {}),
+        ...(multiplier !== null && Number.isFinite(multiplier) && multiplier !== 1 ? { meterMultiplier: multiplier } : {}),
+        ...(bagIn !== null && Number.isFinite(bagIn) ? { bagFilterInPsi: bagIn } : {}),
+        ...(filterPressures.length > 0 ? { filterPressures } : {}),
         chlorineResidual: f.chlorineResidual ? Number(f.chlorineResidual) : null,
         ...(validSachets !== null ? { chlorineReagentSachets: validSachets } : {}),
         ...(turb !== null && Number.isFinite(turb) ? { turbidityNtu: turb } : {}),
@@ -139,8 +167,13 @@ export const PLANT_PUMP_AND_GENSET_PLUGINS: readonly ActivityPlugin[] = [
       const { prim } = createDetailReaders(act.details ?? {});
       const parts: string[] = [];
       if (prim('pressurePsi') !== null) parts.push(`${prim('pressurePsi')} PSI`);
+      for (const entry of readFilterPressureEntries(act.details?.filterPressures)) {
+        parts.push(formatFilterPressure(entry));
+      }
+      if (prim('bagFilterInPsi') !== null) parts.push(`Bag filter in: ${prim('bagFilterInPsi')} PSI`);
       if (prim('flowLps') !== null) parts.push(`${prim('flowLps')} LPS`);
-      if (prim('totalizerReading') !== null) parts.push(`Totalizer: ${prim('totalizerReading')} m³`);
+      const meter = formatMeterReading(act.details?.totalizerReading, act.details?.meterMultiplier);
+      if (meter) parts.push(meter);
       if (prim('chlorineResidual') !== null) parts.push(`Cl₂: ${prim('chlorineResidual')} mg/L`);
       const sachets = parseReagentSachets(act.details?.chlorineReagentSachets);
       if (sachets !== null && Number.isFinite(sachets) && sachets > 0) parts.push(`DPD: ${sachets} pcs`);
