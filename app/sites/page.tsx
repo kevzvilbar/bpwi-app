@@ -117,6 +117,7 @@ export default async function SitesPage({
       entries={entries}
       today={today}
       orgId={p.orgId}
+      canManageMeters={p.canManageNwrbSources}
       canManageAssets={p.canEdit}
       canManageGensets={p.canManageGensets}
       initialTab={initialTab}

@@ -2,6 +2,7 @@
 
 import { isPaviaPlantSite } from '@/lib/chemical-dosing';
 import { isWakeboardPlantSite } from '@/lib/site-topology';
+import SharedMeterFields from './SharedMeterFields';
 import WellReadingFields from './WellReadingFields';
 import { useEffect } from 'react';
 import type { ActivityDetailFieldsState } from '@/lib/activity-logger-details';
@@ -170,6 +171,8 @@ export function PumpHouseReadings({ fields, patch, siteOrWell, activityDate, edi
       {activityDate && !isPaviaPlantSite(siteOrWell) && !isWakeboardPlantSite(siteOrWell) ? (
         <WellReadingFields key={meterLocation + ':' + activityDate} date={activityDate} editingId={editingId}
           locationId={meterLocation} fields={fields} patch={patch} />
+      ) : activityDate && !(editingId && fields.totalizerReading && !fields.meterId) ? (
+        <SharedMeterFields key={siteOrWell} pump date={activityDate} site={siteOrWell} editingId={editingId} fields={fields} patch={patch}/>
       ) : (
       <div className="phr-group">
         <div className="phr-title">Cumulative meter</div>

@@ -3,7 +3,7 @@
  * Intentionally free of `@/` imports so Node's native test runner executes it directly.
  */
 
-export type SitesTabId = 'directory' | 'locations' | 'gensets';
+export type SitesTabId = 'directory' | 'locations' | 'gensets' | 'meters';
 
 export type LocationStatusFilter = 'all' | 'active' | 'inactive';
 
@@ -25,15 +25,18 @@ export function resolveSitesTab(
   rawTab: string | string[] | null | undefined,
   canManageLocations: boolean,
   canManageGensets: boolean,
+  canManageMeters = false,
 ): SitesTabId {
   const value = Array.isArray(rawTab) ? rawTab[0] : rawTab;
   const normalized = (value ?? '').trim().toLowerCase();
+  if (canManageMeters && normalized==='meters') return 'meters';
   if (canManageLocations && (normalized === 'locations' || normalized === 'sites')) return 'locations';
   if (canManageGensets && normalized === 'gensets') return 'gensets';
   return 'directory';
 }
 
 export function buildSitesTabHref(tab: SitesTabId): string {
+  if (tab === 'meters') return '/sites?tab=meters';
   if (tab === 'locations') return '/sites?tab=locations';
   if (tab === 'gensets') return '/sites?tab=gensets';
   return '/sites';

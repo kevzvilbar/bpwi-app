@@ -1,3 +1,4 @@
+import { sharedPlugins } from '../meter-registry.ts';
 import { LEAK_INTERNAL_DETAIL_KEYS } from '../leak-volume-loss.ts';
 import { FLUSHING_INTERNAL_DETAIL_KEYS } from '../flushing-volume.ts';
 import { GENSET_INTERNAL_DETAIL_KEYS } from '../genset-monitoring.ts';
@@ -43,6 +44,7 @@ export const ACTIVITY_PLUGINS: readonly ActivityPlugin[] = [
   PLANT_METER_REPAIR_PLUGIN,
   EQUIPMENT_REPAIR_PLUGIN,
   ...NETWORK_ACTIVITY_PLUGINS,
+  ...sharedPlugins,
   ...METERING_ACTIVITY_PLUGINS,
   ...GROUNDS_ACTIVITY_PLUGINS,
 ];

@@ -134,6 +134,7 @@ export function useActivityLoggerLocations({
   const handleSiteOrWellChange = useCallback(
     (nextSite: string) => {
       setSiteOrWell(nextSite);
+      if (nextSite!==siteOrWell) setDetails(prev=>({...prev,meterId:'',registerValue:'',meterResetNote:'',readingKind:'daily'}));
       if (activityType === DESLUDGING_ACTIVITY_TYPE) {
         const unitFromSite = normalizeDesludgingUnit(nextSite);
         if (unitFromSite) {
@@ -172,6 +173,9 @@ export function useActivityLoggerLocations({
   const handleActivityTypeChange = useCallback(
     (nextType: string) => {
       setActivityType(nextType);
+      if (nextType!==activityType) setDetails(prev=>({...prev,meterId:'',meterClass:'',workPerformed:'',repairResult:'',
+        plantMeterRepair:{...prev.plantMeterRepair,issueFound:'',meterKey:'',meterLabel:''},
+        registerValue:'',totalizerReading:'',wellSourceId:'',meterMultiplier:'',meterResetNote:'',readingKind:'daily',meterCondition:'Normal'}));
       if (nextType !== activityType && [nextType, activityType].includes('pressure_monitoring')) {
         setDetails(prev => ({ ...prev, pressurePsi: '' }));
         setSiteOrWell('');

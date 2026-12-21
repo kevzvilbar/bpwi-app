@@ -106,7 +106,7 @@ export default function PaviaMeterJoModal({
       onClose={onClose}
       title="Create Job Order for Meter"
       titleId="pavia-meter-jo-title"
-      subtitle={`${meterLabel} · Dispatches a Plant Meter Repair JO without duplicating the meter remark`}
+      subtitle={`${meterLabel} · Dispatches a Meter Repair JO without duplicating the meter remark`}
       asForm
       busy={saving}
       onSubmit={handleSubmit}

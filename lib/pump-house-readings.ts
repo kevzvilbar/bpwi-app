@@ -205,7 +205,7 @@ export function validatePumpHouseReadings(input: PumpHouseReadingInput): string 
 }
 
 /** Form defaults for the readings added to the pump monitoring log. */
-export type PumpRegisterFields = { wellSourceId?: string; meterResetNote?: string };
+export type PumpRegisterFields = import('./meter-registry.ts').SharedMeterFields & { wellSourceId?: string; meterResetNote?: string };
 export const INITIAL_PUMP_HOUSE_READINGS = {
   fillSecondsPer100L: '',
   meterMultiplier: '',

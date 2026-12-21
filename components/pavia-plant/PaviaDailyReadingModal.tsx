@@ -1,5 +1,6 @@
 'use client';
 
+import { useSharedPlant } from './useSharedPlant';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { currentManilaHHMM } from '@/lib/activity-logger-details';
@@ -11,7 +12,7 @@ import {
   enqueueOfflineMutation,
   saveOfflinePhotoBlob,
 } from '@/lib/offline-queue';
-import { extractOfflineBlobId, OFFLINE_BLOB_PREFIX } from '@/lib/offline-sync-core';
+import { newClientId, extractOfflineBlobId, OFFLINE_BLOB_PREFIX } from '@/lib/offline-sync-core';
 import { savePaviaDailyReading, uploadPaviaMeterPhoto } from '@/lib/pavia-plant-api';
 import {
   computeMeterDelta,
@@ -56,8 +57,6 @@ interface PaviaDailyReadingModalProps {
   onSaved: (row: PaviaDailyReadingRow, opts?: { offline?: boolean }) => void;
 }
 
-
-
 export default function PaviaDailyReadingModal({
   open,
   orgId,
@@ -76,12 +75,14 @@ export default function PaviaDailyReadingModal({
   const [readingDate, setReadingDate] = useState(initialDate || today);
   const [readingTime, setReadingTime] = useState('08:00');
   const [loggedOpId, setLoggedOpId] = useState(operatorId ?? '');
-  const [values, setValues] = useState<MeterStringState>(EMPTY_METER_STRINGS);
-  const [customValues, setCustomValues] = useState<Record<string, string>>({});
+  const [localValues, setValues] = useState<MeterStringState>(EMPTY_METER_STRINGS);
+  const [localCustom, setCustomValues] = useState<Record<string, string>>({});
+  const shared=useSharedPlant(open,orgId,readingDate);
+  const values={...localValues,...shared.values};
+  const customValues:Record<string,string>={...localCustom,...shared.values};
   const [resetFlags, setResetFlags] = useState<PaviaMeterResetFlags>({});
   const [openResetKey, setOpenResetKey] = useState<string | null>(null);
   const activeCustomMeters = useMemo(() => getActiveCustomMeters(plantConfig), [plantConfig]);
-
   const [snapshotOpen, setSnapshotOpen] = useState(false);
   const [tank1, setTank1] = useState('');
   const [tank2, setTank2] = useState('');
@@ -89,11 +90,9 @@ export default function PaviaDailyReadingModal({
   const [tank4, setTank4] = useState('');
   const [preMmfPump, setPreMmfPump] = useState<PumpDutyMode>(null);
   const [distPump, setDistPump] = useState<PumpDutyMode>(null);
-
   const [photos, setPhotos] = useState<MeterPhotoEntry[]>([]);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const objectUrlsRef = useRef<Set<string>>(new Set());
-
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -341,8 +340,8 @@ export default function PaviaDailyReadingModal({
     };
     // Desludging is logged exclusively via the `desludging` field activity; preserve any historical snapshot on edit.
     const clarifierDesludge: PaviaClarifierDesludging = existingForDate?.clarifier_desludging ?? {};
-
     const fullPayload = {
+      id: existingForDate?.id && !existingForDate.id.startsWith('offline-') ? existingForDate.id : newClientId(),
       organization_id: orgId,
       reading_date: readingDate,
       reading_time: readingTime || null,
@@ -364,9 +363,8 @@ export default function PaviaDailyReadingModal({
       logged_by_operator_id: loggedOpId || null,
       notes: notes.trim() || null,
     };
-
     const buildOfflineSavedRow = (): PaviaDailyReadingRow => ({
-      id: existingForDate?.id ?? `offline-pavia-${readingDate}`,
+      id: fullPayload.id,
       organization_id: orgId,
       reading_date: readingDate,
       reading_time: readingTime || null,
@@ -417,6 +415,7 @@ export default function PaviaDailyReadingModal({
     setBusy(true);
     try {
       const legacyPayload = {
+        id: fullPayload.id,
         organization_id: orgId,
         reading_date: readingDate,
         reading_time: readingTime || null,
@@ -480,7 +479,7 @@ export default function PaviaDailyReadingModal({
           <button type="button" className="btn" onClick={onClose} disabled={busy}>
             Cancel
           </button>
-          <button type="submit" className="btn btn-primary" disabled={busy || uploadingPhoto}>
+          <button type="submit" className="btn btn-primary" disabled={busy || uploadingPhoto || shared.loading}>
             {busy ? 'Saving…' : existingForDate ? 'Save Meter Update' : 'Save Daily Reading'}
           </button>
         </>
@@ -538,7 +537,8 @@ export default function PaviaDailyReadingModal({
           </AlertBanner>
         )}
 
-        <PaviaMeterInputsSection
+        {shared.message && <AlertBanner tone="info">{shared.message}</AlertBanner>}
+        <PaviaMeterInputsSection locked={shared.values}
           plantConfig={plantConfig}
           priorReading={priorReading}
           values={values}

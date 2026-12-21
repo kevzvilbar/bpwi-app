@@ -3,6 +3,7 @@
 import type { MutableRefObject, ReactNode } from 'react';
 import type { computeMeterTestResult } from '@/lib/activity-types';
 import type { ActivityDetailFieldsState } from '@/lib/activity-logger-details';
+import SharedMeterFields from './activity-fields/SharedMeterFields';
 import WellPulloutFields from '@/components/WellPulloutFields';
 import TankCleaningFields from '@/components/TankCleaningFields';
 import LeakRepairFields from '@/components/LeakRepairFields';
@@ -84,7 +85,13 @@ const renderFuelActivity: FieldRenderer = (p) => (
   />
 );
 
+const renderSharedMeter: FieldRenderer = p => <SharedMeterFields key={p.activityType+(p.siteOrWell||'')} repair={p.activityType==='meter_repair'}
+  fields={p.fields} date={p.activityDate} site={p.siteOrWell} editingId={p.editingId}
+  patch={change=>p.setFields(prev=>({...prev,...change}))}/>;
+
 const ACTIVITY_FIELD_RENDERERS: Record<string, FieldRenderer> = {
+  meter_reading: renderSharedMeter,
+  meter_repair: renderSharedMeter,
   genset_monitoring: (p) => <GensetMonitoringFields gensetId={p.gensetId} editing={!!p.editingId} fields={p.fields} setFields={p.setFields} />,
   pump_monitoring: (p) => (
     <PumpMonitoringFields meterLocation={p.meterLocation} editingId={p.editingId} activityDate={p.activityDate} fields={p.fields} setFields={p.setFields} siteOrWell={p.siteOrWell} />

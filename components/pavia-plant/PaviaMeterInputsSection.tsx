@@ -48,6 +48,7 @@ export const EMPTY_METER_STRINGS: MeterStringState = {
 export interface PaviaMeterInputsSectionProps {
   plantConfig?: Partial<PaviaPlantConfigRow> | null;
   priorReading: PaviaDailyReadingRow | null;
+  locked?: Record<string,string>;
   values: MeterStringState;
   setValues: Dispatch<SetStateAction<MeterStringState>>;
   activeCustomMeters: readonly PaviaCustomMeterDef[];
@@ -63,6 +64,7 @@ export interface PaviaMeterInputsSectionProps {
 export default function PaviaMeterInputsSection({
   plantConfig,
   priorReading,
+  locked,
   values,
   setValues,
   activeCustomMeters,
@@ -123,7 +125,7 @@ export default function PaviaMeterInputsSection({
                 step="any"
                 min="0"
                 className="input u-flex-1-1-180px"
-                aria-label={customLabel}
+                aria-label={customLabel} readOnly={locked?.[cfg.key]!=null}
                 placeholder={prevVal != null ? `>= ${prevVal}` : `Enter ${cfg.unit}`}
                 value={values[cfg.key]}
                 onChange={(e) => setValues((prev) => ({ ...prev, [cfg.key]: e.target.value }))}
@@ -250,7 +252,7 @@ export default function PaviaMeterInputsSection({
                 step="any"
                 min="0"
                 className="input u-flex-1-1-180px"
-                aria-label={cm.name}
+                aria-label={cm.name} readOnly={locked?.[cm.key]!=null}
                 placeholder={prevVal != null ? `>= ${prevVal}` : `Enter ${cm.unit}`}
                 value={customValues[cm.key] ?? ''}
                 onChange={(e) => setCustomValues((prev) => ({ ...prev, [cm.key]: e.target.value }))}

@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import EmployeeAccomplishmentGenerator from '@/components/EmployeeAccomplishmentGenerator';
 import AccomplishmentInboxPanel from '@/components/reports/AccomplishmentInboxPanel';
+import MeterReadingsReport from './reports/MeterReadingsReport';
 import AreaReportModal from '@/components/reports/AreaReportModal';
 import BulkAccomplishmentPrintModal from '@/components/reports/BulkAccomplishmentPrintModal';
 import MyShiftReportPanel from '@/components/reports/MyShiftReportPanel';
@@ -28,6 +29,7 @@ export default function AccomplishmentReports(p: AccomplishmentReportsProps) {
     sb: s.sb, reports: s.reports, setReports: s.setReports, setMsg: s.setMsg, onDeleted: s.setSelectedInboxId,
   });
   const deleteDuplicates = useBulkDeleteDuplicates({ sb: s.sb, setReports: s.setReports, setMsg: s.setMsg });
+  const [meterOpen,setMeterOpen]=useState(false);
   const [areaReportOpen, setAreaReportOpen] = useState(false);
   const canGenerateAreaReport = p.userRole === 'admin' || p.userRole === 'manager';
 
@@ -60,6 +62,8 @@ export default function AccomplishmentReports(p: AccomplishmentReportsProps) {
         )}
 
         <div className="mobile-action-grid u-margin-left-auto">
+          {canGenerateAreaReport && <button type="button" className="btn" onClick={()=>setMeterOpen(true)}>Meter Readings</button>}
+          {canGenerateAreaReport && meterOpen && <MeterReadingsReport today={p.today} onClose={()=>setMeterOpen(false)}/>}
           {canGenerateAreaReport && (
             <button
               type="button"

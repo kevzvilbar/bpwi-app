@@ -112,6 +112,8 @@ export function resolveActivityTypeFromPm(
   if (/haul|tanker/.test(combined)) return 'tankering';
   if (/disconnect/.test(combined)) return 'disconnection';
   if (/reconnect/.test(combined)) return 'reconnection';
+  if (/meter\s*reading/.test(combined)) return 'meter_reading';
+  if (/meter.*repair/.test(combined)) return 'meter_repair';
   if (/meter.*test/.test(combined)) return 'meter_test';
   if (/meter.*reloc|reloc.*meter/.test(combined)) return 'meter_relocation';
   if (/meter.*repl/.test(combined)) return 'meter_replacement';

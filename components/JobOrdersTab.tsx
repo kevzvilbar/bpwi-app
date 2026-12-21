@@ -1,4 +1,5 @@
 'use client';
+import {currentMeterType} from '@/lib/meter-registry';
 
 import { useState } from 'react';
 import { supabaseBrowser } from '@/lib/supabase/client';
@@ -124,7 +125,7 @@ export default function JobOrdersTab({
     if (slaId === 'custom') return;
     const def = JOB_ORDER_SLA_BY_ID[slaId];
     if (!def) return;
-    setJoActivityType(def.activityType);
+    setJoActivityType(currentMeterType(def.activityType));
     setJoPriority(def.defaultPriority);
     setJoEstHours(String(def.slaHours));
     setJoDeadline(computeSlaDeadlineManilaLocal(def.slaHours));
@@ -509,7 +510,7 @@ export default function JobOrdersTab({
                 <select className="input" value={joActivityType} onChange={(e) => setJoActivityType(e.target.value)}>
                   {ACTIVITY_CATEGORIES.map((cat: ActivityCategory) => (
                     <optgroup key={cat} label={ACTIVITY_CATEGORY_LABELS[cat]}>
-                      {ACTIVITY_TYPES.filter((a) => a.category === cat).map((a) => (
+                      {ACTIVITY_TYPES.filter((a) => a.category === cat && currentMeterType(a.id)===a.id).map((a) => (
                         <option key={a.id} value={a.id}>{a.label}</option>
                       ))}
                     </optgroup>

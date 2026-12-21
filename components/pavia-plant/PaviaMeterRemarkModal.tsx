@@ -130,7 +130,7 @@ export default function PaviaMeterRemarkModal({
               <div className="row-wrap u-gap-6px">
                 {canLogRepair && (
                   <button type="button" className="btn btn-sm" disabled={saving} onClick={() => onLogRepair(meterKey)}>
-                    Log Plant Meter Repair →
+                    Log Meter Repair →
                   </button>
                 )}
                 {linkedJo ? (
@@ -170,7 +170,7 @@ export default function PaviaMeterRemarkModal({
         <div className="field-subpanel stack-xs">
           <div className="text-xs">
             Active since <strong>{formatShortDayDate(target.remark.remark_date)}</strong>. This remark stays
-            visible on later operating days until resolved manually, by logging a Plant Meter Repair, or by
+            visible on later operating days until resolved manually, by marking the meter Operational in Meter Repair, or by
             recording a Meter Replacement reset.
           </div>
         </div>
@@ -216,7 +216,7 @@ export default function PaviaMeterRemarkModal({
       {repairable && (
         <div className="text-secondary-xs">
           Confirmed <strong>Stuck</strong> or <strong>Damaged</strong> remarks include a direct link to log
-          a <strong>Plant Meter Repair</strong> with this meter prefilled. Logging the repair or saving a
+          a <strong>Meter Repair</strong> with this meter prefilled. Marking it Operational or saving a
           daily reading with <strong>Meter replaced?</strong> resolves this remark automatically.
         </div>
       )}

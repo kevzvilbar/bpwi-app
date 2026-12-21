@@ -62,7 +62,7 @@ describe('PaviaMeterRemarkModal', () => {
     });
   });
 
-  it('offers manual resolve and direct Log Plant Meter Repair action when inspecting an open Stuck remark', async () => {
+  it('offers manual resolve and direct Log Meter Repair action when inspecting an open Stuck remark', async () => {
     const user = userEvent.setup();
     const onResolve = vi.fn();
     const onLogRepair = vi.fn();
@@ -79,7 +79,7 @@ describe('PaviaMeterRemarkModal', () => {
       />,
     );
 
-    await user.click(screen.getByRole('button', { name: /Log Plant Meter Repair/i }));
+    await user.click(screen.getByRole('button', { name: /Log Meter Repair/i }));
     expect(onLogRepair).toHaveBeenCalledWith('distribution_m3');
 
     await user.type(screen.getByLabelText(/Resolution note/i), 'Confirmed reading resumed');

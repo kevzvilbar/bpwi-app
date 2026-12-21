@@ -15,12 +15,14 @@ import { buildSitesTabHref, resolveSitesTab, type SitesTabId } from '@/lib/sites
 import { PageHeader, SegmentedTabs } from '@/components/ui';
 import SiteDirectoryView from '@/components/SiteDirectoryView';
 import SiteLocationsManager from '@/components/SiteLocationsManager';
+import MeterRegistry from './MeterRegistry';
 import GensetsManager from '@/components/GensetsManager';
 
 export interface SitesWorkspaceProps {
   entries: SiteDirectoryEntry[];
   today: string;
   orgId: string;
+  canManageMeters?: boolean;
   canManageAssets: boolean;
   canManageGensets: boolean;
   initialTab?: string | null;
@@ -35,6 +37,7 @@ export default function SitesWorkspace({
   entries,
   today,
   orgId,
+  canManageMeters = false,
   canManageAssets,
   canManageGensets,
   initialTab,
@@ -46,7 +49,7 @@ export default function SitesWorkspace({
 }: SitesWorkspaceProps) {
   const router = useRouter();
   const [requestedTab, setRequestedTab] = useState(initialTab);
-  const activeTab = resolveSitesTab(requestedTab, canManageAssets, canManageGensets);
+  const activeTab = resolveSitesTab(requestedTab, canManageAssets, canManageGensets, canManageMeters);
   const [pmLocations, setPmLocations] = useState<PmLocationRow[]>(initialPmLocations);
   const [gensets, setGensets] = useState<GensetRow[]>(initialGensets);
   const locationsDirtyRef = useRef(false);
@@ -68,7 +71,7 @@ export default function SitesWorkspace({
   );
 
   const handleTabChange = (nextTab: SitesTabId) => {
-    const resolved = resolveSitesTab(nextTab, canManageAssets, canManageGensets);
+    const resolved = resolveSitesTab(nextTab, canManageAssets, canManageGensets, canManageMeters);
     setRequestedTab(resolved);
     if (typeof window !== 'undefined') {
       const nextHref = buildSitesTabHref(resolved);
@@ -82,7 +85,7 @@ export default function SitesWorkspace({
     }
   };
 
-  if (!canManageAssets && !canManageGensets) {
+  if (!canManageAssets && !canManageGensets && !canManageMeters) {
     return <SiteDirectoryView entries={entries} today={today} />;
   }
 
@@ -107,6 +110,7 @@ export default function SitesWorkspace({
           items={[
             { id: 'directory', label: `Directory (${entries.length})` },
             ...(canManageAssets ? [{ id: 'locations' as const, label: `Sites & Locations (${pmLocations.length})` }] : []),
+            ...(canManageMeters ? [{id:'meters' as const,label:'Meters'}] : []),
             ...(canManageGensets ? [{ id: 'gensets' as const, label: `Gensets & Assignments (${gensets.length})` }] : []),
           ]}
         />
@@ -132,6 +136,7 @@ export default function SitesWorkspace({
         </section>
       )}
 
+      {activeTab==='meters' && <MeterRegistry org={orgId} locations={pmLocations} today={today}/>}
       {activeTab === 'gensets' && (
         <section aria-label="Manage Gensets and Site Assignments">
           <GensetsManager

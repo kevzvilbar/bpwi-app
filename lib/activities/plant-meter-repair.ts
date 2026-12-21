@@ -94,7 +94,7 @@ export function hydratePlantMeterRepairDetails(
   return {
     meterKey,
     meterLabel,
-    issueFound:
+    issueFound: d.meterClass ? cleanTrim(typeof d.issueFound === 'string' ? d.issueFound : '') :
       cleanTrim(typeof d.issueFound === 'string' ? d.issueFound : '') ||
       INITIAL_PLANT_METER_REPAIR_STATE.issueFound,
     repairAction: cleanTrim(typeof d.repairAction === 'string' ? d.repairAction : ''),

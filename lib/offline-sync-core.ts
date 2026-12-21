@@ -461,7 +461,7 @@ export async function syncQueuedPaviaDailyReading(
 
   let res = await sb
     .from('pavia_plant_daily_readings')
-    .upsert(body, { onConflict: 'organization_id,reading_date' })
+    .upsert(body, { onConflict: 'id' })
     .select(PAVIA_DAILY_READING_SYNC_COLUMNS)
     .single();
   if (
@@ -475,11 +475,11 @@ export async function syncQueuedPaviaDailyReading(
     void _dropCustom;
     res = await sb
       .from('pavia_plant_daily_readings')
-      .upsert(legacyBody, { onConflict: 'organization_id,reading_date' })
+      .upsert(legacyBody, { onConflict: 'id' })
       .select(PAVIA_DAILY_READING_SYNC_COLUMNS_LEGACY)
       .single();
   }
-  if (res.error) throw new Error(res.error.message);
+  if (res.error) throw new Error(res.error.code==='23505' ? 'Conflict: Pavia readings already saved for this date. Reload the daily form.' : res.error.message);
   if (!res.data) throw new Error('Pavia Plant daily reading was not saved');
   return res.data as Row;
 }

@@ -1,4 +1,5 @@
 'use client';
+import {currentMeterType} from '@/lib/meter-registry';
 
 import type { ReactNode } from 'react';
 import { fmtTimeManila, formatShortDayDate } from '@/lib/date';
@@ -82,7 +83,7 @@ export default function ActivityFeedList(p: Props) {
               onChange={(e) => p.onChangeFilterType(e.target.value)}
             >
               <option value="">Type: All</option>
-              {ACTIVITY_TYPES.map((t) => (
+              {ACTIVITY_TYPES.filter(t=>currentMeterType(t.id)===t.id).map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.shortLabel ?? t.label}
                 </option>

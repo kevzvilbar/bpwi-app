@@ -1,4 +1,5 @@
 'use client';
+import {currentMeterType} from '@/lib/meter-registry';
 
 import { useEffect, useState } from 'react';
 import { EQUIPMENT_REPAIR_ACTIVITY_TYPE } from '@/lib/activities/equipment-repair';
@@ -293,7 +294,7 @@ export default function FollowUpTaskModal({
               value={activityType}
               onChange={(e) => handleActivityTypeChange(e.target.value)}
             >
-              {ACTIVITY_TYPES.map((a) => (
+              {ACTIVITY_TYPES.filter(a=>currentMeterType(a.id)===a.id || activityType===a.id).map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.label}
                 </option>

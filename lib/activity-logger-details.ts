@@ -1,5 +1,6 @@
 import { buildActivityDetailsFromRegistry } from './activities/registry.ts';
 import { serializeBackwashUnits } from './backwash-units.ts';
+import { hydrateShared } from './meter-registry.ts';
 import { hydratePumpHouseReadings, INITIAL_PUMP_HOUSE_READINGS } from './pump-house-readings.ts';
 import {
   calcDurationMinutes,
@@ -86,7 +87,6 @@ import {
   type PlantMeterRepairFormState,
 } from './activities/plant-meter-repair.ts';
 import { INITIAL_EQUIPMENT_REPAIR_STATE, hydrateEquipmentRepairDetails, type EquipmentRepairFormState } from './activities/equipment-repair.ts';
-
 export type {
   ActivityDetailFieldsState,
   BackwashFlowUnit,
@@ -338,7 +338,7 @@ export function hydrateActivityDetailFields(
   if (d.pressurePsi != null) next.pressurePsi = String(d.pressurePsi);
   if (d.flowLps != null) next.flowLps = String(d.flowLps);
   if (d.totalizerReading != null) next.totalizerReading = String(d.totalizerReading);
-  Object.assign(next, hydratePumpHouseReadings(d));
+  Object.assign(next, hydratePumpHouseReadings(d), hydrateShared(d));
   if (d.chlorineResidual != null) next.chlorineResidual = String(d.chlorineResidual);
   if (d.chlorineReagentSachets != null) next.chlorineReagentSachets = String(d.chlorineReagentSachets);
   if (d.vfdSetFreqHz != null) next.vfdSetFreqHz = String(d.vfdSetFreqHz);

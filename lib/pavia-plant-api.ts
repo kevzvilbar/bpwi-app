@@ -320,7 +320,7 @@ export async function savePaviaDailyReading(
     const sb = getClient();
     let res: { data: unknown; error: { code?: string; message: string } | null } = await sb
       .from('pavia_plant_daily_readings')
-      .upsert(input.fullPayload, { onConflict: 'organization_id,reading_date' })
+      .upsert(input.fullPayload, { onConflict: 'id' })
       .select(PAVIA_DAILY_READING_COLUMNS)
       .single();
 
@@ -332,12 +332,12 @@ export async function savePaviaDailyReading(
     ) {
       res = await sb
         .from('pavia_plant_daily_readings')
-        .upsert(input.legacyPayload, { onConflict: 'organization_id,reading_date' })
+        .upsert(input.legacyPayload, { onConflict: 'id' })
         .select(PAVIA_DAILY_READING_COLUMNS_LEGACY)
         .single();
     }
 
-    if (res.error) return { data: null, error: res.error.message };
+    if (res.error) return { data: null, error: res.error.code==='23505' ? 'Conflict: Pavia readings already saved for this date. Reload the daily form.' : res.error.message };
     return { data: res.data as PaviaDailyReadingRow, error: null };
   } catch (ex: unknown) {
     return { data: null, error: getErrorMessage(ex, 'Failed to save Pavia Plant daily meter reading.') };

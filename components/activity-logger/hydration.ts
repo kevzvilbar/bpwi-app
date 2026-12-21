@@ -1,3 +1,4 @@
+import { currentMeterType } from '@/lib/meter-registry';
 import {
   ACTIVITY_TYPES,
   computeMeterTestResult,
@@ -236,16 +237,22 @@ export function computeNewFormDefaults(
   }
 
   return {
-    activityType: resolvedInitAct,
+    activityType: currentMeterType(resolvedInitAct),
     leadOpId: defaultLead,
     crewOpIds,
     shiftTypeId,
     areaCodeId,
     areaTouched,
-    siteOrWell: initialSite,
+    siteOrWell: initialSite || (initAct==='plant_meter_repair' ? paviaPlantSiteName : ''),
     legacyAllowedSites: legacyAllowed,
     blockLot: props.linkedJobOrder?.block_lot ?? '',
-    details,
+    details: currentMeterType(resolvedInitAct) !== 'meter_repair' ? details : {
+      ...details, meterClass: initAct === 'meter_check_bulk' ? 'Bulk' : initAct === 'meter_check_indiv' ? 'Individual' :
+        initAct==='plant_meter_repair' ? 'Plant' : '',
+      workPerformed:initAct.startsWith('meter_check') ? 'Checking' : '',
+      meterId:props.initialPlantMeterKey ? 'pavia:'+props.initialPlantMeterKey : '',
+      plantMeterRepair:{...details.plantMeterRepair,issueFound:'',meterKey:props.initialPlantMeterKey ?? ''},
+    },
   };
 }
 

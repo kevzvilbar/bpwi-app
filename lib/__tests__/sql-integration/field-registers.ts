@@ -17,7 +17,48 @@ export async function checkRegisters({ db, orgId, adminId, mgr1Id, assignedUserI
       return res.rows[0].id;
     };
     const start = await add('2024-01-31',12450);
-    const end = await add('2024-02-29',12485);
+    const read = async (site:string, meterId:string, registerValue:number, readingKind='daily',day='2024-02-29',kind='meter_reading') =>
+      (await db.query<{id:string}>(`insert into daily_activities
+        (organization_id,logged_by,activity_date,activity_type,site_or_well,details,status)
+        values ($1,$2,$3,$4,$5,$6::jsonb,'submitted') returning id`,
+        [orgId,adminId,day,kind,site,JSON.stringify({meterId,registerValue,readingKind,meterMultiplier:meterId.startsWith('well:')?10:1})])).rows[0].id;
+    const conflict = async (act:()=>Promise<unknown>) => {
+      await db.exec('savepoint simultaneous');
+      await assert.rejects(act(),/Conflict:/);
+      await db.exec('rollback to simultaneous');
+    };
+    const end = await read('BAR Well 1','well:'+source,12485);
+    await conflict(()=>read('BAR Well 1','well:'+source,12455,'daily','2024-01-31'));
+    await read('BAR Well 1','well:'+source,12487,'spot');
+    const plant='Pavia Plant';
+    const point='pavia:distribution_m3';
+    await read(plant,point,45);
+    await conflict(()=>read(plant,point,46,'daily','2024-02-29','pump_monitoring'));
+    const savePlant = (value:number) => db.query(`insert into pavia_plant_daily_readings
+      (organization_id,logged_by,reading_date,power_meter_kwh,intake_raw_m3,pre_mmf_m3,distribution_m3,free_water_m3)
+      values ($1,$2,'2024-02-29',7,80,55,$3,5)`,[orgId,adminId,value]);
+    await conflict(()=>savePlant(46));
+    await savePlant(45);
+    await conflict(()=>read(plant,'pavia:intake_raw_m3',80));
+    assert.equal((await db.query("select meter_id from meter_history where reading_date='2024-02-29' and meter_id=$1 and plant_id is not null and activity_id is not null",[point])).rows.length,1);
+    await db.exec('savepoint second_identity');
+    await assert.rejects(db.query(`insert into network_meters(organization_id,location_id,name,purpose)
+      select organization_id,location_id,'  Production ','Bulk' from well_meters where source_id=$1`,[source]),/already exists/);
+    await db.exec('rollback to second_identity');
+    const service=async (result:string) => (await db.query<{resolves:boolean}>(`insert into daily_activities as a
+      (organization_id,logged_by,activity_date,activity_type,site_or_well,details,status)
+      values ($1,$2,'2024-03-02','meter_repair','Pavia Plant',$3::jsonb,'submitted')
+      returning public.pavia_repair_log_resolves(a) as resolves`,[orgId,adminId,JSON.stringify({
+        meterClass:'Plant',meterId:point,meterKey:'distribution_m3',workPerformed:'Checking',repairResult:result,
+        repairAction:'Checked the register'
+      })])).rows[0].resolves;
+    assert.equal(await service('For Replacement'),false);
+    assert.equal(await service('For Follow-up'),false);
+    assert.equal(await service('Operational'),true);
+    const wake = await db.query<{meter_id:string}>("select meter_id from meter_registry where site='Wakeboard Plant'");
+    assert.equal(wake.rows.length,2);
+    for (const m of wake.rows) await read('Wakeboard Plant',m.meter_id,10);
+    await conflict(()=>read('Wakeboard Plant',wake.rows[0].meter_id,15));
     await add('2024-02-29',null);
     await db.exec('savepoint duplicate');
     await assert.rejects(add('2024-02-29',12486), /already recorded/);
@@ -29,6 +70,11 @@ export async function checkRegisters({ db, orgId, adminId, mgr1Id, assignedUserI
       where source_id=$1 and reading_year=2024 and reading_month=2 and data_source='well_auto'`,[source])).rows[0]?.volume;
     assert.equal(await monthly(),350);
     await setAuthUid(db,assignedUserId);
+    assert.equal((await db.query("select 1 from meter_registry where meter_id=$1",['well:'+source])).rows.length,1);
+    assert.equal((await db.query("select 1 from meter_history where meter_id=$1 and reading_date='2024-02-29'",[point])).rows.length,1);
+    await db.exec('savepoint forbidden');
+    await assert.rejects(db.query("insert into network_meters(organization_id,location_id,name,purpose) select organization_id,location_id,'Unauthorised','Bulk' from well_meters where source_id=$1",[source]),/row-level security/);
+    await db.exec('rollback to forbidden');
     assert.equal((await db.query("update well_daily_readings set register_value=12490, correction_reason='test' where activity_id=$1 returning *",[end])).rows.length,0);
     await setAuthUid(db,mgr1Id);
     await db.query("update well_daily_readings set register_value=12489, correction_reason='photo' where activity_id=$1",[end]);

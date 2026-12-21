@@ -1,4 +1,5 @@
 'use client';
+import { currentMeterType } from '@/lib/meter-registry';
 
 import { useEffect, useState } from 'react';
 import {
@@ -182,7 +183,7 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
             >
               {ACTIVITY_CATEGORIES.map((cat: ActivityCategory) => (
                 <optgroup key={cat} label={ACTIVITY_CATEGORY_LABELS[cat]}>
-                  {ACTIVITY_TYPES.filter((a) => a.category === cat).map((a) => (
+                  {ACTIVITY_TYPES.filter((a) => a.category === cat && (currentMeterType(a.id) === a.id || f.activityType === a.id)).map((a) => (
                     <option key={a.id} value={a.id}>
                       {a.label}
                     </option>
@@ -221,7 +222,7 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
               <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
                 {stCode === 'DEFAULT' ? 'Quick:' : `${stCode}:`}
               </span>
-              {quickIds.map((actId) => {
+              {[...new Set(quickIds.map(currentMeterType))].map((actId) => {
                 const def = ACTIVITY_BY_ID[actId];
                 if (!def) return null;
                 const active = f.activityType === actId;

@@ -1,3 +1,4 @@
+import { sharedReading, sharedSummary } from '../meter-registry.ts';
 import {
   createDetailReaders,
   formatFuelDistributions,
@@ -144,6 +145,7 @@ export const PLANT_PUMP_AND_GENSET_PLUGINS: readonly ActivityPlugin[] = [
         flowLps: computedFlow ?? (f.flowLps ? Number(f.flowLps) : null),
         ...(f.totalizerReading && f.wellSourceId ? { wellSourceId: f.wellSourceId } : {}),
         ...(f.totalizerReading && f.meterResetNote?.trim() ? { meterResetNote: f.meterResetNote.trim() } : {}),
+        ...sharedReading(f),
         totalizerReading: f.totalizerReading ? Number(f.totalizerReading) : null,
         ...(fillSeconds !== null && Number.isFinite(fillSeconds) ? { fillSecondsPer100L: fillSeconds } : {}),
         ...(multiplier !== null && Number.isFinite(multiplier) && multiplier !== 1 ? { meterMultiplier: multiplier } : {}),
@@ -169,7 +171,7 @@ export const PLANT_PUMP_AND_GENSET_PLUGINS: readonly ActivityPlugin[] = [
     },
     formatTelemetry: (act) => {
       const { prim } = createDetailReaders(act.details ?? {});
-      const parts: string[] = [];
+      const parts = sharedSummary(act.details ?? {});
       if (prim('pressurePsi') !== null) parts.push(`${prim('pressurePsi')} PSI`);
       for (const entry of readFilterPressureEntries(act.details?.filterPressures)) {
         parts.push(formatFilterPressure(entry));
