@@ -1,5 +1,6 @@
 import type { FieldOpsApiClientFactory } from './field-ops-api.ts';
 import type {
+  WellInterval,
   AreaReportActivity,
   AreaReportData,
   AreaReportIncident,
@@ -60,7 +61,7 @@ export async function fetchAreaReportBundle(
   try {
     const sb = getClient();
 
-    const [actsRes, josRes, pmRes, incRes, locRes, paviaWinRes, configRes, ratesRes, itemsRes] = await Promise.all([
+    const [actsRes, josRes, pmRes, incRes, locRes, paviaWinRes, configRes, ratesRes, itemsRes, wellsRes] = await Promise.all([
       fetchAllPaged<AreaReportActivity>((from, to) =>
         sb
           .from('daily_activities')
@@ -114,9 +115,14 @@ export async function fetchAreaReportBundle(
       includePavia && includeCosts
         ? sb.from('consumable_items').select('id, code, unit_cost').eq('is_active', true)
         : Promise.resolve({ data: [], error: null }),
+      fetchAllPaged<WellInterval>((from,to) => sb.from('well_production_intervals')
+        .select('site,reading_date,prior_date,volume_m3').eq('organization_id',orgId)
+        .gte('reading_date',fromDate).lte('reading_date',toDate)
+        .order('reading_date').order('source_id').range(from,to)),
     ]);
 
     const errors: string[] = [];
+    if (wellsRes.error) errors.push('Well register unavailable. Check migration 098. ' + wellsRes.error);
     if (actsRes.error) errors.push(actsRes.error);
     if (josRes.error) errors.push(josRes.error);
     if (pmRes.error) errors.push(pmRes.error);
@@ -157,6 +163,7 @@ export async function fetchAreaReportBundle(
 
     return {
       data: {
+        wells: wellsRes.data,
         activities: actsRes.data,
         jobOrders: josRes.data,
         pmTasks: pmRes.data,

@@ -329,6 +329,18 @@ function AreaSection({
       {visuals !== undefined && <SectionVisuals sec={sec} cols={cols} />}
       {visuals}
       {extra}
+      {sec.current.wells.length > 0 && <div className="ar-block">
+        <h3 className="ar-block-title">Well production · Verified intervals (m³)</h3>
+        <table className="ar-table"><thead><tr><th>Well</th><th>Volume</th><th>Intervals excluded</th></tr></thead>
+          <tbody>{[...new Set(sec.current.wells.map(r => r.site))].map(site => {
+            const rows = sec.current.wells.filter(r => r.site === site);
+            const valid = rows.filter(r => r.volume_m3 != null);
+            return <tr key={site}><td>{site}</td><td>{valid.length ? valid.reduce((n,r) => n + (r.volume_m3 ?? 0),0).toFixed(3) : '—'}</td>
+              <td>{rows.length-valid.length}</td></tr>;
+          })}</tbody>
+        </table>
+        <small>Excludes missing baselines, meter changes, unverified readings and intervals crossing the period boundary.</small>
+      </div>}
       <PressureReport sec={sec} />
       <WaterQualityAndLossBlock sec={sec} />
       <SectionDetailTables sec={sec} />

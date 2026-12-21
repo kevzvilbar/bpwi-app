@@ -30,6 +30,9 @@ import {
 } from '@/lib/water-quality';
 
 interface PlantFieldSetProps {
+  activityDate?: string;
+  editingId?: string;
+  meterLocation?: string;
   fields: ActivityDetailFieldsState;
   setFields: React.Dispatch<React.SetStateAction<ActivityDetailFieldsState>>;
   siteOrWell?: string;
@@ -191,7 +194,7 @@ function WaterQualityInputsBlock({
   );
 }
 
-export function PumpMonitoringFields({ fields, setFields, siteOrWell }: PlantFieldSetProps) {
+export function PumpMonitoringFields({ fields, setFields, siteOrWell, activityDate, editingId, meterLocation }: PlantFieldSetProps) {
   const patch = (updates: Partial<ActivityDetailFieldsState>) =>
     setFields((prev) => ({ ...prev, ...updates }));
 
@@ -214,7 +217,7 @@ export function PumpMonitoringFields({ fields, setFields, siteOrWell }: PlantFie
 
   return (
     <FieldSection title="Pump House Readings" tone="info">
-      <PumpHouseReadings fields={fields} patch={patch} siteOrWell={siteOrWell} />
+      <PumpHouseReadings activityDate={activityDate} editingId={editingId} meterLocation={meterLocation} fields={fields} patch={patch} siteOrWell={siteOrWell} />
       <div className="phr-group">
         <div className="phr-title">Chlorine</div>
         <div className="form-grid-sm">
@@ -258,7 +261,7 @@ export function PumpMonitoringFields({ fields, setFields, siteOrWell }: PlantFie
           <div className="text-secondary-xs u-font-weight-600">
             VFD Controller Set Frequency (optional, 0–60 Hz)
           </div>
-          <div className={vfdFields.length >= 3 ? 'grid-3' : vfdFields.length === 2 ? 'form-grid-sm' : 'form-grid-xs'} style={{ gap: 10 }}>
+          <div className="phr-vfd-grid">
             {vfdFields.map((spec) => (
               <FormField key={spec.key} label={spec.label}>
                 <input

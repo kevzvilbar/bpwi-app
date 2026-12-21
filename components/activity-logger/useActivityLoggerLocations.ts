@@ -150,7 +150,8 @@ export function useActivityLoggerLocations({
           return cleared === prev.chlorine ? prev : { ...prev, chlorine: cleared };
         });
       }
-      if (activityType === 'pump_monitoring') {
+      if (activityType === 'pump_monitoring' && nextSite !== siteOrWell) {
+        setDetails(prev => ({ ...prev, totalizerReading: '', meterMultiplier: '', meterResetNote: '', wellSourceId: '' }));
         const allowed = new Set(resolvePumpVfdConfig(nextSite).fields.map((f) => f.key));
         setDetails((prev) => {
           let changed = false;
@@ -165,7 +166,7 @@ export function useActivityLoggerLocations({
         });
       }
     },
-    [activityType, setSiteOrWell, setDetails],
+    [activityType, siteOrWell, setSiteOrWell, setDetails],
   );
 
   const handleActivityTypeChange = useCallback(

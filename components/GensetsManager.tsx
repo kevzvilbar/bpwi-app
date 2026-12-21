@@ -1,5 +1,6 @@
 'use client';
 
+import TankLevels from './gensets/TankLevels';
 import { useState, type Dispatch, type SetStateAction } from 'react';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import ConfirmDialog from '@/components/ConfirmDialog';
@@ -411,6 +412,10 @@ export default function GensetsManager({
         />
       )}
 
+      {tableReady && gensets.length > 0 && <details className="card shift-fold">
+        <summary>Genset tank balances</summary>
+        <TankLevels units={gensets} />
+      </details>}
       <div className="u-display-grid-gap-8px">
         {gensets.length === 0 ? (
           <div style={{ fontSize: 12.5, color: 'var(--text-muted)', textAlign: 'center', padding: '14px 0' }}>

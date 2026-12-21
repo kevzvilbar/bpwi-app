@@ -109,6 +109,9 @@ export default function NwrbBatchReadingModal({
     }));
   }
 
+  const automatic = (id: string) => readings.find(r => r.source_id === id && r.reading_year === year &&
+    r.reading_month === selectedMonth && r.data_source === 'well_auto');
+
   async function handleSaveAll() {
     setError('');
     const upserts: Database['public']['Tables']['nwrb_monthly_readings']['Insert'][] = [];
@@ -117,6 +120,7 @@ export default function NwrbBatchReadingModal({
     const ymPrefix = `${year}-${String(selectedMonth).padStart(2, '0')}`;
 
     for (const src of visibleSources) {
+      if (automatic(src.id)) continue;
       const row = drafts[src.id];
       if (!row) continue;
       const initVal = parseNum(row.initialStr);
@@ -245,6 +249,9 @@ export default function NwrbBatchReadingModal({
             </thead>
             <tbody>
               {visibleSources.map((src) => {
+                const auto = automatic(src.id);
+                if (auto) return <tr key={src.id}><td>{src.source_name}</td><td>{auto.initial_m3}</td><td>{auto.final_m3}</td>
+                  <td>{auto.consumption_m3}</td><td>Daily register · automatic</td></tr>;
                 const row = drafts[src.id] ?? { initialStr: '', finalStr: '', directStr: '', notes: '' };
                 const initVal = parseNum(row.initialStr);
                 const finVal = parseNum(row.finalStr);

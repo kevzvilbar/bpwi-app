@@ -15,7 +15,7 @@ import {
   validatePumpVfdFrequencies,
 } from '../pump-vfd.ts';
 import {
-  buildGensetMonitoringPayload,
+  buildGensetMonitoringPayload, checkFuelLevels,
   evaluateGensetHealth,
   formatGensetRunModeShort,
   hasGensetChecklistDetails,
@@ -42,7 +42,8 @@ const PUMP_MONITORING_SPECS: readonly ActivityFieldSpec[] = [
   { key: 'pressurePsi', label: 'Pressure (PSI)', format: withUnit('PSI') },
   { key: 'flowLps', label: 'Flow (LPS)', format: withUnit('LPS') },
   { key: 'fillSecondsPer100L', label: 'Time to fill 100 L (s)', format: withUnit('s') },
-  { key: 'totalizerReading', label: 'Meter Reading (m³)', format: withUnit('m³') },
+  { key: 'totalizerReading', label: 'Cumulative meter reading', format: (v,d) => d.wellSourceId ? String(v) : withUnit('m³')(v) },
+  { key: 'meterResetNote', label: 'Meter reset or replacement' },
   { key: 'meterMultiplier', label: 'Meter Multiplier (×)' },
   { key: 'bagFilterInPsi', label: 'Bag Filter In (PSI)', format: withUnit('PSI') },
   { key: 'chlorineReagentSachets', label: 'Cl₂ DPD Reagents Used (pcs)', format: withUnit('pcs') },
@@ -62,6 +63,7 @@ const PUMP_MONITORING_SPECS: readonly ActivityFieldSpec[] = [
 const GENSET_LEGACY_SPECS: readonly ActivityFieldSpec[] = [
   { key: 'gensetCause', label: 'Run Cause' },
   { key: 'runningHours', label: 'Hour Meter (hrs)', format: withUnit('hrs') },
+  { key: 'gensetFuelUnit', label: 'Fuel level unit' },
   { key: 'gensetInitialFuel', label: 'Initial Fuel (L / %)' },
   { key: 'gensetFinalFuel', label: 'Final Fuel (L / %)' },
 ];
@@ -140,6 +142,8 @@ export const PLANT_PUMP_AND_GENSET_PLUGINS: readonly ActivityPlugin[] = [
         pressurePsi: f.pressurePsi ? Number(f.pressurePsi) : null,
         // A flow worked out from the fill time wins; an older log keeps its typed LPS value.
         flowLps: computedFlow ?? (f.flowLps ? Number(f.flowLps) : null),
+        ...(f.totalizerReading && f.wellSourceId ? { wellSourceId: f.wellSourceId } : {}),
+        ...(f.totalizerReading && f.meterResetNote?.trim() ? { meterResetNote: f.meterResetNote.trim() } : {}),
         totalizerReading: f.totalizerReading ? Number(f.totalizerReading) : null,
         ...(fillSeconds !== null && Number.isFinite(fillSeconds) ? { fillSecondsPer100L: fillSeconds } : {}),
         ...(multiplier !== null && Number.isFinite(multiplier) && multiplier !== 1 ? { meterMultiplier: multiplier } : {}),
@@ -202,9 +206,11 @@ export const PLANT_PUMP_AND_GENSET_PLUGINS: readonly ActivityPlugin[] = [
       return parts;
     },
     parameterSpecs: PUMP_MONITORING_SPECS,
+    parameterConfig: {skipKeys:new Set(['wellSourceId'])},
   },
   {
     id: 'genset_monitoring',
+    validate: ({details}) => checkFuelLevels(details.gensetInitialFuel,details.gensetFinalFuel,details.genset),
     label: 'Genset Monitoring',
     shortLabel: 'Genset',
     category: 'plant',
@@ -230,7 +236,7 @@ export const PLANT_PUMP_AND_GENSET_PLUGINS: readonly ActivityPlugin[] = [
       const parts: string[] = [];
       if (!hasGensetChecklistDetails(d)) {
         if (initFuel !== null || finalFuel !== null) {
-          parts.push(`Fuel: ${initFuel ?? '—'} → ${finalFuel ?? '—'}`);
+          parts.push(`Fuel: ${initFuel ?? '—'} → ${finalFuel ?? '—'}` + (d.gensetFuelUnit ? ' ' + d.gensetFuelUnit : ''));
         }
         if (runH !== null) parts.push(`Run: ${runH}h`);
         if (str('gensetCause')) parts.push(`Cause: ${str('gensetCause')}`);
@@ -240,7 +246,7 @@ export const PLANT_PUMP_AND_GENSET_PLUGINS: readonly ActivityPlugin[] = [
         const durText = g.runMode !== 'skipped_ran_outage' && g.runDurationMin ? ` (${g.runDurationMin}m)` : '';
         parts.push(`${g.unitFuelType} · ${formatGensetRunModeShort(g.runMode)}${durText}`);
         if (initFuel !== null || finalFuel !== null) {
-          parts.push(`Fuel: ${initFuel ?? '—'} → ${finalFuel ?? '—'}`);
+          parts.push(`Fuel: ${initFuel ?? '—'} → ${finalFuel ?? '—'}` + (d.gensetFuelUnit ? ' ' + d.gensetFuelUnit : ''));
         }
         if (runH !== null) parts.push(`Hr: ${runH}h`);
         parts.push(`Oil: ${g.oilLevel}`);

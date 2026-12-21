@@ -254,7 +254,7 @@ export default function StandardActivitySheet({
                 {det.runningHours != null && String(det.runningHours).trim() !== '' ? `${String(det.runningHours)} hrs` : '—'}
               </div>
               <div>
-                <b>Fuel Level (Init → Final):</b>{' '}
+                <b>Fuel Level {String(det.gensetFuelUnit ?? '')} (Init → Final):</b>{' '}
                 {det.gensetInitialFuel != null && String(det.gensetInitialFuel).trim() !== '' ? String(det.gensetInitialFuel) : '—'} →{' '}
                 {det.gensetFinalFuel != null && String(det.gensetFinalFuel).trim() !== '' ? String(det.gensetFinalFuel) : '—'}
               </div>

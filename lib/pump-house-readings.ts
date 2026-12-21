@@ -205,6 +205,7 @@ export function validatePumpHouseReadings(input: PumpHouseReadingInput): string 
 }
 
 /** Form defaults for the readings added to the pump monitoring log. */
+export type PumpRegisterFields = { wellSourceId?: string; meterResetNote?: string };
 export const INITIAL_PUMP_HOUSE_READINGS = {
   fillSecondsPer100L: '',
   meterMultiplier: '',
@@ -213,9 +214,11 @@ export const INITIAL_PUMP_HOUSE_READINGS = {
 };
 
 /** Form values for the readings of a stored log (flow and meter reading are hydrated with the other fields). */
-export function hydratePumpHouseReadings(d: Record<string, unknown>): typeof INITIAL_PUMP_HOUSE_READINGS {
+export function hydratePumpHouseReadings(d: Record<string, unknown>): typeof INITIAL_PUMP_HOUSE_READINGS & PumpRegisterFields {
   const text = (v: unknown) => (v == null ? '' : String(v));
   return {
+    ...(typeof d.wellSourceId === 'string' ? {wellSourceId:d.wellSourceId} : {}),
+    ...(typeof d.meterResetNote === 'string' ? {meterResetNote:d.meterResetNote} : {}),
     fillSecondsPer100L: text(d.fillSecondsPer100L),
     meterMultiplier: text(d.meterMultiplier),
     filterPressures: hydrateFilterPressures(d.filterPressures),

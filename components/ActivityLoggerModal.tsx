@@ -350,6 +350,8 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
           sigDrawingRef={f.sigDrawingRef}
           setHasSignature={f.setHasSignature}
           activityDate={p.date}
+          editingId={p.editingActivity?.id} gensetId={f.effectiveGensetId}
+          meterLocation={f.locationCatalog.find(x => x.name === f.siteOrWell)?.id}
           leadOpName={f.leadOpName}
           performedBySummary={f.performedBySummary}
           siteOrWell={f.siteOrWell}

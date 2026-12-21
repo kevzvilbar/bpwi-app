@@ -572,6 +572,6 @@ describe('buildAreaReport', () => {
     assert.equal(wake.current.backwashRuns, 1);
     assert.equal(wake.current.chlorineGranularKg, 3.5);
     assert.equal(wake.current.chlorineReagentPcs, 2);
-    assert.equal(wake.current.gensetDieselL, 40);
+    assert.equal(wake.current.gensetDieselL, 0);
   });
 });

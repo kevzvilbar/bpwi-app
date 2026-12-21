@@ -51,6 +51,9 @@ interface ActivityCategoryFieldsProps {
   sigDrawingRef: MutableRefObject<boolean>;
   setHasSignature: (v: boolean) => void;
   activityDate?: string;
+  editingId?: string;
+  gensetId?: string | null;
+  meterLocation?: string;
   leadOpName?: string;
   performedBySummary?: string;
   siteOrWell?: string;
@@ -82,9 +85,9 @@ const renderFuelActivity: FieldRenderer = (p) => (
 );
 
 const ACTIVITY_FIELD_RENDERERS: Record<string, FieldRenderer> = {
-  genset_monitoring: (p) => <GensetMonitoringFields fields={p.fields} setFields={p.setFields} />,
+  genset_monitoring: (p) => <GensetMonitoringFields gensetId={p.gensetId} editing={!!p.editingId} fields={p.fields} setFields={p.setFields} />,
   pump_monitoring: (p) => (
-    <PumpMonitoringFields fields={p.fields} setFields={p.setFields} siteOrWell={p.siteOrWell} />
+    <PumpMonitoringFields meterLocation={p.meterLocation} editingId={p.editingId} activityDate={p.activityDate} fields={p.fields} setFields={p.setFields} siteOrWell={p.siteOrWell} />
   ),
   flushing: (p) => <FlushingFields fields={p.fields} setFields={p.setFields} />,
   vehicle_fueling: renderFuelActivity,

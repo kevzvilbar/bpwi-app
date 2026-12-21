@@ -314,6 +314,10 @@ describe('pavia-plant-ops engine', () => {
         is_sample: false,
       },
       {
+        id: 'run', activity_date: '2026-12-01', activity_type: 'genset_monitoring', site_or_well: 'Pavia Plant',
+        details: { gensetUnitFuelType:'Diesel', gensetFuelUnit:'L', gensetInitialFuel:60, gensetFinalFuel:20 }, is_sample:false,
+      },
+      {
         id: 'a-diesel',
         activity_date: '2026-12-01',
         activity_type: 'genset_fuel_refill',

@@ -71,7 +71,7 @@ export interface NwrbMonthlyReadingRow {
   initial_m3: number | null;
   final_m3: number | null;
   consumption_m3: number | null;
-  data_source: 'manual' | 'pavia_auto' | 'activity_log';
+  data_source: 'manual' | 'pavia_auto' | 'activity_log' | 'well_auto';
   activity_id?: string | null;
   photo_url?: string | null;
   notes?: string | null;
@@ -145,7 +145,7 @@ export interface NwrbTwelveMonthRow {
   initialM3: number | null;
   finalM3: number | null;
   consumptionM3: number | null;
-  dataSource: 'manual' | 'pavia_auto' | 'activity_log' | null;
+  dataSource: 'manual' | 'pavia_auto' | 'activity_log' | 'well_auto' | null;
   hasMeterReplacement: boolean;
   hasResetOrNegativeWarning: boolean;
   readingDate: string | null;

@@ -397,9 +397,9 @@ export function useActivitiesKpiData(params: {
           site: a.site_or_well ?? 'Main Genset',
           gensetId: a.genset_id ?? null,
           gensetTag: gensetObj ? formatGensetTag(gensetObj) : null,
-          initialFuel: isRefill ? prim(d.fuelBefore) : prim(d.gensetInitialFuel),
+          initialFuel: isRefill ? prim(d.fuelBefore) : d.gensetInitialFuel == null ? null : String(d.gensetInitialFuel) + ' ' + String(d.gensetFuelUnit ?? ''),
           refilledLiters: isRefill ? prim(d.litersAdded) : null,
-          finalFuel: isRefill ? prim(d.fuelAfter) : prim(d.gensetFinalFuel),
+          finalFuel: isRefill ? prim(d.fuelAfter) : d.gensetFinalFuel == null ? null : String(d.gensetFinalFuel) + ' ' + String(d.gensetFuelUnit ?? ''),
           runningHours: isRefill ? prim(d.hourMeterReading) : prim(d.runningHours),
           cause: isRefill
             ? `Refill (${typeof d.fuelSource === 'string' && d.fuelSource ? d.fuelSource : 'Fuel'})`

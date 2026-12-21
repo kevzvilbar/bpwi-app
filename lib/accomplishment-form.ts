@@ -188,7 +188,7 @@ export function buildActivityRemarks(a: DailyActivityRow): string {
   const chlorine = pick('chlorine_mg_l', 'chlorineResidual');
   if (pressure !== null && !hasAny(/\bPSI\b/i)) readings.push(`PG: ${pressure} PSI`);
   if (flow !== null && !hasAny(/\bLPS\b/i)) readings.push(`Flow: ${flow} LPS`);
-  if (totalizer !== null && !hasAny(/\b(Totalizer|FM|Meter):/i)) readings.push(`FM: ${totalizer} m³`);
+  if (totalizer !== null && !hasAny(/\b(Totalizer|FM|Meter):/i)) readings.push(d.wellSourceId ? `Register: ${totalizer} × ${d.meterMultiplier ?? 1}` : `FM: ${totalizer} m³`);
   if (chlorine !== null && a.activity_type !== 'chlorine_refill' && !hasAny(/Cl[2₂]:/i)) {
     readings.push(`Cl2: ${chlorine} mg/L`);
   }

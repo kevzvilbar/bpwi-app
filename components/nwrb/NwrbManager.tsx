@@ -36,6 +36,7 @@ import {
 } from '@/lib/nwrb-api';
 import { AlertBanner, PageHeader, SlideOver, StatCard } from '@/components/ui';
 import NwrbComplianceMatrix from '@/components/nwrb/NwrbComplianceMatrix';
+import WellRegister from './WellRegister';
 import NwrbSourceSetupModal from '@/components/nwrb/NwrbSourceSetupModal';
 import NwrbBatchReadingModal from '@/components/nwrb/NwrbBatchReadingModal';
 import NwrbMeterReplacementModal from '@/components/nwrb/NwrbMeterReplacementModal';
@@ -129,7 +130,6 @@ export default function NwrbManager(p: NwrbManagerProps) {
     setSubmissions(res.submissions);
     if (res.paviaDaily) setPaviaDaily(res.paviaDaily);
   }, [p.orgId, year]);
-
   const activeSources = useMemo(
     () =>
       orderSourcesByProfile(
@@ -630,7 +630,7 @@ export default function NwrbManager(p: NwrbManagerProps) {
         />
       </div>
 
-      {/* Source Compliance Matrix */}
+      {p.canLogReadings && !schemaMissing && <WellRegister sources={sources} readings={readings} year={year} canManage={p.canManage} reload={() => void reloadData(year)} />}
       <NwrbComplianceMatrix
         rowsBySource={rowsBySource}
         periodKey={periodKey}

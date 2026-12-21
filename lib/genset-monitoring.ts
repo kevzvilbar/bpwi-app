@@ -16,6 +16,7 @@ export type GensetExhaustSmoke = 'Clear / Normal' | 'White' | 'Black' | 'Blue' |
 export type GensetStandbyVerdict = 'READY' | 'NEEDS_ATTENTION' | 'CRITICAL';
 
 export interface GensetMonitoringFormState {
+  fuelUnit?: 'L' | '%' | '';
   unitFuelType: GensetUnitFuelType;
   runMode: GensetRunMode;
   runDurationMin: string;
@@ -275,6 +276,7 @@ export function hydrateGensetMonitoringDetails(d: Record<string, unknown>): Gens
       : fallbackMode;
 
   return {
+    ...(d.gensetFuelUnit === 'L' || d.gensetFuelUnit === '%' ? { fuelUnit: d.gensetFuelUnit } : {}),
     unitFuelType,
     runMode,
     runDurationMin: optNumStr(d.gensetRunDurationMin),
@@ -331,6 +333,7 @@ export function buildGensetMonitoringPayload(
     gensetFinalFuel: toFiniteNumberOrNull(base.gensetFinalFuel),
     runningHours: toFiniteNumberOrNull(base.runningHours),
     gensetCause: base.gensetCause,
+    ...(g.fuelUnit && g.runMode !== 'skipped_ran_outage' ? { gensetFuelUnit: g.fuelUnit } : {}),
     gensetUnitFuelType: g.unitFuelType,
     gensetRunMode: g.runMode,
     gensetRunDurationMin: g.runMode === 'skipped_ran_outage' ? null : toFiniteNumberOrNull(g.runDurationMin),
@@ -347,4 +350,22 @@ export function buildGensetMonitoringPayload(
     gensetStandbyVerdict: health.verdict,
     gensetFindings: health.findings,
   };
+}
+
+export function checkFuelLevels(start: string, end: string, g: GensetMonitoringFormState) {
+  if (g.runMode === 'skipped_ran_outage' || (!start.trim() && !end.trim())) return null;
+  if (!g.fuelUnit) return 'Select litres or percentage for the fuel readings.';
+  if (!start.trim() || !end.trim() || !Number.isFinite(Number(start)) || !Number.isFinite(Number(end)) ||
+    Number(end) < 0 || Number(start) < 0 || (g.fuelUnit === '%' && Math.max(Number(start),Number(end)) > 100))
+    return 'Enter both fuel levels in the selected unit. Percentages must be between 0 and 100.';
+  if (Number(end)>Number(start)) return 'Record refills separately. Final fuel exceeds initial fuel.';
+  return null;
+}
+
+// A stock issue is a transfer into the tank. Only a measured litre drop is diesel consumption.
+export function measuredDiesel(d: Record<string,unknown>): number {
+  if (d.gensetUnitFuelType !== 'Diesel' || d.gensetFuelUnit !== 'L' || d.gensetRunMode === 'skipped_ran_outage') return 0;
+  const start = d.gensetInitialFuel, end = d.gensetFinalFuel;
+  return typeof start === 'number' && typeof end === 'number' && start >= end && end >= 0
+    ? Number((start-end).toFixed(3)) : 0;
 }

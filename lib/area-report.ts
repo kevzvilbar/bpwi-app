@@ -77,7 +77,9 @@ export interface AreaReportIncident {
   incident_date: string;
 }
 
+export type WellInterval = { site: string; reading_date: string; prior_date: string | null; volume_m3: number | null };
 export interface AreaReportData {
+  wells?: readonly WellInterval[];
   activities: readonly AreaReportActivity[];
   jobOrders: readonly AreaReportJobOrder[];
   pmTasks: readonly AreaReportPmTask[];
@@ -103,6 +105,7 @@ export interface OutageEvent {
 }
 
 export interface AreaMetrics {
+  wells: WellInterval[];
   pressure: Reading[];
   activities: { total: number; flagged: number; byType: Record<string, number> };
   jobOrders: { opened: number; completed: number; openAtEnd: number; overdue: number };
@@ -154,6 +157,7 @@ const OPEN_JO = new Set(['pending', 'in_progress', 'submitted']);
 
 export function emptyMetrics(): AreaMetrics {
   return {
+    wells: [],
     pressure: [],
     activities: { total: 0, flagged: 0, byType: {} },
     jobOrders: { opened: 0, completed: 0, openAtEnd: 0, overdue: 0 },
@@ -213,6 +217,11 @@ function computePeriod(
     }
     return m;
   };
+  for (const row of data.wells ?? []) {
+    if (!inPeriod(row.reading_date, period)) continue;
+    const within = row.prior_date && Date.parse(row.prior_date) >= Date.parse(period.start)-86400000;
+    get(resolveRecordArea({sites:[row.site]},catalog)).wells.push(within ? row : {...row,volume_m3:null});
+  }
   const judgeAt = asOf && asOf < period.end ? asOf : period.end;
 
   for (const a of data.activities) {
@@ -335,6 +344,7 @@ function combinedWaterQualityForAreas(
 export function sumMetrics(list: readonly AreaMetrics[]): AreaMetrics {
   const out = emptyMetrics();
   for (const m of list) {
+    out.wells.push(...m.wells);
     out.pressure.push(...m.pressure);
     out.activities.total += m.activities.total;
     out.activities.flagged += m.activities.flagged;

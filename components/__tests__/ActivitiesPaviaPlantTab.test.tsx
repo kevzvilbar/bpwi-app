@@ -93,6 +93,11 @@ const ACTIVITIES: PaviaPlantActivityRow[] = [
     is_sample: false,
   },
   {
+    id: 'act-run', activity_type: 'genset_monitoring', activity_date: '2026-12-01', status: 'verified',
+    site_or_well: 'Pavia Plant', is_sample:false,
+    details: {gensetUnitFuelType:'Diesel',gensetFuelUnit:'L',gensetInitialFuel:30,gensetFinalFuel:20},
+  },
+  {
     id: 'act-diesel',
     activity_date: '2026-12-01',
     activity_type: 'genset_fuel_refill',

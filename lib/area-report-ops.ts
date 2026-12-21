@@ -5,6 +5,7 @@
  * Zero `@/` imports so Node's native test runner executes this module directly.
  */
 
+import { measuredDiesel } from './genset-monitoring.ts';
 import { BAG_FILTER_ACTIVITY_TYPE, extractBagFilterCounts } from './bag-filter.ts';
 import { roundChemQty } from './chemical-dosing.ts';
 import { extractChlorineReagentSachets } from './chlorine-reagent.ts';
@@ -450,16 +451,8 @@ function summarizeWakeboardPeriod(period: ReportPeriod, activities: readonly Ops
       out.bagFiltersWashed += counts.washedCount;
     } else if (act.activity_type === 'water_sampling' || act.activity_type === 'pump_monitoring' || act.activity_type === 'tank_cleaning') {
       out.chlorineReagentPcs += extractChlorineReagentSachets(d);
-    } else if (act.activity_type === 'genset_fuel_refill') {
-      const liters = posOrZero(d.litersAdded);
-      const fuel = String(d.fuelType ?? 'Diesel').toLowerCase();
-      if (liters > 0 && fuel !== 'gasoline') out.gensetDieselL = round3(out.gensetDieselL + liters);
-    } else if (act.activity_type === 'genset_monitoring') {
-      const initF = optNum(d.gensetInitialFuel);
-      const finF = optNum(d.gensetFinalFuel);
-      if (initF !== null && finF !== null && initF >= 0 && finF >= 0 && initF > finF) {
-        out.gensetDieselL = round3(out.gensetDieselL + (initF - finF));
-      }
+    } else if (act.activity_type === 'genset_monitoring' && act.status !== 'flagged') {
+      out.gensetDieselL = round3(out.gensetDieselL + measuredDiesel(d));
     }
   }
 

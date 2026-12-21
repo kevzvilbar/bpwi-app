@@ -1,3 +1,4 @@
+import { measuredDiesel } from '../genset-monitoring.ts';
 import { isPaviaPlantSite, CHEMICAL_DOSING_ACTIVITY_TYPE, roundChemQty } from '../chemical-dosing.ts';
 import { BAG_FILTER_ACTIVITY_TYPE, extractBagFilterCounts } from '../bag-filter.ts';
 import { CHLORINE_REFILL_ACTIVITY_TYPE } from '../chlorine-refill.ts';
@@ -131,19 +132,11 @@ export function extractActivitySignals(act: PaviaPlantActivityRow): PaviaDayActi
     out.chlorineReagentPcs = extractChlorineReagentSachets(d);
   } else if (act.activity_type === 'tank_cleaning') {
     out.chlorineReagentPcs = extractChlorineReagentSachets(d);
-  } else if (act.activity_type === 'genset_fuel_refill') {
-    const liters = posNumOrZero(d.litersAdded);
-    const fuel = String(d.fuelType ?? 'Diesel').toLowerCase();
-    if (liters > 0 && fuel !== 'gasoline') {
-      out.gensetDieselL = round3(liters);
-    }
-  } else if (act.activity_type === 'genset_monitoring') {
-    const runHrs = posNumOrZero(d.runningHours);
-    if (runHrs > 0) out.gensetRunHours = round2(runHrs);
-    const initF = optNonNegNum(d.gensetInitialFuel);
-    const finF = optNonNegNum(d.gensetFinalFuel);
-    if (initF !== null && finF !== null && initF > finF) {
-      out.gensetDieselL = round3(initF - finF);
+  } else if (act.activity_type === 'genset_monitoring' && act.status !== 'flagged' && act.status !== 'draft') {
+    if (d.gensetRunMode !== 'skipped_ran_outage') {
+      const minutes = posNumOrZero(d.gensetRunDurationMin);
+      out.gensetRunHours = round2(minutes ? minutes/60 : d.gensetRunMode ? 0 : posNumOrZero(d.runningHours));
+      out.gensetDieselL = measuredDiesel(d);
     }
   }
 

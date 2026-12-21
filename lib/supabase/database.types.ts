@@ -2247,7 +2247,7 @@ export type Database = {
           initial_m3: number | null;
           final_m3: number | null;
           consumption_m3: number | null;
-          data_source: 'manual' | 'pavia_auto' | 'activity_log';
+          data_source: 'manual' | 'pavia_auto' | 'activity_log' | 'well_auto';
           activity_id: string | null;
           photo_url: string | null;
           notes: string | null;
@@ -2267,7 +2267,7 @@ export type Database = {
           initial_m3?: number | null;
           final_m3?: number | null;
           consumption_m3?: number | null;
-          data_source?: 'manual' | 'pavia_auto' | 'activity_log';
+          data_source?: 'manual' | 'pavia_auto' | 'activity_log' | 'well_auto';
           activity_id?: string | null;
           photo_url?: string | null;
           notes?: string | null;
@@ -2287,7 +2287,7 @@ export type Database = {
           initial_m3?: number | null;
           final_m3?: number | null;
           consumption_m3?: number | null;
-          data_source?: 'manual' | 'pavia_auto' | 'activity_log';
+          data_source?: 'manual' | 'pavia_auto' | 'activity_log' | 'well_auto';
           activity_id?: string | null;
           photo_url?: string | null;
           notes?: string | null;

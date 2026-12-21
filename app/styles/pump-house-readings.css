@@ -17,3 +17,30 @@
   .phr-filter-head,
   .phr-filter-row { grid-template-columns: minmax(70px, 1fr) minmax(0, 1fr) minmax(0, 1fr) 40px; gap: 6px; }
 }
+
+/* Share the label row so a wrapped frequency name never shifts one input down. */
+.phr-meter-grid, .phr-vfd-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2) var(--space-3);
+  align-items: start;
+}
+.phr-vfd-grid { grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); }
+:is(.phr-meter-grid, .phr-vfd-grid) > .field-group {
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  row-gap: var(--space-1);
+  min-width: 0;
+}
+:is(.phr-meter-grid, .phr-vfd-grid) .field-label {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  align-items: end;
+  min-width: 0;
+}
+:is(.phr-meter-grid, .phr-vfd-grid) .field-label .input { height: 44px; min-height: 44px; min-width: 0; }
+@media (max-width: 540px) {
+  .phr-meter-grid, .phr-vfd-grid { grid-template-columns: minmax(0, 1fr); }
+}

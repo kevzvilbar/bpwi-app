@@ -110,7 +110,7 @@ describe('activity-report-parameters', () => {
       [
         { key: 'pressurePsi', label: 'Pressure (PSI)', value: '42 PSI' },
         { key: 'flowLps', label: 'Flow (LPS)', value: '15 LPS' },
-        { key: 'totalizerReading', label: 'Meter Reading (m³)', value: '1234.5 m³' },
+        { key: 'totalizerReading', label: 'Cumulative meter reading', value: '1234.5 m³' },
         { key: 'chlorineResidual', label: 'Chlorine Res. (mg/L)', value: '0.8 mg/L' },
       ],
     );

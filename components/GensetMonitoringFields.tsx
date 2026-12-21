@@ -1,5 +1,6 @@
 'use client';
 
+import TankLevels from './gensets/TankLevels';
 import type { ActivityDetailFieldsState } from '@/lib/activity-logger-details';
 import {
   GENSET_BATTERY_STATUS_OPTIONS,
@@ -24,11 +25,13 @@ import {
 } from '@/lib/genset-monitoring';
 
 interface GensetMonitoringFieldsProps {
+  gensetId?: string | null;
+  editing?: boolean;
   fields: ActivityDetailFieldsState;
   setFields: React.Dispatch<React.SetStateAction<ActivityDetailFieldsState>>;
 }
 
-export default function GensetMonitoringFields({ fields, setFields }: GensetMonitoringFieldsProps) {
+export default function GensetMonitoringFields({ fields, setFields, gensetId, editing }: GensetMonitoringFieldsProps) {
   const g = fields.genset;
   const patchBase = (updates: Partial<ActivityDetailFieldsState>) =>
     setFields((prev) => ({ ...prev, ...updates }));
@@ -78,6 +81,7 @@ export default function GensetMonitoringFields({ fields, setFields }: GensetMoni
     setFields((prev) => ({
       ...prev,
       gensetCause: nextCause,
+      ...(nextMode === 'skipped_ran_outage' ? {gensetInitialFuel:'',gensetFinalFuel:''} : {}),
       genset: {
         ...prev.genset,
         runMode: nextMode,
@@ -202,27 +206,48 @@ export default function GensetMonitoringFields({ fields, setFields }: GensetMoni
             onChange={(e) => patchBase({ runningHours: e.target.value })}
           />
         </label>
+      </div>
+      {!isSkippedRun && <>
+        {gensetId && !editing && <TankLevels units={[{id:gensetId,control_no:''}]}
+          onUse={(value,fuelUnit) => setFields(prev => ({...prev, gensetInitialFuel:value, gensetFinalFuel:'', genset:{...prev.genset,fuelUnit}}))}/>}
+        {!gensetId && <small>Select a registered genset to track its tank balance.</small>}
+        <label className="u-1a3adb1">Fuel gauge unit
+          <select className="input" value={g.fuelUnit ?? ''} onChange={e => {
+            const fuelUnit = e.target.value === '%' ? '%' : e.target.value === 'L' ? 'L' : '';
+            setFields(prev => ({...prev, gensetInitialFuel:prev.genset.fuelUnit ? '' : prev.gensetInitialFuel,
+              gensetFinalFuel:prev.genset.fuelUnit ? '' : prev.gensetFinalFuel, genset:{...prev.genset,fuelUnit}}));
+          }}>
+            <option value="">Select unit</option><option value="L">Litres (L)</option><option value="%">Percentage (%)</option>
+          </select>
+        </label>
+        <div className="phr-meter-grid">
         <label className="u-1a3adb1">
-          Initial Fuel (L / %)
+          Initial fuel {g.fuelUnit}
           <input
             className="input"
             type="number"
-            step="0.1"
+            min="0" max={g.fuelUnit === '%' ? 100 : undefined} step="0.001"
             value={fields.gensetInitialFuel}
             onChange={(e) => patchBase({ gensetInitialFuel: e.target.value })}
           />
         </label>
         <label className="u-1a3adb1">
-          Final Fuel (L / %)
+          Final fuel {g.fuelUnit}
           <input
             className="input"
             type="number"
-            step="0.1"
+            min="0" max={g.fuelUnit === '%' ? 100 : undefined} step="0.001"
             value={fields.gensetFinalFuel}
             onChange={(e) => patchBase({ gensetFinalFuel: e.target.value })}
           />
         </label>
-      </div>
+        </div>
+        {g.fuelUnit && fields.gensetInitialFuel && fields.gensetFinalFuel && <div role="status" className="phr-note">
+          {Number(fields.gensetFinalFuel)>Number(fields.gensetInitialFuel) ? 'Record refills separately.' :
+            'Gauge decrease: ' + Number((Number(fields.gensetInitialFuel)-Number(fields.gensetFinalFuel)).toFixed(3)) +
+              (g.fuelUnit === 'L' ? ' L' : ' percentage points. No litre conversion.')}
+        </div>}
+      </>}
 
       {durationGuidance && (
         <div

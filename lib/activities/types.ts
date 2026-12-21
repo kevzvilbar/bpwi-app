@@ -1,3 +1,4 @@
+import type { PumpRegisterFields } from '../pump-house-readings.ts';
 import type { WellPulloutFormDetails } from '../well-pullout-types.ts';
 import type { TankCleaningFormDetails } from '../tank-cleaning-types.ts';
 import type { LeakVolumeLossFormState } from '../leak-volume-loss.ts';
@@ -107,7 +108,7 @@ export interface HaulingCycleItem {
   injectionTime: string;
 }
 
-export interface ActivityDetailFieldsState {
+export interface ActivityDetailFieldsState extends PumpRegisterFields {
   // 1. Genset
   gensetInitialFuel: string;
   gensetFinalFuel: string;
@@ -120,7 +121,6 @@ export interface ActivityDetailFieldsState {
   flowLps: string;
   /** Seconds taken to fill 100 L; flow (LPS) is worked out from it. */
   fillSecondsPer100L: string;
-  /** Meter reading (m³); `meterMultiplier` scales it for meters that have one. */
   totalizerReading: string;
   meterMultiplier: string;
   /** Filter in/out gauges keyed by unit name (MMF 1, Zeomedia Filter 2, IMF, ...). */

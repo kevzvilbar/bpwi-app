@@ -1,5 +1,8 @@
 'use client';
 
+import { isPaviaPlantSite } from '@/lib/chemical-dosing';
+import { isWakeboardPlantSite } from '@/lib/site-topology';
+import WellReadingFields from './WellReadingFields';
 import { useEffect } from 'react';
 import type { ActivityDetailFieldsState } from '@/lib/activity-logger-details';
 import { FormField } from '@/components/ui';
@@ -13,6 +16,9 @@ import {
 } from '@/lib/pump-house-readings';
 
 interface Props {
+  activityDate?: string;
+  editingId?: string;
+  meterLocation?: string;
   fields: ActivityDetailFieldsState;
   patch: (updates: Partial<ActivityDetailFieldsState>) => void;
   siteOrWell?: string;
@@ -26,7 +32,7 @@ function toNum(raw: string): number | null {
 }
 
 /** Pressure (well gauge, filter in/out, bag filter in), flow from fill time, and meter reading with multiplier. */
-export function PumpHouseReadings({ fields, patch, siteOrWell }: Props) {
+export function PumpHouseReadings({ fields, patch, siteOrWell, activityDate, editingId, meterLocation }: Props) {
   const bank = resolveFilterBank(siteOrWell);
   const unitKey = bank ? bank.units.join('|') : '';
 
@@ -139,8 +145,8 @@ export function PumpHouseReadings({ fields, patch, siteOrWell }: Props) {
       </div>
 
       <div className="phr-group">
-        <div className="phr-title">Flow and meter</div>
-        <div className="form-grid-sm">
+        <div className="phr-title">Flow measurement</div>
+        <div className="phr-meter-grid">
           <FormField label={`Time to fill ${FLOW_FILL_LITERS} L (sec)`}>
             <input
               className="input tabular-nums"
@@ -159,6 +165,15 @@ export function PumpHouseReadings({ fields, patch, siteOrWell }: Props) {
               {computedFlow !== null ? computedFlow : legacyFlow !== null ? `${legacyFlow} (saved)` : '—'}
             </div>
           </FormField>
+        </div>
+      </div>
+      {activityDate && !isPaviaPlantSite(siteOrWell) && !isWakeboardPlantSite(siteOrWell) ? (
+        <WellReadingFields key={meterLocation + ':' + activityDate} date={activityDate} editingId={editingId}
+          locationId={meterLocation} fields={fields} patch={patch} />
+      ) : (
+      <div className="phr-group">
+        <div className="phr-title">Cumulative meter</div>
+        <div className="phr-meter-grid">
           <FormField label="Meter Reading (m³)">
             <input
               className="input tabular-nums"
@@ -187,10 +202,11 @@ export function PumpHouseReadings({ fields, patch, siteOrWell }: Props) {
         </div>
         {showVolume && (
           <div className="phr-note" role="status">
-            Meter volume: {fields.totalizerReading.trim()} × {multiplier} = <strong>{volume} m³</strong>
+            Cumulative meter volume: {fields.totalizerReading.trim()} × {multiplier} = <strong>{volume} m³</strong>
           </div>
         )}
       </div>
+      )}
     </div>
   );
 }

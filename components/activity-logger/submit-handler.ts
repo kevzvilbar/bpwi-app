@@ -143,6 +143,23 @@ async function runActivityLoggerSubmit(params: SubmitActivityLoggerParams): Prom
     setErrMsg('Select an active point configured in Pressure Monitor.');
     return;
   }
+  const trackingFuel = activityType === 'genset_fuel_refill' ||
+    (activityType === 'genset_monitoring' && details.genset.runMode !== 'skipped_ran_outage' &&
+      (details.gensetInitialFuel || details.gensetFinalFuel || details.genset.runDurationMin));
+  if (trackingFuel && !p.sampleOnly && !isSample) {
+    const matches = findActiveGensetsAtFacilityRoot(p.gensets ?? [],siteCheck.value,locationCatalog);
+    const unit = selectedGensetId ? p.gensets?.find(g => g.id === selectedGensetId)
+      : matches.length === 1 ? matches[0] : undefined;
+    if (!unit && !p.editingActivity) {
+      setErrMsg('Select a registered genset so its tank balance can be tracked.');
+      return;
+    }
+    const fuel = activityType === 'genset_fuel_refill' ? details.fuel.fuelType : details.genset.unitFuelType;
+    if (unit && ['Diesel','Gasoline'].includes(unit.fuel_type) && unit.fuel_type !== fuel) {
+      setErrMsg(`This genset uses ${unit.fuel_type}. Check the selected unit and fuel type.`);
+      return;
+    }
+  }
   const detailProblem = validateActivityDetails({
     activityType,
     startedHHMM,

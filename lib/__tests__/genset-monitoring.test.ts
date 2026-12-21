@@ -2,6 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   INITIAL_GENSET_MONITORING_STATE,
+  checkFuelLevels, measuredDiesel,
   evaluateGensetDurationGuidance,
   evaluateGensetHealth,
   hasGensetChecklistDetails,
@@ -14,6 +15,18 @@ import {
 } from '../activity-logger-details.ts';
 import { formatTelemetrySummary } from '../activity-telemetry.ts';
 import type { DailyActivityRow } from '../activity-types.ts';
+
+it('keeps percentage gauge readings and refills out of measured diesel', () => {
+  const levels = { ...INITIAL_GENSET_MONITORING_STATE, fuelUnit: '%' as const };
+  assert.ok(checkFuelLevels('101','85',levels));
+  assert.ok(checkFuelLevels('65','85',levels));
+  assert.equal(checkFuelLevels('90','85',levels),null);
+  const run = { gensetInitialFuel: 24, gensetFinalFuel: 23.6, gensetFuelUnit: 'L', gensetUnitFuelType: 'Diesel' };
+  assert.equal(measuredDiesel(run),0.4);
+  for (const changed of [{gensetFuelUnit:'%'},{gensetFuelUnit:null},{gensetUnitFuelType:'Gasoline'},
+    {gensetRunMode:'skipped_ran_outage'}]) assert.equal(measuredDiesel({...run,...changed}),0);
+  assert.equal(measuredDiesel({litersAdded:10}),0);
+});
 
 const ZERO_METER_CALC = {
   err1: null,

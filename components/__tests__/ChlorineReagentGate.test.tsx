@@ -231,6 +231,6 @@ describe('Pump house readings', () => {
     expect(screen.getByLabelText('Flow (LPS), calculated')).toHaveTextContent('8');
     await user.type(screen.getByLabelText('Meter Reading (m³)'), '123.4');
     await user.type(screen.getByLabelText('Meter Multiplier (×)'), '10');
-    expect(screen.getByText(/Meter volume:/)).toHaveTextContent('123.4 × 10 = 1234 m³');
+    expect(screen.getByText(/Cumulative meter volume:/)).toHaveTextContent('123.4 × 10 = 1234 m³');
   });
 });

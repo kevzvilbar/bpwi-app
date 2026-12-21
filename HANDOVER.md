@@ -4,23 +4,36 @@
 **Product:** **Plant Operations** (`BP Waterworks, Inc.`)  
 **Stack:** Next.js 16 (App Router, React 19, strict TypeScript), Supabase (PostgreSQL, Auth, Storage, Realtime), MapLibre GL (`maplibre-gl`), Vercel
 
+### Daily registers and reporting (migration 098)
+
+Apply 098 before releasing the operator forms. Check setup health, then link each active groundwater source to its saved well in NWRB. In **Daily well register**, a department head or admin selects the well, confirms its multiplier and Manila target time, and enables daily readings. Use a distinct saved well and source for each physical meter. Historical spot checks stay in their original logs.
+
+Operators enter the displayed digits in Pump Monitoring. The target time is guidance. Each selected Manila activity date accepts one reading, and further pump checks can omit it. The first reading establishes a baseline. The interval volume in m³ equals the register difference times the configured multiplier. A lower value requires an explanation. Resolve offline duplicates by keeping the other checks and clearing the duplicate reading.
+
+Verify the logs before reporting. The previous and current month-end readings supply opening and closing values. Gaps within a month reduce the recorded day count. Missing boundaries, pending checks and meter changes need review. Existing monthly entries take precedence. Automatic totals still require normal review and submission. Correct verified values through the daily register with a reason. A submitted quarter retains its figures until reopened.
+
+Select the registered genset for refills and runs. A stock refill transfers litres into the tank. Direct purchases bypass store inventory. Record both gauge levels in the same unit for a measured run. Only measured diesel drops in litres enter diesel use totals. After a percentage reading and a litre refill, recheck the gauge before using a new baseline.
+
+### Handover guide
+
 This document is the day-one operational handover for incoming maintainers. It complements — without duplicating — the setup steps, security architecture, privacy rules, and full SQL catalog:
 
 - **Setup, env vars & local bootstrap:** [`README.md`](README.md)
 - **Security model, single-tenant architecture, RLS, triggers & RBAC matrix:** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 - **Photo retention & telemetry PII scrub policy:** [`docs/PRIVACY_AND_RETENTION.md`](docs/PRIVACY_AND_RETENTION.md)
-- **Full SQL migration index (`001`–`097`):** [`supabase/migrations/README.md`](supabase/migrations/README.md)
+- **Full SQL migration index (`001`–`098`):** [`supabase/migrations/README.md`](supabase/migrations/README.md)
 
 ---
 
 ## 1. Current Release State & Deployment Action Items
 
-- **Latest database migration:** [`supabase/migrations/097_pressure_monitoring.sql`](supabase/migrations/097_pressure_monitoring.sql)
-- **Action required before deploying frontend:** Apply migrations through `097` via `supabase db push` or the Supabase SQL Editor (full index in [`supabase/migrations/README.md`](supabase/migrations/README.md)). Recent milestone summary:
+- **Latest database migration:** [`supabase/migrations/098_field_registers.sql`](supabase/migrations/098_field_registers.sql)
+- **Action required before deploying frontend:** Apply migrations through `098` via `supabase db push` or the Supabase SQL Editor (full index in [`supabase/migrations/README.md`](supabase/migrations/README.md)). Recent milestone summary:
 
 | Migration(s) | Key Change & Deployment Notes |
 | --- | --- |
 | `095` | Shows operators the latest Pavia maintenance dates across shifts, including individual bag housings and MMF units. |
+| `098` | Daily well registers, automatic NWRB months and separate genset tank events. |
 | `097` | Adds named network pressure points and records the applicable minimum with each reading. |
 | `096` | Accomplishment reports can no longer be sent with flagged logs or approved with unverified logs, and flagging a log returns the report that contains it. |
 | `094` | Uses the shared genset and NWRB source capabilities for organization-scoped writes. |
