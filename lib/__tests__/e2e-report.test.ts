@@ -40,6 +40,13 @@ describe('summarizeWorkflowRun', () => {
     assert.equal(r.skipped, 0);
   });
 
+  it('does not count an unrecognized or missing outcome as a completed test', () => {
+    const r = summarizeWorkflowRun(report([spec('offline', 'expected'), spec('pm', '')]) as never, 2);
+    assert.equal(r.ok, false);
+    assert.equal(r.ran, 1);
+    assert.equal(r.failed, 1);
+  });
+
   it('fails on an empty report', () => {
     assert.equal(summarizeWorkflowRun({} as never, 3).ok, false);
   });

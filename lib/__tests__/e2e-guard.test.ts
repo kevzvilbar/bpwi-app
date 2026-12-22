@@ -35,6 +35,10 @@ describe('resolveMutationGuard', () => {
     assert.equal(g.allowed, false);
   });
 
+  it('rejects a staging label under another domain', () => {
+    assert.equal(resolveMutationGuard({ ...base, NEXT_PUBLIC_SUPABASE_URL: 'https://abcdstaging.example.org' }).allowed, false);
+  });
+
   it('does not match when the ref appears only in a different position of the host', () => {
     const g = resolveMutationGuard({ ...base, NEXT_PUBLIC_SUPABASE_URL: 'https://evil.example/abcdstaging.supabase.co' });
     assert.equal(g.allowed, false);

@@ -35,19 +35,35 @@ jobs:
       - name: Run E2E tests
         run: npm run test:e2e
 
-  # Make a skipped staging E2E run loud: without it the offline-sync and proposal/approval workflows (the
-  # highest-risk flows) are silently untested. Remove this job once STAGING_E2E_ENABLED=true is set.
+  # Disposable real database and Auth users. No staging secrets, including on fork PRs.
+  e2e-field:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: supabase/setup-cli@v3
+        with:
+          version: 2.117.0
+      - run: npx playwright install --with-deps chromium
+      - name: Test field submission, PM completion, review and offline sync
+        run: npm run test:e2e:field
+
   e2e-staging-disabled-notice:
     needs: build
     if: vars.STAGING_E2E_ENABLED != 'true'
     runs-on: ubuntu-latest
     steps:
-      - name: Warn that authenticated workflow tests did not run
+      - name: Report skipped staging coverage
         run: |
-          echo "::warning title=Staging E2E disabled::Offline-sync and proposal/approval workflow tests were NOT run. Follow docs/STAGING_E2E.md and set repository variable STAGING_E2E_ENABLED=true."
+          echo "::warning title=Staging E2E disabled::The separate staging workflows were NOT run. Follow docs/STAGING_E2E.md and set repository variable STAGING_E2E_ENABLED=true."
           {
             echo "### :warning: Staging E2E did not run"
-            echo "The authenticated offline-sync and proposal/approval workflows are untested in this run."
+            echo "The local field job covers PM, review and offline sync. Roster proposals and Pavia reporting still require staging."
             echo "Enable them by following \`docs/STAGING_E2E.md\` and setting \`STAGING_E2E_ENABLED=true\`."
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -125,7 +141,7 @@ jobs:
         run: npx playwright test --reporter=list,json
       - name: Fail if the mutation workflows were skipped
         if: always()
-        run: node scripts/assert-e2e-workflows-ran.mjs playwright-report/results.json 4
+        run: node scripts/assert-e2e-workflows-ran.mjs playwright-report/results.json 5
       - name: Upload Playwright artifacts
         if: failure()
         uses: actions/upload-artifact@v7

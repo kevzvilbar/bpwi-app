@@ -107,7 +107,9 @@ npm run test:ui     # Vitest + React Testing Library UI component tests
 npm run build       # Production Next.js build
 npm run test:e2e    # Playwright smoke & PWA checks (builds + starts on :3100)
 ```
-To include the authenticated offline-sync and proposal/approval workflow tests in [`e2e/workflows.spec.ts`](e2e/workflows.spec.ts) against a **dedicated staging** Supabase project, also set `E2E_ALLOW_MUTATIONS=true`, `E2E_STAGING_PROJECT_REF` (must match the host of `NEXT_PUBLIC_SUPABASE_URL`, otherwise the tests refuse to run), `E2E_OPERATOR_EMAIL`/`PASSWORD`, `E2E_MANAGER_EMAIL`/`PASSWORD`, and `E2E_ADMIN_EMAIL`/`PASSWORD`. CI runs them automatically once staging is enabled; see [`docs/STAGING_E2E.md`](docs/STAGING_E2E.md).
+Run `npm run test:e2e:field` with Docker and the Supabase CLI for authenticated submission, PM completion, review and offline sync against a disposable local database. CI runs this job without staging secrets. See [field test setup](docs/STAGING_E2E.md#disposable-field-tests).
+
+To include the additional authenticated roster and reporting workflows in [`e2e/workflows.spec.ts`](e2e/workflows.spec.ts) against a **dedicated staging** Supabase project, also set `E2E_ALLOW_MUTATIONS=true`, `E2E_STAGING_PROJECT_REF` (must match the host of `NEXT_PUBLIC_SUPABASE_URL`, otherwise the tests refuse to run), `E2E_OPERATOR_EMAIL`/`PASSWORD`, `E2E_MANAGER_EMAIL`/`PASSWORD`, and `E2E_ADMIN_EMAIL`/`PASSWORD`. CI runs them automatically once staging is enabled; see [`docs/STAGING_E2E.md`](docs/STAGING_E2E.md).
 
 ## Documentation
 - [System & Security Architecture (`docs/ARCHITECTURE.md`)](docs/ARCHITECTURE.md) — App Router layout, defense-in-depth Postgres/CSP architecture, RBAC role matrix, and operations/DR runbook.

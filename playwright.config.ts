@@ -23,7 +23,7 @@ export default defineConfig({
   webServer: {
     command: 'npx next start -H 127.0.0.1 -p 3100',
     url: 'http://127.0.0.1:3100/login',
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: !process.env.CI && process.env.E2E_ALLOW_MUTATIONS?.trim() !== 'true',
     timeout: 60_000,
   },
 });

@@ -50,7 +50,7 @@ export function summarizeWorkflowRun(report: PwReport, minRan: number, fileMatch
         if (t.status === 'skipped') {
           skipped += 1;
           problems.push(`skipped: ${spec.title ?? '(untitled)'}`);
-        } else if (t.status === 'unexpected') {
+        } else if (t.status !== 'expected' && t.status !== 'flaky') {
           failed += 1;
           problems.push(`failed: ${spec.title ?? '(untitled)'}`);
         } else {

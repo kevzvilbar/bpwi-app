@@ -36,7 +36,7 @@ export function resolveMutationGuard(env: Record<string, string | undefined>): M
     return { allowed: false, reason: 'NEXT_PUBLIC_SUPABASE_URL is not a valid URL' };
   }
   // Exact host (local stack, e.g. 127.0.0.1) or the project-ref label of <ref>.supabase.co.
-  if (host === ref || host.startsWith(`${ref}.`)) {
+  if (host === ref || host === `${ref}.supabase.co`) {
     return { allowed: true, reason: '' };
   }
   return {

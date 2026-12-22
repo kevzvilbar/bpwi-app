@@ -1,8 +1,21 @@
-# Staging E2E (authenticated workflows)
+# Authenticated browser workflows
 
-The three tests in [`e2e/workflows.spec.ts`](../e2e/workflows.spec.ts) exercise real authorization and data flows: offline log + photo sync then admin verify/hold, department-head proposal then admin rejection, and Pavia Plant / PM planner checks. They create and delete real rows, so they run **only against a dedicated staging Supabase project**, never production.
+## Disposable field tests
 
-Without staging configured, CI still runs the smoke and PWA tests and these three are skipped. Once staging is enabled, the `e2e-staging` job in [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs them on every push to `main` and on same-repo pull requests, one run at a time (shared database), and **fails if any of them is skipped**, so a misconfigured secret cannot look green.
+The **e2e-field** CI job runs on pushes and pull requests to main, including forks. It needs no staging secrets. With Docker running, Supabase CLI 2.117.0, Node 22, npm dependencies and Playwright Chromium installed (Chrome on Windows), run:
+
+```sh
+npm run test:e2e:field
+```
+
+The runner creates a temporary Supabase project, applies the repository migrations and creates two short-lived accounts. Keep ports 57320–57322 and 3100 free. It builds Next.js for this local stack, so rebuild for your normal target before using `next start` afterward. The runner stops its own stack and discards its data when it exits normally or a test fails.
+
+- **Offline submission and review.** An operator logs GPS and photo evidence offline, closes the tab, reopens the field shell and reconnects. The test checks for exactly one submitted record. An admin verifies the log, holds its photo, reloads, releases the hold and deletes the log.
+- **PM completion and review.** An operator on a phone-sized screen completes today's task. A second task for the same site and activity seven days later must stay planned. The test checks the linked activity, performer, date and review status through authenticated database queries, then reloads the operator's Completed tab.
+
+## Dedicated staging
+
+Staging adds the department-head roster proposal and administrator rejection, Pavia reporting and PM planner checks. Set `STAGING_E2E_ENABLED=true` after setup. CI serializes these runs on the shared staging project and checks the Playwright JSON report for missing or skipped workflows. Fork PRs use the disposable field tests only.
 
 ## Safety guard
 
@@ -19,7 +32,7 @@ Mutation tests refuse to run unless `E2E_STAGING_PROJECT_REF` is set **and** mat
    - an `operator`. Link it to an operator record so the roster, area and shift context the field logger auto-fills exist. Run the offline test once by hand to confirm.
 5. **Prepare the staging fixtures.** Missing data should fail the workflow so that a passing run always exercises its assertions.
    - Give the dedicated manager no active direct-edit grant and no existing drafts. Provide an active operator in the first row of the current month's roster, no pending proposal on day one, and at least two distinct shifts. The test submits one change, rejects it as admin, and checks the manager's rejected tab after reloading.
-   - Make the active well `BAR Well 1` available to the field operator and PM planner. Include an active tank named `LEG Tank 1` in the site catalog. The offline test closes the field tab and opens a fresh one in the same offline browser context before reconnecting. It checks the verification and photo hold again after a page reload.
+   - Make the active well `BAR Well 1` available to the field operator and PM planner. Keep it free of unrelated Pump House Monitoring tasks during the tests. Include an active tank named `LEG Tank 1` in the site catalog. The offline test closes the field tab and opens a fresh one in the same offline browser context before reconnecting. It checks the verification and photo hold again after a page reload.
    - Create an active operator named `E2E Pavia Operator`. Reserve 15 January 2025 for a single Pavia daily reading logged by that operator, with power meter `12345` kWh and notes `E2E-PAVIA-20250115`. Keep the reading time within that Manila calendar day and leave the employee's report unsaved. The test reads the fixture and checks the printed report row. It never edits that reading.
 6. **Check the Setup banner**: sign in as admin and open `/activities`. A "Setup needs attention" banner means a migration or env setting is missing. Staging should show none (a missing `OSRM_BASE_URL` notice is expected and harmless).
 
@@ -56,5 +69,5 @@ The skip message of each test states exactly which setting blocked it.
 
 ## Known limits
 
-- The tests clean up after themselves on a best-effort basis (the offline test deletes its log, the proposal test rejects its request). After an interrupted run, check for leftover test logs, pending proposals and manager drafts. Keep the reserved Pavia fixture.
+- The field tests remove their tagged logs, evidence and generated PM tasks. The proposal test rejects its request. After an interrupted run, check for leftover test logs, pending proposals and manager drafts. Keep the reserved Pavia fixture.
 - Retention jobs (`/api/activities/purge-photos`, `purge_expired_telemetry_pii`) and approval *conflicts* are covered by unit and SQL tests but not yet by a browser workflow. They are the next candidates to add here.
