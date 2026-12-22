@@ -1,4 +1,6 @@
 // Runs only against a new disposable Supabase CLI stack. Never load the developer's .env.
+import { AUTHENTICATED_WORKFLOWS } from '../lib/e2e-report.ts';
+import { manilaToday } from '../lib/date.ts';
 import { createClient } from '@supabase/supabase-js';
 import { randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -21,7 +23,7 @@ major_version = 17
 enabled = false
 [studio]
 enabled = false
-[inbucket]
+[local_smtp]
 enabled = false
 [analytics]
 enabled = false
@@ -75,23 +77,55 @@ async function testField(stack) {
   const operator = await checked(db.from('operators').insert({
     organization_id, full_name: 'Field Tester',
   }).select('id').single());
-  for (const role of ['admin', 'operator']) {
+  const users = {};
+  for (const role of ['admin', 'operator', 'manager']) {
     const email = role + '@bpwi.example';
     const password = randomUUID() + '!aA7';
     const { user } = await checked(db.auth.admin.createUser({ email, password, email_confirm: true }));
+    users[role] = user.id;
     await checked(db.from('user_profiles').update({
       role, is_active: true, full_name: 'Field ' + role, operator_id: role === 'operator' ? operator.id : null,
     }).eq('id', user.id).select('id').single());
     env['E2E_' + role.toUpperCase() + '_EMAIL'] = email;
     env['E2E_' + role.toUpperCase() + '_PASSWORD'] = password;
   }
-  await checked(db.from('pm_locations').insert({ organization_id, name: 'BAR Well 1', site_type: 'well', area_code: 'BAR' }));
-  await checked(db.from('pm_activity_types').insert({ organization_id, code: 'PUMP', label: 'Pump House Monitoring', short_label: 'Pump' }));
+  await checked(db.from('pm_locations').insert([
+    { organization_id, name: 'BAR Well 1', site_type: 'well', area_code: 'BAR' },
+    { organization_id, name: 'LEG Tank 1', site_type: 'tank', area_code: 'LEG' },
+    { organization_id, name: 'Pavia Plant', site_type: 'plant', area_code: 'PLANT' },
+  ]));
+  await checked(db.from('pm_activity_types').insert([
+    { organization_id, code: 'PUMP', label: 'Pump House Monitoring', short_label: 'Pump' },
+    { organization_id, code: 'TANK', label: 'Tank Cleaning', short_label: 'Tank' },
+    { organization_id, code: 'PULL', label: 'Well Pull Out', short_label: 'Pull' },
+  ]));
+
+  // The manager can propose but has no direct edit grant. Start with an assigned first cell.
+  await checked(db.from('operators').update({ department_head_id: users.manager }).eq('id', operator.id));
+  const shifts = await checked(db.from('shift_types').insert([
+    { organization_id, code: 'AM', start_time: '06:00', end_time: '14:00', duration_hours: 8 },
+    { organization_id, code: 'PM', start_time: '14:00', end_time: '22:00', duration_hours: 8 },
+  ]).select('id,code'));
+  const area = await checked(db.from('area_codes').insert({ organization_id, code: 'BAR', name: 'BAR' }).select('id').single());
+  await checked(db.from('schedule_assignments').insert({
+    organization_id, operator_id: operator.id, schedule_date: manilaToday().slice(0, 7) + '-01',
+    shift_type_id: shifts.find(shift => shift.code === 'AM').id, area_code_id: area.id, created_by: users.admin,
+  }));
+
+  // Keep this dated source independent of the live roster and leave the report unsaved.
+  const pavia = await checked(db.from('operators').insert({
+    organization_id, full_name: 'E2E Pavia Operator', sort_order: 10,
+  }).select('id').single());
+  await checked(db.from('pavia_plant_daily_readings').insert({
+    organization_id, logged_by_operator_id: pavia.id, reading_date: '2025-01-15', reading_time: '10:00',
+    power_meter_kwh: 12345, intake_raw_m3: 1200, pre_mmf_m3: 1100, post_bf_product_m3: 1000,
+    distribution_m3: 900, free_water_m3: 100, notes: 'E2E-PAVIA-20250115',
+  }));
 
   function run(...args) {
     execFileSync(process.execPath, args, { env, stdio: 'inherit' });
   }
   run('node_modules/next/dist/bin/next', 'build');
-  run('node_modules/@playwright/test/cli.js', 'test', '--grep', '@field', '--workers=1', '--reporter=list,json');
-  run('scripts/assert-e2e-workflows-ran.mjs', env.PLAYWRIGHT_JSON_OUTPUT_NAME, '2');
+  run('node_modules/@playwright/test/cli.js', 'test', '--grep', AUTHENTICATED_WORKFLOWS.join('|'), '--workers=1', '--reporter=list,json');
+  run('scripts/assert-e2e-workflows-ran.mjs', env.PLAYWRIGHT_JSON_OUTPUT_NAME, String(AUTHENTICATED_WORKFLOWS.length));
 }

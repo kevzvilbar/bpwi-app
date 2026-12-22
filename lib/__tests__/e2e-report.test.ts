@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { summarizeWorkflowRun } from '../e2e-report.ts';
+import { AUTHENTICATED_WORKFLOWS, summarizeWorkflowRun } from '../e2e-report.ts';
 
 const spec = (title: string, status: string, file = 'workflows.spec.ts') => ({ title, file, tests: [{ status }] });
 const report = (specs: unknown[]) => ({ suites: [{ file: 'workflows.spec.ts', suites: [{ specs }] }] });
@@ -45,6 +45,15 @@ describe('summarizeWorkflowRun', () => {
     assert.equal(r.ok, false);
     assert.equal(r.ran, 1);
     assert.equal(r.failed, 1);
+  });
+
+  it('requires each named workflow even if other tests reach the count', () => {
+    const specs = AUTHENTICATED_WORKFLOWS.map(tag => spec(tag + ' example', 'expected'));
+    assert.equal(summarizeWorkflowRun(report(specs) as never, 4, AUTHENTICATED_WORKFLOWS).ok, true);
+    const partial = report([...specs.slice(0, 3), specs[0], spec('@pavia-extra', 'expected')]);
+    const result = summarizeWorkflowRun(partial as never, 4, AUTHENTICATED_WORKFLOWS);
+    assert.equal(result.ok, false);
+    assert.deepEqual(result.problems, ['missing successful workflow: @pavia']);
   });
 
   it('fails on an empty report', () => {

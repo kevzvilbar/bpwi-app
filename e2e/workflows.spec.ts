@@ -99,7 +99,7 @@ test.describe('BPWI Workflow & PWA Integrity E2E', () => {
     expect(cspErrors).toEqual([]);
   });
 
-  test('@field operator reopens /field offline with queued photo, syncs, and admin verifies and holds evidence', async ({ browser }) => {
+  test('@field-offline operator reopens /field offline with queued photo, syncs, and admin verifies and holds evidence', async ({ browser }) => {
     test.setTimeout(120_000);
     test.skip(
       !hasOfflineWorkflowEnv,
@@ -210,7 +210,7 @@ test.describe('BPWI Workflow & PWA Integrity E2E', () => {
     }
   });
 
-  test('@field operator completes the selected PM and admin verifies the linked log', async ({ browser }) => {
+  test('@field-pm operator completes the selected PM and admin verifies the linked log', async ({ browser }) => {
     test.setTimeout(100_000);
     test.skip(!hasOfflineWorkflowEnv, mutationGuard.reason || 'Operator and admin accounts required');
     const fixture = await fieldFixture();
@@ -266,7 +266,7 @@ test.describe('BPWI Workflow & PWA Integrity E2E', () => {
     }
   });
 
-  test('department head proposes a roster change on / and admin reviews and rejects cleanup proposal on /requests', async ({ browser }) => {
+  test('@roster department head proposes a roster change on / and admin reviews and rejects cleanup proposal on /requests', async ({ browser }) => {
     test.skip(
       !hasProposalWorkflowEnv,
       `Mutation E2E skipped (${mutationGuard.reason || 'credentials missing'}). Set E2E_ALLOW_MUTATIONS=true, E2E_STAGING_PROJECT_REF, E2E_MANAGER_EMAIL/PASSWORD, and E2E_ADMIN_EMAIL/PASSWORD to run proposal/approval workflow tests`,
@@ -326,6 +326,8 @@ test.describe('BPWI Workflow & PWA Integrity E2E', () => {
       await expect(ownRequest).toContainText('1 rejected');
       await expect(ownRequest).toContainText('E2E cleanup');
 
+      await mgrPage.goto('/?view=roster');
+      await expect(target).toHaveAttribute('aria-label', current!);
       expect(mgrErrors.pageErrors).toEqual([]);
       expect(mgrErrors.cspErrors).toEqual([]);
       expect(adminErrors.pageErrors).toEqual([]);
@@ -336,7 +338,7 @@ test.describe('BPWI Workflow & PWA Integrity E2E', () => {
     }
   });
 
-  test('Pavia Plant daily reading flows into Employee Accomplishment Report and PM planner filters sites by activity', async ({ browser }) => {
+  test('@pavia Pavia Plant daily reading flows into Employee Accomplishment Report and PM planner filters sites by activity', async ({ browser }) => {
     test.skip(
       !hasOfflineWorkflowEnv,
       `Mutation E2E skipped (${mutationGuard.reason || 'credentials missing'}). Set E2E_ALLOW_MUTATIONS=true, E2E_STAGING_PROJECT_REF, E2E_OPERATOR_EMAIL/PASSWORD, and E2E_ADMIN_EMAIL/PASSWORD to run Pavia Plant & PM E2E workflow`,
@@ -369,21 +371,30 @@ test.describe('BPWI Workflow & PWA Integrity E2E', () => {
       await expect(locations.getByRole('option', { name: /BAR Well 1\b/ })).toBeVisible();
       await pmDialog.getByRole('button', { name: 'Cancel' }).click();
 
-      // Use the dedicated, unsaved staging fixture documented in docs/STAGING_E2E.md.
+      // Use the dedicated, unsaved report fixture documented in docs/STAGING_E2E.md.
       await adminPage.goto('/pavia-plant');
       await expect(adminPage.getByRole('heading', { name: 'Pavia Plant — Ops' })).toBeVisible({ timeout: 20_000 });
 
       await adminPage.goto('/reports?tab=generate');
-      await adminPage.getByLabel('Employee report date').fill('2025-01-15');
       const employee = adminPage.getByLabel('Employee', { exact: true });
       const fixture = employee.getByRole('option', { name: /^E2E Pavia Operator(?: ·|$)/ });
       await expect(fixture).toHaveCount(1);
       await employee.selectOption({ label: await fixture.innerText() });
+      // Wait for the controlled form to load the employee before changing its date.
+      const reload = adminPage.getByRole('button', { name: 'Reload Logged Activities' });
+      await expect(reload).toBeEnabled();
+      const date = adminPage.getByLabel('Employee report date');
+      await date.fill('2025-01-15');
+      await expect(date).toHaveValue('2025-01-15');
       await adminPage.getByLabel('Employee Shift').selectOption('');
-      const reading = adminPage.locator('tr').filter({ hasText: 'E2E-PAVIA-20250115' });
-      await expect(reading).toContainText('PLANT METERS', { timeout: 15_000 });
+      const reading = adminPage.locator('.bpems-sheet tr').filter({ hasText: 'E2E-PAVIA-20250115' });
+      await expect(reading).toHaveCount(1, { timeout: 15_000 });
+      await expect(reading).toContainText('PLANT METERS');
       await expect(reading).toContainText('Pavia Plant Daily Meter Reading');
       await expect(reading).toContainText('Power: 12,345 kWh');
+      await reload.click();
+      await expect(reload).toBeEnabled();
+      await expect(reading).toHaveCount(1);
       await expect(adminPage.getByRole('button', { name: 'Load Saved Report' })).toHaveCount(0);
 
       expect(adminErrors.pageErrors).toEqual([]);

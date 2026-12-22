@@ -6,6 +6,8 @@
  * Uses zero `@/` imports so Node's native test runner executes it directly.
  */
 
+export const AUTHENTICATED_WORKFLOWS = ['@field-offline', '@field-pm', '@roster', '@pavia'] as const;
+
 interface PwTest {
   status?: string;
 }
@@ -38,14 +40,19 @@ function* walk(suite: PwSuite, file?: string): Generator<{ spec: PwSpec; file?: 
 }
 
 /** `minRan` is the number of workflow tests that must have executed (not skipped). */
-export function summarizeWorkflowRun(report: PwReport, minRan: number, fileMatch = 'workflows.spec'): WorkflowRunSummary {
+export function summarizeWorkflowRun(
+  report: PwReport,
+  minRan: number,
+  requiredTags: readonly string[] = [],
+): WorkflowRunSummary {
+  const missing = new Set(requiredTags);
   let ran = 0;
   let skipped = 0;
   let failed = 0;
   const problems: string[] = [];
   for (const top of report.suites ?? []) {
     for (const { spec, file } of walk(top)) {
-      if (!file || !file.includes(fileMatch)) continue;
+      if (!file || !/(?:^|[\\/])workflows\.spec\.ts$/.test(file)) continue;
       for (const t of spec.tests ?? []) {
         if (t.status === 'skipped') {
           skipped += 1;
@@ -55,10 +62,12 @@ export function summarizeWorkflowRun(report: PwReport, minRan: number, fileMatch
           problems.push(`failed: ${spec.title ?? '(untitled)'}`);
         } else {
           ran += 1;
+          missing.delete(spec.title?.split(/\s+/)[0] ?? '');
         }
       }
     }
   }
+  for (const tag of missing) problems.push(`missing successful workflow: ${tag}`);
   if (ran < minRan) problems.push(`expected at least ${minRan} workflow test(s) to run, but ${ran} ran`);
-  return { ok: failed === 0 && skipped === 0 && ran >= minRan, ran, skipped, failed, problems };
+  return { ok: problems.length === 0, ran, skipped, failed, problems };
 }

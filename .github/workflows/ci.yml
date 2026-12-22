@@ -50,22 +50,8 @@ jobs:
         with:
           version: 2.117.0
       - run: npx playwright install --with-deps chromium
-      - name: Test field submission, PM completion, review and offline sync
+      - name: Test offline sync, PM completion, review, roster and Pavia reports
         run: npm run test:e2e:field
-
-  e2e-staging-disabled-notice:
-    needs: build
-    if: vars.STAGING_E2E_ENABLED != 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Report skipped staging coverage
-        run: |
-          echo "::warning title=Staging E2E disabled::The separate staging workflows were NOT run. Follow docs/STAGING_E2E.md and set repository variable STAGING_E2E_ENABLED=true."
-          {
-            echo "### :warning: Staging E2E did not run"
-            echo "The local field job covers PM, review and offline sync. Roster proposals and Pavia reporting still require staging."
-            echo "Enable them by following \`docs/STAGING_E2E.md\` and setting \`STAGING_E2E_ENABLED=true\`."
-          } >> "$GITHUB_STEP_SUMMARY"
 
   # Authenticated offline-sync, proposal/approval and Pavia/PM workflows against the dedicated staging
   # Supabase project. Opt-in: set the repository variable STAGING_E2E_ENABLED=true after following

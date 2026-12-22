@@ -8,14 +8,18 @@ The **e2e-field** CI job runs on pushes and pull requests to main, including for
 npm run test:e2e:field
 ```
 
-The runner creates a temporary Supabase project, applies the repository migrations and creates two short-lived accounts. Keep ports 57320–57322 and 3100 free. It builds Next.js for this local stack, so rebuild for your normal target before using `next start` afterward. The runner stops its own stack and discards its data when it exits normally or a test fails.
+The runner creates a temporary Supabase project, applies the repository migrations and creates short-lived operator, manager and admin accounts. Keep ports 57320–57322 and 3100 free. It builds Next.js for this local stack, so rebuild for your normal target before using `next start` afterward. The runner stops its own stack and discards its data when it exits normally or a test fails.
 
 - **Offline submission and review.** An operator logs GPS and photo evidence offline, closes the tab, reopens the field shell and reconnects. The test checks for exactly one submitted record. An admin verifies the log, holds its photo, reloads, releases the hold and deletes the log.
 - **PM completion and review.** An operator on a phone-sized screen completes today's task. A second task for the same site and activity seven days later must stay planned. The test checks the linked activity, performer, date and review status through authenticated database queries, then reloads the operator's Completed tab.
+- **Roster proposal and rejection.** A department head proposes an alternative shift on day one of the current Manila month. The admin rejects the proposal. The manager checks the rejection reason and confirms the original assignment is unchanged.
+- **Pavia reporting and PM site filters.** The admin checks that the PM planner offers tanks for tank cleaning and wells for well pull-out. The employee report must show one printed row for the reserved Pavia reading, including 12,345 kWh, even after reloading the source data.
+
+Both CI jobs check for a successful result from each of `@field-offline`, `@field-pm`, `@roster` and `@pavia`. The disposable job runs all four workflows serially.
 
 ## Dedicated staging
 
-Staging adds the department-head roster proposal and administrator rejection, Pavia reporting and PM planner checks. Set `STAGING_E2E_ENABLED=true` after setup. CI serializes these runs on the shared staging project and checks the Playwright JSON report for missing or skipped workflows. Fork PRs use the disposable field tests only.
+The optional staging job repeats all four workflows against a separately maintained project. Set `STAGING_E2E_ENABLED=true` after setup. CI serializes these runs on the shared staging project and checks the Playwright JSON report for missing or skipped workflows. Fork PRs run the disposable workflows without staging credentials.
 
 ## Safety guard
 
