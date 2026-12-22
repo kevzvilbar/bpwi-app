@@ -2,6 +2,7 @@
 
 import Image from 'next/image';
 import type { CSSProperties, ReactNode } from 'react';
+import { RawImage } from '@/components/ui/RawImage';
 
 /** Fixed high-contrast print document tokens (intentionally theme-independent for physical paper). */
 export const BPWI_COMPANY_ADDRESS =
@@ -183,8 +184,7 @@ export function ReportSignatureGrid({
               <td key={idx} className="paper-box-cell" style={{ width: colPct }}>
                 <div className="paper-box-line" style={{ height: anyHasSignature ? 42 : 28 }}>
                   {entry.signatureUrl && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
+                    <RawImage
                       src={entry.signatureUrl}
                       alt={entry.signatureAlt || 'Signature'}
                       className="paper-box-image"
@@ -237,8 +237,7 @@ export function ReportSignatureGrid({
               !entry.printedName && entry.emptySignatureText ? (
                 <div className="paper-signature-slot paper-signature-slot-full">
                   {entry.signatureUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
+                    <RawImage
                       src={entry.signatureUrl}
                       alt={entry.signatureAlt || 'Signature'}
                       className="paper-signature-image-full"
@@ -253,8 +252,7 @@ export function ReportSignatureGrid({
                 <>
                   <div className="paper-signature-slot">
                     {entry.signatureUrl && (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
+                      <RawImage
                         src={entry.signatureUrl}
                         alt={entry.signatureAlt || 'Signature'}
                         className="paper-signature-image"
@@ -269,8 +267,7 @@ export function ReportSignatureGrid({
             ) : (
               <>
                 {entry.signatureUrl && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
+                  <RawImage
                     src={entry.signatureUrl}
                     alt={entry.signatureAlt || 'Signature'}
                     className="paper-signature-image-solo"

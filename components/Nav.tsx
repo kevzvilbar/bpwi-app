@@ -23,6 +23,7 @@ import { NavDesktopSidebar } from '@/components/nav/NavDesktopSidebar';
 import { NavMobileDrawer } from '@/components/nav/NavMobileDrawer';
 import { NavDialogs } from '@/components/nav/NavDialogs';
 import { NavUserMenu } from '@/components/nav/NavUserMenu';
+import { hardNavigate } from '@/lib/hard-navigate';
 
 export default function Nav(p: {
   role: string;
@@ -252,8 +253,7 @@ export default function Nav(p: {
         const keys = await caches.keys();
         await Promise.all(keys.map((k) => caches.delete(k)));
       }
-      // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- intentional full page reload to clear in-memory session & SW caches
-      window.location.href = '/login';
+      hardNavigate('/login');
     } catch {
       setSigningOut(false);
     }

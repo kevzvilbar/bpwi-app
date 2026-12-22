@@ -16,6 +16,7 @@ import {
 } from '@/lib/accomplishment-shift-window';
 
 import { SamplePrintWatermark } from '@/components/SampleBadge';
+import { RawImage } from '@/components/ui/RawImage';
 
 interface Props {
   reportDate: string;
@@ -237,8 +238,7 @@ export default function AccomplishmentFormSheet({
             {(preparedSignatureUrl || checkedSignatureUrl) && (
               <div style={{ height: 30, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', marginBottom: 2 }}>
                 {preparedSignatureUrl && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
+                  <RawImage
                     src={preparedSignatureUrl}
                     alt={`${preparedByName || 'Prepared by'} signature`}
                     style={{ maxHeight: 28, maxWidth: 190, objectFit: 'contain' }}
@@ -260,8 +260,7 @@ export default function AccomplishmentFormSheet({
             {(preparedSignatureUrl || checkedSignatureUrl) && (
               <div style={{ height: 30, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', marginBottom: 2 }}>
                 {checkedSignatureUrl && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
+                  <RawImage
                     src={checkedSignatureUrl}
                     alt={`${checkedByName || 'Checked by'} signature`}
                     style={{ maxHeight: 28, maxWidth: 190, objectFit: 'contain' }}

@@ -3,6 +3,7 @@ import { ACTIVITY_BY_ID } from '@/lib/activity-types';
 import { resolveActivityPhotoUrl } from '@/lib/activity-media';
 import type { SitePhotoEntry } from '@/lib/site-detail';
 import { EmptyState } from '@/components/ui';
+import { RawImage } from '@/components/ui/RawImage';
 
 interface Props {
   photos: readonly SitePhotoEntry[];
@@ -28,8 +29,7 @@ export function SitePhotoGrid({ photos, siteName, limit }: Props) {
             rel="noreferrer"
             className="card stack-xs site-photo-link"
           >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={src} alt={`${siteName} ${def?.shortLabel ?? ph.activityType}`} className="detail-photo-thumb" />
+            <RawImage src={src} alt={`${siteName} ${def?.shortLabel ?? ph.activityType}`} className="detail-photo-thumb" />
             <div className="text-secondary-xs truncate">
               {def?.shortLabel ?? ph.activityType} · {formatShortDayDate(ph.activityDate)}
             </div>

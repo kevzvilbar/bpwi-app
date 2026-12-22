@@ -16,6 +16,7 @@ import {
   ReportSignatureGrid,
   formatReportPrintedTs,
 } from '@/components/ReportSheetPrimitives';
+import { RawImage } from '@/components/ui/RawImage';
 
 interface WellPulloutReportSheetProps {
   activity: DailyActivityRow;
@@ -663,8 +664,7 @@ export default function WellPulloutReportSheet({
             <div className="text-center" style={{ paddingTop: 2 }}>
               <div style={S.sigLine}>
                 {contractorSigUrl && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={contractorSigUrl} alt="Contractor signature" style={{ ...S.sigImg, maxHeight: 20, display: 'block', margin: '0 auto 1px' }} />
+                  <RawImage src={contractorSigUrl} alt="Contractor signature" style={{ ...S.sigImg, maxHeight: 20, display: 'block', margin: '0 auto 1px' }} />
                 )}
                 {performedByDisplay && <div>{performedByDisplay}</div>}
               </div>

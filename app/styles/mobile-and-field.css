@@ -479,6 +479,28 @@
 .form-grid-md { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; align-items: end; }
 .form-grid-flow { display: grid; grid-template-columns: minmax(0, 1fr) 150px; gap: 8px; align-items: end; }
 
+/* Legacy auto-fit grids share the field-row tracks (label, control, hint, error) so inputs line up when labels wrap.
+   Children that are not form fields (buttons, text) stay bottom-aligned as before. */
+:is(.form-grid-xs, .form-grid-sm, .form-grid-md) > :not(.field-group) { align-self: end; }
+:is(.form-grid-xs, .form-grid-sm, .form-grid-md) { --control-min-height: 44px; row-gap: var(--space-1, 4px); }
+:is(.form-grid-xs, .form-grid-sm, .form-grid-md) .field-label { overflow-wrap: anywhere; }
+:is(.form-grid-xs, .form-grid-sm, .form-grid-md) > .field-group > .field-label > .input:not(textarea) { min-height: var(--control-min-height); }
+@supports (grid-template-rows: subgrid) {
+  :is(.form-grid-xs, .form-grid-sm, .form-grid-md) > :not(.field-group) { grid-row: span 4; align-self: end; }
+  :is(.form-grid-xs, .form-grid-sm, .form-grid-md) > .field-group {
+    grid-row: span 4;
+    display: grid;
+    grid-template-rows: subgrid;
+    align-self: stretch;
+  }
+  :is(.form-grid-xs, .form-grid-sm, .form-grid-md) > .field-group > .field-label {
+    grid-row: span 2;
+    display: grid;
+    grid-template-rows: subgrid;
+    align-items: end;
+  }
+}
+
 .input-readonly {
   background: var(--surface-muted);
   color: var(--text-secondary);

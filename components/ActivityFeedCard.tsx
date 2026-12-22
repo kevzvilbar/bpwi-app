@@ -13,6 +13,7 @@ import type { ActivityResolvedReview } from '@/lib/activity-report-parameters';
 import { Badge, DropdownMenu } from '@/components/ui';
 import { SampleBadge } from '@/components/SampleBadge';
 import { canVerifyActivityRow } from '@/lib/sample-logs';
+import { RawImage } from '@/components/ui/RawImage';
 
 export type PrintPreviewMode = ActivityPrintMode;
 
@@ -272,8 +273,7 @@ export default function ActivityFeedCard({
               const photoSrc = resolveActivityPhotoUrl(u, act.photo_storage_paths?.[idx]);
               return (
                 <a key={idx} href={photoSrc} target="_blank" rel="noreferrer">
-                  {/* eslint-disable-next-line @next/next/no-img-element -- private authenticated/signed field evidence photo */}
-                  <img
+                  <RawImage
                     src={photoSrc}
                     alt={`Photo ${idx + 1}`}
                     style={{ width: 60, height: 60, objectFit: 'cover', borderRadius: 6, border: '1px solid var(--border)' }}

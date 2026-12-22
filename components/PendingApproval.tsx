@@ -6,6 +6,7 @@ import { signOut } from '@/lib/browser/session';
 import { clearOfflineQueues, describeSignOutOfflineWarning, getOfflineWorkSummary, type OfflineWorkSummary } from '@/lib/offline-queue';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { Badge } from '@/components/ui';
+import { hardNavigate } from '@/lib/hard-navigate';
 
 export default function PendingApproval({
   pending,
@@ -41,8 +42,7 @@ export default function PendingApproval({
         const keys = await caches.keys();
         await Promise.all(keys.map((k) => caches.delete(k)));
       }
-      // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- intentional full page reload to clear in-memory session & SW caches
-      window.location.href = '/login';
+      hardNavigate('/login');
     } catch {
       setSigningOut(false);
     }

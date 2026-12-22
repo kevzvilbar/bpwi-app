@@ -20,6 +20,7 @@ import { canVerifyActivityRow } from '@/lib/sample-logs';
 import MiniLocationMap from '@/components/MiniLocationMap';
 import DetailFlagBox from './DetailFlagBox';
 import DetailFollowUpSection from './DetailFollowUpSection';
+import { RawImage } from '@/components/ui/RawImage';
 
 export interface ActivityDetailPanelProps {
   act: DailyActivityRow;
@@ -257,8 +258,7 @@ export function ActivityDetailPanel({
                   const photoSrc = resolveActivityPhotoUrl(u, act.photo_storage_paths?.[idx]);
                   return (
                     <a key={idx} href={photoSrc} target="_blank" rel="noreferrer">
-                      {/* eslint-disable-next-line @next/next/no-img-element -- private authenticated/signed field evidence photo */}
-                      <img src={photoSrc} alt={`Field evidence ${idx + 1}`} className="detail-photo-thumb" />
+                      <RawImage src={photoSrc} alt={`Field evidence ${idx + 1}`} className="detail-photo-thumb" />
                     </a>
                   );
                 })}

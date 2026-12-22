@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { hardNavigate } from '@/lib/hard-navigate';
 
 type TimeframePreset = 'month' | 'year' | 'q1' | 'q2' | 'q3' | 'q4' | 'h1' | 'h2' | 'custom';
 
@@ -67,8 +68,7 @@ export default function PmExportModal({ currentMonth, typeFilter, statusFilter, 
     if (applyFilters && typeFilter) params.set('type', typeFilter);
     if (applyFilters && statusFilter) params.set('status', statusFilter);
     if (applyFilters && areaFilter) params.set('area', areaFilter);
-    // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- triggers Content-Disposition attachment download from API route
-    window.location.href = `/api/pm/export?${params.toString()}`;
+    hardNavigate(`/api/pm/export?${params.toString()}`);
     onClose();
   }
 

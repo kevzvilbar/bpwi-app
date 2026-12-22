@@ -3,6 +3,7 @@
 import type { ChangeEvent } from 'react';
 import type { PumpDutyMode } from '@/lib/pavia-plant-ops';
 import { Badge, FormField } from '@/components/ui';
+import { RawImage } from '@/components/ui/RawImage';
 
 export interface MeterPhotoEntry {
   url: string;
@@ -164,8 +165,7 @@ export default function PaviaReadingExtrasSection({
           <div className="row-wrap u-gap-8px">
             {photos.map((ph, idx) => (
               <div key={`${ph.url}-${idx}`} style={{ position: 'relative', width: 64, height: 64 }}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
+                <RawImage
                   src={ph.preview}
                   alt={`Meter proof ${idx + 1}`}
                   style={{ width: 64, height: 64, objectFit: 'cover', borderRadius: 6, border: '1px solid var(--border)' }}

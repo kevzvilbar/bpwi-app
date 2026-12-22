@@ -29,6 +29,7 @@ import {
   type LoggerOperator,
   type LoggerShift,
 } from '@/components/useActivityLoggerForm';
+import { RawImage } from '@/components/ui/RawImage';
 
 export type { LinkedJobOrder, LinkedPmTask };
 export type { LoggerOperator, LoggerArea, LoggerShift, LoggerAssignment, ActivityLoggerModalProps };
@@ -421,8 +422,7 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
           <div className="row-wrap u-align-items-center-gap-8px">
             <span className="u-font-size-12px-font-weight-700">Prepared Signature (Profile):</span>
             {f.preparedSig ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
+              <RawImage
                 src={f.preparedSig}
                 alt="Prepared signature"
                 className="activity-signature-preview"

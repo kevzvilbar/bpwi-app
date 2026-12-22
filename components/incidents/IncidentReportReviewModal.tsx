@@ -12,6 +12,7 @@ import {
 } from '@/lib/incident-reports';
 import { AlertBanner, Badge } from '@/components/ui';
 import IncidentReportPrintSheet from '@/components/incidents/IncidentReportPrintSheet';
+import { RawImage } from '@/components/ui/RawImage';
 
 export interface IncidentReportReviewModalProps {
   report: IncidentReportRow | null;
@@ -215,8 +216,7 @@ export default function IncidentReportReviewModal({
                 <div className="inc-sig-preview-row">
                   {mySignature && (
                     <div className="inc-sig-mini-box">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={mySignature} alt="Saved Noted By signature" className="inc-sig-mini-img" />
+                      <RawImage src={mySignature} alt="Saved Noted By signature" className="inc-sig-mini-img" />
                     </div>
                   )}
                   <div>

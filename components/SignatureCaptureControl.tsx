@@ -7,6 +7,7 @@ import {
   trimAndExportCanvasSignature,
 } from '@/lib/signature-utils';
 import { AlertBanner, SegmentedTabs } from '@/components/ui';
+import { RawImage } from '@/components/ui/RawImage';
 
 export interface SignatureCaptureControlProps {
   value: string | null;
@@ -205,8 +206,7 @@ export default function SignatureCaptureControl({
               minHeight: 56,
             }}
           >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
+            <RawImage
               src={value}
               alt="Signature preview"
               style={{ maxHeight: 48, maxWidth: '100%', objectFit: 'contain' }}

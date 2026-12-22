@@ -13,6 +13,7 @@ import {
   type IncidentReportRow,
 } from '@/lib/incident-reports';
 import { resolveActivityPhotoUrl } from '@/lib/activity-media';
+import { RawImage } from '@/components/ui/RawImage';
 
 export interface IncidentReportPrintSheetProps {
   report: IncidentReportRow;
@@ -116,8 +117,7 @@ export default function IncidentReportPrintSheet({
             <div className="bphrd-sign-heading">PREPARED BY:</div>
             <div className="bphrd-sign-stage">
               {showPreparedSignature && report.prepared_signature_data && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
+                <RawImage
                   src={report.prepared_signature_data}
                   alt={`${preparedName || 'Prepared by'} signature`}
                   className="bphrd-sign-img"
@@ -132,8 +132,7 @@ export default function IncidentReportPrintSheet({
             <div className="bphrd-sign-heading">NOTED BY:</div>
             <div className="bphrd-sign-stage">
               {showNotedSignature && report.noted_signature_data && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
+                <RawImage
                   src={report.noted_signature_data}
                   alt={`${notedName || 'Noted by'} signature`}
                   className="bphrd-sign-img"
@@ -167,8 +166,7 @@ export default function IncidentReportPrintSheet({
           <div className="bphrd-annex-grid">
             {resolvedPhotos.map((ph) => (
               <figure key={ph.key} className="bphrd-annex-figure">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
+                <RawImage
                   src={ph.src}
                   alt={`Incident evidence photo ${ph.index}`}
                   className="bphrd-annex-img"

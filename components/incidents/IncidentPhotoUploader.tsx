@@ -3,6 +3,7 @@
 import { useRef } from 'react';
 import { INCIDENT_MAX_PHOTOS } from '@/lib/incident-reports';
 import { resolveActivityPhotoUrl } from '@/lib/activity-media';
+import { RawImage } from '@/components/ui/RawImage';
 
 interface IncidentPhotoUploaderProps {
   photoUrls: string[];
@@ -60,8 +61,7 @@ export default function IncidentPhotoUploader({
         <div className="inc-photo-grid">
           {photoUrls.map((url, idx) => (
             <div key={photoStoragePaths[idx] || `${url}-${idx}`} className="inc-photo-tile">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
+              <RawImage
                 src={resolveActivityPhotoUrl(url, photoStoragePaths[idx])}
                 alt={`Attached incident photo ${idx + 1}`}
                 className="inc-photo-img"

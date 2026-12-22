@@ -21,6 +21,7 @@ import {
   formatReportPrintedTs,
   type PrintStatusTone,
 } from '@/components/ReportSheetPrimitives';
+import { RawImage } from '@/components/ui/RawImage';
 
 type LookupOp = { id: string; full_name: string; position: string | null };
 
@@ -204,8 +205,7 @@ export default function TankCleaningReportSheet({
       </div>
       <div className="paper-photo-frame">
         {imgUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
+          <RawImage
             src={imgUrl}
             alt={title}
             className="paper-photo-image"

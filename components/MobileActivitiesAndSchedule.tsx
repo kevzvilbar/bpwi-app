@@ -10,6 +10,7 @@ import { DEFAULT_STATION_CODE, formatShiftCode } from '@/lib/roster-helpers';
 import { SampleBadge } from '@/components/SampleBadge';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { Badge, EmptyState } from '@/components/ui';
+import { RawImage } from '@/components/ui/RawImage';
 
 export type MobileOp = {
   id: string;
@@ -236,8 +237,7 @@ export default function MobileActivitiesAndSchedule({
                   {Array.isArray(act.photo_urls) && act.photo_urls.length > 0 && !act.photos_purged_at && (
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 2 }}>
                       {act.photo_urls.map((u, i) => (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
+                        <RawImage
                           key={i}
                           src={resolveActivityPhotoUrl(u, act.photo_storage_paths?.[i])}
                           alt={`Activity photo ${i + 1}`}

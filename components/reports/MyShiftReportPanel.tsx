@@ -13,6 +13,7 @@ import { SampleBadge } from '@/components/SampleBadge';
 import { Badge, DatePickerButton } from '@/components/ui';
 import type { LogReviewState } from '@/lib/accomplishment-log-review';
 import type { HeadOption, ShiftOption } from './accomplishment-types';
+import { RawImage } from '@/components/ui/RawImage';
 
 type Props = {
   today: string;
@@ -149,8 +150,7 @@ export default function MyShiftReportPanel(p: Props) {
                 {p.isLocked ? 'Prepared Signature' : 'Prepared Signature (Profile, Optional)'}
               </span>
               {(p.isLocked ? (p.activeReportForMy?.prepared_signature_data ?? null) : p.preparedSig) ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
+                <RawImage
                   src={(p.isLocked ? p.activeReportForMy?.prepared_signature_data : p.preparedSig) ?? ''}
                   alt="Prepared signature"
                   className="report-sig-thumb"

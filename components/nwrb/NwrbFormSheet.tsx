@@ -9,6 +9,7 @@ import {
   type NwrbSourceRow,
   type NwrbTwelveMonthRow,
 } from '@/lib/nwrb-extraction';
+import { RawImage } from '@/components/ui/RawImage';
 
 export interface NwrbFormSheetProps {
   permittee: NwrbPermitteeProfile;
@@ -292,8 +293,7 @@ export default function NwrbFormSheet({
           <div>Prepared by :</div>
           <div className="nwrb-sig-img-slot">
             {includeDigitalSignatures && preparedSignatureData ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={preparedSignatureData} alt="Prepared by signature" className="nwrb-sig-img" />
+              <RawImage src={preparedSignatureData} alt="Prepared by signature" className="nwrb-sig-img" />
             ) : null}
           </div>
           <div className="nwrb-sig-name">{preparedByName}</div>
@@ -308,8 +308,7 @@ export default function NwrbFormSheet({
           <div>Submitted by :</div>
           <div className="nwrb-sig-img-slot">
             {includeDigitalSignatures && submittedSignatureData ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={submittedSignatureData} alt="Submitted by signature" className="nwrb-sig-img" />
+              <RawImage src={submittedSignatureData} alt="Submitted by signature" className="nwrb-sig-img" />
             ) : null}
           </div>
           <div className="nwrb-sig-name">{submittedByName}</div>

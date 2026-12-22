@@ -16,6 +16,7 @@ import {
 } from '@/lib/incident-reports';
 import { AlertBanner, FormField, Modal } from '@/components/ui';
 import IncidentPhotoUploader from '@/components/incidents/IncidentPhotoUploader';
+import { RawImage } from '@/components/ui/RawImage';
 
 export interface IncidentReportEditorModalProps {
   open: boolean;
@@ -442,8 +443,7 @@ export default function IncidentReportEditorModal({
           <div className="inc-sig-preview-row">
             {mySignature && (
               <div className="inc-sig-mini-box">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={mySignature} alt="Saved Prepared By signature" className="inc-sig-mini-img" />
+                <RawImage src={mySignature} alt="Saved Prepared By signature" className="inc-sig-mini-img" />
               </div>
             )}
             <div>

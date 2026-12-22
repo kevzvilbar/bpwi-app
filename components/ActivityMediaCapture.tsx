@@ -7,6 +7,7 @@ import {
   type GpsSource,
 } from '@/lib/gps-accuracy';
 import { Badge } from '@/components/ui';
+import { RawImage } from '@/components/ui/RawImage';
 
 const GpsPinPickerModal = dynamic(() => import('@/components/GpsPinPickerModal'), { ssr: false });
 
@@ -243,8 +244,7 @@ export default function ActivityMediaCapture({
         <div className="u-180d237">
           {photos.map((ph, idx) => (
             <div key={idx} style={{ position: 'relative', width: 68, height: 68 }}>
-              {/* eslint-disable-next-line @next/next/no-img-element -- local blob/object-URL photo preview */}
-              <img
+              <RawImage
                 src={ph.preview}
                 alt={`Field attachment ${idx + 1}`}
                 style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 6, border: '1px solid var(--border)' }}

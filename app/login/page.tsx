@@ -9,6 +9,7 @@ import { getSupabaseEnv } from '@/lib/supabase/env';
 import { getErrorMessage } from '@/lib/error-utils';
 import { isPublicSignupEnabled } from '@/lib/signup-policy';
 import { AlertBanner, SegmentedTabs } from '@/components/ui';
+import { hardNavigate } from '@/lib/hard-navigate';
 
 function PasswordField({ label, value, onChange, current, loading, onForgot }: {
   label: string;
@@ -122,8 +123,7 @@ function LoginForm() {
           setLoading(false);
           return;
         }
-        // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- intentional full page reload to refresh auth cookies & RSC state
-        window.location.href = '/';
+        hardNavigate('/');
       } else if (mode === 'forgot') {
         const { error } = await sb.auth.resetPasswordForEmail(email, {
           redirectTo: `${window.location.origin}/login`,
@@ -143,8 +143,7 @@ function LoginForm() {
           return;
         }
         setInfo('Password updated! Redirecting…');
-        // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- intentional full page reload to refresh auth cookies & RSC state
-        window.location.href = '/';
+        hardNavigate('/');
       } else {
         if (!publicSignupEnabled) {
           setErr('Public self sign-up is disabled. Ask an administrator for an account invitation.');
@@ -164,8 +163,7 @@ function LoginForm() {
           return;
         }
         if (data.session) {
-          // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- intentional full page reload to refresh auth cookies & RSC state
-          window.location.href = '/';
+          hardNavigate('/');
           return;
         }
         setInfo('Account created! Check your email if confirmation is required — an administrator will match your name on the employee list and approve your access.');
