@@ -31,3 +31,19 @@ for (const kind of ['week','month'] as const) it('reports pressure by saved area
     assert.equal(stats.avg,11/3);
   }
 });
+
+import { farEndAlerts } from '../pressure.ts';
+
+it('flags far-end points that are low or unread today', () => {
+  const pt = (id: string, minimum = 5) => ({ id, name: id, area: 'BAR', minimum });
+  const r = (point: string, psi: number, time: string, date = '2026-12-22') =>
+    ({ id: point + time, point, name: point, area: 'BAR' as const, date, time, psi, minimum: 5 });
+  const alerts = farEndAlerts([pt('ok'), pt('low'), pt('zero'), pt('none'), pt('stale'), pt('recovered')], [
+    r('ok', 9, '08:00'), r('low', 3, '08:00'), r('zero', 0, '08:00'),
+    r('stale', 9, '08:00', '2026-12-21'),
+    r('recovered', 2, '06:00'), r('recovered', 8, '10:00'),
+  ], '2026-12-22');
+  assert.deepEqual(alerts.map(a => [a.point.id, a.status]),
+    [['zero','low'],['low','low'],['none','missing'],['stale','missing']]);
+  assert.deepEqual(farEndAlerts([], [], '2026-12-22'), []);
+});

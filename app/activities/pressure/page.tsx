@@ -17,7 +17,7 @@ export default async function PressurePage() {
   const own = !p.canVerifyActivity ? buildOwnActivityOrFilter(p.user.id, p.operatorId) : null;
   const [locations, logs] = await Promise.all([
     fetchAllPages((from, to) => p.sb.from('pm_locations')
-      .select('id,name,area_code,pressure_min_psi,is_active')
+      .select('id,name,area_code,pressure_min_psi,pressure_far_end,is_active')
       .eq('organization_id', p.orgId).eq('is_active', true)
       .order('name').order('id').range(from, to)),
     fetchAllPages((from, to) => {
@@ -36,8 +36,8 @@ export default async function PressurePage() {
       <PageHeader title="Pressure Monitor" />
       <ActivitySections value="pressure" personal={!p.canVerifyActivity} />
       <AlertBanner tone="danger">
-        {locations.error?.message.includes('pressure_min_psi')
-          ? 'Apply database migration 097 to enable pressure monitoring.'
+        {locations.error?.message.includes('pressure_')
+          ? 'Apply database migrations 097 and 101 to enable pressure monitoring.'
           : 'Could not load a complete pressure history. Reload to try again.'}
       </AlertBanner>
     </div>;

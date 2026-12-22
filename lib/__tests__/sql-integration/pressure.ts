@@ -23,6 +23,8 @@ export async function checkPressure({ db, orgId, adminId }: SqlIntegrationContex
     await db.exec('rollback to bad_input');
     await assert.rejects(add(6,'Pavia Plant'), /active pressure monitoring point/);
     await db.exec('rollback to bad_input');
+    const flag = await db.query('update pm_locations set pressure_far_end=true where id=$1 returning pressure_far_end',[point.id]);
+    assert.deepEqual(flag.rows, [{ pressure_far_end: true }]);
     await assert.rejects(db.query('update pm_locations set pressure_min_psi=61 where id=$1',[point.id]), /check constraint/);
   });
 }

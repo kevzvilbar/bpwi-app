@@ -57,13 +57,13 @@ export default function PressureMonitor({ sites, readings, today, orgId, canMana
   const rows = readings.filter(r => dates.includes(r.date) && (!area || r.area === area));
   const groups = byPoint(rows);
   const points = new Map(sites.filter(s => s.pressure_min_psi != null && (!area || s.area_code === area))
-    .map(s => [s.id,{ name: s.name, area: s.area_code ?? '', minimum: s.pressure_min_psi }]));
-  for (const r of rows) if (!points.has(r.point)) points.set(r.point, { name: r.name, area: r.area, minimum: null });
+    .map(s => [s.id,{ name: s.name, area: s.area_code ?? '', minimum: s.pressure_min_psi, farEnd: s.pressure_far_end }]));
+  for (const r of rows) if (!points.has(r.point)) points.set(r.point, { name: r.name, area: r.area, minimum: null, farEnd: false });
   const stats = pressureStats(rows);
   const ordered = [...points].map(([id,p]) => {
     const logs = groups.get(id) ?? [];
     return { ...p, id, logs, low: pressureStats(logs).low };
-  }).sort((a,b) => b.low - a.low || a.area.localeCompare(b.area) || a.name.localeCompare(b.name));
+  }).sort((a,b) => Number(b.farEnd) - Number(a.farEnd) || b.low - a.low || a.area.localeCompare(b.area) || a.name.localeCompare(b.name));
   // The app shell already provides the single <main id="main-content"> landmark.
   return <div className="psi-page stack-md">
     <PageHeader
@@ -109,7 +109,7 @@ export default function PressureMonitor({ sites, readings, today, orgId, canMana
               <tr>
                 <th scope="row"><button type="button" aria-expanded={open} onClick={toggle}>
                   <span className="psi-point">
-                    <small>{p.area} · {p.minimum == null ? 'Past logs' : 'Min ' + p.minimum}</small>
+                    <small>{p.area} · {p.minimum == null ? 'Past logs' : 'Min ' + p.minimum}{p.farEnd && <b className="psi-farend">Far end</b>}</small>
                     {p.name}
                   </span>
                   {open ? <ChevronUp size={16} aria-hidden="true"/> : <ChevronDown size={16} aria-hidden="true"/>}

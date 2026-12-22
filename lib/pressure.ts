@@ -45,3 +45,27 @@ export function byPoint(rows: Reading[]) {
   }
   return groups;
 }
+
+export interface FarEndPoint { id: string; name: string; area: string | null; minimum: number }
+export type FarEndStatus = 'low' | 'missing';
+export interface FarEndAlert { point: FarEndPoint; status: FarEndStatus; latest: Reading | null }
+
+/** Far-end points whose latest reading today is below its minimum, or that have no reading today. */
+export function farEndAlerts(points: FarEndPoint[], readings: Reading[], today: string): FarEndAlert[] {
+  const latest = new Map<string, Reading>();
+  for (const r of readings) {
+    if (r.date !== today) continue;
+    const prev = latest.get(r.point);
+    if (!prev || (r.time ?? '') >= (prev.time ?? '')) latest.set(r.point, r);
+  }
+  const alerts: FarEndAlert[] = [];
+  for (const point of points) {
+    const reading = latest.get(point.id) ?? null;
+    if (!reading) alerts.push({ point, status: 'missing', latest: null });
+    else if (reading.psi < point.minimum) alerts.push({ point, status: 'low', latest: reading });
+  }
+  // Low pressure first, then lowest reading, then name.
+  return alerts.sort((a, b) =>
+    (a.status === b.status ? 0 : a.status === 'low' ? -1 : 1) ||
+    (a.latest?.psi ?? 0) - (b.latest?.psi ?? 0) || a.point.name.localeCompare(b.point.name));
+}

@@ -7,7 +7,7 @@ import { savePressurePoint } from '@/lib/pressure-api';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { AlertBanner, Button } from '@/components/ui';
 
-export type PointSite = { id: string; name: string; area_code: string | null; pressure_min_psi: number | null };
+export type PointSite = { id: string; name: string; area_code: string | null; pressure_min_psi: number | null; pressure_far_end: boolean };
 
 export default function PressurePoints({ sites, orgId }: { sites: PointSite[]; orgId: string }) {
   const router = useRouter();
@@ -15,6 +15,7 @@ export default function PressurePoints({ sites, orgId }: { sites: PointSite[]; o
   const [id,setId] = useState('');
   const [name,setName] = useState('');
   const [minimum,setMinimum] = useState(String(DEFAULT_MIN_PSI));
+  const [farEnd,setFarEnd] = useState(false);
   const [message,setMessage] = useState('');
   const [failed,setFailed] = useState(false);
   const [confirmStop,setConfirmStop] = useState(false);
@@ -23,6 +24,7 @@ export default function PressurePoints({ sites, orgId }: { sites: PointSite[]; o
   function select(value: string) {
     setId(value);
     setMinimum(String(sites.find(s => s.id === value)?.pressure_min_psi ?? DEFAULT_MIN_PSI));
+    setFarEnd(sites.find(s => s.id === value)?.pressure_far_end ?? false);
     setMessage('');
   }
   async function save(stop: boolean) {
@@ -30,7 +32,7 @@ export default function PressurePoints({ sites, orgId }: { sites: PointSite[]; o
     if (!label) { setFailed(true); return setMessage('Enter the name of the monitoring point.'); }
     setBusy(true);
     try {
-      await savePressurePoint(orgId,id,label,area,stop ? null : Number(minimum));
+      await savePressurePoint(orgId,id,label,area,stop ? null : Number(minimum), !stop && farEnd);
       select('');
       setName('');
       setFailed(false);
@@ -59,6 +61,7 @@ export default function PressurePoints({ sites, orgId }: { sites: PointSite[]; o
         <label>Minimum PSI (1–60)<input className="input" required type="number" inputMode="decimal"
           min="1" max="60" step="any" value={minimum} onChange={e => setMinimum(e.target.value)} /></label>
       </div>
+      <label className="psi-farend-check"><input type="checkbox" checked={farEnd} onChange={e => setFarEnd(e.target.checked)} /> Far end of the network (checked first every day)</label>
       <div className="row-wrap">
         <Button variant="primary" type="submit" disabled={busy}>Save point</Button>
         {site?.pressure_min_psi != null && <Button disabled={busy} onClick={() => setConfirmStop(true)}>Stop monitoring</Button>}

@@ -473,6 +473,7 @@ export type Database = {
           is_active: boolean;
           notes: string | null;
           pressure_min_psi: number | null;
+          pressure_far_end: boolean;
           max_active_gensets: number;
           created_at: string;
         };
@@ -490,6 +491,7 @@ export type Database = {
           is_active?: boolean;
           notes?: string | null;
           pressure_min_psi?: number | null;
+          pressure_far_end?: boolean;
           max_active_gensets?: number;
           created_at?: string;
         };
@@ -507,6 +509,7 @@ export type Database = {
           is_active?: boolean;
           notes?: string | null;
           pressure_min_psi?: number | null;
+          pressure_far_end?: boolean;
           max_active_gensets?: number;
           created_at?: string;
         };

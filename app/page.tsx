@@ -3,6 +3,8 @@ import { fetchAll, getProfile, type ChangeRequestItem } from '@/lib/profile';
 import { manilaToday } from '@/lib/date';
 import { resolveDefaultHomePath } from '@/lib/home-route';
 import { CHANGE_REQUEST_ITEM_COLUMNS } from '@/lib/query-columns';
+import { loadFarEndAlerts } from '@/lib/pressure-alerts';
+import FarEndAlerts from '@/components/pressure/FarEndAlerts';
 import PendingWork from '@/components/PendingWork';
 import Roster from '@/components/Roster';
 
@@ -19,6 +21,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ m
   const [y, mo] = month.split('-').map(Number);
   const first = `${month}-01`;
   const last = `${month}-${String(new Date(y, mo, 0).getDate()).padStart(2, '0')}`;
+  const farEnd = profile.isActive && orgId ? await loadFarEndAlerts(sb, orgId, today) : [];
   const shouldLoadDraft = Boolean((canPropose || role === 'manager') && user);
 
   const [ops, shifts, areas, rows, standby, pmTasks, pendingReqItems, holidaysRes, draftReqRes] = await Promise.all([
@@ -107,6 +110,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ m
 
   return (
     <>
+      <FarEndAlerts alerts={farEnd} canLog={profile.canLogActivity} />
       <PendingWork profile={profile} />
       <Roster
         key={month}

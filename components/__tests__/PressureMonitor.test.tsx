@@ -9,7 +9,7 @@ vi.mock('@/lib/pressure-api', () => ({savePressurePoint: (...args: unknown[]) =>
 
 it('shows daily lows, all individual readings, missing days and a 5 PSI default', async () => {
   const row = {point:'p', name:'Block 12', date:'2026-12-21', minimum:5, area:'PR2' as const, time:null};
-  render(<PressureMonitor sites={[{id:'p',name:'Block 12', area_code:'PR2', pressure_min_psi:5}]}
+  render(<PressureMonitor sites={[{id:'p',name:'Block 12', area_code:'PR2', pressure_min_psi:5, pressure_far_end:false}]}
     today={row.date} readings={[{...row,id:'1',psi:0},{...row,id:'2',psi:8}]}
     orgId="org" canManage canLog personal={false}/>);
   expect(screen.getByRole('tab',{name:'Pressure Monitor'})).toHaveAttribute('aria-selected','true');
@@ -27,5 +27,5 @@ it('shows daily lows, all individual readings, missing days and a 5 PSI default'
   fireEvent.change(screen.getByLabelText('Point name'),{target:{value:'BAR far end'}});
   fireEvent.click(screen.getByText('Save point'));
   expect(await screen.findByRole('status')).toHaveTextContent('saved');
-  expect(save).toHaveBeenCalledWith('org','','BAR far end','BAR',5);
+  expect(save).toHaveBeenCalledWith('org','','BAR far end','BAR',5,false);
 });
