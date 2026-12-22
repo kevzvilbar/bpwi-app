@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { fetchMissingReportSignatures } from '@/components/reports/accomplishment-api';
+import { fetchMissingReportSignatures } from '@/lib/accomplishment-api';
 import {
   submitActivityLoggerForm,
   type SubmitActivityLoggerParams,

@@ -4,7 +4,7 @@ import { matchesActivityFilter } from '@/lib/activity-choices';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabaseBrowser } from '@/lib/supabase/client';
-import { subscribeVisibilityAwareChannel } from '@/lib/supabase/realtime';
+import { subscribeToChanges } from '@/lib/browser/session';
 import { deleteDailyActivityRow, updateActivityPhotoHold } from '@/lib/activity-ops-api';
 import { resolvePmCreditedOperators } from '@/lib/pm-credit';
 import type { PmLocationRow } from '@/lib/pm-locations';
@@ -21,14 +21,13 @@ import { inReviewWindow, isRevisedLog, sortForReview } from '@/lib/activity-revi
 import { useActivityRowGestures } from '@/components/activities/useActivityRowGestures';
 import { useDetailReviewQueue } from '@/components/activities/useDetailReviewQueue';
 import { USER_SIGNATURE_UPDATED_EVENT } from '@/components/SignaturePadModal';
-import { updateActivitiesVerification, updateActivityVerification as updateActivityVerificationRow } from '@/lib/activity-verification-api';
+import { updateActivitiesVerification, updateActivityVerification as updateActivityVerificationRow } from '@/lib/browser/verification';
 import { applyRealtimeRecord, type ActivitiesMonitorProps, type PrintPreviewState, type VerifyUndoToastState } from './monitor-types';
 
 export const MATRIX_PREVIEW_COUNT = 4;
 
 export function useActivitiesMonitorState(p: ActivitiesMonitorProps) {
   const router = useRouter();
-  const sb = useMemo(() => supabaseBrowser(), []);
 
   const [tab, setTab] = useState<ActivitiesTabId>(p.initialTab ?? 'monitor');
   const [activities, setActivities] = useState<DailyActivityRow[]>(p.activities);
@@ -127,8 +126,7 @@ export function useActivitiesMonitorState(p: ActivitiesMonitorProps) {
   useEffect(() => setHandovers(p.handovers), [p.handovers]);
 
   useEffect(() => {
-    return subscribeVisibilityAwareChannel({
-      sb,
+    return subscribeToChanges({
       channelName: 'bpwi-activities-hub',
       onReconnect: () => router.refresh(),
       listeners: [
@@ -137,7 +135,7 @@ export function useActivitiesMonitorState(p: ActivitiesMonitorProps) {
         { table: 'shift_handovers', onEvent: (pl) => applyRealtimeRecord(setHandovers, pl) },
       ],
     });
-  }, [sb, p.date, p.today, router]);
+  }, [p.date, p.today, router]);
 
   useEffect(() => {
     const onSynced = (ev: Event) => {
@@ -263,7 +261,7 @@ export function useActivitiesMonitorState(p: ActivitiesMonitorProps) {
         status: nextStatus, verified_by: p.userId,
         verified_at: new Date().toISOString(), review_note: note?.trim() || null,
       };
-      const { data: nextRow, error } = await updateActivityVerificationRow(sb, act.id, basePatch, stampedSig);
+      const { data: nextRow, error } = await updateActivityVerificationRow(act.id, basePatch, stampedSig);
       if (error || !nextRow) {
         showError(`Could not update verification: ${error?.message ?? 'no row returned'}`);
         return false;
@@ -279,7 +277,7 @@ export function useActivitiesMonitorState(p: ActivitiesMonitorProps) {
       }
       return true;
     },
-    [sb, p.canVerifyActivity, p.userId, p.isAdmin, p.operatorId, mySignature, pushVerifyUndoToast, showError],
+    [p.canVerifyActivity, p.userId, p.isAdmin, p.operatorId, mySignature, pushVerifyUndoToast, showError],
   );
 
   const verifiableFiltered = useMemo(
@@ -302,7 +300,7 @@ export function useActivitiesMonitorState(p: ActivitiesMonitorProps) {
         status: 'verified' as const, verified_by: p.userId,
         verified_at: new Date().toISOString(), review_note: null,
       };
-      const { data: updatedRows, error } = await updateActivitiesVerification(sb, ids, basePatch, stampedSig);
+      const { data: updatedRows, error } = await updateActivitiesVerification(ids, basePatch, stampedSig);
       if (error) {
         showError(`Could not verify selected logs: ${error.message}`);
         return;
@@ -318,7 +316,7 @@ export function useActivitiesMonitorState(p: ActivitiesMonitorProps) {
     } finally {
       setBulkVerifying(false);
     }
-  }, [sb, p.canVerifyActivity, p.userId, mySignature, selectedVerifiableRows, bulkVerifying, pushVerifyUndoToast, showError]);
+  }, [p.canVerifyActivity, p.userId, mySignature, selectedVerifiableRows, bulkVerifying, pushVerifyUndoToast, showError]);
 
   const detailCanVerify = Boolean(selectedActivity && canVerifyActivityRow(selectedActivity, p.canVerifyActivity, p.userId, { isAdmin: p.isAdmin, operatorId: p.operatorId }));
   const detailCanFlag = Boolean(selectedActivity && p.canVerifyActivity && !selectedActivity.is_sample && selectedActivity.status !== 'flagged');
@@ -362,7 +360,7 @@ export function useActivitiesMonitorState(p: ActivitiesMonitorProps) {
         status: snap.status, verified_by: snap.verified_by,
         verified_at: snap.verified_at, review_note: snap.review_note,
       };
-      const { data: restoredRow, error } = await updateActivityVerificationRow(sb, snap.id, basePatch, priorSig);
+      const { data: restoredRow, error } = await updateActivityVerificationRow(snap.id, basePatch, priorSig);
       if (error) {
         showError(`Could not undo verification: ${error.message}`);
         return;
@@ -372,7 +370,7 @@ export function useActivitiesMonitorState(p: ActivitiesMonitorProps) {
     const restoredMap = new Map(restored.map((r) => [r.id, r]));
     setActivities((prev) => prev.map((x) => restoredMap.get(x.id) ?? x));
     setJobOrders((prev) => applyActivityReviewToJobOrders(prev, restored));
-  }, [sb, verifyUndoToast, p.canVerifyActivity, showError]);
+  }, [verifyUndoToast, p.canVerifyActivity, showError]);
 
   useEffect(() => {
     if (tab !== 'monitor' || activityView !== 'list') return;
@@ -429,7 +427,7 @@ export function useActivitiesMonitorState(p: ActivitiesMonitorProps) {
   async function togglePhotoHold(act: DailyActivityRow) {
     if (!p.canVerifyActivity || act.is_sample) return;
     const nextHold = !act.photo_hold;
-    const { data, error } = await updateActivityPhotoHold(() => sb, act.id, nextHold, p.userId);
+    const { data, error } = await updateActivityPhotoHold(supabaseBrowser, act.id, nextHold, p.userId);
     if (error || !data) { showError(`Could not update photo hold: ${error ?? 'no row returned'}`); return; }
     setActivities((prev) => prev.map((x) => (x.id === act.id ? data : x)));
     showSuccess(nextHold ? 'Evidence hold placed on photos (protected up to 365 days).' : 'Evidence photo hold released.');
@@ -438,7 +436,7 @@ export function useActivitiesMonitorState(p: ActivitiesMonitorProps) {
   async function handleDeleteActivity(act: DailyActivityRow) {
     setDeletingAct(true);
     try {
-      const { deleted, error } = await deleteDailyActivityRow(() => sb, act.id);
+      const { deleted, error } = await deleteDailyActivityRow(supabaseBrowser, act.id);
       if (error || !deleted) {
         showError(error && !error.startsWith('Could not delete') ? `Could not delete activity: ${error}` : (error ?? 'Could not delete activity: reviewed logs cannot be deleted.'));
         return;

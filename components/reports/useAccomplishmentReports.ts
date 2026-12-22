@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { supabaseBrowser } from '@/lib/supabase/client';
 import { enqueueOfflineReport } from '@/lib/offline-queue';
 import { newClientId } from '@/lib/offline-sync-core';
 import { getErrorMessage, isNetworkErrorMessage } from '@/lib/error-utils';
@@ -32,10 +31,9 @@ import {
   fetchScopedSourcesForWindow,
   persistAccomplishmentReport,
   persistAccomplishmentReview,
-} from './accomplishment-api';
+} from '@/lib/browser/accomplishment';
 
 export function useAccomplishmentReports(p: AccomplishmentReportsProps) {
-  const sb = useMemo(() => supabaseBrowser(), []);
   const areaCodeById = useMemo(() => new Map(p.areas.map((a) => [a.id, a.code])), [p.areas]);
   const opById = useMemo(() => new Map(p.operators.map((o) => [o.id, o])), [p.operators]);
   const headById = useMemo(() => new Map(p.heads.map((h) => [h.id, h])), [p.heads]);
@@ -170,7 +168,7 @@ export function useAccomplishmentReports(p: AccomplishmentReportsProps) {
   const newReportRef = useRef<{ key: string; id: string } | null>(null);
 
   function loadAssignments(targetDate: string) {
-    return ensureAssignmentsAroundDate(sb, {
+    return ensureAssignmentsAroundDate({
       orgId: p.orgId,
       operatorId: p.operatorId,
       targetDate,
@@ -184,7 +182,7 @@ export function useAccomplishmentReports(p: AccomplishmentReportsProps) {
     excludeReportId: string | null;
     assignments: readonly OperatorShiftAssignmentInput[];
   }) {
-    return fetchScopedSourcesForWindow(sb, {
+    return fetchScopedSourcesForWindow({
       orgId: p.orgId,
       userId: p.userId,
       operatorId: p.operatorId,
@@ -346,7 +344,7 @@ export function useAccomplishmentReports(p: AccomplishmentReportsProps) {
       return;
     }
 
-    const logBlock = targetStatus === 'submitted' && !payloadIsSample ? await guardReportLogs(sb, p.orgId, cleanEntries, 'submit') : null;
+    const logBlock = targetStatus === 'submitted' && !payloadIsSample ? await guardReportLogs(p.orgId, cleanEntries, 'submit') : null;
     if (logBlock) { setMsg({ kind: 'err', text: logBlock }); return; }
     setBusy(true);
     setMsg(null);
@@ -376,7 +374,7 @@ export function useAccomplishmentReports(p: AccomplishmentReportsProps) {
     }
 
     try {
-      const { data: saved, errorMessage, duplicateOf } = await persistAccomplishmentReport(sb, { editingId, newReportId, payload });
+      const { data: saved, errorMessage, duplicateOf } = await persistAccomplishmentReport({ editingId, newReportId, payload });
       setBusy(false);
       if (!saved && duplicateOf) {
         newReportRef.current = null; setEditingId(duplicateOf.id); // report already exists for this date + shift: open it
@@ -426,11 +424,11 @@ export function useAccomplishmentReports(p: AccomplishmentReportsProps) {
   }
 
   async function reviewReport(report: AccomplishmentReportRow, nextStatus: 'checked' | 'returned') {
-    const logBlock = nextStatus === 'checked' && !report.is_sample ? await guardReportLogs(sb, p.orgId, report.entries, 'approve') : null;
+    const logBlock = nextStatus === 'checked' && !report.is_sample ? await guardReportLogs(p.orgId, report.entries, 'approve') : null;
     if (logBlock) { setMsg({ kind: 'err', text: logBlock }); return; }
     setBusy(true);
     setMsg(null);
-    const { data: updated, errorMessage } = await persistAccomplishmentReview(sb, {
+    const { data: updated, errorMessage } = await persistAccomplishmentReview({
       reportId: report.id, nextStatus, userId: p.userId, userName: p.userName,
       userJobTitle: p.userJobTitle, profileSig, headRemarksInput,
     });
@@ -473,11 +471,11 @@ export function useAccomplishmentReports(p: AccomplishmentReportsProps) {
   );
   const isLocked = activeReportForMy?.status === 'checked';
 
-  useMissingReportSignatures(sb, [existingForDate, rawSelectedInboxReport], reportSigCache, setReportSigCache);
-  const editorLogs = useLinkedLogs(sb, p.orgId, entries, existingForDate?.updated_at);
-  const inboxLogs = useLinkedLogs(sb, p.orgId, rawSelectedInboxReport?.entries ?? [], rawSelectedInboxReport?.updated_at);
+  useMissingReportSignatures([existingForDate, rawSelectedInboxReport], reportSigCache, setReportSigCache);
+  const editorLogs = useLinkedLogs(p.orgId, entries, existingForDate?.updated_at);
+  const inboxLogs = useLinkedLogs(p.orgId, rawSelectedInboxReport?.entries ?? [], rawSelectedInboxReport?.updated_at);
   useRefreshEntriesFromLogs({
-    sb, orgId: p.orgId, reportId: editingId, entries, areaCodeById, setEntries,
+    orgId: p.orgId, reportId: editingId, entries, areaCodeById, setEntries,
     editable: existingForDate?.status === 'draft' || existingForDate?.status === 'returned',
     onNotice: (text) => setMsg({ kind: 'ok', text }),
   });
@@ -493,6 +491,6 @@ export function useAccomplishmentReports(p: AccomplishmentReportsProps) {
     sigModalMode, setSigModalMode, isSample, busy, msg,
     inboxReports, pendingCount, selectedInboxReport, setSelectedInboxId, activeReportForMy, isLocked,
     loadReportContextIntoEditor, handleShiftChange, pullActivitiesForDate, updateEntry,
-    toggleSample, saveReport, reviewReport, sb, reports, setReports, setMsg, editorLogs, inboxLogs,
+    toggleSample, saveReport, reviewReport, reports, setReports, setMsg, editorLogs, inboxLogs,
   };
 }

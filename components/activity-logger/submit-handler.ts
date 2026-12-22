@@ -1,5 +1,5 @@
 import type { MutableRefObject } from 'react';
-import { supabaseBrowser } from '@/lib/supabase/client';
+import { persistActivitySubmission, uploadPendingActivityPhotos } from '@/lib/browser/activity-logger';
 import type { computeMeterTestResult, DailyActivityRow } from '@/lib/activity-types';
 import { validateJobOrderCompletedAt } from '@/lib/job-order-sla';
 import { getErrorMessage, isNetworkErrorMessage } from '@/lib/error-utils';
@@ -7,8 +7,6 @@ import { validateRequiredGps, type GpsSource } from '@/lib/gps-accuracy';
 import { buildPmActualPerformerIds } from '@/lib/pm-credit';
 import {
   buildActivitySubmitPayload,
-  persistActivitySubmission,
-  uploadPendingActivityPhotos,
   type ActivitySubmitPayload,
 } from '@/lib/activity-logger-submit';
 import type { ActivityDetailFieldsState } from '@/lib/activity-logger-details';
@@ -304,11 +302,10 @@ async function runActivityLoggerSubmit(params: SubmitActivityLoggerParams): Prom
   if (!navigator.onLine && (await queueOffline())) return;
 
   try {
-    const sb = supabaseBrowser();
     let uploadedBlobIds: string[] = [];
 
     if (payload.photo_urls.some((u) => u.startsWith('data:') || u.startsWith(OFFLINE_BLOB_PREFIX))) {
-      const upRes = await uploadPendingActivityPhotos(sb, p.orgId, photos, effectiveIsSample);
+      const upRes = await uploadPendingActivityPhotos(p.orgId, photos, effectiveIsSample);
       uploadedBlobIds = upRes.uploadedBlobIds;
       setPhotos(upRes.ready);
       const photoUrls = upRes.ready.map((ph) => ph.url);
@@ -325,7 +322,7 @@ async function runActivityLoggerSubmit(params: SubmitActivityLoggerParams): Prom
       }
     }
 
-    const result = await persistActivitySubmission(sb, {
+    const result = await persistActivitySubmission({
       payload,
       resolvedCompletedAt,
       trimmedTat,

@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
-import { supabaseBrowser } from '@/lib/supabase/client';
 import {
   resolvePositionDisplayName,
   wouldCreateCycle,
@@ -11,7 +10,7 @@ import {
   type OrgTier,
   type OrgUserLite,
 } from '@/lib/org-chart';
-import { deleteOrgPosition, restructureOrgPositions, saveOrgPosition, updateOrgChartMetaRpc } from '@/lib/org-chart-api';
+import { deleteOrgPosition, restructureOrgPositions, saveOrgPosition, updateOrgChartMetaRpc } from '@/lib/browser/org-chart';
 import {
   OrgAbsorbModal,
   OrgHeaderModal,
@@ -41,7 +40,6 @@ interface Props {
 }
 
 export default function OrgChart(p: Props) {
-  const sb = useMemo(() => supabaseBrowser(), []);
   const [positions, setPositions] = useState<OrgPositionRow[]>(p.initialPositions);
   const [editMode, setEditMode] = useState<boolean>(false);
   const [showArchived, setShowArchived] = useState<boolean>(false);
@@ -161,7 +159,7 @@ export default function OrgChart(p: Props) {
     };
     setBusy(true);
     setMsg(null);
-    const { error } = await updateOrgChartMetaRpc(sb, p.orgId, { ...next });
+    const { error } = await updateOrgChartMetaRpc(p.orgId, { ...next });
     setBusy(false);
     if (error) {
       // Keep the editor open with the typed values so nothing looks saved when it was not.
@@ -207,7 +205,7 @@ export default function OrgChart(p: Props) {
       sort_order: Number(editingPos.sort_order ?? 0),
     };
 
-    const res = await saveOrgPosition(sb, payload, editingPos.id ?? null);
+    const res = await saveOrgPosition(payload, editingPos.id ?? null);
 
     setBusy(false);
     if (res.error || !res.data) {
@@ -222,7 +220,7 @@ export default function OrgChart(p: Props) {
 
   async function deletePosition(posId: string) {
     setBusy(true);
-    const { error } = await deleteOrgPosition(sb, posId);
+    const { error } = await deleteOrgPosition(posId);
     setBusy(false);
     if (error) {
       setMsg({ kind: 'err', text: error });
@@ -241,7 +239,7 @@ export default function OrgChart(p: Props) {
     setBusy(true);
     setMsg(null);
     const targetHead = positions.find((x) => x.id === absorbTargetId);
-    const res = await restructureOrgPositions(sb, {
+    const res = await restructureOrgPositions({
       orgId: p.orgId,
       sourceId: absorbSourceId,
       targetId: absorbTargetId,

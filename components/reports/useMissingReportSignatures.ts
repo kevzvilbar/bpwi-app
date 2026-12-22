@@ -1,9 +1,8 @@
 'use client';
 
 import { useEffect, type Dispatch, type SetStateAction } from 'react';
-import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AccomplishmentReportRow } from '@/lib/accomplishment-form';
-import { fetchMissingReportSignatures } from './accomplishment-api';
+import { fetchMissingReportSignatures } from '@/lib/browser/accomplishment';
 
 type SigCache = Record<string, { prepared: string | null; checked: string | null }>;
 
@@ -12,7 +11,6 @@ type SigCache = Record<string, { prepared: string | null; checked: string | null
  * `reportSigCache` seeds every requested id, so a report the query cannot see is not refetched forever.
  */
 export function useMissingReportSignatures(
-  sb: SupabaseClient,
   reports: ReadonlyArray<AccomplishmentReportRow | null | undefined>,
   reportSigCache: SigCache,
   setReportSigCache: Dispatch<SetStateAction<SigCache>>,
@@ -26,7 +24,7 @@ export function useMissingReportSignatures(
     const ids = Array.from(new Set(candidates.map((c) => c.id)));
     if (ids.length === 0) return;
     let cancelled = false;
-    void fetchMissingReportSignatures(sb, ids).then((map) => {
+    void fetchMissingReportSignatures(ids).then((map) => {
       if (!cancelled && map) setReportSigCache((prev) => ({ ...prev, ...map }));
     });
     return () => {
@@ -34,5 +32,5 @@ export function useMissingReportSignatures(
     };
     // `reports` is rebuilt every render; its ids (plus the cache) are what the effect depends on.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, reportSigCache, sb]);
+  }, [key, reportSigCache]);
 }

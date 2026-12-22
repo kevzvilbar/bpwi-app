@@ -2,9 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { supabaseBrowser } from '@/lib/supabase/client';
 import { fmtTimeManila, manilaNowMinutes, manilaToday } from '@/lib/date';
-import { fetchAndPersistFieldSnapshot } from '@/lib/field-snapshot-api';
+import { fetchAndPersistFieldSnapshot } from '@/lib/browser/offline';
 import { pruneReviewWindow } from '@/lib/activity-review-queue';
 import { getErrorMessage } from '@/lib/error-utils';
 import type { DailyActivityRow } from '@/lib/activity-types';
@@ -38,7 +37,7 @@ export default function FieldOfflineShell() {
       setRefreshing(true);
       setSyncError('');
       try {
-        const res = await fetchAndPersistFieldSnapshot(supabaseBrowser(), targetDate, (cachedForUser) => {
+        const res = await fetchAndPersistFieldSnapshot(targetDate, (cachedForUser) => {
           setSnapshot((prev) => prev ?? cachedForUser);
           setLoadingInitial(false);
         });

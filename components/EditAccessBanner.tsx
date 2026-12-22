@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { formatDateOnly, formatManila } from '@/lib/date';
 import { fetchActiveEditGrant } from '@/lib/field-ops-api';
 import { supabaseBrowser } from '@/lib/supabase/client';
-import { subscribeVisibilityAwareChannel } from '@/lib/supabase/realtime';
+import { subscribeToChanges } from '@/lib/browser/session';
 
 type Grant = { starts_at: string; ends_at: string; date_from: string | null; date_to: string | null; note: string | null };
 
@@ -61,8 +61,7 @@ export default function EditAccessBanner(p: { active: Grant | null; next: Grant 
     document.addEventListener('visibilitychange', onVisibilityOrFocus);
 
     const unsubscribeRealtime = p.userId
-      ? subscribeVisibilityAwareChannel({
-          sb: supabaseBrowser(),
+      ? subscribeToChanges({
           channelName: `edit-grants-${p.userId}`,
           listeners: [{ table: 'edit_grants', onEvent: () => router.refresh() }],
         })

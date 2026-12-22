@@ -67,7 +67,7 @@ describe('sample-logs helpers', () => {
     const reportsPageSrc = fs.readFileSync(path.resolve(process.cwd(), 'app/reports/page.tsx'), 'utf8');
     assert.match(reportsPageSrc, /from\('daily_activities'\)[\s\S]*?\.eq\('is_sample',\s*false\)/);
 
-    const reportsApiSrc = fs.readFileSync(path.resolve(process.cwd(), 'components/reports/accomplishment-api.ts'), 'utf8');
+    const reportsApiSrc = fs.readFileSync(path.resolve(process.cwd(), 'lib/accomplishment-api.ts'), 'utf8');
     const repSampleCount = (reportsApiSrc.match(/\.eq\('is_sample',\s*false\)/g) ?? []).length;
     // Both "pull activities" paths share fetchScopedSourcesForWindow, so there is a single query to filter.
     assert.equal(repSampleCount, 1, 'AccomplishmentReports API must filter is_sample=false when loading activities');
@@ -235,7 +235,7 @@ describe('sample-logs helpers', () => {
     assert.match(formHook, /uploadActivityPhotosBatch/);
     assert.match(formHook, /isSample:\s*Boolean\(p\.sampleOnly \|\| isSample\)/);
     const photoHandlers = fs.readFileSync(path.resolve(process.cwd(), 'components/activity-logger/photo-handlers.ts'), 'utf8');
-    assert.match(photoHandlers, /uploadActivityPhoto\(sb, orgId, file, \{ sample:/);
+    assert.match(photoHandlers, /uploadActivityPhoto\(orgId, file, \{ sample:/);
     const sync = fs.readFileSync(path.resolve(process.cwd(), 'lib/offline-sync-core.ts'), 'utf8');
     assert.match(sync, /sample: body\.is_sample === true/);
   });

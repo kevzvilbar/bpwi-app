@@ -1,7 +1,7 @@
-import { supabaseBrowser } from '@/lib/supabase/client';
+import { deleteActivityPhotos, uploadActivityPhoto } from '@/lib/browser/activity-logger';
 import { getErrorMessage } from '@/lib/error-utils';
 import { selectDeletableActivityPhotoPaths } from '@/lib/activity-media';
-import { compressImageFile, deleteActivityPhotos, uploadActivityPhoto } from '@/lib/image-compress';
+import { compressImageFile } from '@/lib/image-compress';
 import { extractOfflineBlobId } from '@/lib/offline-sync-core';
 import { deleteActivityDraft, deleteOfflinePhotoBlobs, saveOfflinePhotoBlob } from '@/lib/offline-queue';
 import type { ActivityPhotoEntry } from '@/components/ActivityMediaCapture';
@@ -21,7 +21,7 @@ export function removeActivityPhotoEntry(
   }
   const pathsToDelete = removed ? selectDeletableActivityPhotoPaths([removed], savedLogStoragePaths) : [];
   if (pathsToDelete.length > 0) {
-    void deleteActivityPhotos(supabaseBrowser(), pathsToDelete);
+    void deleteActivityPhotos(pathsToDelete);
   }
 }
 
@@ -37,7 +37,7 @@ export async function cleanupDraftPhotosAndRecords(
   await Promise.all([
     draftKey ? deleteActivityDraft(draftKey) : Promise.resolve(),
     blobIds.length > 0 ? deleteOfflinePhotoBlobs(blobIds) : Promise.resolve(),
-    pathsToDelete.length > 0 ? deleteActivityPhotos(supabaseBrowser(), pathsToDelete) : Promise.resolve(),
+    pathsToDelete.length > 0 ? deleteActivityPhotos(pathsToDelete) : Promise.resolve(),
   ]);
 }
 
@@ -74,7 +74,6 @@ export async function uploadActivityPhotosBatch(
     onError,
   } = params;
 
-  const sb = supabaseBrowser();
   let totalSaved = 0;
   const added: ActivityPhotoEntry[] = [];
 
@@ -94,7 +93,7 @@ export async function uploadActivityPhotosBatch(
     const stalePaths = selectDeletableActivityPhotoPaths(entries, savedLogStoragePaths);
     await Promise.all([
       staleBlobIds.length > 0 ? deleteOfflinePhotoBlobs(staleBlobIds) : Promise.resolve(),
-      stalePaths.length > 0 ? deleteActivityPhotos(sb, stalePaths) : Promise.resolve(),
+      stalePaths.length > 0 ? deleteActivityPhotos(stalePaths) : Promise.resolve(),
     ]);
   };
 
@@ -108,7 +107,7 @@ export async function uploadActivityPhotosBatch(
     const file = files[i];
     try {
       if (navigator.onLine) {
-        const res = await uploadActivityPhoto(sb, orgId, file, { sample: isSample });
+        const res = await uploadActivityPhoto(orgId, file, { sample: isSample });
         if (isStale()) {
           if (res.storagePath) {
             added.push({ url: res.url, storagePath: res.storagePath, preview: res.url });

@@ -1,8 +1,7 @@
 'use client';
 
 import { useEffect, type Dispatch, type SetStateAction } from 'react';
-import { supabaseBrowser } from '@/lib/supabase/client';
-import { subscribeVisibilityAwareChannel } from '@/lib/supabase/realtime';
+import { subscribeToChanges } from '@/lib/browser/session';
 import { USER_SIGNATURE_UPDATED_EVENT } from '@/components/SignaturePadModal';
 import type { MobileArea, MobileOp, MobileShift } from '@/components/MobileActivitiesAndSchedule';
 import type { MobileActType, MobileTask } from '@/components/MobileTaskCard';
@@ -211,8 +210,7 @@ export function useMobileViewSync(p: UseMobileViewSyncParams) {
   }, [setMySignature]);
 
   useEffect(() => {
-    return subscribeVisibilityAwareChannel({
-      sb: supabaseBrowser(),
+    return subscribeToChanges({
       channelName: 'pm-mobile-tasks',
       onReconnect: onRefreshRoute,
       listeners: [

@@ -1,20 +1,18 @@
 'use client';
 
 import { useCallback } from 'react';
-import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AccomplishmentReportRow } from '@/lib/accomplishment-form';
 import { getErrorMessage } from '@/lib/error-utils';
-import { deleteAccomplishmentReport } from './accomplishment-api';
+import { deleteAccomplishmentReport } from '@/lib/browser/accomplishment';
 
 type Msg = { kind: 'ok' | 'err'; text: string } | null;
 
 /** Admin action: clear every extra copy found by the duplicate check after one confirmation. */
 export function useBulkDeleteDuplicates(opts: {
-  sb: SupabaseClient;
   setReports: (updater: (prev: AccomplishmentReportRow[]) => AccomplishmentReportRow[]) => void;
   setMsg: (m: Msg) => void;
 }) {
-  const { sb, setReports, setMsg } = opts;
+  const { setReports, setMsg } = opts;
   return useCallback(
     async (rows: AccomplishmentReportRow[]) => {
       if (rows.length === 0) return;
@@ -30,7 +28,7 @@ export function useBulkDeleteDuplicates(opts: {
       let failure: string | null = null;
       for (const r of rows) {
         try {
-          const res = await deleteAccomplishmentReport(sb, r.id);
+          const res = await deleteAccomplishmentReport(r.id);
           if (res.ok) deleted.add(r.id);
           else failure = res.errorMessage ?? 'Failed to delete a report.';
         } catch (err) {
@@ -44,6 +42,6 @@ export function useBulkDeleteDuplicates(opts: {
           : { kind: 'ok', text: `Deleted ${deleted.size} duplicate report${deleted.size === 1 ? '' : 's'}.` },
       );
     },
-    [sb, setReports, setMsg],
+    [setReports, setMsg],
   );
 }

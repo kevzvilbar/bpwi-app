@@ -19,6 +19,7 @@ import {
   filterActivitiesForShiftWindow,
   filterPaviaReadingsForShiftWindow,
   type OperatorShiftAssignmentInput,
+  type ShiftTypeWindowInput,
 } from '@/lib/accomplishment-shift-window';
 import { addIsoDays } from '@/lib/date';
 import { isMissingSignatureSchemaError, stripSignatureColumns } from '@/lib/signature-utils';
@@ -27,7 +28,6 @@ import {
   duplicateShiftReportMessage,
   isDuplicateShiftReportError,
 } from '@/lib/accomplishment-duplicate';
-import type { ShiftOption } from './accomplishment-types';
 
 export async function ensureAssignmentsAroundDate(
   sb: SupabaseClient,
@@ -77,7 +77,7 @@ export async function fetchScopedSourcesForWindow(
     excludeReportId: string | null;
     assignments: readonly OperatorShiftAssignmentInput[];
     reports: readonly AccomplishmentReportRow[];
-    shiftsById: Map<string, ShiftOption>;
+    shiftsById: ReadonlyMap<string, ShiftTypeWindowInput>;
   },
 ): Promise<{
   activities: DailyActivityRow[];

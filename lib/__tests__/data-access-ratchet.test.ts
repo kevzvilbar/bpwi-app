@@ -14,11 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const ROOT = process.cwd();
-const DIRECT_BROWSER_QUERY_BASELINE = 18;
-const ALLOWED_INLINE_DB_COMPONENT_FILES = new Set([
-  // Domain helper module co-located with AccomplishmentReports components.
-  'components/reports/accomplishment-api.ts',
-]);
+const DIRECT_BROWSER_QUERY_BASELINE = 0;
 
 function walkCodeFiles(dir: string): string[] {
   const out: string[] = [];
@@ -65,7 +61,7 @@ describe('data-access discipline ratchet', () => {
     let total = 0;
     for (const file of files) {
       const src = fs.readFileSync(file, 'utf8');
-      const matches = src.match(/\bsupabaseBrowser\(/g);
+      const matches = src.match(/\bsupabaseBrowser\s*\(/g);
       if (matches) total += matches.length;
     }
     assert.ok(
@@ -74,15 +70,14 @@ describe('data-access discipline ratchet', () => {
     );
   });
 
-  it('contains zero inline .from("...") or .rpc("...") database queries in UI components outside documented helpers', () => {
+  it('keeps table queries, RPCs and channel creation out of UI components', () => {
     const files = walkCodeFiles(path.join(ROOT, 'components'));
     const offenders: string[] = [];
     for (const file of files) {
       const rel = path.relative(ROOT, file).split(path.sep).join('/');
-      if (ALLOWED_INLINE_DB_COMPONENT_FILES.has(rel)) continue;
       const lines = fs.readFileSync(file, 'utf8').split('\n');
       lines.forEach((line, idx) => {
-        if (/(?<!Array)\.from\(\s*['"]|\.rpc\(\s*['"]/.test(line)) {
+        if (/(?<!\bArray)\.from\s*\(|\.(?:rpc|channel)\s*\(/.test(line)) {
           offenders.push(`${rel}:${idx + 1}`);
         }
       });
@@ -90,7 +85,7 @@ describe('data-access discipline ratchet', () => {
     assert.deepEqual(
       offenders,
       [],
-      `Found inline Supabase .from()/.rpc() calls in UI components; move data access into lib/*-api.ts:\n${offenders.join('\n')}`,
+      `Found inline Supabase queries or subscriptions in UI components; move data access into lib/*-api.ts:\n${offenders.join('\n')}`,
     );
   });
 });

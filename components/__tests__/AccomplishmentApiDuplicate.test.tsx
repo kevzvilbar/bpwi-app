@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { deleteAccomplishmentReport, persistAccomplishmentReport } from '@/components/reports/accomplishment-api';
+import { deleteAccomplishmentReport, persistAccomplishmentReport } from '@/lib/accomplishment-api';
 
 const DUP_ID = '3f2b8c1e-5d4a-4e7b-9a60-1c2d3e4f5a6b';
 

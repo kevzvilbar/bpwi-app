@@ -3,107 +3,26 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { fmtTimeManila, formatShortDayDate } from '@/lib/date';
-import { isValidCoordinate } from '@/lib/route-footprints';
+import { formatShortDayDate } from '@/lib/date';
 import PaviaShiftHistory from './pavia-plant/PaviaShiftHistory';
 import SiteActivityHistory from './SiteActivityHistory';
-import { ACTIVITY_BY_ID, type DailyActivityRow } from '@/lib/activity-types';
-import { formatTelemetrySummary } from '@/lib/activity-telemetry';
-import { resolveActivityPhotoUrl } from '@/lib/activity-media';
-import MiniLocationMap, { type MiniMapPoint } from '@/components/MiniLocationMap';
-import {
-  CONSUMABLE_CATEGORY_LABELS, formatInventoryQtyWithPack, MOVEMENT_TYPE_LABELS,
-  type ConsumableItemRow, type ConsumableMovementRow, type SiteInventorySummary, type StockStatus,
-} from '@/lib/inventory';
-import { formatConsumableNoteDisplay } from '@/lib/consumable-movement-notes';
 import { buildDailyChlorineUseSeries, buildDailyCountSeries } from '@/lib/sparklines';
 import { isPaviaPlantSite } from '@/lib/chemical-dosing';
-import { buildSiteDetailTabs, extractSitePhotos, matchesSiteName, resolveSiteDetailTab, siteHref, type SiteDetailTabId } from '@/lib/site-detail';
+import { buildSiteDetailTabs, extractSitePhotos, resolveSiteDetailTab, siteHref, type SiteDetailTabId } from '@/lib/site-detail';
 import { resolvePumpVfdConfig } from '@/lib/pump-vfd';
 import SitePumpFrequencyPanel from '@/components/pump/SitePumpFrequencyPanel';
-import { formatSiteTypeBadge, SERVICE_AREAS, type RealServiceAreaCode } from '@/lib/site-topology';
+import { formatSiteTypeBadge, SERVICE_AREAS } from '@/lib/site-topology';
 import PaviaProcessFlowDiagram from '@/components/pavia-plant/PaviaProcessFlowDiagram';
-import WaterQualityTrendChart from '@/components/WaterQualityTrendChart';
-import {
-  buildSiteWaterQualitySummary,
-  DEFAULT_PAVIA_TARGET_TURBIDITY_NTU,
-  PNSDW_MAX_TDS_PPM,
-  PNSDW_MAX_TURBIDITY_NTU,
-} from '@/lib/water-quality';
-import {
-  AlertBanner,
-  Badge,
-  ChipButton,
-  EmptyState,
-  PageHeader,
-  SegmentedTabs,
-  Sparkline,
-  type BadgeTone,
-} from '@/components/ui';
+import { Badge, PageHeader, SegmentedTabs, Sparkline } from '@/components/ui';
+import { SiteActivityList } from './site-detail/SiteActivityList';
+import { SiteLocationMap } from './site-detail/SiteLocationMap';
+import { SiteMaintenanceList } from './site-detail/SiteMaintenanceList';
+import { SitePhotoGrid } from './site-detail/SitePhotoGrid';
+import { SiteStock, SiteStockMovements } from './site-detail/SiteStock';
+import { SiteWaterQuality, type WaterQualityRange } from './site-detail/SiteWaterQuality';
+import type { SiteDetailViewProps } from './site-detail/types';
 
-export interface SiteChildSummary {
-  name: string;
-  siteType: string;
-  tankType: string;
-  isActive: boolean;
-  notes?: string | null;
-}
-
-export interface SiteDetailMeta {
-  siteType: string;
-  tankType: string;
-  serviceAreaCode: RealServiceAreaCode | null;
-  networkGroup: string | null;
-  isActive: boolean;
-  notes?: string | null;
-  parentSiteName?: string | null;
-  inventoryRollupSiteName?: string | null;
-  childSites?: SiteChildSummary[];
-}
-
-export interface SitePmTask {
-  id: string;
-  activity_type: string;
-  title: string;
-  locations: string[];
-  asset: string | null;
-  assigned_operator_ids: string[];
-  scheduled_date: string;
-  status: string;
-  completed_at: string | null;
-  remarks: string | null;
-}
-
-export interface SiteDetailViewProps {
-  siteName: string;
-  today: string;
-  operatorView?: boolean;
-  allSites: string[];
-  activities: DailyActivityRow[];
-  operators: Array<{ id: string; full_name: string }>;
-  areas: Array<{ id: string; code: string; name: string | null }>;
-  siteInventory: SiteInventorySummary | null;
-  itemById: Record<string, ConsumableItemRow>;
-  movements: ConsumableMovementRow[];
-  pmTasks: SitePmTask[];
-  siteMeta?: SiteDetailMeta;
-  /** `?tab=` from the URL (deep link). */
-  initialTab?: string;
-}
-
-const STOCK_TONE: Record<StockStatus, BadgeTone> = {
-  ok: 'ok',
-  low: 'warn',
-  out: 'danger',
-  discrepancy: 'danger',
-};
-
-const STOCK_LABEL: Record<StockStatus, string> = {
-  ok: 'OK',
-  low: 'Low',
-  out: 'Out',
-  discrepancy: 'Discrepancy',
-};
+export type { SiteChildSummary, SiteDetailMeta, SitePmTask, SiteDetailViewProps } from './site-detail/types';
 
 export default function SiteDetailView({
   siteName,
@@ -121,31 +40,10 @@ export default function SiteDetailView({
   const router = useRouter();
   const hasPumpFrequency = resolvePumpVfdConfig(siteName).fields.length > 0;
   const [tab, setTab] = useState<SiteDetailTabId>(() => resolveSiteDetailTab(initialTab, hasPumpFrequency));
-  const [wqRange, setWqRange] = useState<'30d' | '90d' | 'all'>('90d');
+  const [wqRange, setWqRange] = useState<WaterQualityRange>('90d');
 
   const opById = useMemo(() => new Map(operators.map((o) => [o.id, o])), [operators]);
-  const areaById = useMemo(() => new Map(areas.map((a) => [a.id, a])), [areas]);
   const photos = useMemo(() => extractSitePhotos(activities), [activities]);
-  const gpsPoints = useMemo<MiniMapPoint[]>(() => {
-    const seen = new Set<string>();
-    const pts: MiniMapPoint[] = [];
-    for (const a of activities) {
-      if (a.gps_lat == null || a.gps_lng == null || !isValidCoordinate(a.gps_lat, a.gps_lng)) continue;
-      const key = `${a.gps_lat.toFixed(4)},${a.gps_lng.toFixed(4)}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      const def = ACTIVITY_BY_ID[a.activity_type];
-      pts.push({
-        lat: a.gps_lat,
-        lng: a.gps_lng,
-        label: `${siteName} · ${def?.shortLabel ?? a.activity_type} (${formatShortDayDate(a.activity_date)})`,
-        color: def?.color,
-      });
-      if (pts.length >= 20) break;
-    }
-    return pts;
-  }, [activities, siteName]);
-
   const activityTrend = useMemo(
     () => buildDailyCountSeries(activities.map((a) => a.activity_date)),
     [activities],
@@ -159,239 +57,11 @@ export default function SiteDetailView({
     return buildDailyChlorineUseSeries(clMovements);
   }, [movements, itemById]);
 
-  const waterQuality = useMemo(
-    () =>
-      buildSiteWaterQualitySummary({
-        siteName,
-        activities,
-        maxDays: wqRange === '30d' ? 30 : wqRange === '90d' ? 90 : null,
-        today,
-      }),
-    [siteName, activities, wqRange, today],
-  );
-
   const openPms = useMemo(() => pmTasks.filter((t) => t.status !== 'done'), [pmTasks]);
   const overduePms = useMemo(() => openPms.filter((t) => t.scheduled_date < today), [openPms, today]);
 
   const stockBalances = siteInventory?.balances ?? [];
   const stockIssues = (siteInventory?.lowCount ?? 0) + (siteInventory?.outCount ?? 0) + (siteInventory?.discrepancyCount ?? 0);
-
-  function renderActivitiesBlock(limit?: number) {
-    const slice = limit ? activities.slice(0, limit) : activities;
-    if (slice.length === 0) {
-      return <EmptyState minHeight={110} title="No field logs recorded for this site (last 90d)" />;
-    }
-    return (
-      <div className="stack-xs">
-        {slice.map((act) => {
-          const def = ACTIVITY_BY_ID[act.activity_type];
-          const area = act.area_code_id ? areaById.get(act.area_code_id) : undefined;
-          const leadName = act.lead_operator_id ? opById.get(act.lead_operator_id)?.full_name : undefined;
-          const telemetry = formatTelemetrySummary(act);
-          const statusTone: BadgeTone = act.status === 'verified' ? 'ok' : act.status === 'flagged' ? 'danger' : 'info';
-          return (
-            <div
-              key={act.id}
-              className="card-pad-sm stack-xs"
-              style={{ borderRadius: 8, border: '1px solid var(--border-light)', background: 'var(--surface)' }}
-            >
-              <div className="row-between-wrap u-gap-6px">
-                <div className="row-xs">
-                  <span
-                    aria-hidden="true"
-                    style={{ width: 7, height: 7, borderRadius: 999, background: def?.color ?? 'var(--primary)' }}
-                  />
-                  <strong className="u-font-size-13px">{def?.label ?? act.activity_type}</strong>
-                  {act.site_or_well && !matchesSiteName(act.site_or_well, siteName) && (
-                    <Link href={siteHref(act.site_or_well)} style={{ textDecoration: 'none' }}>
-                      <Badge size="sm" tone="info">{act.site_or_well}</Badge>
-                    </Link>
-                  )}
-                  {area && <Badge size="sm" tone="neutral">{area.code}</Badge>}
-                </div>
-                <div className="row-xs">
-                  <span className="text-secondary-xs tabular-nums">
-                    {formatShortDayDate(act.activity_date)} · {fmtTimeManila(act.completed_at ?? act.created_at)}
-                  </span>
-                  <Badge size="sm" tone={statusTone}>
-                    {act.status.charAt(0).toUpperCase() + act.status.slice(1)}
-                  </Badge>
-                </div>
-              </div>
-              <div className="text-secondary-xs">Lead: {leadName ?? 'Unspecified'}</div>
-              {telemetry.length > 0 && (
-                <div className="text-xs tabular-nums u-color-var-text-secondary">
-                  {telemetry.slice(0, 3).join(' · ')}
-                </div>
-              )}
-              {act.notes && <div className="text-xs">{act.notes}</div>}
-              {act.review_note && (
-                <div className="alert alert-danger card-pad-xs text-xs">
-                  <span>
-                    <b>{act.status === 'submitted' ? 'Prior Supervisor Note:' : 'Supervisor Note:'}</b> {act.review_note}
-                  </span>
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
-    );
-  }
-
-  function renderStockBlock() {
-    if (stockBalances.length === 0) {
-      return (
-        <div className="stack-xs">
-          {siteMeta?.inventoryRollupSiteName && (
-            <div className="text-secondary-xs">
-              Consumable stock &amp; chlorine roll up to{' '}
-              <Link
-                href={siteHref(siteMeta.inventoryRollupSiteName)}
-                style={{ color: 'var(--accent)', fontWeight: 600 }}
-              >
-                {siteMeta.inventoryRollupSiteName}
-              </Link>
-              .
-            </div>
-          )}
-          <EmptyState minHeight={110} title="No consumables stock recorded at this site" />
-        </div>
-      );
-    }
-    return (
-      <div className="stack-xs">
-        {siteMeta?.inventoryRollupSiteName && (
-          <div className="text-secondary-xs">
-            Consumable stock &amp; chlorine roll up to{' '}
-            <Link
-              href={siteHref(siteMeta.inventoryRollupSiteName)}
-              style={{ color: 'var(--accent)', fontWeight: 600 }}
-            >
-              {siteMeta.inventoryRollupSiteName}
-            </Link>
-            .
-          </div>
-        )}
-        <div className="scroll-x">
-          <table className="stock-site-table">
-          <thead>
-            <tr>
-              <th>Consumable</th>
-              <th>Stock vs. Min</th>
-              <th>Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {stockBalances.map((b) => {
-              const threshold = Math.max(0, Number(b.item.low_stock_threshold) || 0);
-              const scaleMax = Math.max(threshold * 2, b.balance, 1);
-              const fillPct = b.balance <= 0 ? 0 : Math.min(100, Math.max(6, Math.round((b.balance / scaleMax) * 100)));
-              const meterTone = b.status === 'ok' ? 'is-ok' : b.status === 'low' ? 'is-warn' : 'is-danger';
-              return (
-                <tr key={b.item.id}>
-                  <td>
-                    <div className="u-font-weight-700">{b.item.name}</div>
-                    <div className="text-secondary-xs">
-                      {CONSUMABLE_CATEGORY_LABELS[b.item.category]}
-                      {b.lastMovementDate ? ` · Last ${formatShortDayDate(b.lastMovementDate)}` : ''}
-                    </div>
-                  </td>
-                  <td>
-                    <div className="stock-meter-wrap">
-                      <div className="row-between u-gap-6px">
-                        <span className="tabular-nums font-bold">
-                          {formatInventoryQtyWithPack(b.balance, b.item)}
-                        </span>
-                        {threshold > 0 && (
-                          <span className="tabular-nums text-muted-xs">
-                            Min {formatInventoryQtyWithPack(threshold, b.item)}
-                          </span>
-                        )}
-                      </div>
-                      <div className="stock-meter-track">
-                        <div className={`stock-meter-fill ${meterTone}`} style={{ width: `${fillPct}%` }} />
-                      </div>
-                    </div>
-                  </td>
-                  <td className="u-white-space-nowrap">
-                    <Badge tone={STOCK_TONE[b.status]} size="sm">{STOCK_LABEL[b.status]}</Badge>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-        </div>
-      </div>
-    );
-  }
-
-  function renderMaintenanceBlock(limit?: number) {
-    const slice = limit ? pmTasks.slice(0, limit) : pmTasks;
-    if (slice.length === 0) {
-      return <EmptyState minHeight={110} title="No PM tasks scheduled for this site" />;
-    }
-    return (
-      <div className="stack-xs">
-        {slice.map((t) => {
-          const isDone = t.status === 'done';
-          const isOverdue = !isDone && t.scheduled_date < today;
-          const crew = t.assigned_operator_ids.map((id) => opById.get(id)?.full_name).filter(Boolean);
-          return (
-            <div
-              key={t.id}
-              className="card-pad-sm row-between-wrap"
-              style={{ borderRadius: 8, border: '1px solid var(--border-light)', background: 'var(--surface)', gap: 8 }}
-            >
-              <div className="u-min-width-0">
-                <div style={{ fontWeight: 600, fontSize: 13 }}>{t.title}</div>
-                <div className="text-secondary-xs">
-                  {formatShortDayDate(t.scheduled_date)}
-                  {t.asset ? ` · ${t.asset}` : ''}
-                  {crew.length > 0 ? ` · ${crew.join(', ')}` : ''}
-                </div>
-              </div>
-              <Badge size="sm" tone={isDone ? 'ok' : isOverdue ? 'danger' : 'info'}>
-                {isDone ? 'Done' : isOverdue ? 'Overdue' : 'Planned'}
-              </Badge>
-            </div>
-          );
-        })}
-      </div>
-    );
-  }
-
-  function renderPhotosBlock(limit?: number) {
-    const slice = limit ? photos.slice(0, limit) : photos;
-    if (slice.length === 0) {
-      return <EmptyState minHeight={110} title="No active field photos for this site" />;
-    }
-    return (
-      <div className="site-photo-grid">
-        {slice.map((ph) => {
-          const src = resolveActivityPhotoUrl(ph.url, ph.storagePath);
-          const def = ACTIVITY_BY_ID[ph.activityType];
-          return (
-            <a
-              key={ph.id}
-              href={src}
-              target="_blank"
-              rel="noreferrer"
-              className="card stack-xs"
-              style={{ padding: 6, textDecoration: 'none', color: 'inherit' }}
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={src} alt={`${siteName} ${def?.shortLabel ?? ph.activityType}`} className="detail-photo-thumb" />
-              <div className="text-secondary-xs truncate">
-                {def?.shortLabel ?? ph.activityType} · {formatShortDayDate(ph.activityDate)}
-              </div>
-            </a>
-          );
-        })}
-      </div>
-    );
-  }
 
   const areaDef = siteMeta?.serviceAreaCode ? SERVICE_AREAS[siteMeta.serviceAreaCode] : null;
   const childSites = siteMeta?.childSites ?? [];
@@ -419,7 +89,7 @@ export default function SiteDetailView({
         }
         subtitle={
           <span>
-            <Link href="/sites" style={{ color: 'var(--accent)', fontWeight: 600 }}>
+            <Link href="/sites" className="site-detail-link">
               Sites &amp; Wells
             </Link>
             {siteMeta?.siteType === 'plant' && ' / Treatment Plants'}
@@ -427,7 +97,7 @@ export default function SiteDetailView({
             {siteMeta?.parentSiteName && (
               <>
                 {' / '}
-                <Link href={siteHref(siteMeta.parentSiteName)} style={{ color: 'var(--accent)', fontWeight: 600 }}>
+                <Link href={siteHref(siteMeta.parentSiteName)} className="site-detail-link">
                   {siteMeta.parentSiteName}
                 </Link>
               </>
@@ -439,11 +109,10 @@ export default function SiteDetailView({
           <div className="row-wrap u-gap-6px">
             {allSites.length > 1 && (
               <select
-                className="input"
+                className="input site-detail-picker"
                 aria-label="Switch site"
                 value={siteName}
                 onChange={(e) => e.target.value && router.push(siteHref(e.target.value))}
-                style={{ width: 'auto', minWidth: 180 }}
               >
                 {allSites.map((s) => (
                   <option key={s} value={s}>{s}</option>
@@ -544,97 +213,13 @@ export default function SiteDetailView({
             </section>
           )}
 
-          {/* Water Quality Trends — Turbidity & TDS with PNSDW Limits */}
-          <section className="stack-sm u-grid-column-1-1" aria-label="Water Quality Trends">
-            <div className="card card-pad-sm row-between-wrap u-gap-8px">
-              <div>
-                <strong className="u-font-size-14-5px">Water Quality Trends (Turbidity &amp; TDS)</strong>
-                <div className="text-secondary-xs tabular-nums">
-                  {waterQuality.isPavia
-                    ? `Raw vs. Product readings · PNSDW ≤ ${PNSDW_MAX_TURBIDITY_NTU.toFixed(1)} NTU (Target ≤ ${DEFAULT_PAVIA_TARGET_TURBIDITY_NTU.toFixed(1)}) · TDS ≤ ${PNSDW_MAX_TDS_PPM} ppm`
-                    : `Pump House Monitoring & Water Quality Sampling · PNSDW limits ≤ ${PNSDW_MAX_TURBIDITY_NTU.toFixed(1)} NTU · ≤ ${PNSDW_MAX_TDS_PPM} ppm`}
-                </div>
-              </div>
-              <div className="row-xs u-gap-4px" role="group" aria-label="Water quality date window">
-                {(['30d', '90d', 'all'] as const).map((r) => (
-                  <ChipButton
-                    key={r}
-                    size="xs"
-                    active={wqRange === r}
-                    onClick={() => setWqRange(r)}
-                  >
-                    {r === '30d' ? '30d' : r === '90d' ? '90d' : 'All'}
-                  </ChipButton>
-                ))}
-              </div>
-            </div>
-
-            {waterQuality.alerts.length > 0 && (
-              <div className="stack-xs">
-                {waterQuality.alerts.map((al) => (
-                  <AlertBanner key={al.id} tone={al.tone}>
-                    <strong>{al.title}:</strong> {al.detail}
-                  </AlertBanner>
-                ))}
-              </div>
-            )}
-
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(min(340px, 100%), 1fr))',
-                gap: 12,
-              }}
-            >
-              <WaterQualityTrendChart
-                title="Turbidity Trend (NTU)"
-                subtitle={
-                  waterQuality.isPavia
-                    ? 'Raw Intake vs. Treated Product Water'
-                    : `${siteName} daily turbidity readings`
-                }
-                unit="NTU"
-                decimals={2}
-                mode={waterQuality.isPavia ? 'dual' : 'single'}
-                points={waterQuality.turbidityPoints}
-                pnsdwLimit={PNSDW_MAX_TURBIDITY_NTU}
-                pnsdwLabel={`PNSDW ${PNSDW_MAX_TURBIDITY_NTU.toFixed(1)} NTU`}
-                targetLimit={waterQuality.isPavia ? DEFAULT_PAVIA_TARGET_TURBIDITY_NTU : null}
-                targetLabel={
-                  waterQuality.isPavia ? `Target ${DEFAULT_PAVIA_TARGET_TURBIDITY_NTU.toFixed(1)} NTU` : undefined
-                }
-                allowProductFocusToggle={waterQuality.isPavia}
-                emptyTitle="No Turbidity readings recorded yet"
-                emptyHint="Log Turbidity (NTU) via Pump House Monitoring or Water Quality Sampling."
-                emptyAction={
-                  <Link href="/activities" className="btn btn-xs">
-                    Log Reading
-                  </Link>
-                }
-              />
-              <WaterQualityTrendChart
-                title="TDS Trend (ppm)"
-                subtitle={
-                  waterQuality.isPavia
-                    ? 'Raw Intake vs. Treated Product Water'
-                    : `${siteName} daily Total Dissolved Solids`
-                }
-                unit="ppm"
-                decimals={0}
-                mode={waterQuality.isPavia ? 'dual' : 'single'}
-                points={waterQuality.tdsPoints}
-                pnsdwLimit={PNSDW_MAX_TDS_PPM}
-                pnsdwLabel={`PNSDW ${PNSDW_MAX_TDS_PPM} ppm`}
-                emptyTitle="No TDS readings recorded yet"
-                emptyHint="Log TDS (ppm) via Pump House Monitoring or Water Quality Sampling."
-                emptyAction={
-                  <Link href="/activities" className="btn btn-xs">
-                    Log Reading
-                  </Link>
-                }
-              />
-            </div>
-          </section>
+          <SiteWaterQuality
+            siteName={siteName}
+            activities={activities}
+            today={today}
+            range={wqRange}
+            onRangeChange={setWqRange}
+          />
 
           <section className="card card-pad stack-sm">
             <div className="row-between">
@@ -645,7 +230,7 @@ export default function SiteDetailView({
                 </button>
               )}
             </div>
-            {renderActivitiesBlock(6)}
+            <SiteActivityList activities={activities} areas={areas} siteName={siteName} opById={opById} limit={6} />
           </section>
 
           <section className="card card-pad stack-sm">
@@ -653,7 +238,7 @@ export default function SiteDetailView({
               <strong className="u-font-size-14-5px">Consumables &amp; Stock</strong>
               <Link href="/inventory" className="btn btn-xs">Open Inventory</Link>
             </div>
-            {renderStockBlock()}
+            <SiteStock balances={stockBalances} rollupName={siteMeta?.inventoryRollupSiteName} />
           </section>
 
           <section className="card card-pad stack-sm">
@@ -661,7 +246,7 @@ export default function SiteDetailView({
               <strong className="u-font-size-14-5px">PM Maintenance</strong>
               <Link href="/pm" className="btn btn-xs">PM Plan</Link>
             </div>
-            {renderMaintenanceBlock(6)}
+            <SiteMaintenanceList pmTasks={pmTasks} today={today} opById={opById} limit={6} />
           </section>
 
           <section className="card card-pad stack-sm">
@@ -673,31 +258,17 @@ export default function SiteDetailView({
                 </button>
               )}
             </div>
-            {renderPhotosBlock(8)}
+            <SitePhotoGrid photos={photos} siteName={siteName} limit={8} />
           </section>
 
-          {gpsPoints.length > 0 && (
-            <section className="card card-pad stack-sm u-grid-column-1-1">
-              <div className="row-between-wrap u-gap-8px">
-                <strong className="u-font-size-14-5px">Site Location Map</strong>
-                <span className="text-secondary-xs tabular-nums">
-                  {gpsPoints.length} logged GPS point{gpsPoints.length === 1 ? '' : 's'}
-                </span>
-              </div>
-              <MiniLocationMap
-                points={gpsPoints}
-                height={190}
-                title={`Map for ${siteName}`}
-              />
-            </section>
-          )}
+          <SiteLocationMap siteName={siteName} activities={activities} />
         </div>
       )}
 
       {tab === 'activities' && (
         <section className="card card-pad stack-sm">
           <strong className="u-font-size-15px">Field Activity History (Last 90 Days)</strong>
-          {renderActivitiesBlock()}
+          <SiteActivityList activities={activities} areas={areas} siteName={siteName} opById={opById} />
         </section>
       )}
 
@@ -708,54 +279,17 @@ export default function SiteDetailView({
               <strong className="u-font-size-15px">Current Site Stock</strong>
               <Link href="/inventory" className="btn btn-sm">Manage Stock</Link>
             </div>
-            {renderStockBlock()}
+            <SiteStock balances={stockBalances} rollupName={siteMeta?.inventoryRollupSiteName} />
           </section>
 
-          {movements.length > 0 && (
-            <section className="card card-pad stack-sm">
-              <strong className="u-font-size-15px">Recent Stock Movements</strong>
-              <div className="scroll-x">
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>Date</th>
-                      <th>Consumable</th>
-                      <th>Type</th>
-                      <th className="u-text-align-right">Change</th>
-                      <th>Notes</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {movements.slice(0, 25).map((m) => {
-                      const it = itemById[m.item_id];
-                      const pos = Number(m.quantity_delta) > 0;
-                      return (
-                        <tr key={m.id}>
-                          <td className="tabular-nums">{formatShortDayDate(m.movement_date)}</td>
-                          <td className="u-font-weight-600">{it?.name ?? 'Unknown item'}</td>
-                          <td>{MOVEMENT_TYPE_LABELS[m.movement_type]}</td>
-                          <td
-                            className="tabular-nums font-bold"
-                            style={{ textAlign: 'right', color: pos ? 'var(--ok-fg)' : 'var(--danger)' }}
-                          >
-                            {pos ? '+' : ''}{formatInventoryQtyWithPack(Number(m.quantity_delta), it)}
-                          </td>
-                          <td className="text-secondary-xs">{formatConsumableNoteDisplay(m.notes) ?? m.reference_no ?? '—'}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </section>
-          )}
+          <SiteStockMovements movements={movements} itemById={itemById} />
         </div>
       )}
 
       {tab === 'maintenance' && (
         <section className="card card-pad stack-sm">
           <strong className="u-font-size-15px">PM Maintenance Schedule</strong>
-          {renderMaintenanceBlock()}
+          <SiteMaintenanceList pmTasks={pmTasks} today={today} opById={opById} />
         </section>
       )}
 
@@ -764,7 +298,7 @@ export default function SiteDetailView({
       {tab === 'photos' && (
         <section className="card card-pad stack-sm">
           <strong className="u-font-size-15px">Field Evidence Photos</strong>
-          {renderPhotosBlock()}
+          <SitePhotoGrid photos={photos} siteName={siteName} />
         </section>
       )}
     </div>

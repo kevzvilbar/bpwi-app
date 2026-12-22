@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabaseBrowser } from '@/lib/supabase/client';
-import { subscribeVisibilityAwareChannel } from '@/lib/supabase/realtime';
+import { subscribeToChanges } from '@/lib/browser/session';
 import { createInitialRecurrence, generatePmRepeatDates } from '@/lib/pm-recurrence';
 import { buildSavedLocationCatalog, validateSelectedLocations, type PmLocationRow } from '@/lib/pm-locations';
 import type { GensetRow } from '@/lib/gensets';
@@ -103,9 +103,7 @@ export function usePmPlannerState(p: PmPlannerProps) {
   useEffect(() => setGensets(p.gensets ?? []), [p.gensets]);
 
   useEffect(() => {
-    const sb = supabaseBrowser();
-    return subscribeVisibilityAwareChannel({
-      sb,
+    return subscribeToChanges({
       channelName: `pm-plan-${p.month}`,
       onReconnect: () => routerRef.current.refresh(),
       listeners: [

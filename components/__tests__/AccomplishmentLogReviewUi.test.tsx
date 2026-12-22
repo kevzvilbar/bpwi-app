@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, renderHook, screen, waitFor } from '@testing-library/react';
-import type { SupabaseClient } from '@supabase/supabase-js';
 import AccomplishmentInboxPanel from '@/components/reports/AccomplishmentInboxPanel';
 import MyShiftReportPanel from '@/components/reports/MyShiftReportPanel';
 import AccomplishmentEntryEditor from '@/components/AccomplishmentEntryEditor';
@@ -9,6 +8,8 @@ import { activityToAccomplishmentEntry, type AccomplishmentEntry, type Accomplis
 import type { DailyActivityRow } from '@/lib/activity-types';
 import { useState, type ComponentProps } from 'react';
 
+const getClient = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/supabase/client', () => ({ supabaseBrowser: getClient }));
 vi.mock('@/components/AccomplishmentFormSheet', () => ({ default: () => <div>form sheet</div> }));
 
 const ID_A = '11111111-1111-4111-8111-111111111111';
@@ -34,42 +35,53 @@ function fakeSb(rows: unknown[] | null) {
   const select = vi.fn(() => ({
     eq: () => ({ in: async () => (rows ? { data: rows, error: null } : { data: null, error: { message: 'boom' } }) }),
   }));
-  return { sb: { from: () => ({ select }) } as unknown as SupabaseClient, select };
+  getClient.mockReturnValue({ from: () => ({ select }) });
+  return { select };
 }
 
 afterEach(cleanup);
 
 describe('guardReportLogs', () => {
+  it('uses the current browser session on every report check', async () => {
+    const first = fakeSb([logRow(ID_A, 'verified')]);
+    expect(await guardReportLogs('org', [entry(ID_A)], 'approve')).toBeNull();
+    const next = fakeSb([logRow(ID_A, 'flagged')]);
+    expect(await guardReportLogs('org', [entry(ID_A)], 'approve')).toMatch(/flagged/i);
+    expect(first.select).toHaveBeenCalledTimes(1);
+    expect(next.select).toHaveBeenCalledTimes(1);
+  });
+
   it('stops a send while a log is flagged, and names it', async () => {
-    const { sb } = fakeSb([logRow(ID_A, 'flagged'), logRow(ID_B, 'verified')]);
-    const why = await guardReportLogs(sb, 'org', [entry(ID_A), entry(ID_B)], 'submit');
+    fakeSb([logRow(ID_A, 'flagged'), logRow(ID_B, 'verified')]);
+    const why = await guardReportLogs('org', [entry(ID_A), entry(ID_B)], 'submit');
     expect(why).toMatch(/Correct the 1 flagged log before sending: genset monitoring on 2026-12-17 \(flagged\)/);
   });
 
   it('lets a send through when logs are only awaiting review, but stops the approval', async () => {
-    const { sb } = fakeSb([logRow(ID_A, 'submitted')]);
-    expect(await guardReportLogs(sb, 'org', [entry(ID_A)], 'submit')).toBeNull();
-    expect(await guardReportLogs(sb, 'org', [entry(ID_A)], 'approve')).toMatch(/1 log is not verified yet/);
+    fakeSb([logRow(ID_A, 'submitted')]);
+    expect(await guardReportLogs('org', [entry(ID_A)], 'submit')).toBeNull();
+    expect(await guardReportLogs('org', [entry(ID_A)], 'approve')).toMatch(/1 log is not verified yet/);
   });
 
   it('does not query at all for a report with no linked logs, and ignores sample logs', async () => {
     const none = fakeSb([]);
-    expect(await guardReportLogs(none.sb, 'org', [entry('pavia-meter-1')], 'approve')).toBeNull();
+    expect(await guardReportLogs('org', [entry('pavia-meter-1')], 'approve')).toBeNull();
     expect(none.select).not.toHaveBeenCalled();
-    const sample = fakeSb([logRow(ID_A, 'flagged', { is_sample: true })]);
-    expect(await guardReportLogs(sample.sb, 'org', [entry(ID_A)], 'submit')).toBeNull();
+    fakeSb([logRow(ID_A, 'flagged', { is_sample: true })]);
+    expect(await guardReportLogs('org', [entry(ID_A)], 'submit')).toBeNull();
   });
 
   it('does not block when the lookup fails (the database still refuses the save)', async () => {
-    expect(await guardReportLogs(fakeSb(null).sb, 'org', [entry(ID_A)], 'approve')).toBeNull();
+    fakeSb(null);
+    expect(await guardReportLogs('org', [entry(ID_A)], 'approve')).toBeNull();
   });
 });
 
 describe('useLinkedLogs', () => {
   it('exposes row states and the reasons for the disabled buttons', async () => {
-    const { sb } = fakeSb([logRow(ID_A, 'flagged'), logRow(ID_B, 'submitted')]);
+    fakeSb([logRow(ID_A, 'flagged'), logRow(ID_B, 'submitted')]);
     const entries = [entry(ID_A), entry(ID_B)];
-    const { result } = renderHook(() => useLinkedLogs(sb, 'org', entries));
+    const { result } = renderHook(() => useLinkedLogs('org', entries));
     await waitFor(() => expect(result.current.states.size).toBe(2));
     expect(result.current.states.get(`r-${ID_A}`)).toBe('flagged');
     expect(result.current.states.get(`r-${ID_B}`)).toBe('awaiting');
@@ -83,11 +95,11 @@ describe('useRefreshEntriesFromLogs', () => {
     const old = activityToAccomplishmentEntry(logRow(ID_A, 'submitted', { notes: 'wrong' }) as unknown as DailyActivityRow);
     const start = [opts.remarks ? { ...old, remarks: opts.remarks } : old];
     const onNotice = vi.fn();
-    const { sb } = fakeSb([logRow(ID_A, 'submitted', { notes: 'right' })]);
+    fakeSb([logRow(ID_A, 'submitted', { notes: 'right' })]);
     const hook = renderHook(() => {
       const [entries, setEntries] = useState<AccomplishmentEntry[]>(start);
       useRefreshEntriesFromLogs({
-        sb, orgId: 'org', reportId: 'rep1', editable: opts.editable, entries, areaCodeById: new Map(), setEntries, onNotice,
+        orgId: 'org', reportId: 'rep1', editable: opts.editable, entries, areaCodeById: new Map(), setEntries, onNotice,
       });
       return entries;
     });

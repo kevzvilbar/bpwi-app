@@ -1,11 +1,10 @@
 'use client';
 
 import { useCallback } from 'react';
-import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AccomplishmentReportRow } from '@/lib/accomplishment-form';
 import { duplicateInfo } from '@/lib/accomplishment-duplicate-detect';
 import { getErrorMessage } from '@/lib/error-utils';
-import { deleteAccomplishmentReport } from './accomplishment-api';
+import { deleteAccomplishmentReport } from '@/lib/browser/accomplishment';
 
 type Msg = { kind: 'ok' | 'err'; text: string } | null;
 
@@ -15,13 +14,12 @@ function describe(r: AccomplishmentReportRow): string {
 
 /** Admin action: delete a report that duplicates another one, after a confirmation that names both copies. */
 export function useDeleteDuplicateReport(opts: {
-  sb: SupabaseClient;
   reports: AccomplishmentReportRow[];
   setReports: (updater: (prev: AccomplishmentReportRow[]) => AccomplishmentReportRow[]) => void;
   setMsg: (m: Msg) => void;
   onDeleted: (keepId: string) => void;
 }) {
-  const { sb, reports, setReports, setMsg, onDeleted } = opts;
+  const { reports, setReports, setMsg, onDeleted } = opts;
   return useCallback(
     async (report: AccomplishmentReportRow) => {
       const info = duplicateInfo(report, reports);
@@ -37,7 +35,7 @@ export function useDeleteDuplicateReport(opts: {
       );
       if (!ok) return;
       try {
-        const res = await deleteAccomplishmentReport(sb, report.id);
+        const res = await deleteAccomplishmentReport(report.id);
         if (!res.ok) {
           setMsg({ kind: 'err', text: res.errorMessage ?? 'Failed to delete the report.' });
           return;
@@ -49,6 +47,6 @@ export function useDeleteDuplicateReport(opts: {
         setMsg({ kind: 'err', text: getErrorMessage(err, 'Failed to delete the report.') });
       }
     },
-    [sb, reports, setReports, setMsg, onDeleted],
+    [reports, setReports, setMsg, onDeleted],
   );
 }

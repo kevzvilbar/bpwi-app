@@ -551,6 +551,25 @@
   background: var(--surface-hover);
 }
 
+.site-detail-link { color: var(--accent); font-weight: 600; }
+.input.site-detail-picker { width: auto; min-width: 180px; }
+.site-detail-record {
+  border-radius: 8px;
+  border: 1px solid var(--border-light);
+  background: var(--surface);
+}
+.site-detail-record.row-between-wrap { gap: var(--space-2); }
+.site-record-link { text-decoration: none; }
+.site-maintenance-title { font-weight: 600; font-size: 13px; }
+.site-photo-link { padding: 6px; text-decoration: none; color: inherit; }
+.site-water-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
+  gap: var(--space-3);
+}
+.data-table td.site-stock-change { text-align: right; color: var(--danger); }
+.data-table td.site-stock-change.is-positive { color: var(--ok-fg); }
+
 .site-hub-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -739,4 +758,3 @@
     font-size: 9px !important;
   }
 }
-

@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { usePathname } from 'next/navigation';
-import { supabaseBrowser } from '@/lib/supabase/client';
+import { signOut } from '@/lib/browser/session';
 import { clearOfflineQueues, describeSignOutOfflineWarning, getOfflineWorkSummary, type OfflineWorkSummary } from '@/lib/offline-queue';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { Badge } from '@/components/ui';
@@ -34,7 +34,7 @@ export default function PendingApproval({
       if (userId) {
         await clearOfflineQueues(userId);
       }
-      await supabaseBrowser().auth.signOut();
+      await signOut();
       localStorage.removeItem('bpwi-last-sync');
       navigator.serviceWorker?.controller?.postMessage('CLEAR_CACHE');
       if ('caches' in window) {

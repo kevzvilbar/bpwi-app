@@ -152,6 +152,35 @@ describe('SiteDetailView', () => {
     expect(screen.getByText('Recent Stock Movements')).toBeInTheDocument();
   });
 
+  it('keeps the selected date range across tabs and opens the full activity and photo lists', async () => {
+    const user = userEvent.setup();
+    const logs = Array.from({ length: 9 }, (_, index) => ({
+      ...ACTIVITIES[0], id: 'log-' + index, notes: 'Reading ' + index,
+      photo_urls: ['https://example.com/reading-' + index + '.jpg'],
+    }));
+    render(
+      <SiteDetailView
+        siteName="Well 4 BAR" today="2026-12-05" allSites={['Well 4 BAR']}
+        activities={logs} operators={[]} areas={[]} pmTasks={[]}
+        siteInventory={null} itemById={{}} movements={[]}
+      />,
+    );
+
+    const range = () => screen.getByRole('group', { name: 'Water quality date window' });
+    expect(within(range()).getByRole('button', { name: '90d' })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(within(range()).getByRole('button', { name: '30d' }));
+    expect(screen.getByText('1 logged GPS point')).toBeInTheDocument();
+    expect(screen.getAllByText(/^Reading \d$/)).toHaveLength(6);
+    expect(screen.getAllByAltText(/Well 4 BAR/)).toHaveLength(8);
+
+    await user.click(screen.getByRole('tab', { name: 'Activities (9)' }));
+    expect(screen.getAllByText(/^Reading \d$/)).toHaveLength(9);
+    await user.click(screen.getByRole('tab', { name: 'Photos (9)' }));
+    expect(screen.getAllByAltText(/Well 4 BAR/)).toHaveLength(9);
+    await user.click(screen.getByRole('tab', { name: 'Overview' }));
+    expect(within(range()).getByRole('button', { name: '30d' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('displays Attached Assets on parent facilities and stock rollup notice on child facilities', () => {
     render(
       <SiteDetailView

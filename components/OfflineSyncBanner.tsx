@@ -1,11 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { supabaseBrowser } from '@/lib/supabase/client';
+import { flushAllOfflineWork, retrySingleOfflineActivity, retrySingleOfflineMutation, retrySingleOfflineReport } from '@/lib/browser/offline';
 import { reportClientTelemetry } from '@/lib/client-telemetry';
 import { classifySyncError } from '@/lib/error-utils';
 import {
-  flushAllOfflineWork,
   formatQueueAgeLabel,
   getOfflineMutations,
   getOfflineQueue,
@@ -19,9 +18,6 @@ import {
   removeOfflineMutation,
   removeOfflineReport,
   requestPersistentStorage,
-  retrySingleOfflineActivity,
-  retrySingleOfflineMutation,
-  retrySingleOfflineReport,
   type PendingOfflineActivity,
   type PendingOfflineMutation,
   type PendingOfflineReport,
@@ -113,8 +109,7 @@ export default function OfflineSyncBanner({ userId }: { userId?: string }) {
     if (typeof navigator !== 'undefined' && !navigator.onLine) return;
     setSyncing(true);
     setTimedNote(null);
-    const sb = supabaseBrowser();
-    const res = await flushAllOfflineWork(sb, userId, { manual });
+    const res = await flushAllOfflineWork(userId, { manual });
     await refreshQueue();
     setSyncing(false);
     if (res.skippedDueToLock) {
@@ -291,7 +286,7 @@ export default function OfflineSyncBanner({ userId }: { userId?: string }) {
     runItemRetry(
       item.queueId,
       async () => {
-        const r = await retrySingleOfflineActivity(supabaseBrowser(), item, { forceOverwrite });
+        const r = await retrySingleOfflineActivity(item, { forceOverwrite });
         return { ...r, ok: Boolean(r.row) };
       },
       forceOverwrite ? 'Overwrote server record with your queued activity.' : 'Synced queued activity.',
@@ -300,14 +295,14 @@ export default function OfflineSyncBanner({ userId }: { userId?: string }) {
   const retryReport = (item: PendingOfflineReport, forceOverwrite = false) =>
     runItemRetry(
       item.queueId,
-      () => retrySingleOfflineReport(supabaseBrowser(), item, { forceOverwrite }),
+      () => retrySingleOfflineReport(item, { forceOverwrite }),
       forceOverwrite ? 'Overwrote server report with your queued changes.' : 'Synced queued report.',
     );
 
   const retryMutation = (item: PendingOfflineMutation, forceOverwrite = false) =>
     runItemRetry(
       item.queueId,
-      () => retrySingleOfflineMutation(supabaseBrowser(), item, { forceOverwrite }),
+      () => retrySingleOfflineMutation(item, { forceOverwrite }),
       forceOverwrite ? 'Overwrote server status with your queued update.' : 'Synced queued update.',
     );
 

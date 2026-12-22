@@ -8,8 +8,7 @@ import {
   type SetStateAction,
   type TransitionStartFunction,
 } from 'react';
-import { supabaseBrowser } from '@/lib/supabase/client';
-import { subscribeVisibilityAwareChannel } from '@/lib/supabase/realtime';
+import { subscribeToChanges } from '@/lib/browser/session';
 import type { EditGrant } from '@/lib/profile';
 import type { Row, Standby } from '@/lib/roster-helpers';
 
@@ -51,9 +50,7 @@ export function useRosterRealtime({
   }, [role, editGrant]);
 
   useEffect(() => {
-    const sb = supabaseBrowser();
-    return subscribeVisibilityAwareChannel({
-      sb,
+    return subscribeToChanges({
       channelName: `roster-sync-${month}`,
       onReconnect: () => startTransition(() => routerRef.current.refresh()),
       listeners: [

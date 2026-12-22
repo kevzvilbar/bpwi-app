@@ -26,9 +26,9 @@ export type { HeadOption, OperatorOption, ShiftOption };
 export default function AccomplishmentReports(p: AccomplishmentReportsProps) {
   const s = useAccomplishmentReports(p);
   const deleteDuplicate = useDeleteDuplicateReport({
-    sb: s.sb, reports: s.reports, setReports: s.setReports, setMsg: s.setMsg, onDeleted: s.setSelectedInboxId,
+    reports: s.reports, setReports: s.setReports, setMsg: s.setMsg, onDeleted: s.setSelectedInboxId,
   });
-  const deleteDuplicates = useBulkDeleteDuplicates({ sb: s.sb, setReports: s.setReports, setMsg: s.setMsg });
+  const deleteDuplicates = useBulkDeleteDuplicates({ setReports: s.setReports, setMsg: s.setMsg });
   const [meterOpen,setMeterOpen]=useState(false);
   const [areaReportOpen, setAreaReportOpen] = useState(false);
   const canGenerateAreaReport = p.userRole === 'admin' || p.userRole === 'manager';
