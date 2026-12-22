@@ -25,6 +25,28 @@ export async function checkPressure({ db, orgId, adminId }: SqlIntegrationContex
     await db.exec('rollback to bad_input');
     const flag = await db.query('update pm_locations set pressure_far_end=true where id=$1 returning pressure_far_end',[point.id]);
     assert.deepEqual(flag.rows, [{ pressure_far_end: true }]);
+    // Name matching ignores case and spacing; a later rename or deactivation never restamps old logs.
+    const spaced = (await add(8, '  FAR END block 12 ')).rows[0];
+    assert.equal(spaced.details.pressurePointId, point.id);
+    await db.query("update pm_locations set name='Block 12 (renamed)' where id=$1",[point.id]);
+    const afterRename = await db.query<{details:Record<string,unknown>}>(`update daily_activities set details=details||'{"pressurePsi":9}' where id=$1 returning details`,[spaced.id]);
+    assert.equal(afterRename.rows[0].details.pressurePointId, point.id);
+    await db.exec('savepoint renamed');
+    await assert.rejects(add(8), /active pressure monitoring point/);
+    await db.exec('rollback to renamed');
+    await db.query("update pm_locations set name='Far end block 12' where id=$1",[point.id]);
+    await db.query('update pm_locations set is_active=false where id=$1',[point.id]);
+    await db.exec('savepoint inactive');
+    await assert.rejects(add(8), /active pressure monitoring point/);
+    await db.exec('rollback to inactive');
+    await db.query('update pm_locations set is_active=true where id=$1',[point.id]);
+    // A point must sit in a pressure area, and other activity types are untouched.
+    await db.exec('savepoint wrong_area');
+    await assert.rejects(db.query(`insert into pm_locations (organization_id,name,area_code,site_type,pressure_min_psi)
+      values ($1,'Wrong area','XYZ','zone',5)`,[orgId]), /check constraint/);
+    await db.exec('rollback to wrong_area');
+    const pinned = await db.query('select details->>\'minimumPsi\' as m from daily_activities where id=$1',[row.id]);
+    assert.deepEqual(pinned.rows, [{ m: '7' }], 'renaming a point must not restamp old readings');
     await assert.rejects(db.query('update pm_locations set pressure_min_psi=61 where id=$1',[point.id]), /check constraint/);
   });
 }

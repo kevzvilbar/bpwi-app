@@ -111,4 +111,4 @@ Org-chart structural templates do not commit employee names in migrations. To as
 - `098`: Daily well readings and genset tank balances. Configure linked wells in NWRB before logging official readings.
 - `099`: Shared operational meter registry, Pavia daily linkage and Wakeboard distribution and Network A points.
 - `100`: Resolve submitted locations by ID and complete matched PM tasks and activity links in one transaction.
-- `101`: Marks far-end pressure monitoring points so they sort first in the Pressure Monitor and are checked daily on the Today page.
+- `101`: Marks far-end pressure monitoring points (sorted first, checked daily on the Today page) and keeps a reading's minimum PSI when its site is renamed.
