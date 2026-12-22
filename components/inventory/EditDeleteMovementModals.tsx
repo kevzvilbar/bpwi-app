@@ -154,7 +154,7 @@ export function EditMovementModal(p: EditMovementModalProps) {
       >
         <h3 className="u-margin-0-0-10px">Edit Manual Stock Entry</h3>
         <form onSubmit={(e) => void submit(e)} className="u-display-grid-gap-10px">
-          <div style={{ fontSize: 12, color: 'var(--text-secondary)', padding: '7px 10px', borderRadius: 6, background: 'var(--surface-muted)', display: 'grid', gap: 3 }}>
+          <div className="x-4c736e">
             <div>
               Original: <b>{Number(m.quantity_delta) > 0 ? '+' : ''}{formatInventoryQtyWithPack(Number(m.quantity_delta), prevItem)}</b> at <b>{m.site_name}</b> ({m.movement_date})
             </div>
@@ -376,7 +376,7 @@ export function DeleteMovementModal(p: DeleteMovementModalProps) {
           {isPairedTransfer ? 'Delete Paired Stock Transfer?' : 'Delete Manual Stock Entry?'}
         </h3>
         <div className="u-display-grid-gap-10px">
-          <div style={{ padding: '10px 12px', borderRadius: 8, background: 'var(--surface-muted)', border: '1px solid var(--border-light)', fontSize: 12.5, display: 'grid', gap: 4 }}>
+          <div className="x-d42801">
             <div><b>{m.site_name}</b> · {p.item?.name ?? 'Consumable'}</div>
             <div className="u-color-var-text-secondary">
               {MOVEMENT_TYPE_LABELS[m.movement_type]} · {m.movement_date} ·{' '}
@@ -387,7 +387,7 @@ export function DeleteMovementModal(p: DeleteMovementModalProps) {
             {m.reference_no && <div className="u-color-var-text-secondary">Ref: {m.reference_no}</div>}
           </div>
 
-          <p style={{ margin: 0, fontSize: 12.5, color: 'var(--text-secondary)', lineHeight: 1.45 }}>
+          <p className="x-3957be">
             {isPairedTransfer
               ? 'This entry is part of a site-to-site transfer. Deleting it will remove BOTH the Transfer Out and Transfer In legs together so site balances stay accurate.'
               : 'Deleting this manual entry will reverse its effect on site stock balance and record the deletion in the audit log.'}

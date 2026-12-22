@@ -262,7 +262,7 @@ export function StockMovementModal(p: StockMovementModalProps) {
           </datalist>
 
           {selectedItem && siteName.trim() && (
-            <div style={{ fontSize: 12, color: 'var(--text-secondary)', padding: '6px 10px', borderRadius: 6, background: 'var(--surface-muted)', display: 'grid', gap: 4 }}>
+            <div className="x-67e7f5">
               <div>
                 Current balance at <b>{siteName.trim()}</b>: <b>{formatInventoryQty(currentBal, selectedItem.unit)}</b>
                 {action === 'transfer' && hasValidNum && effectiveQty > 0 && (
@@ -285,7 +285,7 @@ export function StockMovementModal(p: StockMovementModalProps) {
                 )}
               </div>
               {action === 'transfer' && hasValidNum && effectiveQty > currentBal && (
-                <div style={{ color: 'var(--warn-fg, #b45309)', fontWeight: 600 }}>
+                <div className="x-0c45b0">
                   Heads-up: transfer exceeds current recorded balance at {siteName.trim()} ({formatInventoryQty(currentBal, selectedItem.unit)}).
                 </div>
               )}

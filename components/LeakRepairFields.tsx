@@ -373,8 +373,7 @@ export default function LeakRepairFields({
           return (
             <div key={idx} className="field-subpanel row-wrap">
               <input
-                className="input flex-1"
-                style={{ flexBasis: 200 }}
+                className="input flex-1 x-cd0a3f"
                 placeholder='Material description (e.g. 2" GI Coupling)'
                 value={m.item}
                 onChange={(e) =>
@@ -387,8 +386,7 @@ export default function LeakRepairFields({
                 }
               />
               <input
-                className="input"
-                style={{ flex: '0 1 88px', minWidth: 72 }}
+                className="input x-6c44f1"
                 placeholder="Qty"
                 value={m.qty}
                 onChange={(e) =>
@@ -401,9 +399,8 @@ export default function LeakRepairFields({
                 }
               />
               <select
-                className="input"
+                className="input x-7dd79d"
                 aria-label="Material unit"
-                style={{ flex: '0 1 112px', minWidth: 96 }}
                 value={unitVal}
                 onChange={(e) =>
                   setFields((prev) => ({

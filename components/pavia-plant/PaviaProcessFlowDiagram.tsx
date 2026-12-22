@@ -252,7 +252,7 @@ export default function PaviaProcessFlowDiagram({
                         ).length;
                         return (
                           <div key={train.mmfUnit} className="pfd-mmf-node">
-                            <div className="row-between-wrap" style={{ gap: '2px 4px' }}>
+                            <div className="row-between-wrap x-a51c06">
                               <span className="pfd-unit-name">{train.mmfUnit} · {train.housingRangeLabel}</span>
                               {mmfHealth && (
                                 <span className="pfd-unit-meta tabular-nums">{mmfHealth.runs} BW</span>

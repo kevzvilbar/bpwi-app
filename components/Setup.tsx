@@ -268,7 +268,7 @@ export default function Setup(p: {
   }
 
   if (!p.isAdmin) {
-    return <p style={{ padding: 20, color: 'var(--text-secondary)' }}>Only admins can manage operators and setup.</p>;
+    return <p className="x-c10a81">Only admins can manage operators and setup.</p>;
   }
 
   const pendingUsers = users.filter((u) => !u.is_active).length;
@@ -306,7 +306,7 @@ export default function Setup(p: {
   }
 
   return (
-    <div style={{ padding: 14, maxWidth: 1440, margin: '0 auto' }}>
+    <div className="x-40ddc2">
       <SetupNavHeader
         tab={tab}
         activeGroup={activeGroup}
@@ -403,7 +403,7 @@ export default function Setup(p: {
         </div>
 
         {/* Desktop Table (> 640px) */}
-        <div className="card responsive-table-wrap" style={{ overflow: 'auto', maxHeight: '70vh' }}>
+        <div className="card responsive-table-wrap x-94722a">
           {tab === 'operators' && (
             <SetupOperatorsDesktopTable
               filteredOperators={filteredOperators}

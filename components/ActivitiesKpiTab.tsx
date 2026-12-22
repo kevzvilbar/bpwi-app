@@ -78,7 +78,7 @@ export default function ActivitiesKpiTab(p: {
           <strong className="u-font-size-15px">Performance &amp; Telemetry Scorecards</strong>
           <div className="text-secondary-sm">
             Window: <b>{formatShortDayDate(kpi.startDate)}</b> to <b>{formatShortDayDate(p.anchorDate)}</b>
-            {kpi.loading && <span className="font-bold" style={{ marginLeft: 8, color: 'var(--accent)' }}>Loading window…</span>}
+            {kpi.loading && <span className="font-bold x-463f17">Loading window…</span>}
           </div>
         </div>
         <SegmentedTabs

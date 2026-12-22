@@ -32,7 +32,7 @@ export default function Loading() {
         <div className="stack-xs">
           <Skeleton width="100%" height={34} />
           {Array.from({ length: 10 }).map((_, i) => (
-            <div key={i} style={{ display: 'grid', gridTemplateColumns: '160px minmax(0, 1fr)', gap: 8 }}>
+            <div key={i} className="x-2b9af7">
               <Skeleton height={26} />
               <Skeleton height={26} />
             </div>

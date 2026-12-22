@@ -72,16 +72,7 @@ export default function PwaRegister() {
   return (
     <div
       role="status"
-      className="no-print"
-      style={{
-        background: 'var(--warn-bg)',
-        color: 'var(--warn-fg)',
-        borderBottom: '1px solid var(--warn-border)',
-        padding: '6px 14px',
-        fontSize: 12.5,
-        fontWeight: 600,
-        textAlign: 'center',
-      }}
+      className="no-print x-ab0fd5"
     >
       Offline mode — showing cached copy{cachedAt ? ` from ${cachedAt}` : ''}. Field logs, reports, PM updates &amp; handovers queue on this device; approvals, deletes &amp; setup require a connection.
     </div>

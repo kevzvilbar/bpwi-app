@@ -208,7 +208,7 @@ export default function NwrbBatchReadingModal({
     >
       <div className="stack-sm">
         <div className="row-between-wrap u-gap-8px">
-          <label className="row-xs" style={{ gap: 8, fontSize: 13, fontWeight: 600 }}>
+          <label className="row-xs x-47f4f2">
             <span>Month ({year}):</span>
             <select
               className="input"

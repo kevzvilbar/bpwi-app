@@ -240,7 +240,7 @@ export default function PrintableActivityReport(p: {
 
   const sheetToggle =
     isPulloutEligible || isTankCleaningEligible || isLeakRepairEligible || isFlushingEligible ? (
-      <div className="row-wrap" style={{ gap: 6 }}>
+      <div className="row-wrap x-63af93">
         <button
           type="button"
           className={sheetView === 'form' ? 'btn btn-primary btn-sm' : 'btn btn-sm'}

@@ -311,9 +311,9 @@ export default function ActivitiesRoutesTab(p: {
           )}
         </div>
 
-        <div className="row-wrap" style={{ alignItems: 'end', gap: 10 }}>
+        <div className="row-wrap x-96f137">
           {p.canVerifyActivity ? (
-            <label className="field-label" style={{ flex: '1 1 200px', minWidth: 0 }}>
+            <label className="field-label x-8406aa">
               <span>Operator / Field Staff</span>
               <select className="input" value={selectedOpId} onChange={(e) => setSelectedOpId(e.target.value)}>
                 {p.operators.map((op) => {
@@ -352,12 +352,12 @@ export default function ActivitiesRoutesTab(p: {
             />
           </div>
 
-          <div className="field-label" style={{ flex: '1 1 240px', minWidth: 0 }}>
+          <div className="field-label x-c5b860">
             <span>Starting Base (Round-Trip)</span>
-            <div className="row-xs" style={{ flexWrap: 'wrap' }}>
+            <div className="row-xs x-696b8a">
               {localRouteBases.length > 0 ? (
                 <select
-                  className="input"
+                  className="input x-bdb6bc"
                   aria-label="Starting Base"
                   value={roundTripEnabled ? overrideBaseId : 'none'}
                   onChange={(e) => {
@@ -382,7 +382,6 @@ export default function ActivitiesRoutesTab(p: {
                       }
                     }
                   }}
-                  style={{ flex: '1 1 170px', minWidth: 0 }}
                 >
                   <option value="auto">
                     Auto: {autoBaseResolution.base ? autoBaseResolution.base.label : 'Stops Only'}
@@ -522,7 +521,7 @@ export default function ActivitiesRoutesTab(p: {
                 }
               />
             ) : (
-              <div style={{ width: '100%', height: 'clamp(340px, 56vh, 520px)', borderRadius: 8, overflow: 'hidden', border: '1px solid var(--border)' }}>
+              <div className="x-f7a57b">
                 <FreeRouteMap
                   stops={footprint.stops}
                   routePaths={computedRoute?.paths ?? []}
@@ -542,7 +541,7 @@ export default function ActivitiesRoutesTab(p: {
             </div>
           </div>
 
-          <div style={{ maxHeight: 520, overflowY: 'auto', minWidth: 0 }}>
+          <div className="x-32ada8">
             <RouteStopsList
               stops={footprint.stops}
               unmappedActivities={footprint.unmappedActivities}

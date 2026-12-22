@@ -87,7 +87,7 @@ export function OrgPositionModal({
 }) {
   return (
     <div className="modal-overlay no-print" role="dialog" aria-modal="true" aria-labelledby="org-pos-dialog-title" onClick={() => !busy && onCancel()}>
-      <div className="modal-sheet" style={{ maxWidth: 620, display: 'grid', gap: 10 }} onClick={(e) => e.stopPropagation()}>
+      <div className="modal-sheet x-262924" onClick={(e) => e.stopPropagation()}>
         <strong id="org-pos-dialog-title" className="u-font-size-15px">{editingPos.id ? 'Edit Org Position' : 'Add Org Position'}</strong>
 
         <div className="u-654def6">
@@ -179,8 +179,8 @@ export function OrgPositionModal({
           </label>
         </div>
 
-        <div style={{ borderTop: '1px solid var(--border-light)', paddingTop: 8, display: 'grid', gap: 8 }}>
-          <label style={{ fontSize: 12.5, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+        <div className="x-f863a4">
+          <label className="x-d4dc3c">
             <input
               type="checkbox"
               checked={Boolean(editingPos.is_vacant)}
@@ -248,7 +248,7 @@ export function OrgPositionModal({
           </label>
         </div>
 
-        <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, paddingTop: 6 }}>
+        <div className="x-ca8235">
           {editingPos.id ? (
             <button
               type="button"

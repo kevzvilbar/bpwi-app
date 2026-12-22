@@ -53,7 +53,7 @@ export default function DutyMatrixSection({
 
   return (
     <div className={`card stack-sm duty-strip-card${matrixExpanded ? ' is-expanded' : ''}`} style={{ padding: matrixExpanded ? 14 : '8px 12px' }}>
-      <div className="duty-strip" style={{ padding: 0 }}>
+      <div className="duty-strip x-bcb0a0">
         <div className="duty-strip-mobile-summary">
           <span className="duty-strip-mobile-title">Crew</span>
           <span className="duty-strip-mobile-meta tabular-nums">
@@ -65,7 +65,7 @@ export default function DutyMatrixSection({
         </div>
 
         <div className="duty-strip-summary">
-          <strong className="section-eyebrow" style={{ marginRight: 2 }}>
+          <strong className="section-eyebrow x-8aea27">
             Crew ({formatShortDayDate(date)})
           </strong>
           <Badge size="sm" tone="ok">{onDutyCount} on duty</Badge>
@@ -120,7 +120,7 @@ export default function DutyMatrixSection({
       </div>
 
       {matrixExpanded && dutyMatrix.length > 0 && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(245px, 1fr))', gap: 8, paddingTop: 4, borderTop: '1px solid var(--border-light)' }}>
+        <div className="x-3a5cf9">
           {dutyMatrix.map((row) => {
             const hasOutput = row.logsCount > 0 || row.pmsClosedToday > 0;
             const canLogForThisOp = isAdmin || (canLogActivity && currentOperatorId === row.op.id);
@@ -142,7 +142,7 @@ export default function DutyMatrixSection({
                       {row.shift ? formatShiftCode(row.shift.code) : 'Unscheduled'} ·{' '}
                       {row.area ? row.area.code : row.isOnDuty ? DEFAULT_STATION_CODE : '—'}
                       {row.standbyType && (
-                        <span className="font-bold" style={{ marginLeft: 5, color: 'var(--violet)' }}>
+                        <span className="font-bold x-559e00">
                           · {row.standbyType}
                         </span>
                       )}
@@ -156,7 +156,7 @@ export default function DutyMatrixSection({
                 </div>
                 <div className="row-between text-secondary-xs u-gap-6px">
                   <span className="u-white-space-nowrap">Last: {row.lastTimestamp ? fmtTimeManila(row.lastTimestamp) : '—'}</span>
-                  <div className="row-xs" style={{ flexWrap: 'nowrap', flexShrink: 0 }}>
+                  <div className="row-xs x-9f77a0">
                     <button
                       type="button"
                       className="btn btn-xs u-white-space-nowrap"

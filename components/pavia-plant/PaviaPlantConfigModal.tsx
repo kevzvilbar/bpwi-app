@@ -376,8 +376,7 @@ export default function PaviaPlantConfigModal({
               return (
                 <div
                   key={meta.key}
-                  className="grid-2"
-                  style={{ gap: 8, alignItems: 'end', paddingBottom: 6, borderBottom: '1px solid var(--border-light)' }}
+                  className="grid-2 x-1ef75b"
                 >
                   <FormField label={`${defLabel} (${meta.defaultHint})`}>
                     <input
@@ -427,7 +426,7 @@ export default function PaviaPlantConfigModal({
           </div>
 
           {newMeterOpen && (
-            <div className="stack-xs" style={{ padding: 10, borderRadius: 8, background: 'var(--surface)', border: '1px solid var(--border)' }}>
+            <div className="stack-xs x-95a9ab">
               <div className="form-grid-sm">
                 <FormField label="Meter Name *">
                   <input
@@ -483,7 +482,7 @@ export default function PaviaPlantConfigModal({
                     ))}
                   </select>
                 </FormField>
-                <div className="stack-xs" style={{ paddingBottom: 4 }}>
+                <div className="stack-xs x-3ec9fe">
                   {newMeterUnit === 'm³' && (
                     <label className="row-xs text-xs u-gap-6px">
                       <input

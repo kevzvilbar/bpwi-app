@@ -58,34 +58,16 @@ export default function PmDayInspector({
 }: PmDayInspectorProps) {
   return (
     <aside
-      className="no-print card"
-      style={{
-        padding: 14,
-        position: 'sticky',
-        top: 68,
-        display: 'grid',
-        gap: 10,
-      }}
+      className="no-print card x-68f585"
     >
       <div>
-        <h2 style={{ margin: 0, fontSize: 15, color: 'var(--text)' }}>{heading}</h2>
+        <h2 className="x-516ca1">{heading}</h2>
         <div className="u-6c37eb9">
           {dayTasks.length} PM {dayTasks.length === 1 ? 'task' : 'tasks'} · {dayRel}
         </div>
         {holiday && (
           <div
-            style={{
-              marginTop: 6,
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 5,
-              padding: '2px 8px',
-              borderRadius: 6,
-              fontSize: 12,
-              fontWeight: 600,
-              background: 'color-mix(in srgb, var(--danger-bg) 55%, var(--surface))',
-              color: 'var(--danger-fg)',
-            }}
+            className="x-af9313"
           >
             <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
@@ -96,7 +78,7 @@ export default function PmDayInspector({
       </div>
 
       {/* Crew & Standby Summary */}
-      <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', fontSize: 12 }}>
+      <div className="x-70cb39">
         <Badge tone="ok" size="sm">{onDuty} on duty</Badge>
         <Badge tone="warn" size="sm">{onRest} rest</Badge>
         <Badge tone="danger" size="sm">{onLeave} leave</Badge>
@@ -111,21 +93,10 @@ export default function PmDayInspector({
             return (
               <div
                 key={sb.operator_id}
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  flexWrap: 'wrap',
-                  gap: 6,
-                  background: 'var(--violet-bg)',
-                  border: '1px solid var(--violet-border)',
-                  borderRadius: 6,
-                  padding: '4px 8px',
-                  fontSize: 11.5,
-                }}
+                className="x-8bf55a"
               >
-                <span style={{ fontWeight: 600, color: 'var(--text)' }}>{op.full_name}</span>
-                <span style={{ color: 'var(--violet-fg)', fontFamily: 'ui-monospace, monospace', fontSize: 10.5, fontWeight: 600 }}>
+                <span className="x-0b1be5">{op.full_name}</span>
+                <span className="x-41e4d1">
                   {sb.standby_type}
                   {op.phone_number ? ` · ${op.phone_number}` : ''}
                 </span>
@@ -135,13 +106,13 @@ export default function PmDayInspector({
         </div>
       )}
 
-      <div style={{ borderTop: '1px solid var(--border-light)', paddingTop: 10, display: 'grid', gap: 8 }}>
-        <div style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--text-muted)', letterSpacing: '0.05em' }}>
+      <div className="x-27e7fe">
+        <div className="x-c809c0">
           MAINTENANCE TASKS
         </div>
 
         {dayTasks.length === 0 ? (
-          <p style={{ margin: 0, fontSize: 12, color: 'var(--text-muted)' }}>No maintenance tasks scheduled for this day.</p>
+          <p className="x-e9079f">No maintenance tasks scheduled for this day.</p>
         ) : (
           dayTasks.map((t) => {
             const meta = activityMeta.get(t.activity_type);
@@ -151,17 +122,10 @@ export default function PmDayInspector({
             return (
               <div
                 key={t.id}
-                style={{
-                  border: '1px solid var(--border)',
-                  borderRadius: 8,
-                  padding: 10,
-                  display: 'grid',
-                  gap: 6,
-                  background: 'var(--surface-muted)',
-                }}
+                className="x-7f2067"
               >
                 <div className="u-f0f6648">
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontWeight: 700, fontSize: 12.5, color: 'var(--text)' }}>
+                  <span className="x-615d44">
                     <span style={{ width: 8, height: 8, borderRadius: '50%', background: color, display: 'inline-block' }} />
                     {meta?.label ?? t.title}
                   </span>
@@ -249,9 +213,9 @@ export default function PmDayInspector({
                 </div>
 
                 {t.status === 'done' && (
-                  <div style={{ display: 'grid', gap: 3, fontSize: 11 }}>
-                    <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center' }}>
-                      <span style={{ color: 'var(--text-secondary)', fontWeight: 700 }}>Performed by:</span>
+                  <div className="x-f60f41">
+                    <div className="x-67ac91">
+                      <span className="x-c82eb4">Performed by:</span>
                       {roles.creditedIds.length === 0 ? (
                         <span className="u-color-var-text-muted">None recorded</span>
                       ) : (
@@ -277,7 +241,7 @@ export default function PmDayInspector({
                       )}
                     </div>
                     {roles.absentPlannedIds.length > 0 && (
-                      <div style={{ color: 'var(--text-muted)', fontSize: 10.5 }}>
+                      <div className="x-2d03f3">
                         Planned not participating: {roles.absentPlannedIds.map((id) => opBy.get(id)?.full_name ?? id).join(', ')}
                       </div>
                     )}
@@ -288,8 +252,7 @@ export default function PmDayInspector({
                   <div className="u-0669e6a">
                     <select
                       aria-label={`Status for ${meta?.label ?? t.title}`}
-                      className="btn"
-                      style={{ padding: '3px 6px', fontSize: 11 }}
+                      className="btn x-695929"
                       value={t.status}
                       onChange={(e) => {
                         const next = e.target.value as PmTask['status'];
@@ -306,8 +269,7 @@ export default function PmDayInspector({
                     </select>
                     <select
                       aria-label={`Add crew to ${meta?.label ?? t.title}`}
-                      className="btn"
-                      style={{ padding: '3px 6px', fontSize: 11, flex: 1, minWidth: 0, maxWidth: '100%' }}
+                      className="btn x-769bfa"
                       value=""
                       onChange={(e) => {
                         if (e.target.value) {
@@ -359,12 +321,7 @@ export default function PmDayInspector({
 
       {canEdit && (
         <button
-          className="btn btn-primary"
-          style={{
-            width: '100%',
-            padding: '8px 12px',
-            borderRadius: 999,
-          }}
+          className="btn btn-primary x-6bdda1"
           onClick={onCreateNewTask}
         >
           + Schedule PM on this day

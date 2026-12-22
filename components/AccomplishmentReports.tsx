@@ -34,12 +34,12 @@ export default function AccomplishmentReports(p: AccomplishmentReportsProps) {
   const canGenerateAreaReport = p.userRole === 'admin' || p.userRole === 'manager';
 
   return (
-    <div className="card-pad w-full" style={{ maxWidth: 1360, margin: '0 auto', display: 'grid', gap: 12 }}>
+    <div className="card-pad w-full x-564e69">
       {/* Top Toolbar */}
-      <div className="no-print card mobile-toolbar-compact" style={{ padding: '10px 14px', display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+      <div className="no-print card mobile-toolbar-compact x-367103">
         <div className="u-6b4bbac">
           <h1 className="page-title u-font-size-15px">Daily Accomplishment Reports</h1>
-          <span style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
+          <span className="x-c87c7a">
             BPEMS-F-002 · End-of-Shift Technical &amp; Project Report
           </span>
         </div>
@@ -76,8 +76,7 @@ export default function AccomplishmentReports(p: AccomplishmentReportsProps) {
           {p.canVerify && (
             <a
               href="/api/reports/leave-export"
-              className="btn"
-              style={{ fontSize: 12, textDecoration: 'none' }}
+              className="btn x-01f5d4"
               title="Download annual Leave & Holiday Worked CSV"
             >
               Leave/Holiday Export

@@ -109,7 +109,7 @@ function deriveMonthYear(dateStr: string): { month: string; year: string } {
 
 function StatusCheck({ checked, label }: { checked: boolean; label: string }) {
   return (
-    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, marginRight: 8, fontSize: 8.5 }}>
+    <span className="x-0e4e31">
       <span
         className="text-center"
         style={{
@@ -154,7 +154,7 @@ function UnderlinedRow({
     >
       <span style={{ color: '#334155', fontWeight: 600, paddingLeft: indent ? 10 : 0 }}>{label}</span>
       <span style={{ ...S.underlineSpan, textTransform: uppercase ? 'uppercase' : 'none' }}>{value || ''}</span>
-      {showUnitCol && <span style={{ fontSize: 8, color: '#334155' }}>{suffix}</span>}
+      {showUnitCol && <span className="x-9148e3">{suffix}</span>}
     </div>
   );
 }
@@ -193,13 +193,13 @@ function PhaseLineRow({ label, slots }: { label: string; slots: ReadonlyArray<{ 
 
 function VerticalIrColumn({ title, vals }: { title: string; vals: readonly [string, string, string] }) {
   return (
-    <div style={{ display: 'grid', gap: 3 }}>
-      <div style={{ fontSize: 8.2, fontWeight: 700, color: '#0f172a', lineHeight: 1.25 }}>{title}</div>
-      <div style={{ display: 'grid', gap: 2, paddingTop: 2 }}>
+    <div className="x-3b9527">
+      <div className="x-1fcea9">{title}</div>
+      <div className="x-e99384">
         {(['L1', 'L2', 'L3'] as const).map((phase, idx) => (
-          <div key={phase} style={{ display: 'grid', gridTemplateColumns: '108px 38px', alignItems: 'baseline', gap: 4, fontSize: 8.5 }}>
+          <div key={phase} className="x-646b33">
             <span style={S.underlineSpan}>{vals[idx] || ''}</span>
-            <span style={{ fontSize: 8, color: '#334155', whiteSpace: 'nowrap' }}>({phase}) MΩ</span>
+            <span className="x-22cab9">({phase}) MΩ</span>
           </div>
         ))}
       </div>
@@ -238,7 +238,7 @@ function MotorControlDetailsBlock({
     <div style={{ ...S.padCellGrid2, alignContent: 'start' }}>
       <div style={S.subTitle}>{title}</div>
       <FieldRowsList rows={rows} labelWidth="132px" unitWidth="24px" />
-      <div className="font-bold" style={{ fontSize: 8.2, marginTop: 1 }}>Thermal Overload Relay</div>
+      <div className="font-bold x-57f197">Thermal Overload Relay</div>
       <FieldRowsList rows={relayRows} labelWidth="132px" unitWidth="24px" />
     </div>
   );
@@ -410,10 +410,10 @@ export default function WellPulloutReportSheet({
 
             <div style={S.hdrBar}>1. TO BE FILLED UP BY CONTRACTOR / SITE COORDINATOR</div>
             <div style={S.sec1Grid}>
-              <div style={{ display: 'grid', gap: 2 }}>
+              <div className="x-b9b569">
                 <FieldRowsList rows={sec1Left} labelWidth="130px" unitWidth="0px" />
               </div>
-              <div style={{ display: 'grid', gap: 2 }}>
+              <div className="x-b9b569">
                 <FieldRowsList rows={sec1Right} labelWidth="82px" unitWidth="0px" />
               </div>
             </div>
@@ -429,7 +429,7 @@ export default function WellPulloutReportSheet({
               <div style={S.secLeft}>
                 <div style={S.hdrBar}>2. BEFORE PULL OUT OF PUMP AND MOTOR</div>
                 <div style={S.padCellGrid3}>
-                  <div style={{ fontSize: 8, fontWeight: 700, color: '#334155' }}>Get the following before Pull Out</div>
+                  <div className="x-b0835f">Get the following before Pull Out</div>
                   <div style={S.phaseRow}>
                     <span style={S.phaseLabel}>Flowrate:</span>
                     <div style={S.phaseSlot}>
@@ -499,7 +499,7 @@ export default function WellPulloutReportSheet({
                 <div style={S.hdrBar}>4. BEFORE INSTALLATION PUMP AND MOTOR</div>
                 <div style={S.reminderRow}>
                   <span className="font-bold">Reminder:</span>
-                  <div className="font-bold" style={{ lineHeight: 1.3 }}>
+                  <div className="font-bold x-116212">
                     <div>No corrosion at vertical pipes assembly</div>
                     <div>Electrode shall be cleaned before installation</div>
                     <div>Check condition of electrode wires</div>
@@ -579,7 +579,7 @@ export default function WellPulloutReportSheet({
                 <div style={{ ...S.padCell, borderBottom: B, fontSize: 8, lineHeight: 1.3 }}>
                   <div className="font-bold">* Check if there are leaks on the fittings on the deepwell upon the completion of the activity.</div>
                   <div className="font-bold">* The Contractor should not vacate the area until the leaks are fixed.</div>
-                  <div style={{ color: '#334155', marginTop: 1 }}>Get the following data upon completion of Installation of Pump and Motor</div>
+                  <div className="x-5176be">Get the following data upon completion of Installation of Pump and Motor</div>
                 </div>
                 <div className="grid-2" style={S.zeroGapBorderB}>
                   <div style={S.halfBorderR}>
@@ -660,8 +660,8 @@ export default function WellPulloutReportSheet({
 
         <div style={S.bottomBandCert}>
           <div style={S.performedCol}>
-            <div className="font-bold" style={{ fontSize: 8.5 }}>Performed By:</div>
-            <div className="text-center" style={{ paddingTop: 2 }}>
+            <div className="font-bold x-197b76">Performed By:</div>
+            <div className="text-center x-58d4a7">
               <div style={S.sigLine}>
                 {contractorSigUrl && (
                   <RawImage src={contractorSigUrl} alt="Contractor signature" style={{ ...S.sigImg, maxHeight: 20, display: 'block', margin: '0 auto 1px' }} />
@@ -680,7 +680,7 @@ export default function WellPulloutReportSheet({
       </div>
 
       <div style={S.notesWrap}>
-        <div style={{ fontWeight: 800 }}>NOTES:</div>
+        <div className="x-6b1af0">NOTES:</div>
         <div style={S.notesBody}>
           <strong>Pls Write: OK</strong> - if Voltage and Current Reading is within acceptable range ·{' '}
           <strong>Not Ok</strong> - if Reading is NOT within acceptable range

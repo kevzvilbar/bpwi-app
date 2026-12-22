@@ -47,7 +47,7 @@ export function MonthPickerButton({
   return (
     <span className={['month-picker-btn', className].filter(Boolean).join(' ')} onClick={openPicker}>
       <span aria-hidden="true">{label}</span>
-      <span aria-hidden="true" style={{ fontSize: 10, color: 'var(--text-secondary)' }}>▾</span>
+      <span aria-hidden="true" className="x-2a7153">▾</span>
       <input
         ref={inputRef}
         type="month"

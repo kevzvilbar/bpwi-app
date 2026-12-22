@@ -121,7 +121,7 @@ function SiteFacilityCard({ entry }: { entry: SiteDirectoryEntry }) {
       className={`card site-card${!entry.isActive ? ' is-inactive' : ''}`}
     >
       <div className="row-between-wrap u-gap-6px">
-        <strong style={{ fontSize: 14.5, color: 'var(--text)' }}>{entry.siteName}</strong>
+        <strong className="x-b52446">{entry.siteName}</strong>
         <div className="row-xs u-gap-4px">
           {!entry.isActive && <Badge size="sm" tone="neutral">Inactive</Badge>}
           <Badge size="sm" tone={entry.siteType === 'plant' ? 'info' : 'neutral'}>{typeBadge}</Badge>
@@ -130,7 +130,7 @@ function SiteFacilityCard({ entry }: { entry: SiteDirectoryEntry }) {
       </div>
 
       {entry.notes && (
-        <div className="text-secondary-xs" style={{ lineHeight: 1.35 }}>
+        <div className="text-secondary-xs x-c86ad6">
           {entry.notes}
         </div>
       )}
@@ -156,7 +156,7 @@ function SiteFacilityCard({ entry }: { entry: SiteDirectoryEntry }) {
         </div>
       )}
 
-      <div className="row-between text-secondary-xs tabular-nums" style={{ marginTop: 'auto', paddingTop: 4 }}>
+      <div className="row-between text-secondary-xs tabular-nums x-4e3350">
         <span>
           {status.details.length > 0 ? `${status.details.join(' · ')} · ` : ''}
           {entry.activityCount} log{entry.activityCount === 1 ? '' : 's'} · {entry.stockCount} stock
@@ -253,12 +253,11 @@ export default function SiteDirectoryView({ entries, today, embedded = false }: 
         )}
         <input
           type="search"
-          className="input"
+          className="input x-7d97ac"
           aria-label="Search site or well"
           placeholder="Search plant, well, pumphouse, zone…"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          style={{ flex: '1 1 200px', maxWidth: 320, minWidth: 0, marginLeft: 'auto' }}
         />
       </Toolbar>
 

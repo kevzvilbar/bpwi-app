@@ -47,9 +47,8 @@ export default function PmGensetsModal({
       onClick={onClose}
     >
       <div
-        className="modal-sheet"
+        className="modal-sheet x-709a40"
         onClick={(e) => e.stopPropagation()}
-        style={{ maxWidth: 680, maxHeight: '88vh', overflowY: 'auto', display: 'grid', gap: 12 }}
       >
         <div className="u-5ff2624">
           <h2 id="pm-manage-gensets-title" className="u-font-size-16px-margin-0">

@@ -118,7 +118,7 @@ export function StatStripSkeleton({ count = 4 }: StatStripSkeletonProps) {
       {Array.from({ length: count }).map((_, i) => (
         <div key={i} className="stat-strip-item">
           <Skeleton width="58%" height={11} />
-          <Skeleton width="44%" height={20} style={{ marginTop: 4 }} />
+          <Skeleton width="44%" height={20} className="x-c71373" />
         </div>
       ))}
     </div>
@@ -136,10 +136,10 @@ export function FieldWorkspaceSkeleton({ label = 'Loading field workspace' }: { 
       aria-label={label}
     >
       <span className="sr-only">{label}…</span>
-      <div className="card card-pad-sm" style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+      <div className="card card-pad-sm x-98e5a3">
         <Skeleton width="min(260px, 100%)" height={38} radius={10} />
-        <div style={{ display: 'flex', gap: 8, flex: '1 1 200px', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
-          <Skeleton width="min(180px, 100%)" height={36} style={{ flex: '1 1 140px' }} />
+        <div className="x-5a28ff">
+          <Skeleton width="min(180px, 100%)" height={36} className="x-076256" />
           <Skeleton width={116} height={36} />
         </div>
       </div>

@@ -146,21 +146,21 @@ export default function Generator(p: {
 
   if (!p.canEdit) {
     return (
-      <div className="card" style={{ maxWidth: 720, margin: '16px auto', padding: 20, color: 'var(--text-secondary)' }}>
+      <div className="card x-16263d">
         Only admins and schedulers can generate schedules.
       </div>
     );
   }
 
   return (
-    <div style={{ padding: 14, maxWidth: 860, margin: '0 auto' }}>
-      <div className="card" style={{ padding: 18, display: 'grid', gap: 12 }}>
+    <div className="x-9c2b57">
+      <div className="card x-86c94a">
         <h1 className="page-title">Generate Schedule</h1>
         <p className="u-4882067">
           Repeat a shift cycle across a date range. Use shift codes separated by spaces; use <code>-</code> to leave a day blank.
         </p>
 
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+        <div className="x-f3e26f">
           <label className="u-flex-1-1-160px-font-size-13px">
             From <input type="date" className="input" value={start} onChange={(e) => setStart(e.target.value)} />
           </label>
@@ -174,7 +174,7 @@ export default function Generator(p: {
           <input className="input" placeholder="e.g. 10-7 10-7 12-8 12-8 OFF" value={pattern} onChange={(e) => setPattern(e.target.value)} />
         </label>
 
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', fontSize: 12 }}>
+        <div className="x-d1cd16">
           {p.shifts.map((s) => (
             <button
               key={s.id}
@@ -209,12 +209,12 @@ export default function Generator(p: {
           </span>
         )}
 
-        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-          <label style={{ fontSize: 13, flex: '1 1 200px' }}>
+        <div className="x-18d4ed">
+          <label className="x-b367a2">
             Stagger between operators (days)
             <input type="number" className="input" value={stagger} onChange={(e) => setStagger(+e.target.value)} />
           </label>
-          <label style={{ fontSize: 13, flex: '1 1 220px' }}>
+          <label className="x-4ea4dd">
             Existing entries
             <select className="input" value={mode} onChange={(e) => setMode(e.target.value as 'fill' | 'overwrite')}>
               <option value="fill">Only fill empty days</option>
@@ -223,19 +223,19 @@ export default function Generator(p: {
           </label>
         </div>
 
-        <fieldset style={{ border: '1px solid var(--border)', borderRadius: 8, fontSize: 13, padding: 10 }}>
+        <fieldset className="x-a0969d">
           <legend>
             Operators ({sel.size}/{p.operators.length})
           </legend>
-          <button type="button" className="btn" style={{ marginRight: 6 }} onClick={() => setSel(new Set(p.operators.map((o) => o.id)))}>
+          <button type="button" className="btn x-a36b17" onClick={() => setSel(new Set(p.operators.map((o) => o.id)))}>
             All
           </button>
           <button type="button" className="btn" onClick={() => setSel(new Set())}>
             None
           </button>
-          <div style={{ marginTop: 8, maxHeight: 180, overflow: 'auto', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: '4px 12px' }}>
+          <div className="x-5dc62d">
             {p.operators.map((o) => (
-              <label key={o.id} style={{ display: 'flex', alignItems: 'center', gap: 6, minHeight: 36 }}>
+              <label key={o.id} className="x-caa2b3">
                 <input
                   type="checkbox"
                   checked={sel.has(o.id)}
@@ -256,12 +256,12 @@ export default function Generator(p: {
 
         {/* Live 7-Day Preview */}
         {holidayDateSet.size > 0 && (
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, padding: '8px 10px', borderRadius: 8, background: 'var(--surface-muted)', border: '1px solid var(--border-light)', fontSize: 12.5 }}>
+          <div className="x-8279fe">
             <span>
               <b>{holidayDateSet.size}</b> organization holiday{holidayDateSet.size === 1 ? '' : 's'} fall within {start} – {end}.
             </span>
             {holidayArea && (
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 600, minHeight: 38 }}>
+              <label className="x-5c6b4e">
                 <input type="checkbox" checked={markHolidays} onChange={(e) => setMarkHolidays(e.target.checked)} />
                 Mark holidays as {holidayArea.code} (off/admin)
               </label>
@@ -269,16 +269,16 @@ export default function Generator(p: {
           </div>
         )}
         {valid && previewDays.length > 0 && (
-          <div style={{ overflow: 'auto', border: '1px solid var(--border)', borderRadius: 8 }}>
-            <div style={{ padding: '6px 10px', fontSize: 12, fontWeight: 700, background: 'var(--surface-muted)', borderBottom: '1px solid var(--border)' }}>
+          <div className="x-344861">
+            <div className="x-9a399a">
               Preview (first {previewDays.length} days · {Math.min(5, selectedOps.length)} of {selectedOps.length} operators)
             </div>
-            <table className="data-table" style={{ fontSize: 11.5 }}>
+            <table className="data-table x-556be5">
               <thead>
                 <tr>
-                  <th style={{ textAlign: 'left', padding: '5px 8px', borderBottom: '1px solid var(--border)' }}>Operator</th>
+                  <th className="x-81dc64">Operator</th>
                   {previewDays.map((d) => (
-                    <th key={d} className="tabular-nums" style={{ padding: '5px 6px', borderBottom: '1px solid var(--border)', textAlign: 'center' }}>
+                    <th key={d} className="tabular-nums x-4f07ac">
                       {d.slice(5)}
                     </th>
                   ))}
@@ -287,7 +287,7 @@ export default function Generator(p: {
               <tbody>
                 {selectedOps.slice(0, 5).map((o, idx) => (
                   <tr key={o.id}>
-                    <td style={{ padding: '4px 8px', fontWeight: 600, borderBottom: '1px solid var(--border-light)' }}>{o.full_name}</td>
+                    <td className="x-4303b9">{o.full_name}</td>
                     {previewDays.map((d, i) => {
                       const tk = tokens[(((i + idx * stagger) % tokens.length) + tokens.length) % tokens.length];
                       const s = tk === '-' ? undefined : byCode.get(tk.toUpperCase());

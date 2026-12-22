@@ -142,8 +142,7 @@ export default function MiniLocationMap({
     >
       {fallbackMode ? (
         <div
-          className="gps-locator-box"
-          style={{ height: '100%', border: 'none', borderRadius: 0 }}
+          className="gps-locator-box x-6fab0c"
         >
           <div className="row-sm u-gap-10px">
             <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

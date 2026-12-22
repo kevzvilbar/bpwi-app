@@ -47,11 +47,7 @@ export default function PaviaAssetHealthBoard({
           </div>
         </div>
         <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))',
-            gap: 8,
-          }}
+          className="x-8d468c"
         >
           {stockRunway.map((item) => (
             <div key={item.code} className="field-subpanel stack-xs">
@@ -67,7 +63,7 @@ export default function PaviaAssetHealthBoard({
                         : 'Stock OK'}
                 </Badge>
               </div>
-              <div className="tabular-nums" style={{ fontSize: 15, fontWeight: 800 }}>
+              <div className="tabular-nums x-9f7928">
                 {item.currentBalance} {item.unit}
               </div>
               <div className="text-secondary-xs tabular-nums">

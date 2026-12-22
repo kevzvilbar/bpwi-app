@@ -533,7 +533,7 @@ export default function NwrbSourceSetupModal({
                   Checked sources print this profile&apos;s permittee, address and signatories. Unchecked sources keep their
                   current profile.
                 </div>
-                <div className="stack-xs" style={{ maxHeight: 220, overflowY: 'auto' }}>
+                <div className="stack-xs x-8e1a7d">
                   {sources.length === 0 && <div className="text-secondary-xs">No sources yet. Add them in tab 2.</div>}
                   {sources.map((src) => {
                     const otherProfile =

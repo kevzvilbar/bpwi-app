@@ -265,7 +265,7 @@ export default function RouteBasesManager({
                   <div className="row-wrap u-align-items-center-gap-6px">
                     <strong className="u-font-size-13px">{base.name}</strong>
                     {base.is_default && <Badge tone="ok">Default fallback</Badge>}
-                    <span className="text-secondary-xs" style={{ fontFamily: 'monospace' }}>
+                    <span className="text-secondary-xs x-a93517">
                       {base.lat.toFixed(5)}, {base.lng.toFixed(5)}
                     </span>
                   </div>
@@ -311,7 +311,7 @@ export default function RouteBasesManager({
           </strong>
 
           <div className="row-wrap u-align-items-end-gap-8px">
-            <label className="field-label" style={{ flex: '1 1 180px', minWidth: 0 }}>
+            <label className="field-label x-eebc13">
               <span>Base Name *</span>
               <input
                 className="input"
@@ -387,7 +387,7 @@ export default function RouteBasesManager({
             )}
           </div>
 
-          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, cursor: 'pointer' }}>
+          <label className="x-06b403">
             <input
               type="checkbox"
               checked={isDefaultInput}

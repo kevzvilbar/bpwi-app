@@ -47,7 +47,7 @@ export default async function PaviaPlantCockpitPage({
     !locationsRes.error && pmLocationsReady ? ((locationsRes.data ?? []) as PmLocationRow[]) : [];
 
   return (
-    <div style={{ maxWidth: 1440, margin: '0 auto', padding: '12px 16px 48px' }} className="stack-md">
+    <div className="stack-md x-c4a9ab">
       <ActivitiesPaviaPlantTab
         openReadingOnMount={openReadingOnMount}
         anchorDate={anchorDate}

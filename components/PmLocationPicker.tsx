@@ -173,19 +173,9 @@ export default function PmLocationPicker({
                 </span>
                 <button
                   type="button"
-                  className="pm-chip-remove"
+                  className="pm-chip-remove x-99690d"
                   aria-label={`Remove ${loc}`}
                   onClick={() => removeLocation(loc)}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    padding: 0,
-                    lineHeight: 1,
-                    fontSize: 14,
-                    fontWeight: 800,
-                    color: 'inherit',
-                    cursor: 'pointer',
-                  }}
                 >
                   ×
                 </button>
@@ -229,22 +219,7 @@ export default function PmLocationPicker({
           <div
             id="pm-loc-suggestions"
             role="listbox"
-            style={{
-              position: 'absolute',
-              top: 'calc(100% + 4px)',
-              left: 0,
-              right: 0,
-              zIndex: 30,
-              background: 'var(--surface)',
-              border: '1px solid var(--border)',
-              borderRadius: 8,
-              boxShadow: 'var(--shadow-md)',
-              maxHeight: 196,
-              overflowY: 'auto',
-              padding: 4,
-              display: 'grid',
-              gap: 2,
-            }}
+            className="x-2364da"
           >
             {suggestions.length === 0 ? (
               <div className="u-28edf42">
@@ -283,7 +258,7 @@ export default function PmLocationPicker({
                     }}
                   >
                     <span>{opt.name}</span>
-                    <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-muted)' }}>
+                    <span className="x-4bdc3d">
                       {formatSiteTypeBadge(opt)}
                     </span>
                   </button>
@@ -295,22 +270,14 @@ export default function PmLocationPicker({
       </div>
 
       {(rejectedMsg || noMatchWhileTyping) && (
-        <div style={{ fontSize: 11.5, color: 'var(--danger)', fontWeight: 600 }}>
+        <div className="x-9ec0d1">
           {rejectedMsg || `No saved area/site matches "${trimmedQuery}". Pick a saved suggestion or add it in Manage list / Settings first.`}
         </div>
       )}
 
       {showSplitOption && (
         <label
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 7,
-            fontSize: 12,
-            color: 'var(--text-secondary)',
-            cursor: 'pointer',
-            flexWrap: 'wrap',
-          }}
+          className="x-ce2576"
         >
           <input
             type="checkbox"
@@ -320,21 +287,13 @@ export default function PmLocationPicker({
           <span>Create one task per location (track each one&apos;s status separately)</span>
           {splitLocations && selected.length > 1 && (
             <span
-              style={{
-                padding: '1px 7px',
-                borderRadius: 999,
-                fontSize: 11,
-                fontWeight: 700,
-                background: 'var(--info-bg)',
-                color: 'var(--info-fg)',
-                border: '1px solid var(--info-border)',
-              }}
+              className="x-1c0b1f"
             >
               → {selected.length} separate tasks per date
             </span>
           )}
           {splitLocations && selected.length <= 1 && (
-            <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>(pick 2+ locations above)</span>
+            <span className="x-5b26bf">(pick 2+ locations above)</span>
           )}
         </label>
       )}

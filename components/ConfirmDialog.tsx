@@ -54,10 +54,10 @@ export default function ConfirmDialog({
         <h2 id="confirm-dialog-title" className="u-font-size-17px-margin-0">
           {title}
         </h2>
-        <p style={{ margin: 0, fontSize: 13.5, color: 'var(--text-secondary)', lineHeight: 1.45 }}>
+        <p className="x-c17ed0">
           {description}
         </p>
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
+        <div className="x-6d84bd">
           <button type="button" className="btn" disabled={busy} onClick={onCancel}>
             {cancelLabel}
           </button>

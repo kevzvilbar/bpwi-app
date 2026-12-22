@@ -27,7 +27,7 @@ export default function PmActivityTypesModal({
       aria-labelledby="edit-acts-title"
       onClick={() => !savingActs && setEditActsOpen(false)}
     >
-      <div className="modal-sheet" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 640, display: 'grid', gap: 12 }}>
+      <div className="modal-sheet x-e182dd" onClick={(e) => e.stopPropagation()}>
         <div className="u-5ff2624">
           <h2 id="edit-acts-title" className="u-font-size-17px-margin-0">
             Edit PM Activity Names &amp; Colors
@@ -51,18 +51,11 @@ export default function PmActivityTypesModal({
           </button>
         </div>
 
-        <div style={{ display: 'grid', gap: 8, maxHeight: '58vh', overflow: 'auto', paddingRight: 4 }}>
+        <div className="x-8051e7">
           {actDraft.map((a, i) => (
             <div
               key={`${a.code}-${i}`}
-              style={{
-                display: 'grid',
-                gap: 8,
-                padding: '8px 10px',
-                background: 'var(--surface-muted)',
-                borderRadius: 8,
-                border: '1px solid var(--border-light)',
-              }}
+              className="x-e502c3"
             >
               <div className="u-f1fe4eb">
                 <input
@@ -72,7 +65,7 @@ export default function PmActivityTypesModal({
                   onChange={(e) =>
                     setActDraft((list) => list.map((x, j) => (j === i ? { ...x, color: e.target.value } : x)))
                   }
-                  style={{ width: 36, height: 30, padding: 0, border: '1px solid var(--border)', borderRadius: 6, cursor: 'pointer', flexShrink: 0 }}
+                  className="x-faf36a"
                 />
                 <span
                   style={{

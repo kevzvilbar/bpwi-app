@@ -60,28 +60,20 @@ export default function PendingApproval({
   }
 
   return (
-    <div style={{ minHeight: '72vh', display: 'grid', placeItems: 'center', padding: 20 }}>
+    <div className="x-1797cd">
       <div
-        className="card"
+        className="card x-88163b"
         role="status"
-        style={{
-          maxWidth: 460,
-          width: '100%',
-          padding: 24,
-          display: 'grid',
-          gap: 12,
-          border: '1px solid var(--warn-border)',
-        }}
       >
         <div>
           <Badge tone="warn">Pending Approval</Badge>
         </div>
-        <h1 className="page-title" style={{ fontSize: 19 }}>Account waiting for administrator approval</h1>
+        <h1 className="page-title x-cbe998">Account waiting for administrator approval</h1>
         <p className="u-5498348">
           Hi <b>{userName || userEmail || 'there'}</b>
           {userEmail && userName ? ` (${userEmail})` : ''}, your account has been created but has not been activated yet.
         </p>
-        <p style={{ margin: 0, fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+        <p className="x-dbce1e">
           Please ask a BP Waterworks administrator to open <b>Menu → Operators, Users &amp; Setup → Users &amp; roles</b> to link your operator profile and approve your account.
         </p>
         <div className="u-2860d41">

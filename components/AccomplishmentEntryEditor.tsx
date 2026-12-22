@@ -32,14 +32,7 @@ export default function AccomplishmentEntryEditor({ entries, isLocked, onUpdate,
         {entries.map((row, idx) => (
           <div
             key={`m-${row.id}`}
-            style={{
-              border: '1px solid var(--border)',
-              borderRadius: 8,
-              padding: 10,
-              background: 'var(--surface-muted)',
-              display: 'grid',
-              gap: 8,
-            }}
+            className="x-aec768"
           >
             <div className="u-2efdb64">
               <strong className="u-font-size-12px">
@@ -49,16 +42,15 @@ export default function AccomplishmentEntryEditor({ entries, isLocked, onUpdate,
               {!isLocked && (
                 <button
                   type="button"
-                  className="btn"
-                  style={{ padding: '2px 8px', fontSize: 12, color: 'var(--danger)' }}
+                  className="btn x-7048da"
                   onClick={() => onRemove(idx)}
                 >
                   Remove
                 </button>
               )}
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 90px', gap: 8 }}>
-              <label style={{ fontSize: 11.5, minWidth: 0 }}>
+            <div className="x-6d42b2">
+              <label className="x-699506">
                 Form Column
                 <select
                   className="input u-min-width-0"
@@ -85,7 +77,7 @@ export default function AccomplishmentEntryEditor({ entries, isLocked, onUpdate,
                   </optgroup>
                 </select>
               </label>
-              <label style={{ fontSize: 11.5, minWidth: 0 }}>
+              <label className="x-699506">
                 Others
                 <input
                   className="input"
@@ -97,34 +89,34 @@ export default function AccomplishmentEntryEditor({ entries, isLocked, onUpdate,
               </label>
             </div>
             <div className="entry-location-grid">
-              <label className="entry-site-field" style={{ fontSize: 11.5 }}>
+              <label className="entry-site-field x-556be5">
                 Project / Site
                 <input className="input" disabled={isLocked} value={row.location_project} onChange={(e) => onUpdate(idx, { location_project: e.target.value })} />
               </label>
-              <label style={{ fontSize: 11.5 }}>
+              <label className="x-556be5">
                 PH
                 <input className="input" disabled={isLocked} value={row.location_ph} onChange={(e) => onUpdate(idx, { location_ph: e.target.value })} />
               </label>
-              <label style={{ fontSize: 11.5 }}>
+              <label className="x-556be5">
                 BLK
                 <input className="input" disabled={isLocked} value={row.location_blk} onChange={(e) => onUpdate(idx, { location_blk: e.target.value })} />
               </label>
-              <label style={{ fontSize: 11.5 }}>
+              <label className="x-556be5">
                 LOT
                 <input className="input" disabled={isLocked} value={row.location_lot} onChange={(e) => onUpdate(idx, { location_lot: e.target.value })} />
               </label>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
-              <label style={{ fontSize: 11.5, minWidth: 0 }}>
+            <div className="x-73bde2">
+              <label className="x-699506">
                 Time Started
                 <input className="input" disabled={isLocked} placeholder="3:10 PM" value={row.time_started} onChange={(e) => onUpdate(idx, { time_started: e.target.value })} />
               </label>
-              <label style={{ fontSize: 11.5, minWidth: 0 }}>
+              <label className="x-699506">
                 Time Finished
                 <input className="input" disabled={isLocked} placeholder="3:54 PM" value={row.time_finished} onChange={(e) => onUpdate(idx, { time_finished: e.target.value })} />
               </label>
             </div>
-            <label style={{ fontSize: 11.5 }}>
+            <label className="x-556be5">
               Remarks
               <input className="input" disabled={isLocked} placeholder="Well / site status, FM & PG readings..." value={row.remarks} onChange={(e) => onUpdate(idx, { remarks: e.target.value })} />
             </label>
@@ -137,16 +129,16 @@ export default function AccomplishmentEntryEditor({ entries, isLocked, onUpdate,
         <table>
           <thead>
             <tr>
-              <th style={{ minWidth: 185 }}>Form Column</th>
-              <th style={{ width: 92 }} title="Others (Specify) code">Code</th>
-              <th style={{ width: 140 }}>Project / Site</th>
+              <th className="x-a0b8bc">Form Column</th>
+              <th className="x-5d249a" title="Others (Specify) code">Code</th>
+              <th className="x-0ff0f3">Project / Site</th>
               <th className="u-width-68px">PH</th>
               <th className="u-width-68px">BLK</th>
               <th className="u-width-68px">LOT</th>
               <th className="u-width-100px">Started</th>
               <th className="u-width-100px">Finished</th>
-              <th style={{ minWidth: 220 }}>Remarks</th>
-              <th style={{ width: 42 }}></th>
+              <th className="x-6c98a1">Remarks</th>
+              <th className="x-408160"></th>
             </tr>
           </thead>
           <tbody>
@@ -248,13 +240,12 @@ export default function AccomplishmentEntryEditor({ entries, isLocked, onUpdate,
                     onChange={(e) => onUpdate(idx, { remarks: e.target.value })}
                   />
                 </td>
-                <td style={{ textAlign: 'center' }}>
+                <td className="x-72a68a">
                   {!isLocked && (
                     <button
                       type="button"
-                      className="btn btn-danger-soft"
+                      className="btn btn-danger-soft x-e49af4"
                       aria-label={`Remove row ${idx + 1}`}
-                      style={{ minHeight: 34, width: 34, padding: 0 }}
                       onClick={() => onRemove(idx)}
                       title="Remove row"
                     >

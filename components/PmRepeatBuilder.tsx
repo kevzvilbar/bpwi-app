@@ -73,18 +73,11 @@ export default function PmRepeatBuilder({
 
   return (
     <div
-      style={{
-        border: '1px solid var(--border)',
-        borderRadius: 8,
-        padding: 10,
-        background: 'var(--surface-muted)',
-        display: 'grid',
-        gap: 10,
-      }}
+      className="x-c5749c"
     >
       {/* Top Row: Repeat Preset + Ends Mode */}
       <div style={{ display: 'grid', gridTemplateColumns: isRepeating ? 'repeat(auto-fit, minmax(210px, 1fr))' : '1fr', gap: 10 }}>
-        <label style={{ fontSize: 12.5, display: 'grid', gap: 4, alignContent: 'start' }}>
+        <label className="x-825412">
           <span className="u-color-var-text-font-weight-700">Repeat</span>
           <select
             aria-label="Repeat preset"
@@ -114,12 +107,7 @@ export default function PmRepeatBuilder({
               <div
                 role="group"
                 aria-label="Repeat end mode"
-                style={{
-                  display: 'inline-flex',
-                  border: '1px solid var(--border)',
-                  borderRadius: 6,
-                  overflow: 'hidden',
-                }}
+                className="x-054d1b"
               >
                 {(['date', 'count'] as const).map((m) => {
                   const active = recurrence.endMode === m;
@@ -191,12 +179,11 @@ export default function PmRepeatBuilder({
                   aria-label="Number of occurrences"
                   min={2}
                   max={PM_MAX_OCCURRENCES}
-                  className="input"
-                  style={{ width: 92, fontWeight: 700, textAlign: 'center' }}
+                  className="input x-1ef171"
                   value={recurrence.count}
                   onChange={(e) => patch({ count: Math.min(PM_MAX_OCCURRENCES, Math.max(2, Number(e.target.value) || 2)) })}
                 />
-                <span style={{ fontSize: 12.5, color: 'var(--text-secondary)', fontWeight: 600 }}>occurrences</span>
+                <span className="x-573717">occurrences</span>
               </div>
             )}
           </div>
@@ -206,14 +193,7 @@ export default function PmRepeatBuilder({
       {/* Custom Recurrence Builder */}
       {recurrence.mode === 'custom' && (
         <div
-          style={{
-            border: '1px solid var(--border-light)',
-            borderRadius: 6,
-            padding: 10,
-            background: 'var(--surface)',
-            display: 'grid',
-            gap: 8,
-          }}
+          className="x-eec6d6"
         >
           <div className="u-1a87edb">
             <span className="u-a65ae36">Repeat every</span>
@@ -222,8 +202,7 @@ export default function PmRepeatBuilder({
               aria-label="Custom repeat interval"
               min={1}
               max={PM_CUSTOM_UNIT_MAX[recurrence.customUnit]}
-              className="input"
-              style={{ width: 76, fontWeight: 700, textAlign: 'center' }}
+              className="input x-f3e9fc"
               value={recurrence.customInterval}
               onChange={(e) => {
                 const max = PM_CUSTOM_UNIT_MAX[recurrence.customUnit];
@@ -254,7 +233,7 @@ export default function PmRepeatBuilder({
 
           {recurrence.customUnit === 'day' && (
             <div className="u-e773c31">
-              <span style={{ fontSize: 11.5, color: 'var(--text-muted)', fontWeight: 600 }}>Quick intervals:</span>
+              <span className="x-12b860">Quick intervals:</span>
               {PM_DAY_INTERVAL_PRESETS.map((days) => {
                 const active = recurrence.customInterval === days;
                 return (
@@ -278,7 +257,7 @@ export default function PmRepeatBuilder({
 
           {recurrence.customUnit === 'week' && (
             <div className="u-display-grid-gap-4px">
-              <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text-secondary)' }}>Repeat on:</span>
+              <span className="x-beea42">Repeat on:</span>
               <div className="u-2075ffb">
                 {PM_WEEKDAY_INITIALS.map((initial, dow) => {
                   const active = recurrence.customWeekDays.includes(dow);
@@ -312,7 +291,7 @@ export default function PmRepeatBuilder({
 
           {recurrence.customUnit === 'month' && (
             <div className="u-display-grid-gap-6px">
-              <label style={{ display: 'grid', gap: 4, fontSize: 11.5, fontWeight: 700, color: 'var(--text-secondary)' }}>
+              <label className="x-e9c52c">
                 Monthly pattern:
                 <select
                   aria-label="Monthly repeat pattern"
@@ -365,23 +344,14 @@ export default function PmRepeatBuilder({
       {/* Sunday Handling Rule */}
       {isRepeating && (
         <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            gap: 8,
-            flexWrap: 'wrap',
-            paddingTop: 6,
-            borderTop: '1px solid var(--border-light)',
-          }}
+          className="x-55b79c"
         >
           <label htmlFor="pm-sunday-rule" className="u-c289188">
             If a date falls on Sunday:
           </label>
           <select
             id="pm-sunday-rule"
-            className="input"
-            style={{ width: 'auto', fontSize: 12 }}
+            className="input x-4b5e6e"
             value={recurrence.sundayRule}
             onChange={(e) => patch({ sundayRule: e.target.value as PmSundayRule })}
           >
@@ -394,17 +364,17 @@ export default function PmRepeatBuilder({
 
       {/* Live Preview Summary & Chips */}
       {!isRepeating ? (
-        <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+        <div className="x-3c82d2">
           Single task. Choose a repeat rule above (options adapt to your start date), or select <b>Custom…</b> for intervals like every 60 days or every 2nd Friday.
         </div>
       ) : dates.length === 0 ? (
-        <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--danger)' }}>
+        <div className="x-c8d5b6">
           No valid dates generated — ensure the end date is on or after the start date (or adjust the Sunday skip rule).
         </div>
       ) : (
         <div className="u-display-grid-gap-6px">
           <div className="u-5ff2624">
-            <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--teal)' }}>
+            <span className="x-ab56ba">
               {ruleLabel} → {dates.length} {dates.length === 1 ? 'task' : 'tasks'}
               {recurrence.endMode === 'count' ? ` • ends ${formatPmShortChipDate(dates[dates.length - 1], startYear)}` : ''}
             </span>
@@ -412,23 +382,14 @@ export default function PmRepeatBuilder({
               <button
                 type="button"
                 onClick={() => setShowAllDates((s) => !s)}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  padding: 0,
-                  fontSize: 11.5,
-                  fontWeight: 700,
-                  color: 'var(--primary)',
-                  cursor: 'pointer',
-                  textDecoration: 'underline',
-                }}
+                className="x-b5b95e"
               >
                 {showAllDates ? 'Collapse dates' : `Show all ${dates.length} dates`}
               </button>
             )}
           </div>
 
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, maxHeight: 110, overflowY: 'auto' }}>
+          <div className="x-d668df">
             {shownDates.map((dStr) => {
               const isSun = getIsoDateUtcDow(dStr) === 0;
               const holiday = holidayByDate.get(dStr);
@@ -456,7 +417,7 @@ export default function PmRepeatBuilder({
               );
             })}
             {extraCount > 0 && (
-              <span style={{ padding: '2px 6px', fontSize: 11, fontWeight: 700, color: 'var(--teal)' }}>
+              <span className="x-ddc2d2">
                 +{extraCount} more
               </span>
             )}

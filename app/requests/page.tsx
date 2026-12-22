@@ -218,7 +218,7 @@ export default async function RequestsPage() {
   return (
     <div className="u-display-grid-gap-12px">
       {profile.isAdmin && (
-        <div style={{ maxWidth: 1100, width: '100%', margin: '0 auto', padding: '14px 14px 0' }}>
+        <div className="x-89ab1a">
           <div
             className="card"
             style={{
@@ -240,7 +240,7 @@ export default async function RequestsPage() {
                 <>Looking for new user sign-ups or role assignments? Manage them under <strong>Users &amp; roles</strong>.</>
               )}
             </span>
-            <Link href="/operators" className="btn btn-primary" style={{ textDecoration: 'none', fontSize: 12.5 }}>
+            <Link href="/operators" className="btn btn-primary x-20af25">
               Open Users &amp; Roles →
             </Link>
           </div>

@@ -53,7 +53,7 @@ export function GensetListCard(p: GensetListCardProps) {
       (p.editStatus === 'active' ? p.editLocation.trim() : '') !== (g.current_location ?? ''));
 
   return (
-    <div className="card" style={{ padding: 10, display: 'grid', gap: 8 }}>
+    <div className="card x-9cbad2">
       {!p.isEditing ? (
         <div className="u-5ff2624">
           <div className="u-display-grid-gap-2px">
@@ -90,8 +90,7 @@ export function GensetListCard(p: GensetListCardProps) {
                 </button>
                 <button
                   type="button"
-                  className="btn"
-                  style={{ padding: '4px 9px', fontSize: 12, color: 'var(--danger)' }}
+                  className="btn x-8eb8ca"
                   disabled={p.busy}
                   onClick={p.onRequestDelete}
                 >
@@ -205,8 +204,8 @@ export function GensetListCard(p: GensetListCardProps) {
       )}
 
       {p.showHistory && (
-        <div style={{ borderTop: '1px solid var(--border-light)', paddingTop: 6, fontSize: 12, display: 'grid', gap: 4 }}>
-          <strong style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>Assignment &amp; Relocation History</strong>
+        <div className="x-19499c">
+          <strong className="x-c87c7a">Assignment &amp; Relocation History</strong>
           {p.loadingHistory ? (
             <span className="u-color-var-text-muted">Loading…</span>
           ) : p.assignments.length > 0 ? (

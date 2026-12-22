@@ -48,7 +48,7 @@ export default function KpiOperatorScorecard({ periodDays, operatorRows }: KpiOp
                   </td>
                   <td className="tabular-nums text-right u-white-space-nowrap">{r.dutyDays}d / {r.dutyHours}h</td>
                   <td className="tabular-nums text-right font-bold u-white-space-nowrap">
-                    {r.actCount} <span className="text-secondary-xs" style={{ fontWeight: 400 }}>({r.verifiedActs} ✓)</span>
+                    {r.actCount} <span className="text-secondary-xs x-1c653f">({r.verifiedActs} ✓)</span>
                   </td>
                   <td className="tabular-nums text-right u-white-space-nowrap">
                     {r.compliance && r.compliance.loggedDays > 0 ? (
@@ -123,9 +123,9 @@ export default function KpiOperatorScorecard({ periodDays, operatorRows }: KpiOp
           </tbody>
         </table>
       </div>
-      <div className="responsive-cards kpi-leader-cards" style={{ padding: 10 }}>
+      <div className="responsive-cards kpi-leader-cards x-801160">
         {operatorRows.length === 0 ? (
-          <div className="text-center text-secondary-sm" style={{ padding: 16 }}>
+          <div className="text-center text-secondary-sm x-872b66">
             No operator KPI data found for this {periodDays}-day window.
           </div>
         ) : (
@@ -136,7 +136,7 @@ export default function KpiOperatorScorecard({ periodDays, operatorRows }: KpiOp
                   <div className="font-bold truncate u-font-size-13-5px">{r.op.full_name}</div>
                   {r.op.position && <div className="text-secondary-xs truncate">{r.op.position}</div>}
                 </div>
-                <div className="tabular-nums text-right" style={{ fontSize: 12.5, flexShrink: 0 }} title="Activities logged (verified)">
+                <div className="tabular-nums text-right x-5123b2" title="Activities logged (verified)">
                   <span className="font-bold">{r.actCount}</span>{' '}
                   <span className="text-secondary-xs">({r.verifiedActs} ✓)</span>
                 </div>

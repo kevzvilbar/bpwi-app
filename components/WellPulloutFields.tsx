@@ -165,7 +165,7 @@ export default function WellPulloutFields({
     compactCols = false,
   ) => (
     <div className="u-display-grid-gap-4px">
-      <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text)' }}>{title}</span>
+      <span className="x-05a802">{title}</span>
       <div
         style={{
           display: 'grid',
@@ -241,7 +241,7 @@ export default function WellPulloutFields({
         {text.startsWith('OK') || text.startsWith('NOT OK') ? `Auto: ${text}` : text}
       </span>
     ) : (
-      <span style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>
+      <span className="x-0c1f38">
         {text.endsWith('—') ? text : 'Auto result appears once all 3 readings are entered'}
       </span>
     );
@@ -369,7 +369,7 @@ export default function WellPulloutFields({
           ])}
         </div>
         <div style={SUBHEADER_STYLE}>Installed Pump &amp; Motor Details</div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, fontSize: 11.5, color: 'var(--text)' }}>
+        <div className="x-f93018">
           <label className="u-0aef788">
             <input
               type="checkbox"
@@ -443,7 +443,7 @@ export default function WellPulloutFields({
           )}
           {renderEquipStatus('Motor Status', 'installMotorStatus')}
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 10 }}>
+        <div className="x-c24f2e">
           <div className="u-36aadf9">
             {renderTriplet(
               'Before Splicing IR (≥ 100 MΩ)',
@@ -507,23 +507,14 @@ export default function WellPulloutFields({
           ['(L1) V', '(L2) V', '(L3) V'],
           ['231', '233', '235'],
         )}
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', fontSize: 11 }}>
+        <div className="x-35a812">
           <span className="u-color-var-text-muted">Auto-checked acceptance:</span>
           {autoBadge(`IR ≥ 2 MΩ: ${accept.ir2Meg || '—'}`, accept.ir2Meg === 'YES')}
           {autoBadge(`Current unbalance ≤ 14%: ${accept.currentUnbalance || '—'}`, accept.currentUnbalance === 'YES')}
           {autoBadge(`Voltage ±10% of 230 V: ${accept.voltageVariation || '—'}`, accept.voltageVariation === 'YES')}
         </div>
         <label
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-            fontSize: 11.5,
-            fontWeight: 600,
-            color: 'var(--text)',
-            paddingTop: 4,
-            cursor: 'pointer',
-          }}
+          className="x-440bd7"
         >
           <input
             type="checkbox"
@@ -546,7 +537,7 @@ export default function WellPulloutFields({
             ])}
           </div>
         ) : (
-          <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+          <div className="x-5b26bf">
             Reusing Section 3 Riser Pipe &amp; Motor Control specs automatically
             {reusedSummary ? ` (${reusedSummary})` : ''}.
           </div>

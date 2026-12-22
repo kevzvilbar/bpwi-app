@@ -98,7 +98,7 @@ export default function SignaturePadModal({
         <SignatureCaptureControl value={draft} onChange={setDraft} disabled={busy} />
 
         {!saveToProfile && allowSaveToProfileToggle && (
-          <label className="row-xs text-xs font-bold" style={{ gap: 6 }}>
+          <label className="row-xs text-xs font-bold x-63af93">
             <input
               type="checkbox"
               checked={alsoSaveProfile}

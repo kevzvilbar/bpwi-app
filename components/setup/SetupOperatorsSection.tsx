@@ -187,7 +187,7 @@ export function SetupOperatorsDesktopTable(p: {
                 </Badge>
               </td>
               <td className="text-right u-white-space-nowrap">
-                <div className="row-xs" style={{ justifyContent: 'flex-end' }}>
+                <div className="row-xs x-5b7123">
                   <Button size="sm" onClick={() => p.onEdit(o, i)}>
                     Edit
                   </Button>
@@ -248,7 +248,7 @@ export function SetupOperatorSlideOver(p: {
           {editingOp?.draft.id && editingOp.index !== null && (
             <Button
               size="sm"
-              style={{ marginRight: 'auto' }}
+              className="x-1c1322"
               disabled={p.busy === 'op-drawer' || p.busy === `o${editingOp.index}`}
               onClick={() => {
                 const targetIdx = editingOp.index!;

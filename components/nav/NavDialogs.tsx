@@ -94,7 +94,7 @@ export function NavDialogs(p: NavDialogsProps) {
           </>
         }
       >
-        <p className="text-secondary-sm" style={{ margin: 0, lineHeight: 1.45 }}>
+        <p className="text-secondary-sm x-92bea9">
           {p.signOutConfirmSummary !== null ? describeSignOutOfflineWarning(p.signOutConfirmSummary) : ''}
         </p>
       </Modal>

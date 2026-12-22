@@ -86,8 +86,7 @@ export function GensetRegisterForm(p: GensetRegisterFormProps) {
   return (
     <form
       onSubmit={p.onSubmit}
-      className="card"
-      style={{ padding: 10, display: 'grid', gap: 8, background: 'var(--surface-muted)' }}
+      className="card x-64d9cd"
     >
       <div className="u-font-size-12-5px-font-weight-700">Register Genset</div>
       <div className="u-bf2d2df">
@@ -163,7 +162,7 @@ export function GensetRegisterForm(p: GensetRegisterFormProps) {
         </label>
       </div>
       <div className="u-5ff2624">
-        <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+        <span className="x-3c82d2">
           Active gensets require an allowed host site (respecting each facility&apos;s capacity). Non-active units stay in Yard / Standby.
         </span>
         <div className="u-2075ffb">
@@ -209,8 +208,7 @@ export function GensetSwapForm(p: GensetSwapFormProps) {
   return (
     <form
       onSubmit={p.onSubmit}
-      className="card"
-      style={{ padding: 10, display: 'grid', gap: 8, borderColor: 'var(--accent)', background: 'var(--surface)' }}
+      className="card x-bbaea6"
     >
       <div className="u-font-size-12-5px-font-weight-700">Atomic Swap Between Two Active Sites</div>
       <div className="u-05c4c76">

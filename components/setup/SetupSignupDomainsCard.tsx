@@ -40,7 +40,7 @@ export function SetupSignupDomainsCard(p: SetupSignupDomainsCardProps) {
   }
 
   return (
-    <div className="card" style={{ padding: 12, marginBottom: 10, display: 'grid', gap: 6 }}>
+    <div className="card x-ae056e">
       <div className="u-5ff2624">
         <strong className="u-font-size-13px">Sign-Up Access &amp; Domain Allowlist</strong>
         <span className="u-567f4b5">
@@ -49,8 +49,7 @@ export function SetupSignupDomainsCard(p: SetupSignupDomainsCardProps) {
       </div>
       <div className="u-1a87edb">
         <input
-          className="input"
-          style={{ flex: '1 1 260px', minWidth: 200 }}
+          className="input x-bec186"
           aria-label="Approved sign-up email domains"
           placeholder="e.g. bpwaterworks.com, partner.org"
           value={signupDomainsText}
@@ -74,7 +73,7 @@ export function SetupSignupDomainsCard(p: SetupSignupDomainsCardProps) {
           {signupDomainsErr}
         </div>
       )}
-      <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
+      <div className="x-c87c7a">
         Production tip: keep <b>Confirm email</b> enabled in Supabase Auth when using domain allowlists, or disable public sign-ups in Supabase Auth for invite-only access.
       </div>
     </div>
@@ -179,7 +178,7 @@ export function SetupDeleteConfirmModal(p: {
           <button className="btn" onClick={p.onCancel}>
             Cancel
           </button>
-          <button className="btn" style={{ background: 'var(--danger)', borderColor: 'var(--danger)', color: '#fff' }} onClick={p.onConfirm}>
+          <button className="btn x-fc7b68" onClick={p.onConfirm}>
             Delete
           </button>
         </div>

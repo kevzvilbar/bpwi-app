@@ -258,7 +258,7 @@ export default function JobOrdersTab({
 
   return (
     <div className="u-display-grid-gap-12px">
-      <div className="card" style={{ padding: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+      <div className="card x-539cf4">
         <SegmentedTabs
           ariaLabel="Job order filter"
           size="sm"
@@ -298,7 +298,7 @@ export default function JobOrdersTab({
           onEditJobOrder={onEditJobOrder} onReopenJobOrder={onReopenJobOrder} onPrintJobOrder={onPrintJobOrder}
         />
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 330px), 1fr))', gap: 12 }}>
+        <div className="x-340ade">
           {filteredJobOrders.map((jo) => {
             const area = jo.area_code_id ? areaBy.get(jo.area_code_id) : undefined;
             const crew = (jo.assigned_operator_ids ?? []).map((id) => opBy.get(id)?.full_name).filter(Boolean);
@@ -339,7 +339,7 @@ export default function JobOrdersTab({
                   </div>
                 </div>
 
-                <div style={{ fontSize: 14.5, fontWeight: 700 }}>{jo.title}</div>
+                <div className="x-12cb75">{jo.title}</div>
                 <div className="u-567f4b5">
                   {area ? `${area.code}${area.name ? ` · ${area.name}` : ''}` : 'General'}
                   {jo.site_or_well ? ` · ${jo.site_or_well}` : ''}
@@ -356,11 +356,11 @@ export default function JobOrdersTab({
                 {jo.description && <div className="u-font-size-12-5px">{jo.description}</div>}
                 {attemptsByJoId && <JobOrderAttemptsList attempts={attemptsByJoId.get(jo.id) ?? []} opBy={opBy} />}
                 {jo.tat_justification && (
-                  <div style={{ fontSize: 12, padding: '5px 8px', borderRadius: 6, background: 'var(--warn-bg)', color: 'var(--warn-fg)' }}>
+                  <div className="x-180261">
                     <b>TAT Justification:</b> {jo.tat_justification}
                   </div>
                 )}
-                <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', display: 'grid', gap: 2 }}>
+                <div className="x-08c00b">
                   <div className="u-f50ada0">
                     <span>SLA Target: <b>{slaTargetText}</b></span>
                     <span style={{ color: slaDetailColor, fontWeight: 700 }}>{slaStatus.detailLabel}</span>
@@ -371,7 +371,7 @@ export default function JobOrdersTab({
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', borderTop: '1px solid var(--border-light)', paddingTop: 8, marginTop: 'auto' }}>
+                <div className="x-66e1be">
                   {canLogActivity && (jo.status === 'pending' || jo.status === 'in_progress') && (
                     <button
                       type="button"
@@ -399,7 +399,7 @@ export default function JobOrdersTab({
                     <button type="button" className="btn u-font-size-12px" onClick={() => void updateJobOrderStatus(jo, 'in_progress')}>Return</button>
                   )}
                   {canCompleteJo && (
-                    <button type="button" className="btn" onClick={() => { if (slaStatus.isOverdue) { setOverdueReason(''); setOverdueModalJo(jo); } else { void updateJobOrderStatus(jo, 'completed'); } }} style={{ fontSize: 12, color: 'var(--ok-fg)', borderColor: 'var(--ok-border)' }}>
+                    <button type="button" className="btn x-d7cb5c" onClick={() => { if (slaStatus.isOverdue) { setOverdueReason(''); setOverdueModalJo(jo); } else { void updateJobOrderStatus(jo, 'completed'); } }}>
                       Complete JO
                     </button>
                   )}
@@ -420,23 +420,22 @@ export default function JobOrdersTab({
       {/* Overdue SLA TAT Justification Prompt */}
       {overdueModalJo && (
         <div className="modal-overlay no-print" role="dialog" aria-modal="true" onClick={() => !completingJo && setOverdueModalJo(null)}>
-          <form className="modal-sheet" onClick={(e) => e.stopPropagation()} onSubmit={confirmOverdueCompletion} style={{ maxWidth: 440, display: 'grid', gap: 10 }}>
+          <form className="modal-sheet x-33d6e3" onClick={(e) => e.stopPropagation()} onSubmit={confirmOverdueCompletion}>
             <div className="u-2efdb64">
               <h2 className="u-font-size-16px-margin-0">Complete Past-SLA Job Order</h2>
               <button type="button" className="btn" onClick={() => setOverdueModalJo(null)} disabled={completingJo}>✕</button>
             </div>
-            <p style={{ margin: 0, fontSize: 12.5, color: 'var(--warn-fg)', background: 'var(--warn-bg)', padding: '8px 10px', borderRadius: 6 }}>
+            <p className="x-cb3488">
               <b>{overdueModalJo.jo_number}</b> passed its SLA deadline ({fmtDateTimeManila(overdueModalJo.deadline)}). Add a turnaround delay justification if applicable.
             </p>
-            <label style={{ display: 'grid', gap: 4, fontSize: 12.5, fontWeight: 600 }}>
+            <label className="x-cb11a4">
               TAT Delay Justification (optional)
               <textarea
-                className="input"
+                className="input x-282557"
                 rows={3}
                 value={overdueReason}
                 onChange={(e) => setOverdueReason(e.target.value)}
                 placeholder="e.g. Awaited customer gate access / spare valve delivery…"
-                style={{ minHeight: 72 }}
               />
             </label>
             <div className="u-116a793">
@@ -463,16 +462,15 @@ export default function JobOrdersTab({
         return (
         <div className="modal-overlay no-print" role="dialog" aria-modal="true" onClick={() => !savingJo && setJoModalOpen(false)}>
           <form
-            className="modal-sheet"
+            className="modal-sheet x-b9101a"
             onClick={(e) => e.stopPropagation()}
             onSubmit={handleCreateJobOrder}
-            style={{ maxWidth: 580, display: 'flex', flexDirection: 'column', overflow: 'hidden', padding: 0 }}
           >
-            <div style={{ flexShrink: 0, display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 18px 12px', borderBottom: '1px solid var(--border-light)', background: 'var(--surface)' }}>
+            <div className="x-146ad0">
               <h2 className="u-font-size-17px-margin-0">Dispatch Field Job Order</h2>
               <button type="button" className="btn" onClick={() => setJoModalOpen(false)} aria-label="Close">✕</button>
             </div>
-            <div style={{ flex: '1 1 auto', overflowY: 'auto', minHeight: 0, padding: '14px 18px', display: 'grid', gap: 10 }}>
+            <div className="x-ba9903">
             <label className="u-d9f0580">
               Job Order Task / SLA Standard
               <select className="input" value={joSlaId} onChange={(e) => applySlaPreset(e.target.value)}>
@@ -485,7 +483,7 @@ export default function JobOrdersTab({
               </select>
             </label>
             {activeSla && (
-              <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', padding: '6px 9px', borderRadius: 6, background: 'var(--surface-muted)', border: '1px solid var(--border-light)' }}>
+              <div className="x-f5b3be">
                 Standard SLA: <b>{activeSla.label}</b> — {activeSla.description} (Default priority: <b>{activeSla.defaultPriority.toUpperCase()}</b>). Deadline &amp; hours remain editable below.
               </div>
             )}
@@ -554,8 +552,8 @@ export default function JobOrdersTab({
               </label>
             </div>
             <div>
-              <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>Assign Crew Operators:</div>
-              <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', maxHeight: 110, overflow: 'auto' }}>
+              <div className="x-e16951">Assign Crew Operators:</div>
+              <div className="x-f9e513">
                 {operators.map((op) => {
                   const sel = joAssignedOps.includes(op.id);
                   return (
@@ -586,17 +584,17 @@ export default function JobOrdersTab({
               <textarea className="input u-min-height-54px" rows={2} value={joDesc} onChange={(e) => setJoDesc(e.target.value)} />
             </label>
             {sampleOnlyDispatch ? (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, fontWeight: 600, padding: '6px 10px', borderRadius: 6, background: 'var(--warn-bg)', color: 'var(--warn-fg)', border: '1px solid var(--warn-border)' }}>
+              <div className="x-6e3456">
                 <span>Sample mode only — department head job orders auto-delete in 24h (real job orders are dispatched by admins).</span>
               </div>
             ) : canLogSample && (
-              <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, fontWeight: 600, padding: '6px 10px', borderRadius: 6, background: 'var(--warn-bg)', color: 'var(--warn-fg)', border: '1px solid var(--warn-border)', cursor: 'pointer' }}>
+              <label className="x-0deb2f">
                 <input type="checkbox" checked={joIsSample} onChange={(e) => setJoIsSample(e.target.checked)} />
                 <span>Log as sample (auto-deletes in 24h)</span>
               </label>
             )}
             </div>
-            <div style={{ flexShrink: 0, padding: '12px 18px calc(12px + env(safe-area-inset-bottom))', borderTop: '1px solid var(--border-light)', background: 'var(--surface)', display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+            <div className="x-91f9e3">
               <button type="button" className="btn" onClick={() => setJoModalOpen(false)} disabled={savingJo}>Cancel</button>
               <button type="submit" className="btn btn-primary" disabled={savingJo}>{savingJo ? 'Dispatching…' : sampleOnlyDispatch ? 'Dispatch Sample JO' : 'Dispatch JO'}</button>
             </div>

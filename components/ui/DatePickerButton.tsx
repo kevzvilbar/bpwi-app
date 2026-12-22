@@ -57,7 +57,7 @@ export function DatePickerButton({
         <line x1="3" y1="10" x2="21" y2="10" />
       </svg>
       <span aria-hidden="true">{label}</span>
-      <span aria-hidden="true" style={{ fontSize: 10, color: 'var(--text-secondary)' }}>▾</span>
+      <span aria-hidden="true" className="x-2a7153">▾</span>
       <input
         ref={inputRef}
         type="date"

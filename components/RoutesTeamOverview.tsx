@@ -47,10 +47,10 @@ export default function RoutesTeamOverview(p: {
                   <td className="u-padding-7px-8px">
                     <div className="u-font-weight-700">{row.fullName}</div>
                     {row.position && (
-                      <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>{row.position}</div>
+                      <div className="x-554b27">{row.position}</div>
                     )}
                   </td>
-                  <td className="tabular-nums" style={{ padding: '7px 8px', textAlign: 'right', fontWeight: 700, whiteSpace: 'nowrap' }}>
+                  <td className="tabular-nums x-0c04cc">
                     {row.mappedCount}
                   </td>
                   <td
@@ -65,12 +65,12 @@ export default function RoutesTeamOverview(p: {
                   >
                     {row.unmappedCount}
                   </td>
-                  <td className="tabular-nums" style={{ padding: '7px 8px', whiteSpace: 'nowrap', color: 'var(--text-secondary)' }}>
+                  <td className="tabular-nums x-12d73e">
                     {row.firstTimestamp && row.lastTimestamp
                       ? `${fmtTimeManila(row.firstTimestamp)} → ${fmtTimeManila(row.lastTimestamp)}`
                       : '—'}
                   </td>
-                  <td className="tabular-nums" style={{ padding: '7px 8px', textAlign: 'right', fontWeight: 600, whiteSpace: 'nowrap' }}>
+                  <td className="tabular-nums x-ae1941">
                     {formatDistanceKm(row.straightLineMeters)}
                   </td>
                   <td className="u-padding-7px-8px-text-align-right">
@@ -111,7 +111,7 @@ export default function RoutesTeamOverview(p: {
                 <div>
                   <div className="u-font-size-13px-font-weight-700">{row.fullName}</div>
                   {row.position && (
-                    <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>{row.position}</div>
+                    <div className="x-554b27">{row.position}</div>
                   )}
                 </div>
                 <button
@@ -125,13 +125,13 @@ export default function RoutesTeamOverview(p: {
                   {isCurrent ? 'Viewing' : 'Inspect Route'}
                 </button>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: 6, fontSize: 11.5 }}>
+              <div className="x-800a17">
                 <div>
                   <div className="text-secondary-xs">GPS Stops / No-GPS</div>
                   <div className="font-bold tabular-nums">
                     {row.mappedCount} stops
                     {row.unmappedCount > 0 && (
-                      <span style={{ color: 'var(--warn-fg)', marginLeft: 4 }}>({row.unmappedCount} unmapped)</span>
+                      <span className="x-dfed66">({row.unmappedCount} unmapped)</span>
                     )}
                   </div>
                 </div>

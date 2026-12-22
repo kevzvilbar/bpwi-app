@@ -111,7 +111,7 @@ export default function ActivityFeedCard({
           />
           {def?.label ?? act.activity_type}
         </span>
-        <span className="row-wrap" style={{ gap: 5, justifyContent: 'flex-end' }}>
+        <span className="row-wrap x-26d7c1">
           {act.is_sample && <SampleBadge expiresAt={act.sample_expires_at} />}
           {act.photo_hold && !act.photos_purged_at && (
             <Badge size="sm" tone="warn">
@@ -129,12 +129,12 @@ export default function ActivityFeedCard({
         </span>
       </div>
 
-      <div className="row-between font-bold" style={{ fontSize: 13.5, alignItems: 'start' }}>
+      <div className="row-between font-bold x-fc1d25">
         <span>
           {area ? `${area.code}${area.name ? ` · ${area.name}` : ''}` : 'Unassigned Area'}
           {act.site_or_well ? ` — ${act.site_or_well}` : ''}
         </span>
-        <span className="text-secondary-xs" style={{ fontWeight: 500, whiteSpace: 'nowrap' }}>
+        <span className="text-secondary-xs x-0088b3">
           {fmtTimeManila(act.completed_at ?? act.created_at)}
         </span>
       </div>
@@ -150,8 +150,7 @@ export default function ActivityFeedCard({
 
       {telemetry.length > 0 && (
         <div
-          className="card-pad-xs stack-xs text-xs"
-          style={{ borderRadius: 6, background: 'var(--surface-muted)', gap: 2 }}
+          className="card-pad-xs stack-xs text-xs x-1b5e3b"
         >
           {telemetry.map((line, i) => (
             <div key={i}>{line}</div>
@@ -195,8 +194,7 @@ export default function ActivityFeedCard({
 
       {revOpen && (
         <div
-          className="card-pad-xs stack-xs text-xs"
-          style={{ borderRadius: 6, background: 'var(--surface-muted)', border: '1px solid var(--border-light)' }}
+          className="card-pad-xs stack-xs text-xs x-03aa63"
         >
           <strong>Prior Revision History</strong>
           {revLoading ? (
@@ -212,7 +210,7 @@ export default function ActivityFeedCard({
                 details: rev.previous_details ?? {},
               });
               return (
-                <div key={rev.id} style={{ paddingTop: 4, borderTop: '1px solid var(--border-light)' }}>
+                <div key={rev.id} className="x-52660d">
                   <div className="row-between-wrap">
                     <span className="font-bold">
                       Revision #{rev.revision_no} ({rev.previous_status.toUpperCase()})
@@ -247,8 +245,7 @@ export default function ActivityFeedCard({
               href={`https://maps.google.com/?q=${act.gps_lat},${act.gps_lng}`}
               target="_blank"
               rel="noreferrer"
-              className="font-bold"
-              style={{ color: 'var(--accent)', display: 'inline-flex', alignItems: 'center', gap: 4 }}
+              className="font-bold x-b2d5bc"
             >
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
@@ -276,7 +273,7 @@ export default function ActivityFeedCard({
                   <RawImage
                     src={photoSrc}
                     alt={`Photo ${idx + 1}`}
-                    style={{ width: 60, height: 60, objectFit: 'cover', borderRadius: 6, border: '1px solid var(--border)' }}
+                    className="x-5d9e9c"
                   />
                 </a>
               );
@@ -301,8 +298,7 @@ export default function ActivityFeedCard({
 
       {/* Action Bar */}
       <div
-        className="row-wrap"
-        style={{ gap: 6, marginTop: 'auto', borderTop: '1px solid var(--border-light)', paddingTop: 8 }}
+        className="row-wrap x-9717ff"
       >
         {canVerifyThisRow && (
           <button
@@ -382,11 +378,10 @@ export default function ActivityFeedCard({
       {isFlagging && (
         <div className="row-wrap u-gap-6px-margin-top-4px">
           <input
-            className="input flex-1"
+            className="input flex-1 x-bc01d3"
             placeholder="Reason for flagging…"
             value={flagReason}
             onChange={(e) => onFlagReasonChange(e.target.value)}
-            style={{ fontSize: 12, minWidth: 160 }}
           />
           <button
             type="button"

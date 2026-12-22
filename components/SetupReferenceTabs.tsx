@@ -42,7 +42,7 @@ function ColorSwatchInput({ v, on }: { v: string; on: (c: string) => void }) {
       type="color"
       value={v}
       onChange={(e) => on(e.target.value)}
-      style={{ width: 40, height: 36, padding: 0, border: '1px solid var(--border)', borderRadius: 4 }}
+      className="x-e0c6a1"
     />
   );
 }
@@ -99,7 +99,7 @@ export default function SetupReferenceTabs({
           {shifts.map((s, i) => (
             <div key={s.id ?? `msn${i}`} className="card u-18487b8">
               <div className="u-a2ffe2c">
-                <label style={{ fontSize: 12, width: 90 }}>
+                <label className="x-77d851">
                   Code
                   <input className="input" value={s.code} onChange={(e) => updShift(i, { code: e.target.value })} />
                 </label>
@@ -111,7 +111,7 @@ export default function SetupReferenceTabs({
                   {s.code || '?'}
                 </span>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(125px, 1fr))', gap: 8 }}>
+              <div className="x-9f2972">
                 <label className="u-font-size-12px-min-width-0">
                   Start
                   <input className="input" type="time" value={s.start_time?.slice(0, 5) ?? ''} onChange={(e) => updShift(i, { start_time: e.target.value || null })} />
@@ -160,7 +160,7 @@ export default function SetupReferenceTabs({
         {areas.map((a, i) => (
           <div key={a.id ?? `man${i}`} className="card u-18487b8">
             <div className="u-a2ffe2c">
-              <label style={{ fontSize: 12, width: 84 }}>
+              <label className="x-674677">
                 Code
                 <input className="input" value={a.code} onChange={(e) => updArea(i, { code: e.target.value })} />
               </label>
@@ -347,7 +347,7 @@ export default function SetupReferenceTabs({
                   }
                 />
               ) : (
-                <span style={{ color: 'var(--text-muted)', fontSize: 11 }}>—</span>
+                <span className="x-296cec">—</span>
               )}
             </td>
             <td style={SETUP_CELL_STYLE}>

@@ -146,16 +146,16 @@ export default function HolidaysManager(p: {
         </div>
 
         {p.isAdmin && (
-          <form onSubmit={handleAdd} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'end', borderTop: '1px solid var(--border-light)', paddingTop: 10 }}>
-            <label style={{ display: 'grid', gap: 3, fontSize: 12, fontWeight: 600, flex: '0 1 165px', minWidth: 0 }}>
+          <form onSubmit={handleAdd} className="x-ec090f">
+            <label className="x-40b648">
               Date
               <input className="input" type="date" value={newDate} onChange={(e) => setNewDate(e.target.value)} required />
             </label>
-            <label style={{ display: 'grid', gap: 3, fontSize: 12, fontWeight: 600, flex: '2 1 240px', minWidth: 0 }}>
+            <label className="x-233a3e">
               Holiday Name
               <input className="input" placeholder="e.g. Maundy Thursday, Iloilo Charter Day" value={newName} onChange={(e) => setNewName(e.target.value)} required />
             </label>
-            <label style={{ display: 'grid', gap: 3, fontSize: 12, fontWeight: 600, flex: '0 1 180px', minWidth: 0 }}>
+            <label className="x-d2fb4d">
               Type
               <select className="input" value={newType} onChange={(e) => setNewType(e.target.value as HolidayRow['holiday_type'])}>
                 <option value="regular">Regular Holiday</option>
@@ -176,7 +176,7 @@ export default function HolidaysManager(p: {
         <table className="data-table data-table-sticky">
           <thead>
             <tr className="u-text-align-left">
-              <th style={{ padding: '7px 12px' }}>Date</th>
+              <th className="x-cb8db6">Date</th>
               <th className="u-padding-7px-10px">Holiday Name</th>
               <th className="u-padding-7px-10px">Classification</th>
               {p.isAdmin && <th className="u-e0085ff">Actions</th>}
@@ -194,10 +194,10 @@ export default function HolidaysManager(p: {
                 const tm = TYPE_META[h.holiday_type] ?? TYPE_META.regular;
                 return (
                   <tr key={h.id}>
-                    <td className="tabular-nums" style={{ padding: '7px 12px', fontWeight: 700, whiteSpace: 'nowrap' }}>
-                      {h.holiday_date} <span style={{ fontWeight: 400, color: 'var(--text-secondary)', fontSize: 11.5 }}>({formatDateOnly(h.holiday_date)})</span>
+                    <td className="tabular-nums x-8e6205">
+                      {h.holiday_date} <span className="x-55b8d3">({formatDateOnly(h.holiday_date)})</span>
                     </td>
-                    <td style={{ padding: '7px 10px', fontWeight: 600 }}>{h.name}</td>
+                    <td className="x-2f41bf">{h.name}</td>
                     <td className="u-padding-7px-10px">
                       <Badge tone={tm.tone} size="sm">{tm.label}</Badge>
                     </td>
@@ -205,10 +205,9 @@ export default function HolidaysManager(p: {
                       <td className="u-e0085ff">
                         <button
                           type="button"
-                          className="btn"
+                          className="btn x-939110"
                           disabled={busy}
                           onClick={() => void handleDelete(h.id)}
-                          style={{ padding: '4px 10px', fontSize: 12, color: 'var(--danger)' }}
                         >
                           Remove
                         </button>
@@ -232,12 +231,12 @@ export default function HolidaysManager(p: {
             const tm = TYPE_META[h.holiday_type] ?? TYPE_META.regular;
             return (
               <div key={`m-${h.id}`} className="card u-18487b8">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8, flexWrap: 'wrap' }}>
+                <div className="x-a29de4">
                   <div className="u-min-width-0">
                     <div className="tabular-nums u-c289188">
                       {h.holiday_date} ({formatDateOnly(h.holiday_date)})
                     </div>
-                    <div style={{ fontSize: 14, fontWeight: 700, marginTop: 2 }}>{h.name}</div>
+                    <div className="x-7612e0">{h.name}</div>
                   </div>
                   <Badge tone={tm.tone} size="sm">{tm.label}</Badge>
                 </div>

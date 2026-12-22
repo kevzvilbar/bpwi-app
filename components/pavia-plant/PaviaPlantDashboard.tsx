@@ -402,7 +402,7 @@ export default function PaviaPlantDashboard({
     <>
       {/* Heads & Admin Only: Production Cost KPI Cards */}
       {canManageCosts && (
-        <div className="card card-pad stack-sm" style={{ borderColor: 'var(--accent)' }}>
+        <div className="card card-pad stack-sm x-fd8626">
           <div className="row-between-wrap u-gap-8px">
             <div>
               <strong className="u-font-size-14px">Production Cost Summary (Heads &amp; Admin Only)</strong>
@@ -471,11 +471,7 @@ export default function PaviaPlantDashboard({
           </span>
         </div>
         <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(min(360px, 100%), 1fr))',
-            gap: 12,
-          }}
+          className="x-44667f"
         >
           <WaterQualityTrendChart
             title="Daily Turbidity Trend (NTU)"

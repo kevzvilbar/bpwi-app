@@ -300,12 +300,12 @@ export default function ActivityFeedList(p: Props) {
             })}
           </div>
 
-          <div className="desktop-only text-muted-xs" style={{ paddingLeft: 4 }}>
+          <div className="desktop-only text-muted-xs x-ed681f">
             J/K move · Enter open{p.canVerifyActivity ? ' · V verify · X select' : ''}
           </div>
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 340px), 1fr))', gap: 12 }}>
+        <div className="x-7c0cbb">
           {p.filteredActivities.map((act) => p.renderFeedCard(act))}
         </div>
       )}

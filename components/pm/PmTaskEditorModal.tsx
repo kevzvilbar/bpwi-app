@@ -84,15 +84,7 @@ export default function PmTaskEditorModal({
         {modalError && (
           <div
             role="alert"
-            style={{
-              fontSize: 12.5,
-              fontWeight: 600,
-              padding: '8px 10px',
-              borderRadius: 6,
-              background: 'var(--danger-bg)',
-              color: 'var(--danger-fg)',
-              border: '1px solid var(--danger-border)',
-            }}
+            className="x-7c6441"
           >
             {modalError}
           </div>
@@ -170,14 +162,7 @@ export default function PmTaskEditorModal({
         />
         {draft.typeKey === 'GENSET' && (
           <div
-            style={{
-              padding: '8px 10px',
-              borderRadius: 8,
-              background: 'var(--surface-muted)',
-              border: '1px solid var(--border-light)',
-              display: 'grid',
-              gap: 6,
-            }}
+            className="x-d7a43f"
           >
             <div className="u-f1fe4eb">
               <span className="u-c289188">
@@ -194,7 +179,7 @@ export default function PmTaskEditorModal({
               )}
             </div>
             {draft.locations.length === 0 ? (
-              <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+              <div className="x-3c82d2">
                 Select a site above to auto-tag its assigned genset Control #.
               </div>
             ) : (
@@ -278,7 +263,7 @@ export default function PmTaskEditorModal({
           </label>
         </div>
         {holidayByDate.get(draft.date) && (
-          <div style={{ fontSize: 12, padding: '6px 10px', borderRadius: 6, background: 'var(--warn-bg)', color: 'var(--warn-fg)', border: '1px solid var(--warn-border)', fontWeight: 600 }}>
+          <div className="x-168e01">
             Holiday Note: {holidayByDate.get(draft.date)!.name} ({holidayByDate.get(draft.date)!.holiday_type.replace(/_/g, ' ')}) falls on this date.
           </div>
         )}
@@ -356,15 +341,7 @@ export default function PmTaskEditorModal({
         {(/genset|generator/i.test(draft.typeKey) ||
           /genset|generator/i.test(activityChips.find((c) => c.type === draft.typeKey)?.label ?? '')) && (
           <div
-            style={{
-              fontSize: 12,
-              padding: '6px 10px',
-              borderRadius: 6,
-              background: 'var(--warn-bg)',
-              color: 'var(--warn-fg)',
-              border: '1px solid var(--warn-border)',
-              lineHeight: 1.4,
-            }}
+            className="x-13cefc"
           >
             <strong>Weekly Genset PMS Standard:</strong> Run <b>15–20 min no-load</b> weekly when unused (or log{' '}
             <i>Inspection Only</i> if already run on outage); check oil, coolant/battery, fuel level, leaks, noise &amp; smoke.
@@ -385,15 +362,7 @@ export default function PmTaskEditorModal({
         </label>
         {draft.id && draft.legacy_key?.startsWith('S') && (
           <div
-            style={{
-              fontSize: 12,
-              padding: '6px 10px',
-              borderRadius: 6,
-              background: 'var(--info-bg)',
-              color: 'var(--info-fg)',
-              border: '1px solid var(--info-border)',
-              fontWeight: 600,
-            }}
+            className="x-a257e3"
           >
             ↻ Part of a recurring PM series. Edits apply to this occurrence; use delete actions below to remove following tasks or the entire series.
           </div>

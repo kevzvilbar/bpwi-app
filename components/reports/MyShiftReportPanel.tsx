@@ -62,7 +62,7 @@ export default function MyShiftReportPanel(p: Props) {
     <div className="u-display-grid-gap-12px">
       <div className="no-print card mobile-toolbar-compact u-f0bc706">
         {p.activeReportForMy?.status === 'returned' && p.activeReportForMy.head_remarks && (
-          <div style={{ padding: '8px 12px', borderRadius: 6, background: 'var(--danger-bg)', border: '1px solid var(--danger-border)', color: 'var(--danger-fg)', fontSize: 12.5 }}>
+          <div className="x-f7f494">
             <strong>Returned by Head:</strong> {p.activeReportForMy.head_remarks}
           </div>
         )}
@@ -183,13 +183,13 @@ export default function MyShiftReportPanel(p: Props) {
         </div>
 
         {p.sampleOnlyReport ? (
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', padding: '7px 10px', borderRadius: 6, background: 'var(--warn-bg)', color: 'var(--warn-fg)', border: '1px solid var(--warn-border)', fontSize: 12, fontWeight: 600 }}>
+          <div className="x-8e2376">
             <span>Sample mode only — department head reports auto-delete in 24h (real accomplishment reports are submitted by operators or admins).</span>
             {p.activeReportForMy?.is_sample && <SampleBadge expiresAt={p.activeReportForMy.sample_expires_at} />}
           </div>
         ) : p.canLogSample && (
           <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', padding: '7px 10px', borderRadius: 6, background: 'var(--warn-bg)', color: 'var(--warn-fg)', border: '1px solid var(--warn-border)', fontSize: 12, fontWeight: 600, cursor: p.editingId || p.isLocked ? 'default' : 'pointer' }}>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+            <span className="x-3e5458">
               <input
                 type="checkbox"
                 checked={p.isSample}

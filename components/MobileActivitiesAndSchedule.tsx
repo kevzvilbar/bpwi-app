@@ -127,7 +127,7 @@ export default function MobileActivitiesAndSchedule({
     return (
       <div className="u-display-grid-gap-10px">
         {!canLogActivity && (
-          <div className="card" style={{ padding: '8px 12px', fontSize: 12.5, color: 'var(--text-secondary)' }}>
+          <div className="card x-8aec36">
             {canLogSampleActivity ? (
               <>Real activity submission is restricted to <b>operator</b> and <b>admin</b> logins. You can log <b>24h sample logs</b> above.</>
             ) : (
@@ -137,7 +137,7 @@ export default function MobileActivitiesAndSchedule({
         )}
 
         {scopedActivities.length === 0 ? (
-          <div className="card" style={{ padding: 24, textAlign: 'center', color: 'var(--text-secondary)', fontSize: 13.5 }}>
+          <div className="card x-64e934">
             No field activities logged yet for <b>{date}</b>.
           </div>
         ) : (
@@ -177,7 +177,7 @@ export default function MobileActivitiesAndSchedule({
                     >
                       {def?.label ?? act.activity_type}
                     </span>
-                    <span style={{ display: 'flex', gap: 5, alignItems: 'center' }}>
+                    <span className="x-52dff0">
                       {act.is_sample && <SampleBadge expiresAt={act.sample_expires_at} />}
                       {isResubmitted && <Badge size="sm" tone="warn">Revised</Badge>}
                       <span style={{ background: sc.bg, color: sc.fg, padding: '2px 8px', borderRadius: 999, fontSize: 11, fontWeight: 700, textTransform: 'uppercase' }}>
@@ -235,19 +235,19 @@ export default function MobileActivitiesAndSchedule({
                     </div>
                   )}
                   {Array.isArray(act.photo_urls) && act.photo_urls.length > 0 && !act.photos_purged_at && (
-                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 2 }}>
+                    <div className="x-bd77e8">
                       {act.photo_urls.map((u, i) => (
                         <RawImage
                           key={i}
                           src={resolveActivityPhotoUrl(u, act.photo_storage_paths?.[i])}
                           alt={`Activity photo ${i + 1}`}
-                          style={{ width: 52, height: 52, objectFit: 'cover', borderRadius: 6, border: '1px solid var(--border)' }}
+                          className="x-e4b743"
                         />
                       ))}
                     </div>
                   )}
                   {(canEditActivity(act, userId, role === 'admin', operatorId) || canDeleteActivity(act, userId, role === 'admin')) && (
-                    <div style={{ display: 'flex', gap: 6, marginTop: 4, borderTop: '1px solid var(--border-light)', paddingTop: 6 }}>
+                    <div className="x-78a286">
                       {canEditActivity(act, userId, role === 'admin', operatorId) && (
                         <button
                           type="button"
@@ -261,8 +261,7 @@ export default function MobileActivitiesAndSchedule({
                       {canDeleteActivity(act, userId, role === 'admin') && (
                         <button
                           type="button"
-                          className="btn"
-                          style={{ padding: '2px 10px', fontSize: 12, color: 'var(--danger)' }}
+                          className="btn x-d17ee9"
                           onClick={() => setPendingDeleteAct(act)}
                         >
                           Delete
@@ -292,7 +291,7 @@ export default function MobileActivitiesAndSchedule({
 
   return (
     <div className="u-display-grid-gap-12px">
-      <div className="card" style={{ padding: 8, display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', maxWidth: 420 }}>
+      <div className="card x-00d649">
         <button type="button" className="btn" aria-label="Previous day" onClick={() => onNavigateDate(addDays(date, -1))}>
           ‹
         </button>
@@ -333,7 +332,7 @@ export default function MobileActivitiesAndSchedule({
             >
               <div className="u-185d626">
                 <div>
-                  <div style={{ fontWeight: 700, fontSize: 15 }}>{op.full_name}</div>
+                  <div className="x-9a3785">{op.full_name}</div>
                   {op.position && <div className="u-567f4b5">{op.position}</div>}
                 </div>
                 <div className="u-4c4b74f">
@@ -343,11 +342,11 @@ export default function MobileActivitiesAndSchedule({
                     </Badge>
                   )}
                 {isLeave ? (
-                  <span style={{ background: 'var(--danger-bg)', color: 'var(--danger-fg)', padding: '3px 8px', borderRadius: 999, fontSize: 11, fontWeight: 700 }}>
+                  <span className="x-02a0ba">
                     LEAVE · {area?.code}
                   </span>
                 ) : isRestDay ? (
-                  <span style={{ background: 'var(--surface-muted)', color: 'var(--text-secondary)', border: '1px solid var(--border)', padding: '3px 8px', borderRadius: 999, fontSize: 11, fontWeight: 600 }}>
+                  <span className="x-5906d1">
                     REST · {area?.code}
                   </span>
                 ) : isOnDuty && shift ? (
@@ -365,16 +364,16 @@ export default function MobileActivitiesAndSchedule({
                     {isNow ? 'ON DUTY NOW' : 'DUTY'} · {formatShiftCode(shift.code)}
                   </span>
                 ) : shift?.is_off ? (
-                  <span style={{ background: 'var(--surface-muted)', color: 'var(--text-secondary)', padding: '3px 8px', borderRadius: 6, fontSize: 11, fontWeight: 600 }}>
+                  <span className="x-688408">
                     {formatShiftCode(shift.code) || 'OFF'}
                   </span>
                 ) : (
-                  <span style={{ color: 'var(--text-muted)', fontSize: 11.5 }}>Unassigned</span>
+                  <span className="x-fee501">Unassigned</span>
                 )}
               </div>
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12.5, color: 'var(--text-secondary)' }}>
+            <div className="x-38b6c8">
               <span>Station: <b>{area?.code ?? (isOnDuty ? DEFAULT_STATION_CODE : op.default_station ?? '—')}</b></span>
               {op.phone_number && (
                 <div className="u-display-flex-gap-6px">

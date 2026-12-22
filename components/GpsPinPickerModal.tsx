@@ -236,22 +236,20 @@ export default function GpsPinPickerModal(p: {
 
   return (
     <div
-      className="modal-overlay no-print"
+      className="modal-overlay no-print x-aaed6f"
       role="dialog"
       aria-modal="true"
       aria-label={p.title ?? 'Pin exact location on map'}
       onClick={p.onClose}
-      style={{ zIndex: 95 }}
     >
       <div
-        className="modal-sheet"
+        className="modal-sheet x-20376c"
         onClick={(e) => e.stopPropagation()}
-        style={{ maxWidth: 820, width: '100%', display: 'grid', gap: 10 }}
       >
         <div className="u-5ff2624">
           <div>
-            <h2 style={{ margin: 0, fontSize: 16.5 }}>{p.title ?? 'Pin Exact Location on Map'}</h2>
-            <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
+            <h2 className="x-375f98">{p.title ?? 'Pin Exact Location on Map'}</h2>
+            <div className="x-c87c7a">
               Tap or drag the blue pin directly over the structure, well, or meter.
             </div>
           </div>
@@ -272,15 +270,7 @@ export default function GpsPinPickerModal(p: {
         {publicTileNotice && (
           <div
             role="note"
-            style={{
-              fontSize: 11.5,
-              padding: '6px 10px',
-              borderRadius: 6,
-              background: 'var(--warn-bg)',
-              color: 'var(--warn-fg)',
-              border: '1px solid var(--warn-border)',
-              fontWeight: 600,
-            }}
+            className="x-01885f"
           >
             {publicTileNotice}
           </div>
@@ -288,15 +278,7 @@ export default function GpsPinPickerModal(p: {
 
         <div
           ref={containerRef}
-          className="bpwi-map-container"
-          style={{
-            width: '100%',
-            height: 'clamp(240px, 52vh, 460px)',
-            borderRadius: 8,
-            overflow: 'hidden',
-            border: '1px solid var(--border)',
-            background: 'var(--surface-muted)',
-          }}
+          className="bpwi-map-container x-ccc59a"
         />
 
         <div className="u-5ff2624">

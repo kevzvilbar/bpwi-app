@@ -331,14 +331,7 @@ export default function GensetsManager({
       `}</style>
       {!tableReady && (
         <div
-          style={{
-            fontSize: 12,
-            padding: '8px 10px',
-            borderRadius: 6,
-            background: 'var(--warn-bg)',
-            color: 'var(--warn-fg)',
-            border: '1px solid var(--warn-border)',
-          }}
+          className="x-d69c7c"
         >
           The <code>gensets</code> table is not installed in Supabase yet. Run migration{' '}
           <code>033_genset_registry.sql</code> to manage Genset Control #s and site assignments.
@@ -348,15 +341,7 @@ export default function GensetsManager({
       {errorMsg && (
         <div
           role="alert"
-          style={{
-            fontSize: 12,
-            padding: '7px 10px',
-            borderRadius: 6,
-            background: 'var(--danger-bg)',
-            color: 'var(--danger-fg)',
-            border: '1px solid var(--danger-border)',
-            fontWeight: 600,
-          }}
+          className="x-05ed17"
         >
           {errorMsg}
         </div>
@@ -411,7 +396,7 @@ export default function GensetsManager({
       </details>}
       <div className="u-display-grid-gap-8px">
         {gensets.length === 0 ? (
-          <div style={{ fontSize: 12.5, color: 'var(--text-muted)', textAlign: 'center', padding: '14px 0' }}>
+          <div className="x-145e5a">
             No gensets registered yet.
           </div>
         ) : (

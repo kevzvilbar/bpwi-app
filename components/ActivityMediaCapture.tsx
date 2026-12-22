@@ -118,7 +118,7 @@ export default function ActivityMediaCapture({
   }
 
   return (
-    <div style={{ display: 'grid', gap: 8, padding: 10, borderRadius: 8, border: '1px solid var(--border)' }}>
+    <div className="x-11037a">
       <div className="u-3ee4d83">
         <div className="u-e773c31">
           <button type="button" className="btn u-font-size-12px" onClick={handleStartGps}>
@@ -150,11 +150,10 @@ export default function ActivityMediaCapture({
           {gpsLat !== null && (
             <button
               type="button"
-              className="btn"
+              className="btn x-9a4ded"
               onClick={handleClearGps}
               aria-label="Clear GPS location"
               title="Clear location"
-              style={{ fontSize: 12, padding: '4px 8px' }}
             >
               ✕
             </button>
@@ -192,38 +191,25 @@ export default function ActivityMediaCapture({
             multiple
             disabled={uploadingPhoto || limitReached}
             onChange={onPhotoUpload}
-            style={{ display: 'none' }}
+            className="x-f2892a"
           />
         </label>
       </div>
 
       {liveStatus && (
-        <div style={{ fontSize: 12, color: 'var(--accent)', fontWeight: 600 }}>
+        <div className="x-42b378">
           {liveStatus}
         </div>
       )}
 
       {gpsError && (
         <div
-          style={{
-            fontSize: 12,
-            padding: '6px 9px',
-            borderRadius: 6,
-            background: 'var(--warn-bg)',
-            color: 'var(--warn-fg)',
-            border: '1px solid var(--warn-border)',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            gap: 8,
-            flexWrap: 'wrap',
-          }}
+          className="x-435e3d"
         >
           <span>{gpsError}</span>
           <button
             type="button"
-            className="btn"
-            style={{ fontSize: 12, minHeight: 36, padding: '4px 10px', fontWeight: 700 }}
+            className="btn x-43aa67"
             onClick={() => setPinModalOpen(true)}
           >
             Pin on Satellite Map
@@ -231,7 +217,7 @@ export default function ActivityMediaCapture({
         </div>
       )}
 
-      <div style={{ fontSize: 12, color: 'var(--text-secondary)', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
+      <div className="x-c8e32e">
         <span>{helperNote ?? 'GPS location is required to save a log and is captured only when you tap a location button · Photos auto-delete after 30 days (180d for meter tests & leak repairs) · Telemetry governed by BPWI RA 10173 retention policy.'}</span>
         {savedBytesTotal > 0 && (
           <span className="u-color-var-ok-fg-font-weight-700">
@@ -243,32 +229,17 @@ export default function ActivityMediaCapture({
       {photos.length > 0 && (
         <div className="u-180d237">
           {photos.map((ph, idx) => (
-            <div key={idx} style={{ position: 'relative', width: 68, height: 68 }}>
+            <div key={idx} className="x-428c7c">
               <RawImage
                 src={ph.preview}
                 alt={`Field attachment ${idx + 1}`}
-                style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 6, border: '1px solid var(--border)' }}
+                className="x-73a8f7"
               />
               <button
                 type="button"
                 aria-label="Remove photo"
                 onClick={() => onRemovePhoto(idx)}
-                style={{
-                  position: 'absolute',
-                  top: -6,
-                  right: -6,
-                  width: 24,
-                  height: 24,
-                  display: 'grid',
-                  placeItems: 'center',
-                  borderRadius: 999,
-                  border: 'none',
-                  background: 'var(--danger)',
-                  color: 'var(--primary-fg)',
-                  fontSize: 12,
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                }}
+                className="x-42a594"
               >
                 ✕
               </button>

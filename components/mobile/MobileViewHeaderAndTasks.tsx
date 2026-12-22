@@ -109,7 +109,7 @@ export function MobileViewHeaderAndTasks(p: MobileViewHeaderAndTasksProps) {
 
       <div className="card card-pad-sm row-between-wrap mobile-toolbar-compact u-gap-8px">
         <div className="row-wrap u-align-items-center-gap-8px">
-          <span style={{ fontSize: 15, fontWeight: 700, color: 'var(--text)' }}>{p.myGreeting}</span>
+          <span className="x-1336a8">{p.myGreeting}</span>
           <Badge tone={p.myIsOff && !p.myStandby ? 'neutral' : 'info'} size="sm">{p.myShiftLabel}</Badge>
         </div>
         <div className="row-xs u-gap-6px">
@@ -167,7 +167,7 @@ export function MobileViewHeaderAndTasks(p: MobileViewHeaderAndTasksProps) {
                 {p.nextUpTask.scheduled_date < p.today ? 'Overdue' : formatShortDayDate(p.nextUpTask.scheduled_date)}
               </Badge>
             </div>
-            <div style={{ fontWeight: 700, fontSize: 16 }}>{p.nextUpTask.title}</div>
+            <div className="x-0cbe29">{p.nextUpTask.title}</div>
             {(p.nextUpTask.locations.length > 0 || p.nextUpTask.asset) && (
               <div className="field-next-task-meta">
                 {[p.nextUpTask.locations.join(', '), p.nextUpTask.asset].filter(Boolean).join(' · ')}
@@ -245,7 +245,7 @@ export function MobileViewHeaderAndTasks(p: MobileViewHeaderAndTasksProps) {
       {p.tab === 'tasks' && p.role === 'operator' && p.canLogActivity && <FieldShiftHistory today={p.liveToday} />}
 
       <div className="card card-pad-sm stack-xs mobile-toolbar-compact">
-        <div className="row-between" style={{ gap: 6, flexWrap: 'nowrap' }}>
+        <div className="row-between x-5c39b4">
           <SegmentedTabs
             ariaLabel="Tasks and field views"
             className="mobile-full-tabs flex-1"
@@ -260,11 +260,10 @@ export function MobileViewHeaderAndTasks(p: MobileViewHeaderAndTasksProps) {
           />
           <button
             type="button"
-            className="btn btn-sm mobile-only-block"
+            className="btn btn-sm mobile-only-block x-a3a40f"
             aria-label={p.showFieldTools ? 'Hide search and quick links' : 'Search and quick links'}
             title={p.showFieldTools ? 'Hide search and quick links' : 'Search & Links'}
             aria-expanded={p.showFieldTools || Boolean(p.search)}
-            style={{ minWidth: 44, padding: '0 10px', flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
             onClick={p.onToggleFieldTools}
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -285,21 +284,19 @@ export function MobileViewHeaderAndTasks(p: MobileViewHeaderAndTasksProps) {
           <div className="row-wrap u-gap-6px">
             <input
               type="search"
-              className="input"
+              className="input x-bd6610"
               aria-label="Search tasks, logs, or operators"
               placeholder="Search site, activity, employee…"
               value={p.search}
               onChange={(e) => p.onSearchChange(e.target.value)}
-              style={{ flex: '1 1 160px', minWidth: 0, maxWidth: 280 }}
             />
             {(p.tab === 'tasks' || (p.tab === 'activities' && p.canVerifyActivity)) && (
               <select
-                className="input"
+                className="input x-d2adfa"
                 aria-label="Filter by employee"
                 title={p.tab === 'tasks' ? 'All employees (incl. substitute coverage)' : 'All employees'}
                 value={p.selectedOp}
                 onChange={(e) => p.onSelectedOpChange(e.target.value)}
-                style={{ flex: '1 1 150px', minWidth: 0, maxWidth: 260 }}
               >
                 <option value="">All employees</option>
                 {p.operators.map((o) => (
@@ -400,20 +397,7 @@ export function MobileViewHeaderAndTasks(p: MobileViewHeaderAndTasksProps) {
             type="button"
             aria-label="Dismiss"
             onClick={p.onDismissUndo}
-            style={{
-              background: 'transparent',
-              border: 'none',
-              color: 'inherit',
-              cursor: 'pointer',
-              fontSize: 15,
-              lineHeight: 1,
-              minWidth: 36,
-              minHeight: 36,
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: 0,
-            }}
+            className="x-cd9b38"
           >
             ✕
           </button>

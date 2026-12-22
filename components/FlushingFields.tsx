@@ -339,7 +339,7 @@ export default function FlushingFields({ fields, setFields }: FlushingFieldsProp
             </div>
 
             {pt?.orifice && (
-              <div className="text-xs font-bold" style={{ color: 'var(--info-fg)' }}>
+              <div className="text-xs font-bold x-33bee6">
                 Q = {pt.orifice.flowM3PerSec.toFixed(4)} m³/s ({pt.orifice.flowLps.toFixed(2)} L/s) · A ={' '}
                 {pt.orifice.areaM2.toFixed(4)} m² · ΔP = {pt.orifice.deltaPa.toFixed(2)} Pa · t ={' '}
                 {pt.orifice.durationMinutes} min ({pt.orifice.durationHours.toFixed(2)} hrs)

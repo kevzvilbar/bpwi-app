@@ -252,15 +252,7 @@ export default function PmLocationCombobox({
         />
 
         <div
-          style={{
-            position: 'absolute',
-            top: 0,
-            bottom: 0,
-            right: 4,
-            display: 'flex',
-            alignItems: 'center',
-            gap: 2,
-          }}
+          className="x-434848"
         >
           {showClear && (
             <button
@@ -275,16 +267,7 @@ export default function PmLocationCombobox({
                 setOpen(true);
                 inputRef.current?.focus();
               }}
-              style={{
-                background: 'none',
-                border: 'none',
-                padding: '4px 6px',
-                cursor: 'pointer',
-                color: 'var(--text-muted)',
-                fontSize: 15,
-                lineHeight: 1,
-                fontWeight: 700,
-              }}
+              className="x-bd85fb"
             >
               ×
             </button>
@@ -304,15 +287,7 @@ export default function PmLocationCombobox({
                 inputRef.current?.focus();
               }
             }}
-            style={{
-              background: 'none',
-              border: 'none',
-              padding: '4px 6px',
-              cursor: 'pointer',
-              color: 'var(--text-muted)',
-              fontSize: 12,
-              lineHeight: 1,
-            }}
+            className="x-5baa4e"
           >
             ▾
           </button>
@@ -322,22 +297,7 @@ export default function PmLocationCombobox({
           <div
             id={listboxId}
             role="listbox"
-            style={{
-              position: 'absolute',
-              top: 'calc(100% + 4px)',
-              left: 0,
-              right: 0,
-              zIndex: 40,
-              background: 'var(--surface)',
-              border: '1px solid var(--border)',
-              borderRadius: 8,
-              boxShadow: 'var(--shadow-md)',
-              maxHeight: 220,
-              overflowY: 'auto',
-              padding: 4,
-              display: 'grid',
-              gap: 2,
-            }}
+            className="x-fb464d"
           >
             {suggestions.map((opt, idx) => {
               const isCurrent = normalizeLocationKey(opt.name) === normalizeLocationKey(value);
@@ -371,7 +331,7 @@ export default function PmLocationCombobox({
                   }}
                 >
                   <span>{opt.name}</span>
-                  <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-muted)', flexShrink: 0 }}>
+                  <span className="x-a019a5">
                     {isCurrent ? '✓ ' : ''}
                     {formatSiteTypeBadge(opt)}
                   </span>
@@ -492,16 +452,9 @@ export default function PmLocationCombobox({
         {!addError && !open && canOfferInlineAdd && (
           <button
             type="button"
-            className="btn btn-sm"
+            className="btn btn-sm x-ed56ff"
             disabled={adding}
             onClick={() => void handleAddNewLocation()}
-            style={{
-              justifySelf: 'start',
-              borderColor: 'var(--teal)',
-              color: 'var(--teal)',
-              fontSize: 12,
-              fontWeight: 700,
-            }}
           >
             {adding ? 'Adding…' : `+ Add "${trimmed}" to Saved PM Locations`}
           </button>

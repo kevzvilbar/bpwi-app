@@ -171,13 +171,13 @@ function CommandPaletteInner({
 
         <div className="cmdk-list" role="listbox" aria-label="Search results">
           {loading && (
-            <div className="text-secondary-xs" style={{ padding: '4px 10px' }}>
+            <div className="text-secondary-xs x-348ff7">
               Indexing operators, sites &amp; job orders…
             </div>
           )}
 
           {groups.length === 0 ? (
-            <div className="text-secondary-sm" style={{ padding: '18px 12px', textAlign: 'center' }}>
+            <div className="text-secondary-sm x-af9b39">
               No matching sites, operators, job orders, or views.
             </div>
           ) : (

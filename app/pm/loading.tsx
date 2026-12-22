@@ -17,7 +17,7 @@ export default function PmLoading() {
       </div>
 
       <div className="pm-layout">
-        <div className="card card-pad-sm" style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 6 }}>
+        <div className="card card-pad-sm x-efa40c">
           {Array.from({ length: 28 }).map((_, i) => (
             <Skeleton key={i} height={72} />
           ))}

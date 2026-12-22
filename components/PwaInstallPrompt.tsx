@@ -115,25 +115,10 @@ export default function PwaInstallPrompt() {
         <div
           role="region"
           aria-label="Install app"
-          className="no-print"
-          style={{
-            background: 'var(--info-bg)',
-            color: 'var(--info-fg)',
-            borderBottom: '1px solid var(--info-border)',
-            padding: '7px 14px',
-            fontSize: 12.5,
-          }}
+          className="no-print x-abf4e1"
         >
           <div
-            style={{
-              maxWidth: 1440,
-              margin: '0 auto',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 10,
-              flexWrap: 'wrap',
-            }}
+            className="x-d6de4e"
           >
             <span>
               <strong>Install BPWI Ops</strong> {platform === 'desktop' ? 'on this device' : 'on your phone'} for one-tap home screen access &amp; offline field logging.

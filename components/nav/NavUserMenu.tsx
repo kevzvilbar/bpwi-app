@@ -39,7 +39,7 @@ export function NavUserMenu(p: NavUserMenuProps) {
       >
         <span className="topbar-user-avatar" aria-hidden="true" data-initials={p.userInitials} />
         <span className="topbar-user-menu-name truncate">{p.displayUserName}</span>
-        <span aria-hidden="true" style={{ fontSize: 10, color: 'var(--text-secondary)' }}>▾</span>
+        <span aria-hidden="true" className="x-2a7153">▾</span>
       </button>
       {p.userMenuOpen && (
         <div className="card ui-dropdown-menu align-right topbar-user-menu-panel" role="menu">
@@ -99,7 +99,7 @@ export function NavUserMenu(p: NavUserMenuProps) {
               Install App
             </button>
           )}
-          <div style={{ borderTop: '1px solid var(--border-light)', margin: '3px 0' }} />
+          <div className="x-1e9ac4" />
           <button
             type="button"
             role="menuitem"

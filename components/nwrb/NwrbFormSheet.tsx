@@ -73,21 +73,21 @@ export default function NwrbFormSheet({
       </div>
 
       <div className="nwrb-period-row">
-        <span style={{ fontWeight: 700, paddingTop: 2 }}>PERIOD:</span>
+        <span className="x-0551ae">PERIOD:</span>
         <div className="nwrb-period-cell">
           <div className="nwrb-period-val">{period.startMonthDay}</div>
           <div className="nwrb-period-cap">(Month)</div>
         </div>
-        <div className="nwrb-period-cell" style={{ minWidth: 50 }}>
+        <div className="nwrb-period-cell x-97455f">
           <div className="nwrb-period-val">{period.startYear}</div>
           <div className="nwrb-period-cap">(Year)</div>
         </div>
-        <span style={{ fontWeight: 700, paddingTop: 2 }}>TO</span>
+        <span className="x-0551ae">TO</span>
         <div className="nwrb-period-cell">
           <div className="nwrb-period-val">{period.endMonthDay}</div>
           <div className="nwrb-period-cap">(Month)</div>
         </div>
-        <div className="nwrb-period-cell" style={{ minWidth: 50 }}>
+        <div className="nwrb-period-cell x-97455f">
           <div className="nwrb-period-val">{period.endYear}</div>
           <div className="nwrb-period-cap">(Year)</div>
         </div>
@@ -96,37 +96,37 @@ export default function NwrbFormSheet({
       {/* Box 1: Permittee / Grantee */}
       <div className="nwrb-box">
         <div className="nwrb-line-row">
-          <div className="nwrb-field" style={{ flex: 1 }}>
+          <div className="nwrb-field x-ee3d55">
             <span className="nwrb-field-label">Permittee/Grantee :</span>
             <span className="nwrb-field-val">{permitteeText}</span>
           </div>
         </div>
         <div className="nwrb-line-row">
-          <div className="nwrb-field" style={{ flex: 1 }}>
+          <div className="nwrb-field x-ee3d55">
             <span className="nwrb-field-label">Mailing Address :</span>
             <span className="nwrb-field-val">{permittee.mailing_address}</span>
           </div>
         </div>
         <div className="nwrb-line-row">
-          <div className="nwrb-field" style={{ flex: '1.15 1 0' }}>
+          <div className="nwrb-field x-157677">
             <span className="nwrb-field-label">Contact Person :</span>
             <span className="nwrb-field-val">{permittee.contact_person}</span>
           </div>
-          <div className="nwrb-field" style={{ flex: '1 1 0' }}>
+          <div className="nwrb-field x-d3bc00">
             <span className="nwrb-field-label">E-mail Add:</span>
             <span className="nwrb-field-val">{permittee.email}</span>
           </div>
         </div>
         <div className="nwrb-line-row">
-          <div className="nwrb-field" style={{ flex: '1 1 0' }}>
+          <div className="nwrb-field x-d3bc00">
             <span className="nwrb-field-label">Tel. No/s. :</span>
             <span className="nwrb-field-val">{permittee.tel_nos}</span>
           </div>
-          <div className="nwrb-field" style={{ flex: '1 1 0' }}>
+          <div className="nwrb-field x-d3bc00">
             <span className="nwrb-field-label">Mobile No. :</span>
             <span className="nwrb-field-val">{permittee.mobile_nos}</span>
           </div>
-          <div className="nwrb-field" style={{ flex: '0.9 1 0' }}>
+          <div className="nwrb-field x-637ac9">
             <span className="nwrb-field-label">Fax No/s. :</span>
             <span className="nwrb-field-val">{permittee.fax_nos}</span>
           </div>
@@ -136,7 +136,7 @@ export default function NwrbFormSheet({
       {/* Box 2: Permit & Source */}
       <div className="nwrb-box">
         <div className="nwrb-line-row">
-          <div className="nwrb-field" style={{ flex: '1.25 1 0' }}>
+          <div className="nwrb-field x-675369">
             <span className="nwrb-check-row">
               <span className="nwrb-checkbox" aria-label="Conditional Water Permit">
                 {isConditional ? '✓' : ''}
@@ -145,55 +145,55 @@ export default function NwrbFormSheet({
             </span>
             <span className="nwrb-field-val">{isConditional ? source.permit_no : ''}</span>
           </div>
-          <div className="nwrb-field" style={{ flex: '1.1 1 0' }}>
+          <div className="nwrb-field x-4bf888">
             <span className="nwrb-check-row">
               <span className="nwrb-checkbox" aria-label="Water Permit">
                 {isRegularPermit ? '✓' : ''}
               </span>
               <span>Water Permit No.</span>
             </span>
-            <span className="nwrb-field-val" style={{ textAlign: 'center' }}>
+            <span className="nwrb-field-val x-72a68a">
               {isConditional ? '' : source.permit_no}
             </span>
           </div>
-          <div className="nwrb-field" style={{ flex: '0.95 1 0' }}>
+          <div className="nwrb-field x-225323">
             <span className="nwrb-field-label">Purpose:</span>
             <span className="nwrb-field-val">{source.purpose}</span>
           </div>
         </div>
 
         <div className="nwrb-line-row">
-          <div className="nwrb-field" style={{ flex: '1.2 1 0' }}>
+          <div className="nwrb-field x-f0b418">
             <span className="nwrb-field-label">Name of Source :</span>
             <span className="nwrb-field-val">{source.source_name}</span>
           </div>
-          <div className="nwrb-field" style={{ flex: '1 1 0' }}>
+          <div className="nwrb-field x-d3bc00">
             <span className="nwrb-field-label">Amount of Water Granted (lps):</span>
             <span className="nwrb-field-val">{grantLpsText}</span>
           </div>
-          <div className="nwrb-field" style={{ flex: '0.85 1 0' }}>
+          <div className="nwrb-field x-9a90ad">
             <span className="nwrb-field-label">Date Issued :</span>
             <span className="nwrb-field-val">{formatNwrbLongDate(source.date_issued)}</span>
           </div>
         </div>
 
         <div className="nwrb-line-row">
-          <div className="nwrb-field" style={{ flex: 1 }}>
+          <div className="nwrb-field x-ee3d55">
             <span className="nwrb-field-label">Location of Source :</span>
             <span className="nwrb-field-val">{source.source_location}</span>
           </div>
         </div>
 
         <div className="nwrb-line-row">
-          <div className="nwrb-field" style={{ flex: '1 1 0' }}>
+          <div className="nwrb-field x-d3bc00">
             <span className="nwrb-field-label">NWRB Tag No. :</span>
             <span className="nwrb-field-val">{source.nwrb_tag_no}</span>
           </div>
-          <div className="nwrb-field" style={{ flex: '1 1 0' }}>
+          <div className="nwrb-field x-d3bc00">
             <span className="nwrb-field-label">Latitude :</span>
             <span className="nwrb-field-val">{source.latitude}</span>
           </div>
-          <div className="nwrb-field" style={{ flex: '1 1 0' }}>
+          <div className="nwrb-field x-d3bc00">
             <span className="nwrb-field-label">Longitude :</span>
             <span className="nwrb-field-val">{source.longitude}</span>
           </div>
@@ -202,25 +202,25 @@ export default function NwrbFormSheet({
 
       {/* Box 3: Measuring Device */}
       <div className="nwrb-box">
-        <div style={{ fontSize: 9.5 }}>
+        <div className="x-a7b54d">
           <strong>Measuring Device</strong> (<em>Production Meter / Flow Meter</em>) :
         </div>
         <div className="nwrb-line-row">
-          <div className="nwrb-field" style={{ flex: '1.1 1 0' }}>
+          <div className="nwrb-field x-4bf888">
             <span className="nwrb-field-label">Brand :</span>
             <span className="nwrb-field-val">{source.meter_brand}</span>
           </div>
-          <div className="nwrb-field" style={{ flex: '1.1 1 0' }}>
+          <div className="nwrb-field x-4bf888">
             <span className="nwrb-field-label">Serial No. :</span>
             <span className="nwrb-field-val">{source.meter_serial_no}</span>
           </div>
-          <div className="nwrb-field" style={{ flex: '0.8 1 0' }}>
+          <div className="nwrb-field x-83c6f4">
             <span className="nwrb-field-label">Size :</span>
             <span className="nwrb-field-val">{source.meter_size}</span>
           </div>
         </div>
         <div className="nwrb-line-row">
-          <div className="nwrb-check-row" style={{ gap: 8 }}>
+          <div className="nwrb-check-row x-8bcc26">
             <span>Is the Meter Tested?</span>
             <span className="nwrb-check-row">
               <span className="nwrb-checkbox">{isTestedYes ? '✓' : ''}</span>
@@ -231,17 +231,17 @@ export default function NwrbFormSheet({
               <span>No</span>
             </span>
           </div>
-          <div className="nwrb-field" style={{ flex: '1 1 0' }}>
+          <div className="nwrb-field x-d3bc00">
             <span className="nwrb-field-label">Test Result:</span>
             <span className="nwrb-field-val">{source.test_result}</span>
           </div>
-          <div className="nwrb-field" style={{ flex: '0.95 1 0' }}>
+          <div className="nwrb-field x-225323">
             <span className="nwrb-field-label">Date Tested:</span>
             <span className="nwrb-field-val">{formatNwrbLongDate(source.date_tested)}</span>
           </div>
         </div>
         <div className="nwrb-line-row">
-          <div className="nwrb-field" style={{ flex: 1 }}>
+          <div className="nwrb-field x-ee3d55">
             <span className="nwrb-field-label">Name and Address of Testing Laboratory:</span>
             <span className="nwrb-field-val">{source.testing_lab}</span>
           </div>
@@ -252,26 +252,26 @@ export default function NwrbFormSheet({
       <table className="nwrb-table" aria-label={`NWRB Monthly Extraction Table for ${source.source_name}`}>
         <thead>
           <tr>
-            <th rowSpan={2} style={{ width: '24%' }}>
+            <th rowSpan={2} className="x-fb5f80">
               M O N T H
             </th>
             <th colSpan={2}>
               <div>M E T E R &nbsp; R E A D I N G</div>
-              <div style={{ fontWeight: 600, fontSize: 8.5 }}>(Every End of the Month)</div>
+              <div className="x-5f6dcd">(Every End of the Month)</div>
             </th>
-            <th rowSpan={2} style={{ width: '25.3%' }}>
+            <th rowSpan={2} className="x-9f5b8d">
               <div>C O N S U M P T I O N</div>
-              <div style={{ fontWeight: 400, fontSize: 8.5 }}>(Cubic Meter)</div>
+              <div className="x-1130a8">(Cubic Meter)</div>
             </th>
           </tr>
           <tr>
-            <th style={{ width: '25.3%' }}>
+            <th className="x-9f5b8d">
               <div>I N I T I A L</div>
-              <div style={{ fontWeight: 400, fontSize: 8.5 }}>(Cubic Meter)</div>
+              <div className="x-1130a8">(Cubic Meter)</div>
             </th>
-            <th style={{ width: '25.3%' }}>
+            <th className="x-9f5b8d">
               <div>F I N A L</div>
-              <div style={{ fontWeight: 400, fontSize: 8.5 }}>(Cubic Meter)</div>
+              <div className="x-1130a8">(Cubic Meter)</div>
             </th>
           </tr>
         </thead>
@@ -299,7 +299,7 @@ export default function NwrbFormSheet({
           <div className="nwrb-sig-name">{preparedByName}</div>
           <div className="nwrb-sig-caption">Signature Over Printed Name</div>
           <div className="nwrb-sig-name">{preparedByTitle}</div>
-          <div className="nwrb-sig-caption" style={{ marginBottom: 0 }}>
+          <div className="nwrb-sig-caption x-648149">
             Position
           </div>
         </div>
@@ -314,7 +314,7 @@ export default function NwrbFormSheet({
           <div className="nwrb-sig-name">{submittedByName}</div>
           <div className="nwrb-sig-caption">Signature Over Printed Name</div>
           <div className="nwrb-sig-name">{submittedByTitle}</div>
-          <div className="nwrb-sig-caption" style={{ marginBottom: 0 }}>
+          <div className="nwrb-sig-caption x-648149">
             Position
           </div>
         </div>
@@ -337,15 +337,15 @@ export default function NwrbFormSheet({
         <table className="nwrb-rep-table" aria-label="Meter replacement table">
           <thead>
             <tr>
-              <th style={{ width: '24%' }}>PRODUCTION METER</th>
-              <th style={{ width: '28%' }}>SERIAL NO.</th>
-              <th style={{ width: '24%' }}>READING</th>
-              <th style={{ width: '24%' }}>DATE REPLACED</th>
+              <th className="x-fb5f80">PRODUCTION METER</th>
+              <th className="x-adac06">SERIAL NO.</th>
+              <th className="x-fb5f80">READING</th>
+              <th className="x-fb5f80">DATE REPLACED</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td style={{ fontWeight: 700 }}>OLD</td>
+              <td className="x-42acb6">OLD</td>
               <td>{latestReplacement?.old_serial_no ?? ''}</td>
               <td className="nwrb-rep-reading">
                 {latestReplacement ? formatNwrbNumber(latestReplacement.old_final_reading_m3, 2) : ''}
@@ -353,7 +353,7 @@ export default function NwrbFormSheet({
               <td>{latestReplacement ? formatNwrbLongDate(latestReplacement.date_replaced) : ''}</td>
             </tr>
             <tr>
-              <td style={{ fontWeight: 700 }}>NEW</td>
+              <td className="x-42acb6">NEW</td>
               <td>{latestReplacement?.new_serial_no ?? ''}</td>
               <td className="nwrb-rep-reading">
                 {latestReplacement ? formatNwrbNumber(latestReplacement.new_initial_reading_m3, 2) : ''}

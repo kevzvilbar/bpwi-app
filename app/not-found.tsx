@@ -2,22 +2,22 @@ import Link from 'next/link';
 
 export default function NotFound() {
   return (
-    <div style={{ padding: 24, maxWidth: 520, margin: '48px auto' }}>
-      <div className="card" style={{ padding: 24, display: 'grid', gap: 12 }}>
-        <div style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--accent)', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+    <div className="x-96e5e7">
+      <div className="card x-afa877">
+        <div className="x-d4fd71">
           404 · Page not found
         </div>
-        <h1 className="page-title" style={{ fontSize: 20 }}>
+        <h1 className="page-title x-4ef9d2">
           We couldn&apos;t find that page
         </h1>
         <p className="u-5498348">
           The link may have moved or been mistyped. Jump back to the monthly roster or open your daily tasks.
         </p>
         <div className="u-2860d41">
-          <Link href="/" className="btn btn-primary" style={{ textDecoration: 'none' }}>
+          <Link href="/" className="btn btn-primary x-bc605c">
             Back to Schedule
           </Link>
-          <Link href="/field" className="btn" style={{ textDecoration: 'none' }}>
+          <Link href="/field" className="btn x-bc605c">
             Open Tasks
           </Link>
         </div>

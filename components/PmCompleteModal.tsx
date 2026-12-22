@@ -166,20 +166,19 @@ export default function PmCompleteModal({
       onClick={() => !busy && onCancel()}
     >
       <div
-        className="modal-sheet"
+        className="modal-sheet x-a899f0"
         onClick={(e) => e.stopPropagation()}
-        style={{ maxWidth: 500, display: 'grid', gap: 12 }}
       >
         <div>
           <h2 id="pm-complete-title" className="u-font-size-17px-margin-0">
             {mode === 'edit' ? 'Edit Actual Performers' : 'Who actually performed this PM?'}
           </h2>
-          <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginTop: 3 }}>
+          <div className="x-66d015">
             <b>{task.title}</b>
             {task.locations.length > 0 ? ` · ${task.locations.join(', ')}` : ''}
             {task.scheduled_date ? ` · ${task.scheduled_date}` : ''}
           </div>
-          <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 2 }}>
+          <div className="x-603f34">
             Planned assignees stay recorded for audit; tap only who actually worked so absent teammates are not credited.
           </div>
         </div>
@@ -257,7 +256,7 @@ export default function PmCompleteModal({
                         <path d="M7 11V7a5 5 0 0 1 10 0v4" />
                       </svg>
                     )}
-                    {!checked && <span style={{ fontSize: 10.5, fontWeight: 600 }}>Not credited</span>}
+                    {!checked && <span className="x-c0b062">Not credited</span>}
                   </button>
                 );
               })}
@@ -270,27 +269,16 @@ export default function PmCompleteModal({
           <div className="u-display-grid-gap-6px">
             {currentOperatorId && !plannedSet.has(currentOperatorId) && (
               <>
-                <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase' }}>
+                <div className="x-d67d50">
                   Substitute Performer (You)
                 </div>
                 <div className="u-2075ffb">
                   <span
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 5,
-                      padding: '5px 9px',
-                      borderRadius: 999,
-                      fontSize: 12,
-                      fontWeight: 700,
-                      border: '1.5px solid #d97706',
-                      background: 'var(--warn-bg)',
-                      color: 'var(--warn-fg)',
-                    }}
+                    className="x-22cb53"
                   >
                     <span>✓</span>
                     <span>{nameOf(currentOperatorId)} (Me)</span>
-                    <span style={{ fontSize: 10, fontWeight: 800, textTransform: 'uppercase', display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                    <span className="x-317023">
                       Sub
                       <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-label="Locked">
                         <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
@@ -301,36 +289,25 @@ export default function PmCompleteModal({
                 </div>
               </>
             )}
-            <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+            <div className="x-3c82d2">
               Operators may credit themselves and originally planned assignees when closing a PM task. Contact a scheduler or admin if an additional substitute also helped.
             </div>
           </div>
         ) : (
           <div className="u-display-grid-gap-6px">
-            <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase' }}>
+            <div className="x-d67d50">
               Add Unlisted Personnel / Substitutes
             </div>
             <input
               type="search"
-              className="input"
+              className="input x-dd8764"
               placeholder="Filter personnel by name or role…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               disabled={busy}
-              style={{ fontSize: 12.5, minHeight: 34 }}
             />
             <div
-              style={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                gap: 6,
-                maxHeight: 150,
-                overflowY: 'auto',
-                padding: 6,
-                border: '1px solid var(--border-light)',
-                borderRadius: 8,
-                background: 'var(--surface-muted)',
-              }}
+              className="x-91034d"
             >
               {unlistedOperators.length === 0 ? (
                 <span className="u-94a5240">No matching personnel.</span>
@@ -366,7 +343,7 @@ export default function PmCompleteModal({
                         {isMe ? ' (Me)' : ''}
                       </span>
                       {checked && (
-                        <span style={{ fontSize: 10, fontWeight: 800, textTransform: 'uppercase', display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                        <span className="x-317023">
                           Sub
                           {isLockedSelf && (
                             <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-label="Locked">
@@ -405,7 +382,7 @@ export default function PmCompleteModal({
                 <b>Crediting ({selectedIds.length}):</b> {selectedIds.map(nameOf).join(', ')}
               </div>
               {roles.substituteIds.length > 0 && (
-                <div style={{ color: 'var(--warn-fg)', fontWeight: 600 }}>
+                <div className="x-e031b9">
                   Unlisted substitute{roles.substituteIds.length > 1 ? 's' : ''}:{' '}
                   {roles.substituteIds.map(nameOf).join(', ')}
                 </div>
@@ -416,7 +393,7 @@ export default function PmCompleteModal({
                 </div>
               )}
               {requireCurrentOperator && currentOperatorId && (
-                <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 2 }}>
+                <div className="x-ec314d">
                   You must remain included as an actual performer when closing a PM task.
                 </div>
               )}
@@ -424,7 +401,7 @@ export default function PmCompleteModal({
           )}
         </div>
 
-        <label style={{ fontSize: 12.5, display: 'grid', gap: 4 }}>
+        <label className="x-d71e9d">
           <span>Completion notes / remarks (optional)</span>
           <input
             className="input"

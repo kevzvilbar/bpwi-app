@@ -28,7 +28,7 @@ export default function NwrbLoading() {
       <div className="card card-pad-sm u-1a87edb">
         <Skeleton width={110} height={34} />
         <Skeleton width={150} height={34} />
-        <Skeleton width={180} height={34} style={{ flex: '1 1 160px' }} />
+        <Skeleton width={180} height={34} className="x-7291e5" />
       </div>
 
       {/* Quarterly extraction table */}

@@ -167,7 +167,7 @@ export default function DepartmentHeads(p: { people: Person[]; grants: Grant[]; 
   const draftHead = draft ? heads.find((h) => h.id === draft.userId) : undefined;
 
   return (
-    <div style={{ display: 'grid', gap: 14 }}>
+    <div className="x-99308e">
       {p.error && (
         <AlertBanner tone="warn">
           Could not load department head data: {p.error}. If this is a fresh update, run migrations 007 and then 008 in Supabase.
@@ -176,11 +176,11 @@ export default function DepartmentHeads(p: { people: Person[]; grants: Grant[]; 
       {(msg || ok) && (
         <div aria-live="polite" className="u-font-size-12-5px">
           {msg && (
-            <span role="alert" style={{ color: 'var(--danger)', fontWeight: 600 }}>
+            <span role="alert" className="x-84853b">
               {msg}
             </span>
           )}
-          {!msg && ok && <span style={{ color: 'var(--ok-fg)', fontWeight: 600 }}>{ok}</span>}
+          {!msg && ok && <span className="x-42c548">{ok}</span>}
         </div>
       )}
 
@@ -197,7 +197,7 @@ export default function DepartmentHeads(p: { people: Person[]; grants: Grant[]; 
           const live = liveFor(h.id);
           const dirty = edits[h.id] !== undefined;
           return (
-            <div key={h.id} style={{ border: '1px solid var(--border)', borderRadius: 10, padding: 12, display: 'grid', gap: 10 }}>
+            <div key={h.id} className="x-323ef5">
               <div className="u-1a87edb">
                 <strong>{h.full_name || 'Unnamed user'}</strong>
                 {!h.is_active && <Badge size="sm" tone="warn">Pending approval</Badge>}
@@ -296,7 +296,7 @@ export default function DepartmentHeads(p: { people: Person[]; grants: Grant[]; 
                 <thead>
                   <tr>
                     {['Department head', 'Window (Manila)', 'Editable dates', 'Note', 'Status', ''].map((h) => (
-                      <th key={h} style={{ textAlign: 'left', padding: '6px 8px', background: 'var(--surface-muted)', borderBottom: '1px solid var(--border)' }}>{h}</th>
+                      <th key={h} className="x-1c1291">{h}</th>
                     ))}
                   </tr>
                 </thead>
@@ -317,7 +317,7 @@ export default function DepartmentHeads(p: { people: Person[]; grants: Grant[]; 
                             {st}
                           </Badge>
                         </td>
-                        <td style={{ padding: '6px 8px', borderBottom: '1px solid var(--border-light)', whiteSpace: 'nowrap', textAlign: 'right' }}>
+                        <td className="x-58c3c7">
                           {live && (
                             <button className="btn btn-sm" disabled={busy === `r${g.id}`} onClick={() => revoke(g)}>
                               {busy === `r${g.id}` ? 'Revoking…' : 'Revoke'}
@@ -338,14 +338,7 @@ export default function DepartmentHeads(p: { people: Person[]; grants: Grant[]; 
                 return (
                   <div
                     key={`m-${g.id}`}
-                    style={{
-                      border: '1px solid var(--border)',
-                      borderRadius: 10,
-                      padding: 12,
-                      display: 'grid',
-                      gap: 6,
-                      background: 'var(--surface-muted)',
-                    }}
+                    className="x-bb0314"
                   >
                     <div className="u-5ff2624">
                       <strong className="u-font-size-13-5px">{nameOf.get(g.user_id)}</strong>
@@ -365,7 +358,7 @@ export default function DepartmentHeads(p: { people: Person[]; grants: Grant[]; 
                       Note: {g.note ?? '—'}
                     </div>
                     {live && (
-                      <div style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: 2 }}>
+                      <div className="x-789e9a">
                         <button type="button" className="btn" disabled={busy === `r${g.id}`} onClick={() => revoke(g)}>
                           {busy === `r${g.id}` ? 'Revoking…' : 'Revoke'}
                         </button>
@@ -377,7 +370,7 @@ export default function DepartmentHeads(p: { people: Person[]; grants: Grant[]; 
             </div>
           </>
         )}
-        <p style={{ margin: 0, fontSize: 12, color: 'var(--text-secondary)' }}>
+        <p className="x-af41bd">
           Everything a department head changes is recorded in the Audit Log under their name.
         </p>
       </section>
@@ -391,7 +384,7 @@ export default function DepartmentHeads(p: { people: Person[]; grants: Grant[]; 
           </p>
         </div>
         {approverCandidates.map((u) => (
-          <label key={u.id} style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13, minHeight: 32 }}>
+          <label key={u.id} className="x-1c10c6">
             <input
               type="checkbox"
               checked={u.role === 'admin' ? true : u.can_approve === true}

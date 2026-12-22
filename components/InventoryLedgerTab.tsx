@@ -47,7 +47,7 @@ export default function InventoryLedgerTab(p: InventoryLedgerTabProps) {
     }
     if (isEditableManualMovement(m)) {
       return (
-        <div style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+        <div className="x-85217c">
           <button
             type="button"
             className="btn btn-xs"
@@ -137,14 +137,9 @@ export default function InventoryLedgerTab(p: InventoryLedgerTabProps) {
               return (
                 <div
                   key={`card-${m.id}`}
-                  className="card-pad-sm stack-xs"
-                  style={{
-                    borderRadius: 8,
-                    border: '1px solid var(--border-light)',
-                    background: 'var(--surface-muted)',
-                  }}
+                  className="card-pad-sm stack-xs x-646b16"
                 >
-                  <div className="row-between" style={{ alignItems: 'flex-start' }}>
+                  <div className="row-between x-1a7cce">
                     <div className="u-min-width-0">
                       <div className="font-bold u-font-size-13px">{m.site_name}</div>
                       <div className="text-secondary-xs">{it?.name ?? 'Unknown item'}</div>
@@ -180,7 +175,7 @@ export default function InventoryLedgerTab(p: InventoryLedgerTabProps) {
                     </div>
                   )}
                   {p.canManage && (
-                    <div className="row-end" style={{ paddingTop: 2 }}>
+                    <div className="row-end x-58d4a7">
                       {renderRowActions(m)}
                     </div>
                   )}

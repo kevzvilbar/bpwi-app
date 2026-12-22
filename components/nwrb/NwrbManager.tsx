@@ -414,8 +414,7 @@ export default function NwrbManager(p: NwrbManagerProps) {
           <div className="mobile-only-block">
             <button
               type="button"
-              className="btn btn-primary w-full pavia-log-cta-btn"
-              style={{ minHeight: 44 }}
+              className="btn btn-primary w-full pavia-log-cta-btn x-18fe45"
               onClick={() => {
                 setBatchSourceId(null);
                 setBatchOpen(true);

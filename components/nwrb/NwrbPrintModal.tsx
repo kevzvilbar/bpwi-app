@@ -89,10 +89,10 @@ export default function NwrbPrintModal({
       }
       onClose={onClose}
     >
-      <div className="no-print stack-sm" style={{ marginBottom: 14, paddingBottom: 12, borderBottom: '1px solid var(--border-light)' }}>
-        <div className="row-between-wrap" style={{ gap: 10 }}>
-          <div className="row-wrap" style={{ gap: 14 }}>
-            <label className="row-xs" style={{ gap: 6, cursor: 'pointer', fontSize: 12.5 }}>
+      <div className="no-print stack-sm x-2a4cdb">
+        <div className="row-between-wrap x-a6798b">
+          <div className="row-wrap x-1e4e71">
+            <label className="row-xs x-52421b">
               <input
                 type="checkbox"
                 checked={includeDigitalSigs}
@@ -100,7 +100,7 @@ export default function NwrbPrintModal({
               />
               <span>Print saved digital signatures (uncheck for wet-ink signature lines)</span>
             </label>
-            <label className="row-xs" style={{ gap: 6, cursor: 'pointer', fontSize: 12.5 }}>
+            <label className="row-xs x-52421b">
               <input
                 type="checkbox"
                 checked={maskOutsidePeriod}
@@ -110,7 +110,7 @@ export default function NwrbPrintModal({
             </label>
           </div>
           {sources.length > 1 && (
-            <div className="row-xs" style={{ gap: 6 }}>
+            <div className="row-xs x-63af93">
               <button
                 type="button"
                 className="btn btn-xs"
@@ -126,7 +126,7 @@ export default function NwrbPrintModal({
         </div>
 
         {sources.length > 1 && (
-          <div className="row-wrap" style={{ gap: 6 }}>
+          <div className="row-wrap x-63af93">
             {orderSourcesByProfile(sources, permittee, profiles).map((src) => {
               const checked = selectedIds.includes(src.id);
               return (
@@ -154,7 +154,7 @@ export default function NwrbPrintModal({
       </div>
 
       {selectedSources.length === 0 ? (
-        <div className="text-secondary-sm" style={{ padding: 24, textAlign: 'center' }}>
+        <div className="text-secondary-sm x-0830bd">
           Select at least one Well or Treatment Plant above to preview its NWRB-MED-21-Ro form.
         </div>
       ) : (

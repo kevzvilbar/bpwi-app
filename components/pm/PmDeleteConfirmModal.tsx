@@ -38,8 +38,7 @@ export default function PmDeleteConfirmModal({
             Cancel
           </button>
           <button
-            className="btn"
-            style={{ background: 'var(--danger-bg)', borderColor: 'var(--danger-border)', color: 'var(--danger-fg)', fontWeight: 700 }}
+            className="btn x-934150"
             onClick={onExecuteDelete}
           >
             Delete

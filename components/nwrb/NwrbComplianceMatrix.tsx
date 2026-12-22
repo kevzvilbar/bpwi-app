@@ -186,7 +186,7 @@ export default function NwrbComplianceMatrix({
                       </td>
 
                       <td className="u-7783fdb">
-                        <div className="row-xs" style={{ gap: 4, justifyContent: 'flex-end' }}>
+                        <div className="row-xs x-f090d3">
                           <button
                             type="button"
                             className="btn btn-xs btn-primary"
@@ -282,8 +282,8 @@ export default function NwrbComplianceMatrix({
                 </div>
               )}
               <div className="card nwrb-source-card">
-                <div className="row-between-wrap" style={{ gap: 8, alignItems: 'flex-start' }}>
-                  <div style={{ minWidth: 0, flex: '1 1 auto' }}>
+                <div className="row-between-wrap x-645821">
+                  <div className="x-351bc9">
                     <div className="font-bold u-font-size-15px">{source.source_name}</div>
                     <div className="text-secondary-xs">
                       {source.source_kind === 'surfacewater' ? 'Surfacewater' : 'Groundwater'} ·{' '}

@@ -182,14 +182,13 @@ export function InventorySitesTab(p: InventorySitesTabProps) {
           }
         />
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 520px), 1fr))', gap: 12 }}>
+        <div className="x-d7e0d5">
           {p.filteredSites.map((site) => (
-            <section key={site.siteKey} className="card" style={{ padding: 14, display: 'grid', gap: 10, alignContent: 'start' }}>
+            <section key={site.siteKey} className="card x-b22709">
               <div className="u-f1fe4eb">
                 <Link
                   href={siteHref(site.siteName)}
-                  className="touch-link"
-                  style={{ fontSize: 15, fontWeight: 700, color: 'var(--text)', textDecoration: 'none' }}
+                  className="touch-link x-2e5985"
                 >
                   {site.siteName}
                 </Link>
@@ -205,7 +204,7 @@ export function InventorySitesTab(p: InventorySitesTabProps) {
                 <div className="u-29c6331">
                   No consumables recorded at this site yet.
                   {p.canManage && (
-                    <div style={{ marginTop: 8 }}>
+                    <div className="x-36ca0a">
                       <button
                         type="button"
                         className="btn btn-sm"
@@ -246,7 +245,7 @@ export function InventorySitesTab(p: InventorySitesTabProps) {
                                 )}
                               </div>
                               {b.status === 'discrepancy' && (
-                                <div style={{ fontSize: 11, color: 'var(--danger)', fontWeight: 600, marginTop: 2 }}>
+                                <div className="x-f7478e">
                                   Negative balance — missing delivery or unlogged transfer. Reconcile physical count.
                                 </div>
                               )}
@@ -368,8 +367,8 @@ export function InventoryItemsTab(p: { itemSummaries: ItemOrgSummary[] }) {
               </div>
             </div>
             <div className="u-text-align-right">
-              <div style={{ fontSize: 11, color: 'var(--text-secondary)', fontWeight: 600 }}>Total Across All Sites</div>
-              <strong className="tabular-nums" style={{ fontSize: 18 }}>{formatInventoryQtyWithPack(sum.totalBalance, sum.item)}</strong>
+              <div className="x-396367">Total Across All Sites</div>
+              <strong className="tabular-nums x-35868d">{formatInventoryQtyWithPack(sum.totalBalance, sum.item)}</strong>
             </div>
           </div>
           {sum.siteBalances.length === 0 ? (

@@ -150,7 +150,7 @@ export function ActivityDetailPanel({
           <span className="detail-meta-value">
             {act.site_or_well ? (
               <>
-                <Link href={siteHref(act.site_or_well)} style={{ color: 'var(--accent)', textDecoration: 'none' }}>
+                <Link href={siteHref(act.site_or_well)} className="x-e07f8c">
                   {act.site_or_well}
                 </Link>
                 {act.activity_type === 'pump_monitoring' && resolvePumpVfdConfig(act.site_or_well).fields.length > 0 && (
@@ -203,8 +203,7 @@ export function ActivityDetailPanel({
           <span className="detail-section-title">Field Readings &amp; Notes</span>
           {telemetry.length > 0 && (
             <div
-              className="card-pad-sm stack-xs text-xs"
-              style={{ borderRadius: 8, background: 'var(--surface-muted)', border: '1px solid var(--border-light)', gap: 3 }}
+              className="card-pad-sm stack-xs text-xs x-fbb9f4"
             >
               {telemetry.map((line, i) => (
                 <div key={i} className="tabular-nums">{line}</div>
@@ -212,7 +211,7 @@ export function ActivityDetailPanel({
             </div>
           )}
           {act.notes && (
-            <div className="text-sm" style={{ color: 'var(--text)', lineHeight: 1.5 }}>
+            <div className="text-sm x-433f46">
               {act.notes}
             </div>
           )}
@@ -454,7 +453,7 @@ export function ActivityDetailFooter({
   ];
 
   return (
-    <div className="row-between-wrap" style={{ width: '100%', gap: 8 }}>
+    <div className="row-between-wrap x-681e66">
       <div className="row-wrap u-gap-6px">
         {canVerifyThisRow && (
           <button type="button" className="btn btn-primary btn-sm" onClick={onVerify}>

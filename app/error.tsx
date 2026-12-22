@@ -8,24 +8,18 @@ export default function GlobalError({
   reset: () => void;
 }) {
   return (
-    <div style={{ padding: 24, maxWidth: 520, margin: '40px auto' }}>
+    <div className="x-a67910">
       <div
         role="alert"
-        className="card"
-        style={{
-          border: '1px solid var(--danger)',
-          padding: 20,
-          display: 'grid',
-          gap: 10,
-        }}
+        className="card x-2772fd"
       >
-        <h2 style={{ margin: 0, fontSize: 17, color: 'var(--danger)' }}>Unable to load this page</h2>
+        <h2 className="x-578521">Unable to load this page</h2>
         <p className="u-607090a">
           We couldn&apos;t load the latest schedule data right now. Please check your connection and try again.
         </p>
         {error.message && (
           <details className="u-94a5240">
-            <summary style={{ cursor: 'pointer' }}>Technical details</summary>
+            <summary className="x-8410c9">Technical details</summary>
             <div className="u-margin-top-4px">{error.message}</div>
           </details>
         )}

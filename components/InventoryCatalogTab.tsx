@@ -27,19 +27,12 @@ export default function InventoryCatalogTab(p: InventoryCatalogTabProps) {
             {p.items.map((it) => (
               <div
                 key={`card-${it.id}`}
-                style={{
-                  padding: '10px 12px',
-                  borderRadius: 8,
-                  border: '1px solid var(--border-light)',
-                  background: 'var(--surface-muted)',
-                  display: 'grid',
-                  gap: 8,
-                }}
+                className="x-a4109c"
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                <div className="x-d74d06">
                   <div className="u-min-width-0">
                     <div className="u-font-size-13-5px-font-weight-700">{it.name}</div>
-                    <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
+                    <div className="x-c87c7a">
                       {CONSUMABLE_CATEGORY_LABELS[it.category]} · Unit: {it.unit} · Min {formatInventoryQtyWithPack(Number(it.low_stock_threshold), it)}
                       {p.canManage && (
                         <> · Cost: <strong>{formatPhpCurrency(Number(it.unit_cost ?? 0))}/{it.unit}</strong></>
@@ -98,7 +91,7 @@ export default function InventoryCatalogTab(p: InventoryCatalogTabProps) {
                     </td>
                     {p.canManage && (
                       <td className="u-text-align-right">
-                        <div style={{ display: 'inline-flex', gap: 6 }}>
+                        <div className="x-2e75dc">
                           <button type="button" className="btn btn-sm" onClick={() => p.onEditItem(it)}>
                             Edit
                           </button>

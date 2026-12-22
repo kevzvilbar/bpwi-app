@@ -112,18 +112,7 @@ export default function PaviaReadingExtrasSection({
               </FormField>
             </div>
             <div
-              className="text-secondary-xs"
-              style={{
-                padding: '8px 10px',
-                borderRadius: 6,
-                border: '1px solid var(--border-subtle)',
-                background: 'var(--bg-subtle)',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                flexWrap: 'wrap',
-                gap: 6,
-              }}
+              className="text-secondary-xs x-624bd6"
             >
               <span>
                 <strong>Desludging ({readingDate}):</strong>{' '}
@@ -164,29 +153,17 @@ export default function PaviaReadingExtrasSection({
         {photos.length > 0 && (
           <div className="row-wrap u-gap-8px">
             {photos.map((ph, idx) => (
-              <div key={`${ph.url}-${idx}`} style={{ position: 'relative', width: 64, height: 64 }}>
+              <div key={`${ph.url}-${idx}`} className="x-0ea0ab">
                 <RawImage
                   src={ph.preview}
                   alt={`Meter proof ${idx + 1}`}
-                  style={{ width: 64, height: 64, objectFit: 'cover', borderRadius: 6, border: '1px solid var(--border)' }}
+                  className="x-49f914"
                 />
                 <button
                   type="button"
                   aria-label={`Remove meter photo ${idx + 1}`}
                   onClick={() => onRemovePhoto(idx)}
-                  style={{
-                    position: 'absolute',
-                    top: -6,
-                    right: -6,
-                    width: 20,
-                    height: 20,
-                    borderRadius: '50%',
-                    border: '1px solid var(--border)',
-                    background: 'var(--surface)',
-                    cursor: 'pointer',
-                    fontSize: 12,
-                    fontWeight: 700,
-                  }}
+                  className="x-24571f"
                 >
                   ×
                 </button>

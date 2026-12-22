@@ -75,8 +75,7 @@ export default function PmExportModal({ currentMonth, typeFilter, statusFilter, 
   return (
     <div className="modal-overlay no-print" role="dialog" aria-modal="true" onClick={onClose}>
       <div
-        className="modal-sheet"
-        style={{ maxWidth: 460, display: 'grid', gap: 12 }}
+        className="modal-sheet x-bde152"
         onClick={(e) => e.stopPropagation()}
       >
         <div>
@@ -147,7 +146,7 @@ export default function PmExportModal({ currentMonth, typeFilter, statusFilter, 
             <>
               Export range: <strong>{resolved.from}</strong> to <strong>{resolved.to}</strong>
               <br />
-              File: <code style={{ overflowWrap: 'anywhere', wordBreak: 'break-all' }}>bpwi-pm-schedule-{resolved.label}.csv</code>
+              File: <code className="x-b11819">bpwi-pm-schedule-{resolved.label}.csv</code>
             </>
           )}
         </div>
@@ -163,7 +162,7 @@ export default function PmExportModal({ currentMonth, typeFilter, statusFilter, 
           </label>
         )}
 
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, paddingTop: 2 }}>
+        <div className="x-b6de61">
           <button type="button" className="btn" onClick={onClose}>
             Cancel
           </button>

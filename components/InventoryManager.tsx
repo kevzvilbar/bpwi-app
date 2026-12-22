@@ -295,7 +295,7 @@ export default function InventoryManager(p: InventoryManagerProps) {
         onRecordStock={() => setMoveModal({ open: true, action: 'delivery' })}
       />
 
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
+      <div className="x-c5c17b">
         <div className="mobile-scroll-tabs u-max-width-100">
           <SegmentedTabs
             ariaLabel="Inventory views"

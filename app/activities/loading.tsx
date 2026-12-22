@@ -19,7 +19,7 @@ export default function ActivitiesLoading() {
       {/* Duty Matrix Skeleton */}
       <div className="card card-pad stack-sm">
         <Skeleton width="min(240px, 75%)" height={18} />
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 240px), 1fr))', gap: 8 }}>
+        <div className="x-2e6efc">
           {Array.from({ length: 6 }).map((_, i) => (
             <Skeleton key={i} height={72} />
           ))}

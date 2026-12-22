@@ -53,11 +53,10 @@ export default function KpiGensetHealthCard({ gensetLogs, gensetHealthCounts, ge
         <div className="row-wrap u-align-items-center-gap-6px">
           {gensets.length > 0 && (
             <select
-              className="input"
+              className="input x-7f8063"
               aria-label="Filter logs by genset"
               value={selectedGensetId}
               onChange={(e) => setSelectedGensetId(e.target.value)}
-              style={{ width: 'auto', minWidth: 150, fontSize: 12, padding: '3px 8px' }}
             >
               <option value="">All Gensets</option>
               {gensets.map((g) => (
@@ -98,7 +97,7 @@ export default function KpiGensetHealthCard({ gensetLogs, gensetHealthCounts, ge
                 <td className="u-font-weight-600">
                   {g.station} · {g.site}
                   {g.gensetTag && (
-                    <span style={{ display: 'block', fontSize: 11, color: 'var(--accent)' }}>{g.gensetTag}</span>
+                    <span className="x-24a9ed">{g.gensetTag}</span>
                   )}
                 </td>
                 <td>{g.cause}</td>
@@ -130,12 +129,11 @@ export default function KpiGensetHealthCard({ gensetLogs, gensetHealthCounts, ge
           </tbody>
         </table>
       </div>
-      <div className="responsive-cards" style={{ padding: 12 }}>
+      <div className="responsive-cards x-e850a7">
         {filteredLogs.map((g) => (
           <div
             key={g.id}
-            className="card"
-            style={{ padding: 10, display: 'grid', gap: 6, background: 'var(--surface-muted)' }}
+            className="card x-9a0c6d"
           >
             <div className="u-185d626">
               <div>
@@ -149,7 +147,7 @@ export default function KpiGensetHealthCard({ gensetLogs, gensetHealthCounts, ge
                 <Badge tone={STANDBY_TONES[g.standbyVerdict]} size="sm">{g.standbyLabel}</Badge>
               )}
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: 6, fontSize: 12 }}>
+            <div className="x-55adb2">
               <div>
                 <div className="text-secondary-xs">Fuel (Init → Final)</div>
                 <div className="font-bold tabular-nums">{g.initialFuel ?? '—'} → {g.finalFuel ?? '—'}</div>

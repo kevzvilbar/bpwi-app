@@ -142,7 +142,7 @@ export default function TankCleaningFields({
         <strong className="u-color-var-text-font-size-12-5px">
           Tank Cleaning &amp; Sanitation Details
         </strong>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 8, alignItems: 'end' }}>
+        <div className="x-4b104c">
           <label style={LABEL_STYLE}>
             Tank Type
             <select
@@ -158,7 +158,7 @@ export default function TankCleaningFields({
           </label>
           <div style={LABEL_STYLE}>
             <span>Tank Capacity</span>
-            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 86px', gap: 6, alignItems: 'end' }}>
+            <div className="x-a5082f">
               <input
                 className="input"
                 value={value.tankCapacity}
@@ -177,7 +177,7 @@ export default function TankCleaningFields({
             </div>
           </div>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 8, alignItems: 'end' }}>
+        <div className="x-b8b3a6">
           <div className="grid-2 u-align-items-end-gap-8px">
             <label style={LABEL_STYLE}>
               Date Started
@@ -242,8 +242,8 @@ export default function TankCleaningFields({
         <strong className="u-color-var-text-font-size-12px">
           2. Scope of Work &amp; Execution Summary
         </strong>
-        <div style={{ display: 'grid', gap: 6, fontSize: 12, color: 'var(--text)' }}>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}>
+        <div className="x-a8927f">
+          <div className="x-de9dd6">
             <label className="u-0aef788">
               <input
                 type="checkbox"
@@ -252,7 +252,7 @@ export default function TankCleaningFields({
               />
               <span>System Isolation</span>
             </label>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', color: 'var(--text-secondary)' }}>
+            <label className="x-e818ad">
               <input
                 type="checkbox"
                 checked={value.scopeBypassEngaged}
@@ -287,7 +287,7 @@ export default function TankCleaningFields({
               <span>Disinfection &amp; Sanitization</span>
             </label>
             {value.scopeDisinfection && (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8, paddingLeft: 12, alignItems: 'end' }}>
+              <div className="x-3179ff">
                 <label style={LABEL_STYLE}>
                   Contact Time
                   <input
@@ -299,7 +299,7 @@ export default function TankCleaningFields({
                 </label>
                 <div style={LABEL_STYLE}>
                   <span>Chlorine Concentration</span>
-                  <div className="input" style={{ background: 'var(--surface-muted)', color: 'var(--text-secondary)', fontSize: 11.5, display: 'flex', alignItems: 'center' }}>
+                  <div className="input x-f0b847">
                     {value.chlorineDisinfection ? `${value.chlorineDisinfection} ppm (from Sec. 3)` : 'Set in Sec. 3 Free Cl₂ Disinfect'}
                   </div>
                 </div>
@@ -343,7 +343,7 @@ export default function TankCleaningFields({
         </div>
 
         <div className="u-display-grid-gap-8px">
-          <div style={{ padding: 8, borderRadius: 8, border: '1px solid var(--border-light)', background: 'var(--surface-muted)', display: 'grid', gap: 6, fontSize: 11 }}>
+          <div className="x-29a4ff">
             <div className="u-3ee4d83">
               <strong className="u-color-var-text-font-size-12px">Free Cl₂ (0.30–1.50 mg/L / ppm)</strong>
               <span style={verdictBadgeStyle(evalRes.chlorine)}>{evalRes.chlorine}</span>
@@ -410,7 +410,7 @@ export default function TankCleaningFields({
             </div>
           </div>
 
-          <div style={{ padding: 8, borderRadius: 8, border: '1px solid var(--border-light)', background: 'var(--surface-muted)', display: 'grid', gap: 6, fontSize: 11 }}>
+          <div className="x-29a4ff">
             <div className="u-f0f6648">
               <strong className="u-color-var-text-font-size-12px">Turbidity (≤ 5.0 NTU)</strong>
               <span style={verdictBadgeStyle(evalRes.turbidity)}>{evalRes.turbidity}</span>
@@ -422,7 +422,7 @@ export default function TankCleaningFields({
             </div>
           </div>
 
-          <div style={{ padding: 8, borderRadius: 8, border: '1px solid var(--border-light)', background: 'var(--surface-muted)', display: 'grid', gap: 6, fontSize: 11 }}>
+          <div className="x-29a4ff">
             <div className="u-f0f6648">
               <strong className="u-color-var-text-font-size-12px">pH Level (6.5–8.5)</strong>
               <span style={verdictBadgeStyle(evalRes.ph)}>{evalRes.ph}</span>
@@ -434,7 +434,7 @@ export default function TankCleaningFields({
             </div>
           </div>
 
-          <div style={{ padding: 8, borderRadius: 8, border: '1px solid var(--border-light)', background: 'var(--surface-muted)', display: 'grid', gap: 6, fontSize: 11 }}>
+          <div className="x-29a4ff">
             <div className="u-f0f6648">
               <strong className="u-color-var-text-font-size-12px">Odor &amp; Appearance</strong>
               <span style={verdictBadgeStyle(evalRes.odor)}>{evalRes.odor}</span>
@@ -447,7 +447,7 @@ export default function TankCleaningFields({
           </div>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8, paddingTop: 4, alignItems: 'end' }}>
+        <div className="x-6c5fd3">
           <label style={LABEL_STYLE}>
             Disinfectant Used
             <input
@@ -483,22 +483,11 @@ export default function TankCleaningFields({
           {inspectionItems.map((item) => (
             <div
               key={item.condKey}
-              style={{
-                padding: 8,
-                borderRadius: 8,
-                border: '1px solid var(--border-light)',
-                background: 'var(--surface-muted)',
-                display: 'flex',
-                flexWrap: 'wrap',
-                gap: 8,
-                alignItems: 'center',
-                fontSize: 11.5,
-              }}
+              className="x-479e91"
             >
-              <span style={{ fontWeight: 600, color: 'var(--text)', flex: '1 1 170px', minWidth: 0 }}>{item.title}</span>
+              <span className="x-4d308b">{item.title}</span>
               <select
-                className="input"
-                style={{ flex: '0 1 140px', minWidth: 120 }}
+                className="input x-11e2cb"
                 value={value[item.condKey]}
                 onChange={(e) => patch({ [item.condKey]: e.target.value as TankCleaningCondition })}
               >
@@ -507,8 +496,7 @@ export default function TankCleaningFields({
                 ))}
               </select>
               <input
-                className="input"
-                style={{ flex: '2 1 220px', minWidth: 0 }}
+                className="input x-9cc35a"
                 value={value[item.remKey]}
                 placeholder={item.placeholder}
                 onChange={(e) => patch({ [item.remKey]: e.target.value })}
@@ -542,7 +530,7 @@ export default function TankCleaningFields({
         <strong className="u-color-var-text-font-size-12px">
           6. Photo Captions &amp; 7. Sign-Off Details
         </strong>
-        <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+        <div className="x-5b26bf">
           Attach Start Photo first and End Photo second in the Field Photos section below. Time taken is recorded automatically from each photo&apos;s upload time — photos are automatically deleted after 30 days.
         </div>
         <div style={GRID_STYLE}>

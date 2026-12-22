@@ -56,7 +56,7 @@ export function Sparkline({
         viewBox={`0 0 ${width} ${height}`}
         role="img"
         aria-label={ariaLabel}
-        style={{ overflow: 'visible', flexShrink: 0 }}
+        className="x-78788e"
       >
         <path d={geom.areaPath} fill={stroke} fillOpacity={0.14} />
         <path

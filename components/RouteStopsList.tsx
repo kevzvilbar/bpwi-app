@@ -99,7 +99,7 @@ export default function RouteStopsList({
                           target="_blank"
                           rel="noopener noreferrer"
                           onClick={(e) => e.stopPropagation()}
-                          style={{ color: 'var(--accent)', textDecoration: 'none' }}
+                          className="x-e07f8c"
                         >
                           {stop.lat.toFixed(5)}, {stop.lng.toFixed(5)} ↗
                         </a>{' '}
@@ -108,7 +108,7 @@ export default function RouteStopsList({
                           target="_blank"
                           rel="noopener noreferrer"
                           onClick={(e) => e.stopPropagation()}
-                          style={{ color: 'var(--text-muted)', fontSize: 10.5, textDecoration: 'none' }}
+                          className="x-09456e"
                         >
                           (GMaps)
                         </a>
@@ -160,7 +160,7 @@ export default function RouteStopsList({
                   }}
                 >
                   <div className="u-f1fe4eb">
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                    <div className="x-65219c">
                       <span
                         className="text-center font-bold"
                         style={{
@@ -181,7 +181,7 @@ export default function RouteStopsList({
                         {stop.sublabel && <div className="text-secondary-xs">{stop.sublabel}</div>}
                       </div>
                     </div>
-                    <div className="text-right" style={{ flexShrink: 0, fontSize: 11.5 }}>
+                    <div className="text-right x-da9d22">
                       <div className="font-bold">
                         {stop.timestamp ? fmtTimeManila(stop.timestamp) : stop.kind === 'base_start' ? 'Depart' : 'Return'}
                       </div>
@@ -190,7 +190,7 @@ export default function RouteStopsList({
                       </div>
                     </div>
                   </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6, fontSize: 11.5 }}>
+                  <div className="x-63e9a0">
                     <div>
                       <div className="text-secondary-xs">Road Dist.</div>
                       <div className="font-bold tabular-nums">{idx === 0 ? 'Start' : roadLeg ? formatDistanceKm(roadLeg.distanceMeters) : '—'}</div>

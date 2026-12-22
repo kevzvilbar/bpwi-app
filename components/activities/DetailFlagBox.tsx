@@ -29,8 +29,7 @@ export default function DetailFlagBox({
 }: DetailFlagBoxProps) {
   return (
     <div
-      className="card-pad-sm stack-xs"
-      style={{ borderRadius: 8, background: 'var(--danger-bg)', border: '1px solid var(--danger-border)' }}
+      className="card-pad-sm stack-xs x-57a04d"
     >
       <label className="detail-section-title u-color-var-danger-fg" htmlFor={`flag-reason-${actId}`}>
         Reason for flagging
@@ -50,11 +49,10 @@ export default function DetailFlagBox({
       <div className="row-wrap u-gap-6px">
         <input
           id={`flag-reason-${actId}`}
-          className="input flex-1"
+          className="input flex-1 x-b65a93"
           placeholder="Explain what needs correction…"
           value={flagReason}
           onChange={(e) => onFlagReasonChange(e.target.value)}
-          style={{ fontSize: 12.5, minWidth: 160 }}
         />
         <button type="button" className="btn btn-sm" onClick={onCancelFlag}>
           Cancel

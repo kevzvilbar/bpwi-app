@@ -107,12 +107,7 @@ export default function SignatureCaptureControl({
       {mode === 'draw' ? (
         <div className="stack-xs">
           <div
-            style={{
-              background: '#ffffff',
-              border: '1px solid var(--border)',
-              borderRadius: 8,
-              padding: 6,
-            }}
+            className="x-a35f71"
           >
             <canvas
               ref={canvasRef}
@@ -164,7 +159,7 @@ export default function SignatureCaptureControl({
         </div>
       ) : (
         <div className="field-subpanel stack-xs">
-          <label className="row-xs text-xs font-bold" style={{ gap: 6 }}>
+          <label className="row-xs text-xs font-bold x-63af93">
             <input
               type="checkbox"
               checked={removeWhiteBg}
@@ -173,7 +168,7 @@ export default function SignatureCaptureControl({
             />
             <span>Remove white paper background (recommended for scanned signatures)</span>
           </label>
-          <div className="row-wrap" style={{ gap: 8, alignItems: 'center' }}>
+          <div className="row-wrap x-c5653d">
             <label
               className="btn btn-sm"
               style={{ cursor: disabled || processing ? 'not-allowed' : 'pointer' }}
@@ -196,20 +191,12 @@ export default function SignatureCaptureControl({
         <div className="stack-xs">
           <span className="text-secondary-xs font-bold">Signature Preview on White Paper</span>
           <div
-            style={{
-              background: '#ffffff',
-              border: '1px dashed var(--border)',
-              borderRadius: 6,
-              padding: '8px 12px',
-              display: 'grid',
-              placeItems: 'center',
-              minHeight: 56,
-            }}
+            className="x-741033"
           >
             <RawImage
               src={value}
               alt="Signature preview"
-              style={{ maxHeight: 48, maxWidth: '100%', objectFit: 'contain' }}
+              className="x-1eb95c"
             />
           </div>
         </div>

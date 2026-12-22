@@ -20,7 +20,7 @@ export default function InventoryLoading() {
       <TabsSkeleton widths={[104, 96, 118, 92]} />
 
       <div className="card card-pad-sm u-1a87edb">
-        <Skeleton width="min(260px, 100%)" height={34} style={{ flex: '1 1 180px' }} />
+        <Skeleton width="min(260px, 100%)" height={34} className="x-35a3c6" />
         <Skeleton width={110} height={32} radius={999} />
         <Skeleton width={110} height={32} radius={999} />
       </div>

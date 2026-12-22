@@ -189,10 +189,9 @@ export default function BulkAccomplishmentPrintModal({
       onClose={onClose}
     >
       {/* Controls & Checklist (hidden in print) */}
-      <div className="no-print stack-sm" style={{ marginBottom: 16 }}>
+      <div className="no-print stack-sm x-045aac">
         <div
-          className="card card-pad-sm stack-sm"
-          style={{ background: 'var(--surface-muted)', borderColor: 'var(--border)' }}
+          className="card card-pad-sm stack-sm x-0a588e"
         >
           <div className="row-between-wrap">
             <div className="row-wrap" role="group" aria-label="Quick date range presets">
@@ -227,7 +226,7 @@ export default function BulkAccomplishmentPrintModal({
           </div>
 
           <div className="form-grid-sm">
-            <label className="field-label" style={{ fontSize: 12 }}>
+            <label className="field-label x-7a4594">
               From
               <DatePickerButton
                 value={fromDate}
@@ -241,7 +240,7 @@ export default function BulkAccomplishmentPrintModal({
               />
             </label>
 
-            <label className="field-label" style={{ fontSize: 12 }}>
+            <label className="field-label x-7a4594">
               To
               <DatePickerButton
                 value={toDate}
@@ -256,7 +255,7 @@ export default function BulkAccomplishmentPrintModal({
             </label>
 
             {canVerify && (
-              <label className="field-label" style={{ fontSize: 12 }}>
+              <label className="field-label x-7a4594">
                 Employee
                 <select
                   className="input"
@@ -274,7 +273,7 @@ export default function BulkAccomplishmentPrintModal({
               </label>
             )}
 
-            <label className="field-label" style={{ fontSize: 12 }}>
+            <label className="field-label x-7a4594">
               Order
               <select
                 className="input"
@@ -296,7 +295,7 @@ export default function BulkAccomplishmentPrintModal({
             </AlertBanner>
           )}
 
-          <div className="row-between-wrap" style={{ paddingTop: 2 }}>
+          <div className="row-between-wrap x-58d4a7">
             <div className="row-xs">
               <button
                 type="button"
@@ -314,7 +313,7 @@ export default function BulkAccomplishmentPrintModal({
               >
                 Clear
               </button>
-              <span className="text-secondary-xs tabular-nums" style={{ marginLeft: 4 }}>
+              <span className="text-secondary-xs tabular-nums x-67e159">
                 {selectedReports.length} of {sortedReports.length} checked report{sortedReports.length === 1 ? '' : 's'} selected
               </span>
             </div>
@@ -327,16 +326,7 @@ export default function BulkAccomplishmentPrintModal({
             <div
               role="group"
               aria-label="Checked accomplishment reports"
-              style={{
-                maxHeight: 170,
-                overflowY: 'auto',
-                display: 'grid',
-                gap: 4,
-                padding: 6,
-                borderRadius: 8,
-                border: '1px solid var(--border-light)',
-                background: 'var(--surface)',
-              }}
+              className="x-9dda84"
             >
               {sortedReports.map((r) => {
                 const checkerName =
@@ -355,7 +345,7 @@ export default function BulkAccomplishmentPrintModal({
                       fontSize: 12.5,
                     }}
                   >
-                    <span className="row-sm" style={{ minWidth: 0 }}>
+                    <span className="row-sm x-2cd52a">
                       <input
                         type="checkbox"
                         checked={checked}
@@ -380,7 +370,7 @@ export default function BulkAccomplishmentPrintModal({
 
       {/* Printable Preview Stack */}
       {loading ? (
-        <div className="empty-state" style={{ minHeight: 160 }}>
+        <div className="empty-state x-70baf9">
           <span>Loading checked accomplishment reports…</span>
         </div>
       ) : sortedReports.length === 0 ? (
@@ -405,8 +395,7 @@ export default function BulkAccomplishmentPrintModal({
           {selectedReports.map((r, idx) => (
             <div key={r.id} className="bpems-bulk-page">
               <div
-                className="no-print row-between text-secondary-xs"
-                style={{ marginBottom: 6, padding: '0 2px' }}
+                className="no-print row-between text-secondary-xs x-d0cc47"
               >
                 <span className="font-bold">
                   Report {idx + 1} of {selectedReports.length} · {r.prepared_by_name || 'Staff'}

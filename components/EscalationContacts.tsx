@@ -7,31 +7,26 @@ export type EscalationContact = { id: string; full_name: string | null; job_titl
 export default function EscalationContacts({ contacts }: { contacts: EscalationContact[] }) {
   if (contacts.length === 0) return null;
   return (
-    <section className="card" style={{ padding: 12, marginBottom: 10, display: 'grid', gap: 8 }} aria-label="Management escalation contacts">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
+    <section className="card x-2d67e0" aria-label="Management escalation contacts">
+      <div className="x-fc25ff">
         <strong className="u-font-size-14px">Management escalation</strong>
-        <span style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>Not on the shift roster · reachable any time</span>
+        <span className="x-c87c7a">Not on the shift roster · reachable any time</span>
       </div>
-      <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))' }}>
+      <div className="x-e959b3">
         {contacts.map((c) => (
           <div
             key={c.id}
-            style={{ border: '1px solid var(--border)', borderRadius: 10, padding: 10, display: 'grid', gap: 6, background: 'var(--surface-muted)' }}
+            className="x-403679"
           >
             <div>
               <div className="u-39a008d">{c.full_name || 'Unnamed'}</div>
-              <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>{c.job_title || 'Department Head'}</div>
+              <div className="x-c87c7a">{c.job_title || 'Department Head'}</div>
             </div>
             {c.phone_number ? (
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 6 }}>
+              <div className="x-301a5d">
                 <a
                   href={`tel:${c.phone_number}`}
-                  className="btn btn-primary"
-                  style={{
-                    textDecoration: 'none',
-                    fontWeight: 700,
-                    fontFamily: 'ui-monospace, monospace',
-                  }}
+                  className="btn btn-primary x-67595e"
                 >
                   Call {c.phone_number}
                 </a>

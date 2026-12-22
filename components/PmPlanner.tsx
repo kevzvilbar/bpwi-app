@@ -39,10 +39,10 @@ export default function PmPlanner(p: PmPlannerProps) {
   return (
     <div className="card-pad w-full pm-planner-page">
       {/* Top Toolbar */}
-      <div className="no-print card card-pad-sm stack-sm pm-toolbar-compact" style={{ marginBottom: 8 }}>
+      <div className="no-print card card-pad-sm stack-sm pm-toolbar-compact x-7f3cba">
         {/* Row 1: Date navigation + Primary CTA */}
         <div className="row-between u-flex-wrap-wrap-gap-6px">
-          <div className="row-xs" style={{ flexWrap: 'nowrap', gap: 4, minWidth: 0, flex: '1 1 auto' }}>
+          <div className="row-xs x-a24aa7">
             <button className="btn" onClick={() => pm.go(-1)} title="Previous" aria-label="Previous period">
               ‹
             </button>
@@ -53,13 +53,13 @@ export default function PmPlanner(p: PmPlannerProps) {
             <button className="btn desktop-only" onClick={pm.goToday}>
               {pm.isPending ? 'Loading…' : 'Today'}
             </button>
-            <h1 className="page-title pm-month-heading" style={{ fontSize: 16, margin: '0 4px' }}>
+            <h1 className="page-title pm-month-heading x-8cf665">
               {pm.monthLabel}
             </h1>
           </div>
 
           {p.canEdit && (
-            <button className="btn btn-primary" style={{ flexShrink: 0, whiteSpace: 'nowrap' }} onClick={() => pm.openDraft(pm.blank(pm.selectedDate))}>
+            <button className="btn btn-primary x-5fc6fe" onClick={() => pm.openDraft(pm.blank(pm.selectedDate))}>
               + Schedule<span className="pm-label-desktop"> PM</span>
             </button>
           )}
@@ -82,7 +82,7 @@ export default function PmPlanner(p: PmPlannerProps) {
             ))}
           </div>
 
-          <div className="row-xs pm-toolbar-actions" style={{ flexWrap: 'wrap', gap: 6, minWidth: 0 }}>
+          <div className="row-xs pm-toolbar-actions x-230d4c">
             <button
               className="btn mobile-only-block"
               onClick={() => pm.setFiltersOpen((o) => !o)}
@@ -175,7 +175,7 @@ export default function PmPlanner(p: PmPlannerProps) {
             }}
           >
             <span>All</span>
-            <span style={{ opacity: 0.78, fontSize: 12 }}>· {pm.counts.total}</span>
+            <span className="x-8bdcc6">· {pm.counts.total}</span>
           </button>
           {orderedChips.map((c) => {
             const active = pm.typeFilter === c.type;
@@ -217,10 +217,10 @@ export default function PmPlanner(p: PmPlannerProps) {
           <div className="row-between-wrap text-secondary-xs">
             <div className="row-wrap u-gap-10px">
               <span>
-                <strong style={{ color: 'var(--ok-fg)' }}>●</strong> <b>{pm.counts.done}/{pm.counts.total}</b> done
+                <strong className="x-c1ec6f">●</strong> <b>{pm.counts.done}/{pm.counts.total}</b> done
               </span>
               <span>
-                <strong style={{ color: 'var(--primary)' }}>●</strong> <b>{pm.counts.planned}</b> planned
+                <strong className="x-da0d36">●</strong> <b>{pm.counts.planned}</b> planned
               </span>
             </div>
             {pm.nextTask && (
@@ -259,8 +259,7 @@ export default function PmPlanner(p: PmPlannerProps) {
           {WD.map((d) => (
             <div
               key={d}
-              className="section-eyebrow text-center"
-              style={{ background: 'var(--surface-muted)', color: 'var(--text-secondary)', padding: '6px 4px' }}
+              className="section-eyebrow text-center x-51ffcc"
             >
               {d}
             </div>
@@ -302,7 +301,7 @@ export default function PmPlanner(p: PmPlannerProps) {
                   outlineOffset: -2,
                 }}
               >
-                <div className="text-center" style={{ marginBottom: 4 }}>
+                <div className="text-center x-3eaa7b">
                   <button
                     type="button"
                     className="pm-day-date-btn"
@@ -445,15 +444,7 @@ export default function PmPlanner(p: PmPlannerProps) {
             <span>
               <span
                 aria-hidden="true"
-                style={{
-                  display: 'inline-block',
-                  width: 14,
-                  height: 14,
-                  borderRadius: 999,
-                  verticalAlign: '-2px',
-                  background: 'var(--danger-bg)',
-                  border: '1px solid var(--danger-fg)',
-                }}
+                className="x-39f90b"
               />{' '}
               Holiday (shaded date)
             </span>

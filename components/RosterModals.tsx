@@ -56,7 +56,7 @@ export function RosterContextMenu({
         fontSize: 12.5,
       }}
     >
-      <div style={{ padding: '5px 10px', borderBottom: '1px solid var(--border-light)', fontSize: 11, fontWeight: 700, color: 'var(--text-secondary)', display: 'flex', justifyContent: 'space-between' }}>
+      <div className="x-3fd838">
         <span>CELL ACTIONS</span>
         <span className="u-color-var-accent">
           {ctxMenu.opName.split(' ')[0]} · {ctxMenu.date.slice(5)}
@@ -152,20 +152,20 @@ export function RosterImportJsonModal({
       onClick={() => !importing && onClose()}
     >
       <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
-        <h2 id="import-dialog-title" style={{ margin: '0 0 6px', fontSize: 17 }}>
+        <h2 id="import-dialog-title" className="x-81179e">
           Import Legacy JSON Backup
         </h2>
         <p className="u-1c94fe4">
           Select a JSON backup exported from the standalone HTML app. Existing records are safely upserted.
         </p>
         <input type="file" accept=".json,application/json" onChange={onFileChange} disabled={importing} />
-        {importing && <p style={{ fontSize: 13, color: 'var(--accent)', margin: '10px 0 0' }}>Importing…</p>}
+        {importing && <p className="x-ab57f6">Importing…</p>}
         {importStatus && (
           <p style={{ fontSize: 13, margin: '10px 0 0', color: importStatus.startsWith('Error:') ? 'var(--danger)' : 'var(--ok-fg)' }}>
             {importStatus}
           </p>
         )}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 18 }}>
+        <div className="x-b64813">
           <button className="btn" onClick={onClose} disabled={importing}>
             Close
           </button>
@@ -187,8 +187,8 @@ export function RosterProposeBar({
   return (
     <aside className="no-print propose-bar" aria-label="Pending proposal submission bar">
       <div className="u-82c46bc">
-        <span style={{ width: 10, height: 10, borderRadius: '50%', background: 'var(--warn-fg)', display: 'inline-block', flexShrink: 0 }} />
-        <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)' }}>
+        <span className="x-a5c90b" />
+        <span className="x-a7779b">
           Propose Mode: {count} change{count === 1 ? '' : 's'} queued
         </span>
       </div>
@@ -202,9 +202,8 @@ export function RosterProposeBar({
         </button>
         <button
           type="button"
-          className="btn"
+          className="btn x-3034d8"
           onClick={onDiscard}
-          style={{ padding: '6px 12px', fontSize: 12.5, color: 'var(--danger)' }}
         >
           Discard
         </button>
@@ -236,7 +235,7 @@ export function RosterSubmitProposalModal({
       aria-labelledby="submit-proposal-title"
       onClick={() => !isSubmitting && onCancel()}
     >
-      <div className="modal-sheet" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 440, display: 'grid', gap: 12 }}>
+      <div className="modal-sheet x-e76182" onClick={(e) => e.stopPropagation()}>
         <h2 id="submit-proposal-title" className="u-font-size-17px-margin-0">
           Submit Schedule Proposal
         </h2>
@@ -244,7 +243,7 @@ export function RosterSubmitProposalModal({
           You have queued <strong>{count}</strong> change{count === 1 ? '' : 's'}. Admins and delegated approvers will review and approve them before they take effect on the live schedule.
         </p>
         <div>
-          <label htmlFor="submit-note-input" style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 4, color: 'var(--text)' }}>
+          <label htmlFor="submit-note-input" className="x-72dcfe">
             Optional Note / Reason:
           </label>
           <textarea
@@ -267,10 +266,9 @@ export function RosterSubmitProposalModal({
           </button>
           <button
             type="button"
-            className="btn btn-primary"
+            className="btn btn-primary x-e6c8cb"
             disabled={isSubmitting}
             onClick={onSubmit}
-            style={{ padding: '6px 16px', fontSize: 12.5 }}
           >
             {isSubmitting ? 'Submitting...' : `Submit ${count} Change${count === 1 ? '' : 's'}`}
           </button>

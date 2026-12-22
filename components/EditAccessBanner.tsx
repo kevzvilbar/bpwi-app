@@ -89,11 +89,11 @@ export default function EditAccessBanner(p: { active: Grant | null; next: Grant 
         fontWeight: 600,
       }}
     >
-      <div style={{ maxWidth: 1440, margin: '0 auto' }}>
+      <div className="x-a9c78d">
         {p.active ? (
           <div className="u-3ee4d83">
             <div>
-              <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: 'var(--ok-fg)', marginRight: 6 }} />
+              <span className="x-cfe6cf" />
               Edit window open until {formatManila(p.active.ends_at)} ({remaining(Date.parse(p.active.ends_at) - now)}) · Dates: {rangeText(p.active)}
               {p.active.note ? ` · ${p.active.note}` : ''} · Changes save directly.
             </div>
@@ -101,21 +101,13 @@ export default function EditAccessBanner(p: { active: Grant | null; next: Grant 
         ) : (
           <div className="u-3ee4d83">
             <div>
-              <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: 'var(--status-pending)', marginRight: 6 }} />
+              <span className="x-921bd1" />
               <strong>Propose mode:</strong> Outside an edit window, changes queue as pending requests for admin review.
               {p.next ? ` Next window: ${formatManila(p.next.starts_at)} – ${formatManila(p.next.ends_at)} (${rangeText(p.next)}).` : ''}
             </div>
             <a
               href="/requests"
-              style={{
-                color: 'inherit',
-                textDecoration: 'underline',
-                fontWeight: 700,
-                fontSize: 12,
-                display: 'inline-flex',
-                alignItems: 'center',
-                minHeight: 36,
-              }}
+              className="x-cf76ed"
             >
               View Change Requests →
             </a>

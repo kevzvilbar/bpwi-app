@@ -122,7 +122,7 @@ export default function ActivitiesMonitor(p: ActivitiesMonitorProps) {
   );
 
   return (
-    <div className="stack-md activities-monitor-shell" style={{ maxWidth: 1440, margin: '0 auto', padding: '12px 16px 40px' }}>
+    <div className="stack-md activities-monitor-shell x-2e3d76">
       <div className="stack-xs mobile-toolbar-compact activities-monitor-header">
         <PageHeader
           className="mb-0"
@@ -134,7 +134,7 @@ export default function ActivitiesMonitor(p: ActivitiesMonitorProps) {
           }
           actions={
             <div className="activities-header-controls">
-              <div className="row-xs" style={{ gap: 4, flexWrap: 'nowrap' }}>
+              <div className="row-xs x-8898ac">
                 <button type="button" className="btn btn-sm" onClick={() => s.navigateDate(addDays(p.date, -1))} aria-label="Previous day">‹</button>
                 <DatePickerButton value={p.date} today={p.today} onChange={s.navigateDate} ariaLabel="Monitoring date" />
                 <button type="button" className="btn btn-sm" onClick={() => s.navigateDate(addDays(p.date, 1))} aria-label="Next day">›</button>
@@ -456,14 +456,7 @@ export default function ActivitiesMonitor(p: ActivitiesMonitorProps) {
             type="button"
             aria-label="Dismiss undo notification"
             onClick={() => s.setVerifyUndoToast(null)}
-            style={{
-              background: 'transparent',
-              border: 'none',
-              color: 'inherit',
-              cursor: 'pointer',
-              fontSize: 14,
-              padding: '2px 4px',
-            }}
+            className="x-564b49"
           >
             ✕
           </button>
