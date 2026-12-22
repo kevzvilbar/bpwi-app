@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { supabaseBrowser } from '@/lib/supabase/client';
-import { fetchActivityRevisions, type ActivityRevisionRow } from '@/lib/activity-ops-api';
+import { fetchActivityRevisions } from '@/lib/browser/activity-ops-api';
+import { type ActivityRevisionRow } from '@/lib/activity-ops-api';
 import { fmtTimeManila, formatShortDayDate } from '@/lib/date';
 import { siteHref, siteTabHref } from '@/lib/site-detail';
 import { resolvePumpVfdConfig } from '@/lib/pump-vfd';
@@ -103,7 +103,7 @@ export function ActivityDetailPanel({
     if (!shouldLoadRevisions) return;
     let active = true;
     const load = async () => {
-      const rows = await fetchActivityRevisions(supabaseBrowser, act.id);
+      const rows = await fetchActivityRevisions(act.id);
       if (!active) return;
       setRevResult({ actId: act.id, rows });
     };

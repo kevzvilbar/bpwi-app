@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import dynamic from 'next/dynamic';
-import { supabaseBrowser } from '@/lib/supabase/client';
 import {
   getDefaultTabForSetupGroup,
   getSetupGroupForTab,
@@ -10,12 +9,7 @@ import {
   type SetupGroupId,
   type SetupTabId,
 } from '@/lib/setup-tabs';
-import {
-  assignSetupUserToOrgPosition,
-  deleteSetupTableRow,
-  fetchRecentAuditLogs,
-  saveSetupTableRow,
-} from '@/lib/setup-api';
+import { assignSetupUserToOrgPosition, deleteSetupTableRow, fetchRecentAuditLogs, saveSetupTableRow } from '@/lib/browser/setup-api';
 import { operatorDraftFormSchema, validateWithZod } from '@/lib/form-schemas';
 import type { Grant, Person } from '@/components/DepartmentHeads';
 import type { HolidayRow } from '@/components/HolidaysManager';
@@ -79,7 +73,7 @@ export default function Setup(p: {
 
   async function assignUserToOrgPosition(userId: string, newPosId: string) {
     setMsg('');
-    const { error } = await assignSetupUserToOrgPosition(supabaseBrowser, userId, newPosId || null);
+    const { error } = await assignSetupUserToOrgPosition(userId, newPosId || null);
     if (error) {
       setMsg(error);
       return;
@@ -113,7 +107,7 @@ export default function Setup(p: {
     if (!p.isAdmin || (!force && auditLoaded)) return;
     setAuditLoading(true);
     setAuditError('');
-    const { data, error } = await fetchRecentAuditLogs<AuditLog>(supabaseBrowser, 50);
+    const { data, error } = await fetchRecentAuditLogs<AuditLog>(50);
     setAuditLoading(false);
     if (error) {
       setAuditError(error);
@@ -140,7 +134,6 @@ export default function Setup(p: {
     setMsg('');
     setSavedKey('');
     const res = await saveSetupTableRow(
-      supabaseBrowser,
       table,
       p.orgId,
       row as { id?: string } & Record<string, unknown>,
@@ -171,7 +164,7 @@ export default function Setup(p: {
     if (!confirmDel) return;
     const { table, id, idx } = confirmDel;
     setConfirmDel(null);
-    const { error } = await deleteSetupTableRow(supabaseBrowser, table, id);
+    const { error } = await deleteSetupTableRow(table, id);
     if (error) {
       setMsg(error);
       return;
@@ -253,7 +246,6 @@ export default function Setup(p: {
       sort_order: validated.data.sort_order,
     };
     const res = await saveSetupTableRow(
-      supabaseBrowser,
       'operators',
       p.orgId,
       payload as { id?: string } & Record<string, unknown>,

@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { supabaseBrowser } from '@/lib/supabase/client';
 import {
   CONSUMABLE_CATEGORY_LABELS,
   CONSUMABLE_UNIT_OPTIONS,
@@ -9,7 +8,7 @@ import {
   type ConsumableItemRow,
 } from '@/lib/inventory';
 import { consumableItemFormSchema, validateWithZod } from '@/lib/form-schemas';
-import { saveConsumableItem } from '@/lib/inventory-api';
+import { saveConsumableItem } from '@/lib/browser/inventory-api';
 
 export interface ConsumableItemModalProps {
   open: boolean;
@@ -56,7 +55,7 @@ export function ConsumableItemModal(p: ConsumableItemModalProps) {
     }
 
     setBusy(true);
-    const { data, error } = await saveConsumableItem(supabaseBrowser, {
+    const { data, error } = await saveConsumableItem({
       orgId: p.orgId,
       editingId: p.editing?.id ?? null,
       name: validated.data.name,

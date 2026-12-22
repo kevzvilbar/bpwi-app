@@ -4,9 +4,8 @@ import ActivityTypeField from './ActivityTypeField';
 import { useEffect, useState } from 'react';
 import { EQUIPMENT_REPAIR_ACTIVITY_TYPE } from '@/lib/activities/equipment-repair';
 import { ACTIVITY_BY_ID, type DailyActivityRow, type JobOrderRow } from '@/lib/activity-types';
-import { createJobOrderRow, updateJobOrderDetailsRow, updateJobOrderStatusRow } from '@/lib/field-ops-api';
+import { createJobOrderRow, updateJobOrderDetailsRow, updateJobOrderStatusRow } from '@/lib/browser/field-ops-api';
 import { findJobOrderSlaByActivityType } from '@/lib/job-order-sla';
-import { supabaseBrowser } from '@/lib/supabase/client';
 import { AlertBanner, ChipButton, FormField, Modal } from '@/components/ui';
 
 export interface FollowUpModalSource {
@@ -128,7 +127,7 @@ export default function FollowUpTaskModal({
     if (editingJobOrder) {
       setSaving(true);
       setErrMsg(null);
-      const { data: updated, error } = await updateJobOrderDetailsRow(supabaseBrowser, editingJobOrder.id, {
+      const { data: updated, error } = await updateJobOrderDetailsRow(editingJobOrder.id, {
         title: title.trim(),
         activity_type: activityType || null,
         priority,
@@ -174,7 +173,6 @@ export default function FollowUpTaskModal({
       is_sample: Boolean(source.act.is_sample),
     };
     const { data: created, error } = await createJobOrderRow(
-      supabaseBrowser,
       insertBody,
       userSignatureData ?? null,
     );
@@ -193,7 +191,7 @@ export default function FollowUpTaskModal({
     if (!editingJobOrder) return;
     setSaving(true);
     setErrMsg(null);
-    const { data: cancelled, error } = await updateJobOrderStatusRow(supabaseBrowser, editingJobOrder.id, {
+    const { data: cancelled, error } = await updateJobOrderStatusRow(editingJobOrder.id, {
       status: 'cancelled',
       completed_at: null,
     });

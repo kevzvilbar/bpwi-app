@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import type { CSSProperties, ReactNode } from 'react';
 
 /** Fixed high-contrast print document tokens (intentionally theme-independent for physical paper). */
@@ -104,8 +105,7 @@ export function ReportLetterhead({
   return (
     <div className="paper-letterhead" data-variant={variant} data-eyebrow={Boolean(eyebrow)}>
       <div className="paper-brand">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/bpwi-logo.png" alt="BP Waterworks, Inc." className="paper-logo" />
+        <Image src="/bpwi-logo.png" alt="BP Waterworks, Inc." className="paper-logo" width={52} height={39} unoptimized loading="eager" />
         <div>
           <div className={calm || eyebrow ? 'paper-eyebrow' : 'paper-org'}>
             {eyebrow || orgName || 'BP Waterworks, Inc.'}

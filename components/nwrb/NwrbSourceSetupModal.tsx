@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import { supabaseBrowser } from '@/lib/supabase/client';
 import type { PmLocationRow } from '@/lib/pm-locations';
 import { NWRB_DEFAULT_PROFILE_KEY, type NwrbExtraPermitteeProfile } from '@/lib/nwrb-profiles';
 import type {
@@ -11,13 +10,7 @@ import type {
   NwrbSourceKind,
   NwrbSourceRow,
 } from '@/lib/nwrb-extraction';
-import {
-  deleteNwrbExtraProfile,
-  saveNwrbExtraProfile,
-  saveNwrbSource,
-  seedNwrbSourcesRpc,
-  upsertNwrbDefaultPermittee,
-} from '@/lib/nwrb-api';
+import { deleteNwrbExtraProfile, saveNwrbExtraProfile, saveNwrbSource, seedNwrbSourcesRpc, upsertNwrbDefaultPermittee } from '@/lib/browser/nwrb-api';
 import { FormField, Modal, SegmentedTabs } from '@/components/ui';
 
 export interface NwrbSourceSetupModalProps {
@@ -232,7 +225,7 @@ export default function NwrbSourceSetupModal({
       updated_by: userId || null,
       updated_at: new Date().toISOString(),
     };
-    const res = await saveNwrbExtraProfile(supabaseBrowser, {
+    const res = await saveNwrbExtraProfile({
       profileKey,
       isNewProfile,
       row,
@@ -259,7 +252,7 @@ export default function NwrbSourceSetupModal({
     setBusy(true);
     setError('');
     setStatusMsg('');
-    const { error: delErr } = await deleteNwrbExtraProfile(supabaseBrowser, profileKey);
+    const { error: delErr } = await deleteNwrbExtraProfile(profileKey);
     setBusy(false);
     if (delErr) {
       setError(delErr);
@@ -278,7 +271,7 @@ export default function NwrbSourceSetupModal({
     setBusy(true);
     setError('');
     setStatusMsg('');
-    const { error: upErr } = await upsertNwrbDefaultPermittee(supabaseBrowser, {
+    const { error: upErr } = await upsertNwrbDefaultPermittee({
       organization_id: orgId,
       permittee_name: permName.trim(),
       mailing_address: mailingAddr.trim(),
@@ -350,7 +343,7 @@ export default function NwrbSourceSetupModal({
       is_active: isActive,
       updated_at: new Date().toISOString(),
     };
-    const res = await saveNwrbSource(supabaseBrowser, selectedSourceId, payload);
+    const res = await saveNwrbSource(selectedSourceId, payload);
     setBusy(false);
     if (res.error) {
       setError(res.error);
@@ -368,7 +361,6 @@ export default function NwrbSourceSetupModal({
     setError('');
     setStatusMsg('');
     const { count: added, error: rpcErr } = await seedNwrbSourcesRpc(
-      supabaseBrowser,
       orgId,
       'Failed to sync from Sites & Wells.',
     );

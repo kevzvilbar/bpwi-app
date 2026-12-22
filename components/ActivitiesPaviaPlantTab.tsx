@@ -6,7 +6,6 @@ import PaviaShiftHistory from '@/components/pavia-plant/PaviaShiftHistory';
 import PaviaEquipmentHealthCard from '@/components/pavia-plant/PaviaEquipmentHealthCard';
 import { usePaviaShiftHistory } from '@/components/pavia-plant/usePaviaShiftHistory';
 import { mergeLastEverDates } from '@/lib/pavia-plant/equipment-due';
-import { supabaseBrowser } from '@/lib/supabase/client';
 import { BAG_FILTER_ACTIVITY_TYPE } from '@/lib/bag-filter';
 import { CHEMICAL_DOSING_ACTIVITY_TYPE } from '@/lib/chemical-dosing';
 import { CHLORINE_REFILL_ACTIVITY_TYPE } from '@/lib/chlorine-refill';
@@ -29,7 +28,7 @@ import {
   type PaviaPlantActivityRow,
   type PaviaPlantConfigRow,
 } from '@/lib/pavia-plant-ops';
-import { fetchPaviaPlantTabData, verifyPaviaDailyReading } from '@/lib/pavia-plant-api';
+import { fetchPaviaPlantTabData, verifyPaviaDailyReading } from '@/lib/browser/pavia-plant-api';
 import type { LoggerArea, LoggerAssignment, LoggerOperator, LoggerShift } from '@/components/useActivityLoggerForm';
 import PaviaPlantDashboard from '@/components/pavia-plant/PaviaPlantDashboard';
 import PaviaPlantHeaderBar from '@/components/pavia-plant/PaviaPlantHeaderBar';
@@ -139,7 +138,7 @@ export default function ActivitiesPaviaPlantTab({
   const [errMsg, setErrMsg] = useState<string>('');
   const [bannerMsg, setBannerMsg] = useState<string>('');
 
-  const [readingModalOpen, setReadingModalOpen] = useState<boolean>(false);
+  const [readingModalOpen, setReadingModalOpen] = useState(openReadingOnMount && canLogReadings);
   const [readingModalDate, setReadingModalDate] = useState<string>(today);
   const [ratesModalOpen, setRatesModalOpen] = useState<boolean>(false);
   const [pumpMonitorOpen, setPumpMonitorOpen] = useState<boolean>(false);
@@ -153,7 +152,7 @@ export default function ActivitiesPaviaPlantTab({
   const [paviaView, setPaviaView] = useState<'status' | 'analysis'>('status');
   const canViewAnalysis = canManageCosts;
   const activeView = canViewAnalysis ? paviaView : 'status';
-  const remarksCtrl = usePaviaMeterRemarks({ orgId, userId, canConfirmRemarks: canManageCosts, getClient: supabaseBrowser, onBanner: setBannerMsg });
+  const remarksCtrl = usePaviaMeterRemarks({ orgId, userId, canConfirmRemarks: canManageCosts, onBanner: setBannerMsg });
   const { setRemarks } = remarksCtrl;
 
   useEffect(() => {
@@ -172,7 +171,7 @@ export default function ActivitiesPaviaPlantTab({
     setLoading(true);
     setErrMsg('');
     setSchemaMissing(false);
-    const bundle = await fetchPaviaPlantTabData(supabaseBrowser, {
+    const bundle = await fetchPaviaPlantTabData({
       orgId,
       fromDate,
       toDate,
@@ -291,10 +290,6 @@ export default function ActivitiesPaviaPlantTab({
   );
 
   useEffect(() => {
-    if (openReadingOnMount && canLogReadings) {
-      setReadingModalDate(today);
-      setReadingModalOpen(true);
-    }
     if (openReadingOnMount && typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
       if (params.has('log')) {
@@ -307,9 +302,7 @@ export default function ActivitiesPaviaPlantTab({
         );
       }
     }
-    // Only on mount: the flag is a one-shot request from the banner.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [openReadingOnMount]);
 
   function openReadingModal(targetDate: string) {
     setReadingModalDate(targetDate);
@@ -351,7 +344,7 @@ export default function ActivitiesPaviaPlantTab({
     if (!canManageCosts) return;
     setVerifyingId(reading.id);
     setErrMsg('');
-    const { data: updated, error } = await verifyPaviaDailyReading(supabaseBrowser, reading.id, userId);
+    const { data: updated, error } = await verifyPaviaDailyReading(reading.id, userId);
     setVerifyingId(null);
     if (error || !updated) {
       setErrMsg(error ?? 'Failed to verify meter reading.');

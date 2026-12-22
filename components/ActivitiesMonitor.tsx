@@ -6,8 +6,7 @@ import { addIsoDays as addDays, fmtTimeManila, formatShortDayDate, manilaNowMinu
 import ActivitySections from './activities/ActivitySections';
 import { isValidCoordinate } from '@/lib/route-footprints';
 import { ACTIVITY_BY_ID, canDeleteActivity, canEditActivity, type DailyActivityRow, type JobOrderRow } from '@/lib/activity-types';
-import { updateJobOrderStatusRow } from '@/lib/field-ops-api';
-import { supabaseBrowser } from '@/lib/supabase/client';
+import { updateJobOrderStatusRow } from '@/lib/browser/field-ops-api';
 import { resolveActivityReviewer } from '@/lib/activity-report-parameters';
 import { buildDailyAccomplishmentChecks } from '@/lib/accomplishment-compliance';
 import ActivityFeedCard from '@/components/ActivityFeedCard';
@@ -49,7 +48,7 @@ export default function ActivitiesMonitor(p: ActivitiesMonitorProps) {
   const handleFulfillJo = (jo: JobOrderRow) => { s.setSelectedActivityId(null); s.setLinkedJoForLog(jo); s.setLoggerLeadOpId(jo.assigned_operator_ids?.[0] ?? p.operatorId); s.setLoggerOpen(true); };
   const handleFollowUpStatus = async (jo: JobOrderRow, nextStatus: 'cancelled' | 'completed' | 'in_progress', verb: string) => {
     const patch = nextStatus === 'completed' ? { status: nextStatus, completed_at: jo.completed_at ?? new Date().toISOString(), verified_signature_data: s.mySignature ?? null } : { status: nextStatus, completed_at: null, verified_signature_data: null };
-    const { data: updated, error } = await updateJobOrderStatusRow(supabaseBrowser, jo.id, patch);
+    const { data: updated, error } = await updateJobOrderStatusRow(jo.id, patch);
     if (error || !updated) { s.handleExternalBannerMsg(`${verb} error: ${error ?? 'Update failed'}`); return; }
     s.setJobOrders((prev) => prev.map((x) => (x.id === updated.id ? updated : x))); s.handleExternalBannerMsg(`✓ ${verb} ${updated.jo_number}.`);
   };

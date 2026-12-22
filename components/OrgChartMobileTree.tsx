@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import type { CSSProperties, ReactNode } from 'react';
 import { countHeadTeam, type OrgColorTheme, type OrgPositionRow } from '@/lib/org-chart';
 import type { OrgChartMeta } from '@/components/OrgChartModals';
@@ -55,8 +56,7 @@ export default function OrgChartMobileTree({
         onClick={() => editMode && canEdit && onOpenHeaderEditor()}
       >
         <div className="org-mobile-head__row">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/bpwi-logo.svg" alt="BPWI Logo" className="org-mobile-head__logo" />
+          <Image src="/bpwi-logo.svg" alt="BPWI Logo" className="org-mobile-head__logo" width={40} height={30} unoptimized loading="eager" />
           <div className="u-min-width-0 u-flex-1">
             <div className="org-mobile-head__title">{meta.title}</div>
             <div className="text-secondary-sm">{meta.subtitle}</div>

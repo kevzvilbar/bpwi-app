@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import { useMemo, useRef, useState, type CSSProperties, type MutableRefObject } from 'react';
 import {
   cellKey,
@@ -122,8 +123,7 @@ export default function RosterGrid(p: RosterGridProps) {
       {/* Print-only header */}
       <div className="print-only roster-print">
         <div className="roster-print-brand">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/bpwi-logo.svg" alt="BPWI Logo" className="roster-print-logo" />
+          <Image src="/bpwi-logo.svg" alt="BPWI Logo" className="roster-print-logo" width={34} height={26} unoptimized loading="eager" />
           <div>
             <div className="roster-print-title">
               BP Waterworks, Inc. — Operations &amp; Plant Schedule

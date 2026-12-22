@@ -1,16 +1,9 @@
 'use client';
 
 import { useMemo, useState, type Dispatch, type SetStateAction, type TransitionStartFunction } from 'react';
-import { supabaseBrowser } from '@/lib/supabase/client';
 import type { ChangeRequestItem } from '@/lib/profile';
 import { getErrorMessage } from '@/lib/error-utils';
-import {
-  clearRosterDraftItemsForCells,
-  createDraftChangeRequest,
-  discardChangeRequest,
-  replaceRosterProposedDraftItems,
-  submitChangeRequestRpc,
-} from '@/lib/roster-api';
+import { clearRosterDraftItemsForCells, createDraftChangeRequest, discardChangeRequest, replaceRosterProposedDraftItems, submitChangeRequestRpc } from '@/lib/browser/roster-api';
 import {
   cellKey,
   friendlyError,
@@ -91,7 +84,7 @@ export function useRosterDrafts({
   async function ensureDraftRequestId(): Promise<string> {
     if (draftReqId) return draftReqId;
     if (!userId) throw new Error('User session required to create draft request');
-    const { id, error } = await createDraftChangeRequest(supabaseBrowser, { orgId, userId, month });
+    const { id, error } = await createDraftChangeRequest({ orgId, userId, month });
     if (error || !id) throw new Error(error ?? 'Could not create draft request');
     setDraftReqId(id);
     return id;
@@ -113,7 +106,7 @@ export function useRosterDrafts({
     if (!draftReqId || draftItems.length === 0 || cells.length === 0) return;
     const scoped = targetTable ? draftItems.filter((x) => x.target_table === targetTable) : draftItems;
     if (scoped.length === 0) return;
-    const nextDraft = await clearRosterDraftItemsForCells(supabaseBrowser, draftReqId, scoped, cells);
+    const nextDraft = await clearRosterDraftItemsForCells(draftReqId, scoped, cells);
     if (nextDraft !== scoped) {
       const kept = new Set(nextDraft.map((x) => x.id));
       const dropped = new Set(scoped.filter((x) => !kept.has(x.id)).map((x) => x.id));
@@ -124,7 +117,7 @@ export function useRosterDrafts({
   async function saveDraftProposal(items: ProposedChangeInput[], onErrorRollback: () => void) {
     try {
       const reqId = await ensureDraftRequestId();
-      const inserted = await replaceRosterProposedDraftItems(supabaseBrowser, reqId, orgId, items);
+      const inserted = await replaceRosterProposedDraftItems(reqId, orgId, items);
       mergeDraftItems(inserted);
     } catch (err: unknown) {
       onErrorRollback();
@@ -237,7 +230,7 @@ export function useRosterDrafts({
     setMsg('');
 
     try {
-      const { error } = await submitChangeRequestRpc(supabaseBrowser, draftReqId, submitNote.trim() || null);
+      const { error } = await submitChangeRequestRpc(draftReqId, submitNote.trim() || null);
 
       if (error) {
         setMsg('Could not submit changes: ' + error);
@@ -262,7 +255,7 @@ export function useRosterDrafts({
       setDraftItems([]);
       return;
     }
-    await discardChangeRequest(supabaseBrowser, draftReqId);
+    await discardChangeRequest(draftReqId);
     setDraftReqId(null);
     setDraftItems([]);
     setMsg('Draft proposal discarded.');

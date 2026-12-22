@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { supabaseBrowser } from '@/lib/supabase/client';
 import {
   INCIDENT_FORM_CODE,
   canFileIncidentReport,
@@ -14,14 +13,7 @@ import {
   type IncidentScopeTab,
   type IncidentStatusFilter,
 } from '@/lib/incident-reports';
-import {
-  deleteIncidentReport,
-  noteIncidentReport,
-  removeIncidentPhotos,
-  returnIncidentReport,
-  saveIncidentReport,
-  uploadIncidentPhoto,
-} from '@/lib/incident-reports-api';
+import { deleteIncidentReport, noteIncidentReport, removeIncidentPhotos, returnIncidentReport, saveIncidentReport, uploadIncidentPhoto } from '@/lib/browser/incident-reports-api';
 import { AlertBanner, Badge, Card, ChipButton, EmptyState, PageHeader, SegmentedTabs } from '@/components/ui';
 import SignaturePadModal, { USER_SIGNATURE_UPDATED_EVENT } from '@/components/SignaturePadModal';
 import IncidentReportEditorModal from '@/components/incidents/IncidentReportEditorModal';
@@ -157,7 +149,7 @@ export default function IncidentReportsHub({
   ) {
     setBusy(true);
     setModalError('');
-    const res = await saveIncidentReport(supabaseBrowser, {
+    const res = await saveIncidentReport({
       id: editingRow?.id ?? null,
       orgId,
       userId,
@@ -195,7 +187,7 @@ export default function IncidentReportsHub({
   async function handleNoteReport(row: IncidentReportRow, notedByName: string) {
     setBusy(true);
     setModalError('');
-    const res = await noteIncidentReport(supabaseBrowser, { id: row.id, notedByName });
+    const res = await noteIncidentReport({ id: row.id, notedByName });
     setBusy(false);
 
     if (res.error || !res.data) {
@@ -213,7 +205,7 @@ export default function IncidentReportsHub({
   async function handleReturnReport(row: IncidentReportRow, returnNote: string) {
     setBusy(true);
     setModalError('');
-    const res = await returnIncidentReport(supabaseBrowser, { id: row.id, returnNote });
+    const res = await returnIncidentReport({ id: row.id, returnNote });
     setBusy(false);
 
     if (res.error || !res.data) {
@@ -234,7 +226,7 @@ export default function IncidentReportsHub({
   async function handleDeleteReport(row: IncidentReportRow) {
     setBusy(true);
     setModalError('');
-    const res = await deleteIncidentReport(supabaseBrowser, {
+    const res = await deleteIncidentReport({
       id: row.id,
       photoStoragePaths: row.photo_storage_paths,
     });
@@ -400,8 +392,8 @@ export default function IncidentReportsHub({
           setModalError('');
         }}
         onOpenSignature={() => setSignatureModalOpen(true)}
-        onUploadPhoto={(file) => uploadIncidentPhoto(supabaseBrowser, orgId, file)}
-        onCleanupPhotos={(paths) => removeIncidentPhotos(supabaseBrowser, paths)}
+        onUploadPhoto={(file) => uploadIncidentPhoto(orgId, file)}
+        onCleanupPhotos={(paths) => removeIncidentPhotos(paths)}
         onSave={handleSaveReport}
       />
 

@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import {
   INCIDENT_DEFAULT_LOCATION,
   INCIDENT_FORM_CODE,
@@ -42,12 +43,7 @@ export default function IncidentReportPrintSheet({
     <div className="bphrd-sheet-wrap">
       <article className="bphrd-sheet" aria-label="BPHRD-F-0043 Incident Report Form">
         <header className="bphrd-header">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/bpwi-logo.svg"
-            alt="BP Waterworks, Inc."
-            className="bphrd-logo"
-          />
+          <Image src="/bpwi-logo.svg" alt="BP Waterworks, Inc." className="bphrd-logo" width={78} height={54} unoptimized loading="eager" />
           <h1 className="bphrd-title">{INCIDENT_FORM_TITLE}</h1>
           <div aria-hidden="true" />
         </header>
@@ -156,12 +152,7 @@ export default function IncidentReportPrintSheet({
           aria-label="BPHRD-F-0043 Photo Evidence Annex"
         >
           <header className="bphrd-header">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/bpwi-logo.svg"
-              alt="BP Waterworks, Inc."
-              className="bphrd-logo"
-            />
+            <Image src="/bpwi-logo.svg" alt="BP Waterworks, Inc." className="bphrd-logo" width={78} height={54} unoptimized loading="eager" />
             <h2 className="bphrd-title">INCIDENT PHOTO EVIDENCE</h2>
             <div className="bphrd-form-code">{INCIDENT_FORM_CODE}</div>
           </header>

@@ -2,10 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { supabaseBrowser } from '@/lib/supabase/client';
 import { startHighAccuracyGpsCapture } from '@/lib/gps-accuracy';
 import type { RouteBaseRow } from '@/lib/route-bases';
-import { deleteRouteBase, saveRouteBase } from '@/lib/site-locations-api';
+import { deleteRouteBase, saveRouteBase } from '@/lib/browser/site-locations-api';
 import { parseLatLngPair } from '@/lib/route-footprints';
 import { AlertBanner, Badge } from '@/components/ui';
 
@@ -175,7 +174,7 @@ export default function RouteBasesManager({
     setBusy(true);
     setErrorMsg('');
     setStatusMsg('');
-    const { savedRow, nextList, error } = await saveRouteBase(supabaseBrowser, {
+    const { savedRow, nextList, error } = await saveRouteBase({
       orgId,
       targetId,
       name: cleanedName,
@@ -200,7 +199,7 @@ export default function RouteBasesManager({
     setBusy(true);
     setErrorMsg('');
     setStatusMsg('');
-    const { error } = await deleteRouteBase(supabaseBrowser, row.id);
+    const { error } = await deleteRouteBase(row.id);
     setBusy(false);
     if (error) {
       setErrorMsg(error);

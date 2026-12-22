@@ -2,12 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { supabaseBrowser } from '@/lib/supabase/client';
-import {
-  clearLegacyPaviaMaterialOverrides,
-  deletePaviaCostRate,
-  upsertPaviaCostRate,
-} from '@/lib/pavia-plant-api';
+import { clearLegacyPaviaMaterialOverrides, deletePaviaCostRate, upsertPaviaCostRate } from '@/lib/browser/pavia-plant-api';
 import { formatPhp, type PaviaCostRateRow } from '@/lib/pavia-plant-ops';
 import { AlertBanner, Badge, FormField, Modal } from '@/components/ui';
 
@@ -119,7 +114,7 @@ export default function PaviaCostRatesModal({
       notes: notes.trim() || null,
     };
 
-    const { data: saved, error } = await upsertPaviaCostRate(supabaseBrowser, payload);
+    const { data: saved, error } = await upsertPaviaCostRate(payload);
     setBusy(false);
     if (error || !saved) {
       setErr(error ?? 'Failed to save Pavia Plant power tariff.');
@@ -137,7 +132,6 @@ export default function PaviaCostRatesModal({
     setBusy(true);
     setErr('');
     const { data, error } = await clearLegacyPaviaMaterialOverrides(
-      supabaseBrowser,
       legacyIds,
       { ...NULL_MATERIAL_OVERRIDES },
     );
@@ -158,7 +152,7 @@ export default function PaviaCostRatesModal({
   async function handleDelete(id: string) {
     setBusy(true);
     setErr('');
-    const { error } = await deletePaviaCostRate(supabaseBrowser, id);
+    const { error } = await deletePaviaCostRate(id);
     setBusy(false);
     if (error) {
       setErr(error);

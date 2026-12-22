@@ -1,7 +1,6 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { supabaseBrowser } from '@/lib/supabase/client';
 import { getErrorMessage } from '@/lib/error-utils';
 import { SegmentedTabs } from '@/components/ui';
 import {
@@ -29,11 +28,7 @@ import {
   type ConsumableMovementRow,
   type DbSiteBalanceRow,
 } from '@/lib/inventory';
-import {
-  fetchConsumableMovementsPage,
-  fetchConsumableSiteBalancesRpc,
-  setConsumableItemActive,
-} from '@/lib/inventory-api';
+import { fetchConsumableMovementsPage, fetchConsumableSiteBalancesRpc, setConsumableItemActive } from '@/lib/browser/inventory-api';
 
 type InventoryTab = 'sites' | 'items' | 'ledger' | 'catalog';
 
@@ -88,7 +83,7 @@ export default function InventoryManager(p: InventoryManagerProps) {
 
   const refreshAuthoritativeBalances = useCallback(async () => {
     if (!dbLedgerEnabled) return;
-    const data = await fetchConsumableSiteBalancesRpc(supabaseBrowser);
+    const data = await fetchConsumableSiteBalancesRpc();
     if (data) setBalances(data);
   }, [dbLedgerEnabled]);
 
@@ -153,7 +148,7 @@ export default function InventoryManager(p: InventoryManagerProps) {
 
   const executeMovementsQuery = useCallback(
     async (from: number, to: number, source: 'all' | 'auto' | 'manual', itemId: string, searchQuery: string) =>
-      fetchConsumableMovementsPage(supabaseBrowser, {
+      fetchConsumableMovementsPage({
         from,
         to,
         source,
@@ -234,7 +229,7 @@ export default function InventoryManager(p: InventoryManagerProps) {
   async function toggleItemActive(item: ConsumableItemRow) {
     if (!p.canManage) return;
     setBannerErr('');
-    const { data, error } = await setConsumableItemActive(supabaseBrowser, item.id, !item.is_active);
+    const { data, error } = await setConsumableItemActive(item.id, !item.is_active);
     if (error || !data) {
       setBannerErr(error ?? 'Failed to update consumable');
       return;

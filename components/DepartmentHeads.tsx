@@ -1,14 +1,8 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { supabaseBrowser } from '@/lib/supabase/client';
 import { formatDateOnly, formatManila, manilaInputToIso, toManilaInput } from '@/lib/date';
-import {
-  createEditGrant,
-  revokeEditGrant,
-  setDelegatedApprover,
-  updateDepartmentHeadContact,
-} from '@/lib/setup-api';
+import { createEditGrant, revokeEditGrant, setDelegatedApprover, updateDepartmentHeadContact } from '@/lib/browser/setup-api';
 import { AlertBanner, Badge } from '@/components/ui';
 
 export type Person = {
@@ -84,7 +78,6 @@ export default function DepartmentHeads(p: { people: Person[]; grants: Grant[]; 
     setMsg('');
     const nextPhone = field(id, 'phone_number').trim() || null;
     const { data, error } = await updateDepartmentHeadContact<Omit<Person, 'phone_number'>>(
-      supabaseBrowser,
       id,
       field(id, 'job_title').trim() || null,
       nextPhone,
@@ -103,7 +96,6 @@ export default function DepartmentHeads(p: { people: Person[]; grants: Grant[]; 
     setBusy(`a${id}`);
     setMsg('');
     const { data, error } = await setDelegatedApprover<Omit<Person, 'phone_number'>>(
-      supabaseBrowser,
       id,
       value,
     );
@@ -145,7 +137,7 @@ export default function DepartmentHeads(p: { people: Person[]; grants: Grant[]; 
     if (draft.from && draft.to && draft.to < draft.from) return setMsg('The last editable date must not be before the first.');
 
     setBusy('grant');
-    const { data, error } = await createEditGrant<Grant>(supabaseBrowser, {
+    const { data, error } = await createEditGrant<Grant>({
       organization_id: p.orgId,
       user_id: draft.userId,
       starts_at: new Date(startMs).toISOString(),
@@ -164,7 +156,7 @@ export default function DepartmentHeads(p: { people: Person[]; grants: Grant[]; 
   async function revoke(g: Grant) {
     setBusy(`r${g.id}`);
     setMsg('');
-    const { data, error } = await revokeEditGrant<Grant>(supabaseBrowser, g.id);
+    const { data, error } = await revokeEditGrant<Grant>(g.id);
     setBusy('');
     if (error || !data) return setMsg(error ?? 'Could not revoke edit window.');
     setGrants((list) => list.map((x) => (x.id === g.id ? data : x)));

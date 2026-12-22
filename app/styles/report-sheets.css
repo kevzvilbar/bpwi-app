@@ -24,6 +24,7 @@
   gap: 12px;
 }
 .paper-brand { display: flex; align-items: center; gap: 12px; }
+.bpems-logo { object-fit: contain; }
 .paper-logo { width: 52px; height: 39px; object-fit: contain; }
 .paper-org { font-weight: 800; font-size: 13px; }
 .paper-eyebrow {

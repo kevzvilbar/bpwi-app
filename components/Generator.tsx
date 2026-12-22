@@ -1,11 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { supabaseBrowser } from '@/lib/supabase/client';
-import {
-  fetchExistingScheduleAssignmentsForRange,
-  upsertScheduleAssignmentsBatch,
-} from '@/lib/reporting-queries-api';
+import { fetchExistingScheduleAssignmentsForRange, upsertScheduleAssignmentsBatch } from '@/lib/browser/reporting-queries-api';
 import { findOffShift, isOffPartnerArea } from '@/lib/roster-helpers';
 import { AlertBanner } from '@/components/ui';
 
@@ -91,7 +87,6 @@ export default function Generator(p: {
     const protectedLeaveDates = new Set<string>();
 
     const existingRes = await fetchExistingScheduleAssignmentsForRange(
-      supabaseBrowser,
       Array.from(sel),
       start,
       end,
@@ -136,7 +131,7 @@ export default function Generator(p: {
       rows.push({ ...r, shift_type_id: finalShiftId, area_code_id: finalArea });
     }
 
-    const upsertRes = await upsertScheduleAssignmentsBatch(supabaseBrowser, p.orgId, rows);
+    const upsertRes = await upsertScheduleAssignmentsBatch(p.orgId, rows);
     if (upsertRes.error) {
       setBusy(false);
       setMsg(upsertRes.error);

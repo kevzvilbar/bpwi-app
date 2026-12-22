@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { supabaseBrowser } from '@/lib/supabase/client';
 import {
   computeCountAdjustmentDelta,
   formatInventoryQty,
@@ -10,10 +9,8 @@ import {
   type ConsumableItemRow,
   type ConsumableMovementRow,
 } from '@/lib/inventory';
-import {
-  insertConsumableMovements,
-  type ConsumableMovementInsertRow,
-} from '@/lib/inventory-api';
+import { insertConsumableMovements } from '@/lib/browser/inventory-api';
+import { type ConsumableMovementInsertRow } from '@/lib/inventory-api';
 import { stockMovementFormSchema, validateWithZod } from '@/lib/form-schemas';
 import { convertTransferQtyToBase, getTransferPackOptions } from '@/lib/stock-transfer';
 import { DatePickerButton } from '@/components/ui';
@@ -179,7 +176,7 @@ export function StockMovementModal(p: StockMovementModalProps) {
     }
 
     setBusy(true);
-    const { rows, error } = await insertConsumableMovements(supabaseBrowser, payloads);
+    const { rows, error } = await insertConsumableMovements(payloads);
     setBusy(false);
     if (error) {
       setErr(error);

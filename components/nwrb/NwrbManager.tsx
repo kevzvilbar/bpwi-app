@@ -1,7 +1,6 @@
 'use client';
 
 import { useCallback, useMemo, useState } from 'react';
-import { supabaseBrowser } from '@/lib/supabase/client';
 import type { PmLocationRow } from '@/lib/pm-locations';
 import {
   buildNwrbQuarterCsv,
@@ -28,12 +27,7 @@ import {
   resolveSourcePermittee,
   type NwrbExtraPermitteeProfile,
 } from '@/lib/nwrb-profiles';
-import {
-  fetchNwrbYearBundle,
-  seedNwrbSourcesRpc,
-  upsertNwrbMonthlyReadings,
-  upsertNwrbQuarterlySubmission,
-} from '@/lib/nwrb-api';
+import { fetchNwrbYearBundle, seedNwrbSourcesRpc, upsertNwrbMonthlyReadings, upsertNwrbQuarterlySubmission } from '@/lib/browser/nwrb-api';
 import { AlertBanner, PageHeader, SlideOver, StatCard } from '@/components/ui';
 import NwrbComplianceMatrix from '@/components/nwrb/NwrbComplianceMatrix';
 import WellRegister from './WellRegister';
@@ -112,7 +106,7 @@ export default function NwrbManager(p: NwrbManagerProps) {
   const reloadData = useCallback(async (targetYear = year) => {
     setBusy(true);
     setErrMsg('');
-    const res = await fetchNwrbYearBundle(supabaseBrowser, p.orgId, targetYear);
+    const res = await fetchNwrbYearBundle(p.orgId, targetYear);
     setBusy(false);
     if (res.schemaMissing) {
       setSchemaMissing(true);
@@ -254,7 +248,6 @@ export default function NwrbManager(p: NwrbManagerProps) {
     setErrMsg('');
     setInfoMsg('');
     const { error: upErr } = await upsertNwrbMonthlyReadings(
-      supabaseBrowser,
       toUpsert,
       'Failed to sync Pavia daily readings.',
     );
@@ -271,7 +264,7 @@ export default function NwrbManager(p: NwrbManagerProps) {
     setBusy(true);
     setErrMsg('');
     setInfoMsg('');
-    const { count, error: rpcErr } = await seedNwrbSourcesRpc(supabaseBrowser, p.orgId);
+    const { count, error: rpcErr } = await seedNwrbSourcesRpc(p.orgId);
     if (rpcErr) {
       setBusy(false);
       setErrMsg(rpcErr);
@@ -294,7 +287,7 @@ export default function NwrbManager(p: NwrbManagerProps) {
     );
     const stampSig = Boolean(p.userSignatureData) ? p.userSignatureData : null;
     const srcPermittee = resolveSourcePermittee(source, permittee, profiles);
-    const { error: upErr } = await upsertNwrbQuarterlySubmission(supabaseBrowser, {
+    const { error: upErr } = await upsertNwrbQuarterlySubmission({
       organization_id: p.orgId,
       source_id: source.id,
       report_year: year,

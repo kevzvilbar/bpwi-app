@@ -2,8 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { supabaseBrowser } from '@/lib/supabase/client';
-import { saveOrgAllowedSignupDomains } from '@/lib/setup-api';
+import { saveOrgAllowedSignupDomains } from '@/lib/browser/setup-api';
 import { signupDomainsFormSchema, validateWithZod } from '@/lib/form-schemas';
 import { SETUP_GROUPS, shouldShowSetupSubTabs, type SetupGroupId, type SetupTabId } from '@/lib/setup-tabs';
 import { Badge, Button, PageHeader, SegmentedTabs } from '@/components/ui';
@@ -29,7 +28,7 @@ export function SetupSignupDomainsCard(p: SetupSignupDomainsCardProps) {
     }
     const deduped = validated.data;
     setSignupDomainsBusy(true);
-    const { error } = await saveOrgAllowedSignupDomains(supabaseBrowser, p.orgId, deduped);
+    const { error } = await saveOrgAllowedSignupDomains(p.orgId, deduped);
     setSignupDomainsBusy(false);
     if (error) {
       setSignupDomainsErr(error);

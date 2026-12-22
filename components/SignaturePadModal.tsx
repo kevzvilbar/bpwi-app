@@ -1,8 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { supabaseBrowser } from '@/lib/supabase/client';
-import { saveUserSignatureRpc } from '@/lib/activity-ops-api';
+import { saveUserSignatureRpc } from '@/lib/browser/activity-ops-api';
 import SignatureCaptureControl from '@/components/SignatureCaptureControl';
 import { AlertBanner, Modal } from '@/components/ui';
 
@@ -54,7 +53,7 @@ export default function SignaturePadModal({
     const shouldSaveProfile = saveToProfile || alsoSaveProfile;
     if (shouldSaveProfile) {
       setBusy(true);
-      const { error } = await saveUserSignatureRpc(supabaseBrowser, draft);
+      const { error } = await saveUserSignatureRpc(draft);
       setBusy(false);
       if (error) {
         setErr(error);

@@ -1,8 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { supabaseBrowser } from '@/lib/supabase/client';
-import { savePaviaPlantConfig } from '@/lib/pavia-plant-api';
+import { savePaviaPlantConfig } from '@/lib/browser/pavia-plant-api';
 import {
   buildCustomMeterKey,
   DEFAULT_PAVIA_METER_LABELS,
@@ -237,7 +236,7 @@ export default function PaviaPlantConfigModal({
       custom_meters: cleanedCustom,
     };
 
-    const { data: savedConfig, error } = await savePaviaPlantConfig(supabaseBrowser, {
+    const { data: savedConfig, error } = await savePaviaPlantConfig({
       basePayload,
       fullPayload,
       belcySerialFallback: belcySerial.trim() || null,

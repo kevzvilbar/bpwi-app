@@ -3,8 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { formatDateOnly, formatManila } from '@/lib/date';
-import { fetchActiveEditGrant } from '@/lib/field-ops-api';
-import { supabaseBrowser } from '@/lib/supabase/client';
+import { fetchActiveEditGrant } from '@/lib/browser/field-ops-api';
 import { subscribeToChanges } from '@/lib/browser/session';
 
 type Grant = { starts_at: string; ends_at: string; date_from: string | null; date_to: string | null; note: string | null };
@@ -48,7 +47,7 @@ export default function EditAccessBanner(p: { active: Grant | null; next: Grant 
     const activeSig = grantSignature(p.active);
     const checkGrantFreshness = async () => {
       if (!p.userId) return;
-      const live = await fetchActiveEditGrant(supabaseBrowser, p.userId, new Date().toISOString());
+      const live = await fetchActiveEditGrant(p.userId, new Date().toISOString());
       if (grantSignature(live) !== activeSig) {
         router.refresh();
       }

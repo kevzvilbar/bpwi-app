@@ -3,9 +3,9 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Badge, EmptyState, Modal } from '@/components/ui';
-import { supabaseBrowser } from '@/lib/supabase/client';
 import { describeOffset, type PmLinkCandidate, type PmSkippedLog } from '@/lib/pm-log-candidates';
-import { fetchPmLinkCandidates, linkLogToPmTask, type PmManualLinkTask } from '@/lib/pm-manual-link-api';
+import { fetchPmLinkCandidates, linkLogToPmTask } from '@/lib/browser/pm-manual-link-api';
+import { type PmManualLinkTask } from '@/lib/pm-manual-link-api';
 
 interface Props {
   task: PmManualLinkTask;
@@ -29,7 +29,7 @@ export default function PmLinkLogButton({ task, activityTypes }: Props) {
     let cancelled = false;
     setCandidates(null);
     setError(null);
-    void fetchPmLinkCandidates(supabaseBrowser, task, activityTypes).then((res) => {
+    void fetchPmLinkCandidates(task, activityTypes).then((res) => {
       if (cancelled) return;
       setCandidates(res.candidates);
       setSkipped(res.skipped);
@@ -43,7 +43,7 @@ export default function PmLinkLogButton({ task, activityTypes }: Props) {
   async function link(c: PmLinkCandidate) {
     setBusyId(c.log.id);
     setError(null);
-    const res = await linkLogToPmTask(supabaseBrowser, task, c.log);
+    const res = await linkLogToPmTask(task, c.log);
     setBusyId(null);
     if (!res.ok) {
       setError(res.errorMessage);

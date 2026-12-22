@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import type { AccomplishmentReportRow } from '@/lib/accomplishment-form';
 import type { ShiftTypeWindowInput } from '@/lib/accomplishment-shift-window';
 import { duplicateInfo, duplicateReportIds } from '@/lib/accomplishment-duplicate-detect';
@@ -46,7 +46,7 @@ export default function AccomplishmentInboxList({
     () => allReports.filter((r) => r.status !== 'draft' && dupIds.has(r.id) && duplicateInfo(r, allReports)?.isSuggestedDelete),
     [allReports, dupIds],
   );
-  const shiftCode = (r: AccomplishmentReportRow) => (r.shift_type_id ? shiftsById?.get(r.shift_type_id)?.code ?? null : null);
+  const shiftCode = useCallback((r: AccomplishmentReportRow) => (r.shift_type_id ? shiftsById?.get(r.shift_type_id)?.code ?? null : null), [shiftsById]);
 
   const { groups, counts } = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -72,8 +72,7 @@ export default function AccomplishmentInboxList({
       groups: Array.from(byDate.entries()),
       counts: { total: visible.length, submitted, checked, returned },
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reports, query, dupOnly, dupIds, shiftsById]);
+  }, [reports, query, dupOnly, dupIds, shiftCode]);
 
   return (
     <div className="acc-inbox">

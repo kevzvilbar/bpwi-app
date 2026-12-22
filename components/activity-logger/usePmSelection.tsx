@@ -1,10 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { loadPmChoices } from '@/lib/pm-activity-sync-api';
+import { loadPmChoices } from '@/lib/browser/pm-activity-sync-api';
 import { resolveSavedLocation, type PmLocationOption } from '@/lib/pm-locations';
 import type { PmMatchTask } from '@/lib/pm-activity-match';
-import { supabaseBrowser } from '@/lib/supabase/client';
 import { formatDateOnly } from '@/lib/date';
 import { FormField } from '@/components/ui';
 import type { ActivityLoggerModalProps } from './types';
@@ -29,7 +28,7 @@ export function usePmSelection(p: ActivityLoggerModalProps, form: {
     let live = true;
     async function load() {
       try {
-        const tasks = await loadPmChoices(supabaseBrowser, {
+        const tasks = await loadPmChoices({
           id: 'new', location_id: location, activity_date: date, activity_type: activityType,
           site_or_well: null, status: 'submitted',
         }, pmActivityTypes);

@@ -1,8 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { supabaseBrowser } from '@/lib/supabase/client';
-import { fetchActivityRevisions, type ActivityRevisionRow } from '@/lib/activity-ops-api';
+import { fetchActivityRevisions } from '@/lib/browser/activity-ops-api';
+import { type ActivityRevisionRow } from '@/lib/activity-ops-api';
 import { fmtTimeManila } from '@/lib/date';
 import { extractGpsMetadata, formatGpsBadgeLabel } from '@/lib/gps-accuracy';
 import { resolveActivityPhotoUrl } from '@/lib/activity-media';
@@ -91,7 +91,7 @@ export default function ActivityFeedCard({
     if (revisions !== null) return;
     setRevLoading(true);
     try {
-      const rows = await fetchActivityRevisions(supabaseBrowser, act.id);
+      const rows = await fetchActivityRevisions(act.id);
       setRevisions(rows);
     } finally {
       setRevLoading(false);

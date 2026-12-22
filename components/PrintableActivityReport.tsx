@@ -1,13 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { supabaseBrowser } from '@/lib/supabase/client';
 import { ACTIVITY_BY_ID, type DailyActivityRow, type JobOrderRow } from '@/lib/activity-types';
-import {
-  fetchActivityPrintSignatures,
-  fetchJobOrderPrintSignatures,
-  fetchVerifierProfileLookup,
-} from '@/lib/field-ops-api';
+import { fetchActivityPrintSignatures, fetchJobOrderPrintSignatures, fetchVerifierProfileLookup } from '@/lib/browser/field-ops-api';
 import { formatTaggedGpsPosition } from '@/lib/gps-accuracy';
 import {
   computeLeakVolumeLoss,
@@ -93,7 +88,7 @@ export default function PrintableActivityReport(p: {
       return;
     }
     let active = true;
-    void fetchActivityPrintSignatures(supabaseBrowser, actId).then((sigs) => {
+    void fetchActivityPrintSignatures(actId).then((sigs) => {
       if (!active) return;
       setFetchedSig({ id: actId, data: sigs.signature });
       setFetchedActSigs({
@@ -112,7 +107,7 @@ export default function PrintableActivityReport(p: {
       return;
     }
     let active = true;
-    void fetchJobOrderPrintSignatures(supabaseBrowser, joId).then((sigs) => {
+    void fetchJobOrderPrintSignatures(joId).then((sigs) => {
       if (!active || !sigs) return;
       setFetchedJoSigs({
         id: joId,
@@ -128,7 +123,7 @@ export default function PrintableActivityReport(p: {
   useEffect(() => {
     if (!verifiedById || hasVerifierInProps) return;
     let active = true;
-    void fetchVerifierProfileLookup<ActivityProfileLookup>(supabaseBrowser, verifiedById).then((prof) => {
+    void fetchVerifierProfileLookup<ActivityProfileLookup>(verifiedById).then((prof) => {
       if (!active || !prof) return;
       setFetchedVerifier(prof);
     });

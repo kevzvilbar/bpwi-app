@@ -3,8 +3,7 @@
 import { otherDayLabel } from '@/lib/activity-review-queue';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { supabaseBrowser } from '@/lib/supabase/client';
-import { fetchSampleCleanupHealth } from '@/lib/activity-ops-api';
+import { fetchSampleCleanupHealth } from '@/lib/browser/activity-ops-api';
 import { formatManila, formatShortDayDate } from '@/lib/date';
 import {
   facilitiesNeedingAttention,
@@ -111,7 +110,7 @@ export default function MonitorAlertBar({
     if (!isAdmin) return;
     let active = true;
     void (async () => {
-      const data = await fetchSampleCleanupHealth(supabaseBrowser);
+      const data = await fetchSampleCleanupHealth();
       if (!active || !data) return;
       setCleanupMsg(describeSampleCleanupHealth(data));
     })();

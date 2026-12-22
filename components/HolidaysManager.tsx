@@ -1,9 +1,8 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { supabaseBrowser } from '@/lib/supabase/client';
 import { formatDateOnly } from '@/lib/date';
-import { deleteHoliday, upsertHoliday, upsertHolidayBatch } from '@/lib/setup-api';
+import { deleteHoliday, upsertHoliday, upsertHolidayBatch } from '@/lib/browser/setup-api';
 import { AlertBanner, Badge, type BadgeTone } from '@/components/ui';
 
 export type HolidayRow = {
@@ -67,7 +66,7 @@ export default function HolidaysManager(p: {
     if (!newDate || !newName.trim()) return;
     setBusy(true);
     setMsg('');
-    const { data, error } = await upsertHoliday<HolidayRow>(supabaseBrowser, {
+    const { data, error } = await upsertHoliday<HolidayRow>({
       organization_id: p.orgId,
       holiday_date: newDate,
       name: newName.trim(),
@@ -89,7 +88,7 @@ export default function HolidaysManager(p: {
     setBusy(true);
     setMsg('');
     const rows = buildPhHolidays(y).map((h) => ({ ...h, organization_id: p.orgId }));
-    const { data: inserted, error } = await upsertHolidayBatch<HolidayRow>(supabaseBrowser, rows);
+    const { data: inserted, error } = await upsertHolidayBatch<HolidayRow>(rows);
 
     setBusy(false);
     if (error) {
@@ -107,7 +106,7 @@ export default function HolidaysManager(p: {
   async function handleDelete(id: string) {
     setBusy(true);
     setMsg('');
-    const { error } = await deleteHoliday(supabaseBrowser, id);
+    const { error } = await deleteHoliday(id);
     setBusy(false);
     if (error) {
       setMsg(error);

@@ -1,20 +1,12 @@
 'use client';
 
 import { useMemo, useState, type Dispatch, type SetStateAction } from 'react';
-import { supabaseBrowser } from '@/lib/supabase/client';
 import {
   normalizeLocationKey,
   type PmAreaWithSubSites,
   type PmLocationRow,
 } from '@/lib/pm-locations';
-import {
-  createPmLocation,
-  deletePmLocation,
-  mergePmLocationRpc,
-  renamePmLocation,
-  setPmLocationActive,
-  setPmLocationMaxGensets,
-} from '@/lib/site-locations-api';
+import { createPmLocation, deletePmLocation, mergePmLocationRpc, renamePmLocation, setPmLocationActive, setPmLocationMaxGensets } from '@/lib/browser/site-locations-api';
 import {
   SERVICE_AREA_CODE_OPTIONS,
   SITE_TYPE_OPTIONS,
@@ -118,7 +110,7 @@ export default function SiteLocationsManager({
     const networkGroup =
       addAreaCode === 'LEG' ? 'leganes' : addAreaCode ? 'bar_pr2_prr_dhp' : inferredNewMeta.networkGroup;
 
-    const { data, error } = await createPmLocation(supabaseBrowser, {
+    const { data, error } = await createPmLocation({
       organization_id: orgId,
       name: cleaned,
       sort_order: nextSort,
@@ -150,7 +142,7 @@ export default function SiteLocationsManager({
     setBusy(true);
     setErrorMsg('');
     setStatusMsg('');
-    const { error } = await setPmLocationActive(supabaseBrowser, row.id, nextActive);
+    const { error } = await setPmLocationActive(row.id, nextActive);
     setBusy(false);
     if (error) {
       setErrorMsg(error);
@@ -166,7 +158,7 @@ export default function SiteLocationsManager({
     setBusy(true);
     setErrorMsg('');
     setStatusMsg('');
-    const { data, error } = await mergePmLocationRpc(supabaseBrowser, sourceRow.id, mergeTargetId);
+    const { data, error } = await mergePmLocationRpc(sourceRow.id, mergeTargetId);
     setBusy(false);
     if (error) {
       setErrorMsg(error);
@@ -191,7 +183,7 @@ export default function SiteLocationsManager({
     setBusy(true);
     setErrorMsg('');
     setStatusMsg('');
-    const { error } = await setPmLocationMaxGensets(supabaseBrowser, row.id, nextCap);
+    const { error } = await setPmLocationMaxGensets(row.id, nextCap);
     setBusy(false);
     if (error) {
       setErrorMsg(error);
@@ -223,7 +215,7 @@ export default function SiteLocationsManager({
 
     setBusy(true);
     setErrorMsg('');
-    const { error } = await renamePmLocation(supabaseBrowser, row.id, cleaned);
+    const { error } = await renamePmLocation(row.id, cleaned);
     setBusy(false);
 
     if (error) {
@@ -244,7 +236,7 @@ export default function SiteLocationsManager({
     if (!canEdit || !tableReady || busy) return;
     setBusy(true);
     setErrorMsg('');
-    const { error } = await deletePmLocation(supabaseBrowser, row.id);
+    const { error } = await deletePmLocation(row.id);
     setBusy(false);
     if (error) {
       setErrorMsg(error);

@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import {
   TECHNICAL_COLUMNS,
   PROJECT_COLUMNS,
@@ -122,8 +123,7 @@ export default function AccomplishmentFormSheet({
       >
         {/* Header */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 8 }}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/bpwi-logo.svg" alt="BPWI Logo" style={{ width: 52, height: 36, objectFit: 'contain' }} />
+          <Image src="/bpwi-logo.svg" alt="BPWI Logo" className="bpems-logo" width={52} height={36} unoptimized loading="eager" />
           <div>
             <div style={{ fontSize: 13, fontWeight: 800, letterSpacing: '0.02em', color: '#0f172a' }}>
               {FORM_TITLE}

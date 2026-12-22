@@ -1,15 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { supabaseBrowser } from '@/lib/supabase/client';
-import {
-  fetchKpiDashboardData,
-  type KpiActRow as KpiAct,
-  type KpiAsgRow as KpiAsg,
-  type KpiGensetActRow as KpiGensetAct,
-  type KpiJoRow as KpiJo,
-  type KpiPmRow as KpiPm,
-} from '@/lib/reporting-queries-api';
+import { fetchKpiDashboardData } from '@/lib/browser/reporting-queries-api';
+import { type KpiActRow as KpiAct, type KpiAsgRow as KpiAsg, type KpiGensetActRow as KpiGensetAct, type KpiJoRow as KpiJo, type KpiPmRow as KpiPm } from '@/lib/reporting-queries-api';
 import { formatGensetTag, type GensetRow } from '@/lib/gensets';
 import { computeOperatorPmKpis } from '@/lib/pm-credit';
 import {
@@ -184,7 +177,7 @@ export function useActivitiesKpiData(params: {
       setLoading(true);
       setErrMsg('');
       const fetchStart = subtractDays(anchorDate, periodDays - 1);
-      const res = await fetchKpiDashboardData(supabaseBrowser, fetchStart, anchorDate);
+      const res = await fetchKpiDashboardData(fetchStart, anchorDate);
       if (!active) return;
 
       if (res.error) {

@@ -1,8 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { supabaseBrowser } from '@/lib/supabase/client';
-import { fetchPumpFrequencyActivities } from '@/lib/activity-ops-api';
+import { fetchPumpFrequencyActivities } from '@/lib/browser/activity-ops-api';
 import { addIsoDays, manilaToday } from '@/lib/date';
 import { resolvePumpVfdConfig } from '@/lib/pump-vfd';
 import {
@@ -44,7 +43,6 @@ export default function PumpFrequencyMonitorModal({ open, onClose, initialSite }
     setError(false);
     void (async () => {
       const { data, error: err } = await fetchPumpFrequencyActivities(
-        supabaseBrowser,
         addIsoDays(manilaToday(), -HISTORY_DAYS),
       );
       if (!active) return;

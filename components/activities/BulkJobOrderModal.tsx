@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import { supabaseBrowser } from '@/lib/supabase/client';
 import type { JobOrderRow } from '@/lib/activity-types';
 import { computeSlaDeadlineManilaLocal } from '@/lib/job-order-sla';
 import {
@@ -19,7 +18,8 @@ import {
   type BulkJoOperatorOption,
   type BulkJoRow,
 } from '@/lib/job-order-bulk';
-import { createJobOrdersBulk, precheckBulkJobOrders, type BulkJoCreateResult } from '@/lib/job-order-bulk-api';
+import { createJobOrdersBulk, precheckBulkJobOrders } from '@/lib/browser/job-order-bulk-api';
+import { type BulkJoCreateResult } from '@/lib/job-order-bulk-api';
 import { Badge } from '@/components/ui';
 import BulkJobOrderPreview from '@/components/activities/BulkJobOrderPreview';
 
@@ -102,7 +102,6 @@ export default function BulkJobOrderModal({
     }
     setBusy(true);
     const { data, error: precheckError } = await precheckBulkJobOrders(
-      supabaseBrowser,
       orgId,
       activityType,
       parsed.rows.map((r) => r.joNumber),
@@ -162,7 +161,7 @@ export default function BulkJobOrderModal({
     });
     if (insertRows.length === 0) return;
     setBusy(true);
-    const res = await createJobOrdersBulk(supabaseBrowser, insertRows, { activityType, batchLabel });
+    const res = await createJobOrdersBulk(insertRows, { activityType, batchLabel });
     setBusy(false);
     setResult(res);
     if (res.created.length > 0) {

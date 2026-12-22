@@ -1,12 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { supabaseBrowser } from '@/lib/supabase/client';
 import { getErrorMessage } from '@/lib/error-utils';
-import {
-  fetchEmployeeAccomplishmentSources,
-  fetchOperatorAdjacentAssignments,
-} from '@/lib/reporting-queries-api';
+import { fetchEmployeeAccomplishmentSources, fetchOperatorAdjacentAssignments } from '@/lib/browser/reporting-queries-api';
 import {
   buildEmployeeAccomplishmentEntries,
   createBlankAccomplishmentEntry,
@@ -158,7 +154,7 @@ export default function EmployeeAccomplishmentGenerator({
         const adjacentDates = [addIsoDays(targetDate, -1), targetDate, addIsoDays(targetDate, 1)];
         const assignments: OperatorShiftAssignmentInput[] =
           shifts.length > 0
-            ? await fetchOperatorAdjacentAssignments(supabaseBrowser, orgId, opId, adjacentDates)
+            ? await fetchOperatorAdjacentAssignments(orgId, opId, adjacentDates)
             : [];
         if (reqSeqRef.current !== reqId) return;
 
@@ -174,7 +170,7 @@ export default function EmployeeAccomplishmentGenerator({
         const shiftWindow = buildShiftReportWindow(targetDate, effectiveShift);
         setResolvedShiftId(effectiveShift?.id ?? '');
 
-        const sources = await fetchEmployeeAccomplishmentSources(supabaseBrowser, {
+        const sources = await fetchEmployeeAccomplishmentSources({
           orgId,
           opId,
           targetDate,

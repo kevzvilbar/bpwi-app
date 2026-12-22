@@ -1,7 +1,6 @@
 'use client';
 
 import { useMemo, useRef, useState } from 'react';
-import { supabaseBrowser } from '@/lib/supabase/client';
 import {
   filterLocationSuggestions,
   normalizeLocationKey,
@@ -9,7 +8,7 @@ import {
   type PmLocationOption,
   type PmLocationRow,
 } from '@/lib/pm-locations';
-import { createPmLocation } from '@/lib/site-locations-api';
+import { createPmLocation } from '@/lib/browser/site-locations-api';
 import {
   SERVICE_AREA_CODE_OPTIONS,
   SITE_TYPE_OPTIONS,
@@ -126,7 +125,6 @@ export default function PmLocationCombobox({
           : suggestedMeta.networkGroup;
 
     const { data, error, code } = await createPmLocation(
-      supabaseBrowser,
       {
         organization_id: orgId,
         name: trimmed,

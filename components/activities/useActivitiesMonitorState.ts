@@ -3,9 +3,8 @@ import { matchesActivityFilter } from '@/lib/activity-choices';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { supabaseBrowser } from '@/lib/supabase/client';
 import { subscribeToChanges } from '@/lib/browser/session';
-import { deleteDailyActivityRow, updateActivityPhotoHold } from '@/lib/activity-ops-api';
+import { deleteDailyActivityRow, updateActivityPhotoHold } from '@/lib/browser/activity-ops-api';
 import { resolvePmCreditedOperators } from '@/lib/pm-credit';
 import type { PmLocationRow } from '@/lib/pm-locations';
 import type { RouteBaseRow } from '@/lib/route-bases';
@@ -427,7 +426,7 @@ export function useActivitiesMonitorState(p: ActivitiesMonitorProps) {
   async function togglePhotoHold(act: DailyActivityRow) {
     if (!p.canVerifyActivity || act.is_sample) return;
     const nextHold = !act.photo_hold;
-    const { data, error } = await updateActivityPhotoHold(supabaseBrowser, act.id, nextHold, p.userId);
+    const { data, error } = await updateActivityPhotoHold(act.id, nextHold, p.userId);
     if (error || !data) { showError(`Could not update photo hold: ${error ?? 'no row returned'}`); return; }
     setActivities((prev) => prev.map((x) => (x.id === act.id ? data : x)));
     showSuccess(nextHold ? 'Evidence hold placed on photos (protected up to 365 days).' : 'Evidence photo hold released.');
@@ -436,7 +435,7 @@ export function useActivitiesMonitorState(p: ActivitiesMonitorProps) {
   async function handleDeleteActivity(act: DailyActivityRow) {
     setDeletingAct(true);
     try {
-      const { deleted, error } = await deleteDailyActivityRow(supabaseBrowser, act.id);
+      const { deleted, error } = await deleteDailyActivityRow(act.id);
       if (error || !deleted) {
         showError(error && !error.startsWith('Could not delete') ? `Could not delete activity: ${error}` : (error ?? 'Could not delete activity: reviewed logs cannot be deleted.'));
         return;

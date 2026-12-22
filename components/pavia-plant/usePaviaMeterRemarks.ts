@@ -1,7 +1,6 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { SupabaseClient } from '@supabase/supabase-js';
 import type { JobOrderRow } from '@/lib/activity-types';
 import { buildOpenJoByMeterMap } from '@/lib/pavia-meter-jo';
 import type { PaviaMeterFlag } from '@/lib/pavia-plant-ops';
@@ -16,14 +15,13 @@ import {
   fetchOpenPlantMeterJobOrders,
   fetchPaviaMeterRemarks,
   resolvePaviaMeterRemark,
-} from '@/lib/pavia-meter-remarks-api';
+} from '@/lib/browser/pavia-meter-remarks-api';
 import type { PaviaRemarkModalTarget } from '@/components/pavia-plant/PaviaMeterRemarkModal';
 
 interface UsePaviaMeterRemarksArgs {
   orgId: string;
   userId: string;
   canConfirmRemarks: boolean;
-  getClient: () => SupabaseClient;
   onBanner: (msg: string) => void;
 }
 
@@ -35,7 +33,6 @@ export function usePaviaMeterRemarks({
   orgId,
   userId,
   canConfirmRemarks,
-  getClient,
   onBanner,
 }: UsePaviaMeterRemarksArgs) {
   const [remarks, setRemarks] = useState<PaviaMeterRemarkRow[]>([]);
@@ -49,18 +46,18 @@ export function usePaviaMeterRemarks({
   const openJoByMeter = useMemo(() => buildOpenJoByMeterMap(openMeterJos), [openMeterJos]);
 
   const reloadOpenMeterJos = useCallback(async () => {
-    setOpenMeterJos(await fetchOpenPlantMeterJobOrders(getClient()));
-  }, [getClient]);
+    setOpenMeterJos(await fetchOpenPlantMeterJobOrders());
+  }, []);
 
   useEffect(() => {
     void reloadOpenMeterJos();
   }, [reloadOpenMeterJos]);
 
   const reloadRemarks = useCallback(async () => {
-    const res = await fetchPaviaMeterRemarks(getClient());
+    const res = await fetchPaviaMeterRemarks();
     if (!res.error) setRemarks(res.data);
     void reloadOpenMeterJos();
-  }, [getClient, reloadOpenMeterJos]);
+  }, [reloadOpenMeterJos]);
 
   const openConfirmFlag = useCallback(
     (flag: PaviaMeterFlag, date: string) => {
@@ -116,7 +113,7 @@ export function usePaviaMeterRemarks({
       setSaving(true);
       setErrorMsg('');
       try {
-        const res = await confirmPaviaMeterRemark(getClient(), {
+        const res = await confirmPaviaMeterRemark({
           organizationId: orgId,
           meterKey: input.meterKey,
           remarkDate: input.remarkDate,
@@ -140,7 +137,7 @@ export function usePaviaMeterRemarks({
         setSaving(false);
       }
     },
-    [canConfirmRemarks, getClient, orgId, userId, onBanner, reloadRemarks],
+    [canConfirmRemarks, orgId, userId, onBanner, reloadRemarks],
   );
 
   const handleResolve = useCallback(
@@ -149,7 +146,7 @@ export function usePaviaMeterRemarks({
       setSaving(true);
       setErrorMsg('');
       try {
-        const res = await resolvePaviaMeterRemark(getClient(), { id, resolutionNote });
+        const res = await resolvePaviaMeterRemark({ id, resolutionNote });
         if (res.error || !res.data) {
           setErrorMsg(res.error || 'Failed to resolve meter remark.');
           return;
@@ -162,7 +159,7 @@ export function usePaviaMeterRemarks({
         setSaving(false);
       }
     },
-    [canConfirmRemarks, getClient, onBanner],
+    [canConfirmRemarks, onBanner],
   );
 
   return {

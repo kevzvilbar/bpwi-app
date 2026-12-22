@@ -33,6 +33,26 @@
 
 ---
 
+### 1.2 Site identity and reading ownership
+
+Sites & Wells owns `pm_locations`. Use `location_id` to identify the site within the organization. The display name in `daily_activities.site_or_well` can change. On insert, migration 100 resolves a supplied ID to the current name and rejects an unavailable site, including during offline replay. Older text-only records still exist. PM tasks can cover several sites through `pm_task_locations`. Preserve the selected task link when logging from a task. For standalone logs, use the matching rules in `lib/pm-activity-match.ts` and require confirmation for date changes.
+
+| Operator screen | Authoritative record | How other screens use it |
+| --- | --- | --- |
+| Pumphouse Monitoring | `daily_activities.details` holds equipment observations such as gauge and filter pressures, fill time and VFD settings. | The optional official meter field uses the same register as Meter Reading. Spot checks stay on the activity and do not count toward daily production. |
+| Meter Reading or Pumphouse Monitoring at a configured well | `well_meters` links the site to an NWRB source. `well_daily_readings` allows one official reading per source and date, linked to its activity. | The well register shows daily history. NWRB derives eligible monthly values from verified readings. |
+| Meter Reading at a network point | Sites & Wells → Meters manages `network_meters` by `location_id`. Each point has its own ID, serial, multiplier and target time. `meter_days` stores one official value per organization, meter and date. | Several meters can share a site. Wakeboard distribution and the Network A connection are separate points. |
+| Pavia Plant → Daily Reading or Meter Reading | `pavia_plant_daily_readings` owns the plant form. Its meter values share `meter_days` with the activity logger. | A matching submitted or verified activity can link to the plant day. A conflicting value is rejected. Review the linked form before changing an official reading. Pavia's NWRB sync derives months from the plant form. |
+| Pressure Monitoring | One `daily_activities` log per observation. Migration 097 stamps the selected point ID, area and minimum PSI from `pm_locations` alongside `pressurePsi`. | The pressure monitor and weekly/monthly area reports use these point observations. Equipment gauges do not substitute for network pressure. |
+
+The `meter_registry` view combines `well:<source_id>`, `point:<network_meter_id>` and `pavia:<meter_key>`. Read shared history through `meter_history`. Migrations 098 and 099 enforce uniqueness on the server, including competing offline submissions. On a duplicate, reload the existing record before correcting it. Never add plant and activity copies together.
+
+For a continuous water register, volume in m³ is **(current register − previous register) × multiplier**. A single value is cumulative. Migration 098 uses verified previous and current month-end readings for `well_auto`. Missing intermediate days are reflected in the coverage count. An unverified row, reset, decrease, replacement, serial change or multiplier change prevents automatic calculation. Locked periods and manually owned months are protected.
+
+### 1.3 Browser data access
+
+Components call typed application operations. For APIs with an injectable client, `lib/browser/` binds the signed-in client or its factory at call time. The corresponding `lib/*-api.ts` modules own queries and mutations. Keep browser client imports, table queries, RPCs and channel creation out of components. The data-access ratchet enforces this boundary. Authorization remains in Postgres policies and guarded operations.
+
 ## 2. Defense-in-Depth Security Architecture
 
 1. **Proxy & Session Boundaries (`proxy.ts`, `lib/middleware-rules.ts`):**

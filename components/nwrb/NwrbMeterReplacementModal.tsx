@@ -1,13 +1,12 @@
 'use client';
 
 import { useState } from 'react';
-import { supabaseBrowser } from '@/lib/supabase/client';
 import {
   evaluateMeterReplacementNotice,
   type NwrbMeterReplacementRow,
   type NwrbSourceRow,
 } from '@/lib/nwrb-extraction';
-import { logNwrbMeterReplacement, markNwrbMeterReplacementReported } from '@/lib/nwrb-api';
+import { logNwrbMeterReplacement, markNwrbMeterReplacementReported } from '@/lib/browser/nwrb-api';
 import { Badge, FormField, Modal } from '@/components/ui';
 
 export interface NwrbMeterReplacementModalProps {
@@ -70,7 +69,7 @@ export default function NwrbMeterReplacementModal({
 
     setBusy(true);
     setError('');
-    const { error: saveErr } = await logNwrbMeterReplacement(supabaseBrowser, {
+    const { error: saveErr } = await logNwrbMeterReplacement({
       row: {
         organization_id: orgId,
         source_id: sourceId,
@@ -98,7 +97,7 @@ export default function NwrbMeterReplacementModal({
   async function markReported(repId: string) {
     setBusy(true);
     setError('');
-    const { error: updErr } = await markNwrbMeterReplacementReported(supabaseBrowser, repId, today);
+    const { error: updErr } = await markNwrbMeterReplacementReported(repId, today);
     setBusy(false);
     if (updErr) {
       setError(updErr);

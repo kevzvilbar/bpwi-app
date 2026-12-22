@@ -1,8 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { supabaseBrowser } from '@/lib/supabase/client';
-import { deleteDailyActivityRow } from '@/lib/activity-ops-api';
+import { deleteDailyActivityRow } from '@/lib/browser/activity-ops-api';
 import { ACTIVITY_BY_ID, canDeleteActivity, canEditActivity, type DailyActivityRow } from '@/lib/activity-types';
 import { resolveActivityReviewer, type ActivityProfileLookup } from '@/lib/activity-report-parameters';
 import { fmtTimeManila } from '@/lib/date';
@@ -104,7 +103,7 @@ export default function MobileActivitiesAndSchedule({
     const targetId = pendingDeleteAct.id;
     setDeletingAct(true);
     try {
-      const { deleted, error } = await deleteDailyActivityRow(supabaseBrowser, targetId);
+      const { deleted, error } = await deleteDailyActivityRow(targetId);
       if (error || !deleted) {
         onError(error ?? 'Could not delete activity: reviewed logs cannot be deleted.');
         return;

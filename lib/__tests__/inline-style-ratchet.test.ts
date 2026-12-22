@@ -10,7 +10,7 @@ import path from 'node:path';
  *  - Went down? Great: lower BASELINE below to the new count so the gain cannot silently regress.
  * Counts source lines containing `style={{` in .tsx files under app/ and components/ (tests excluded).
  */
-const BASELINE = 762;
+const BASELINE = 746;
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -28,6 +28,7 @@ describe('inline style ratchet', () => {
       ...walk(path.resolve('components/activity-fields')),
       'components/ActivityLoggerModal.tsx',
       'components/FuelActivityFields.tsx',
+      'components/GensetMonitoringFields.tsx',
     ];
     for (const file of sources) {
       const source = fs.readFileSync(file, 'utf8');

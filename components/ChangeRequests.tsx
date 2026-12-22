@@ -2,10 +2,9 @@
 
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { supabaseBrowser } from '@/lib/supabase/client';
 import { formatManila } from '@/lib/date';
 import type { ChangeRequest, ChangeRequestItem } from '@/lib/profile';
-import { approveChangeRequestRpc, rejectChangeRequestRpc } from '@/lib/field-ops-api';
+import { approveChangeRequestRpc, rejectChangeRequestRpc } from '@/lib/browser/field-ops-api';
 
 import { describeReviewResult, toggleAllSelection, type ReviewRpcResult } from '@/lib/change-request-conflicts';
 import { AlertBanner, Badge, EmptyState, PageHeader, SegmentedTabs, type BadgeTone } from '@/components/ui';
@@ -127,7 +126,7 @@ export default function ChangeRequests(p: Props) {
       [allowSelfOverride && approveIds.length > 0 ? 'Admin self-override' : null, opts.note?.trim() || null].filter(Boolean).join(' — ') || null;
     let ok = false;
 
-    const { data, error } = await approveChangeRequestRpc<ReviewRpcResult>(supabaseBrowser, {
+    const { data, error } = await approveChangeRequestRpc<ReviewRpcResult>({
       requestId: request.id,
       approveIds,
       rejectIds: opts.rejectIds?.length ? opts.rejectIds : null,
@@ -162,7 +161,7 @@ export default function ChangeRequests(p: Props) {
     } else {
       setProcessingId(request.id);
       setActionMsg(null);
-      const { error } = await rejectChangeRequestRpc(supabaseBrowser, request.id, reason);
+      const { error } = await rejectChangeRequestRpc(request.id, reason);
       setProcessingId(null);
       if (error) {
         setActionMsg({ type: 'err', text: `Rejection failed: ${error}` });

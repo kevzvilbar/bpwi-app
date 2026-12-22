@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { supabaseBrowser } from '@/lib/supabase/client';
 import {
   appendCorrectionNote,
   formatInventoryQty,
@@ -13,10 +12,7 @@ import {
   type ConsumableItemRow,
   type ConsumableMovementRow,
 } from '@/lib/inventory';
-import {
-  deleteManualConsumableMovement,
-  updateManualConsumableMovement,
-} from '@/lib/inventory-api';
+import { deleteManualConsumableMovement, updateManualConsumableMovement } from '@/lib/browser/inventory-api';
 import { editStockMovementFormSchema, validateWithZod } from '@/lib/form-schemas';
 import { convertTransferQtyToBase, getTransferPackOptions } from '@/lib/stock-transfer';
 import { DatePickerButton } from '@/components/ui';
@@ -129,7 +125,7 @@ export function EditMovementModal(p: EditMovementModalProps) {
     }
 
     setBusy(true);
-    const { updated, error } = await updateManualConsumableMovement(supabaseBrowser, m.id, {
+    const { updated, error } = await updateManualConsumableMovement(m.id, {
       item_id: selectedItem.id,
       site_name: validated.data.cleanSite,
       movement_type: movementType,
@@ -353,7 +349,7 @@ export function DeleteMovementModal(p: DeleteMovementModalProps) {
     if (!m) return;
     setErr('');
     setBusy(true);
-    const { deletedRows, error } = await deleteManualConsumableMovement(supabaseBrowser, {
+    const { deletedRows, error } = await deleteManualConsumableMovement({
       id: m.id,
       transferGroupId: m.transfer_group_id,
       isPairedTransfer,

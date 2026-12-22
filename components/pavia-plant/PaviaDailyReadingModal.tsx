@@ -2,7 +2,6 @@
 
 import { useSharedPlant } from './useSharedPlant';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { supabaseBrowser } from '@/lib/supabase/client';
 import { currentManilaHHMM } from '@/lib/activity-logger-details';
 import { resolveActivityPhotoUrl } from '@/lib/activity-media';
 import { getErrorMessage, isNetworkErrorMessage } from '@/lib/error-utils';
@@ -13,7 +12,7 @@ import {
   saveOfflinePhotoBlob,
 } from '@/lib/offline-queue';
 import { newClientId, extractOfflineBlobId, OFFLINE_BLOB_PREFIX } from '@/lib/offline-sync-core';
-import { savePaviaDailyReading, uploadPaviaMeterPhoto } from '@/lib/pavia-plant-api';
+import { savePaviaDailyReading, uploadPaviaMeterPhoto } from '@/lib/browser/pavia-plant-api';
 import {
   computeMeterDelta,
   getActiveCustomMeters,
@@ -227,7 +226,7 @@ export default function PaviaDailyReadingModal({
             { url: blobId ? `${OFFLINE_BLOB_PREFIX}${blobId}` : compressed.dataUrl, storagePath: null, preview },
           ]);
         } else {
-          const res = await uploadPaviaMeterPhoto(supabaseBrowser, orgId, file);
+          const res = await uploadPaviaMeterPhoto(orgId, file);
           if (res.storagePath) {
             setPhotos((prev) => [...prev, { url: res.url, storagePath: res.storagePath, preview: res.url }]);
           } else {
@@ -430,7 +429,7 @@ export default function PaviaDailyReadingModal({
         logged_by_operator_id: loggedOpId || null,
         notes: notes.trim() || null,
       };
-      const { data, error } = await savePaviaDailyReading(supabaseBrowser, {
+      const { data, error } = await savePaviaDailyReading({
         fullPayload,
         legacyPayload,
       });

@@ -4,9 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { supabaseBrowser } from '@/lib/supabase/client';
 import { signOut } from '@/lib/browser/session';
-import { updateOrganizationBranding } from '@/lib/activity-ops-api';
+import { updateOrganizationBranding } from '@/lib/browser/activity-ops-api';
 import { orgBrandingFormSchema, validateWithZod } from '@/lib/form-schemas';
 import NotificationBell from '@/components/NotificationBell';
 import { clearOfflineQueues, getOfflineWorkSummary, type OfflineWorkSummary } from '@/lib/offline-queue';
@@ -231,7 +230,7 @@ export default function Nav(p: {
     }
     setSavingTitle(true);
     const { appTitle: nextTitle, orgName: nextOrg } = validated.data;
-    const { error } = await updateOrganizationBranding(supabaseBrowser, p.orgId, nextTitle, nextOrg);
+    const { error } = await updateOrganizationBranding(p.orgId, nextTitle, nextOrg);
     setSavingTitle(false);
     if (error) {
       setTitleErr('Could not save title. Run 005_org_title.sql if not applied yet.');

@@ -35,7 +35,6 @@ function toNum(raw: string): number | null {
 /** Pressure (well gauge, filter in/out, bag filter in), flow from fill time, and meter reading with multiplier. */
 export function PumpHouseReadings({ fields, patch, siteOrWell, activityDate, editingId, meterLocation }: Props) {
   const bank = resolveFilterBank(siteOrWell);
-  const unitKey = bank ? bank.units.join('|') : '';
 
   // Drop gauges of units the selected site does not have, so a site change never saves stale readings.
   useEffect(() => {
@@ -45,8 +44,7 @@ export function PumpHouseReadings({ fields, patch, siteOrWell, activityDate, edi
     patch({
       filterPressures: Object.fromEntries(Object.entries(fields.filterPressures).filter(([k]) => wanted.has(k))),
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [unitKey]);
+  }, [bank, fields.filterPressures, patch]);
 
   const setGauge = (unit: string, side: 'inPsi' | 'outPsi', value: string) => {
     const row = fields.filterPressures?.[unit] ?? { inPsi: '', outPsi: '' };

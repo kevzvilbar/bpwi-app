@@ -2,8 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { supabaseBrowser } from '@/lib/supabase/client';
-import { syncPmTasksFromActivityLogs } from '@/lib/pm-activity-sync-api';
+import { syncPmTasksFromActivityLogs } from '@/lib/browser/pm-activity-sync-api';
 
 interface Props {
   /** Visible month, `YYYY-MM`. */
@@ -36,7 +35,7 @@ export default function PmLogSyncButton({ month, today, activityTypes }: Props) 
     setNote(null);
     setReview([]);
     try {
-      const res = await syncPmTasksFromActivityLogs(supabaseBrowser, range, activityTypes);
+      const res = await syncPmTasksFromActivityLogs(range, activityTypes);
       setReview(res.review);
       const summary = res.completed ? `Marked ${res.completed} PM task${res.completed === 1 ? '' : 's'} done from activity logs.`
         : 'No planned PM tasks have a matching activity log.';

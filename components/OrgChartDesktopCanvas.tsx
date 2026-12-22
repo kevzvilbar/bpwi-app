@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import type { CSSProperties, ReactNode } from 'react';
 import { countHeadTeam, type OrgColorTheme, type OrgPositionRow } from '@/lib/org-chart';
 import type { OrgChartMeta } from '@/components/OrgChartModals';
@@ -51,8 +52,7 @@ export default function OrgChartDesktopCanvas({
           title={editMode && canEdit ? 'Click to edit chart title, subtitle, and shift legends' : undefined}
         >
           <div className="org-head__id">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/bpwi-logo.svg" alt="BPWI Logo" className="org-head__logo" />
+            <Image src="/bpwi-logo.svg" alt="BPWI Logo" className="org-head__logo" width={46} height={36} unoptimized loading="eager" />
             <div>
               <div className="row-sm">
                 <span className="org-head__title">{meta.title}</span>

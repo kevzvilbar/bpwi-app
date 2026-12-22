@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { supabaseBrowser } from '@/lib/supabase/client';
 import ActivityLoggerModal, { type LinkedPmTask } from '@/components/ActivityLoggerModal';
 import PmCompleteModal from '@/components/PmCompleteModal';
 import MobileActivitiesAndSchedule, { type MobileArea, type MobileOp, type MobileShift } from '@/components/MobileActivitiesAndSchedule';
@@ -26,7 +25,7 @@ import { formatShortDayDate } from '@/lib/date';
 import { formatShiftCode } from '@/lib/roster-helpers';
 import { isNetworkErrorMessage } from '@/lib/error-utils';
 import { enqueueOfflineActivity, enqueueOfflineMutation } from '@/lib/offline-queue';
-import { updateMobilePmTaskStatus } from '@/lib/activity-ops-api';
+import { updateMobilePmTaskStatus } from '@/lib/browser/activity-ops-api';
 import { buildPmActualPerformerIds } from '@/lib/pm-credit';
 import type { PmLocationRow } from '@/lib/pm-locations';
 import type { GensetRow } from '@/lib/gensets';
@@ -262,7 +261,6 @@ export default function MobileView(p: {
     }
 
     const { error: errText } = await updateMobilePmTaskStatus(
-      supabaseBrowser,
       t.id,
       basePayload,
       nextCompletedByIds,

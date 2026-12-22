@@ -1,11 +1,10 @@
 'use client';
 
 import { useState } from 'react';
-import { supabaseBrowser } from '@/lib/supabase/client';
 import type { DailyActivityRow, ShiftHandoverRow } from '@/lib/activity-types';
 import { formatHandoverStillDownLines, type JobOrderAttemptSummary } from '@/lib/job-order-attempts';
 import { isNetworkErrorMessage } from '@/lib/error-utils';
-import { insertShiftHandoverRow } from '@/lib/field-ops-api';
+import { insertShiftHandoverRow } from '@/lib/browser/field-ops-api';
 import { enqueueOfflineMutation } from '@/lib/offline-queue';
 import { newClientId } from '@/lib/offline-sync-core';
 import { Badge, EmptyState, StatCard } from '@/components/ui';
@@ -114,7 +113,7 @@ export default function ShiftHandoversTab({
       return;
     }
 
-    const { data, error } = await insertShiftHandoverRow(supabaseBrowser, payload);
+    const { data, error } = await insertShiftHandoverRow(payload);
     if (error || !data) {
       const message = error ?? 'Handover save failed';
       if ((typeof navigator !== 'undefined' && !navigator.onLine) || isNetworkErrorMessage(message)) {

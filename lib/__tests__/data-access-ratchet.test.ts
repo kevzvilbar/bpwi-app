@@ -4,7 +4,7 @@
  * 1. Zero `.select('*')` calls anywhere under `app/`, `components/`, or `lib/`
  *    (excluding tests). Always specify explicit column projections from
  *    `lib/query-columns.ts` so over-fetching and schema drift are caught early.
- * 2. Ratchet direct `supabaseBrowser()` call sites inside `components/` so new
+ * 2. Prevent browser client imports inside `components/` so new
  *    data access goes through typed `lib/*-api.ts` helpers instead of growing
  *    inline PostgREST queries inside UI components.
  */
@@ -14,7 +14,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const ROOT = process.cwd();
-const DIRECT_BROWSER_QUERY_BASELINE = 0;
 
 function walkCodeFiles(dir: string): string[] {
   const out: string[] = [];
@@ -56,18 +55,10 @@ describe('data-access discipline ratchet', () => {
     );
   });
 
-  it(`does not exceed ${DIRECT_BROWSER_QUERY_BASELINE} direct supabaseBrowser() call sites in components/`, () => {
-    const files = walkCodeFiles(path.join(ROOT, 'components'));
-    let total = 0;
-    for (const file of files) {
-      const src = fs.readFileSync(file, 'utf8');
-      const matches = src.match(/\bsupabaseBrowser\s*\(/g);
-      if (matches) total += matches.length;
+  it('keeps browser client wiring out of components', () => {
+    for (const file of walkCodeFiles(path.join(ROOT, 'components'))) {
+      assert.doesNotMatch(fs.readFileSync(file, 'utf8'), /\bsupabaseBrowser\b|supabase\/client['"]/, file);
     }
-    assert.ok(
-      total <= DIRECT_BROWSER_QUERY_BASELINE,
-      `Direct supabaseBrowser() calls in components/ grew to ${total} (baseline ${DIRECT_BROWSER_QUERY_BASELINE}). Extract data access to a typed lib/*-api.ts module.`,
-    );
   });
 
   it('keeps table queries, RPCs and channel creation out of UI components', () => {

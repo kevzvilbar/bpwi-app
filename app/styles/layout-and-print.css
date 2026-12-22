@@ -183,11 +183,13 @@
   --field-share: 33.3333%;
   --control-min-height: 44px;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(12.5rem, var(--field-share) - var(--space-3))), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(var(--field-min, 12.5rem), var(--field-share) - var(--space-3))), 1fr));
   gap: var(--space-3);
   align-items: start;
   min-width: 0;
 }
+/* Three frequency controls fit the 612px logger body, including wrapped labels. */
+.field-row-vfd { --field-min: 11rem; }
 .field-row-pair { --field-share: 50%; }
 .field-row > *,
 .field-row .field-label,
@@ -214,3 +216,63 @@
   .field-row > .site-picker > .field-label { align-self: end; }
   .field-row > .site-picker > .site-picker-details { grid-row: span 2; }
 }
+
+/* Genset inspection shares the logger's control tracks, including preset controls. */
+.card.genset-inspection {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-color: var(--warn-border);
+  grid-template-columns: minmax(0, 1fr);
+}
+.genset-title { color: var(--warn-fg); font-size: 13px; }
+.genset-heading, .genset-duration-label, .genset-options {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-1);
+}
+.genset-options button {
+  min-height: 36px;
+  min-width: 40px;
+  padding: var(--space-1) var(--space-2);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+.genset-options button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--info-bg);
+  color: var(--info-fg);
+}
+.genset-feedback {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  font-size: 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--info-border);
+  background: var(--info-bg);
+  color: var(--info-fg);
+}
+.genset-feedback[data-tone="ok"] {
+  border-color: var(--ok-border);
+  background: var(--ok-bg);
+  color: var(--ok-fg);
+}
+.genset-feedback[data-tone="warn"] {
+  border-color: var(--warn-border);
+  background: var(--warn-bg);
+  color: var(--warn-fg);
+}
+.genset-feedback[data-tone="danger"] {
+  border-color: var(--danger-border);
+  background: var(--danger-bg);
+  color: var(--danger-fg);
+}
+.genset-verdict { font-weight: 700; }

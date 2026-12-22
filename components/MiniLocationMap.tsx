@@ -50,9 +50,11 @@ export default function MiniLocationMap({
   const [fallbackMode, setFallbackMode] = useState<boolean>(false);
 
   const primary = points[0];
-  const pointsKey = points.map((pt) => `${pt.lat.toFixed(5)},${pt.lng.toFixed(5)}:${pt.color ?? ''}`).join('|');
+  // Parent renders recreate the list. Include popup labels in the map snapshot.
+  const pointsKey = JSON.stringify(points);
 
   useEffect(() => {
+    const points: MiniMapPoint[] = JSON.parse(pointsKey);
     if (points.length === 0) return;
     if (!hasWebGLSupport()) {
       setFallbackMode(true);
@@ -118,7 +120,6 @@ export default function MiniLocationMap({
       for (const m of markers) m.remove();
       map?.remove();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pointsKey]);
 
   if (!primary) return null;

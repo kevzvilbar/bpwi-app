@@ -3,7 +3,6 @@ import ActivityTypeField from './activities/ActivityTypeField';
 import {currentMeterType} from '@/lib/meter-registry';
 
 import { useState } from 'react';
-import { supabaseBrowser } from '@/lib/supabase/client';
 import {
   parse12DigitAccount,
   type DailyActivityRow,
@@ -20,7 +19,7 @@ import {
   validateJobOrderCompletedAt,
 } from '@/lib/job-order-sla';
 import { isNetworkErrorMessage } from '@/lib/error-utils';
-import { createJobOrderRow, updateJobOrderStatusRow } from '@/lib/field-ops-api';
+import { createJobOrderRow, updateJobOrderStatusRow } from '@/lib/browser/field-ops-api';
 import { enqueueOfflineMutation } from '@/lib/offline-queue';
 import { SampleBadge } from '@/components/SampleBadge';
 import { Badge, EmptyState, SegmentedTabs } from '@/components/ui';
@@ -163,7 +162,6 @@ export default function JobOrdersTab({
       is_sample: sampleOnlyDispatch ? true : (canLogSample ? joIsSample : false),
     };
     const { data: created, error } = await createJobOrderRow(
-      supabaseBrowser,
       insertBody,
       userSignatureData ?? null,
     );
@@ -235,7 +233,7 @@ export default function JobOrdersTab({
       return;
     }
 
-    const { data: updated, error } = await updateJobOrderStatusRow(supabaseBrowser, jo.id, updates);
+    const { data: updated, error } = await updateJobOrderStatusRow(jo.id, updates);
     if (error || !updated) {
       const message = error ?? 'Update failed';
       if ((typeof navigator !== 'undefined' && !navigator.onLine) || isNetworkErrorMessage(message)) {

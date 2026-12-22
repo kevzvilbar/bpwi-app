@@ -2,9 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import type { JobOrderRow } from '@/lib/activity-types';
-import { updateJobOrderStatusRow } from '@/lib/field-ops-api';
+import { updateJobOrderStatusRow } from '@/lib/browser/field-ops-api';
 import { buildReopenJobOrderPatch } from '@/lib/job-order-reopen';
-import { supabaseBrowser } from '@/lib/supabase/client';
 import { AlertBanner, FormField, Modal } from '@/components/ui';
 
 interface ReopenJobOrderModalProps {
@@ -48,7 +47,7 @@ export default function ReopenJobOrderModal({
       attemptCount,
       reopenedByName,
     });
-    const { data: updated, error } = await updateJobOrderStatusRow(supabaseBrowser, jobOrder.id, patch);
+    const { data: updated, error } = await updateJobOrderStatusRow(jobOrder.id, patch);
     setSaving(false);
     if (error || !updated) {
       const msg = error ?? 'Failed to reopen job order.';

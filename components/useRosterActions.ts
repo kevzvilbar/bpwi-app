@@ -2,11 +2,10 @@
 
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, useTransition, type Dispatch, type SetStateAction } from 'react';
 import { useRouter } from 'next/navigation';
-import { supabaseBrowser } from '@/lib/supabase/client';
 import type { ChangeRequestItem, ChangeRequestOriginalState, EditGrant } from '@/lib/profile';
 import { getErrorMessage } from '@/lib/error-utils';
 import { canManagerDirectEditDate, isGrantActiveAt } from '@/lib/edit-grant';
-import { persistDirectRosterShiftChanges, persistDirectRosterStandbyChanges } from '@/lib/roster-api';
+import { persistDirectRosterShiftChanges, persistDirectRosterStandbyChanges } from '@/lib/browser/roster-api';
 import { buildShiftProposalInput, useRosterDrafts } from '@/components/useRosterDrafts';
 import { useRosterRealtime } from '@/components/useRosterRealtime';
 import { useRosterClipboard } from '@/components/useRosterClipboard';
@@ -306,7 +305,7 @@ export function useRosterActions(p: RosterProps) {
     try {
       if (directShiftUpserts.length > 0 || directShiftDeletes.length > 0) {
         await runDirectSave(
-          () => persistDirectRosterShiftChanges(supabaseBrowser, p.orgId, directShiftUpserts, directShiftDeletes),
+          () => persistDirectRosterShiftChanges(p.orgId, directShiftUpserts, directShiftDeletes),
           [...directShiftUpserts.map((u) => ({ opId: u.operator_id, date: u.schedule_date })), ...directShiftDeletes],
           'schedule_assignments',
           () => { if (directShiftRollback.length > 0) rollbackShiftKeys(directShiftRollback); },
@@ -314,7 +313,7 @@ export function useRosterActions(p: RosterProps) {
       }
       if (directSbUpserts.length > 0 || directSbDeletes.length > 0) {
         await runDirectSave(
-          () => persistDirectRosterStandbyChanges(supabaseBrowser, p.orgId, directSbUpserts, directSbDeletes),
+          () => persistDirectRosterStandbyChanges(p.orgId, directSbUpserts, directSbDeletes),
           [...directSbUpserts.map((u) => ({ opId: u.operator_id, date: u.schedule_date })), ...directSbDeletes],
           'standby_assignments',
           () => { if (directSbRollback.length > 0) rollbackStandbyKeys(directSbRollback); },
@@ -392,7 +391,7 @@ export function useRosterActions(p: RosterProps) {
         const upserts = directEntries.map((e) => e.next).filter((x): x is Row => Boolean(x));
         const deletes = directEntries.filter((e) => !e.next).map((e) => ({ opId: e.opId, date: e.date }));
         await runDirectSave(
-          () => persistDirectRosterShiftChanges(supabaseBrowser, p.orgId, upserts, deletes),
+          () => persistDirectRosterShiftChanges(p.orgId, upserts, deletes),
           directEntries.map((e) => ({ opId: e.opId, date: e.date })),
           'schedule_assignments',
           () => rollbackShiftKeys(directEntries.map((e) => ({ opId: e.opId, date: e.date, prev: e.prev }))),
@@ -439,7 +438,7 @@ export function useRosterActions(p: RosterProps) {
         return;
       }
       await runDirectSave(
-        () => persistDirectRosterStandbyChanges(supabaseBrowser, p.orgId, nextSb ? [nextSb] : [], nextSb ? [] : [{ opId, date }]),
+        () => persistDirectRosterStandbyChanges(p.orgId, nextSb ? [nextSb] : [], nextSb ? [] : [{ opId, date }]),
         [{ opId, date }],
         'standby_assignments',
         rollback,

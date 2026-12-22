@@ -247,7 +247,7 @@ export function PumpMonitoringFields({ fields, setFields, siteOrWell, activityDa
           <div className="text-secondary-xs u-font-weight-600">
             VFD Controller Set Frequency (optional, 0–60 Hz)
           </div>
-          <div className="field-row">
+          <div className="field-row field-row-vfd">
             {vfdFields.map((spec) => (
               <FormField key={spec.key} label={spec.label}>
                 <input

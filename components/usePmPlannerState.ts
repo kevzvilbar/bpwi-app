@@ -2,18 +2,11 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { supabaseBrowser } from '@/lib/supabase/client';
 import { subscribeToChanges } from '@/lib/browser/session';
 import { createInitialRecurrence, generatePmRepeatDates } from '@/lib/pm-recurrence';
 import { buildSavedLocationCatalog, validateSelectedLocations, type PmLocationRow } from '@/lib/pm-locations';
 import type { GensetRow } from '@/lib/gensets';
-import {
-  deletePmTaskScope,
-  reschedulePmTaskDate,
-  savePmTaskOrSeries,
-  updatePmTaskFields,
-  upsertPmActivityTypes,
-} from '@/lib/pm-planner-api';
+import { deletePmTaskScope, reschedulePmTaskDate, savePmTaskOrSeries, updatePmTaskFields, upsertPmActivityTypes } from '@/lib/browser/pm-planner-api';
 import {
   addPmDays as addDays,
   buildPmCalendarIcs,
@@ -359,7 +352,7 @@ export function usePmPlannerState(p: PmPlannerProps) {
       draft.status === 'done' ? (draft.completedBy.length > 0 ? draft.completedBy : draft.assignees) : [];
     setBusy(true);
     setMsg('');
-    const { error } = await savePmTaskOrSeries(supabaseBrowser, {
+    const { error } = await savePmTaskOrSeries({
       id: draft.id,
       orgId: p.orgId,
       activityType: activity_type,
@@ -391,7 +384,7 @@ export function usePmPlannerState(p: PmPlannerProps) {
     setConfirmDel(null);
     const t = target ?? (draft?.id ? { id: draft.id, legacy_key: draft.legacy_key ?? null, date: draft.date } : null);
     if (!t) return;
-    const { error } = await deletePmTaskScope(supabaseBrowser, {
+    const { error } = await deletePmTaskScope({
       scope,
       id: t.id,
       legacyKey: t.legacy_key,
@@ -423,7 +416,7 @@ export function usePmPlannerState(p: PmPlannerProps) {
           : t.completed_by_operator_ids;
     const fullPatch = { ...patch, completed_at: nextCompleted, ...(nextPerformed !== undefined ? { completed_by_operator_ids: nextPerformed } : {}) };
     setTasks((ts) => ts.map((x) => (x.id === t.id ? { ...x, ...fullPatch } : x)));
-    const { error } = await updatePmTaskFields(supabaseBrowser, t.id, fullPatch);
+    const { error } = await updatePmTaskFields(t.id, fullPatch);
     if (error) {
       setMsg(error);
       router.refresh();
@@ -435,7 +428,7 @@ export function usePmPlannerState(p: PmPlannerProps) {
   async function rescheduleTask(taskId: string, newDate: string) {
     if (!p.canEdit) return;
     setTasks((ts) => ts.map((x) => (x.id === taskId ? { ...x, scheduled_date: newDate } : x)));
-    const { error } = await reschedulePmTaskDate(supabaseBrowser, taskId, newDate);
+    const { error } = await reschedulePmTaskDate(taskId, newDate);
     if (error) {
       setMsg(error);
       router.refresh();
@@ -492,7 +485,7 @@ export function usePmPlannerState(p: PmPlannerProps) {
 
     setSavingActs(true);
     setMsg('');
-    const { error } = await upsertPmActivityTypes(supabaseBrowser, cleaned);
+    const { error } = await upsertPmActivityTypes(cleaned);
     setSavingActs(false);
     if (error) {
       setMsg(error);

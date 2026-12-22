@@ -2,6 +2,39 @@ import { expect, test, type ConsoleMessage, type Page } from '@playwright/test';
 import { fieldFixture } from './field-fixtures';
 import { resolveMutationGuard } from '../lib/e2e-guard';
 
+async function checkPaviaControls(page: Page) {
+  await page.goto('/field');
+  await page.getByRole('button', { name: '+ Log Activity' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel(/Activity Type/).selectOption('pump_monitoring');
+  await dialog.getByRole('combobox', { name: /Well \/ Pump \/ Site/ }).fill('Pavia Plant');
+  await dialog.getByRole('option', { name: /Pavia Plant\b/ }).click();
+  const row = dialog.locator('.field-row').filter({ has: page.getByLabel(/Raw Pump Set Freq/) });
+  const inputs = row.locator('input');
+  await expect(inputs).toHaveCount(3);
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await row.scrollIntoViewIfNeeded();
+    await page.evaluate(() => document.fonts.ready.then(() => true));
+    await row.screenshot({ path: test.info().outputPath('pavia-vfd-' + width + '.png') });
+    const boxes = await inputs.evaluateAll(nodes => nodes.map(node => {
+      const { left, right, top, bottom, height } = node.getBoundingClientRect();
+      return { left, right, top, bottom, height };
+    }));
+    for (const [i, box] of boxes.entries()) {
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.left).toBeGreaterThanOrEqual(0);
+      expect(box.right).toBeLessThanOrEqual(width);
+      if (width === 1280) {
+        expect(Math.abs(box.top - boxes[0].top)).toBeLessThan(1);
+        if (i) expect(box.left).toBeGreaterThan(boxes[i - 1].right);
+      } else if (i) {
+        expect(box.top).toBeGreaterThan(boxes[i - 1].bottom);
+      }
+    }
+  }
+}
+
 interface ManifestIcon {
   src: string;
   sizes?: string;
@@ -141,6 +174,8 @@ test.describe('BPWI Workflow & PWA Integrity E2E', () => {
       await dialog.getByRole('combobox', { name: /Well \/ Pump \/ Site/ }).fill('BAR Well 1');
       await dialog.getByRole('option', { name: /BAR Well 1\b/ }).click();
       await dialog.getByRole('button', { name: /Attach GPS/i }).click();
+      // A fix seeded before sign-in may be older than the five-second freshness window.
+      await opContext.setGeolocation({ latitude: 14.5995, longitude: 120.9842, accuracy: 2 });
       await expect(dialog.getByText(/GPS ±/i)).toBeVisible({ timeout: 10_000 });
 
       await dialog.locator('input[type="file"]').setInputFiles({
@@ -396,6 +431,14 @@ test.describe('BPWI Workflow & PWA Integrity E2E', () => {
       await expect(reload).toBeEnabled();
       await expect(reading).toHaveCount(1);
       await expect(adminPage.getByRole('button', { name: 'Load Saved Report' })).toHaveCount(0);
+
+      const operator = await browser.newPage();
+      try {
+        await signIn(operator, operatorEmail, operatorPassword);
+        await checkPaviaControls(operator);
+      } finally {
+        await operator.close();
+      }
 
       expect(adminErrors.pageErrors).toEqual([]);
       expect(adminErrors.cspErrors).toEqual([]);

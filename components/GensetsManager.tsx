@@ -2,7 +2,6 @@
 
 import TankLevels from './gensets/TankLevels';
 import { useState, type Dispatch, type SetStateAction } from 'react';
-import { supabaseBrowser } from '@/lib/supabase/client';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import {
   canAssignGensetToLocation,
@@ -12,13 +11,7 @@ import {
   type GensetStatus,
   type GensetTransferRow,
 } from '@/lib/gensets';
-import {
-  createGenset,
-  deleteGenset,
-  fetchGensetHistory,
-  saveGensetEdit,
-  swapGensetsRpc,
-} from '@/lib/gensets-api';
+import { createGenset, deleteGenset, fetchGensetHistory, saveGensetEdit, swapGensetsRpc } from '@/lib/browser/gensets-api';
 import {
   createGensetTimestampSchema,
   gensetCreateFormSchema,
@@ -101,7 +94,7 @@ export default function GensetsManager({
     setBusy(true);
     setErrorMsg('');
     const cleanLoc = newStatus === 'active' ? (newLocation.trim() || null) : null;
-    const { data, error } = await createGenset(supabaseBrowser, {
+    const { data, error } = await createGenset({
       orgId,
       controlNo: ctrl,
       kvaRating: newKva.trim() || null,
@@ -190,7 +183,7 @@ export default function GensetsManager({
 
     setBusy(true);
     setErrorMsg('');
-    const { latestRow, metaSaved, error } = await saveGensetEdit(supabaseBrowser, {
+    const { latestRow, metaSaved, error } = await saveGensetEdit({
       original,
       controlNo: ctrl,
       kvaRating: nextKva,
@@ -230,7 +223,7 @@ export default function GensetsManager({
     if (!canEdit || !tableReady || busy) return;
     setBusy(true);
     setErrorMsg('');
-    const { error } = await deleteGenset(supabaseBrowser, g.id);
+    const { error } = await deleteGenset(g.id);
     setBusy(false);
     setConfirmDelete(null);
     if (error) {
@@ -244,7 +237,7 @@ export default function GensetsManager({
 
   const fetchHistoryRows = async (gensetId: string) => {
     setLoadingHistory(true);
-    const res = await fetchGensetHistory(supabaseBrowser, gensetId);
+    const res = await fetchGensetHistory(gensetId);
     setLoadingHistory(false);
     if (res.error) {
       setErrorMsg(res.error);
@@ -283,7 +276,7 @@ export default function GensetsManager({
 
     setBusy(true);
     setErrorMsg('');
-    const { gensetA, gensetB, error } = await swapGensetsRpc(supabaseBrowser, {
+    const { gensetA, gensetB, error } = await swapGensetsRpc({
       gensetAId: swapAId,
       gensetBId: swapBId,
       isoEffectiveAt,

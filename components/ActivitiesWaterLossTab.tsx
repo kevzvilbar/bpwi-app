@@ -2,8 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { supabaseBrowser } from '@/lib/supabase/client';
-import { fetchWaterLossActivities } from '@/lib/activity-ops-api';
+import { fetchWaterLossActivities } from '@/lib/browser/activity-ops-api';
 import { formatShortDateRange } from '@/lib/date';
 import type { ActivityProfileLookup } from '@/lib/activity-report-parameters';
 import {
@@ -101,7 +100,7 @@ export default function ActivitiesWaterLossTab({
     const loadRows = async () => {
       setLoading(true);
       setErrMsg('');
-      const res = await fetchWaterLossActivities(supabaseBrowser, fromDate, toDate);
+      const res = await fetchWaterLossActivities(fromDate, toDate);
       if (!active) return;
       if (res.error) {
         setErrMsg(res.error);

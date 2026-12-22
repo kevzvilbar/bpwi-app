@@ -15,14 +15,17 @@ export function useMissingReportSignatures(
   reportSigCache: SigCache,
   setReportSigCache: Dispatch<SetStateAction<SigCache>>,
 ) {
-  const key = reports.map((r) => r?.id ?? '').join('|');
+  // Depend on the pending UUIDs, even when the parent recreates the list.
+  const pending = new Set<string>();
+  for (const r of reports) {
+    if (r?.id && r.prepared_signature_data === undefined && r.checked_signature_data === undefined && !reportSigCache[r.id]) {
+      pending.add(r.id);
+    }
+  }
+  const key = [...pending].sort().join('|');
   useEffect(() => {
-    const candidates = reports.filter(
-      (r): r is AccomplishmentReportRow =>
-        Boolean(r && r.id && r.prepared_signature_data === undefined && r.checked_signature_data === undefined && !reportSigCache[r.id]),
-    );
-    const ids = Array.from(new Set(candidates.map((c) => c.id)));
-    if (ids.length === 0) return;
+    if (!key) return;
+    const ids = key.split('|');
     let cancelled = false;
     void fetchMissingReportSignatures(ids).then((map) => {
       if (!cancelled && map) setReportSigCache((prev) => ({ ...prev, ...map }));
@@ -30,7 +33,5 @@ export function useMissingReportSignatures(
     return () => {
       cancelled = true;
     };
-    // `reports` is rebuilt every render; its ids (plus the cache) are what the effect depends on.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, reportSigCache]);
+  }, [key, setReportSigCache]);
 }

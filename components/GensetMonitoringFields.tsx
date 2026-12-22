@@ -1,5 +1,6 @@
 'use client';
 
+import { FormField } from './ui/FormField';
 import TankLevels from './gensets/TankLevels';
 import type { ActivityDetailFieldsState } from '@/lib/activity-logger-details';
 import {
@@ -42,19 +43,7 @@ export default function GensetMonitoringFields({ fields, setFields, gensetId, ed
   const health = evaluateGensetHealth(g);
   const isSkippedRun = g.runMode === 'skipped_ran_outage';
 
-  const guidanceToneStyle =
-    durationGuidance?.tone === 'ok'
-      ? { background: 'var(--ok-bg)', color: 'var(--ok-fg)', border: '1px solid var(--ok-border)' }
-      : durationGuidance?.tone === 'warn'
-        ? { background: 'var(--warn-bg)', color: 'var(--warn-fg)', border: '1px solid var(--warn-border)' }
-        : { background: 'var(--info-bg)', color: 'var(--info-fg)', border: '1px solid var(--info-border)' };
-
-  const verdictStyle =
-    health.verdict === 'READY'
-      ? { background: 'var(--ok-bg)', color: 'var(--ok-fg)', border: '1px solid var(--ok-border)' }
-      : health.verdict === 'NEEDS_ATTENTION'
-        ? { background: 'var(--warn-bg)', color: 'var(--warn-fg)', border: '1px solid var(--warn-border)' }
-        : { background: 'var(--danger-bg)', color: 'var(--danger-fg)', border: '1px solid var(--danger-border)' };
+  const verdictTone = health.verdict === 'READY' ? 'ok' : health.verdict === 'NEEDS_ATTENTION' ? 'warn' : 'danger';
 
   const handleFuelTypeChange = (nextFuel: GensetUnitFuelType) => {
     const nextCoolant: GensetCoolantLevel =
@@ -92,13 +81,13 @@ export default function GensetMonitoringFields({ fields, setFields, gensetId, ed
   };
 
   return (
-    <div className="card" style={{ padding: 12, display: 'grid', gap: 10, borderColor: 'var(--warn-border)' }}>
+    <div className="card genset-inspection">
       {/* Header & Unit Fuel Toggle */}
-      <div className="u-5ff2624">
-        <strong style={{ fontSize: 13, color: 'var(--warn-fg)' }}>
+      <div className="genset-heading">
+        <strong className="genset-title">
           Genset Monitoring &amp; Weekly PMS Inspection
         </strong>
-        <div style={{ display: 'inline-flex', gap: 4 }}>
+        <div className="genset-options">
           {(['Diesel', 'Gasoline'] as const).map((fuel) => {
             const active = g.unitFuelType === fuel;
             return (
@@ -107,16 +96,7 @@ export default function GensetMonitoringFields({ fields, setFields, gensetId, ed
                 type="button"
                 className="chip-btn"
                 onClick={() => handleFuelTypeChange(fuel)}
-                style={{
-                  padding: '3px 10px',
-                  borderRadius: 999,
-                  fontSize: 11.5,
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  border: active ? '1.5px solid var(--accent)' : '1px solid var(--border)',
-                  background: active ? 'var(--info-bg)' : 'var(--surface-muted)',
-                  color: active ? 'var(--info-fg)' : 'var(--text-secondary)',
-                }}
+                aria-pressed={active}
               >
                 {fuel}
               </button>
@@ -126,9 +106,8 @@ export default function GensetMonitoringFields({ fields, setFields, gensetId, ed
       </div>
 
       {/* Section 1: Exercise Run & Fuel Level */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 8, alignItems: 'end' }}>
-        <label className="u-1a3adb1">
-          Run Cause
+      <div className="field-row">
+        <FormField label="Run Cause">
           <select
             className="input"
             value={fields.gensetCause}
@@ -138,9 +117,8 @@ export default function GensetMonitoringFields({ fields, setFields, gensetId, ed
             <option value="Routine">Routine Test</option>
             <option value="Power Outage">Power Outage</option>
           </select>
-        </label>
-        <label className="u-1a3adb1">
-          Exercise / Run Mode
+        </FormField>
+        <FormField label="Exercise / Run Mode">
           <select
             className="input"
             value={g.runMode}
@@ -152,51 +130,43 @@ export default function GensetMonitoringFields({ fields, setFields, gensetId, ed
               </option>
             ))}
           </select>
-        </label>
+        </FormField>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 8, alignItems: 'end' }}>
-        <div className="u-1a3adb1">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 4 }}>
-            <span>Run Duration (mins)</span>
-            {!isSkippedRun && (
-              <span style={{ display: 'inline-flex', flexWrap: 'wrap', gap: 4 }}>
-                {GENSET_DURATION_PRESETS_MIN.map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => patchGenset({ runDurationMin: String(m) })}
-                    style={{
-                      minHeight: 24,
-                      padding: '2px 7px',
-                      fontSize: 11,
-                      fontWeight: 700,
-                      borderRadius: 4,
-                      cursor: 'pointer',
-                      border: g.runDurationMin === String(m) ? '1px solid var(--accent)' : '1px solid var(--border)',
-                      background: g.runDurationMin === String(m) ? 'var(--info-bg)' : 'var(--surface-muted)',
-                      color: g.runDurationMin === String(m) ? 'var(--info-fg)' : 'var(--text-secondary)',
-                    }}
-                  >
-                    {m}m
-                  </button>
-                ))}
-              </span>
-            )}
+      <div className="field-row">
+        <div className="field-group">
+          <div className="field-label">
+            <div className="genset-duration-label">
+              <span>Run Duration (mins)</span>
+              {!isSkippedRun && (
+                <span className="genset-options">
+                  {GENSET_DURATION_PRESETS_MIN.map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => patchGenset({ runDurationMin: String(m) })}
+                      aria-pressed={g.runDurationMin === String(m)}
+                    >
+                      {m}m
+                    </button>
+                  ))}
+                </span>
+              )}
+            </div>
+            <input
+              className="input"
+              type="number"
+              aria-label="Run Duration (mins)"
+              min="1"
+              step="1"
+              disabled={isSkippedRun}
+              placeholder={isSkippedRun ? 'Skipped (ran on outage)' : '15–20 recommended'}
+              value={g.runDurationMin}
+              onChange={(e) => patchGenset({ runDurationMin: e.target.value })}
+            />
           </div>
-          <input
-            className="input"
-            type="number"
-            min="1"
-            step="1"
-            disabled={isSkippedRun}
-            placeholder={isSkippedRun ? 'Skipped (ran on outage)' : '15–20 recommended'}
-            value={g.runDurationMin}
-            onChange={(e) => patchGenset({ runDurationMin: e.target.value })}
-          />
         </div>
-        <label className="u-1a3adb1">
-          Hour Meter (hrs)
+        <FormField label="Hour Meter (hrs)">
           <input
             className="input"
             type="number"
@@ -205,13 +175,13 @@ export default function GensetMonitoringFields({ fields, setFields, gensetId, ed
             value={fields.runningHours}
             onChange={(e) => patchBase({ runningHours: e.target.value })}
           />
-        </label>
+        </FormField>
       </div>
       {!isSkippedRun && <>
         {gensetId && !editing && <TankLevels units={[{id:gensetId,control_no:''}]}
           onUse={(value,fuelUnit) => setFields(prev => ({...prev, gensetInitialFuel:value, gensetFinalFuel:'', genset:{...prev.genset,fuelUnit}}))}/>}
         {!gensetId && <small>Select a registered genset to track its tank balance.</small>}
-        <label className="u-1a3adb1">Fuel gauge unit
+        <FormField label="Fuel gauge unit">
           <select className="input" value={g.fuelUnit ?? ''} onChange={e => {
             const fuelUnit = e.target.value === '%' ? '%' : e.target.value === 'L' ? 'L' : '';
             setFields(prev => ({...prev, gensetInitialFuel:prev.genset.fuelUnit ? '' : prev.gensetInitialFuel,
@@ -219,28 +189,26 @@ export default function GensetMonitoringFields({ fields, setFields, gensetId, ed
           }}>
             <option value="">Select unit</option><option value="L">Litres (L)</option><option value="%">Percentage (%)</option>
           </select>
-        </label>
-        <div className="phr-meter-grid">
-        <label className="u-1a3adb1">
-          Initial fuel {g.fuelUnit}
-          <input
-            className="input"
-            type="number"
-            min="0" max={g.fuelUnit === '%' ? 100 : undefined} step="0.001"
-            value={fields.gensetInitialFuel}
-            onChange={(e) => patchBase({ gensetInitialFuel: e.target.value })}
-          />
-        </label>
-        <label className="u-1a3adb1">
-          Final fuel {g.fuelUnit}
-          <input
-            className="input"
-            type="number"
-            min="0" max={g.fuelUnit === '%' ? 100 : undefined} step="0.001"
-            value={fields.gensetFinalFuel}
-            onChange={(e) => patchBase({ gensetFinalFuel: e.target.value })}
-          />
-        </label>
+        </FormField>
+        <div className="field-row field-row-pair">
+          <FormField label={<>Initial fuel {g.fuelUnit}</>}>
+            <input
+              className="input"
+              type="number"
+              min="0" max={g.fuelUnit === '%' ? 100 : undefined} step="0.001"
+              value={fields.gensetInitialFuel}
+              onChange={(e) => patchBase({ gensetInitialFuel: e.target.value })}
+            />
+          </FormField>
+          <FormField label={<>Final fuel {g.fuelUnit}</>}>
+            <input
+              className="input"
+              type="number"
+              min="0" max={g.fuelUnit === '%' ? 100 : undefined} step="0.001"
+              value={fields.gensetFinalFuel}
+              onChange={(e) => patchBase({ gensetFinalFuel: e.target.value })}
+            />
+          </FormField>
         </div>
         {g.fuelUnit && fields.gensetInitialFuel && fields.gensetFinalFuel && <div role="status" className="phr-note">
           {Number(fields.gensetFinalFuel)>Number(fields.gensetInitialFuel) ? 'Record refills separately.' :
@@ -250,23 +218,14 @@ export default function GensetMonitoringFields({ fields, setFields, gensetId, ed
       </>}
 
       {durationGuidance && (
-        <div
-          style={{
-            ...guidanceToneStyle,
-            borderRadius: 6,
-            padding: '6px 9px',
-            fontSize: 11.5,
-            fontWeight: 600,
-          }}
-        >
+        <div className="genset-feedback" data-tone={durationGuidance.tone}>
           {durationGuidance.message}
         </div>
       )}
 
       {/* Section 2: Fluid Levels & Battery */}
-      <div className="grid-2 u-align-items-end-gap-8px">
-        <label className="u-1a3adb1">
-          Engine Oil Level
+      <div className="field-row field-row-pair">
+        <FormField label="Engine Oil Level">
           <select
             className="input"
             value={g.oilLevel}
@@ -278,9 +237,8 @@ export default function GensetMonitoringFields({ fields, setFields, gensetId, ed
               </option>
             ))}
           </select>
-        </label>
-        <label className="u-1a3adb1">
-          Coolant / Radiator
+        </FormField>
+        <FormField label="Coolant / Radiator">
           <select
             className="input"
             value={g.coolantLevel}
@@ -292,9 +250,8 @@ export default function GensetMonitoringFields({ fields, setFields, gensetId, ed
               </option>
             ))}
           </select>
-        </label>
-        <label className="u-1a3adb1">
-          Battery &amp; Cranking
+        </FormField>
+        <FormField label="Battery &amp; Cranking">
           <select
             className="input"
             value={g.batteryStatus}
@@ -306,9 +263,8 @@ export default function GensetMonitoringFields({ fields, setFields, gensetId, ed
               </option>
             ))}
           </select>
-        </label>
-        <label className="u-1a3adb1">
-          Battery Voltage (V, opt.)
+        </FormField>
+        <FormField label="Battery Voltage (V, opt.)">
           <input
             className="input"
             type="number"
@@ -317,13 +273,12 @@ export default function GensetMonitoringFields({ fields, setFields, gensetId, ed
             value={g.batteryVoltageV}
             onChange={(e) => patchGenset({ batteryVoltageV: e.target.value })}
           />
-        </label>
+        </FormField>
       </div>
 
       {/* Section 3: Mechanical / Exhaust Observations & Optional Output */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 8, alignItems: 'end' }}>
-        <label className="u-1a3adb1">
-          Leaks Observed
+      <div className="field-row">
+        <FormField label="Leaks Observed">
           <select
             className="input"
             value={g.leaksObserved}
@@ -335,9 +290,8 @@ export default function GensetMonitoringFields({ fields, setFields, gensetId, ed
               </option>
             ))}
           </select>
-        </label>
-        <label className="u-1a3adb1">
-          Noise / Vibration
+        </FormField>
+        <FormField label="Noise / Vibration">
           <select
             className="input"
             value={g.noiseVibration}
@@ -349,9 +303,8 @@ export default function GensetMonitoringFields({ fields, setFields, gensetId, ed
               </option>
             ))}
           </select>
-        </label>
-        <label className="u-1a3adb1">
-          Exhaust Smoke
+        </FormField>
+        <FormField label="Exhaust Smoke">
           <select
             className="input"
             value={g.exhaustSmoke}
@@ -363,11 +316,10 @@ export default function GensetMonitoringFields({ fields, setFields, gensetId, ed
               </option>
             ))}
           </select>
-        </label>
+        </FormField>
       </div>
-      <div className="grid-2 u-align-items-end-gap-8px">
-        <label className="u-1a3adb1">
-          Output Voltage (V, opt.)
+      <div className="field-row field-row-pair">
+        <FormField label="Output Voltage (V, opt.)">
           <input
             className="input"
             type="number"
@@ -376,9 +328,8 @@ export default function GensetMonitoringFields({ fields, setFields, gensetId, ed
             value={g.outputVoltageV}
             onChange={(e) => patchGenset({ outputVoltageV: e.target.value })}
           />
-        </label>
-        <label className="u-1a3adb1">
-          Frequency (Hz, opt.)
+        </FormField>
+        <FormField label="Frequency (Hz, opt.)">
           <input
             className="input"
             type="number"
@@ -387,40 +338,30 @@ export default function GensetMonitoringFields({ fields, setFields, gensetId, ed
             value={g.frequencyHz}
             onChange={(e) => patchGenset({ frequencyHz: e.target.value })}
           />
-        </label>
+        </FormField>
       </div>
 
-      <label className="u-1a3adb1">
-        Additional Observations / Maintenance Needed (optional)
+      <FormField label="Additional Observations / Maintenance Needed (optional)">
         <input
           className="input"
           placeholder="e.g. Topped up 1L SAE 15W-40, cleaned air filter, scheduled oil change next month"
           value={g.standbyNote}
           onChange={(e) => patchGenset({ standbyNote: e.target.value })}
         />
-      </label>
+      </FormField>
 
       {/* Section 4: Live Standby Readiness Verdict */}
-      <div
-        style={{
-          ...verdictStyle,
-          borderRadius: 8,
-          padding: '8px 10px',
-          display: 'grid',
-          gap: 3,
-          fontSize: 12,
-        }}
-      >
-        <div className="u-3ee4d83">
-          <span style={{ fontWeight: 800, letterSpacing: '0.02em' }}>
+      <div className="genset-feedback" data-tone={verdictTone}>
+        <div className="genset-heading">
+          <span className="genset-verdict">
             Standby Status: {health.verdictLabel.toUpperCase()}
           </span>
-          <span style={{ fontSize: 11, fontWeight: 600 }}>
+          <span>
             {g.unitFuelType} · {g.oilLevel}
           </span>
         </div>
         {health.findings.length > 0 && (
-          <div style={{ fontSize: 11.5 }}>
+          <div>
             <b>Flagged items:</b> {health.findings.join(' · ')}
           </div>
         )}

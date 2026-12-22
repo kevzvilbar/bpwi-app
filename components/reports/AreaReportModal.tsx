@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import { supabaseBrowser } from '@/lib/supabase/client';
 import {
   REPORT_AREAS,
   buildAreaReport,
@@ -16,7 +15,7 @@ import {
   type ReportAreaId,
   type ReportPeriod,
 } from '@/lib/area-report';
-import { fetchAreaReportBundle } from '@/lib/area-report-api';
+import { fetchAreaReportBundle } from '@/lib/browser/area-report-api';
 import { DatePickerButton, SegmentedTabs } from '@/components/ui';
 import AreaReportPrintSheet from '@/components/reports/AreaReportPrintSheet';
 
@@ -101,7 +100,7 @@ export default function AreaReportModal({
       const prev = previousPeriod(activePeriod);
       const includePavia = selectedAreas.includes('PAVIA');
       const includeWakeboard = selectedAreas.includes('WAKEBOARD');
-      const bundle = await fetchAreaReportBundle(supabaseBrowser, {
+      const bundle = await fetchAreaReportBundle({
         orgId,
         currentPeriod: activePeriod,
         previousPeriod: prev,

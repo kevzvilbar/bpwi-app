@@ -3,11 +3,10 @@
 import { useEffect, useState } from 'react';
 import { PLANT_METER_REPAIR_ACTIVITY_TYPE } from '@/lib/activities/plant-meter-repair';
 import type { JobOrderRow } from '@/lib/activity-types';
-import { createJobOrderRow } from '@/lib/field-ops-api';
+import { createJobOrderRow } from '@/lib/browser/field-ops-api';
 import { buildPaviaMeterJoDefaults, formatMeterJoTag } from '@/lib/pavia-meter-jo';
 import type { PaviaPlantConfigRow } from '@/lib/pavia-plant-ops';
 import { resolvePaviaMeterFullLabel, type PaviaMeterRemarkRow } from '@/lib/pavia-meter-remarks';
-import { supabaseBrowser } from '@/lib/supabase/client';
 import { AlertBanner, ChipButton, FormField, Modal } from '@/components/ui';
 
 interface PaviaMeterJoModalProps {
@@ -86,7 +85,7 @@ export default function PaviaMeterJoModal({
       created_by: userId,
       is_sample: false,
     };
-    const { data: created, error } = await createJobOrderRow(supabaseBrowser, insertBody, null);
+    const { data: created, error } = await createJobOrderRow(insertBody, null);
     setSaving(false);
     if (error || !created) {
       const msg = error ?? 'Failed to create job order.';

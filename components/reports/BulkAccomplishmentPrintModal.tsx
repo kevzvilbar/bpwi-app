@@ -1,8 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { supabaseBrowser } from '@/lib/supabase/client';
-import { fetchCheckedAccomplishmentReportsForBulkPrint } from '@/lib/reporting-queries-api';
+import { fetchCheckedAccomplishmentReportsForBulkPrint } from '@/lib/browser/reporting-queries-api';
 import { formatShortDayDate } from '@/lib/date';
 import type { AccomplishmentReportRow } from '@/lib/accomplishment-form';
 import type { ShiftTypeWindowInput } from '@/lib/accomplishment-shift-window';
@@ -91,7 +90,6 @@ export default function BulkAccomplishmentPrintModal({
       setError('');
       setHitLimit(false);
       const { rows, error: fetchErr } = await fetchCheckedAccomplishmentReportsForBulkPrint(
-        supabaseBrowser,
         { orgId, userId, canVerify, scope, employeeOpId, rangeFrom, rangeTo },
       );
       if (cancelled || reqId !== reqSeqRef.current) return;

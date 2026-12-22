@@ -7,3 +7,10 @@ export function browserOperation<Args extends unknown[], Result>(
 ): (...args: Args) => Result {
   return (...args) => resolve()(supabaseBrowser(), ...args);
 }
+
+// Factory-based helpers may validate or short-circuit before opening a client.
+export function browserQuery<Args extends unknown[], Result>(
+  resolve: () => (getClient: typeof supabaseBrowser, ...args: Args) => Result,
+): (...args: Args) => Result {
+  return (...args) => resolve()(supabaseBrowser, ...args);
+}
