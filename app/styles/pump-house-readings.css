@@ -11,6 +11,8 @@
 .phr-unit { font-size: 13px; font-weight: 600; }
 .phr-drop { text-align: right; font-size: 12.5px; font-variant-numeric: tabular-nums; color: var(--text-secondary); }
 .phr-drop-warn { color: var(--danger-fg, var(--danger)); font-weight: 700; }
+/* Two-up field grid used by the meter registry and the NWRB well register (the class had no rule before). */
+.phr-meter-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: 10px; align-items: start; }
 .phr-note { font-size: 12px; padding: 6px 9px; border-radius: 6px; background: var(--info-bg); color: var(--info-fg); }
 @media (max-width: 420px) {
   .phr-filter-head,

@@ -1,0 +1,39 @@
+/* Sites & Wells → Meters. Tokens only; mirrors the card/toolbar/badge primitives. */
+.meter-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); padding: var(--space-3); }
+.meter-search { position: relative; flex: 1 1 240px; min-width: 0; }
+.meter-search > svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-secondary); pointer-events: none; }
+.meter-search .input { width: 100%; padding-left: 38px; }
+.meter-count { font-size: 13px; color: var(--text-secondary); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.meter-group { padding: 0; overflow: hidden; }
+.meter-group-head { display: flex; align-items: center; gap: 8px; padding: 12px 16px; background: var(--surface-muted); border-bottom: 1px solid var(--border-light); }
+.meter-group-head h3 { margin: 0; font-size: 14px; font-weight: 650; letter-spacing: 0; }
+.meter-list { list-style: none; margin: 0; padding: 0; }
+.meter-row { padding: 0 16px; }
+.meter-row + .meter-row { border-top: 1px solid var(--border-light); }
+.meter-row-main { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; }
+.meter-title { display: grid; gap: 6px; min-width: 0; }
+.meter-title > strong { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.meter-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 12px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.meter-actions { display: flex; align-items: center; gap: 6px; flex: none; }
+.meter-actions .btn { display: inline-flex; align-items: center; gap: 4px; }
+.meter-detail { padding: 0 0 14px; }
+.meter-empty { color: var(--text-secondary); }
+.meter-history-title { font-size: 13px; }
+.meter-history { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.meter-history > li { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--border-light); border-radius: var(--radius-md); background: var(--surface-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.meter-history-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.meter-history small { color: var(--text-secondary); }
+
+/* Add / edit form (inside SlideOver) */
+.meter-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px 12px; align-items: start; }
+.meter-form-grid > .is-wide { grid-column: 1 / -1; }
+.meter-form-grid .field-label { gap: 6px; }
+.meter-active { display: flex; align-items: flex-start; gap: 10px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-muted); cursor: pointer; }
+.meter-active input { flex: none; width: 18px; height: 18px; margin-top: 2px; accent-color: var(--accent); }
+.meter-active small { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; color: var(--text-secondary); }
+
+@media (max-width: 560px) {
+  .meter-row-main { align-items: flex-start; }
+  .meter-toolbar .btn-primary { width: 100%; justify-content: center; }
+}
