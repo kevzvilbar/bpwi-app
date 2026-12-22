@@ -58,7 +58,7 @@ function WaterQualityInputsBlock({
 
   return (
     <div
-      className="stack-xs u-a977768"
+      className="stack-xs reading-section"
     >
       <div className="row-between-wrap u-gap-6px">
         <div className="text-secondary-xs u-font-weight-600">
@@ -72,13 +72,7 @@ function WaterQualityInputsBlock({
       </div>
 
       {isPavia ? (
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(min(210px, 100%), 1fr))',
-            gap: 10,
-          }}
-        >
+        <div className="field-row field-row-pair">
           <FormField label="Raw Turbidity (NTU)">
             <input
               className="input tabular-nums"
@@ -142,7 +136,7 @@ function WaterQualityInputsBlock({
           )}
         </div>
       ) : (
-        <div className="form-grid-sm u-gap-10px">
+        <div className="field-row">
           <FormField label="Turbidity (NTU)">
             <input
               className="input tabular-nums"
@@ -175,15 +169,7 @@ function WaterQualityInputsBlock({
           {warnings.map((w) => (
             <div
               key={`${w.metric}-${w.tone}`}
-              className="text-xs"
-              style={{
-                padding: '6px 9px',
-                borderRadius: 6,
-                border: `1px solid ${w.tone === 'danger' ? 'var(--danger)' : 'var(--warn-fg)'}`,
-                background: w.tone === 'danger' ? 'var(--danger-bg)' : 'var(--warn-bg)',
-                color: w.tone === 'danger' ? 'var(--danger)' : 'var(--warn-fg)',
-                fontWeight: 500,
-              }}
+              className={w.tone === 'danger' ? 'reading-warning is-danger' : 'reading-warning'}
             >
               {w.message}
             </div>
@@ -220,7 +206,7 @@ export function PumpMonitoringFields({ fields, setFields, siteOrWell, activityDa
       <PumpHouseReadings activityDate={activityDate} editingId={editingId} meterLocation={meterLocation} fields={fields} patch={patch} siteOrWell={siteOrWell} />
       <div className="phr-group">
         <div className="phr-title">Chlorine</div>
-        <div className="form-grid-sm">
+        <div className="field-row">
         <FormField label="Cl₂ DPD Reagents Used (pcs)">
           <input
             className="input"
@@ -257,11 +243,11 @@ export function PumpMonitoringFields({ fields, setFields, siteOrWell, activityDa
       </div>
       <WaterQualityInputsBlock fields={fields} patch={patch} siteOrWell={siteOrWell} />
       {vfdFields.length > 0 && (
-        <div className="stack-xs u-a977768">
+        <div className="stack-xs reading-section">
           <div className="text-secondary-xs u-font-weight-600">
             VFD Controller Set Frequency (optional, 0–60 Hz)
           </div>
-          <div className="phr-vfd-grid">
+          <div className="field-row">
             {vfdFields.map((spec) => (
               <FormField key={spec.key} label={spec.label}>
                 <input
@@ -302,7 +288,7 @@ export function WaterSamplingFields({ fields, setFields, siteOrWell }: PlantFiel
 
   return (
     <FieldSection title="Water Quality Sampling" tone="teal">
-      <div className="form-grid-xs">
+      <div className="field-row">
         <FormField label="Cl₂ DPD Reagents Used (pcs)">
           <input
             className="input"
@@ -363,7 +349,7 @@ export function FacilityOutageFields({ fields, setFields }: PlantFieldSetProps) 
 
   return (
     <FieldSection title="Shutdown / Restoration" tone="warn">
-      <div className="form-grid-sm">
+      <div className="field-row">
         <FormField label="Event *">
           <div className="row-wrap" role="group" aria-label="Event">
             {FACILITY_OUTAGE_EVENTS.map((ev) => (
@@ -416,7 +402,7 @@ export function ThermalScanningFields({ fields, setFields }: PlantFieldSetProps)
 
   return (
     <FieldSection title="Thermal Scanning Readings" tone="warn">
-      <div className="form-grid-sm">
+      <div className="field-row">
         <FormField label="Max Temp (°C)">
           <input className="input" type="number" step="0.1" value={fields.maxTempC} onChange={(e) => patch({ maxTempC: e.target.value })} />
         </FormField>
@@ -437,7 +423,7 @@ export function WaterLevelFields({ fields, setFields }: PlantFieldSetProps) {
 
   return (
     <FieldSection title="Well Water Level (SWL & PWL)" tone="warn">
-      <div className="form-grid-sm">
+      <div className="field-row">
         <FormField label="Static Water Level — SWL (m)">
           <input className="input" type="number" step="0.01" value={fields.swlMeters} onChange={(e) => patch({ swlMeters: e.target.value })} />
         </FormField>

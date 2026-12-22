@@ -21,7 +21,7 @@ export function PressureComplaintFields({
       title={activityType === 'low_pressure' ? 'Low Pressure Inspection Details' : 'No Water Supply Investigation Details'}
       tone="info"
     >
-      <div className="form-grid-sm">
+      <div className="field-row">
         <FormField label="Account # (12-char auto-parse)">
           <input className="input" value={fields.accountNumber} onChange={(e) => patch({ accountNumber: e.target.value })} placeholder="Optional 12-char account #" />
         </FormField>
@@ -66,7 +66,7 @@ export function TankeringFields({
         </button>
       }
     >
-      <div className="form-grid-sm">
+      <div className="field-row">
         <input className="input" placeholder="Vehicle Type" value={fields.vehicleType} onChange={(e) => patch({ vehicleType: e.target.value })} />
         <input className="input" placeholder="Plate #" value={fields.plateNumber} onChange={(e) => patch({ plateNumber: e.target.value })} />
       </div>
@@ -100,9 +100,8 @@ export function TankeringFields({
             }
           />
           <input
-            className="input"
+            className="input trip-volume"
             aria-label={`Trip ${idx + 1} volume in m³`}
-            style={{ flex: '0 1 100px', minWidth: 80 }}
             type="number"
             step="0.1"
             placeholder="m³"

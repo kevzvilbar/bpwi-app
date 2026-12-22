@@ -163,7 +163,7 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
           </AlertBanner>
         )}
 
-        <div className="grid-auto-md u-align-items-start">
+        <div className="field-row field-row-pair">
           <ActivityTypeField
             label="Activity Type *"
             hint={
@@ -203,8 +203,8 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
             f.stationAreas.find((a) => a.id === f.areaCodeId)?.code?.toUpperCase() ?? 'DEFAULT';
           const quickIds = STATION_QUICK_ACTIVITIES[stCode] ?? STATION_QUICK_ACTIVITIES.DEFAULT;
           return (
-            <div className="row-wrap" style={{ gap: 4, marginTop: -2, alignItems: 'center' }}>
-              <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+            <div className="row-wrap activity-shortcuts">
+              <span className="activity-shortcuts-label">
                 {stCode === 'DEFAULT' ? 'Quick:' : `${stCode}:`}
               </span>
               {[...new Set(quickIds.map(currentMeterType))].map((actId) => {
@@ -227,7 +227,7 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
           );
         })()}
 
-        <div className="grid-auto-sm u-align-items-start">
+        <div className="field-row field-row-pair">
           {f.activityType === 'pressure_monitoring' ? (
             <FormField label="Pressure monitoring point *" hint="Points are managed in Pressure Monitor.">
               <select className="input" aria-label="Pressure monitoring point" required value={f.siteOrWell}
@@ -351,7 +351,7 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
 
         {f.activityType !== 'well_pull_out' && f.activityType !== 'tank_cleaning' && (
           <>
-            <div className="form-grid-sm">
+            <div className="field-row">
               <FormField label={f.activityType === 'backwash' ? 'Start Time *' : 'Start Time (optional)'}>
                 <input
                   className="input"
@@ -388,12 +388,11 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
 
             <FormField label="Field Notes / Observations">
               <textarea
-                className="input"
+                className="input activity-notes"
                 rows={2}
                 value={f.notes}
                 onChange={(e) => f.setNotes(e.target.value)}
                 placeholder="Work performed, pressure/reading summary, follow-ups needed…"
-                style={{ minHeight: 58 }}
               />
             </FormField>
           </>
@@ -418,16 +417,7 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
           }
         />
 
-        <div
-          className="row-between-wrap"
-          style={{
-            padding: '7px 10px',
-            borderRadius: 6,
-            background: 'var(--surface-muted)',
-            border: '1px solid var(--border-light)',
-            gap: 8,
-          }}
-        >
+        <div className="row-between-wrap activity-signature">
           <div className="row-wrap u-align-items-center-gap-8px">
             <span className="u-font-size-12px-font-weight-700">Prepared Signature (Profile):</span>
             {f.preparedSig ? (
@@ -435,15 +425,7 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
               <img
                 src={f.preparedSig}
                 alt="Prepared signature"
-                style={{
-                  height: 26,
-                  maxWidth: 130,
-                  objectFit: 'contain',
-                  background: '#ffffff',
-                  borderRadius: 4,
-                  border: '1px solid var(--border-light)',
-                  padding: '1px 4px',
-                }}
+                className="activity-signature-preview"
               />
             ) : (
               <span className="text-secondary-xs">Not attached (uses printed name)</span>
@@ -495,8 +477,7 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
 
         {!p.editingActivity && (p.sampleOnly || p.canLogSample) && (
           <label
-            className="alert alert-warn row-between text-xs font-bold"
-            style={{ cursor: p.sampleOnly ? 'default' : 'pointer' }}
+            className="alert alert-warn row-between text-xs font-bold activity-sample-toggle"
           >
             <span className="row-sm">
               <input

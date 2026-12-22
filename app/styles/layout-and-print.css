@@ -176,3 +176,41 @@
   color: var(--text-secondary);
 }
 
+
+/* Each field owns four tracks: label, control, hint and error. The shared
+   tracks reset on each wrapped row. Size from the modal's available width. */
+.field-row {
+  --field-share: 33.3333%;
+  --control-min-height: 44px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(12.5rem, var(--field-share) - var(--space-3))), 1fr));
+  gap: var(--space-3);
+  align-items: start;
+  min-width: 0;
+}
+.field-row-pair { --field-share: 50%; }
+.field-row > *,
+.field-row .field-label,
+.field-row .input { min-width: 0; }
+.field-row .field-label { overflow-wrap: anywhere; }
+.field-row .input:not(textarea) { min-height: var(--control-min-height); }
+@supports (grid-template-rows: subgrid) {
+  .field-row { row-gap: var(--space-1); }
+  .field-row > * { grid-row: span 4; }
+  .field-row > :is(.field-group, .activity-type-picker, .site-picker),
+  .field-row > .activity-type-picker > .field-group:first-child,
+  .field-row > .field-group > .field-label,
+  .field-row > .activity-type-picker > .field-group:first-child > .field-label {
+    display: grid;
+    grid-template-rows: subgrid;
+    align-self: stretch;
+  }
+  .field-row > .activity-type-picker > .field-group:first-child { grid-row: span 3; }
+  .field-row > .field-group > .field-label,
+  .field-row > .activity-type-picker > .field-group:first-child > .field-label {
+    grid-row: span 2;
+    align-items: end;
+  }
+  .field-row > .site-picker > .field-label { align-self: end; }
+  .field-row > .site-picker > .site-picker-details { grid-row: span 2; }
+}

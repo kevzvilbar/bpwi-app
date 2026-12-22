@@ -64,7 +64,7 @@ export function PumpHouseReadings({ fields, patch, siteOrWell, activityDate, edi
     <div className="phr">
       <div className="phr-group">
         <div className="phr-title">Pressure</div>
-        <div className="form-grid-sm">
+        <div className="field-row">
           {showsWellPressure(siteOrWell, fields.pressurePsi) && (
             <FormField label="Well Pressure (PSI)">
               <input
@@ -147,7 +147,7 @@ export function PumpHouseReadings({ fields, patch, siteOrWell, activityDate, edi
 
       <div className="phr-group">
         <div className="phr-title">Flow measurement</div>
-        <div className="phr-meter-grid">
+        <div className="field-row field-row-pair">
           <FormField label={`Time to fill ${FLOW_FILL_LITERS} L (sec)`}>
             <input
               className="input tabular-nums"
@@ -176,7 +176,7 @@ export function PumpHouseReadings({ fields, patch, siteOrWell, activityDate, edi
       ) : (
       <div className="phr-group">
         <div className="phr-title">Cumulative meter</div>
-        <div className="phr-meter-grid">
+        <div className="field-row field-row-pair">
           <FormField label="Meter Reading (m³)">
             <input
               className="input tabular-nums"

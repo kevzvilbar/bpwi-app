@@ -70,7 +70,7 @@ export default function WellReadingFields({ locationId, date, editingId, fields,
       {fields.totalizerReading && today.activity_id !== editingId &&
         <button type="button" className="btn" onClick={() => patch({totalizerReading:'',meterResetNote:'',wellSourceId:''})}>Clear duplicate from draft</button>}
     </div> : <>
-      <div className="phr-meter-grid">
+      <div className="field-row field-row-pair">
         <FormField label="Previous register" hint={previous && formatDateOnly(previous.reading_date)}>
           <input className="input input-readonly" readOnly value={previous?.register_value ?? 'No baseline'} />
         </FormField>

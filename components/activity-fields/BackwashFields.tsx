@@ -91,7 +91,7 @@ export default function BackwashFields({ fields, setFields, siteOrWell }: Backwa
           </span>
         </div>
       )}
-      <div className="form-grid-sm">
+      <div className="field-row">
         <FormField label="Duration (mins, auto from time)">
           <input
             className="input input-readonly"
@@ -182,7 +182,7 @@ export default function BackwashFields({ fields, setFields, siteOrWell }: Backwa
 
         {mode === 'metered' && (
           <div className="stack-xs">
-            <div className="form-grid-sm">
+            <div className="field-row">
               <FormField label="Meter Reading — Before Backwash (m³) *">
                 <input
                   className="input"
@@ -232,7 +232,7 @@ export default function BackwashFields({ fields, setFields, siteOrWell }: Backwa
                 </ChipButton>
               ))}
             </div>
-            <div className="form-grid-sm">
+            <div className="field-row">
               <FormField label="Backwash Pipe / Drain Diameter (mm) *">
                 <input
                   className="input"
@@ -271,7 +271,7 @@ export default function BackwashFields({ fields, setFields, siteOrWell }: Backwa
                 </select>
               </FormField>
             </div>
-            <span className="field-hint font-bold" style={bwVol.formulaText ? { color: 'var(--warn-fg)' } : undefined}>
+            <span className={bwVol.formulaText ? 'field-hint font-bold estimated-volume' : 'field-hint font-bold'}>
               {bwVol.formulaText
                 ? `Est. Volume Used (Q = μ·A·√(2ΔP/ρ) × t): ${bwVol.formulaText}`
                 : 'Uses the same Torricelli orifice calculation as Line Flushing with auto-calculated Backwash Duration.'}
@@ -300,7 +300,7 @@ export default function BackwashFields({ fields, setFields, siteOrWell }: Backwa
                 </ChipButton>
               ))}
             </div>
-            <div className="form-grid-sm">
+            <div className="field-row">
               <FormField label="Test Container Volume (Liters) *">
                 <input
                   className="input"
@@ -326,7 +326,7 @@ export default function BackwashFields({ fields, setFields, siteOrWell }: Backwa
                 />
               </FormField>
             </div>
-            <span className="field-hint font-bold" style={bwVol.formulaText ? { color: 'var(--warn-fg)' } : undefined}>
+            <span className={bwVol.formulaText ? 'field-hint font-bold estimated-volume' : 'field-hint font-bold'}>
               {bwVol.formulaText
                 ? `Est. Volume Used: ${bwVol.formulaText}`
                 : 'Time how many seconds it takes to fill a known pail/drum at the waste line; multiplied automatically by Backwash Duration.'}
@@ -336,7 +336,7 @@ export default function BackwashFields({ fields, setFields, siteOrWell }: Backwa
 
         {mode === 'flow_rate' && (
           <div className="stack-xs">
-            <div className="form-grid-flow">
+            <div className="field-row">
               <FormField label="Backwash Flow Rate *">
                 <input
                   className="input"
@@ -363,7 +363,7 @@ export default function BackwashFields({ fields, setFields, siteOrWell }: Backwa
                 </select>
               </FormField>
             </div>
-            <span className="field-hint font-bold" style={bwVol.formulaText ? { color: 'var(--warn-fg)' } : undefined}>
+            <span className={bwVol.formulaText ? 'field-hint font-bold estimated-volume' : 'field-hint font-bold'}>
               {bwVol.formulaText
                 ? `Est. Volume Used: ${bwVol.formulaText}`
                 : 'Auto-calculated from Flow Rate × Backwash Duration (mins).'}

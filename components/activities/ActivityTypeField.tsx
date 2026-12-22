@@ -28,7 +28,7 @@ export default function ActivityTypeField({ label, value, onChange, hint, requir
   const current = activityGroup(value);
   const choices = activityChoices(value);
   return (
-    <div className="stack-xs">
+    <div className="stack-xs activity-type-picker">
       <FormField label={label} hint={hint}>
         <select ref={picker} className="input" required={required} value={current?.key ?? value}
           onChange={e => {

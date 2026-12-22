@@ -10,7 +10,7 @@ import path from 'node:path';
  *  - Went down? Great: lower BASELINE below to the new count so the gain cannot silently regress.
  * Counts source lines containing `style={{` in .tsx files under app/ and components/ (tests excluded).
  */
-const BASELINE = 788;
+const BASELINE = 774;
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -23,6 +23,20 @@ function walk(dir: string, out: string[] = []): string[] {
 }
 
 describe('inline style ratchet', () => {
+  it('keeps the activity logger and its field groups on shared layouts', () => {
+    const sources = [
+      ...walk(path.resolve('components/activity-fields')),
+      'components/ActivityLoggerModal.tsx',
+      'components/FuelActivityFields.tsx',
+    ];
+    for (const file of sources) {
+      const source = fs.readFileSync(file, 'utf8');
+      assert.doesNotMatch(source, /\bstyle\s*=\s*\{/, file + ' should use component classes');
+      assert.doesNotMatch(source, /\b(?:form-grid-\w+|grid-auto-\w+|grid-[23]|phr-(?:meter|vfd)-grid)\b/,
+        file + ' should use field-row for responsive controls');
+    }
+  });
+
   it('does not exceed (or silently undercut) the recorded baseline', () => {
     let count = 0;
     for (const root of ['app', 'components']) {

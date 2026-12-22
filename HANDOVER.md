@@ -4,6 +4,10 @@
 **Product:** **Plant Operations** (`BP Waterworks, Inc.`)  
 **Stack:** Next.js 16 (App Router, React 19, strict TypeScript), Supabase (PostgreSQL, Auth, Storage, Realtime), MapLibre GL (`maplibre-gl`), Vercel
 
+### Activity logger layouts
+
+Group related FormField controls in `field-row` and add `field-row-pair` for before/after pairs. The shared CSS in `app/styles/layout-and-print.css` fits up to three controls per row and stacks them when space runs out. Use FormField's hint and error props to keep supporting text below the input. For a quick visual check, compare Pavia's three VFD inputs with a wrapped middle label, then check the calculated flow beside the fill time on desktop and at phone width.
+
 ### PM links (migration 100)
 
 Use the saved location ID and the task locations in pm_task_locations. The task card keeps its own ID. Confirm the scheduled and performed dates for early or late work. Standalone activities can match one planned task at the same site, on the same day and of the corresponding activity type. Adjacent dates require explicit selection. Asset labels are separate from sites.

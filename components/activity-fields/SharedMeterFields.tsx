@@ -33,7 +33,7 @@ export default function SharedMeterFields(props:Props) {
         {['Individual','Bulk','Plant'].map(c=><option key={c}>{c}</option>)}
       </select>
     </FormField>}
-    {individual ? <div className="phr-meter-grid">
+    {individual ? <div className="field-row field-row-pair">
       <FormField label="Account number"><input className="input" value={f.accountNumber} onChange={e=>patch({accountNumber:e.target.value})}/></FormField>
       <FormField label="Account name"><input className="input" value={f.accountName} onChange={e=>patch({accountName:e.target.value})}/></FormField>
       <FormField label="Meter serial"><input className="input" value={f.meterSerialNumber} onChange={e=>patch({meterSerialNumber:e.target.value})}/></FormField>
@@ -92,7 +92,7 @@ function Register({meter,fields:f,patch,date,editingId,pump}:Props & {meter:Poin
         Spot reading only · excluded from daily totals</label>
     </details>}
     {!locked && <>
-      <div className="phr-meter-grid">
+      <div className="field-row field-row-pair">
         <FormField label="Previous register" hint={previous && formatDateOnly(previous.reading_date)}>
           <input readOnly className="input input-readonly" value={previous?.register_value??'No baseline'}/>
         </FormField>
@@ -124,7 +124,7 @@ function Service({fields:f,patch}:Props) {
     </select></FormField>
     <details><summary>Materials and service readings</summary>
       <FormField label="Parts used"><input className="input" value={repair.partsUsed} onChange={e=>patch({plantMeterRepair:{...repair,partsUsed:e.target.value}})}/></FormField>
-      <div className="phr-meter-grid">{(['meterReadingBefore','meterReadingAfter'] as const).map(key=>
+      <div className="field-row field-row-pair">{(['meterReadingBefore','meterReadingAfter'] as const).map(key=>
         <FormField key={key} label={key==='meterReadingBefore'?'Before service':'After service'}><input className="input" type="number"
           min="0" step="0.001" value={repair[key]} onChange={e=>patch({plantMeterRepair:{...repair,[key]:e.target.value}})}/></FormField>)}</div>
     </details>

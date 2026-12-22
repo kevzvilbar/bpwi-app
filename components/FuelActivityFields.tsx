@@ -92,7 +92,7 @@ export default function FuelActivityFields({
     >
       {isVehicle && (
         <>
-          <div className="form-grid-sm">
+          <div className="field-row">
             <FormField label="Vehicle / Unit">
               <input
                 className="input"
@@ -120,7 +120,7 @@ export default function FuelActivityFields({
               </select>
             </FormField>
           </div>
-          <div className="form-grid-xs">
+          <div className="field-row">
             <FormField label="Liters Added (L)">
               <input
                 className="input"
@@ -152,7 +152,7 @@ export default function FuelActivityFields({
               />
             </FormField>
           </div>
-          <div className="form-grid-sm">
+          <div className="field-row">
             <FormField label="Receipt / PO / Slip # (opt.)">
               <input
                 className="input"
@@ -181,7 +181,7 @@ export default function FuelActivityFields({
 
       {isPurchase && (
         <>
-          <div className="form-grid-xs">
+          <div className="field-row">
             <FormField label="Fuel Type">
               <select
                 className="input"
@@ -212,7 +212,7 @@ export default function FuelActivityFields({
               />
             </FormField>
           </div>
-          <div className="form-grid-sm">
+          <div className="field-row">
             <FormField label="Gas Station / Supplier">
               <input
                 className="input"
@@ -246,7 +246,7 @@ export default function FuelActivityFields({
 
       {isDist && (
         <>
-          <div className="form-grid-xs">
+          <div className="field-row">
             <FormField label="Fuel Type">
               <select
                 className="input"
@@ -304,7 +304,7 @@ export default function FuelActivityFields({
                     </button>
                   </div>
                 )}
-                <div className="form-grid-sm">
+                <div className="field-row">
                   <input
                     className="input"
                     placeholder="Area / Genset site (e.g. Well 2 Genset)"
@@ -334,7 +334,7 @@ export default function FuelActivityFields({
       )}
 
       {isRefill && (
-        <div className="form-grid-md">
+        <div className="field-row">
           <FormField label="Fuel Source">
             <select
               className="input"

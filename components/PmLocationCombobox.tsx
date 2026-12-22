@@ -208,7 +208,7 @@ export default function PmLocationCombobox({
   return (
     <div
       ref={containerRef}
-      className="u-6b113ab"
+      className="stack-xs site-picker"
       onBlur={(e) => {
         if (!containerRef.current?.contains(e.relatedTarget as Node | null)) {
           setOpen(false);
@@ -478,72 +478,74 @@ export default function PmLocationCombobox({
         )}
       </div>
 
-      {scopeLabel && (
-        <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--teal)', lineHeight: 1.35 }}>
-          {scopeLabel}
-        </div>
-      )}
+      <div className="site-picker-details">
+        {scopeLabel && (
+          <div className="site-picker-scope">
+            {scopeLabel}
+          </div>
+        )}
 
-      {addError && (
-        <div style={{ fontSize: 11.5, color: 'var(--danger)', fontWeight: 600 }}>
-          {addError}
-        </div>
-      )}
+        {addError && (
+          <div className="field-error">
+            {addError}
+          </div>
+        )}
 
-      {!addError && !open && canOfferInlineAdd && (
-        <button
-          type="button"
-          className="btn btn-sm"
-          disabled={adding}
-          onClick={() => void handleAddNewLocation()}
-          style={{
-            justifySelf: 'start',
-            borderColor: 'var(--teal)',
-            color: 'var(--teal)',
-            fontSize: 12,
-            fontWeight: 700,
-          }}
-        >
-          {adding ? 'Adding…' : `+ Add "${trimmed}" to Saved PM Locations`}
-        </button>
-      )}
+        {!addError && !open && canOfferInlineAdd && (
+          <button
+            type="button"
+            className="btn btn-sm"
+            disabled={adding}
+            onClick={() => void handleAddNewLocation()}
+            style={{
+              justifySelf: 'start',
+              borderColor: 'var(--teal)',
+              color: 'var(--teal)',
+              fontSize: 12,
+              fontWeight: 700,
+            }}
+          >
+            {adding ? 'Adding…' : `+ Add "${trimmed}" to Saved PM Locations`}
+          </button>
+        )}
 
-      {!addError && !open && trimmed.length > 0 && !exactMatch && !isLegacyAllowed && !canManage && (
-        <div style={{ fontSize: 11.5, color: 'var(--danger)', fontWeight: 600 }}>
-          &quot;{trimmed}&quot; is not in Saved PM Locations. Pick a saved location from the dropdown.
-        </div>
-      )}
+        {!addError && !open && trimmed.length > 0 && !exactMatch && !isLegacyAllowed && !canManage && (
+          <div className="field-error">
+            &quot;{trimmed}&quot; is not in Saved PM Locations. Pick a saved location from the dropdown.
+          </div>
+        )}
 
-      {!addError && trimmed.length > 0 && !exactMatch && isLegacyAllowed && (
-        <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
-          Legacy location from existing record — keep as-is or pick a Saved PM Location.
-        </div>
-      )}
+        {!addError && trimmed.length > 0 && !exactMatch && isLegacyAllowed && (
+          <div className="field-hint">
+            Legacy location from existing record — keep as-is or pick a Saved PM Location.
+          </div>
+        )}
 
-      {quickSites.length > 0 && (
-        <div className="row-wrap" style={{ gap: 4, marginTop: 2 }}>
-          {quickSites.map((s) => {
-            const active = normalizeLocationKey(value) === normalizeLocationKey(s);
-            return (
-              <button
-                key={s}
-                type="button"
-                className="chip-btn badge"
-                aria-pressed={active}
-                onClick={() => pickOption(s)}
-                style={{
-                  cursor: 'pointer',
-                  border: active ? '1.5px solid var(--primary)' : '1px solid var(--border)',
-                  background: active ? 'var(--primary)' : 'var(--surface-muted)',
-                  color: active ? 'var(--primary-fg)' : 'var(--text-secondary)',
-                }}
-              >
-                {s}
-              </button>
-            );
-          })}
-        </div>
-      )}
+        {quickSites.length > 0 && (
+          <div className="row-wrap activity-shortcuts">
+            {quickSites.map((s) => {
+              const active = normalizeLocationKey(value) === normalizeLocationKey(s);
+              return (
+                <button
+                  key={s}
+                  type="button"
+                  className="chip-btn badge"
+                  aria-pressed={active}
+                  onClick={() => pickOption(s)}
+                  style={{
+                    cursor: 'pointer',
+                    border: active ? '1.5px solid var(--primary)' : '1px solid var(--border)',
+                    background: active ? 'var(--primary)' : 'var(--surface-muted)',
+                    color: active ? 'var(--primary-fg)' : 'var(--text-secondary)',
+                  }}
+                >
+                  {s}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

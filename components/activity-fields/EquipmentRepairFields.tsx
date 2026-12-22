@@ -49,7 +49,7 @@ export function EquipmentRepairFields({ fields, setFields }: EquipmentRepairFiel
           </div>
         </div>
 
-        <div className="form-grid-sm">
+        <div className="field-row">
           <FormField label="Equipment / Asset Name *">
             <input
               className="input"
@@ -73,7 +73,7 @@ export function EquipmentRepairFields({ fields, setFields }: EquipmentRepairFiel
           </FormField>
         </div>
 
-        <div className="form-grid-sm">
+        <div className="field-row">
           <FormField label="Issue Found *">
             <input
               className="input"

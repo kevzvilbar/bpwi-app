@@ -40,7 +40,7 @@ export function MeterTestFields({
 
   return (
     <FieldSection title="Volumetric Meter Calibration Test" tone="violet">
-      <div className="form-grid-sm">
+      <div className="field-row">
         <FormField label="Account # (12-char auto-parse)">
           <input className="input" value={fields.accountNumber} onChange={(e) => patch({ accountNumber: e.target.value })} placeholder="e.g. 001002003004" />
         </FormField>
@@ -60,7 +60,7 @@ export function MeterTestFields({
           <input className="input" type="number" step="0.001" value={fields.refVolumeM3} onChange={(e) => patch({ refVolumeM3: e.target.value })} />
         </FormField>
       </div>
-      <div className="grid-2 u-align-items-end">
+      <div className="field-row field-row-pair">
         <FormField label="Initial">
           <input className="input" type="number" step="0.0001" value={fields.initialReading} onChange={(e) => patch({ initialReading: e.target.value })} />
         </FormField>
@@ -80,7 +80,7 @@ export function MeterTestFields({
           <span>Recommendation: {meterCalc.recommendation}</span>
         </div>
       )}
-      <div className="grid-auto-md">
+      <div className="field-row">
         <FormField label="Witnessed By">
           <input className="input" value={fields.witnessedBy} onChange={(e) => patch({ witnessedBy: e.target.value })} placeholder="Customer / rep name" />
         </FormField>
@@ -152,7 +152,7 @@ export function MeterServiceFields({
       title={isDisc ? 'Meter Disconnection Details' : 'Meter Reconnection Details'}
       tone={isDisc ? 'danger' : 'ok'}
     >
-      <div className="form-grid-md">
+      <div className="field-row">
         <FormField label="Account # (12-char auto-parse)">
           <input
             className="input"
@@ -197,7 +197,7 @@ export function MeterFieldActivityFields({ fields, setFields }: MeteringFieldSet
 
   return (
     <FieldSection title="Customer & Meter Details" tone="ok">
-      <div className="grid-2 u-align-items-end">
+      <div className="field-row field-row-pair">
         <FormField label="Account # (12-char auto-parse)">
           <input className="input" value={fields.accountNumber} onChange={(e) => patch({ accountNumber: e.target.value })} placeholder="e.g. 001002003004" />
         </FormField>
@@ -217,7 +217,7 @@ export function MeterFieldActivityFields({ fields, setFields }: MeteringFieldSet
           </select>
         </FormField>
       </div>
-      <div className="grid-2 u-align-items-end">
+      <div className="field-row field-row-pair">
         <FormField label="Old Brand / Serial">
           <input className="input" value={fields.oldMeterSerial} onChange={(e) => patch({ oldMeterSerial: e.target.value })} placeholder="Serial #" />
         </FormField>
