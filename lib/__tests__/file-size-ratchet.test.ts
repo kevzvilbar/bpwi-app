@@ -22,7 +22,6 @@ const GRANDFATHERED_CEILINGS: Record<string, number> = {
   'components/nwrb/NwrbManager.tsx': 724,
   'components/pavia-plant/PaviaDailyReadingModal.tsx': 592,
   'lib/roster-helpers.ts': 523,
-  'components/nwrb/NwrbSourceSetupModal.tsx': 732,
   'components/pavia-plant/PaviaPlantDashboard.tsx': 567,
   'components/SetupUsersAndAudit.tsx': 737,
   'components/WellPulloutReportSheet.tsx': 713,
