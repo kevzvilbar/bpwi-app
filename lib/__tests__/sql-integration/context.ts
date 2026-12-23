@@ -281,3 +281,27 @@ export async function replayAllMigrationsInOrder(db: PGlite, fromMigration = 82)
   }
   return files.length;
 }
+
+/**
+ * Dates for scenarios that insert activities. The database only accepts an activity date within the last 14 days, so a
+ * hard-coded date turns a passing test red once it ages out. Use these instead of a literal 20YY-MM-DD there.
+ */
+export function manilaToday(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila' }).format(now);
+}
+
+export function shiftDate(isoDate: string, days: number): string {
+  const d = new Date(`${isoDate}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * `recentDate(n)` is n days after the latest Thursday that is no later than yesterday (Manila), so a scenario written
+ * as "Thu, with Tue = -2 and Wed = -1" keeps its weekdays and always lands 1-8 days back.
+ */
+export function recentDate(offsetFromThursday = 0, now: Date = new Date()): string {
+  const yesterday = shiftDate(manilaToday(now), -1);
+  const weekday = new Date(`${yesterday}T00:00:00Z`).getUTCDay(); // 4 = Thursday
+  return shiftDate(yesterday, -((weekday - 4 + 7) % 7) + offsetFromThursday);
+}

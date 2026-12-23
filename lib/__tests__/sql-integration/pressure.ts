@@ -40,6 +40,23 @@ export async function checkPressure({ db, orgId, adminId }: SqlIntegrationContex
     await assert.rejects(add(8), /active pressure monitoring point/);
     await db.exec('rollback to inactive');
     await db.query('update pm_locations set is_active=true where id=$1',[point.id]);
+    // An offline device may still hold the point's old name. The saved point ID decides, so the reading is stamped
+    // with the right point and the current name instead of failing on the stale text.
+    await db.query("update pm_locations set name='Block 12 (renamed)' where id=$1",[point.id]);
+    const stale = (await db.query<{site_or_well:string; details:Record<string,unknown>}>(`
+      insert into daily_activities (organization_id, logged_by, activity_type, site_or_well, location_id, details, activity_date, status)
+      values ($1,$2,'pressure_monitoring','Far end block 12',$3,'{"pressurePsi":8}'::jsonb,current_date,'submitted')
+      returning site_or_well, details`, [orgId, adminId, point.id])).rows[0];
+    assert.equal(stale.site_or_well, 'Block 12 (renamed)');
+    assert.equal(stale.details.pressurePointId, point.id);
+    await db.exec('savepoint stale_id');
+    await db.query("update pm_locations set pressure_min_psi=null where id=$1",[point.id]);
+    await assert.rejects(db.query(`
+      insert into daily_activities (organization_id, logged_by, activity_type, site_or_well, location_id, details, activity_date, status)
+      values ($1,$2,'pressure_monitoring','Far end block 12',$3,'{"pressurePsi":8}'::jsonb,current_date,'submitted')`,
+      [orgId, adminId, point.id]), /active pressure monitoring point/);
+    await db.exec('rollback to stale_id');
+    await db.query("update pm_locations set name='Far end block 12' where id=$1",[point.id]);
     // A point must sit in a pressure area, and other activity types are untouched.
     await db.exec('savepoint wrong_area');
     await assert.rejects(db.query(`insert into pm_locations (organization_id,name,area_code,site_type,pressure_min_psi)

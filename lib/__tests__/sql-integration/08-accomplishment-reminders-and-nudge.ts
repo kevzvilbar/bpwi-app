@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { setAuthUid, type SqlIntegrationContext } from './context.ts';
+import { recentDate, setAuthUid, type SqlIntegrationContext } from './context.ts';
 
 export async function runAccomplishmentRemindersAndNudge(ctx: SqlIntegrationContext) {
   const { db, runAs, adminId, mgr1Id, orgId, opId, subUserId, assignedUserId, subOpId, viewerUserId } = ctx;
@@ -23,7 +23,7 @@ export async function runAccomplishmentRemindersAndNudge(ctx: SqlIntegrationCont
     )
   ).rows[0].id;
 
-  const testDate = '2026-12-10';
+  const testDate = recentDate(0);
   // Assign subOpId (subUserId) to Day 07:00-15:00, and opId (assignedUserId) to Night 23:00-07:00
   await db.query(
     `insert into schedule_assignments (organization_id, operator_id, schedule_date, shift_type_id)
@@ -67,12 +67,12 @@ export async function runAccomplishmentRemindersAndNudge(ctx: SqlIntegrationCont
 
   // 78a: Non-admin user cannot invoke org-wide generate_accomplishment_reminders(null, ...)
   await assert.rejects(
-    runAs(subUserId, () => db.query(`select generate_accomplishment_reminders(null, $1::timestamptz)`, ['2026-12-10T17:00:00+08:00'])),
+    runAs(subUserId, () => db.query(`select generate_accomplishment_reminders(null, $1::timestamptz)`, [`${recentDate(0)}T17:00:00+08:00`])),
     /Only admins or server cron/i,
   );
   // Non-admin user cannot target another user's reminders
   await assert.rejects(
-    runAs(subUserId, () => db.query(`select generate_accomplishment_reminders($1, $2::timestamptz)`, [assignedUserId, '2026-12-10T17:00:00+08:00'])),
+    runAs(subUserId, () => db.query(`select generate_accomplishment_reminders($1, $2::timestamptz)`, [assignedUserId, `${recentDate(0)}T17:00:00+08:00`])),
     /only sync their own/i,
   );
 
@@ -80,7 +80,7 @@ export async function runAccomplishmentRemindersAndNudge(ctx: SqlIntegrationCont
   await setAuthUid(db, null);
   const beforeGrace = (
     await db.query<{ cnt: number }>(
-      `select generate_accomplishment_reminders(null, '2026-12-10T16:29:00+08:00'::timestamptz) as cnt`,
+      `select generate_accomplishment_reminders(null, '${recentDate(0)}T16:29:00+08:00'::timestamptz) as cnt`,
     )
   ).rows[0].cnt;
   assert.equal(beforeGrace, 0, 'must NOT remind before 90-minute post-shift grace elapses');
@@ -88,7 +88,7 @@ export async function runAccomplishmentRemindersAndNudge(ctx: SqlIntegrationCont
   // 78c: At 16:30 Manila (exact 90m after 15:00 end) -> ONLY subUserId gets a reminder (not crew-only assignedUserId, not sample-only mgr1Id)
   const atGrace = (
     await db.query<{ cnt: number }>(
-      `select generate_accomplishment_reminders(null, '2026-12-10T16:30:00+08:00'::timestamptz) as cnt`,
+      `select generate_accomplishment_reminders(null, '${recentDate(0)}T16:30:00+08:00'::timestamptz) as cnt`,
     )
   ).rows[0].cnt;
   assert.equal(atGrace, 1, 'exactly 1 reminder should fire for Lead/Logger subUserId after 90m grace');
@@ -110,7 +110,7 @@ export async function runAccomplishmentRemindersAndNudge(ctx: SqlIntegrationCont
   // 78d: Repeating generate_accomplishment_reminders is strictly deduplicated (0 new rows)
   const repeatGrace = (
     await db.query<{ cnt: number }>(
-      `select generate_accomplishment_reminders(null, '2026-12-10T18:00:00+08:00'::timestamptz) as cnt`,
+      `select generate_accomplishment_reminders(null, '${recentDate(0)}T18:00:00+08:00'::timestamptz) as cnt`,
     )
   ).rows[0].cnt;
   assert.equal(repeatGrace, 0, 'duplicate automatic reminders must be suppressed by dedupe_key unique index');
@@ -133,7 +133,7 @@ export async function runAccomplishmentRemindersAndNudge(ctx: SqlIntegrationCont
   await setAuthUid(db, null);
   const nightBefore = (
     await db.query<{ cnt: number }>(
-      `select generate_accomplishment_reminders($1, '2026-12-11T08:29:00+08:00'::timestamptz) as cnt`,
+      `select generate_accomplishment_reminders($1, '${recentDate(1)}T08:29:00+08:00'::timestamptz) as cnt`,
       [assignedUserId],
     )
   ).rows[0].cnt;
@@ -141,7 +141,7 @@ export async function runAccomplishmentRemindersAndNudge(ctx: SqlIntegrationCont
 
   const nightAt = (
     await db.query<{ cnt: number }>(
-      `select generate_accomplishment_reminders($1, '2026-12-11T08:30:00+08:00'::timestamptz) as cnt`,
+      `select generate_accomplishment_reminders($1, '${recentDate(1)}T08:30:00+08:00'::timestamptz) as cnt`,
       [assignedUserId],
     )
   ).rows[0].cnt;
@@ -284,8 +284,8 @@ export async function runAccomplishmentRemindersAndNudge(ctx: SqlIntegrationCont
     )
   ).rows[0].id;
 
-  const tueDate = '2026-12-08';
-  const wedDate = '2026-12-09';
+  const tueDate = recentDate(-2);
+  const wedDate = recentDate(-1);
   // subOpId: Tue 16:00-00:00, Wed Rest Day. opId: Tue Rest Day, Wed 00:00-08:00.
   await db.query(
     `insert into schedule_assignments (organization_id, operator_id, schedule_date, shift_type_id)
@@ -307,7 +307,7 @@ export async function runAccomplishmentRemindersAndNudge(ctx: SqlIntegrationCont
         db.query<{ id: string }>(
           `insert into daily_activities (
              organization_id, logged_by, lead_operator_id, activity_type, activity_date, started_at, site_or_well, details, is_sample
-           ) values ($1, $2, $3, 'pump_monitoring', $4, '2026-12-09T00:35:00+08:00'::timestamptz, 'Pavia Plant', '{}'::jsonb, false)
+           ) values ($1, $2, $3, 'pump_monitoring', $4, '${recentDate(-1)}T00:35:00+08:00'::timestamptz, 'Pavia Plant', '{}'::jsonb, false)
            returning id`,
           [orgId, subUserId, subOpId, wedDate],
         ),
@@ -322,7 +322,7 @@ export async function runAccomplishmentRemindersAndNudge(ctx: SqlIntegrationCont
         db.query<{ id: string }>(
           `insert into daily_activities (
              organization_id, logged_by, lead_operator_id, activity_type, activity_date, started_at, site_or_well, details, is_sample
-           ) values ($1, $2, $3, 'pump_monitoring', $4, '2026-12-09T02:15:00+08:00'::timestamptz, 'Pavia Plant', '{}'::jsonb, false)
+           ) values ($1, $2, $3, 'pump_monitoring', $4, '${recentDate(-1)}T02:15:00+08:00'::timestamptz, 'Pavia Plant', '{}'::jsonb, false)
            returning id`,
           [orgId, subUserId, subOpId, wedDate],
         ),
@@ -337,7 +337,7 @@ export async function runAccomplishmentRemindersAndNudge(ctx: SqlIntegrationCont
         db.query<{ id: string }>(
           `insert into daily_activities (
              organization_id, logged_by, lead_operator_id, activity_type, activity_date, started_at, site_or_well, details, is_sample
-           ) values ($1, $2, $3, 'pump_monitoring', $4, '2026-12-09T05:00:00+08:00'::timestamptz, 'Pavia Plant', '{}'::jsonb, false)
+           ) values ($1, $2, $3, 'pump_monitoring', $4, '${recentDate(-1)}T05:00:00+08:00'::timestamptz, 'Pavia Plant', '{}'::jsonb, false)
            returning id`,
           [orgId, subUserId, subOpId, wedDate],
         ),
@@ -373,7 +373,7 @@ export async function runAccomplishmentRemindersAndNudge(ctx: SqlIntegrationCont
         db.query<{ id: string }>(
           `insert into daily_activities (
              organization_id, logged_by, lead_operator_id, activity_type, activity_date, started_at, site_or_well, details, is_sample
-           ) values ($1, $2, $3, 'pump_monitoring', $4, '2026-12-08T23:15:00+08:00'::timestamptz, 'Pavia Plant', '{}'::jsonb, false)
+           ) values ($1, $2, $3, 'pump_monitoring', $4, '${recentDate(-2)}T23:15:00+08:00'::timestamptz, 'Pavia Plant', '{}'::jsonb, false)
            returning id`,
           [orgId, assignedUserId, opId, tueDate],
         ),
@@ -400,11 +400,11 @@ export async function runAccomplishmentRemindersAndNudge(ctx: SqlIntegrationCont
     )
   ).rows[0].id;
 
-  // Neither operator should receive a false Rest Day reminder on Thu morning (2026-12-10 10:00 Manila)
+  // Neither operator should receive a false Rest Day reminder on Thu morning (Thu 10:00 Manila)
   await setAuthUid(db, null);
   const subRestReminders = (
     await db.query<{ cnt: number }>(
-      `select generate_accomplishment_reminders($1, '2026-12-10T10:00:00+08:00'::timestamptz) as cnt`,
+      `select generate_accomplishment_reminders($1, '${recentDate(0)}T10:00:00+08:00'::timestamptz) as cnt`,
       [subUserId],
     )
   ).rows[0].cnt;
@@ -416,7 +416,7 @@ export async function runAccomplishmentRemindersAndNudge(ctx: SqlIntegrationCont
 
   const opEarlyReminders = (
     await db.query<{ cnt: number }>(
-      `select generate_accomplishment_reminders($1, '2026-12-10T10:00:00+08:00'::timestamptz) as cnt`,
+      `select generate_accomplishment_reminders($1, '${recentDate(0)}T10:00:00+08:00'::timestamptz) as cnt`,
       [assignedUserId],
     )
   ).rows[0].cnt;

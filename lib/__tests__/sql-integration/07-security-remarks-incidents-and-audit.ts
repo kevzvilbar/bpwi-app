@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import {
   SERVICE_ROLE_ONLY_TABLES,
   assertReviewerEditsRejected,
+  recentDate,
   setAuthUid,
+  shiftDate,
   type SqlIntegrationContext,
 } from './context.ts';
 
@@ -858,7 +860,7 @@ export async function runMeterRemarksIncidentsAndFinalPolicyAudit(ctx: SqlIntegr
       runAs(subUserId, () =>
         db.query(
           `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
-           values ($1, $2, 'plant_meter_repair', '2026-12-09', $3, $4::jsonb, false)`,
+           values ($1, $2, 'plant_meter_repair', '${recentDate(-5)}', $3, $4::jsonb, false)`,
           [orgId, subUserId, nonPaviaSite, JSON.stringify({ meterKey: 'distribution_m3', repairAction: 'Test' })],
         ),
       ),
@@ -873,7 +875,7 @@ export async function runMeterRemarksIncidentsAndFinalPolicyAudit(ctx: SqlIntegr
       () =>
         db.query<{ id: string }>(
           `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
-           values ($1, $2, 'plant_meter_repair', '2026-12-09', 'Pavia Plant', $3::jsonb, true)
+           values ($1, $2, 'plant_meter_repair', '${recentDate(-5)}', 'Pavia Plant', $3::jsonb, true)
            returning id`,
           [orgId, mgr1Id, JSON.stringify({ meterKey: 'distribution_m3', repairAction: 'Sample dry run' })],
         ),
@@ -892,7 +894,7 @@ export async function runMeterRemarksIncidentsAndFinalPolicyAudit(ctx: SqlIntegr
       () =>
         db.query<{ id: string }>(
           `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details, is_sample)
-           values ($1, $2, 'plant_meter_repair', '2026-12-09', 'Pavia Plant', $3::jsonb, false)
+           values ($1, $2, 'plant_meter_repair', '${recentDate(-5)}', 'Pavia Plant', $3::jsonb, false)
            returning id`,
           [orgId, subUserId, JSON.stringify({ meterKey: 'distribution_m3', repairAction: 'Cleared jammed impeller' })],
         ),
@@ -978,7 +980,7 @@ export async function runMeterRemarksIncidentsAndFinalPolicyAudit(ctx: SqlIntegr
       () =>
         db.query<{ id: string }>(
           `insert into daily_activities (organization_id, logged_by, activity_type, activity_date, site_or_well, details)
-           values ($1, $2, 'plant_meter_repair', '2026-12-09', 'Pavia Plant', $3::jsonb) returning id`,
+           values ($1, $2, 'plant_meter_repair', '${recentDate(-5)}', 'Pavia Plant', $3::jsonb) returning id`,
           [orgId, subUserId, JSON.stringify({ meterKey: 'pre_mmf_m3', returnedToService: 'No' })],
         ),
       true,
@@ -991,7 +993,7 @@ export async function runMeterRemarksIncidentsAndFinalPolicyAudit(ctx: SqlIntegr
       value,
     ]);
   await setResult75('Yes');
-  assert.deepEqual(await state75(first75), { open: false, ends: '2026-12-10' });
+  assert.deepEqual(await state75(first75), { open: false, ends: shiftDate(recentDate(-5), 1) });
   await setResult75('No');
   assert.equal((await state75(first75)).open, true, 'taking the result back reopens the remark');
   await setResult75('Yes');
@@ -1638,7 +1640,7 @@ export async function runMeterRemarksIncidentsAndFinalPolicyAudit(ctx: SqlIntegr
     () =>
       db.query<{ id: string }>(
         `insert into daily_activities (organization_id, logged_by, lead_operator_id, job_order_id, activity_type, activity_date, status, is_sample)
-         values ($1, $2, $3, $4, 'equipment_repair', '2026-12-14', 'submitted', false)
+         values ($1, $2, $3, $4, 'equipment_repair', '${recentDate(-4)}', 'submitted', false)
          returning id`,
         [orgId, assignedUserId, opId, jo86Id],
       ),
