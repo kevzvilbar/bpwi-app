@@ -516,15 +516,7 @@ export default function PaviaPlantConfigModal({
               {customMeters.map((cm) => (
                 <div
                   key={cm.key}
-                  style={{
-                    padding: '8px 10px',
-                    borderRadius: 8,
-                    background: 'var(--surface)',
-                    border: '1px solid var(--border-light)',
-                    opacity: cm.isActive ? 1 : 0.68,
-                    display: 'grid',
-                    gap: 6,
-                  }}
+                  className={cm.isActive ? 'x-154c75' : 'x-e10129'}
                 >
                   <div className="row-between-wrap">
                     <div className="row-wrap u-gap-6px">

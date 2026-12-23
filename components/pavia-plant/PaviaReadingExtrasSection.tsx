@@ -138,7 +138,7 @@ export default function PaviaReadingExtrasSection({
       <div className="field-subpanel stack-xs">
         <div className="row-between-wrap">
           <strong className="u-font-size-12-5px">Meter Photo Proof (optional · up to {MAX_METER_PHOTOS})</strong>
-          <label className="btn btn-sm" style={{ cursor: photos.length >= MAX_METER_PHOTOS ? 'not-allowed' : 'pointer' }}>
+          <label className={`btn btn-sm ${photos.length >= MAX_METER_PHOTOS ? 'x-eba8ef' : 'x-8410c9'}`}>
             {uploadingPhoto ? 'Uploading…' : '+ Attach Photo'}
             <input
               type="file"

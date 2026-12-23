@@ -61,11 +61,7 @@ export default function RouteStopsList({
                     <tr
                       key={stop.id}
                       onClick={() => onSelectStop(stop.id)}
-                      style={{
-                        borderBottom: '1px solid var(--border)',
-                        background: isFocused ? 'var(--info-bg)' : undefined,
-                        cursor: 'pointer',
-                      }}
+                      className={isFocused ? 'x-2a0fcc' : 'x-47ee3d'}
                     >
                       <td className="font-bold">
                         <span
@@ -150,14 +146,7 @@ export default function RouteStopsList({
                       onSelectStop(stop.id);
                     }
                   }}
-                  className="card"
-                  style={{
-                    padding: 10,
-                    display: 'grid',
-                    gap: 6,
-                    background: isFocused ? 'var(--info-bg)' : 'var(--surface-muted)',
-                    cursor: 'pointer',
-                  }}
+                  className={`card ${isFocused ? 'x-aa9c88' : 'x-3c5fad'}`}
                 >
                   <div className="u-f1fe4eb">
                     <div className="x-65219c">

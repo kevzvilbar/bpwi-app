@@ -52,7 +52,7 @@ export default function DutyMatrixSection({
     : null;
 
   return (
-    <div className={`card stack-sm duty-strip-card${matrixExpanded ? ' is-expanded' : ''}`} style={{ padding: matrixExpanded ? 14 : '8px 12px' }}>
+    <div className={`${`card stack-sm duty-strip-card${matrixExpanded ? ' is-expanded' : ''}`} ${matrixExpanded ? 'x-bb27b9' : 'x-966836'}`}>
       <div className="duty-strip x-bcb0a0">
         <div className="duty-strip-mobile-summary">
           <span className="duty-strip-mobile-title">Crew</span>
@@ -95,9 +95,8 @@ export default function DutyMatrixSection({
                   title={`${row.op.full_name} · ${row.shift ? formatShiftCode(row.shift.code) : 'Unscheduled'} (${row.logsCount} logs${row.pmsClosedToday ? `, ${row.pmsClosedToday} PM` : ''})`}
                 >
                   <span
-                    className="duty-chip-dot"
+                    className={`duty-chip-dot ${hasOutput ? 'x-24fce7' : 'x-7f9560'}`}
                     aria-hidden="true"
-                    style={{ background: hasOutput ? 'var(--dot-ok)' : 'var(--dot-warn)' }}
                   />
                   <span>{row.op.full_name}</span>
                   <span className="tabular-nums text-secondary-xs">{totalCount}</span>
@@ -128,12 +127,7 @@ export default function DutyMatrixSection({
             return (
               <div
                 key={row.op.id}
-                className="card stack-xs"
-                style={{
-                  padding: '8px 10px',
-                  background: isFiltered ? 'var(--surface-hover)' : 'var(--surface)',
-                  borderColor: isFiltered ? 'var(--accent)' : 'var(--border-light)',
-                }}
+                className={`card stack-xs ${isFiltered ? 'x-e4ae86' : 'x-55d73d'}`}
               >
                 <div className="row-between u-align-items-start">
                   <div className="u-min-width-0">

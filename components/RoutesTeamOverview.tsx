@@ -38,11 +38,7 @@ export default function RoutesTeamOverview(p: {
                 <tr
                   key={row.operatorId}
                   onClick={() => p.onSelectOperator(row.operatorId)}
-                  style={{
-                    borderBottom: '1px solid var(--border)',
-                    background: isCurrent ? 'var(--info-bg)' : undefined,
-                    cursor: 'pointer',
-                  }}
+                  className={isCurrent ? 'x-2a0fcc' : 'x-47ee3d'}
                 >
                   <td className="u-padding-7px-8px">
                     <div className="u-font-weight-700">{row.fullName}</div>
@@ -54,14 +50,7 @@ export default function RoutesTeamOverview(p: {
                     {row.mappedCount}
                   </td>
                   <td
-                    className="tabular-nums"
-                    style={{
-                      padding: '7px 8px',
-                      textAlign: 'right',
-                      color: row.unmappedCount > 0 ? 'var(--warn-fg)' : 'var(--text-secondary)',
-                      fontWeight: row.unmappedCount > 0 ? 700 : 400,
-                      whiteSpace: 'nowrap',
-                    }}
+                    className={`tabular-nums ${row.unmappedCount > 0 ? 'x-97caeb' : 'x-aabfeb'}`}
                   >
                     {row.unmappedCount}
                   </td>
@@ -97,15 +86,8 @@ export default function RoutesTeamOverview(p: {
           return (
             <div
               key={row.operatorId}
-              className="card"
+              className={`card ${isCurrent ? 'x-24ab96' : 'x-2fb77a'}`}
               onClick={() => p.onSelectOperator(row.operatorId)}
-              style={{
-                padding: 10,
-                display: 'grid',
-                gap: 8,
-                background: isCurrent ? 'var(--info-bg)' : 'var(--surface-muted)',
-                cursor: 'pointer',
-              }}
             >
               <div className="u-f1fe4eb">
                 <div>

@@ -114,13 +114,7 @@ export default function SignatureCaptureControl({
               width={440}
               height={130}
               aria-label="Signature drawing pad"
-              style={{
-                width: '100%',
-                height: 120,
-                touchAction: 'none',
-                display: 'block',
-                cursor: disabled ? 'not-allowed' : 'crosshair',
-              }}
+              className={disabled ? 'x-308d11' : 'x-3622f4'}
               onPointerDown={(e) => {
                 if (disabled) return;
                 const cv = canvasRef.current;
@@ -170,8 +164,7 @@ export default function SignatureCaptureControl({
           </label>
           <div className="row-wrap x-c5653d">
             <label
-              className="btn btn-sm"
-              style={{ cursor: disabled || processing ? 'not-allowed' : 'pointer' }}
+              className={`btn btn-sm ${disabled || processing ? 'x-eba8ef' : 'x-8410c9'}`}
             >
               {processing ? 'Processing…' : 'Choose PNG / JPG / WebP'}
               <input

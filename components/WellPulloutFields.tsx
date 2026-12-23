@@ -167,12 +167,7 @@ export default function WellPulloutFields({
     <div className="u-display-grid-gap-4px">
       <span className="x-05a802">{title}</span>
       <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: compactCols ? 'repeat(3, minmax(0, 1fr))' : 'repeat(auto-fit, minmax(105px, 1fr))',
-          gap: 6,
-          alignItems: 'end',
-        }}
+        className={compactCols ? 'x-6d2e67' : 'x-df1968'}
       >
         {keys.map((k, idx) => (
           <label key={k} style={LABEL_STYLE}>
@@ -258,7 +253,7 @@ export default function WellPulloutFields({
   return (
     <div className="u-display-grid-gap-10px">
       {/* Section 1 */}
-      <div className="card" style={{ ...SECTION_STYLE, borderColor: 'var(--accent)' }}>
+      <div className="card x-c86634">
         <strong className="u-color-var-text-font-size-12px">
           1. To Be Filled Up By Contractor / Site Coordinator
         </strong>

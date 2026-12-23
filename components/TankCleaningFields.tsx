@@ -138,7 +138,7 @@ export default function TankCleaningFields({
   return (
     <div className="u-display-grid-gap-10px">
       {/* Header / Tank Metadata & Timeline */}
-      <div className="card" style={{ ...SECTION_STYLE, borderColor: 'var(--accent)' }}>
+      <div className="card x-c86634">
         <strong className="u-color-var-text-font-size-12-5px">
           Tank Cleaning &amp; Sanitation Details
         </strong>
@@ -219,7 +219,7 @@ export default function TankCleaningFields({
             </label>
           </div>
         </div>
-        <div style={{ ...LABEL_STYLE, maxWidth: 320 }}>
+        <div className="x-feb51b">
           <span>Total Downtime (auto-computed)</span>
           <div
             className="input u-4c52b31"
@@ -514,7 +514,7 @@ export default function TankCleaningFields({
             onChange={(e) => patch({ conclusionRecommendations: e.target.value })}
           />
         </label>
-        <label style={{ ...LABEL_STYLE, maxWidth: 240 }}>
+        <label className="x-0e9e88">
           Next Scheduled Cleaning Date
           <input
             className="input"

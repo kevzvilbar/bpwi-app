@@ -79,15 +79,7 @@ export default function EditAccessBanner(p: { active: Grant | null; next: Grant 
   return (
     <div
       role="status"
-      className="no-print edit-access-banner"
-      style={{
-        background: open ? 'var(--ok-bg)' : 'var(--info-bg)',
-        color: open ? 'var(--ok-fg)' : 'var(--info-fg)',
-        borderBottom: '1px solid var(--border)',
-        padding: '6px 14px',
-        fontSize: 12.5,
-        fontWeight: 600,
-      }}
+      className={`no-print edit-access-banner ${open ? 'x-662fd5' : 'x-2d91ee'}`}
     >
       <div className="x-a9c78d">
         {p.active ? (

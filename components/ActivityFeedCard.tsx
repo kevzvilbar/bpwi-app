@@ -162,8 +162,7 @@ export default function ActivityFeedCard({
 
       {reviewer && (
         <div
-          className="text-xs font-bold row-xs"
-          style={{ color: reviewer.action === 'verified' ? 'var(--ok-fg)' : 'var(--danger)' }}
+          className={`text-xs font-bold row-xs ${reviewer.action === 'verified' ? 'x-c1ec6f' : 'x-f75d63'}`}
         >
           {reviewer.action === 'verified' ? (
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -286,8 +285,7 @@ export default function ActivityFeedCard({
           ) : (
             expDays !== null && (
               <span
-                className="text-secondary-xs"
-                style={{ color: expDays <= 5 ? 'var(--warn-fg)' : undefined }}
+                className={`text-secondary-xs ${expDays <= 5 ? 'x-162747' : 'x-da39a3'}`}
               >
                 {expDays > 0 ? `Storage auto-expires in ${expDays}d` : 'Photo retention expired — ready to purge'}
               </span>

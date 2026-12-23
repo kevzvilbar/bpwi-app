@@ -409,13 +409,7 @@ export default function RouteBasesManager({
                     type="button"
                     aria-pressed={selected}
                     onClick={() => toggleOperator(op.id)}
-                    className="chip-btn badge"
-                    style={{
-                      cursor: 'pointer',
-                      border: selected ? '1.5px solid var(--primary)' : '1px solid var(--border)',
-                      background: selected ? 'var(--primary)' : 'var(--surface-muted)',
-                      color: selected ? 'var(--primary-fg)' : 'var(--text-secondary)',
-                    }}
+                    className={`chip-btn badge ${selected ? 'x-46ebcf' : 'x-2ffc21'}`}
                   >
                     {selected ? '✓ ' : '+ '}
                     {op.full_name}

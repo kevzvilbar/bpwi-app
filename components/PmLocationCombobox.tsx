@@ -226,8 +226,7 @@ export default function PmLocationCombobox({
           aria-autocomplete="list"
           aria-controls={listboxId}
           aria-required="true"
-          className="input"
-          style={{ paddingRight: showClear ? 58 : 34 }}
+          className={`input ${showClear ? 'x-70a875' : 'x-ae3f04'}`}
           placeholder={
             catalog.length > 0
               ? 'Type letter or select Saved PM Location…'
@@ -313,22 +312,7 @@ export default function PmLocationCombobox({
                     e.preventDefault();
                     pickOption(opt.name);
                   }}
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    gap: 8,
-                    width: '100%',
-                    textAlign: 'left',
-                    padding: '7px 9px',
-                    borderRadius: 6,
-                    border: 'none',
-                    cursor: 'pointer',
-                    background: isCurrent || active ? 'var(--surface-hover)' : 'transparent',
-                    color: 'var(--text)',
-                    fontSize: 13,
-                    fontWeight: isCurrent ? 700 : 600,
-                  }}
+                  className={(isCurrent || active) ? ((isCurrent) ? 'x-567006' : 'x-6beba4') : ((isCurrent) ? 'x-bc0164' : 'x-58b648')}
                 >
                   <span>{opt.name}</span>
                   <span className="x-a019a5">
@@ -355,15 +339,7 @@ export default function PmLocationCombobox({
 
             {canOfferInlineAdd && (
               <div
-                style={{
-                  display: 'grid',
-                  gap: 6,
-                  marginTop: suggestions.length > 0 ? 4 : 0,
-                  padding: '6px 8px',
-                  borderRadius: 6,
-                  background: 'var(--surface-muted)',
-                  border: '1px dashed var(--teal)',
-                }}
+                className={suggestions.length > 0 ? 'x-156454' : 'x-a3954d'}
               >
                 <div className="u-e773c31">
                   <select
@@ -411,22 +387,7 @@ export default function PmLocationCombobox({
                     e.preventDefault();
                     void handleAddNewLocation();
                   }}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'flex-start',
-                    gap: 6,
-                    width: '100%',
-                    textAlign: 'left',
-                    padding: '6px 8px',
-                    borderRadius: 6,
-                    border: 'none',
-                    background: 'transparent',
-                    color: 'var(--teal)',
-                    fontSize: 12.5,
-                    fontWeight: 700,
-                    cursor: adding ? 'wait' : 'pointer',
-                  }}
+                  className={adding ? 'x-53e869' : 'x-4f60a5'}
                 >
                   {adding ? 'Adding…' : `+ Add "${trimmed}" to Saved PM Locations`}
                 </button>
@@ -480,15 +441,9 @@ export default function PmLocationCombobox({
                 <button
                   key={s}
                   type="button"
-                  className="chip-btn badge"
+                  className={`chip-btn badge ${active ? 'x-46ebcf' : 'x-2ffc21'}`}
                   aria-pressed={active}
                   onClick={() => pickOption(s)}
-                  style={{
-                    cursor: 'pointer',
-                    border: active ? '1.5px solid var(--primary)' : '1px solid var(--border)',
-                    background: active ? 'var(--primary)' : 'var(--surface-muted)',
-                    color: active ? 'var(--primary-fg)' : 'var(--text-secondary)',
-                  }}
                 >
                   {s}
                 </button>

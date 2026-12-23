@@ -154,7 +154,7 @@ export function GensetListCard(p: GensetListCardProps) {
               </select>
             </label>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: transferChanged ? 'repeat(auto-fit, minmax(175px, 1fr))' : '1fr', gap: 8 }}>
+          <div className={transferChanged ? 'x-a002c8' : 'x-b97710'}>
             {transferChanged && (
               <>
                 <label className="field-label u-min-width-0">

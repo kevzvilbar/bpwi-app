@@ -132,17 +132,7 @@ export default function NwrbPrintModal({
               return (
                 <label
                   key={src.id}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 5,
-                    padding: '3px 8px',
-                    borderRadius: 6,
-                    fontSize: 12,
-                    cursor: 'pointer',
-                    border: checked ? '1px solid var(--primary)' : '1px solid var(--border)',
-                    background: checked ? 'var(--info-bg)' : 'var(--surface-muted)',
-                  }}
+                  className={checked ? 'x-3cfa1c' : 'x-0bff34'}
                 >
                   <input type="checkbox" checked={checked} onChange={() => toggleSource(src.id)} />
                   <span>{src.source_name}</span>

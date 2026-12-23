@@ -90,7 +90,7 @@ export default function PmPlanner(p: PmPlannerProps) {
             >
               {pm.filtersOpen ? 'Hide Filters' : `Filters${activeFilterCount ? ` (${activeFilterCount})` : ''}`}
             </button>
-            <div className={pm.filtersOpen ? 'row-wrap' : 'row-wrap desktop-only'} style={{ maxWidth: '100%', minWidth: 0 }}>
+            <div className={`${pm.filtersOpen ? 'row-wrap' : 'row-wrap desktop-only'} x-12210f`}>
               <select aria-label="Filter PM tasks by status" className="btn u-max-width-100-min-width-0" value={pm.statusFilter} onChange={(e) => pm.setStatusFilter(e.target.value)}>
                 <option value="">All statuses</option>
                 <option value="planned">Planned</option>
@@ -166,13 +166,8 @@ export default function PmPlanner(p: PmPlannerProps) {
         <div className="pm-chip-strip" role="group" aria-label="Activity type filters">
           <button
             type="button"
-            className="pm-chip-pill"
+            className={`pm-chip-pill ${!pm.typeFilter ? 'x-679b47' : 'x-aec1d7'}`}
             onClick={() => pm.setTypeFilter('')}
-            style={{
-              background: !pm.typeFilter ? 'var(--text)' : 'var(--surface-muted)',
-              color: !pm.typeFilter ? 'var(--surface)' : 'var(--text)',
-              border: '1px solid transparent',
-            }}
           >
             <span>All</span>
             <span className="x-8bdcc6">· {pm.counts.total}</span>
@@ -203,7 +198,7 @@ export default function PmPlanner(p: PmPlannerProps) {
                   }}
                 />
                 <span>{c.short}</span>
-                <span style={{ fontSize: 12, opacity: active ? 0.88 : 0.65 }}>{c.count}</span>
+                <span className={active ? 'x-c8e266' : 'x-a79662'}>{c.count}</span>
               </button>
             );
           })}
@@ -386,7 +381,7 @@ export default function PmPlanner(p: PmPlannerProps) {
                     >
                       <button
                         type="button"
-                        className={`pm-task-check-btn${isDone ? ' is-done' : ''}`}
+                        className={`${`pm-task-check-btn${isDone ? ' is-done' : ''}`} ${p.canEdit ? 'x-8410c9' : 'x-b67a0b'}`}
                         aria-label={isDone ? `Mark ${chipText} as planned` : `Mark ${chipText} as done`}
                         title={isDone ? 'Mark as planned' : 'Mark as done'}
                         disabled={!p.canEdit}
@@ -396,7 +391,6 @@ export default function PmPlanner(p: PmPlannerProps) {
                           if (isDone) void pm.updateTask(t, { status: 'planned' });
                           else pm.setCompleteModal({ task: t, mode: 'complete' });
                         }}
-                        style={{ cursor: p.canEdit ? 'pointer' : 'default' }}
                       >
                         {isDone && (
                           <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

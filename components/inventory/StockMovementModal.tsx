@@ -278,7 +278,7 @@ export function StockMovementModal(p: StockMovementModalProps) {
                 )}
                 {adjDelta !== null && (
                   <span>
-                    {' '}→ Adjustment: <b style={{ color: adjDelta >= 0 ? 'var(--ok-fg)' : 'var(--danger)' }}>
+                    {' '}→ Adjustment: <b className={adjDelta >= 0 ? 'x-c1ec6f' : 'x-f75d63'}>
                       {adjDelta >= 0 ? '+' : ''}{formatInventoryQty(adjDelta, selectedItem.unit)}
                     </b>
                   </span>

@@ -189,15 +189,7 @@ export default function PmTaskEditorModal({
                   return (
                     <span
                       key={loc}
-                      style={{
-                        padding: '2px 8px',
-                        borderRadius: 999,
-                        fontSize: 11.5,
-                        fontWeight: 600,
-                        background: assigned ? 'var(--ok-bg)' : 'var(--warn-bg)',
-                        color: assigned ? 'var(--ok-fg)' : 'var(--warn-fg)',
-                        border: assigned ? '1px solid var(--ok-border)' : '1px solid var(--warn-border)',
-                      }}
+                      className={assigned ? 'x-69855d' : 'x-26056a'}
                     >
                       {loc} → {assigned ? formatGensetTag(assigned) : 'No active genset'}
                     </span>
@@ -274,14 +266,7 @@ export default function PmTaskEditorModal({
             return (
               <label
                 key={o.id}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 4,
-                  margin: '2px 10px 2px 0',
-                  color: cReason ? 'var(--danger)' : undefined,
-                  fontWeight: cReason ? 700 : undefined,
-                }}
+                className={cReason ? 'x-15cb7c' : 'x-3cfd18'}
                 title={cReason ? `Schedule conflict on ${draft.date}: ${cReason}` : undefined}
               >
                 <input
@@ -310,14 +295,7 @@ export default function PmTaskEditorModal({
               return (
                 <label
                   key={o.id}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 4,
-                    margin: '2px 10px 2px 0',
-                    color: checked && !isPlanned ? 'var(--warn-fg)' : undefined,
-                    fontWeight: checked && !isPlanned ? 700 : undefined,
-                  }}
+                  className={checked && !isPlanned ? 'x-14cd34' : 'x-3cfd18'}
                 >
                   <input
                     type="checkbox"

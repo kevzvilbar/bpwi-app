@@ -31,17 +31,6 @@ interface PmRepeatBuilderProps {
 
 const PREVIEW_COLLAPSE_LIMIT = 6;
 
-const chipBase: React.CSSProperties = {
-  padding: '3px 8px',
-  borderRadius: 6,
-  fontSize: 11,
-  fontWeight: 700,
-  cursor: 'pointer',
-  border: '1px solid var(--border)',
-  background: 'var(--surface)',
-  color: 'var(--text-secondary)',
-};
-
 export default function PmRepeatBuilder({
   startDate,
   recurrence,
@@ -76,7 +65,7 @@ export default function PmRepeatBuilder({
       className="x-c5749c"
     >
       {/* Top Row: Repeat Preset + Ends Mode */}
-      <div style={{ display: 'grid', gridTemplateColumns: isRepeating ? 'repeat(auto-fit, minmax(210px, 1fr))' : '1fr', gap: 10 }}>
+      <div className={isRepeating ? 'x-f921e4' : 'x-59ea79'}>
         <label className="x-825412">
           <span className="u-color-var-text-font-weight-700">Repeat</span>
           <select
@@ -116,15 +105,7 @@ export default function PmRepeatBuilder({
                       key={m}
                       type="button"
                       onClick={() => patch({ endMode: m })}
-                      style={{
-                        border: 'none',
-                        padding: '2px 8px',
-                        fontSize: 11,
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                        background: active ? 'var(--primary)' : 'var(--surface)',
-                        color: active ? 'var(--primary-fg)' : 'var(--text-secondary)',
-                      }}
+                      className={active ? 'x-c0b9a0' : 'x-f42986'}
                     >
                       {m === 'date' ? 'On date' : 'After #'}
                     </button>
@@ -159,12 +140,7 @@ export default function PmRepeatBuilder({
                         key={presetKey}
                         type="button"
                         onClick={() => patch({ until: targetDate })}
-                        style={{
-                          ...chipBase,
-                          background: active ? 'var(--primary)' : 'var(--surface)',
-                          color: active ? 'var(--primary-fg)' : 'var(--text-secondary)',
-                          borderColor: active ? 'var(--primary)' : 'var(--border)',
-                        }}
+                        className={active ? 'x-29b467' : 'x-7f64df'}
                       >
                         {label}
                       </button>
@@ -241,12 +217,7 @@ export default function PmRepeatBuilder({
                     key={days}
                     type="button"
                     onClick={() => patch({ customInterval: days })}
-                    style={{
-                      ...chipBase,
-                      background: active ? 'var(--primary)' : 'var(--surface-muted)',
-                      color: active ? 'var(--primary-fg)' : 'var(--text-secondary)',
-                      borderColor: active ? 'var(--primary)' : 'var(--border)',
-                    }}
+                    className={active ? 'x-29b467' : 'x-5c9c32'}
                   >
                     Every {days} days
                   </button>
@@ -269,17 +240,7 @@ export default function PmRepeatBuilder({
                       aria-pressed={active}
                       title={PM_WEEKDAYS[dow]}
                       onClick={() => toggleWeekDay(dow)}
-                      style={{
-                        width: 30,
-                        height: 30,
-                        borderRadius: '50%',
-                        border: active ? '1px solid var(--primary)' : '1px solid var(--border)',
-                        background: active ? 'var(--primary)' : 'var(--surface)',
-                        color: active ? 'var(--primary-fg)' : 'var(--text-secondary)',
-                        fontSize: 11.5,
-                        fontWeight: 800,
-                        cursor: 'pointer',
-                      }}
+                      className={active ? 'x-b950ba' : 'x-2954ca'}
                     >
                       {initial}
                     </button>
@@ -400,15 +361,7 @@ export default function PmRepeatBuilder({
                 <span
                   key={dStr}
                   title={titleParts.join(' — ')}
-                  style={{
-                    padding: '2px 7px',
-                    borderRadius: 5,
-                    fontSize: 11,
-                    fontWeight: 600,
-                    border: flagged ? '1px solid var(--warn-border)' : '1px solid var(--border)',
-                    background: flagged ? 'var(--warn-bg)' : 'var(--surface)',
-                    color: flagged ? 'var(--warn-fg)' : 'var(--text)',
-                  }}
+                  className={flagged ? 'x-6279ca' : 'x-05e49c'}
                 >
                   {formatPmShortChipDate(dStr, startYear)}
                   {isSun ? ' (Sun)' : ''}

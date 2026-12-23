@@ -268,7 +268,7 @@ export function ActivityDetailPanel({
                 </span>
               ) : (
                 expDays !== null && (
-                  <span className="text-secondary-xs" style={{ color: expDays <= 5 ? 'var(--warn-fg)' : undefined }}>
+                  <span className={`text-secondary-xs ${expDays <= 5 ? 'x-162747' : 'x-da39a3'}`}>
                     {expDays > 0 ? `Storage auto-expires in ${expDays}d` : 'Photo retention expired — ready to purge'}
                   </span>
                 )

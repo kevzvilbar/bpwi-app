@@ -85,7 +85,7 @@ export default function PmExportModal({ currentMonth, typeFilter, statusFilter, 
           </div>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: preset === 'month' || preset === 'custom' ? 'minmax(0, 1fr)' : 'minmax(0, 1fr) 110px', gap: 8 }}>
+        <div className={preset === 'month' || preset === 'custom' ? 'x-f27923' : 'x-40b286'}>
           <label className="u-83870b9">
             Timeframe
             <select
@@ -132,13 +132,7 @@ export default function PmExportModal({ currentMonth, typeFilter, statusFilter, 
         )}
 
         <div
-          style={{
-            padding: '8px 10px',
-            borderRadius: 6,
-            background: 'var(--surface-muted)',
-            fontSize: 12,
-            color: invalidRange ? 'var(--danger)' : 'var(--text-secondary)',
-          }}
+          className={invalidRange ? 'x-cddace' : 'x-df3dc0'}
         >
           {invalidRange ? (
             'End date must be on or after start date.'

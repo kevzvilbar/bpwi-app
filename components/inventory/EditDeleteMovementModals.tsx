@@ -380,7 +380,7 @@ export function DeleteMovementModal(p: DeleteMovementModalProps) {
             <div><b>{m.site_name}</b> · {p.item?.name ?? 'Consumable'}</div>
             <div className="u-color-var-text-secondary">
               {MOVEMENT_TYPE_LABELS[m.movement_type]} · {m.movement_date} ·{' '}
-              <strong style={{ color: isPositive ? 'var(--ok-fg)' : 'var(--danger)' }}>
+              <strong className={isPositive ? 'x-c1ec6f' : 'x-f75d63'}>
                 {isPositive ? '+' : ''}{formatInventoryQtyWithPack(Number(m.quantity_delta), p.item)}
               </strong>
             </div>

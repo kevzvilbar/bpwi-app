@@ -195,19 +195,14 @@ export default function MobileActivitiesAndSchedule({
                     {crewNames.length > 0 && <> · Crew: {crewNames.join(', ')}</>}
                   </div>
                   {hasAvgErr && (
-                    <div style={{ fontSize: 12, fontWeight: 600, color: act.details?.verdict === 'Passed' ? 'var(--ok-fg)' : 'var(--danger)' }}>
+                    <div className={act.details?.verdict === 'Passed' ? 'x-5ea41a' : 'x-c8d5b6'}>
                       Meter Test: {String(avgErr)}% ({String(act.details?.verdict ?? '')} · {String(act.details?.recommendation ?? '')})
                     </div>
                   )}
                   {act.notes && <div className="u-color-var-text-font-size-12-5px">{act.notes}</div>}
                   {reviewer && (
                     <div
-                      className="row-xs"
-                      style={{
-                        fontSize: 11.5,
-                        fontWeight: 700,
-                        color: reviewer.action === 'verified' ? 'var(--ok-fg)' : 'var(--danger)',
-                      }}
+                      className={`row-xs ${reviewer.action === 'verified' ? 'x-d220ed' : 'x-e4d00e'}`}
                     >
                       {reviewer.action === 'verified' ? (
                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -251,8 +246,7 @@ export default function MobileActivitiesAndSchedule({
                       {canEditActivity(act, userId, role === 'admin', operatorId) && (
                         <button
                           type="button"
-                          className={act.status === 'flagged' ? 'btn btn-primary' : 'btn'}
-                          style={{ padding: '2px 10px', fontSize: 12 }}
+                          className={`${act.status === 'flagged' ? 'btn btn-primary' : 'btn'} x-47cfec`}
                           onClick={() => onEditActivity(act)}
                         >
                           {act.status === 'flagged' ? 'Fix & Resubmit' : 'Edit'}
@@ -322,13 +316,7 @@ export default function MobileActivitiesAndSchedule({
           {scheduleList.map(({ op, shift, area, standbyType, isLeave, isRestDay, isOnDuty, isNow }) => (
             <div
               key={op.id}
-              className="card"
-              style={{
-                padding: 12,
-                display: 'grid',
-                gap: 6,
-                borderLeft: standbyType ? '4px solid var(--violet)' : undefined,
-              }}
+              className={`card ${standbyType ? 'x-8285df' : 'x-16f82a'}`}
             >
               <div className="u-185d626">
                 <div>

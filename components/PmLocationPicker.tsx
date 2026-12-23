@@ -125,11 +125,7 @@ export default function PmLocationPicker({
         <label htmlFor="pm-loc-combobox" className="u-font-size-13px">
           Locations / areas{' '}
           <span
-            style={{
-              fontSize: 11.5,
-              color: scopeLabel ? 'var(--teal)' : 'var(--text-muted)',
-              fontWeight: scopeLabel ? 600 : 400,
-            }}
+            className={scopeLabel ? 'x-0a2a0c' : 'x-04e00c'}
           >
             ({scopeLabel ?? 'saved list only'})
           </span>
@@ -154,18 +150,7 @@ export default function PmLocationPicker({
             return (
               <span
                 key={loc}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 5,
-                  padding: '3px 8px',
-                  borderRadius: 999,
-                  fontSize: 12,
-                  fontWeight: 600,
-                  background: isLegacyOnly ? 'var(--warn-bg)' : 'var(--info-bg)',
-                  color: isLegacyOnly ? 'var(--warn-fg)' : 'var(--info-fg)',
-                  border: isLegacyOnly ? '1px solid var(--warn-border)' : '1px solid var(--info-border)',
-                }}
+                className={isLegacyOnly ? 'x-f76859' : 'x-31ac15'}
               >
                 <span>
                   {loc}
@@ -240,22 +225,7 @@ export default function PmLocationPicker({
                       pickOption(opt.name);
                       inputRef.current?.focus();
                     }}
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      gap: 8,
-                      width: '100%',
-                      textAlign: 'left',
-                      padding: '6px 9px',
-                      borderRadius: 6,
-                      border: 'none',
-                      cursor: 'pointer',
-                      background: active ? 'var(--surface-hover)' : 'transparent',
-                      color: 'var(--text)',
-                      fontSize: 12.5,
-                      fontWeight: 600,
-                    }}
+                    className={active ? 'x-19939b' : 'x-bfc8b2'}
                   >
                     <span>{opt.name}</span>
                     <span className="x-4bdc3d">

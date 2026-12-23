@@ -276,8 +276,7 @@ export default function SetupReferenceTabs({
               </td>
               <td style={{ ...SETUP_CELL_STYLE, whiteSpace: 'nowrap' }}>
                 <button
-                  className={`btn ${dirty.has(`s${i}`) ? 'btn-primary' : ''}`}
-                  style={{ padding: '4px 9px' }}
+                  className={`${`btn ${dirty.has(`s${i}`) ? 'btn-primary' : ''}`} x-e60710`}
                   disabled={!s.code.trim() || busy === `s${i}`}
                   onClick={() => saveRow('shift_types', s, i, `s${i}`, setShifts)}
                 >
@@ -363,8 +362,7 @@ export default function SetupReferenceTabs({
             </td>
             <td style={{ ...SETUP_CELL_STYLE, whiteSpace: 'nowrap' }}>
               <button
-                className={`btn ${dirty.has(`a${i}`) ? 'btn-primary' : ''}`}
-                style={{ padding: '4px 9px' }}
+                className={`${`btn ${dirty.has(`a${i}`) ? 'btn-primary' : ''}`} x-e60710`}
                 disabled={!a.code.trim() || busy === `a${i}`}
                 onClick={() => saveRow('area_codes', a, i, `a${i}`, setAreas)}
               >

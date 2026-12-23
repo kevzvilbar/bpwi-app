@@ -363,16 +363,7 @@ export default function PmCompleteModal({
 
         {/* Live Credit Summary */}
         <div
-          style={{
-            padding: '8px 10px',
-            borderRadius: 8,
-            border: '1px solid var(--border-light)',
-            background: selectedIds.length === 0 ? 'var(--danger-bg)' : 'var(--info-bg)',
-            color: selectedIds.length === 0 ? 'var(--danger-fg)' : 'var(--info-fg)',
-            fontSize: 12,
-            display: 'grid',
-            gap: 2,
-          }}
+          className={selectedIds.length === 0 ? 'x-b7188a' : 'x-2c0e73'}
         >
           {selectedIds.length === 0 ? (
             <strong>Select at least one operator who performed this task.</strong>

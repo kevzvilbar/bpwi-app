@@ -145,12 +145,7 @@ export default function InventoryLedgerTab(p: InventoryLedgerTabProps) {
                       <div className="text-secondary-xs">{it?.name ?? 'Unknown item'}</div>
                     </div>
                     <div
-                      className="tabular-nums font-bold"
-                      style={{
-                        fontSize: 14,
-                        color: isPositive ? 'var(--ok-fg)' : 'var(--danger)',
-                        whiteSpace: 'nowrap',
-                      }}
+                      className={`tabular-nums font-bold ${isPositive ? 'x-f69a41' : 'x-1f0d5e'}`}
                     >
                       {isPositive ? '+' : ''}
                       {formatInventoryQtyWithPack(Number(m.quantity_delta), it)}
@@ -224,13 +219,7 @@ export default function InventoryLedgerTab(p: InventoryLedgerTabProps) {
                         </Badge>
                       </td>
                       <td
-                        className="tabular-nums"
-                        style={{
-                          textAlign: 'right',
-                          fontWeight: 700,
-                          color: isPositive ? 'var(--ok-fg)' : 'var(--danger)',
-                          whiteSpace: 'nowrap',
-                        }}
+                        className={`tabular-nums ${isPositive ? 'x-d9d0ec' : 'x-60a471'}`}
                       >
                         {isPositive ? '+' : ''}
                         {formatInventoryQtyWithPack(Number(m.quantity_delta), it)}

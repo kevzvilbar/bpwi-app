@@ -44,11 +44,6 @@ const EMPTY_FOOTPRINT = {
   firstTimestamp: null as string | null,
   lastTimestamp: null as string | null,
 };
-const MUTED_BOX_STYLE = {
-  borderRadius: 8,
-  background: 'var(--surface-muted)',
-  border: '1px solid var(--border)',
-};
 
 function saveHqToStorage(enabled: boolean, label: string, latStr: string, lngStr: string) {
   const coords = parseLatLngPair(latStr, lngStr);
@@ -327,7 +322,7 @@ export default function ActivitiesRoutesTab(p: {
               </select>
             </label>
           ) : (
-            <div className="card-pad-xs text-sm" style={{ ...MUTED_BOX_STYLE, minHeight: 38, display: 'flex', alignItems: 'center' }}>
+            <div className="card-pad-xs text-sm x-849a0e">
               Viewing your route: <b>{selectedOp?.full_name ?? 'Unlinked Operator Account'}</b>
             </div>
           )}

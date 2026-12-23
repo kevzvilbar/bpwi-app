@@ -560,18 +560,8 @@ export default function JobOrdersTab({
                     <button
                       key={op.id}
                       type="button"
-                      className="chip-btn"
+                      className={`chip-btn ${sel ? 'x-52791f' : 'x-7f8a8f'}`}
                       onClick={() => setJoAssignedOps((prev) => (sel ? prev.filter((x) => x !== op.id) : [...prev, op.id]))}
-                      style={{
-                        padding: '3px 9px',
-                        borderRadius: 999,
-                        fontSize: 11.5,
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                        border: sel ? '1.5px solid var(--primary)' : '1px solid var(--border)',
-                        background: sel ? 'var(--primary)' : 'var(--surface-muted)',
-                        color: sel ? 'var(--primary-fg)' : 'var(--text)',
-                      }}
                     >
                       {sel ? '✓ ' : '+ '}{op.full_name}
                     </button>

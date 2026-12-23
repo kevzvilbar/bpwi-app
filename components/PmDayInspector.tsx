@@ -225,13 +225,7 @@ export default function PmDayInspector({
                           return (
                             <span
                               key={id}
-                              style={{
-                                background: isSub ? 'var(--warn-bg)' : 'var(--info-bg)',
-                                color: isSub ? 'var(--warn-fg)' : 'var(--info-fg)',
-                                borderRadius: 999,
-                                padding: '1px 7px',
-                                fontWeight: 700,
-                              }}
+                              className={isSub ? 'x-e96392' : 'x-0ca33d'}
                             >
                               {op?.full_name ?? id}
                               {isSub ? ' · Sub' : ''}

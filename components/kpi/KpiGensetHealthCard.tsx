@@ -103,8 +103,7 @@ export default function KpiGensetHealthCard({ gensetLogs, gensetHealthCounts, ge
                 <td>{g.cause}</td>
                 <td className="tabular-nums text-right u-white-space-nowrap">{g.initialFuel ?? '—'}</td>
                 <td
-                  className="tabular-nums text-right"
-                  style={{ whiteSpace: 'nowrap', color: g.refilledLiters !== null ? 'var(--ok-fg)' : undefined, fontWeight: g.refilledLiters !== null ? 700 : undefined }}
+                  className={`tabular-nums text-right ${g.refilledLiters !== null ? 'x-1c71d5' : 'x-93c6e1'}`}
                 >
                   {g.refilledLiters !== null ? `+${g.refilledLiters}` : '—'}
                 </td>
@@ -155,8 +154,7 @@ export default function KpiGensetHealthCard({ gensetLogs, gensetHealthCounts, ge
               <div>
                 <div className="text-secondary-xs">Refilled (L)</div>
                 <div
-                  className="font-bold tabular-nums"
-                  style={{ color: g.refilledLiters !== null ? 'var(--ok-fg)' : undefined }}
+                  className={`font-bold tabular-nums ${g.refilledLiters !== null ? 'x-c1ec6f' : 'x-da39a3'}`}
                 >
                   {g.refilledLiters !== null ? `+${g.refilledLiters}` : '—'}
                 </div>

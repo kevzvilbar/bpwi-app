@@ -467,3 +467,140 @@
 .x-5a28ff:not(#x) { display: flex; gap: 8px; flex: 1 1 200px; justify-content: flex-end; flex-wrap: wrap; } /* Skeleton.tsx */
 .x-076256:not(#x) { flex: 1 1 140px; } /* Skeleton.tsx */
 .x-78788e:not(#x) { overflow: visible; flex-shrink: 0; } /* Sparkline.tsx */
+.x-f6fa1f:not(#x) { padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; border-left: 4px solid #f59e0b; } /* page.tsx */
+.x-75a993:not(#x) { padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; border-left: 4px solid var(--border); } /* page.tsx */
+.x-085b0d:not(#x) { overflow-x: auto; min-width: 0; max-width: 100%; -webkit-overflow-scrolling: touch; } /* AccomplishmentFormSheet.tsx */
+.x-cba814:not(#x) { background: #ffffff; color: #0f172a; padding: 14px 16px 12px; border: 1px solid #cbd5e1; border-radius: 6px; min-width: 1080px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); } /* AccomplishmentFormSheet.tsx */
+.x-07cf17:not(#x) { display: flex; align-items: center; gap: 14px; margin-bottom: 8px; } /* AccomplishmentFormSheet.tsx */
+.x-e2e440:not(#x) { font-size: 13px; font-weight: 800; letter-spacing: 0.02em; color: #0f172a; } /* AccomplishmentFormSheet.tsx */
+.x-bf59dd:not(#x) { font-size: 11px; font-weight: 700; margin-top: 2px; } /* AccomplishmentFormSheet.tsx */
+.x-5a7ba0:not(#x) { border-bottom: 1px solid #0f172a; padding: 0 24px 1px 6px; display: inline-block; min-width: 170px; } /* AccomplishmentFormSheet.tsx */
+.x-449d09:not(#x) { width: 4.4%; } /* AccomplishmentFormSheet.tsx */
+.x-ccdc8e:not(#x) { width: 5.6%; } /* AccomplishmentFormSheet.tsx */
+.x-4d5a0a:not(#x) { width: 2.4%; } /* AccomplishmentFormSheet.tsx */
+.x-d1a0bc:not(#x) { width: 4.8%; } /* AccomplishmentFormSheet.tsx */
+.x-73e394:not(#x) { width: 25.6%; } /* AccomplishmentFormSheet.tsx */
+.x-547fc9:not(#x) { height: 22px; } /* AccomplishmentFormSheet.tsx */
+.x-7ffe60:not(#x) { text-align: center; font-weight: 700; } /* AccomplishmentFormSheet.tsx */
+.x-c34001:not(#x) { text-align: center; white-space: nowrap; } /* AccomplishmentFormSheet.tsx */
+.x-2f8bbe:not(#x) { text-align: left; padding-left: 5px; } /* AccomplishmentFormSheet.tsx */
+.x-36f18c:not(#x) { height: 20px; } /* AccomplishmentFormSheet.tsx */
+.x-30b71b:not(#x) { font-size: 7.5px; font-weight: 600; margin-top: 4px; line-height: 1.3; color: #1e293b; } /* AccomplishmentFormSheet.tsx */
+.x-3c3c77:not(#x) { font-weight: 600; margin-bottom: 4px; } /* AccomplishmentFormSheet.tsx */
+.x-f7dd58:not(#x) { font-weight: 600; margin-bottom: 14px; } /* AccomplishmentFormSheet.tsx */
+.x-4c17c7:not(#x) { max-height: 28px; max-width: 190px; object-fit: contain; } /* AccomplishmentFormSheet.tsx */
+.x-a7e8e2:not(#x) { border-bottom: 1px solid #0f172a; padding-bottom: 2px; font-weight: 700; text-transform: uppercase; min-height: 16px; line-height: 1.3; } /* AccomplishmentFormSheet.tsx */
+.x-745d97:not(#x) { font-size: 9px; color: #475569; margin-top: 2px; } /* AccomplishmentFormSheet.tsx */
+.x-e2b654:not(#x) { text-align: right; font-size: 8.5px; color: #475569; line-height: 1.3; align-self: flex-end; } /* AccomplishmentFormSheet.tsx */
+.x-849a0e:not(#x) { border-radius: 8px; background: var(--surface-muted); border: 1px solid var(--border); min-height: 38px; display: flex; align-items: center; } /* ActivitiesRoutesTab.tsx */
+.x-f75d63:not(#x) { color: var(--danger); } /* ActivityFeedCard.tsx */
+.x-162747:not(#x) { color: var(--warn-fg); } /* ActivityFeedCard.tsx */
+.x-da39a3:not(#x) {  } /* ActivityFeedCard.tsx */
+.x-662fd5:not(#x) { background: var(--ok-bg); color: var(--ok-fg); border-bottom: 1px solid var(--border); padding: 6px 14px; font-size: 12.5px; font-weight: 600; } /* EditAccessBanner.tsx */
+.x-2d91ee:not(#x) { background: var(--info-bg); color: var(--info-fg); border-bottom: 1px solid var(--border); padding: 6px 14px; font-size: 12.5px; font-weight: 600; } /* EditAccessBanner.tsx */
+.x-f69a41:not(#x) { font-size: 14px; color: var(--ok-fg); white-space: nowrap; } /* InventoryLedgerTab.tsx */
+.x-1f0d5e:not(#x) { font-size: 14px; color: var(--danger); white-space: nowrap; } /* InventoryLedgerTab.tsx */
+.x-d9d0ec:not(#x) { text-align: right; font-weight: 700; color: var(--ok-fg); white-space: nowrap; } /* InventoryLedgerTab.tsx */
+.x-60a471:not(#x) { text-align: right; font-weight: 700; color: var(--danger); white-space: nowrap; } /* InventoryLedgerTab.tsx */
+.x-52791f:not(#x) { padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600; cursor: pointer; border: 1.5px solid var(--primary); background: var(--primary); color: var(--primary-fg); } /* JobOrdersTab.tsx */
+.x-7f8a8f:not(#x) { padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600; cursor: pointer; border: 1px solid var(--border); background: var(--surface-muted); color: var(--text); } /* JobOrdersTab.tsx */
+.x-5ea41a:not(#x) { font-size: 12px; font-weight: 600; color: var(--ok-fg); } /* MobileActivitiesAndSchedule.tsx */
+.x-d220ed:not(#x) { font-size: 11.5px; font-weight: 700; color: var(--ok-fg); } /* MobileActivitiesAndSchedule.tsx */
+.x-e4d00e:not(#x) { font-size: 11.5px; font-weight: 700; color: var(--danger); } /* MobileActivitiesAndSchedule.tsx */
+.x-47cfec:not(#x) { padding: 2px 10px; font-size: 12px; } /* MobileActivitiesAndSchedule.tsx */
+.x-8285df:not(#x) { padding: 12px; display: grid; gap: 6px; border-left: 4px solid var(--violet); } /* MobileActivitiesAndSchedule.tsx */
+.x-16f82a:not(#x) { padding: 12px; display: grid; gap: 6px; } /* MobileActivitiesAndSchedule.tsx */
+.x-b7188a:not(#x) { padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border-light); background: var(--danger-bg); color: var(--danger-fg); font-size: 12px; display: grid; gap: 2px; } /* PmCompleteModal.tsx */
+.x-2c0e73:not(#x) { padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border-light); background: var(--info-bg); color: var(--info-fg); font-size: 12px; display: grid; gap: 2px; } /* PmCompleteModal.tsx */
+.x-e96392:not(#x) { background: var(--warn-bg); color: var(--warn-fg); border-radius: 999px; padding: 1px 7px; font-weight: 700; } /* PmDayInspector.tsx */
+.x-0ca33d:not(#x) { background: var(--info-bg); color: var(--info-fg); border-radius: 999px; padding: 1px 7px; font-weight: 700; } /* PmDayInspector.tsx */
+.x-f27923:not(#x) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; } /* PmExportModal.tsx */
+.x-40b286:not(#x) { display: grid; grid-template-columns: minmax(0, 1fr) 110px; gap: 8px; } /* PmExportModal.tsx */
+.x-cddace:not(#x) { padding: 8px 10px; border-radius: 6px; background: var(--surface-muted); font-size: 12px; color: var(--danger); } /* PmExportModal.tsx */
+.x-df3dc0:not(#x) { padding: 8px 10px; border-radius: 6px; background: var(--surface-muted); font-size: 12px; color: var(--text-secondary); } /* PmExportModal.tsx */
+.x-70a875:not(#x) { padding-right: 58px; } /* PmLocationCombobox.tsx */
+.x-ae3f04:not(#x) { padding-right: 34px; } /* PmLocationCombobox.tsx */
+.x-567006:not(#x) { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 7px 9px; border-radius: 6px; border: none; cursor: pointer; background: var(--surface-hover); color: var(--text); font-size: 13px; font-weight: 700; } /* PmLocationCombobox.tsx */
+.x-6beba4:not(#x) { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 7px 9px; border-radius: 6px; border: none; cursor: pointer; background: var(--surface-hover); color: var(--text); font-size: 13px; font-weight: 600; } /* PmLocationCombobox.tsx */
+.x-bc0164:not(#x) { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 7px 9px; border-radius: 6px; border: none; cursor: pointer; background: transparent; color: var(--text); font-size: 13px; font-weight: 700; } /* PmLocationCombobox.tsx */
+.x-58b648:not(#x) { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 7px 9px; border-radius: 6px; border: none; cursor: pointer; background: transparent; color: var(--text); font-size: 13px; font-weight: 600; } /* PmLocationCombobox.tsx */
+.x-156454:not(#x) { display: grid; gap: 6px; margin-top: 4px; padding: 6px 8px; border-radius: 6px; background: var(--surface-muted); border: 1px dashed var(--teal); } /* PmLocationCombobox.tsx */
+.x-a3954d:not(#x) { display: grid; gap: 6px; margin-top: 0; padding: 6px 8px; border-radius: 6px; background: var(--surface-muted); border: 1px dashed var(--teal); } /* PmLocationCombobox.tsx */
+.x-53e869:not(#x) { display: flex; align-items: center; justify-content: flex-start; gap: 6px; width: 100%; text-align: left; padding: 6px 8px; border-radius: 6px; border: none; background: transparent; color: var(--teal); font-size: 12.5px; font-weight: 700; cursor: wait; } /* PmLocationCombobox.tsx */
+.x-4f60a5:not(#x) { display: flex; align-items: center; justify-content: flex-start; gap: 6px; width: 100%; text-align: left; padding: 6px 8px; border-radius: 6px; border: none; background: transparent; color: var(--teal); font-size: 12.5px; font-weight: 700; cursor: pointer; } /* PmLocationCombobox.tsx */
+.x-46ebcf:not(#x) { cursor: pointer; border: 1.5px solid var(--primary); background: var(--primary); color: var(--primary-fg); } /* PmLocationCombobox.tsx */
+.x-2ffc21:not(#x) { cursor: pointer; border: 1px solid var(--border); background: var(--surface-muted); color: var(--text-secondary); } /* PmLocationCombobox.tsx */
+.x-0a2a0c:not(#x) { font-size: 11.5px; color: var(--teal); font-weight: 600; } /* PmLocationPicker.tsx */
+.x-04e00c:not(#x) { font-size: 11.5px; color: var(--text-muted); font-weight: 400; } /* PmLocationPicker.tsx */
+.x-f76859:not(#x) { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--warn-bg); color: var(--warn-fg); border: 1px solid var(--warn-border); } /* PmLocationPicker.tsx */
+.x-31ac15:not(#x) { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--info-bg); color: var(--info-fg); border: 1px solid var(--info-border); } /* PmLocationPicker.tsx */
+.x-19939b:not(#x) { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 6px 9px; border-radius: 6px; border: none; cursor: pointer; background: var(--surface-hover); color: var(--text); font-size: 12.5px; font-weight: 600; } /* PmLocationPicker.tsx */
+.x-bfc8b2:not(#x) { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 6px 9px; border-radius: 6px; border: none; cursor: pointer; background: transparent; color: var(--text); font-size: 12.5px; font-weight: 600; } /* PmLocationPicker.tsx */
+.x-12210f:not(#x) { max-width: 100%; min-width: 0; } /* PmPlanner.tsx */
+.x-679b47:not(#x) { background: var(--text); color: var(--surface); border: 1px solid transparent; } /* PmPlanner.tsx */
+.x-aec1d7:not(#x) { background: var(--surface-muted); color: var(--text); border: 1px solid transparent; } /* PmPlanner.tsx */
+.x-c8e266:not(#x) { font-size: 12px; opacity: 0.88; } /* PmPlanner.tsx */
+.x-a79662:not(#x) { font-size: 12px; opacity: 0.65; } /* PmPlanner.tsx */
+.x-b67a0b:not(#x) { cursor: default; } /* PmPlanner.tsx */
+.x-f921e4:not(#x) { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; } /* PmRepeatBuilder.tsx */
+.x-59ea79:not(#x) { display: grid; grid-template-columns: 1fr; gap: 10px; } /* PmRepeatBuilder.tsx */
+.x-c0b9a0:not(#x) { border: none; padding: 2px 8px; font-size: 11px; font-weight: 700; cursor: pointer; background: var(--primary); color: var(--primary-fg); } /* PmRepeatBuilder.tsx */
+.x-f42986:not(#x) { border: none; padding: 2px 8px; font-size: 11px; font-weight: 700; cursor: pointer; background: var(--surface); color: var(--text-secondary); } /* PmRepeatBuilder.tsx */
+.x-29b467:not(#x) { padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer; border: 1px solid var(--border); background: var(--primary); color: var(--primary-fg); border-color: var(--primary); } /* PmRepeatBuilder.tsx */
+.x-7f64df:not(#x) { padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer; border: 1px solid var(--border); background: var(--surface); color: var(--text-secondary); border-color: var(--border); } /* PmRepeatBuilder.tsx */
+.x-5c9c32:not(#x) { padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer; border: 1px solid var(--border); background: var(--surface-muted); color: var(--text-secondary); border-color: var(--border); } /* PmRepeatBuilder.tsx */
+.x-b950ba:not(#x) { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--primary); background: var(--primary); color: var(--primary-fg); font-size: 11.5px; font-weight: 800; cursor: pointer; } /* PmRepeatBuilder.tsx */
+.x-2954ca:not(#x) { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--border); background: var(--surface); color: var(--text-secondary); font-size: 11.5px; font-weight: 800; cursor: pointer; } /* PmRepeatBuilder.tsx */
+.x-6279ca:not(#x) { padding: 2px 7px; border-radius: 5px; font-size: 11px; font-weight: 600; border: 1px solid var(--warn-border); background: var(--warn-bg); color: var(--warn-fg); } /* PmRepeatBuilder.tsx */
+.x-05e49c:not(#x) { padding: 2px 7px; border-radius: 5px; font-size: 11px; font-weight: 600; border: 1px solid var(--border); background: var(--surface); color: var(--text); } /* PmRepeatBuilder.tsx */
+.x-046461:not(#x) { font-size: 13px; margin: 10px 0 0; color: var(--danger); } /* RosterModals.tsx */
+.x-e10008:not(#x) { font-size: 13px; margin: 10px 0 0; color: var(--ok-fg); } /* RosterModals.tsx */
+.x-2a0fcc:not(#x) { border-bottom: 1px solid var(--border); background: var(--info-bg); cursor: pointer; } /* RouteStopsList.tsx */
+.x-47ee3d:not(#x) { border-bottom: 1px solid var(--border); cursor: pointer; } /* RouteStopsList.tsx */
+.x-aa9c88:not(#x) { padding: 10px; display: grid; gap: 6px; background: var(--info-bg); cursor: pointer; } /* RouteStopsList.tsx */
+.x-3c5fad:not(#x) { padding: 10px; display: grid; gap: 6px; background: var(--surface-muted); cursor: pointer; } /* RouteStopsList.tsx */
+.x-97caeb:not(#x) { padding: 7px 8px; text-align: right; color: var(--warn-fg); font-weight: 700; white-space: nowrap; } /* RoutesTeamOverview.tsx */
+.x-aabfeb:not(#x) { padding: 7px 8px; text-align: right; color: var(--text-secondary); font-weight: 400; white-space: nowrap; } /* RoutesTeamOverview.tsx */
+.x-24ab96:not(#x) { padding: 10px; display: grid; gap: 8px; background: var(--info-bg); cursor: pointer; } /* RoutesTeamOverview.tsx */
+.x-2fb77a:not(#x) { padding: 10px; display: grid; gap: 8px; background: var(--surface-muted); cursor: pointer; } /* RoutesTeamOverview.tsx */
+.x-e60710:not(#x) { padding: 4px 9px; } /* SetupReferenceTabs.tsx */
+.x-308d11:not(#x) { width: 100%; height: 120px; touch-action: none; display: block; cursor: not-allowed; } /* SignatureCaptureControl.tsx */
+.x-3622f4:not(#x) { width: 100%; height: 120px; touch-action: none; display: block; cursor: crosshair; } /* SignatureCaptureControl.tsx */
+.x-eba8ef:not(#x) { cursor: not-allowed; } /* SignatureCaptureControl.tsx */
+.x-c86634:not(#x) { padding: 10px; display: grid; gap: 8px; background: var(--surface); border-color: var(--accent); } /* TankCleaningFields.tsx */
+.x-feb51b:not(#x) { display: grid; gap: 3px; font-size: 11.5px; color: var(--text-secondary); max-width: 320px; } /* TankCleaningFields.tsx */
+.x-0e9e88:not(#x) { display: grid; gap: 3px; font-size: 11.5px; color: var(--text-secondary); max-width: 240px; } /* TankCleaningFields.tsx */
+.x-6d2e67:not(#x) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; align-items: end; } /* WellPulloutFields.tsx */
+.x-df1968:not(#x) { display: grid; grid-template-columns: repeat(auto-fit, minmax(105px, 1fr)); gap: 6px; align-items: end; } /* WellPulloutFields.tsx */
+.x-896b70:not(#x) { display: inline-block; width: 10px; height: 10px; border: 1px solid #0f172a; line-height: 9px; font-weight: 800; font-size: 8px; background: #0f172a; color: #ffffff; } /* WellPulloutReportSheet.tsx */
+.x-6af0d7:not(#x) { display: inline-block; width: 10px; height: 10px; border: 1px solid #0f172a; line-height: 9px; font-weight: 800; font-size: 8px; background: #ffffff; color: #0f172a; } /* WellPulloutReportSheet.tsx */
+.x-af5bb0:not(#x) { font-weight: 500; } /* WellPulloutReportSheet.tsx */
+.x-f9f7e9:not(#x) { color: #334155; font-weight: 600; padding-left: 10px; } /* WellPulloutReportSheet.tsx */
+.x-3cd781:not(#x) { color: #334155; font-weight: 600; padding-left: 0; } /* WellPulloutReportSheet.tsx */
+.x-bb27b9:not(#x) { padding: 14px; } /* DutyMatrixSection.tsx */
+.x-966836:not(#x) { padding: 8px 12px; } /* DutyMatrixSection.tsx */
+.x-24fce7:not(#x) { background: var(--dot-ok); } /* DutyMatrixSection.tsx */
+.x-7f9560:not(#x) { background: var(--dot-warn); } /* DutyMatrixSection.tsx */
+.x-e4ae86:not(#x) { padding: 8px 10px; background: var(--surface-hover); border-color: var(--accent); } /* DutyMatrixSection.tsx */
+.x-55d73d:not(#x) { padding: 8px 10px; background: var(--surface); border-color: var(--border-light); } /* DutyMatrixSection.tsx */
+.x-a002c8:not(#x) { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 8px; } /* GensetListCard.tsx */
+.x-b97710:not(#x) { display: grid; grid-template-columns: 1fr; gap: 8px; } /* GensetListCard.tsx */
+.x-3e06b3:not(#x) { color: var(--text); } /* InventorySitesAndItemsTabs.tsx */
+.x-1c71d5:not(#x) { white-space: nowrap; color: var(--ok-fg); font-weight: 700; } /* KpiGensetHealthCard.tsx */
+.x-93c6e1:not(#x) { white-space: nowrap; } /* KpiGensetHealthCard.tsx */
+.x-bbdb20:not(#x) { margin-left: 4px; font-size: 11px; color: var(--ok-fg); } /* KpiOperatorScorecard.tsx */
+.x-0343fc:not(#x) { margin-left: 4px; font-size: 11px; color: var(--warn-fg); } /* KpiOperatorScorecard.tsx */
+.x-955579:not(#x) { margin-left: 4px; font-size: 11px; color: var(--danger); } /* KpiOperatorScorecard.tsx */
+.x-3cfa1c:not(#x) { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 6px; font-size: 12px; cursor: pointer; border: 1px solid var(--primary); background: var(--info-bg); } /* NwrbPrintModal.tsx */
+.x-0bff34:not(#x) { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 6px; font-size: 12px; cursor: pointer; border: 1px solid var(--border); background: var(--surface-muted); } /* NwrbPrintModal.tsx */
+.x-154c75:not(#x) { padding: 8px 10px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border-light); opacity: 1; display: grid; gap: 6px; } /* PaviaPlantConfigModal.tsx */
+.x-e10129:not(#x) { padding: 8px 10px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border-light); opacity: 0.68; display: grid; gap: 6px; } /* PaviaPlantConfigModal.tsx */
+.x-69855d:not(#x) { padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; background: var(--ok-bg); color: var(--ok-fg); border: 1px solid var(--ok-border); } /* PmTaskEditorModal.tsx */
+.x-26056a:not(#x) { padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; background: var(--warn-bg); color: var(--warn-fg); border: 1px solid var(--warn-border); } /* PmTaskEditorModal.tsx */
+.x-15cb7c:not(#x) { display: inline-flex; align-items: center; gap: 4px; margin: 2px 10px 2px 0; color: var(--danger); font-weight: 700; } /* PmTaskEditorModal.tsx */
+.x-3cfd18:not(#x) { display: inline-flex; align-items: center; gap: 4px; margin: 2px 10px 2px 0; } /* PmTaskEditorModal.tsx */
+.x-14cd34:not(#x) { display: inline-flex; align-items: center; gap: 4px; margin: 2px 10px 2px 0; color: var(--warn-fg); font-weight: 700; } /* PmTaskEditorModal.tsx */
+.x-536ff5:not(#x) { padding: 5px 8px; border-radius: 6px; background: var(--surface-muted); cursor: pointer; font-size: 12.5px; } /* BulkAccomplishmentPrintModal.tsx */
+.x-426505:not(#x) { padding: 5px 8px; border-radius: 6px; background: transparent; cursor: pointer; font-size: 12.5px; } /* BulkAccomplishmentPrintModal.tsx */
+.x-d882a3:not(#x) { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 7px 10px; border-radius: 6px; background: var(--warn-bg); color: var(--warn-fg); border: 1px solid var(--warn-border); font-size: 12px; font-weight: 600; cursor: default; } /* MyShiftReportPanel.tsx */
+.x-4db5f2:not(#x) { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 7px 10px; border-radius: 6px; background: var(--warn-bg); color: var(--warn-fg); border: 1px solid var(--warn-border); font-size: 12px; font-weight: 600; cursor: pointer; } /* MyShiftReportPanel.tsx */

@@ -161,7 +161,7 @@ export function RosterImportJsonModal({
         <input type="file" accept=".json,application/json" onChange={onFileChange} disabled={importing} />
         {importing && <p className="x-ab57f6">Importing…</p>}
         {importStatus && (
-          <p style={{ fontSize: 13, margin: '10px 0 0', color: importStatus.startsWith('Error:') ? 'var(--danger)' : 'var(--ok-fg)' }}>
+          <p className={importStatus.startsWith('Error:') ? 'x-046461' : 'x-e10008'}>
             {importStatus}
           </p>
         )}

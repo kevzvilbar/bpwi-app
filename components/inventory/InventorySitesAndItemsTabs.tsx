@@ -254,8 +254,7 @@ export function InventorySitesTab(p: InventorySitesTabProps) {
                               <div className="stock-meter-wrap">
                                 <div className="row-between u-gap-6px">
                                   <span
-                                    className="tabular-nums font-bold"
-                                    style={{ color: b.status === 'discrepancy' ? 'var(--danger)' : 'var(--text)' }}
+                                    className={`tabular-nums font-bold ${b.status === 'discrepancy' ? 'x-f75d63' : 'x-3e06b3'}`}
                                   >
                                     {formatInventoryQtyWithPack(b.balance, b.item)}
                                   </span>

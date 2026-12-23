@@ -100,7 +100,7 @@ export default function KpiOperatorScorecard({ periodDays, operatorRows }: KpiOp
                   >
                     {r.donePms}/{r.assignedPms}{' '}
                     {r.pmCompliance !== null && (
-                      <span className="font-bold" style={{ marginLeft: 4, fontSize: 11, color: r.pmCompliance >= 80 ? 'var(--ok-fg)' : 'var(--warn-fg)' }}>
+                      <span className={`font-bold ${r.pmCompliance >= 80 ? 'x-bbdb20' : 'x-0343fc'}`}>
                         ({r.pmCompliance}%)
                       </span>
                     )}
@@ -112,7 +112,7 @@ export default function KpiOperatorScorecard({ periodDays, operatorRows }: KpiOp
                   <td className="tabular-nums text-right u-white-space-nowrap">
                     {r.avgTatHours !== null ? `${r.avgTatHours}h` : '—'}
                     {r.onTimePct !== null && (
-                      <span className="font-bold" style={{ marginLeft: 4, fontSize: 11, color: r.onTimePct >= 80 ? 'var(--ok-fg)' : 'var(--danger)' }}>
+                      <span className={`font-bold ${r.onTimePct >= 80 ? 'x-bbdb20' : 'x-955579'}`}>
                         ({r.onTimePct}%)
                       </span>
                     )}
@@ -192,7 +192,7 @@ export default function KpiOperatorScorecard({ periodDays, operatorRows }: KpiOp
                   <div className="font-bold tabular-nums">
                     {r.donePms}/{r.assignedPms}
                     {r.pmCompliance !== null && (
-                      <span style={{ marginLeft: 4, fontSize: 11, color: r.pmCompliance >= 80 ? 'var(--ok-fg)' : 'var(--warn-fg)' }}>
+                      <span className={r.pmCompliance >= 80 ? 'x-bbdb20' : 'x-0343fc'}>
                         {r.pmCompliance}%
                       </span>
                     )}
@@ -212,7 +212,7 @@ export default function KpiOperatorScorecard({ periodDays, operatorRows }: KpiOp
                     <div className="font-bold tabular-nums">
                       {r.avgTatHours !== null ? `${r.avgTatHours}h` : '—'}
                       {r.onTimePct !== null && (
-                        <span style={{ marginLeft: 4, fontSize: 11, color: r.onTimePct >= 80 ? 'var(--ok-fg)' : 'var(--danger)' }}>
+                        <span className={r.onTimePct >= 80 ? 'x-bbdb20' : 'x-955579'}>
                           {r.onTimePct}%
                         </span>
                       )}

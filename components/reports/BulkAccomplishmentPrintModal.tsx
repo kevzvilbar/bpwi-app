@@ -336,14 +336,7 @@ export default function BulkAccomplishmentPrintModal({
                 return (
                   <label
                     key={r.id}
-                    className="row-between-wrap"
-                    style={{
-                      padding: '5px 8px',
-                      borderRadius: 6,
-                      background: checked ? 'var(--surface-muted)' : 'transparent',
-                      cursor: 'pointer',
-                      fontSize: 12.5,
-                    }}
+                    className={`row-between-wrap ${checked ? 'x-536ff5' : 'x-426505'}`}
                   >
                     <span className="row-sm x-2cd52a">
                       <input

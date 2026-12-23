@@ -111,22 +111,11 @@ function StatusCheck({ checked, label }: { checked: boolean; label: string }) {
   return (
     <span className="x-0e4e31">
       <span
-        className="text-center"
-        style={{
-          display: 'inline-block',
-          width: 10,
-          height: 10,
-          border: '1px solid #0f172a',
-          lineHeight: '9px',
-          fontWeight: 800,
-          fontSize: 8,
-          background: checked ? '#0f172a' : '#ffffff',
-          color: checked ? '#ffffff' : '#0f172a',
-        }}
+        className={`text-center ${checked ? 'x-896b70' : 'x-6af0d7'}`}
       >
         {checked ? '✓' : ''}
       </span>
-      <span style={{ fontWeight: checked ? 800 : 500 }}>{label}</span>
+      <span className={checked ? 'x-6b1af0' : 'x-af5bb0'}>{label}</span>
     </span>
   );
 }
@@ -152,7 +141,7 @@ function UnderlinedRow({
         lineHeight: 1.35,
       }}
     >
-      <span style={{ color: '#334155', fontWeight: 600, paddingLeft: indent ? 10 : 0 }}>{label}</span>
+      <span className={indent ? 'x-f9f7e9' : 'x-3cd781'}>{label}</span>
       <span style={{ ...S.underlineSpan, textTransform: uppercase ? 'uppercase' : 'none' }}>{value || ''}</span>
       {showUnitCol && <span className="x-9148e3">{suffix}</span>}
     </div>

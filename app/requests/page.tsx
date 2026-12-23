@@ -220,16 +220,7 @@ export default async function RequestsPage() {
       {profile.isAdmin && (
         <div className="x-89ab1a">
           <div
-            className="card"
-            style={{
-              padding: '10px 14px',
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              gap: 10,
-              flexWrap: 'wrap',
-              borderLeft: profile.pendingUsersCount > 0 ? '4px solid #f59e0b' : '4px solid var(--border)',
-            }}
+            className={`card ${profile.pendingUsersCount > 0 ? 'x-f6fa1f' : 'x-75a993'}`}
           >
             <span className="u-font-size-13px">
               {profile.pendingUsersCount > 0 ? (

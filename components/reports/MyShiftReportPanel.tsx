@@ -188,7 +188,7 @@ export default function MyShiftReportPanel(p: Props) {
             {p.activeReportForMy?.is_sample && <SampleBadge expiresAt={p.activeReportForMy.sample_expires_at} />}
           </div>
         ) : p.canLogSample && (
-          <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', padding: '7px 10px', borderRadius: 6, background: 'var(--warn-bg)', color: 'var(--warn-fg)', border: '1px solid var(--warn-border)', fontSize: 12, fontWeight: 600, cursor: p.editingId || p.isLocked ? 'default' : 'pointer' }}>
+          <label className={p.editingId || p.isLocked ? 'x-d882a3' : 'x-4db5f2'}>
             <span className="x-3e5458">
               <input
                 type="checkbox"

@@ -63,8 +63,7 @@ export default function AccomplishmentFormSheet({
         <p className="report-scroll-hint no-print">Swipe horizontally to inspect the full BPEMS-F-002 form.</p>
       )}
       <div
-        className="bpems-sheet-wrap"
-        style={{ overflowX: 'auto', minWidth: 0, maxWidth: '100%', WebkitOverflowScrolling: 'touch' }}
+        className="bpems-sheet-wrap x-085b0d"
       >
         {isSample && <SamplePrintWatermark />}
       <style>{`
@@ -111,27 +110,18 @@ export default function AccomplishmentFormSheet({
       `}</style>
 
       <div
-        className="bpems-sheet"
-        style={{
-          background: '#ffffff',
-          color: '#0f172a',
-          padding: '14px 16px 12px',
-          border: '1px solid #cbd5e1',
-          borderRadius: 6,
-          minWidth: 1080,
-          boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
-        }}
+        className="bpems-sheet x-cba814"
       >
         {/* Header */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 8 }}>
+        <div className="x-07cf17">
           <Image src="/bpwi-logo.svg" alt="BPWI Logo" className="bpems-logo" width={52} height={36} unoptimized loading="eager" />
           <div>
-            <div style={{ fontSize: 13, fontWeight: 800, letterSpacing: '0.02em', color: '#0f172a' }}>
+            <div className="x-e2e440">
               {FORM_TITLE}
             </div>
-            <div style={{ fontSize: 11, fontWeight: 700, marginTop: 2 }}>
+            <div className="x-bf59dd">
               DATE:{' '}
-              <span style={{ borderBottom: '1px solid #0f172a', padding: '0 24px 1px 6px', display: 'inline-block', minWidth: 170 }}>
+              <span className="x-5a7ba0">
                 {formattedHeaderDate}
               </span>
             </div>
@@ -155,17 +145,17 @@ export default function AccomplishmentFormSheet({
               <col key={`proj-${i}`} style={{ width: w }} />
             ))}
             {/* OTHERS (SPECIFY) */}
-            <col style={{ width: '4.4%' }} />
+            <col className="x-449d09" />
             {/* LOCATION: PROJECT, PH, BLK, LOT (12.8% total) */}
-            <col style={{ width: '5.6%' }} />
-            <col style={{ width: '2.4%' }} />
-            <col style={{ width: '2.4%' }} />
-            <col style={{ width: '2.4%' }} />
+            <col className="x-ccdc8e" />
+            <col className="x-4d5a0a" />
+            <col className="x-4d5a0a" />
+            <col className="x-4d5a0a" />
             {/* TIME: STARTED, FINISHED (9.6% total) */}
-            <col style={{ width: '4.8%' }} />
-            <col style={{ width: '4.8%' }} />
+            <col className="x-d1a0bc" />
+            <col className="x-d1a0bc" />
             {/* REMARKS (25.6% total -> 100.0% sum) */}
-            <col style={{ width: '25.6%' }} />
+            <col className="x-73e394" />
           </colgroup>
           <thead>
             <tr>
@@ -193,7 +183,7 @@ export default function AccomplishmentFormSheet({
           </thead>
           <tbody>
             {entries.map((row) => (
-              <tr key={row.id} style={{ height: 22 }}>
+              <tr key={row.id} className="x-547fc9">
                 {TECHNICAL_COLUMNS.map((c) => (
                   <td key={c.id} className="bpems-chk">
                     {row.column_id === c.id ? '✓' : ''}
@@ -204,20 +194,20 @@ export default function AccomplishmentFormSheet({
                     {row.column_id === c.id ? '✓' : ''}
                   </td>
                 ))}
-                <td style={{ textAlign: 'center', fontWeight: 700 }}>
+                <td className="x-7ffe60">
                   {!row.column_id ? row.others_specify : ''}
                 </td>
-                <td style={{ textAlign: 'center' }}>{row.location_project}</td>
-                <td style={{ textAlign: 'center' }}>{row.location_ph}</td>
-                <td style={{ textAlign: 'center' }}>{row.location_blk}</td>
-                <td style={{ textAlign: 'center' }}>{row.location_lot}</td>
-                <td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>{row.time_started}</td>
-                <td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>{row.time_finished}</td>
-                <td style={{ textAlign: 'left', paddingLeft: 5 }}>{row.remarks}</td>
+                <td className="x-72a68a">{row.location_project}</td>
+                <td className="x-72a68a">{row.location_ph}</td>
+                <td className="x-72a68a">{row.location_blk}</td>
+                <td className="x-72a68a">{row.location_lot}</td>
+                <td className="x-c34001">{row.time_started}</td>
+                <td className="x-c34001">{row.time_finished}</td>
+                <td className="x-2f8bbe">{row.remarks}</td>
               </tr>
             ))}
             {emptyRows.map((_, idx) => (
-              <tr key={`empty-${idx}`} style={{ height: 20 }}>
+              <tr key={`empty-${idx}`} className="x-36f18c">
                 {Array.from({ length: 22 }).map((__, cIdx) => (
                   <td key={cIdx}>&nbsp;</td>
                 ))}
@@ -227,58 +217,58 @@ export default function AccomplishmentFormSheet({
         </table>
 
         {/* Footer Note */}
-        <div style={{ fontSize: 7.5, fontWeight: 600, marginTop: 4, lineHeight: 1.3, color: '#1e293b' }}>
+        <div className="x-30b71b">
           {FORM_FOOTER_NOTE}
         </div>
 
         {/* Sign-offs & Form Code */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, marginTop: 18, fontSize: 10 }}>
           <div style={{ width: 265 }}>
-            <div style={{ fontWeight: 600, marginBottom: preparedSignatureUrl || checkedSignatureUrl ? 4 : 14 }}>Prepared by:</div>
+            <div className={preparedSignatureUrl || checkedSignatureUrl ? 'x-3c3c77' : 'x-f7dd58'}>Prepared by:</div>
             {(preparedSignatureUrl || checkedSignatureUrl) && (
               <div style={{ height: 30, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', marginBottom: 2 }}>
                 {preparedSignatureUrl && (
                   <RawImage
                     src={preparedSignatureUrl}
                     alt={`${preparedByName || 'Prepared by'} signature`}
-                    style={{ maxHeight: 28, maxWidth: 190, objectFit: 'contain' }}
+                    className="x-4c17c7"
                   />
                 )}
               </div>
             )}
-            <div style={{ borderBottom: '1px solid #0f172a', paddingBottom: 2, fontWeight: 700, textTransform: 'uppercase', minHeight: 16, lineHeight: 1.3 }}>
+            <div className="x-a7e8e2">
               {preparedByName || '\u00A0'}
             </div>
-            <div style={{ fontSize: 9, color: '#475569', marginTop: 2 }}>
+            <div className="x-745d97">
               {preparedByTitle || 'Project & Maintenance Staff'}
               {submittedAt ? ` · Sent ${new Date(submittedAt).toLocaleString('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` : ''}
             </div>
           </div>
 
           <div style={{ width: 265 }}>
-            <div style={{ fontWeight: 600, marginBottom: preparedSignatureUrl || checkedSignatureUrl ? 4 : 14 }}>Checked by:</div>
+            <div className={preparedSignatureUrl || checkedSignatureUrl ? 'x-3c3c77' : 'x-f7dd58'}>Checked by:</div>
             {(preparedSignatureUrl || checkedSignatureUrl) && (
               <div style={{ height: 30, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', marginBottom: 2 }}>
                 {checkedSignatureUrl && (
                   <RawImage
                     src={checkedSignatureUrl}
                     alt={`${checkedByName || 'Checked by'} signature`}
-                    style={{ maxHeight: 28, maxWidth: 190, objectFit: 'contain' }}
+                    className="x-4c17c7"
                   />
                 )}
               </div>
             )}
-            <div style={{ borderBottom: '1px solid #0f172a', paddingBottom: 2, fontWeight: 700, textTransform: 'uppercase', minHeight: 16, lineHeight: 1.3 }}>
+            <div className="x-a7e8e2">
               {checkedByName || '\u00A0'}
             </div>
-            <div style={{ fontSize: 9, color: '#475569', marginTop: 2 }}>
+            <div className="x-745d97">
               {checkedByTitle || 'Project Head/Technical Head'}
               {checkedAt ? ` · Checked ${new Date(checkedAt).toLocaleString('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` : ''}
             </div>
           </div>
 
-          <div style={{ textAlign: 'right', fontSize: 8.5, color: '#475569', lineHeight: 1.3, alignSelf: 'flex-end' }}>
-            <div style={{ fontWeight: 700 }}>{FORM_CODE}</div>
+          <div className="x-e2b654">
+            <div className="x-42acb6">{FORM_CODE}</div>
             <div>{FORM_REV}</div>
           </div>
         </div>
