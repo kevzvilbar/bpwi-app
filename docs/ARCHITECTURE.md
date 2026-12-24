@@ -123,7 +123,17 @@ For a delivery drill, use an isolated staging deployment with a designated test 
   - `CRON_SECRET` — Bearer secret authenticating Vercel Cron requests to `GET /api/activities/purge-photos` and `GET /api/cron/setup-health`.
 - **Optional (Alerting, Auth, CSP & Maps):**
   - `ALERT_WEBHOOK_URL` — Server-only webhook URL (Slack, Google Chat, Discord, or generic JSON webhook) receiving operational alerts on offline-sync failures, `/api/routes/compute` `503`s, purge cron failures, and daily setup-health regressions.
+  - `NEXT_PUBLIC_VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` / `PUSH_WEBHOOK_SECRET` — Web Push (alerts while the app is closed). Generate keys with `npx web-push generate-vapid-keys`. Push stays off (the bell shows no toggle) until the public key is set. See section 4.4.
   - `NEXT_PUBLIC_ALLOW_PUBLIC_SIGNUP` — Invite-only unless set to `true` (`false` by default; `organizations.allowed_signup_domains` also restricts domains). The UI flag only hides the form: disable Supabase **Allow new users to sign up** to enforce it server-side.
   - `CSP_REPORT_ONLY` — Set `false` in production (`true` emits `Content-Security-Policy-Report-Only` for diagnostics).
   - `OSRM_BASE_URL` / `ALLOW_PUBLIC_OSRM_FALLBACK` — Optional self-hosted OSRM URL. When `OSRM_BASE_URL` is unset, public demo OSRM servers are **not** used by default: `/api/routes/compute` returns straight-line Haversine legs unless `ALLOW_PUBLIC_OSRM_FALLBACK=true` is set explicitly (see `resolveRoutingPolicy()` in `lib/route-compute-guard.ts`).
   - `NEXT_PUBLIC_MAP_STREET_TILE_URL`, `NEXT_PUBLIC_MAP_STREET_ATTRIBUTION`, `NEXT_PUBLIC_MAP_SATELLITE_TILE_URL`, `NEXT_PUBLIC_MAP_SATELLITE_ATTRIBUTION` — Custom XYZ tile templates (`{z}/{x}/{y}`) and attributions.
+
+### 4.4 Web Push (alerts while the app is closed)
+Works on the free Vercel and Supabase plans and does not need `ALERT_WEBHOOK_URL`.
+1. Apply migration `102_push_subscriptions.sql`.
+2. Generate VAPID keys (`npx web-push generate-vapid-keys`) and set `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (`mailto:…`) and a long random `PUSH_WEBHOOK_SECRET` in Vercel, then redeploy.
+3. In Supabase → Database → Webhooks, create a webhook on table `public.notifications`, event **Insert**, type HTTP Request, `POST https://<your-domain>/api/push/notify`, header `Authorization: Bearer <PUSH_WEBHOOK_SECRET>`.
+4. Each user opens the bell → **Turn on** once per device. On iPhone the app must first be added to the Home Screen.
+
+Every row inserted into `notifications` (flag/return of logs, approvals, post-shift reminders, and so on) is then also pushed to that user's devices. Dead devices (404/410, or 5 straight failures) are removed automatically. Vercel Hobby crons run at most once a day, so time-based reminders still follow the cron schedule; event-based alerts are immediate.

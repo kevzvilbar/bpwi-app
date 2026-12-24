@@ -41,7 +41,7 @@ This document is the day-one operational handover for incoming maintainers. It c
 - **Setup, env vars & local bootstrap:** [`README.md`](README.md)
 - **Security model, single-tenant architecture, RLS, triggers & RBAC matrix:** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 - **Photo retention & telemetry PII scrub policy:** [`docs/PRIVACY_AND_RETENTION.md`](docs/PRIVACY_AND_RETENTION.md)
-- **Full SQL migration index (`001`–`101`):** [`supabase/migrations/README.md`](supabase/migrations/README.md)
+- **Full SQL migration index (`001`–`102`):** [`supabase/migrations/README.md`](supabase/migrations/README.md)
 
 ---
 
@@ -49,8 +49,8 @@ This document is the day-one operational handover for incoming maintainers. It c
 
 **Release gate:** Vercel production builds run `scripts/check-db-migrations.mjs` and fail if the database is behind this repo or a schema check fails. Apply migrations, then redeploy. It needs `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SECRET_KEY` at build time. In an emergency set `SKIP_DB_CHECK=true`, redeploy, then remove it.
 
-- **Latest database migration:** [`supabase/migrations/101_pressure_far_end.sql`](supabase/migrations/101_pressure_far_end.sql)
-- **Action required before deploying frontend:** Apply migrations through `101` via `supabase db push` or the Supabase SQL Editor (full index in [`supabase/migrations/README.md`](supabase/migrations/README.md)). Recent milestone summary:
+- **Latest database migration:** [`supabase/migrations/102_push_subscriptions.sql`](supabase/migrations/102_push_subscriptions.sql)
+- **Action required before deploying frontend:** Apply migrations through `102` via `supabase db push` or the Supabase SQL Editor (full index in [`supabase/migrations/README.md`](supabase/migrations/README.md)). Recent milestone summary:
 
 | Migration(s) | Key Change & Deployment Notes |
 | --- | --- |

@@ -1,5 +1,6 @@
 'use client';
 
+import { disablePush } from '@/lib/browser/push';
 import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -246,6 +247,7 @@ export default function Nav(p: {
     setSigningOut(true);
     try {
       await clearOfflineQueues(p.userId);
+      await disablePush(); // shared devices: the next user must not receive this user's alerts
       await signOut();
       localStorage.removeItem('bpwi-last-sync');
       navigator.serviceWorker?.controller?.postMessage('CLEAR_CACHE');

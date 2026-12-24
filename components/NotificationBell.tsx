@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation';
 import { shouldRefreshNotifications } from '@/lib/notification-helpers';
 import { fetchRecentNotifications, fetchUnreadNotificationsCount, markNotificationRead, markNotificationsReadBatch, syncMyAccomplishmentReminders } from '@/lib/browser/notifications-api';
 import { type NotificationRow } from '@/lib/notifications-api';
+import { disablePush, enablePush, getPushState } from '@/lib/browser/push';
+import type { PushUiState } from '@/lib/push/client-support';
 
 const COUNT_COOLDOWN_MS = 180_000;
 const ITEMS_COOLDOWN_MS = 60_000;
@@ -17,6 +19,8 @@ export default function NotificationBell({ hasUser }: { hasUser: boolean }) {
   const [items, setItems] = useState<NotificationRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [actionError, setActionError] = useState('');
+  const [pushState, setPushState] = useState<PushUiState>('unconfigured');
+  const [pushBusy, setPushBusy] = useState(false);
   const boxRef = useRef<HTMLDivElement | null>(null);
   const lastCountFetchRef = useRef<number>(0);
   const lastItemsFetchRef = useRef<number>(0);
@@ -106,6 +110,11 @@ export default function NotificationBell({ hasUser }: { hasUser: boolean }) {
     };
   }, [open]);
 
+  useEffect(() => {
+    if (!open || !hasUser) return;
+    void getPushState().then(setPushState);
+  }, [open, hasUser]);
+
   if (!hasUser) return null;
 
   async function markRead(n: NotificationRow) {
@@ -123,6 +132,19 @@ export default function NotificationBell({ hasUser }: { hasUser: boolean }) {
     }
     setOpen(false);
     if (n.href) router.push(n.href);
+  }
+
+  async function togglePush() {
+    setPushBusy(true);
+    setActionError('');
+    if (pushState === 'on') {
+      await disablePush();
+    } else {
+      const res = await enablePush();
+      if (!res.ok && res.error) setActionError(res.error);
+    }
+    setPushState(await getPushState());
+    setPushBusy(false);
   }
 
   async function markAllRead() {
@@ -174,6 +196,29 @@ export default function NotificationBell({ hasUser }: { hasUser: boolean }) {
               </button>
             )}
           </div>
+
+          {pushState !== 'unconfigured' && pushState !== 'unsupported' && (
+            <div className="row-between-wrap u-gap-8px">
+              {pushState === 'needs-install' ? (
+                <span className="text-secondary-xs">
+                  To get alerts when the app is closed, add BPWI Ops to your Home Screen (Share → Add to Home Screen), then open it from there.
+                </span>
+              ) : pushState === 'blocked' ? (
+                <span className="text-secondary-xs">
+                  Alerts are blocked for this site. Allow notifications in your browser settings to turn them on.
+                </span>
+              ) : (
+                <>
+                  <span className="text-secondary-xs">
+                    {pushState === 'on' ? 'Alerts are on for this device.' : 'Get alerts on this device even when the app is closed.'}
+                  </span>
+                  <button type="button" className="btn btn-xs" disabled={pushBusy} onClick={() => void togglePush()}>
+                    {pushBusy ? '…' : pushState === 'on' ? 'Turn off' : 'Turn on'}
+                  </button>
+                </>
+              )}
+            </div>
+          )}
 
           {actionError && (
             <div className="text-danger-sm u-padding-4px-6px" role="alert">

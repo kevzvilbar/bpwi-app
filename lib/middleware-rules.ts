@@ -2,6 +2,8 @@ export function shouldBypassSessionAuth(pathname: string, method: string): boole
   const upper = method.toUpperCase();
   // Browser CSP violation reports can arrive from /login or expired sessions without a session cookie.
   if (pathname === '/api/csp-report' && upper === 'POST') return true;
+  // Supabase Database Webhook has no session cookie; the route verifies PUSH_WEBHOOK_SECRET itself.
+  if (pathname === '/api/push/notify' && upper === 'POST') return true;
   if (upper !== 'GET' && upper !== 'HEAD') return false;
   // PWA service worker, web manifest, and MapLibre Web Worker must never redirect to /login.
   if (

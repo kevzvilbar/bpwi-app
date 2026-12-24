@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bpwi-ops-v13';
+const CACHE_NAME = 'bpwi-ops-v14';
 const PRECACHE = ['/app-icon.svg', '/apple-touch-icon.png', '/app-icon-192.png', '/app-icon-512.png', '/manifest.webmanifest'];
 // Strict allow-list: only cache HTML for the data-free /field shell, never /mobile, phone lists, user roles, or admin reports.
 const OFFLINE_PAGE_ALLOWLIST = new Set(['/field']);
@@ -154,4 +154,40 @@ self.addEventListener('fetch', (event) => {
         ),
     );
   }
+});
+
+// --- Web Push: show alerts while the app is closed (payload built by lib/push/payload.ts) ---
+self.addEventListener('push', (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = {};
+  }
+  const title = typeof data.title === 'string' && data.title ? data.title : 'BPWI Ops';
+  const url = typeof data.url === 'string' && data.url.startsWith('/') && !data.url.startsWith('//') ? data.url : '/';
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body: typeof data.body === 'string' ? data.body : '',
+      tag: typeof data.tag === 'string' ? data.tag : undefined,
+      icon: '/app-icon-192.png',
+      badge: '/app-icon-192.png',
+      data: { url },
+    }),
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = (event.notification.data && event.notification.data.url) || '/';
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((wins) => {
+      for (const w of wins) {
+        if ('focus' in w && new URL(w.url).origin === self.location.origin) {
+          return w.focus().then((c) => ('navigate' in c ? c.navigate(url) : c));
+        }
+      }
+      return self.clients.openWindow(url);
+    }),
+  );
 });
