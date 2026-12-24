@@ -15,6 +15,7 @@ type Props = {
   openJoCount: number;
   openHighJos: number;
   paviaTodayDone: boolean;
+  paviaStatusUnknown?: boolean;
   trends?: {
     activitiesDaily?: SparklinePoint[];
     plantDistDaily?: SparklinePoint[];
@@ -56,8 +57,8 @@ export default function MonitorSummaryBand(p: Props) {
       <div className="today-summary-cell">
         <span className="today-summary-label">Plant Meter</span>
         {/* Calm status only: the "due" alarm lives in the banner above, so it is not repeated here. */}
-        <span className="today-summary-value">{p.paviaTodayDone ? 'Logged' : 'Not yet'}</span>
-        <span className={`today-summary-sub ${p.paviaTodayDone ? 'tone-ok' : ''}`}>
+        <span className="today-summary-value">{p.paviaStatusUnknown ? 'Unavailable' : p.paviaTodayDone ? 'Logged' : 'Not yet'}</span>
+        <span className={`today-summary-sub ${p.paviaTodayDone && !p.paviaStatusUnknown ? 'tone-ok' : ''}`}>
           {formatShortDayDate(p.date)}
         </span>
         {p.trends?.plantDistDaily && (

@@ -31,6 +31,7 @@ export function useActivitiesMonitorState(p: ActivitiesMonitorProps) {
   const [tab, setTab] = useState<ActivitiesTabId>(p.initialTab ?? 'monitor');
   const [activities, setActivities] = useState<DailyActivityRow[]>(p.activities);
   const [mySignature, setMySignature] = useState<string | null>(p.userSignatureData ?? null);
+  const paviaStatusUnknown = p.paviaTodayReadingLogged === null;
   const paviaTodayDone = p.paviaTodayReadingLogged ?? true;
   const canLogPaviaReadings = p.canLogActivity || p.isAdmin || p.role === 'manager';
 
@@ -469,7 +470,7 @@ export function useActivitiesMonitorState(p: ActivitiesMonitorProps) {
 
   return {
     tab, handleTabChange, navigateDate, activities, setActivities, mySignature,
-    paviaTodayDone, canLogPaviaReadings, jobOrders, setJobOrders, handovers, setHandovers,
+    paviaTodayDone, paviaStatusUnknown, canLogPaviaReadings, jobOrders, setJobOrders, handovers, setHandovers,
     pmLocations, setPmLocations, routeBases, setRouteBases,
     filterAreaId, setFilterAreaId, filterType, setFilterType, filterOpId, setFilterOpId,
     filterStatus, setFilterStatus, activityView, setActivityView,

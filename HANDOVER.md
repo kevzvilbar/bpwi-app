@@ -48,7 +48,7 @@ This document is the day-one operational handover for incoming maintainers. It c
 ## 1. Current Release State & Deployment Action Items
 
 - **Latest database migration:** [`supabase/migrations/101_pressure_far_end.sql`](supabase/migrations/101_pressure_far_end.sql)
-- **Action required before deploying frontend:** Apply migrations through `100` via `supabase db push` or the Supabase SQL Editor (full index in [`supabase/migrations/README.md`](supabase/migrations/README.md)). Recent milestone summary:
+- **Action required before deploying frontend:** Apply migrations through `101` via `supabase db push` or the Supabase SQL Editor (full index in [`supabase/migrations/README.md`](supabase/migrations/README.md)). Recent milestone summary:
 
 | Migration(s) | Key Change & Deployment Notes |
 | --- | --- |

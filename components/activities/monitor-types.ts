@@ -78,7 +78,8 @@ export type ActivitiesMonitorProps = {
   routeBases?: RouteBaseRow[];
   routeBasesTableReady?: boolean;
   canManagePmLocations?: boolean;
-  paviaTodayReadingLogged?: boolean;
+  paviaTodayReadingLogged?: boolean | null;
+  loadWarning?: string;
   facilityStatuses?: FacilityStatus[];
   trends?: {
     activitiesDaily?: SparklinePoint[];

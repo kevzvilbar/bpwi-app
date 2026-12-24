@@ -160,6 +160,7 @@ export default function ActivitiesMonitor(p: ActivitiesMonitorProps) {
         isAdmin={p.isAdmin}
         showSetupHealth={p.isAdmin && s.tab === 'monitor'}
         schemaWarning={p.schemaWarning}
+        loadWarning={p.loadWarning}
         showPaviaDue={!s.paviaTodayDone && !s.paviaReminderDismissed && (p.canLogActivity || p.canVerifyActivity)}
         canLogPavia={s.canLogPaviaReadings}
         paviaLogHref="/pavia-plant?log=1"
@@ -188,6 +189,7 @@ export default function ActivitiesMonitor(p: ActivitiesMonitorProps) {
         openJoCount={s.openJoCount}
         openHighJos={s.openHighJos}
         paviaTodayDone={s.paviaTodayDone}
+        paviaStatusUnknown={s.paviaStatusUnknown}
         trends={p.trends}
       />
 

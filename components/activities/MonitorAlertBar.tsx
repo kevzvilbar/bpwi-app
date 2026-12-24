@@ -40,6 +40,7 @@ export interface MonitorAlertBarProps {
   isAdmin: boolean;
   showSetupHealth: boolean;
   schemaWarning: string;
+  loadWarning?: string;
   showPaviaDue: boolean;
   canLogPavia: boolean;
   paviaLogHref?: string;
@@ -67,6 +68,7 @@ export default function MonitorAlertBar({
   isAdmin,
   showSetupHealth,
   schemaWarning,
+  loadWarning,
   showPaviaDue,
   canLogPavia,
   paviaLogHref = '/pavia-plant?log=1',
@@ -290,6 +292,20 @@ export default function MonitorAlertBar({
             ))}
           </ul>
         ) : undefined,
+    });
+  }
+
+  // Not dismissible: the screen stays incomplete until a reload succeeds.
+  if (loadWarning) {
+    items.push({
+      id: 'load-warning',
+      tone: 'danger',
+      priority: 0,
+      summary: (
+        <span>
+          <b>Data missing:</b> {loadWarning}
+        </span>
+      ),
     });
   }
 

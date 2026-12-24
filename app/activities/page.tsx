@@ -1,3 +1,4 @@
+import { describeFailedLoads } from '@/lib/load-errors';
 import { reviewWindowStart } from '@/lib/activity-review-queue';
 import { redirect } from 'next/navigation';
 import { deriveFacilityStatuses } from '@/lib/facility-outage';
@@ -285,8 +286,12 @@ export default async function ActivitiesPage({
   const routeBasesTableReady = !isMissingRouteBasesTableError(routeBasesRes.error);
   const routeBases: RouteBaseRow[] = routeBasesRes.error ? [] : (routeBasesRes.data ?? []);
   const paviaTableReady = !isMissingPaviaPlantTableError(paviaTodayRes.error);
-  const paviaTodayReadingLogged =
-    !paviaTableReady || Boolean(paviaTodayRes.error) || (paviaTodayRes.data ?? []).length > 0;
+  // null = unknown (query failed): show neither "Logged" nor the "due" reminder.
+  const paviaTodayReadingLogged = !paviaTableReady
+    ? true
+    : paviaTodayRes.error
+      ? null
+      : (paviaTodayRes.data ?? []).length > 0;
 
   const recentTrendRows = recentActsTrendRes.error ? [] : (recentActsTrendRes.data ?? []);
   const activitiesDaily = buildDailyCountSeries(recentTrendRows.map((r) => String(r.activity_date)));
@@ -332,6 +337,21 @@ export default async function ActivitiesPage({
       (routeBasesTableReady ? routeBasesRes.error?.message : '') ||
       '';
   }
+
+  // Errors not already covered by schemaWarning above.
+  const loadWarning = describeFailedLoads([
+    ['facility outage status', outageRes.error],
+    ['logs needing review', reviewQueueRes.error],
+    ['today\u2019s Pavia reading', paviaTableReady && paviaTodayRes.error],
+    ['accomplishment reports', dailyReportsRes.error],
+    ['adjacent-day logs', adjacentActsRes.error],
+    ['gensets', gensetsRes.error],
+    ['genset assignments', openAsgRes.error],
+    ['user profiles', profilesRes.error],
+    ['staff phone numbers', staffPhonesRes.rpcAvailable && staffPhonesRes.error],
+    ['activity trend', recentActsTrendRes.error],
+    ['plant distribution trend', paviaTableReady && paviaTrendRes.error],
+  ]);
 
   return (
     <ActivitiesMonitor
@@ -390,6 +410,7 @@ export default async function ActivitiesPage({
       trends={{ activitiesDaily, plantDistDaily }}
       facilityStatuses={deriveFacilityStatuses((outageRes.data ?? []) as Parameters<typeof deriveFacilityStatuses>[0])}
       schemaWarning={schemaWarning}
+      loadWarning={loadWarning}
     />
   );
 }

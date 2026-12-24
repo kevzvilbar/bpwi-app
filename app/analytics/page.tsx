@@ -6,6 +6,8 @@ import { resolveAnalyticsTab } from '@/lib/navigation';
 import type { ActivityProfileLookup } from '@/lib/activity-report-parameters';
 import type { ComplianceUserLinkInput } from '@/lib/accomplishment-compliance';
 import AnalyticsWorkspace from '@/components/AnalyticsWorkspace';
+import { AlertBanner } from '@/components/ui/AlertBanner';
+import { describeFailedLoads } from '@/lib/load-errors';
 
 export const dynamic = 'force-dynamic';
 
@@ -56,8 +58,17 @@ export default async function AnalyticsPage({
       ? []
       : (locationsRes.data ?? []);
 
+  const loadWarning = describeFailedLoads([
+    ['operators', opsRes.error],
+    ['user profiles', profilesRes.error],
+    ['areas', areasRes.error],
+    ['shift types', shiftsRes.error],
+    ['saved locations', !isMissingPmLocationsTableError(locationsRes.error) && locationsRes.error],
+  ]);
+
   return (
     <div className="analytics-page-wrap">
+      {loadWarning && <AlertBanner tone="danger">{loadWarning}</AlertBanner>}
       <AnalyticsWorkspace
         key={anchorDate}
         anchorDate={anchorDate}
