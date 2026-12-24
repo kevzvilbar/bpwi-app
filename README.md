@@ -8,7 +8,7 @@
    supabase link --project-ref <your-project-ref>
    supabase db push
    ```
-   (Run `supabase db push`, or run `supabase/migrations/001_init.sql` through `102_push_subscriptions.sql` in ascending order in the SQL Editor; see [`supabase/migrations/README.md`](supabase/migrations/README.md). Each deployment is **single-tenant** — one organization per Supabase project; see [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#11-single-tenant-tenancy-model).)
+   (Run `supabase db push`, or run `supabase/migrations/001_init.sql` through `103_pressure_low_notifications.sql` in ascending order in the SQL Editor; see [`supabase/migrations/README.md`](supabase/migrations/README.md). Each deployment is **single-tenant** — one organization per Supabase project; see [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#11-single-tenant-tenancy-model).)
 2. Bootstrap the organization and initial admin (sign-ups never auto-promote to `admin`):
    - First, initialize the organization in the Supabase SQL Editor:
      ```sql
@@ -115,4 +115,4 @@ To repeat the authenticated workflows in [`e2e/workflows.spec.ts`](e2e/workflows
 - [System & Security Architecture (`docs/ARCHITECTURE.md`)](docs/ARCHITECTURE.md) — App Router layout, defense-in-depth Postgres/CSP architecture, RBAC role matrix, and operations/DR runbook.
 - [Staging E2E (`docs/STAGING_E2E.md`)](docs/STAGING_E2E.md) — dedicated staging project setup, GitHub secrets, safety guard, and CI job for the authenticated workflow tests.
 - [Privacy & Data Retention (`docs/PRIVACY_AND_RETENTION.md`)](docs/PRIVACY_AND_RETENTION.md) — RA 10173 data inventory, 24h/30d/365d retention & scrubbing schedules, and admin execution guide.
-- [Supabase Migrations Index (`supabase/migrations/README.md`)](supabase/migrations/README.md) — Ordered migration guide (`001`–`102`) and RLS test conventions.
+- [Supabase Migrations Index (`supabase/migrations/README.md`)](supabase/migrations/README.md) — Ordered migration guide (`001`–`103`) and RLS test conventions.

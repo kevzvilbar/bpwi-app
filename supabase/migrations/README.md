@@ -1,6 +1,6 @@
 # Supabase Migrations (`bpwi-app`)
 
-Migrations in this folder are strictly numbered (`001`–`102`) and verified by `npm test` (`lib/__tests__/migrations.test.ts`), which checks:
+Migrations in this folder are strictly numbered (`001`–`103`) and verified by `npm test` (`lib/__tests__/migrations.test.ts`), which checks:
 - Sequential numbering with no gaps or duplicates.
 - Documentation drift: every `001`–`NNN` range and "latest migration" reference in this file, the root `README.md`, and `HANDOVER.md` matches the newest file on disk, and every `NNN_name.sql` filename they cite exists. When you add a migration, update those references in the same PR.
 - Every newly created table enables Row Level Security (`ENABLE ROW LEVEL SECURITY`).
@@ -14,7 +14,7 @@ supabase db push
 ```
 
 ### Option B — Supabase SQL Editor (Manual Fallback)
-Run each file in ascending numeric order (`001_init.sql` → `102_push_subscriptions.sql`). All migrations are written idempotently (`IF NOT EXISTS`, `CREATE OR REPLACE`, `DROP POLICY IF EXISTS`).
+Run each file in ascending numeric order (`001_init.sql` → `103_pressure_low_notifications.sql`). All migrations are written idempotently (`IF NOT EXISTS`, `CREATE OR REPLACE`, `DROP POLICY IF EXISTS`).
 
 ## Optional Local Seeds
 Org-chart structural templates do not commit employee names in migrations. To assign local directory names outside version control, copy `supabase/seeds/org_chart.example.sql` to `supabase/seeds/org_chart.local.sql` (gitignored) or assign holders in `/org-chart`.
@@ -113,3 +113,4 @@ Org-chart structural templates do not commit employee names in migrations. To as
 - `100`: Resolve submitted locations by ID and complete matched PM tasks and activity links in one transaction.
 - `101`: Marks far-end pressure monitoring points (sorted first, checked daily on the Today page) and keeps a reading's minimum PSI when its site is renamed.
 - `102`: Web Push subscriptions (`push_subscriptions`, own-row RLS) used by `/api/push/*` to alert users while the app is closed.
+- `103`: far-end low-pressure readings create `notifications` rows (and therefore push alerts) for the logger, admins, managers and approvers.
