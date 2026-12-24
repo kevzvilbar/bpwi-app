@@ -1,6 +1,7 @@
 import type { JobOrderRow } from './activity-types.ts';
 import { accountKey, joNumberKey, type BulkJoActivityType } from './job-order-bulk.ts';
 import { getErrorMessage } from './error-utils.ts';
+import { fetchAllPages } from './query-pagination.ts';
 import { JOB_ORDER_COLUMNS } from './query-columns.ts';
 import { isMissingSignatureSchemaError, stripSignatureColumns } from './signature-utils.ts';
 import type { FieldOpsApiClientFactory } from './field-ops-api.ts';
@@ -38,16 +39,19 @@ export async function precheckBulkJobOrders(
     }
 
     const openAccountKeys = new Set<string>();
-    const { data: open, error: openErr } = await sb
-      .from('job_orders')
-      .select('account_number')
-      .eq('organization_id', orgId)
-      .eq('activity_type', activityType)
-      .in('status', [...OPEN_STATUSES])
-      .not('account_number', 'is', null)
-      .limit(5000);
+    const { data: open, error: openErr } = await fetchAllPages<{ account_number: string | null }>((from, to) =>
+      sb
+        .from('job_orders')
+        .select('account_number')
+        .eq('organization_id', orgId)
+        .eq('activity_type', activityType)
+        .in('status', [...OPEN_STATUSES])
+        .not('account_number', 'is', null)
+        .order('id', { ascending: true })
+        .range(from, to),
+    );
     if (openErr) return { data: null, error: openErr.message };
-    for (const row of (open ?? []) as { account_number: string | null }[]) {
+    for (const row of open) {
       if (row.account_number) openAccountKeys.add(accountKey(row.account_number));
     }
     return { data: { existingJoNumbers, openAccountKeys }, error: null };

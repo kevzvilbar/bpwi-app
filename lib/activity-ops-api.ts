@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { DailyActivityRow } from './activity-types.ts';
 import { getErrorMessage } from './error-utils.ts';
+import { fetchAllPages } from './query-pagination.ts';
 import { DAILY_ACTIVITY_LIST_COLUMNS, DAILY_ACTIVITY_WATER_LOSS_COLUMNS } from './query-columns.ts';
 import { isMissingSignatureSchemaError } from './signature-utils.ts';
 import type { SampleCleanupHealth } from './sample-logs.ts';
@@ -155,14 +156,18 @@ export async function fetchPumpFrequencyActivities(
   sinceDate: string,
 ): Promise<{ data: PumpFrequencyActivityRow[] | null; error: string | null }> {
   try {
-    const { data, error } = await getClient()
-      .from('daily_activities')
-      .select('id, site_or_well, started_at, created_at, details')
-      .eq('activity_type', 'pump_monitoring')
-      .gte('activity_date', sinceDate)
-      .order('created_at', { ascending: true })
-      .limit(2000);
-    if (error || !data) return { data: null, error: error?.message ?? 'Failed to load pump frequency logs' };
+    const sb = getClient();
+    const { data, error } = await fetchAllPages((from, to) =>
+      sb
+        .from('daily_activities')
+        .select('id, site_or_well, started_at, created_at, details')
+        .eq('activity_type', 'pump_monitoring')
+        .gte('activity_date', sinceDate)
+        .order('created_at', { ascending: true })
+        .order('id', { ascending: true })
+        .range(from, to),
+    );
+    if (error) return { data: null, error: error.message };
     const rows: unknown = data;
     return { data: rows as PumpFrequencyActivityRow[], error: null };
   } catch (err: unknown) {

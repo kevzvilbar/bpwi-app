@@ -5,7 +5,7 @@ import { createJobOrdersBulk, precheckBulkJobOrders } from '../job-order-bulk-ap
 
 type Err = { message: string; code?: string } | null;
 
-/** Minimal PostgREST-shaped fake: optional rpc(), insert(rows).select(), and select().eq().in()/not()/limit() chains. */
+/** Minimal PostgREST-shaped fake: optional rpc(), insert(rows).select(), and select().eq().in()/not()/order()/range() chains. */
 function fakeClient(opts: {
   insertImpl?: (rows: Record<string, unknown>[]) => { data: unknown[] | null; error: Err };
   rpcImpl?: (fn: string, args: Record<string, unknown>) => { data: unknown; error: Err };
@@ -44,7 +44,8 @@ function fakeClient(opts: {
             eq: () => chain,
             in: () => (isNumbers ? Promise.resolve(result) : chain),
             not: () => chain,
-            limit: () => Promise.resolve(result),
+            order: () => chain,
+            range: () => Promise.resolve(result),
           };
           return chain;
         },

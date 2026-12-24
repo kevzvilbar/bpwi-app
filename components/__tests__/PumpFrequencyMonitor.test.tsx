@@ -25,7 +25,7 @@ const HISTORY = [
 vi.mock('@/lib/supabase/client', () => {
   const chain: Record<string, unknown> = {};
   for (const m of ['select', 'eq', 'gte', 'lte', 'order']) chain[m] = () => chain;
-  chain.limit = () => Promise.resolve({ data: HISTORY, error: null });
+  chain.range = () => Promise.resolve({ data: HISTORY, error: null });
   chain.maybeSingle = () => Promise.resolve({ data: null, error: null });
   return { supabaseBrowser: () => ({ from: () => chain }) };
 });
