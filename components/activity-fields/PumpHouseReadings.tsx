@@ -51,6 +51,15 @@ export function PumpHouseReadings({ fields, patch, siteOrWell, activityDate, edi
     patch({ filterPressures: { ...fields.filterPressures, [unit]: { ...row, [side]: value } } });
   };
 
+  // The fill test measures one discharge point, so it does not apply to a plant with several metering points.
+  const isPlant = isPaviaPlantSite(siteOrWell) || isWakeboardPlantSite(siteOrWell);
+  // A figure typed before switching to a plant must not be saved unseen. Saved logs keep theirs.
+  useEffect(() => {
+    if (isPlant && !editingId && (fields.fillSecondsPer100L || fields.flowLps)) {
+      patch({ fillSecondsPer100L: '', flowLps: '' });
+    }
+  }, [isPlant, editingId, fields.fillSecondsPer100L, fields.flowLps, patch]);
+
   const computedFlow = flowLpsFromFillSeconds(fields.fillSecondsPer100L);
   const hasSeconds = fields.fillSecondsPer100L.trim() !== '';
   const legacyFlow = !hasSeconds && fields.flowLps.trim() !== '' ? fields.flowLps.trim() : null;
@@ -143,7 +152,7 @@ export function PumpHouseReadings({ fields, patch, siteOrWell, activityDate, edi
         )}
       </div>
 
-      <div className="phr-group">
+      {(!isPlant || (editingId && (hasSeconds || fields.flowLps.trim() !== ''))) && <div className="phr-group">
         <div className="phr-title">Flow measurement</div>
         <div className="field-row field-row-pair">
           <FormField label={`Time to fill ${FLOW_FILL_LITERS} L (sec)`}>
@@ -165,7 +174,7 @@ export function PumpHouseReadings({ fields, patch, siteOrWell, activityDate, edi
             </div>
           </FormField>
         </div>
-      </div>
+      </div>}
       {activityDate && !isPaviaPlantSite(siteOrWell) && !isWakeboardPlantSite(siteOrWell) ? (
         <WellReadingFields key={meterLocation + ':' + activityDate} date={activityDate} editingId={editingId}
           locationId={meterLocation} fields={fields} patch={patch} />
