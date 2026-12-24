@@ -1,8 +1,9 @@
+import { LoadWarning } from '@/components/LoadWarning';
 import { notFound } from 'next/navigation';
 import { getProfile } from '@/lib/profile';
 import { addIsoDays, manilaToday } from '@/lib/date';
 import { DAILY_ACTIVITY_LIST_COLUMNS, PM_TASK_COLUMNS } from '@/lib/query-columns';
-import { buildSavedLocationCatalog, fetchPmLocations } from '@/lib/pm-locations';
+import { buildSavedLocationCatalog, fetchPmLocations, isMissingPmLocationsTableError } from '@/lib/pm-locations';
 import { logError } from '@/lib/logger';
 import { resolveSiteMetadata } from '@/lib/site-topology';
 import {
@@ -192,39 +193,53 @@ export default async function SiteDetailPage({
   const sitePmTasks = pmRows.filter((t) => (t.locations ?? []).some((loc) => matchesSiteOrChild(loc)));
 
   return (
-    <SiteDetailView
-      siteName={siteName}
-      initialTab={Array.isArray(rawTab) ? rawTab[0] : rawTab}
-      today={today}
-      operatorView={p.role === 'operator' && p.canLogActivity}
-      allSites={allSites}
-      activities={siteActivities}
-      operators={opsRes.error ? [] : (opsRes.data ?? [])}
-      areas={areas.map((a) => ({ id: a.id, code: a.code, name: a.name }))}
-      siteInventory={siteSummary}
-      itemById={itemById}
-      movements={siteMovements}
-      pmTasks={sitePmTasks}
-      siteMeta={{
-        siteType: currentMeta.siteType,
-        tankType: currentMeta.tankType,
-        serviceAreaCode: currentMeta.areaCode,
-        networkGroup: currentMeta.networkGroup,
-        isActive: currentMeta.isActive,
-        notes: currentMeta.notes,
-        parentSiteName: parentLoc?.name ?? null,
-        inventoryRollupSiteName,
-        childSites: childLocs.map((c) => {
-          const cm = resolveSiteMetadata(c);
-          return {
-            name: c.name,
-            siteType: cm.siteType,
-            tankType: cm.tankType,
-            isActive: cm.isActive,
-            notes: cm.notes,
-          };
-        }),
-      }}
-    />
+    <>
+      <LoadWarning
+        results={[
+          ['saved locations', !isMissingPmLocationsTableError(locationsRes.error) && locationsRes.error],
+          ['areas', areasRes.error],
+          ['operators', opsRes.error],
+          ['inventory items', !isMissingInventoryTableError(itemsRes.error) && itemsRes.error],
+          ['stock balances', !isMissingInventoryTableError(itemsRes.error) && balancesRes.error],
+          ['activity logs', actsRes.error],
+          ['stock movements', movRes.error],
+          ['PM tasks', pmPrimaryRes.error],
+        ]}
+      />
+      <SiteDetailView
+        siteName={siteName}
+        initialTab={Array.isArray(rawTab) ? rawTab[0] : rawTab}
+        today={today}
+        operatorView={p.role === 'operator' && p.canLogActivity}
+        allSites={allSites}
+        activities={siteActivities}
+        operators={opsRes.error ? [] : (opsRes.data ?? [])}
+        areas={areas.map((a) => ({ id: a.id, code: a.code, name: a.name }))}
+        siteInventory={siteSummary}
+        itemById={itemById}
+        movements={siteMovements}
+        pmTasks={sitePmTasks}
+        siteMeta={{
+          siteType: currentMeta.siteType,
+          tankType: currentMeta.tankType,
+          serviceAreaCode: currentMeta.areaCode,
+          networkGroup: currentMeta.networkGroup,
+          isActive: currentMeta.isActive,
+          notes: currentMeta.notes,
+          parentSiteName: parentLoc?.name ?? null,
+          inventoryRollupSiteName,
+          childSites: childLocs.map((c) => {
+            const cm = resolveSiteMetadata(c);
+            return {
+              name: c.name,
+              siteType: cm.siteType,
+              tankType: cm.tankType,
+              isActive: cm.isActive,
+              notes: cm.notes,
+            };
+          }),
+        }}
+      />
+    </>
   );
 }

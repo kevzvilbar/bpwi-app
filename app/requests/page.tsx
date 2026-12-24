@@ -1,3 +1,4 @@
+import { LoadWarning } from '@/components/LoadWarning';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getProfile, fetchAll } from '@/lib/profile';
@@ -237,6 +238,14 @@ export default async function RequestsPage() {
           </div>
         </div>
       )}
+      <LoadWarning
+        results={[
+          ['operators', opsRes.error],
+          ['shift types', shiftsRes.error],
+          ['areas', areasRes.error],
+          ['user profiles', userProfilesRes.error],
+        ]}
+      />
       <ChangeRequests
         requests={requests}
         operators={opsRes.data ?? []}

@@ -1,3 +1,4 @@
+import { LoadWarning } from '@/components/LoadWarning';
 import { redirect } from 'next/navigation';
 import { getProfile } from '@/lib/profile';
 import { manilaToday } from '@/lib/date';
@@ -48,6 +49,15 @@ export default async function PaviaPlantCockpitPage({
 
   return (
     <div className="stack-md x-c4a9ab">
+      <LoadWarning
+        results={[
+          ['areas', areasRes.error],
+          ['operators', opsRes.error],
+          ['shift types', shiftsRes.error],
+          ['today\u2019s schedule', asgRes.error],
+          ['saved locations', !isMissingPmLocationsTableError(locationsRes.error) && locationsRes.error],
+        ]}
+      />
       <ActivitiesPaviaPlantTab
         openReadingOnMount={openReadingOnMount}
         anchorDate={anchorDate}

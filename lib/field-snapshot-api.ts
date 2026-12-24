@@ -1,3 +1,4 @@
+import { isMissingGensetsTableError } from '@/lib/gensets';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from './supabase/database.types.ts';
 import { addIsoDays } from './date.ts';
@@ -207,6 +208,13 @@ export async function fetchAndPersistFieldSnapshot(
     dailyActs.error ? `recent activities (${dailyActs.error.message})` : '',
     locationsRes.error && !isMissingPmLocationsTableError(locationsRes.error)
       ? `saved locations (${locationsRes.error.message})`
+      : '',
+    profilesRes.error ? `user profiles (${profilesRes.error.message})` : '',
+    reviewQueueRes.error ? `logs needing review (${reviewQueueRes.error.message})` : '',
+    gensetsRes.error && !isMissingGensetsTableError(gensetsRes.error) ? `gensets (${gensetsRes.error.message})` : '',
+    openGensetAsgRes.error ? `genset assignments (${openGensetAsgRes.error.message})` : '',
+    paviaTodayRes.error && !isMissingPaviaPlantTableError(paviaTodayRes.error)
+      ? `today\u2019s Pavia reading (${paviaTodayRes.error.message})`
       : '',
   ].filter(Boolean);
 

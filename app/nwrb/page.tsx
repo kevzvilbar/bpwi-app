@@ -1,3 +1,4 @@
+import { LoadWarning } from '@/components/LoadWarning';
 import { redirect } from 'next/navigation';
 import {
   NWRB_EXTRA_PROFILE_COLUMNS,
@@ -124,25 +125,34 @@ export default async function NwrbPage() {
       );
 
   return (
-    <NwrbManager
-      orgId={p.orgId}
-      userId={p.user.id}
-      userName={p.name}
-      userJobTitle={p.jobTitle ?? ''}
-      userSignatureData={p.signatureData}
-      today={today}
-      canManage={canManage}
-      canLogReadings={canLogReadings}
-      schemaMissing={schemaMissing}
-      initialError={loadErrors.join(' · ')}
-      pmLocations={pmLocations}
-      initialPermittee={(permRes.data as NwrbPermitteeProfile | null) ?? emptyPermittee}
-      initialSources={schemaMissing ? [] : ((srcRes.data ?? []) as unknown as NwrbSourceRow[])}
-      initialProfiles={schemaMissing ? [] : profiles}
-      initialReadings={schemaMissing ? [] : ((readRes.data ?? []) as NwrbMonthlyReadingRow[])}
-      initialReplacements={schemaMissing ? [] : ((repRes.data ?? []) as NwrbMeterReplacementRow[])}
-      initialSubmissions={schemaMissing ? [] : ((subRes.data ?? []) as NwrbQuarterlySubmissionRow[])}
-      initialPaviaDailyReadings={paviaRes.error ? [] : ((paviaRes.data ?? []) as PaviaDailySnapshotForNwrb[])}
-    />
+    <>
+      <LoadWarning
+        results={[
+          ['saved locations', !isMissingPmLocationsTableError(locRes.error) && locRes.error],
+          ['permittee profiles', !isMissingNwrbProfileSchemaError(profilesRes.error) && profilesRes.error],
+          ['Pavia Plant readings', paviaRes.error],
+        ]}
+      />
+      <NwrbManager
+        orgId={p.orgId}
+        userId={p.user.id}
+        userName={p.name}
+        userJobTitle={p.jobTitle ?? ''}
+        userSignatureData={p.signatureData}
+        today={today}
+        canManage={canManage}
+        canLogReadings={canLogReadings}
+        schemaMissing={schemaMissing}
+        initialError={loadErrors.join(' · ')}
+        pmLocations={pmLocations}
+        initialPermittee={(permRes.data as NwrbPermitteeProfile | null) ?? emptyPermittee}
+        initialSources={schemaMissing ? [] : ((srcRes.data ?? []) as unknown as NwrbSourceRow[])}
+        initialProfiles={schemaMissing ? [] : profiles}
+        initialReadings={schemaMissing ? [] : ((readRes.data ?? []) as NwrbMonthlyReadingRow[])}
+        initialReplacements={schemaMissing ? [] : ((repRes.data ?? []) as NwrbMeterReplacementRow[])}
+        initialSubmissions={schemaMissing ? [] : ((subRes.data ?? []) as NwrbQuarterlySubmissionRow[])}
+        initialPaviaDailyReadings={paviaRes.error ? [] : ((paviaRes.data ?? []) as PaviaDailySnapshotForNwrb[])}
+      />
+    </>
   );
 }

@@ -1,3 +1,4 @@
+import { LoadWarning } from '@/components/LoadWarning';
 import { redirect } from 'next/navigation';
 import { getProfile } from '@/lib/profile';
 import { ORG_POSITION_COLUMNS } from '@/lib/query-columns';
@@ -41,17 +42,26 @@ export default async function OrgChartPage() {
   const initialMeta = !orgMetaRes.error ? ((orgMetaRes.data as { org_chart_meta?: Record<string, string> | null } | null)?.org_chart_meta ?? null) : null;
 
   return (
-    <OrgChart
-      orgId={orgId}
-      role={role}
-      canEdit={role === 'admin' || role === 'manager'}
-      isAdmin={isAdmin}
-      initialPositions={migrationMissing ? [] : ((posRes.data ?? []) as OrgPositionRow[])}
-      users={usersRes.data ?? []}
-      operators={opsRes.data ?? []}
-      initialMeta={initialMeta}
-      migrationMissing={migrationMissing}
-      error={!migrationMissing ? (posRes.error?.message ?? '') : ''}
-    />
+    <>
+      <LoadWarning
+        results={[
+          ['user profiles', usersRes.error],
+          ['operators', opsRes.error],
+          ['chart settings', orgMetaRes.error],
+        ]}
+      />
+      <OrgChart
+        orgId={orgId}
+        role={role}
+        canEdit={role === 'admin' || role === 'manager'}
+        isAdmin={isAdmin}
+        initialPositions={migrationMissing ? [] : ((posRes.data ?? []) as OrgPositionRow[])}
+        users={usersRes.data ?? []}
+        operators={opsRes.data ?? []}
+        initialMeta={initialMeta}
+        migrationMissing={migrationMissing}
+        error={!migrationMissing ? (posRes.error?.message ?? '') : ''}
+      />
+    </>
   );
 }

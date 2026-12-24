@@ -1,3 +1,4 @@
+import { LoadWarning } from '@/components/LoadWarning';
 import { getProfile } from '@/lib/profile';
 import { addIsoDays, manilaToday } from '@/lib/date';
 import { buildOwnActivityOrFilter } from '@/lib/query-columns';
@@ -113,19 +114,32 @@ export default async function SitesPage({
   const initialTab = Array.isArray(sp.tab) ? sp.tab[0] : (sp.tab ?? null);
 
   return (
-    <SitesWorkspace
-      entries={entries}
-      today={today}
-      orgId={p.orgId}
-      canManageMeters={p.canManageNwrbSources}
-      canManageAssets={p.canEdit}
-      canManageGensets={p.canManageGensets}
-      initialTab={initialTab}
-      pmLocations={pmLocations}
-      pmLocationsTableReady={pmLocationsTableReady}
-      areas={areas}
-      gensets={gensets}
-      gensetsTableReady={gensetsTableReady}
-    />
+    <>
+      <LoadWarning
+        results={[
+          ['saved locations', !isMissingPmLocationsTableError(locationsRes.error) && locationsRes.error],
+          ['areas', areasRes.error],
+          ['activity logs', actsRes.error],
+          ['inventory items', !isMissingInventoryTableError(itemsRes.error) && itemsRes.error],
+          ['stock balances', !isMissingInventoryTableError(itemsRes.error) && balancesRes.error],
+          ['PM tasks', pmRes.error],
+          ['gensets', !isMissingGensetsTableError(gensetsRes.error) && gensetsRes.error],
+        ]}
+      />
+      <SitesWorkspace
+        entries={entries}
+        today={today}
+        orgId={p.orgId}
+        canManageMeters={p.canManageNwrbSources}
+        canManageAssets={p.canEdit}
+        canManageGensets={p.canManageGensets}
+        initialTab={initialTab}
+        pmLocations={pmLocations}
+        pmLocationsTableReady={pmLocationsTableReady}
+        areas={areas}
+        gensets={gensets}
+        gensetsTableReady={gensetsTableReady}
+      />
+    </>
   );
 }

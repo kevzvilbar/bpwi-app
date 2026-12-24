@@ -1,3 +1,4 @@
+import { LoadWarning } from '@/components/LoadWarning';
 import { getProfile } from '@/lib/profile';
 import { manilaToday } from '@/lib/date';
 import Generator from '@/components/Generator';
@@ -14,14 +15,24 @@ export default async function GeneratePage() {
     sb.from('holidays').select('holiday_date, name, holiday_type').order('holiday_date'),
   ]);
   return (
-    <Generator
-      today={today}
-      operators={ops.data ?? []}
-      shifts={shifts.data ?? []}
-      areas={areas.data ?? []}
-      holidays={holidaysRes.error ? [] : (holidaysRes.data ?? [])}
-      orgId={orgId}
-      canEdit={canGenerate}
-    />
+    <>
+      <LoadWarning
+        results={[
+          ['operators', ops.error],
+          ['shift types', shifts.error],
+          ['areas', areas.error],
+          ['holidays', holidaysRes.error],
+        ]}
+      />
+      <Generator
+        today={today}
+        operators={ops.data ?? []}
+        shifts={shifts.data ?? []}
+        areas={areas.data ?? []}
+        holidays={holidaysRes.error ? [] : (holidaysRes.data ?? [])}
+        orgId={orgId}
+        canEdit={canGenerate}
+      />
+    </>
   );
 }

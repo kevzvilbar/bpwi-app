@@ -1,3 +1,4 @@
+import { LoadWarning } from '@/components/LoadWarning';
 import { getProfile } from '@/lib/profile';
 import { addIsoDays, manilaNowMinutes, manilaToday } from '@/lib/date';
 import {
@@ -169,34 +170,41 @@ export default async function ReportsPage({
   );
 
   return (
-    <AccomplishmentReports
-      key={`${deepLink.reportId ?? ''}|${deepLink.date ?? ''}|${deepLink.shiftId ?? ''}`}
-      orgId={orgId}
-      orgName={orgName}
-      userId={user?.id ?? ''}
-      userName={name}
-      userRole={role}
-      userJobTitle={jobTitle}
-      userSignatureData={signatureData}
-      operatorId={operatorId}
-      today={today}
-      initialTab={deepLink.tab}
-      initialSelectedReportId={deepLink.reportId}
-      initialDefaultDate={defaultTarget.reportDate}
-      initialDefaultShiftId={defaultTarget.shiftTypeId}
-      initialAutoDetectedReason={defaultTarget.autoDetectedReason}
-      initialAssignments={myAssignments}
-      canVerify={canVerifyActivity}
-      canLogSample={canLogSampleActivity}
-      heads={headsRes.data ?? []}
-      operators={opsRes.data ?? []}
-      shifts={shifts}
-      areas={areasRes.data ?? []}
-      initialActivities={(actsRes.data ?? []) as DailyActivityRow[]}
-      initialPaviaReadings={paviaRes.data}
-      initialReports={migrationMissing ? [] : initialReportsList}
-      migrationMissing={migrationMissing}
-      error={!migrationMissing ? loadErrors.join(' · ') : ''}
-    />
+    <>
+      <LoadWarning
+        results={[
+          ['your shift schedule', myAsgRes.error],
+        ]}
+      />
+      <AccomplishmentReports
+        key={`${deepLink.reportId ?? ''}|${deepLink.date ?? ''}|${deepLink.shiftId ?? ''}`}
+        orgId={orgId}
+        orgName={orgName}
+        userId={user?.id ?? ''}
+        userName={name}
+        userRole={role}
+        userJobTitle={jobTitle}
+        userSignatureData={signatureData}
+        operatorId={operatorId}
+        today={today}
+        initialTab={deepLink.tab}
+        initialSelectedReportId={deepLink.reportId}
+        initialDefaultDate={defaultTarget.reportDate}
+        initialDefaultShiftId={defaultTarget.shiftTypeId}
+        initialAutoDetectedReason={defaultTarget.autoDetectedReason}
+        initialAssignments={myAssignments}
+        canVerify={canVerifyActivity}
+        canLogSample={canLogSampleActivity}
+        heads={headsRes.data ?? []}
+        operators={opsRes.data ?? []}
+        shifts={shifts}
+        areas={areasRes.data ?? []}
+        initialActivities={(actsRes.data ?? []) as DailyActivityRow[]}
+        initialPaviaReadings={paviaRes.data}
+        initialReports={migrationMissing ? [] : initialReportsList}
+        migrationMissing={migrationMissing}
+        error={!migrationMissing ? loadErrors.join(' · ') : ''}
+      />
+    </>
   );
 }

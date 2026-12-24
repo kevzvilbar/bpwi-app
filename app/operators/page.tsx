@@ -1,3 +1,4 @@
+import { LoadWarning } from '@/components/LoadWarning';
 import { getProfile } from '@/lib/profile';
 import { attachPhoneNumbers, canViewStaffPhones, fetchStaffPhoneMaps } from '@/lib/staff-phones';
 import Setup from '@/components/Setup';
@@ -71,23 +72,31 @@ export default async function OperatorsPage({ searchParams }: { searchParams: Pr
       : (orgRes.data.allowed_signup_domains as string[]);
 
   return (
-    <Setup
-      initialTab={isAdmin && tab === 'users' ? 'users' : 'operators'}
-      operators={attachPhoneNumbers(ops.data ?? [], operatorPhoneMap, allowPhones)}
-      shifts={shifts.data ?? []}
-      areas={areas.data ?? []}
-      users={rawUsers}
-      people={peopleByName}
-      grants={grants.data ?? []}
-      holidays={holidaysRes.error ? [] : (holidaysRes.data ?? [])}
-      holidaysError={holidaysRes.error?.message ?? ''}
-      orgPositions={orgPosRes.error ? [] : (orgPosRes.data ?? [])}
-      headsError={usersRes.error?.message ?? grants.error?.message ?? ''}
-      orgId={orgId}
-      currentUserId={user?.id ?? ''}
-      isAdmin={isAdmin}
-      allowedSignupDomains={allowedSignupDomains}
-      error={ops.error?.message ?? shifts.error?.message ?? areas.error?.message ?? usersRes.error?.message ?? ''}
-    />
+    <>
+      <LoadWarning
+        results={[
+          ['org positions', orgPosRes.error],
+          ['allowed sign-up domains', orgRes.error],
+        ]}
+      />
+      <Setup
+        initialTab={isAdmin && tab === 'users' ? 'users' : 'operators'}
+        operators={attachPhoneNumbers(ops.data ?? [], operatorPhoneMap, allowPhones)}
+        shifts={shifts.data ?? []}
+        areas={areas.data ?? []}
+        users={rawUsers}
+        people={peopleByName}
+        grants={grants.data ?? []}
+        holidays={holidaysRes.error ? [] : (holidaysRes.data ?? [])}
+        holidaysError={holidaysRes.error?.message ?? ''}
+        orgPositions={orgPosRes.error ? [] : (orgPosRes.data ?? [])}
+        headsError={usersRes.error?.message ?? grants.error?.message ?? ''}
+        orgId={orgId}
+        currentUserId={user?.id ?? ''}
+        isAdmin={isAdmin}
+        allowedSignupDomains={allowedSignupDomains}
+        error={ops.error?.message ?? shifts.error?.message ?? areas.error?.message ?? usersRes.error?.message ?? ''}
+      />
+    </>
   );
 }

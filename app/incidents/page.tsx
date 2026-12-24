@@ -1,3 +1,4 @@
+import { LoadWarning } from '@/components/LoadWarning';
 import { redirect } from 'next/navigation';
 import { getProfile } from '@/lib/profile';
 import { manilaToday } from '@/lib/date';
@@ -90,25 +91,33 @@ export default async function IncidentsPage() {
   );
 
   return (
-    <IncidentReportsHub
-      orgId={orgId}
-      userId={user.id}
-      userName={name}
-      userRole={role}
-      userJobTitle={jobTitle}
-      operatorId={operatorId}
-      today={today}
-      initialSignatureData={signatureData}
-      initialReports={
-        migrationMissing
-          ? []
-          : ((incidentsRes.data ?? []) as unknown as IncidentReportRow[])
-      }
-      operators={(opsRes.data ?? []) as IncidentOperatorOption[]}
-      heads={(headsRes.data ?? []) as IncidentHeadOption[]}
-      sites={sites}
-      migrationMissing={migrationMissing}
-      initialError={loadErrors.join(' · ')}
-    />
+    <>
+      <LoadWarning
+        results={[
+          ['saved locations', pmLocsRes.error],
+          ['areas', areasRes.error],
+        ]}
+      />
+      <IncidentReportsHub
+        orgId={orgId}
+        userId={user.id}
+        userName={name}
+        userRole={role}
+        userJobTitle={jobTitle}
+        operatorId={operatorId}
+        today={today}
+        initialSignatureData={signatureData}
+        initialReports={
+          migrationMissing
+            ? []
+            : ((incidentsRes.data ?? []) as unknown as IncidentReportRow[])
+        }
+        operators={(opsRes.data ?? []) as IncidentOperatorOption[]}
+        heads={(headsRes.data ?? []) as IncidentHeadOption[]}
+        sites={sites}
+        migrationMissing={migrationMissing}
+        initialError={loadErrors.join(' · ')}
+      />
+    </>
   );
 }
