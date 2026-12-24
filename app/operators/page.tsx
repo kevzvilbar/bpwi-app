@@ -95,6 +95,7 @@ export default async function OperatorsPage({ searchParams }: { searchParams: Pr
         currentUserId={user?.id ?? ''}
         isAdmin={isAdmin}
         allowedSignupDomains={allowedSignupDomains}
+        signupDomainsLoadFailed={isAdmin && (Boolean(orgRes.error) || !orgRes.data)}
         error={ops.error?.message ?? shifts.error?.message ?? areas.error?.message ?? usersRes.error?.message ?? ''}
       />
     </>

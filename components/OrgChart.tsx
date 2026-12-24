@@ -35,6 +35,8 @@ interface Props {
   users: OrgUserLite[];
   operators: OrgOperatorLite[];
   initialMeta?: Partial<OrgChartMeta> | null;
+  /** The saved header could not be read; saving would replace it with defaults. */
+  metaLoadFailed?: boolean;
   migrationMissing?: boolean;
   error?: string;
 }
@@ -344,6 +346,10 @@ export default function OrgChart(p: Props) {
   }
 
   const openHeaderEditor = () => {
+    if (p.metaLoadFailed) {
+      setMsg({ kind: 'err', text: 'Could not load the saved chart header, so it cannot be edited. Reload to try again.' });
+      return;
+    }
     setDraftMeta(meta);
     setEditingHeader(true);
   };

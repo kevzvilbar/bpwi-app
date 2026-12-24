@@ -62,6 +62,7 @@ export default function Setup(p: {
   isAdmin: boolean;
   initialTab?: 'operators' | 'users';
   allowedSignupDomains?: string[];
+  signupDomainsLoadFailed?: boolean;
   error: string;
 }) {
   const [tab, setTab] = useState<SetupTabId>(p.initialTab ?? 'operators');
@@ -330,7 +331,7 @@ export default function Setup(p: {
 
       <div hidden={tab === 'heads' || tab === 'holidays'}>
         {tab === 'users' && p.isAdmin && (
-          <SetupSignupDomainsCard orgId={p.orgId} initialDomains={p.allowedSignupDomains} />
+          <SetupSignupDomainsCard orgId={p.orgId} initialDomains={p.allowedSignupDomains} loadFailed={p.signupDomainsLoadFailed} />
         )}
 
         {tab === 'operators' && (

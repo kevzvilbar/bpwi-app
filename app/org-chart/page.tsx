@@ -59,6 +59,7 @@ export default async function OrgChartPage() {
         users={usersRes.data ?? []}
         operators={opsRes.data ?? []}
         initialMeta={initialMeta}
+        metaLoadFailed={Boolean(orgMetaRes.error) || !orgMetaRes.data}
         migrationMissing={migrationMissing}
         error={!migrationMissing ? (posRes.error?.message ?? '') : ''}
       />

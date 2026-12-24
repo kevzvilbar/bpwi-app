@@ -10,6 +10,8 @@ import { Badge, Button, PageHeader, SegmentedTabs } from '@/components/ui';
 export interface SetupSignupDomainsCardProps {
   orgId: string;
   initialDomains?: string[];
+  /** The saved list could not be read, so the field is blank and saving would overwrite it. */
+  loadFailed?: boolean;
 }
 
 export function SetupSignupDomainsCard(p: SetupSignupDomainsCardProps) {
@@ -21,6 +23,7 @@ export function SetupSignupDomainsCard(p: SetupSignupDomainsCardProps) {
   async function saveSignupDomains() {
     setSignupDomainsErr('');
     setSignupDomainsSaved(false);
+    if (p.loadFailed) return;
     const validated = validateWithZod(signupDomainsFormSchema, { raw: signupDomainsText });
     if (!validated.ok) {
       setSignupDomainsErr(validated.error);
@@ -53,6 +56,7 @@ export function SetupSignupDomainsCard(p: SetupSignupDomainsCardProps) {
           aria-label="Approved sign-up email domains"
           placeholder="e.g. bpwaterworks.com, partner.org"
           value={signupDomainsText}
+          disabled={p.loadFailed}
           onChange={(e) => {
             setSignupDomainsText(e.target.value);
             setSignupDomainsSaved(false);
@@ -62,12 +66,17 @@ export function SetupSignupDomainsCard(p: SetupSignupDomainsCardProps) {
         <button
           type="button"
           className="btn btn-primary"
-          disabled={signupDomainsBusy}
+          disabled={signupDomainsBusy || p.loadFailed}
           onClick={() => void saveSignupDomains()}
         >
           {signupDomainsBusy ? 'Saving…' : signupDomainsSaved ? 'Saved ✓' : 'Save domains'}
         </button>
       </div>
+      {p.loadFailed && (
+        <div role="alert" className="u-color-var-danger-font-size-12px">
+          Could not load the saved domains, so saving is off. Reload to try again.
+        </div>
+      )}
       {signupDomainsErr && (
         <div role="alert" className="u-color-var-danger-font-size-12px">
           {signupDomainsErr}
