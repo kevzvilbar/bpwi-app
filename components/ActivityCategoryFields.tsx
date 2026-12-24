@@ -139,7 +139,7 @@ const ACTIVITY_FIELD_RENDERERS: Record<string, FieldRenderer> = {
   chlorine_refill: (p) => (
     <ChlorineRefillFields fields={p.fields} setFields={p.setFields} siteOrWell={p.siteOrWell} />
   ),
-  [CHEMICAL_DOSING_ACTIVITY_TYPE]: (p) => <ChemicalDosingFields fields={p.fields} setFields={p.setFields} />,
+  [CHEMICAL_DOSING_ACTIVITY_TYPE]: (p) => <ChemicalDosingFields fields={p.fields} setFields={p.setFields} editingId={p.editingId} />,
   [BAG_FILTER_ACTIVITY_TYPE]: (p) => (
     <BagFilterFields fields={p.fields} setFields={p.setFields} siteOrWell={p.siteOrWell} />
   ),

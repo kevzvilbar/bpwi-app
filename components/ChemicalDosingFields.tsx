@@ -1,6 +1,9 @@
 'use client';
 
 import type React from 'react';
+import { useEffect, useState } from 'react';
+import { recentDoses, type DoseHistory } from '@/lib/browser/chemical-history';
+import { checkUnusualDose } from '@/lib/reading-guard';
 import {
   convertChemicalToKg,
   formatKgWithSacks,
@@ -15,6 +18,7 @@ import { Badge, FieldSection, FormField } from '@/components/ui';
 interface ChemicalDosingFieldsProps {
   fields: ActivityDetailFieldsState;
   setFields: React.Dispatch<React.SetStateAction<ActivityDetailFieldsState>>;
+  editingId?: string;
 }
 
 function previewKgSummary(amountRaw: string | null | undefined, unit: PolymerDosingUnit): string | null {
@@ -26,13 +30,33 @@ function previewKgSummary(amountRaw: string | null | undefined, unit: PolymerDos
 }
 
 /** Form section for logging Poly Aluminum Chloride (PAC) & Polymer (Cationic) dosing at Pavia Plant. */
-export default function ChemicalDosingFields({ fields, setFields }: ChemicalDosingFieldsProps) {
+export default function ChemicalDosingFields({ fields, setFields, editingId }: ChemicalDosingFieldsProps) {
   const cd = { ...INITIAL_CHEMICAL_DOSING_STATE, ...(fields?.chemicalDosing ?? {}) };
   const patch = (updates: Partial<ChemicalDosingFormState>) =>
     setFields((prev) => ({
       ...prev,
-      chemicalDosing: { ...(prev.chemicalDosing ?? INITIAL_CHEMICAL_DOSING_STATE), ...updates },
+      chemicalDosing: {
+        ...(prev.chemicalDosing ?? INITIAL_CHEMICAL_DOSING_STATE),
+        // A changed amount or unit needs a fresh confirmation.
+        ...('unusualReason' in updates ? {} : { unusualReason: '' }),
+        ...updates,
+      },
     }));
+
+  const [history, setHistory] = useState<DoseHistory>({ pac: [], polymer: [] });
+  useEffect(() => {
+    let live = true;
+    void recentDoses(editingId).then((h) => { if (live) setHistory(h); });
+    return () => { live = false; };
+  }, [editingId]);
+  const unusual = ([
+    ['PAC', cd.pacAmount, cd.pacUnit, history.pac],
+    ['Polymer', cd.polymerAmount, cd.polymerUnit, history.polymer],
+  ] as const).flatMap(([label, amount, unit, past]) => {
+    const kg = convertChemicalToKg(Number(amount), unit);
+    const flag = checkUnusualDose(past, kg);
+    return flag ? [{ label, kg, typical: flag.typical }] : [];
+  });
 
   const pacPreview = previewKgSummary(cd.pacAmount, cd.pacUnit);
   const polymerPreview = previewKgSummary(cd.polymerAmount, cd.polymerUnit);
@@ -113,6 +137,16 @@ export default function ChemicalDosingFields({ fields, setFields }: ChemicalDosi
           </FormField>
         </div>
       </div>
+      {unusual.length > 0 && <>
+        <div role="alert" className="text-danger-sm">
+          <strong>Check the amount and unit.</strong>
+          {unusual.map((u) => <div key={u.label}>{u.label}: {u.kg} kg, usually about {u.typical} kg per entry.</div>)}
+        </div>
+        <FormField label="If the amount is correct, give the reason">
+          <input className="input" required pattern=".*\S.*" maxLength={200} value={cd.unusualReason ?? ''}
+            placeholder="e.g. high raw turbidity" onChange={(e) => patch({ unusualReason: e.target.value })} />
+        </FormField>
+      </>}
     </FieldSection>
   );
 }

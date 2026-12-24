@@ -1,6 +1,6 @@
 'use client';
 
-import { useSharedPlant } from './useSharedPlant';
+import { useSharedPlant } from './useSharedPlant'; import PaviaUnusualReadings from './PaviaUnusualReadings';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { currentManilaHHMM } from '@/lib/activity-logger-details';
 import { resolveActivityPhotoUrl } from '@/lib/activity-media';
@@ -552,6 +552,7 @@ export default function PaviaDailyReadingModal({
           openRemarksByMeter={openRemarksByMeter}
         />
 
+        <PaviaUnusualReadings key={readingDate} date={readingDate} notes={notes} setNotes={setNotes} sources={{ plantConfig, readings: existingReadings, values, customValues, resetFlags, locked: shared.values }} />
         <PaviaReadingExtrasSection
           readingDate={readingDate}
           snapshotOpen={snapshotOpen}

@@ -20,6 +20,7 @@ export interface ChemicalDosingFormState {
   pacUnit: ChemicalDosingUnit;
   polymerAmount: string;
   polymerUnit: PolymerDosingUnit;
+  unusualReason?: string;
 }
 
 export const INITIAL_CHEMICAL_DOSING_STATE: ChemicalDosingFormState = {
@@ -109,6 +110,7 @@ export function hydrateChemicalDosingDetails(d: Record<string, unknown> | null |
     next.pacUnit = 'kg';
   }
 
+  if (typeof d.unusualReason === 'string') next.unusualReason = d.unusualReason;
   const polymerUnit = normalizeUnit(d.polymerUnit, true);
   if (polymerUnit) next.polymerUnit = polymerUnit;
   if (d.polymerAmount != null && String(d.polymerAmount).trim() !== '') {
@@ -147,6 +149,7 @@ export function buildChemicalDosingPayload(
     polymerUnit: polymerAmount !== null ? state.polymerUnit : null,
     polymerKg,
     polymerSacks,
+    ...(state.unusualReason?.trim() ? { unusualReason: state.unusualReason.trim() } : {}),
   };
 }
 
@@ -205,6 +208,10 @@ export function describeChemicalDosing(d: Record<string, unknown> | null | undef
   }
   if (polyKg !== null && polyKg > 0) {
     out.push({ label: 'Polymer (Cationic)', value: formatKgWithSacks(polyKg) });
+  }
+
+  if (typeof d.unusualReason === 'string' && d.unusualReason) {
+    out.push({ label: 'Unusual dose reason', value: d.unusualReason });
   }
 
   return out;

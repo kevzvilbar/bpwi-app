@@ -50,3 +50,25 @@ export function checkUnusualReading(
   if (Math.abs(deviation) <= UNUSUAL_DEVIATION) return null;
   return { perDay: round1(now.perDay), typical: round1(typical), percent: Math.round(deviation * 100), days: now.days };
 }
+
+/** Dosing swings with raw water quality, so only flag entries 3x off: typos and sack / kg / g mix-ups. */
+export const UNUSUAL_DOSE_FACTOR = 3;
+
+export function checkUnusualDose(historyKg: readonly number[], kg: number): { typical: number } | null {
+  const past = historyKg.filter((v) => v > 0).sort((a, b) => a - b);
+  if (past.length < MIN_HISTORY || !(kg > 0)) return null;
+  const mid = Math.floor(past.length / 2);
+  const typical = past.length % 2 ? past[mid] : (past[mid - 1] + past[mid]) / 2;
+  return kg > typical * UNUSUAL_DOSE_FACTOR || kg < typical / UNUSUAL_DOSE_FACTOR ? { typical: round1(typical) } : null;
+}
+
+const NOTE_PREFIX = 'Unusual reading: ';
+
+/** The Pavia daily row has no field of its own for the reason, so it is one line of the remarks. */
+export const reasonFromNotes = (notes: string) =>
+  notes.split('\n').find((l) => l.startsWith(NOTE_PREFIX))?.slice(NOTE_PREFIX.length) ?? '';
+
+export function notesWithReason(notes: string, reason: string): string {
+  const rest = notes.split('\n').filter((l) => !l.startsWith(NOTE_PREFIX)).join('\n');
+  return reason ? [rest, NOTE_PREFIX + reason].filter(Boolean).join('\n') : rest;
+}

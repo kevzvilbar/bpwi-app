@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkUnusualReading, type GuardRow } from '../reading-guard.ts';
+import { checkUnusualDose, checkUnusualReading, notesWithReason, reasonFromNotes, type GuardRow } from '../reading-guard.ts';
 
 const row = (day: number, value: number, extra: Partial<GuardRow> = {}): GuardRow => ({
   reading_date: `2026-12-${String(day).padStart(2, '0')}`, register_value: value,
@@ -30,4 +30,19 @@ test('stays quiet without enough comparable history', () => {
 test('one earlier typo does not move the typical volume', () => {
   const rows = [...steady, row(6, 5400), row(7, 5500)];
   assert.equal(check(8, 5600, rows), null);
+});
+
+test('dose check catches unit mix-ups but allows normal swings', () => {
+  const past = [50, 50, 75, 40];
+  assert.equal(checkUnusualDose(past, 120), null);
+  assert.deepEqual(checkUnusualDose(past, 1250), { typical: 50 }); // sacks entered instead of kg
+  assert.deepEqual(checkUnusualDose(past, 2), { typical: 50 });
+  assert.equal(checkUnusualDose([50, 50], 1250), null);
+});
+
+test('the reason is one line of the remarks and leaves the rest alone', () => {
+  const notes = notesWithReason('Outage 2h', 'Main flushing');
+  assert.equal(notes, 'Outage 2h\nUnusual reading: Main flushing');
+  assert.equal(reasonFromNotes(notes), 'Main flushing');
+  assert.equal(notesWithReason(notes, ''), 'Outage 2h');
 });
