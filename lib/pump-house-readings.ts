@@ -219,6 +219,7 @@ export function hydratePumpHouseReadings(d: Record<string, unknown>): typeof INI
   return {
     ...(typeof d.wellSourceId === 'string' ? {wellSourceId:d.wellSourceId} : {}),
     ...(typeof d.meterResetNote === 'string' ? {meterResetNote:d.meterResetNote} : {}),
+    ...(typeof d.unusualReadingNote === 'string' ? {unusualReadingNote:d.unusualReadingNote} : {}),
     fillSecondsPer100L: text(d.fillSecondsPer100L),
     meterMultiplier: text(d.meterMultiplier),
     filterPressures: hydrateFilterPressures(d.filterPressures),

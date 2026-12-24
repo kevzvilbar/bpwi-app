@@ -5,6 +5,8 @@ import {registry,history,type Point,type Reading} from '@/lib/meter-registry-api
 import {fmtTimeManila,formatDateOnly} from '@/lib/date';
 import type {ActivityDetailFieldsState as Fields} from '@/lib/activity-logger-details';
 import {FormField} from '@/components/ui';
+import {checkUnusualReading,GUARD_HISTORY_ROWS} from '@/lib/reading-guard';
+import UnusualReadingField from './UnusualReadingField';
 
 type Props={fields:Fields;patch:(p:Partial<Fields>)=>void;site?:string;date?:string;editingId?:string;repair?:boolean;pump?:boolean};
 
@@ -23,7 +25,7 @@ export default function SharedMeterFields(props:Props) {
   const options=points?.filter(p=>!repair || (f.meterClass==='Plant')===
     (p.purpose==='Plant'||p.purpose==='Production'||/plant$/i.test(p.site)));
   const selected=options?.find(m=>m.meter_id===f.meterId);
-  const reset={registerValue:'',meterId:'',meterResetNote:'',readingKind:'daily',meterCondition:'Normal'};
+  const reset={registerValue:'',unusualReadingNote:'',meterId:'',meterResetNote:'',readingKind:'daily',meterCondition:'Normal'};
   return <div className="phr-group">
     <div className="phr-title">{repair?'Meter service':pump?'Daily meter · Optional':'Meter reading'}</div>
     {repair && <FormField label="Meter classification">
@@ -65,7 +67,7 @@ function Register({meter,fields:f,patch,date,editingId,pump}:Props & {meter:Poin
   useEffect(()=>{
     if(!date)return;
     let live=true;
-    void history(meter.meter_id,date,2).then(data=>{if(live)setRows(data);}).catch(e=>{if(live)setError(e.message);});
+    void history(meter.meter_id,date,GUARD_HISTORY_ROWS).then(data=>{if(live)setRows(data);}).catch(e=>{if(live)setError(e.message);});
     return ()=>{live=false;};
   },[meter.meter_id,date,retry]);
   if(error)return <div role="alert">{error}<button className="btn btn-sm" type="button" onClick={()=>{setError('');setRetry(n=>n+1);}}>Retry</button></div>;
@@ -78,6 +80,9 @@ function Register({meter,fields:f,patch,date,editingId,pump}:Props & {meter:Poin
   const lower=previous && raw!=null && raw<previous.register_value;
   const volume=!spot && previous && raw!=null && !lower && previous.multiplier===meter.multiplier &&
     (previous.serial_no||'')===(meter.serial_no||'') ? Number(((raw-previous.register_value)*meter.multiplier).toFixed(3)) : null;
+  const unusual=!spot && raw!=null && date
+    ? checkUnusualReading(rows,{reading_date:date,register_value:raw,multiplier:meter.multiplier,serial_no:meter.serial_no})
+    : null;
   return <>
     <small>{meter.purpose} · ×{meter.multiplier}{meter.target_time?' · Target '+meter.target_time.slice(0,5)+' Manila':''}</small>
     {today && <div className="field-subpanel" role="status">
@@ -98,11 +103,13 @@ function Register({meter,fields:f,patch,date,editingId,pump}:Props & {meter:Poin
         </FormField>
         <FormField label={spot?'Spot register':'Current register'}>
           <input required={!pump} className="input" type="number" min="0" step="0.001" inputMode="decimal" value={f.registerValue??''}
-            onChange={e=>patch({registerValue:e.target.value,meterResetNote:'',meterMultiplier:String(meter.multiplier),meterName:meter.name,meterUnit:meter.unit})}/>
+            onChange={e=>patch({registerValue:e.target.value,meterResetNote:'',unusualReadingNote:'',meterMultiplier:String(meter.multiplier),meterName:meter.name,meterUnit:meter.unit})}/>
         </FormField>
       </div>
       {!spot && lower && <FormField label="Explain rollover or replacement"><input required className="input"
         value={f.meterResetNote||''} onChange={e=>patch({meterResetNote:e.target.value})}/></FormField>}
+      {unusual && <UnusualReadingField flag={unusual} unit={meter.unit} note={f.unusualReadingNote??''}
+        onNote={v=>patch({unusualReadingNote:v})}/>}
       {volume!=null && <strong>Since previous reading · {volume} {meter.unit}</strong>}
       <FormField label="Meter condition"><select className="input" value={f.meterCondition||'Normal'} onChange={e=>patch({meterCondition:e.target.value})}>
         <option>Normal</option><option>Stuck</option><option>Damaged</option>

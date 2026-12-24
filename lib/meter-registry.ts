@@ -4,11 +4,11 @@ import { buildPlantMeterRepairPayload, describePlantMeterRepair } from './activi
 export type SharedMeterFields = {
   meterId?: string; meterName?: string; meterUnit?: string; registerValue?: string;
   readingKind?: string; meterClass?: string; workPerformed?: string; repairResult?: string;
-  meterCondition?: string;
+  meterCondition?: string; unusualReadingNote?: string;
 };
 
 export function hydrateShared(d: Record<string,unknown>): SharedMeterFields {
-  const keys = ['meterId','meterName','meterUnit','registerValue','readingKind','meterClass','workPerformed','repairResult','meterCondition'];
+  const keys = ['meterId','meterName','meterUnit','registerValue','readingKind','meterClass','workPerformed','repairResult','meterCondition','unusualReadingNote'];
   return Object.fromEntries(keys.filter(k => d[k] != null).map(k => [k,String(d[k])]));
 }
 
@@ -16,13 +16,15 @@ export function sharedReading(f: ActivityDetailFieldsState) {
   if (!f.registerValue?.trim()) return {};
   return { meterId:f.meterId, meterName:f.meterName, registerValue:Number(f.registerValue),
     meterUnit:f.meterUnit, meterMultiplier:Number(f.meterMultiplier), readingKind:f.readingKind || 'daily',
-    meterCondition:f.meterCondition || 'Normal', meterResetNote:f.meterResetNote?.trim() || null };
+    meterCondition:f.meterCondition || 'Normal', meterResetNote:f.meterResetNote?.trim() || null,
+    ...(f.unusualReadingNote?.trim() ? { unusualReadingNote: f.unusualReadingNote.trim() } : {}) };
 }
 
 export function sharedSummary(d: Record<string,unknown>) {
   return d.registerValue == null ? [] :
     [String(d.meterName), (d.readingKind==='spot'?'Spot':'Daily')+' register '+d.registerValue+' × '+d.meterMultiplier,
-      String(d.meterCondition ?? 'Normal')];
+      String(d.meterCondition ?? 'Normal'),
+      ...(d.unusualReadingNote ? ['Unusual reading: '+d.unusualReadingNote] : [])];
 }
 
 export const sharedPlugins: ActivityPlugin[] = [

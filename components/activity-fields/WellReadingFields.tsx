@@ -5,6 +5,8 @@ import { FormField } from '@/components/ui';
 import { cachedMeter, dailyFor, meterFor, type Daily, type Meter } from '@/lib/field-registers-api';
 import type { ActivityDetailFieldsState } from '@/lib/activity-logger-details';
 import { fmtTimeManila, formatDateOnly } from '@/lib/date';
+import {checkUnusualReading,GUARD_HISTORY_ROWS} from '@/lib/reading-guard';
+import UnusualReadingField from './UnusualReadingField';
 
 type Props = {
   locationId?: string; date: string; editingId?: string;
@@ -25,7 +27,7 @@ export default function WellReadingFields({ locationId, date, editingId, fields,
         const meter = await meterFor(id);
         if (!alive) return;
         if (!meter) return setMessage('Set the reading time and multiplier in NWRB › Daily well register to enable this meter.');
-        const rows = await dailyFor(meter.source_id,date,2);
+        const rows = await dailyFor(meter.source_id,date,GUARD_HISTORY_ROWS);
         if (alive) {setData({meter,rows}); setOffline(false);}
       } catch (e) {
         if (!alive) return;
@@ -61,6 +63,9 @@ export default function WellReadingFields({ locationId, date, editingId, fields,
   const lower = previous && current != null && current < previous.register_value;
   const volume = previous && current != null && !lower && previous.multiplier === factor && !fields.meterResetNote
     ? Number(((current-previous.register_value)*factor).toFixed(3)) : null;
+  const unusual = current != null && !fields.meterResetNote
+    ? checkUnusualReading(rows, {reading_date:date, register_value:current, multiplier:factor, serial_no:previous?.serial_no ?? ''})
+    : null;
   return <div className="phr-group">
     <div className="phr-title">Daily production meter · Target {meter.target_time.slice(0,5)} Manila</div>
     {offline && <strong role="status">Offline · Cached meter settings. Duplicates will be checked on sync.</strong>}
@@ -77,7 +82,7 @@ export default function WellReadingFields({ locationId, date, editingId, fields,
         <FormField label="Current register" hint="Enter the digits on the meter">
           <input className="input" type="number" min="0" step="0.001" inputMode="decimal"
             value={fields.totalizerReading} onChange={e => patch({totalizerReading:e.target.value,
-              meterMultiplier:String(factor), wellSourceId:meter.source_id, meterResetNote:''})}/>
+              meterMultiplier:String(factor), wellSourceId:meter.source_id, meterResetNote:'', unusualReadingNote:''})}/>
         </FormField>
         <FormField label="Multiplier (×)"><input className="input input-readonly" readOnly value={factor}/></FormField>
         <FormField label="Interval volume (m³)">
@@ -87,6 +92,8 @@ export default function WellReadingFields({ locationId, date, editingId, fields,
       {lower && <FormField label="Explain meter reset, rollover or replacement">
         <input className="input" required value={fields.meterResetNote ?? ''} onChange={e => patch({meterResetNote:e.target.value})}/>
       </FormField>}
+      {unusual && <UnusualReadingField flag={unusual} unit="m³" note={fields.unusualReadingNote ?? ''}
+        onNote={v => patch({unusualReadingNote:v})}/>}
       <small>{offline ? 'The previous reading is unavailable.' : !previous ? 'First reading establishes a baseline.' : previous.multiplier !== factor || lower
         ? 'Meter change needs review. Volume withheld.' : 'Volume covers the interval since the previous reading.'}</small>
     </>}
