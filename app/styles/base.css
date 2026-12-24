@@ -583,7 +583,7 @@ textarea:focus-visible {
   align-items: center;
   padding: 1px 7px;
   border-radius: 999px;
-  font-size: 10.5px;
+  font-size: var(--text-xs);
   font-weight: 700;
   background: var(--info-bg);
   color: var(--info-fg);
@@ -603,7 +603,7 @@ textarea:focus-visible {
 }
 
 .drawer-section-label {
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-weight: 700;
   letter-spacing: 0.04em;
   color: var(--text-muted);
@@ -657,7 +657,7 @@ textarea:focus-visible {
   border: 1px solid var(--warn-border);
   border-radius: 999px;
   padding: 1px 7px;
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-weight: 700;
   white-space: nowrap;
 }

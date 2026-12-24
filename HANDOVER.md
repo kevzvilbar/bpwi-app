@@ -47,6 +47,8 @@ This document is the day-one operational handover for incoming maintainers. It c
 
 ## 1. Current Release State & Deployment Action Items
 
+**Release gate:** Vercel production builds run `scripts/check-db-migrations.mjs` and fail if the database is behind this repo or a schema check fails. Apply migrations, then redeploy. It needs `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SECRET_KEY` at build time. In an emergency set `SKIP_DB_CHECK=true`, redeploy, then remove it.
+
 - **Latest database migration:** [`supabase/migrations/101_pressure_far_end.sql`](supabase/migrations/101_pressure_far_end.sql)
 - **Action required before deploying frontend:** Apply migrations through `101` via `supabase db push` or the Supabase SQL Editor (full index in [`supabase/migrations/README.md`](supabase/migrations/README.md)). Recent milestone summary:
 

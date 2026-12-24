@@ -31,7 +31,7 @@
 }
 
 .acc-inbox-control-label {
-  font-size: 11.5px;
+  font-size: var(--text-xs);
   font-weight: 600;
   color: var(--text-muted);
   white-space: nowrap;
@@ -259,7 +259,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 11.5px;
+  font-size: var(--text-xs);
   font-weight: 500;
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
@@ -415,7 +415,7 @@
 
 .acc-shift {
   font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11.5px;
+  font-size: var(--text-xs);
   font-weight: 600;
   color: var(--text);
   white-space: nowrap;
@@ -448,7 +448,7 @@
   gap: 6px;
   padding-top: 4px;
   border-top: 1px dashed var(--border-light);
-  font-size: 11.5px;
+  font-size: var(--text-xs);
 }
 
 .acc-dup-flag {
