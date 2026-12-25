@@ -18,7 +18,8 @@ export function shouldBypassSessionAuth(pathname: string, method: string): boole
   return (
     (pathname === '/api/activities/purge-photos' ||
       pathname === '/api/cron/setup-health' ||
-      pathname === '/api/cron/accomplishment-reminders') &&
+      pathname === '/api/cron/accomplishment-reminders' ||
+      pathname === '/api/cron/pressure-missing') &&
     upper === 'GET'
   );
 }
