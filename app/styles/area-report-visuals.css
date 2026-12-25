@@ -40,8 +40,9 @@ circle.ar-tone-5 { stroke: var(--ar-slate); }
 .ar-hero {
   border-radius: 12px;
   padding: 14px 16px 16px;
-  color: #ffffff;
-  background: linear-gradient(135deg, #0f2942 0%, #14506b 60%, #0e9aa7 100%);
+  color: var(--ar-navy);
+  border: 1px solid #b9cddd;
+  border-top: 4px solid var(--ar-teal);
   break-inside: avoid;
 }
 
@@ -50,7 +51,7 @@ circle.ar-tone-5 { stroke: var(--ar-slate); }
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  opacity: 0.85;
+  color: #14506b;
 }
 
 .ar-hero-tiles {
@@ -65,15 +66,14 @@ circle.ar-tone-5 { stroke: var(--ar-slate); }
   gap: 1px;
   padding: 8px 10px;
   border-radius: 9px;
-  background: rgba(255, 255, 255, 0.12);
-  border: 1px solid rgba(255, 255, 255, 0.22);
+  border: 1px solid #d5e0ea;
+  border-left: 3px solid var(--ar-teal);
 }
 
 .ar-hero-tile strong {
   font-size: 24px;
   line-height: 1.1;
   font-weight: 800;
-  letter-spacing: -0.01em;
 }
 
 .ar-hero-tile span {
@@ -84,7 +84,7 @@ circle.ar-tone-5 { stroke: var(--ar-slate); }
 .ar-hero-tile em {
   font-size: 10px;
   font-style: normal;
-  opacity: 0.8;
+  color: #526377;
 }
 
 /* ── Blocks and cards (block vertical flow prevents Chromium print overlap) ── */
