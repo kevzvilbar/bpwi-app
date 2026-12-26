@@ -219,7 +219,7 @@ body:has(h1.page-title:not(.pm-month-heading)) .topbar-section-title { display: 
     min-height: 40px;
     padding: 0;
     justify-content: center;
-    border-radius: 10px;
+    border-radius: 8px;
   }
 
   .mobile-avatar-btn {
@@ -703,7 +703,7 @@ html:not([data-contrast='high']) .app-sidebar .sidebar-brand .topbar-subtitle {
     max-height: 88dvh;
     border-left: none;
     border-top: 1px solid var(--border);
-    border-radius: 18px 18px 0 0;
+    border-radius: 16px 16px 0 0;
     animation: bpwi-sheet-up 0.2s cubic-bezier(0.16, 1, 0.3, 1);
   }
 

@@ -23,3 +23,14 @@ test('stylesheet debt does not grow', () => {
     assert.ok(actual[key] <= BUDGET[key], `${key} grew from ${BUDGET[key]} to ${actual[key]}`);
   }
 });
+
+// Corner scale: 6 controls, 8 buttons and tiles, 12 cards, 16 dialogs, 999 pills; 2-4 for tiny marks.
+test('stylesheet corners stay on the radius scale', () => {
+  const scale = new Set(['0', '2', '3', '4', '6', '8', '12', '16', '999']);
+  const files = [...fs.readdirSync('app/styles').filter((f) => f.endsWith('.css')).map((f) => `app/styles/${f}`), 'app/globals.css'];
+  const off = files.flatMap((file) => [...fs.readFileSync(file, 'utf8').matchAll(/radius:\s*([^;}]+)/g)]
+    .flatMap((m) => [...m[1].matchAll(/\b([\d.]+)px/g)])
+    .filter((m) => !scale.has(m[1]))
+    .map((m) => `${file}: ${m[0]}`));
+  assert.deepEqual(off, []);
+});

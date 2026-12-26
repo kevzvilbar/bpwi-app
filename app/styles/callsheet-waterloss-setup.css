@@ -90,7 +90,7 @@
 .callsheet-standby-card {
   background: var(--surface-muted);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 12px;
   padding: 10px;
   display: grid;
   gap: 6px;
@@ -294,7 +294,7 @@
   justify-content: space-between;
   gap: 6px;
   padding: 3px 6px;
-  border-radius: 5px;
+  border-radius: 6px;
   background: var(--info-bg);
   color: var(--info-fg);
   font-size: var(--text-xs);

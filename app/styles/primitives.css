@@ -29,7 +29,7 @@
   background: var(--surface);
   color: var(--text);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 12px;
   padding: 10px 12px;
   box-shadow: var(--shadow-md);
 }
@@ -300,7 +300,7 @@
 }
 
 .empty-state {
-  min-height: 240px;
+  min-height: 160px;
   border-radius: var(--radius-md);
   border: 1px dashed var(--border);
   background: var(--surface-glass);
@@ -420,7 +420,7 @@
 
 .empty-state-inner {
   display: grid;
-  gap: 6px;
+  gap: 6px; justify-items: center;
   max-width: 440px;
 }
 

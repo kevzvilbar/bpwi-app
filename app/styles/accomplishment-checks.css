@@ -52,7 +52,7 @@
   align-items: center;
   gap: 2px;
   padding: 2px;
-  border-radius: 7px;
+  border-radius: 8px;
   border: 1px solid var(--border-light);
   background: var(--surface-subtle, var(--surface-hover));
 }
@@ -64,7 +64,7 @@
   font-size: var(--text-xs);
   font-weight: 600;
   padding: 4px 9px;
-  border-radius: 5px;
+  border-radius: 6px;
   cursor: pointer;
   white-space: nowrap;
   transition: background-color 140ms ease, color 140ms ease;
@@ -146,7 +146,7 @@
   font-size: var(--text-xs);
   font-weight: 700;
   padding: 3px 8px;
-  border-radius: 5px;
+  border-radius: 6px;
   white-space: nowrap;
   text-decoration: none;
   border: 1px solid transparent;
@@ -266,7 +266,7 @@ a.acc-status-tag:hover {
   min-width: 46px;
   min-height: 28px;
   padding: 2px 7px;
-  border-radius: 5px;
+  border-radius: 6px;
   font-size: var(--text-xs);
   font-weight: 700;
   letter-spacing: 0.02em;

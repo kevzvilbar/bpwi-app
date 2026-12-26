@@ -94,7 +94,7 @@
   display: grid;
   gap: 8px;
   padding: 10px 12px;
-  border-radius: 10px;
+  border-radius: 12px;
   border: 1px solid var(--border-light);
   background: var(--surface-muted);
 }
@@ -164,7 +164,7 @@
 
 .bjo-group {
   border: 1px solid var(--border-light);
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--surface);
   overflow: hidden;
 }

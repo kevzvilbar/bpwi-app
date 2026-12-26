@@ -242,7 +242,7 @@
   .pavia-log-cta-wrap > .btn {
     width: 100%;
     min-height: 48px;
-    border-radius: 14px;
+    border-radius: 12px;
     justify-content: center;
     background: var(--primary);
     color: var(--primary-fg);
@@ -520,7 +520,7 @@
   flex-wrap: wrap;
   background: color-mix(in srgb, var(--accent) 8%, var(--surface));
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 12px;
   padding: 8px 12px;
 }
 
@@ -645,7 +645,7 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px 14px;
   padding: 12px;
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--surface-muted);
   border: 1px solid var(--border-light);
 }

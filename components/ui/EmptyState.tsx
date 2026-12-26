@@ -32,6 +32,9 @@ export function EmptyState({
   return (
     <div className={classes} style={minHeight ? { minHeight } : undefined}>
       <div className="empty-state-inner">
+        <svg className="u-color-var-text-muted" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M3 13h5l1.5 3h5L16 13h5M5 5h14l2 8v6H3v-6l2-8Z" />
+        </svg>
         <strong className="empty-state-title">{title}</strong>
         {description && <div className="empty-state-desc">{description}</div>}
         {action && <div className="empty-state-action">{action}</div>}

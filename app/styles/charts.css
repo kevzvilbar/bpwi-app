@@ -313,7 +313,7 @@
   margin: auto;
   padding: 0;
   border: 1px solid var(--border);
-  border-radius: 20px;
+  border-radius: 16px;
   background: var(--surface);
   color: var(--text);
   box-shadow: var(--shadow-lg);
@@ -393,7 +393,7 @@
   align-content: start;
   padding: 14px 16px;
   border: 1px solid var(--border-light);
-  border-radius: 14px;
+  border-radius: 12px;
   background: var(--surface-muted);
 }
 .pc-stat-label {
@@ -438,7 +438,7 @@
   min-height: 260px;
   overflow: auto;
   border: 1px solid var(--border-light);
-  border-radius: 14px;
+  border-radius: 12px;
 }
 .pc-table {
   width: 100%;

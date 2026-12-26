@@ -77,10 +77,10 @@
 .x-99308e:not(#x) { display: grid; gap: 14px; } /* DepartmentHeads.tsx */
 .x-84853b:not(#x) { color: var(--danger); font-weight: 600; } /* DepartmentHeads.tsx */
 .x-42c548:not(#x) { color: var(--ok-fg); font-weight: 600; } /* DepartmentHeads.tsx */
-.x-323ef5:not(#x) { border: 1px solid var(--border); border-radius: 10px; padding: 12px; display: grid; gap: 10px; } /* DepartmentHeads.tsx */
+.x-323ef5:not(#x) { border: 1px solid var(--border); border-radius: 8px; padding: 12px; display: grid; gap: 10px; } /* DepartmentHeads.tsx */
 .x-1c1291:not(#x) { text-align: left; padding: 6px 8px; background: var(--surface-muted); border-bottom: 1px solid var(--border); } /* DepartmentHeads.tsx */
 .x-58c3c7:not(#x) { padding: 6px 8px; border-bottom: 1px solid var(--border-light); white-space: nowrap; text-align: right; } /* DepartmentHeads.tsx */
-.x-bb0314:not(#x) { border: 1px solid var(--border); border-radius: 10px; padding: 12px; display: grid; gap: 6px; background: var(--surface-muted); } /* DepartmentHeads.tsx */
+.x-bb0314:not(#x) { border: 1px solid var(--border); border-radius: 8px; padding: 12px; display: grid; gap: 6px; background: var(--surface-muted); } /* DepartmentHeads.tsx */
 .x-789e9a:not(#x) { display: flex; justify-content: flex-end; padding-top: 2px; } /* DepartmentHeads.tsx */
 .x-af41bd:not(#x) { margin: 0; font-size: 12px; color: var(--text-secondary); } /* DepartmentHeads.tsx */
 .x-1c10c6:not(#x) { display: flex; gap: 8px; align-items: center; font-size: 13px; min-height: 32px; } /* DepartmentHeads.tsx */
@@ -91,7 +91,7 @@
 .x-2d67e0:not(#x) { padding: 12px; margin-bottom: 10px; display: grid; gap: 8px; } /* EscalationContacts.tsx */
 .x-fc25ff:not(#x) { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; } /* EscalationContacts.tsx */
 .x-e959b3:not(#x) { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); } /* EscalationContacts.tsx */
-.x-403679:not(#x) { border: 1px solid var(--border); border-radius: 10px; padding: 10px; display: grid; gap: 6px; background: var(--surface-muted); } /* EscalationContacts.tsx */
+.x-403679:not(#x) { border: 1px solid var(--border); border-radius: 8px; padding: 10px; display: grid; gap: 6px; background: var(--surface-muted); } /* EscalationContacts.tsx */
 .x-301a5d:not(#x) { display: grid; grid-template-columns: 1fr auto; gap: 6px; } /* EscalationContacts.tsx */
 .x-67595e:not(#x) { text-decoration: none; font-weight: 700; font-family: ui-monospace, monospace; } /* EscalationContacts.tsx */
 .x-33bee6:not(#x) { color: var(--info-fg); } /* FlushingFields.tsx */
@@ -551,8 +551,8 @@
 .x-5c9c32:not(#x) { padding: 3px 8px; border-radius: 6px; font-size: var(--text-xs); font-weight: 700; cursor: pointer; border: 1px solid var(--border); background: var(--surface-muted); color: var(--text-secondary); border-color: var(--border); } /* PmRepeatBuilder.tsx */
 .x-b950ba:not(#x) { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--primary); background: var(--primary); color: var(--primary-fg); font-size: var(--text-xs); font-weight: 800; cursor: pointer; } /* PmRepeatBuilder.tsx */
 .x-2954ca:not(#x) { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--border); background: var(--surface); color: var(--text-secondary); font-size: var(--text-xs); font-weight: 800; cursor: pointer; } /* PmRepeatBuilder.tsx */
-.x-6279ca:not(#x) { padding: 2px 7px; border-radius: 5px; font-size: var(--text-xs); font-weight: 600; border: 1px solid var(--warn-border); background: var(--warn-bg); color: var(--warn-fg); } /* PmRepeatBuilder.tsx */
-.x-05e49c:not(#x) { padding: 2px 7px; border-radius: 5px; font-size: var(--text-xs); font-weight: 600; border: 1px solid var(--border); background: var(--surface); color: var(--text); } /* PmRepeatBuilder.tsx */
+.x-6279ca:not(#x) { padding: 2px 7px; border-radius: 6px; font-size: var(--text-xs); font-weight: 600; border: 1px solid var(--warn-border); background: var(--warn-bg); color: var(--warn-fg); } /* PmRepeatBuilder.tsx */
+.x-05e49c:not(#x) { padding: 2px 7px; border-radius: 6px; font-size: var(--text-xs); font-weight: 600; border: 1px solid var(--border); background: var(--surface); color: var(--text); } /* PmRepeatBuilder.tsx */
 .x-046461:not(#x) { font-size: 13px; margin: 10px 0 0; color: var(--danger); } /* RosterModals.tsx */
 .x-e10008:not(#x) { font-size: 13px; margin: 10px 0 0; color: var(--ok-fg); } /* RosterModals.tsx */
 .x-2a0fcc:not(#x) { border-bottom: 1px solid var(--border); background: var(--info-bg); cursor: pointer; } /* RouteStopsList.tsx */

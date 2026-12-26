@@ -65,7 +65,7 @@ circle.ar-tone-5 { stroke: var(--ar-slate); }
   display: grid;
   gap: 1px;
   padding: 8px 10px;
-  border-radius: 9px;
+  border-radius: 8px;
   border: 1px solid #d5e0ea;
   border-left: 3px solid var(--ar-teal);
 }
@@ -119,7 +119,7 @@ circle.ar-tone-5 { stroke: var(--ar-slate); }
   align-content: start;
   padding: 13px 14px 14px;
   border: 1px solid #dbe5ef;
-  border-radius: 10px;
+  border-radius: 12px;
   background: #ffffff;
   box-shadow: 0 1px 2px rgba(15, 41, 66, 0.06);
   break-inside: avoid;
