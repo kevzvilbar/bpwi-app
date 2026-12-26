@@ -19,3 +19,10 @@ it('lists low and missing far-end points with a log link only for loggers', () =
   rerender(<FarEndAlerts alerts={[]} canLog />);
   expect(screen.queryByRole('region')).toBeNull();
 });
+
+it('shrinks to a one-line reminder when nothing is low', () => {
+  render(<FarEndAlerts alerts={[{ point, status: 'missing', latest: null }]} canLog />);
+  expect(screen.getByRole('region')).toHaveTextContent('no reading yet today at BAR Blk 12');
+  expect(screen.queryByRole('listitem')).toBeNull();
+  expect(screen.getByRole('link', { name: 'Log pressure' })).toBeVisible();
+});

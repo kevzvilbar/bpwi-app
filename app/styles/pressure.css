@@ -88,7 +88,7 @@
 }
 .psi-scroll th button:hover { background: var(--surface-muted); }
 .psi-scroll th button > svg { flex: none; color: var(--text-secondary); }
-.psi-point { min-width: 0; }
+.psi-point { min-width: 0; font-size: var(--text-sm); }
 .psi-scroll small { display: block; font-size: 12px; font-weight: 500; color: var(--text-secondary); }
 .psi-scroll .psi-low { color: var(--danger-fg); background: var(--danger-bg); }
 .psi-scroll .psi-ok { color: var(--ok-fg); background: var(--ok-bg); }
@@ -115,4 +115,5 @@
 .psi-alert li { display: flex; justify-content: space-between; gap: var(--space-3); }
 .psi-alert .psi-alert-low { color: var(--danger); font-weight: 600; }
 .psi-alert-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.psi-alert.is-quiet { font-size: var(--text-sm); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; }
 @media (max-width: 640px) { .psi-alert { margin: 12px 12px 0; } }

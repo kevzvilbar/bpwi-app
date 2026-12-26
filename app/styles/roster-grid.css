@@ -75,7 +75,7 @@
 .operator-row [data-self='true'] { box-shadow: inset 0 0 0 999px rgba(3, 105, 161, 0.10); }
 .roster-name,
 .roster-position { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.roster-name { color: var(--text); }
+.roster-name { color: var(--text); } @media screen { .roster-name { font-size: var(--text-sm); } }
 .roster-me { margin-left: 5px; font-weight: 700; color: var(--accent); }
 .roster-position { font-weight: 400; color: var(--text-secondary); }
 

@@ -124,6 +124,7 @@
   color: var(--text);
   max-width: 260px;
 }
+body:has(h1.page-title:not(.pm-month-heading)) .topbar-section-title { display: none; }
 
 .topbar-user-menu-btn {
   display: inline-flex;

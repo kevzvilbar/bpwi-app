@@ -107,7 +107,7 @@ export default function PaviaEquipmentHealthCard({ assetHealth, today = manilaTo
                 return (
                   <div key={tag} className="bf-housing-tile" title={`${tag}: ${dueLabel(due)}${due.days !== null ? ` · ${due.days}d since last change` : ''}`}>
                     <div className="row-between-wrap pavia-eq-tilehead">
-                      <strong className="u-font-size-12px">{tag}</strong>
+                      <strong>{tag}</strong>
                       <Badge tone={DUE_TONE[due.state]} size="sm">
                         {due.state === 'overdue' || due.state === 'due' ? `${due.days}d` : BF_MODE_TEXT[info?.lastMode ?? 'unlogged']}
                       </Badge>

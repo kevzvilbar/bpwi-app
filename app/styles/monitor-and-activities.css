@@ -542,7 +542,7 @@
 }
 
 .activity-list-time {
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
