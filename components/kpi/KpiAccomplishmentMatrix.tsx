@@ -180,7 +180,7 @@ export default function KpiAccomplishmentMatrix({ matrix }: KpiAccomplishmentMat
                 <tr key={row.operatorId}>
                   <td>
                     <div className="font-bold">{row.name}</div>
-                    {row.position && <div className="text-secondary-xs">{row.position}</div>}
+                    {row.position && <div className="text-secondary-xs acc-matrix-position">{row.position}</div>}
                   </td>
                   {matrix.dates.map((d) => {
                     const cell = row.cells[d];

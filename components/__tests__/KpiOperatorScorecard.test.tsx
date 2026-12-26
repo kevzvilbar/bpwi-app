@@ -7,6 +7,7 @@ const row = (id: string, tat: number | null, onTime: number | null) => ({
   dutyDays: 26,
   dutyHours: 208,
   actCount: 46,
+  totalOutput: 61,
   verifiedActs: 37,
   donePms: 15,
   assignedPms: 15,
@@ -31,7 +32,7 @@ describe('KpiOperatorScorecard mobile cards', () => {
     const first = within(cards[0]);
     expect(first.getByText('Duty')).toBeInTheDocument();
     expect(first.getByText('PM done')).toBeInTheDocument();
-    expect(first.getByText('JOs')).toBeInTheDocument();
+    expect(first.getByText('Job orders')).toBeInTheDocument();
     expect(first.queryByText('JO TAT')).not.toBeInTheDocument();
 
     const second = within(cards[1]);

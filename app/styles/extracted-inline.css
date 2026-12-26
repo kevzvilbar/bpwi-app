@@ -379,9 +379,7 @@
 .x-9a0c6d:not(#x) { padding: 10px; display: grid; gap: 6px; background: var(--surface-muted); } /* KpiGensetHealthCard.tsx */
 .x-55adb2:not(#x) { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 6px; font-size: 12px; } /* KpiGensetHealthCard.tsx */
 .x-1c653f:not(#x) { font-weight: 400; } /* KpiOperatorScorecard.tsx */
-.x-801160:not(#x) { padding: 10px; } /* KpiOperatorScorecard.tsx */
 .x-872b66:not(#x) { padding: 16px; } /* KpiOperatorScorecard.tsx */
-.x-5123b2:not(#x) { font-size: 12.5px; flex-shrink: 0; } /* KpiOperatorScorecard.tsx */
 .x-1336a8:not(#x) { font-size: 15px; font-weight: 700; color: var(--text); } /* MobileViewHeaderAndTasks.tsx */
 .x-0cbe29:not(#x) { font-weight: 700; font-size: 16px; } /* MobileViewHeaderAndTasks.tsx */
 .x-5c39b4:not(#x) { gap: 6px; flex-wrap: nowrap; } /* MobileViewHeaderAndTasks.tsx */

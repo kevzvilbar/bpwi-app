@@ -468,3 +468,10 @@ a.acc-status-tag:hover {
     order: 4;
   }
 }
+
+/* Phones: drop the repeated job title so each operator row stays short. */
+@media screen and (max-width: 640px) {
+  .acc-matrix-position {
+    display: none;
+  }
+}

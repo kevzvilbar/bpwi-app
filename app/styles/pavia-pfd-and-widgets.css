@@ -524,28 +524,28 @@
 }
 
 
-/* Mobile leaderboard cards: name + activity count on one line, then up to four short metrics in one row. */
-.kpi-leader-card {
-  padding: 8px 10px;
+/* Mobile leaderboard: flat hairline-divided entries inside the card, each with the app's StatStrip. */
+.kpi-leader-cards { gap: 0 !important; }
+.kpi-leader-card { display: grid; gap: 10px; padding: 12px; }
+.kpi-leader-card + .kpi-leader-card { border-top: 1px solid var(--border-light); }
+.kpi-leader-head { display: flex; align-items: center; gap: 10px; }
+.kpi-leader-rank {
   display: grid;
-  gap: 6px;
+  place-items: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-sm);
   background: var(--surface-muted);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  font-weight: 700;
 }
-.kpi-leader-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 8px;
-}
-.kpi-leader-metrics {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
-  gap: 4px 10px;
-  font-size: 12px;
-}
-.kpi-leader-metrics > div {
-  min-width: 0;
-}
+.kpi-leader-rank.is-top { background: var(--primary); border-color: var(--primary); color: var(--primary-fg); }
+.kpi-leader-who { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+.kpi-leader-score { display: grid; justify-items: end; flex-shrink: 0; }
+.kpi-leader-link { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
 
 /* Three summary items: let the last one use the full row instead of leaving an empty cell. */
 .kpi-summary-strip .stat-strip-item:nth-child(3):last-child {
