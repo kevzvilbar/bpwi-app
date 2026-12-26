@@ -111,8 +111,8 @@ export default function ActivitiesKpiTab(p: {
           },
           {
             label: 'PM compliance',
-            value: `${kpi.summary.pmsDone}/${kpi.summary.pmsTotal}`,
-            detail: `${kpi.summary.pmsTotal > 0 ? Math.round((kpi.summary.pmsDone / kpi.summary.pmsTotal) * 100) : 100}% closed`,
+            value: kpi.summary.pmsTotal ? `${kpi.summary.pmsDone}/${kpi.summary.pmsTotal}` : '—',
+            detail: kpi.summary.pmsTotal ? `${Math.round((kpi.summary.pmsDone / kpi.summary.pmsTotal) * 100)}% closed` : 'No tasks',
           },
           {
             label: 'Job orders closed',

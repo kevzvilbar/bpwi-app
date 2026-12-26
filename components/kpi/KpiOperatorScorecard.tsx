@@ -5,8 +5,6 @@ import { Badge, StatStrip, type StatStripItem } from '@/components/ui';
 import { buildInboxReportHref } from '@/lib/accomplishment-compliance';
 import type { KpiOperatorRow } from '@/components/kpi/useActivitiesKpiData';
 
-const CARD_HEADER_BORDER = { borderBottom: '1px solid var(--border-light)' };
-
 interface KpiOperatorScorecardProps {
   periodDays: 7 | 30 | 90;
   operatorRows: KpiOperatorRow[];
@@ -23,49 +21,24 @@ function leaderStats(r: KpiOperatorRow): StatStripItem[] {
   return [
     { label: 'Duty', title: 'Duty days / hours', value: `${r.dutyDays}d`, detail: `${r.dutyHours}h` },
     {
-      label: 'Accomplishment',
+      label: 'Reports',
       title: 'Accomplishment reports submitted vs logged shift-days',
       value: acc ? `${acc.submittedDays}/${acc.loggedDays}` : '—',
       tone: tone(acc?.compliancePct ?? null, 90, 70),
-      detail: acc && (
-        <>
-          {acc.compliancePct !== null && <span>{acc.compliancePct}%</span>}
-          {acc.returnedDays > 0 && acc.latestReturnedReportId && (
-            <Link href={buildInboxReportHref(acc.latestReturnedReportId)} className="kpi-leader-link acc-scorecard-link is-returned">
-              {acc.returnedDays} ret ↗
-            </Link>
-          )}
-          {acc.pendingReviewDays > 0 && acc.latestPendingReportId && (
-            <Link href={buildInboxReportHref(acc.latestPendingReportId)} className="kpi-leader-link acc-scorecard-link is-pending">
-              {acc.pendingReviewDays} rev ↗
-            </Link>
-          )}
-        </>
-      ),
+      detail: acc?.compliancePct != null ? `${acc.compliancePct}%` : undefined,
     },
     {
       label: 'PM done',
       title: 'PM tasks done / assigned, and compliance',
-      value: `${r.donePms}/${r.assignedPms}`,
+      value: r.assignedPms ? `${r.donePms}/${r.assignedPms}` : r.donePms || '—',
       tone: tone(r.pmCompliance, 80, 0),
-      detail: (
-        <>
-          {r.pmCompliance !== null && <span>{r.pmCompliance}%</span>}
-          {r.substituteDonePms > 0 && <Badge tone="warn" size="sm">+{r.substituteDonePms} sub</Badge>}
-        </>
-      ),
+      detail: r.pmCompliance !== null ? `${r.pmCompliance}%` : undefined,
     },
     {
       label: 'Job orders',
       title: 'Job orders closed / assigned, average turnaround and on-time rate',
-      value: `${r.doneJos}/${r.assignedJos}`,
-      // Turnaround only appears once a job order has actually been closed, instead of a row of dashes.
-      detail: (r.avgTatHours !== null || r.onTimePct !== null) && (
-        <>
-          <span>JO TAT</span> <span>{r.avgTatHours !== null ? `${r.avgTatHours}h` : '—'}</span>
-          {r.onTimePct !== null && <span> · {r.onTimePct}% on time</span>}
-        </>
-      ),
+      value: r.assignedJos ? `${r.doneJos}/${r.assignedJos}` : '—',
+      detail: r.avgTatHours !== null ? `Avg ${r.avgTatHours}h` : undefined,
     },
   ];
 }
@@ -74,10 +47,11 @@ function leaderStats(r: KpiOperatorRow): StatStripItem[] {
 export default function KpiOperatorScorecard({ periodDays, operatorRows }: KpiOperatorScorecardProps) {
   return (
     <div className="card">
-      <div className="card-pad-sm" style={CARD_HEADER_BORDER}>
-        <strong className="u-font-size-14px">Employee Performance Leaderboard ({periodDays}-Day Window)</strong>
-        <div className="text-secondary-xs">Ranked by activities + PMs done + job orders closed</div>
-      </div>
+      <header className="card-pad-sm kpi-leader-title">
+        <h3>Employee leaderboard</h3>
+        <span>{periodDays} days</span>
+        <div className="text-secondary-xs">Output = activities + PMs done + job orders closed</div>
+      </header>
       <div className="responsive-table-wrap scroll-x">
         <table className="data-table data-table-sticky">
           <thead>
@@ -189,6 +163,7 @@ export default function KpiOperatorScorecard({ periodDays, operatorRows }: KpiOp
           </div>
         ) : (
           operatorRows.map((r) => {
+            const acc = r.compliance;
             // Ties share a rank, so equal output is never ordered by name alone.
             const rank = 1 + operatorRows.filter((o) => o.totalOutput > r.totalOutput).length;
             return (
@@ -208,7 +183,21 @@ export default function KpiOperatorScorecard({ periodDays, operatorRows }: KpiOp
                     <span className="stat-strip-label">Output</span>
                   </div>
                 </header>
-                <StatStrip ariaLabel={`${r.op.full_name} performance`} items={leaderStats(r)} />
+                <StatStrip className="kpi-leader-stats" ariaLabel={`${r.op.full_name} performance`} items={leaderStats(r)} />
+                <div className="kpi-leader-notes">
+                  {r.substituteDonePms > 0 && <span>{r.substituteDonePms} {r.substituteDonePms === 1 ? 'PM' : 'PMs'} as substitute</span>}
+                  {r.onTimePct !== null && <span>{r.onTimePct}% of job orders on time</span>}
+                  {acc?.returnedDays > 0 && acc.latestReturnedReportId && (
+                    <Link href={buildInboxReportHref(acc.latestReturnedReportId)} className="acc-scorecard-link is-returned">
+                      {acc.returnedDays} returned
+                    </Link>
+                  )}
+                  {acc?.pendingReviewDays > 0 && acc.latestPendingReportId && (
+                    <Link href={buildInboxReportHref(acc.latestPendingReportId)} className="acc-scorecard-link is-pending">
+                      {acc.pendingReviewDays} awaiting review
+                    </Link>
+                  )}
+                </div>
               </article>
             );
           })
