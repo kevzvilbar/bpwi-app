@@ -84,13 +84,12 @@ export default function AccomplishmentReports(p: AccomplishmentReportsProps) {
           )}
           {s.tab !== 'generate' && (
             <>
-              <button
-                type="button"
-                className="btn"
-                onClick={() => s.setBulkPrintOpen(true)}
-              >
-                Bulk Print Checked
-              </button>
+              {/* The Head Inbox has its own Bulk Print button next to its filters. */}
+              {s.tab !== 'inbox' && (
+                <button type="button" className="btn" onClick={() => s.setBulkPrintOpen(true)}>
+                  Bulk Print Checked
+                </button>
+              )}
               <button
                 type="button"
                 className="btn btn-primary"

@@ -273,17 +273,19 @@ export default function PaviaPlantDashboard({
         />
         <StatCard
           label="Clarifier / Settling Loss"
-          value={`${fmtNum(totals.clarifierSettlingLossM3, 1)} m³`}
+          value={totals.daysWithMeters === 0 ? <span className="stat-value-empty">Not read yet</span> : `${fmtNum(totals.clarifierSettlingLossM3, 1)} m³`}
           subtitle={
-            <>
-              Raw − Pre-MMF (desludging) · Pre-MMF {fmtNum(totals.preMmfM3, 1)} m³ · Post-MMF variance{' '}
-              {fmtNum(totals.postMmfBalanceM3, 1)} m³
-            </>
+            totals.daysWithMeters === 0 ? 'Raw − Pre-MMF (desludging)' : (
+              <>
+                Raw − Pre-MMF (desludging) · Pre-MMF {fmtNum(totals.preMmfM3, 1)} m³ · Post-MMF variance{' '}
+                {fmtNum(totals.postMmfBalanceM3, 1)} m³
+              </>
+            )
           }
         />
         <StatCard
           label="Grid Power & Outage Genset"
-          value={`${fmtNum(totals.powerKwh, 1)} kWh`}
+          value={totals.daysWithPowerDelta === 0 && totals.powerKwh <= 0 ? <span className="stat-value-empty">Not read yet</span> : `${fmtNum(totals.powerKwh, 1)} kWh`}
           subtitle={
             <>
               {totals.specificEnergyDistKwhPerM3 !== null

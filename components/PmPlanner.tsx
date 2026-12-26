@@ -6,7 +6,7 @@ import { isMissingGensetsTableError } from '@/lib/gensets';
 import { buildPrintDocumentTitle, printDocument } from '@/lib/print-document';
 import PmLogSyncButton from '@/components/pm/PmLogSyncButton';
 import PmDayInspector from '@/components/PmDayInspector';
-import { MonthPickerButton, SlideOver } from '@/components/ui';
+import { DropdownMenu, MonthPickerButton, SlideOver } from '@/components/ui';
 import PmPlannerModals, {
   formatPmDayHeading as formatDayHeading,
   formatPmShortDay as formatShortDay,
@@ -107,48 +107,18 @@ export default function PmPlanner(p: PmPlannerProps) {
               </select>
             </div>
             <span className="desktop-only-flex">
-              <button
-                className="btn"
-                onClick={() =>
-                  printDocument({
-                    title: buildPrintDocumentTitle(['BPWI_PM_Schedule', pm.monthLabel || p.month]),
-                    preset: 'a4-landscape',
-                  })
-                }
-              >
-                Print
-              </button>
-              <button className="btn" onClick={pm.exportIcs}>
-                Export .ics
-              </button>
-              {p.canExportCsv && (
-                <button
-                  className="btn"
-                  onClick={() => pm.setExportCsvOpen(true)}
-                  title="Choose timeframe (Month, Quarter, Full Year, Custom) and export PM Schedule as CSV"
-                >
-                  Export CSV
-                </button>
-              )}
               {p.canEdit && <PmLogSyncButton month={p.month} today={p.today} activityTypes={p.activityTypes} />}
-              {p.canManageGensets && (
-                <button
-                  className="btn"
-                  onClick={() => pm.setManageGensetsOpen(true)}
-                  title="Manage Genset Control #s and site assignments"
-                >
-                  Gensets ({pm.gensets.length})
-                </button>
-              )}
-              {p.canEdit && (
-                <button className="btn" onClick={pm.openEditActivities} title="Edit activity names & colors">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M12 20h9" />
-                    <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
-                  </svg>
-                  <span className="pm-label-desktop"> Edit</span>
-                </button>
-              )}
+              <DropdownMenu
+                label="More ▾"
+                ariaLabel="More PM actions"
+                items={[
+                  { id: 'print', label: 'Print', onSelect: () => printDocument({ title: buildPrintDocumentTitle(['BPWI_PM_Schedule', pm.monthLabel || p.month]), preset: 'a4-landscape' }) },
+                  { id: 'ics', label: 'Export .ics', onSelect: pm.exportIcs },
+                  { id: 'csv', label: 'Export CSV…', hidden: !p.canExportCsv, onSelect: () => pm.setExportCsvOpen(true) },
+                  { id: 'gensets', label: `Gensets (${pm.gensets.length})`, hidden: !p.canManageGensets, onSelect: () => pm.setManageGensetsOpen(true) },
+                  { id: 'categories', label: 'Edit activity names & colors', hidden: !p.canEdit, onSelect: pm.openEditActivities },
+                ]}
+              />
             </span>
             <button
               type="button"

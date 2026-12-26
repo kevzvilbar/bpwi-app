@@ -32,8 +32,8 @@ export default function MonitorSummaryBand(p: Props) {
         <div className="today-summary-cell">
           <span className="today-summary-label">Crew on Duty</span>
           <span className="today-summary-value">{p.onDutyCount}</span>
-          <span className={`today-summary-sub ${p.idleOnDutyCount > 0 ? 'tone-warn' : 'tone-ok'}`}>
-            {p.idleOnDutyCount > 0 ? `${p.idleOnDutyCount} without logs yet` : 'All on-duty crew active'}
+          <span className={`today-summary-sub ${p.idleOnDutyCount > 0 ? 'tone-warn' : p.onDutyCount > 0 ? 'tone-ok' : ''}`}>
+            {p.idleOnDutyCount > 0 ? `${p.idleOnDutyCount} without logs yet` : p.onDutyCount > 0 ? 'All on-duty crew active' : 'No one on duty'}
           </span>
         </div>
       )}

@@ -96,10 +96,8 @@
   }
 
   /* ---- Monitor top chrome: fold crew strip to 1 slim line and keep alerts + summary compact so records start on screen 1 ---- */
-  .monitor-alert-line {
-    padding: 4px 8px;
-    gap: 6px;
-  }
+  .monitor-alert-line { padding: 4px 8px; gap: 6px; flex-wrap: wrap; }
+  .monitor-alert-summary { white-space: normal; flex-basis: calc(100% - 20px); }
   .monitor-alert-toggle,
   .monitor-alert-actions .btn-xs {
     min-height: 36px !important;
