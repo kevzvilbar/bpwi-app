@@ -19,6 +19,7 @@ interface ChemicalDosingFieldsProps {
   fields: ActivityDetailFieldsState;
   setFields: React.Dispatch<React.SetStateAction<ActivityDetailFieldsState>>;
   editingId?: string;
+  site?: string;
 }
 
 function previewKgSummary(amountRaw: string | null | undefined, unit: PolymerDosingUnit): string | null {
@@ -30,7 +31,7 @@ function previewKgSummary(amountRaw: string | null | undefined, unit: PolymerDos
 }
 
 /** Form section for logging Poly Aluminum Chloride (PAC) & Polymer (Cationic) dosing at Pavia Plant. */
-export default function ChemicalDosingFields({ fields, setFields, editingId }: ChemicalDosingFieldsProps) {
+export default function ChemicalDosingFields({ fields, setFields, editingId, site = '' }: ChemicalDosingFieldsProps) {
   const cd = { ...INITIAL_CHEMICAL_DOSING_STATE, ...(fields?.chemicalDosing ?? {}) };
   const patch = (updates: Partial<ChemicalDosingFormState>) =>
     setFields((prev) => ({
@@ -46,9 +47,9 @@ export default function ChemicalDosingFields({ fields, setFields, editingId }: C
   const [history, setHistory] = useState<DoseHistory>({ pac: [], polymer: [] });
   useEffect(() => {
     let live = true;
-    void recentDoses(editingId).then((h) => { if (live) setHistory(h); });
+    void recentDoses(site, editingId).then((h) => { if (live) setHistory(h); });
     return () => { live = false; };
-  }, [editingId]);
+  }, [site, editingId]);
   const unusual = ([
     ['PAC', cd.pacAmount, cd.pacUnit, history.pac],
     ['Polymer', cd.polymerAmount, cd.polymerUnit, history.polymer],

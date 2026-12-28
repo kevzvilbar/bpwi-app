@@ -287,7 +287,7 @@ export default function OfflineSyncBanner({ userId }: { userId?: string }) {
       item.queueId,
       async () => {
         const r = await retrySingleOfflineActivity(item, { forceOverwrite });
-        return { ...r, ok: Boolean(r.row) };
+        return { ...r, ok: Boolean(r.row) || Boolean(r.held) };
       },
       forceOverwrite ? 'Overwrote server record with your queued activity.' : 'Synced queued activity.',
     );

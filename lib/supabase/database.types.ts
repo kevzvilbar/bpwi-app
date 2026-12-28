@@ -1621,6 +1621,39 @@ export type Database = {
         };
         Relationships: [];
       };
+      late_log_requests: {
+        Row: {
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          id: string
+          organization_id: string
+          payload: Json
+          status: string
+          submitted_by: string
+        }
+        Insert: {
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          id: string
+          organization_id: string
+          payload: Json
+          status?: string
+          submitted_by: string
+        }
+        Update: {
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          id?: string
+          organization_id?: string
+          payload?: Json
+          status?: string
+          submitted_by?: string
+        }
+        Relationships: []
+      }
       daily_activity_revisions: {
         Row: {
           id: string;
@@ -2480,6 +2513,13 @@ export type Database = {
     Functions: {
       work_needing_follow_up: { Args: Record<string, never>; Returns: import('../ongoing-work').UnassignedWork[] };
       facility_status_at: { Args: { p_day: string }; Returns: import('../facility-outage').FacilityStatus[] };
+      decide_late_log: {
+        Args: {
+          p_id: string
+          p_approve: boolean
+        }
+        Returns: undefined
+      }
       correct_activity_time: {
         Args: {
           p_activity_id: string;

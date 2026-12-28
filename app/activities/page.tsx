@@ -1,3 +1,4 @@
+import LateLogRequests from '@/components/LateLogRequests';
 import { describeFailedLoads } from '@/lib/load-errors';
 import { reviewWindowStart } from '@/lib/activity-review-queue';
 import { redirect } from 'next/navigation';
@@ -347,6 +348,8 @@ export default async function ActivitiesPage({
   ]);
 
   return (
+    <>
+    {p.role === 'admin' && <LateLogRequests />}
     <ActivitiesMonitor
       key={date}
       date={date}
@@ -406,5 +409,6 @@ export default async function ActivitiesPage({
       schemaWarning={schemaWarning}
       loadWarning={loadWarning}
     />
+    </>
   );
 }

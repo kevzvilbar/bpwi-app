@@ -148,6 +148,9 @@ async function updateWithOptimisticConcurrency(
  *    multi-megabyte base64 string into the database row.
  * Throws on any failure; the caller keeps the item queued.
  */
+/** Marks a queued log that was sent for admin approval rather than saved. */
+export const HELD_FOR_ADMIN = '__heldForAdmin';
+
 export async function syncQueuedActivity(
   sb: SupabaseClient,
   queueId: string,
@@ -229,6 +232,14 @@ export async function syncQueuedActivity(
         .maybeSingle();
       if (existing.error || !existing.data) throw new Error(ins.error.message);
       row = existing.data as Row;
+    } else if (!isSample && /within the last \d+ days/.test(ins.error.message)) {
+      // Too old to enter directly: hand it to an admin (107) so it does not sit on this phone forever.
+      const held = await sb.from('late_log_requests').insert({
+        id: body.id, organization_id: body.organization_id, submitted_by: body.logged_by,
+        payload: { ...body, tat_justification: tatJustification, keep_job_order_open: keepJoOpen },
+      });
+      if (held.error && held.error.code !== '23505') throw new Error(ins.error.message);
+      return { ...body, [HELD_FOR_ADMIN]: true };
     } else {
       throw new Error(ins.error.message);
     }

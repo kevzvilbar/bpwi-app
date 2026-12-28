@@ -24,6 +24,21 @@ export async function checkLateEntry({ db, orgId, adminId, assignedUserId }: Sql
     await as(assignedUserId);
     const own = await add(assignedUserId, 3);
     await rejects(() => add(assignedUserId, 4), /last 3 days/);
+
+    // 107: the same old log can be held, and only an admin can turn it into a record.
+    const held = '00000000-0000-4000-8000-000000000107';
+    await db.query(`insert into late_log_requests (id, organization_id, submitted_by, payload)
+      values ($1,$2,$3, jsonb_build_object('activity_type','other','site_or_well','Plant',
+        'activity_date', ${day(5)}, 'status','verified', 'logged_by',$4::text, 'prepared_signature_data','forged'))`,
+      [held, orgId, assignedUserId, adminId]);
+    await rejects(() => db.query('select decide_late_log($1, true)', [held]), /Only admins/);
+    await as(adminId);
+    await db.query('select decide_late_log($1, true)', [held]);
+    const saved = await db.query(`select status, logged_by, prepared_signature_data as sig,
+      activity_date = ${day(5)} as dated from daily_activities where id=$1`, [held]);
+    assert.deepEqual(saved.rows, [{ status: 'submitted', logged_by: assignedUserId, sig: null, dated: true }]);
+    await rejects(() => db.query('select decide_late_log($1, true)', [held]), /no longer waiting/);
+    await as(assignedUserId);
     await rejects(() => correct(own, 'wrong day'), /Only admins/);
 
     await as(adminId);

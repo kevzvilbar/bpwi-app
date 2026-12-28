@@ -18,7 +18,7 @@ const ROOT = process.cwd();
 const NEW_FILE_MAX_LINES = 500;
 
 const GRANDFATHERED_CEILINGS: Record<string, number> = {
-  'lib/supabase/database.types.ts': 2675,
+  'lib/supabase/database.types.ts': 2715,
   'components/nwrb/NwrbManager.tsx': 724,
   'components/pavia-plant/PaviaDailyReadingModal.tsx': 592,
   'lib/roster-helpers.ts': 523,

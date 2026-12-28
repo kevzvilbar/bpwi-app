@@ -4,6 +4,7 @@ import { uploadBlobPhoto, uploadDataUrlPhoto } from './image-compress';
 import { getErrorMessage } from './error-utils';
 import {
   extractOfflineBlobId,
+  HELD_FOR_ADMIN,
   shouldFlushItem,
   syncQueuedActivity,
   syncQueuedJobOrderStatus,
@@ -94,10 +95,10 @@ export function retrySingleOfflineActivity(
   sb: SupabaseClient,
   item: PendingOfflineActivity,
   opts?: { forceOverwrite?: boolean },
-): Promise<{ row: DailyActivityRow | null; error: string | null; skippedDueToLock?: boolean; alreadyProcessed?: boolean }> {
+): Promise<{ row: DailyActivityRow | null; error: string | null; held?: boolean; skippedDueToLock?: boolean; alreadyProcessed?: boolean }> {
   return runLockedItemRetry<
     PendingOfflineActivity,
-    { row: DailyActivityRow | null; error: string | null; skippedDueToLock?: boolean; alreadyProcessed?: boolean }
+    { row: DailyActivityRow | null; error: string | null; held?: boolean; skippedDueToLock?: boolean; alreadyProcessed?: boolean }
   >(
     async () => (await getOfflineQueue(item.ownerUserId)).find((x) => x.queueId === item.queueId) ?? null,
     (latest) => syncActivityItem(sb, latest, opts),
@@ -112,7 +113,7 @@ async function syncActivityItem(
   sb: SupabaseClient,
   item: PendingOfflineActivity,
   opts?: { forceOverwrite?: boolean },
-): Promise<{ row: DailyActivityRow | null; error: string | null }> {
+): Promise<{ row: DailyActivityRow | null; error: string | null; held?: boolean }> {
   try {
     const row = (await syncQueuedActivity(
       sb,
@@ -123,6 +124,8 @@ async function syncActivityItem(
       opts?.forceOverwrite ? null : (item.expectedUpdatedAt ?? null),
     )) as DailyActivityRow;
     await removeOfflineItem(item.queueId);
+    // Sent for approval: off this device, but not a saved log yet.
+    if (HELD_FOR_ADMIN in row) return { row: null, error: null, held: true };
     notifyActivitySynced([row]);
     return { row, error: null };
   } catch (err: unknown) {
