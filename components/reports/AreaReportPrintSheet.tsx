@@ -1,6 +1,7 @@
 'use client';
 
 import PressureReport from './PressureReport';
+import OutageHistory from './OutageHistory';
 import { useState, type ReactNode } from 'react';
 import type {
   AreaMetricChanges,
@@ -304,33 +305,6 @@ function SectionDetailTables({ sec }: { sec: AreaReportSection }) {
   );
 }
 
-function OutageHistory({ sec }: { sec: AreaReportSection }) {
-  const { events } = sec.current.outages;
-  if (!events.length) return null;
-  return (
-    <div className="ar-block">
-      <h3 className="ar-block-title">Shutdowns &amp; restorations · {sec.label}</h3>
-      <table className="ar-table ar-events">
-        <thead>
-          <tr><th scope="col">Date</th><th scope="col">Site</th><th scope="col">Event</th><th scope="col">Cause or action</th></tr>
-        </thead>
-        <tbody>
-          {events.map((ev, i) => (
-            <tr key={i}>
-              <td>{ev.date}</td>
-              <td>{ev.site || '—'}</td>
-              <td className={ev.event === 'shutdown' ? 'is-down' : 'is-restored'}>
-                {ev.event === 'shutdown' ? 'Shutdown' : 'Restoration'}
-              </td>
-              <td>{ev.cause || '—'}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
 function AreaSection({
   sec,
   pageBreak,
@@ -369,7 +343,8 @@ function AreaSection({
       <PressureReport sec={sec} />
       <WaterQualityAndLossBlock sec={sec} />
       <SectionDetailTables sec={sec} />
-      <OutageHistory sec={sec} />
+      {/* The combined summary keeps the totals; the full history prints once, under each area. */}
+      {sec.kind !== 'combined' && <OutageHistory sec={sec} />}
     </section>
   );
 }

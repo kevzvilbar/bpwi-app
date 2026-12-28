@@ -25,6 +25,7 @@ function sampleBundle() {
         ...Array.from({ length: 7 }, (_, i) => ({
           id: 'event-' + i, activity_date: '2026-12-15', activity_type: 'facility_outage',
           status: 'verified', site_or_well: 'Pavia Plant',
+          completed_at: `2026-12-15T${String(8 + i).padStart(2, '0')}:00:00+08:00`,
           details: { outageEvent: i % 2 ? 'restoration' : 'shutdown', outageCause: 'other',
             outageCauseOther: 'Coupling replacement and alignment at the distribution pump ' + i },
         })),
@@ -148,6 +149,10 @@ describe('AreaReportModal', () => {
     expect(last.closest('table')).toHaveClass('ar-events');
     expect(last.closest('.ar-two-col')).toBeNull();
     expect(last).not.toHaveClass('num');
+    // Printed once (under its area, not again in the combined summary), with its time and open state.
+    expect(screen.getAllByText(/at the distribution pump 6/)).toHaveLength(1);
+    expect(last.closest('tr')).toHaveTextContent('2:00 PM');
+    expect(last.closest('tr')).toHaveTextContent('ShutdownNot restored');
     expect(screen.getByText('Pavia Plant operations')).toBeInTheDocument();
     expect(screen.getByLabelText('Pavia Plant production cost summary')).toBeInTheDocument();
     expect(screen.getAllByText('Water Quality Summary').length).toBeGreaterThanOrEqual(1);

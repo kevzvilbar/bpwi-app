@@ -8,7 +8,7 @@ export function outageIntervals(rows: readonly AreaReportActivity[], start: stri
   const lower = midnight(start);
   const upper = Math.min(nextDay(end), now);
   const open = new Map<string, { site: string; at: number }>();
-  const result: { site: string; ms: number; ongoing: boolean }[] = [];
+  const result: { site: string; at: number; ms: number; ongoing: boolean }[] = [];
   const events = rows.flatMap(row => {
     const site = row.site_or_well?.trim().replace(/\s+/g, ' ');
     if (!site || row.activity_type !== 'facility_outage' || row.status === 'draft' || row.is_sample) return [];
@@ -17,7 +17,7 @@ export function outageIntervals(rows: readonly AreaReportActivity[], start: stri
   }).sort((a,b) => a.at - b.at);
   function finish(entry: { site: string; at: number }, until: number, ongoing: boolean) {
     const ms = until - Math.max(entry.at, lower);
-    if (ms > 0) result.push({ site: entry.site, ms, ongoing });
+    if (ms > 0) result.push({ site: entry.site, at: entry.at, ms, ongoing });
   }
   for (const event of events) {
     const key = event.site.toLowerCase();

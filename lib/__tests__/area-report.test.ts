@@ -575,3 +575,17 @@ describe('buildAreaReport', () => {
     assert.equal(wake.current.gensetDieselL, 0);
   });
 });
+
+it('orders same-day outage events by time and keeps the open one identifiable', () => {
+  const log = (id: string, time: string, outageEvent: string) => ({
+    id, activity_date: '2026-12-17', activity_type: 'facility_outage', status: 'submitted', site_or_well: 'PR2 Well 5',
+    completed_at: `2026-12-17T${time}:00+08:00`, details: { outageEvent, outageCause: 'grid_outage' },
+  });
+  const report = buildAreaReport({
+    data: { activities: [log('b', '15:00', 'shutdown'), log('a', '06:00', 'restoration')], jobOrders: [], pmTasks: [], incidents: [] },
+    catalog: [], areas: ['PR2'], period: { kind: 'custom', start: '2026-12-17', end: '2026-12-17', label: 'Dec 17' },
+  } as unknown as Parameters<typeof buildAreaReport>[0]);
+  const { events, stillDown } = report.sections[0].current.outages;
+  assert.deepEqual(events.map((e) => e.event), ['restoration', 'shutdown']);
+  assert.deepEqual(stillDown, [{ site: 'PR2 Well 5', at: Date.parse('2026-12-17T15:00:00+08:00') }]);
+});

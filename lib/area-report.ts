@@ -101,9 +101,19 @@ export interface BuildAreaReportOptions {
 
 export interface OutageEvent {
   date: string;
+  /** When it happened (ISO); empty when the log carries no timestamp. */
+  at: string;
   site: string;
   event: 'shutdown' | 'restoration';
   cause: string;
+}
+
+/** Oldest first. Site and event type only break ties, so a restoration can never print ahead of an earlier shutdown. */
+function byWhenItHappened(x: OutageEvent, y: OutageEvent): number {
+  return x.date.localeCompare(y.date)
+    || (Date.parse(x.at) || 0) - (Date.parse(y.at) || 0)
+    || x.site.localeCompare(y.site)
+    || (x.event === y.event ? 0 : x.event === 'shutdown' ? -1 : 1);
 }
 
 export interface AreaMetrics {
@@ -113,7 +123,7 @@ export interface AreaMetrics {
   jobOrders: { opened: number; completed: number; openAtEnd: number; overdue: number };
   pm: { scheduled: number; done: number; postponed: number; planned: number; completionPct: number | null };
   incidents: { total: number; noted: number; pendingNote: number; returned: number };
-  outages: { ongoingMs: number; restoredMs: number; ongoingCount: number; shutdowns: number; restorations: number; byCause: Record<string, number>; events: OutageEvent[] };
+  outages: { ongoingMs: number; restoredMs: number; ongoingCount: number; shutdowns: number; restorations: number; byCause: Record<string, number>; events: OutageEvent[]; stillDown: { site: string; at: number }[] };
   connections: {
     disconnections: number;
     reconnections: number;
@@ -165,7 +175,7 @@ export function emptyMetrics(): AreaMetrics {
     jobOrders: { opened: 0, completed: 0, openAtEnd: 0, overdue: 0 },
     pm: { scheduled: 0, done: 0, postponed: 0, planned: 0, completionPct: null },
     incidents: { total: 0, noted: 0, pendingNote: 0, returned: 0 },
-    outages: { ongoingMs: 0, restoredMs: 0, ongoingCount: 0, shutdowns: 0, restorations: 0, byCause: {}, events: [] },
+    outages: { ongoingMs: 0, restoredMs: 0, ongoingCount: 0, shutdowns: 0, restorations: 0, byCause: {}, events: [], stillDown: [] },
     connections: { disconnections: 0, reconnections: 0, bySubUnit: {} },
     waterQuality: emptyWaterQuality(),
     waterLoss: emptyWaterLoss(),
@@ -231,6 +241,7 @@ function computePeriod(
     if (interval.ongoing) {
       outages.ongoingMs += interval.ms;
       outages.ongoingCount++;
+      outages.stillDown.push({ site: interval.site, at: interval.at });
     } else outages.restoredMs += interval.ms;
   }
 
@@ -258,7 +269,7 @@ function computePeriod(
         if (event === 'shutdown') m.outages.shutdowns += 1;
         else m.outages.restorations += 1;
         m.outages.byCause[cause] = (m.outages.byCause[cause] ?? 0) + 1;
-        m.outages.events.push({ date: a.activity_date.slice(0, 10), site: a.site_or_well ?? '', event, cause });
+        m.outages.events.push({ date: a.activity_date.slice(0, 10), at: a.completed_at || a.started_at || a.created_at || '', site: a.site_or_well ?? '', event, cause });
       }
     } else if (a.activity_type === 'disconnection' || a.activity_type === 'reconnection') {
       const unit = subUnitFor(a, area);
@@ -314,7 +325,7 @@ function computePeriod(
     const areaActs = actsByArea.get(area) ?? [];
     m.waterQuality = extractAreaWaterQuality(areaActs);
     m.waterLoss = extractAreaWaterLoss(areaActs);
-    m.outages.events.sort((x, y) => x.date.localeCompare(y.date) || x.site.localeCompare(y.site) || (x.event === y.event ? 0 : x.event === 'shutdown' ? -1 : 1));
+    m.outages.events.sort(byWhenItHappened);
   }
   return byArea;
 }
@@ -382,6 +393,7 @@ export function sumMetrics(list: readonly AreaMetrics[]): AreaMetrics {
       out.outages.byCause[k] = (out.outages.byCause[k] ?? 0) + v;
     }
     out.outages.events.push(...m.outages.events);
+    out.outages.stillDown.push(...m.outages.stillDown);
     out.connections.disconnections += m.connections.disconnections;
     out.connections.reconnections += m.connections.reconnections;
     for (const [k, v] of Object.entries(m.connections.bySubUnit)) {
@@ -396,7 +408,7 @@ export function sumMetrics(list: readonly AreaMetrics[]): AreaMetrics {
     out.waterLoss.totalM3 = roundM3(out.waterLoss.totalM3 + m.waterLoss.totalM3);
   }
   finishPm(out);
-  out.outages.events.sort((x, y) => x.date.localeCompare(y.date) || x.site.localeCompare(y.site) || (x.event === y.event ? 0 : x.event === 'shutdown' ? -1 : 1));
+  out.outages.events.sort(byWhenItHappened);
   return out;
 }
 
