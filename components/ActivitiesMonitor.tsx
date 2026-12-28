@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
+import { useRouter } from 'next/navigation';
 import { addIsoDays as addDays, fmtTimeManila, formatShortDayDate, manilaNowMinutes } from '@/lib/date';
 import ActivitySections from './activities/ActivitySections';
 import { isValidCoordinate } from '@/lib/route-footprints';
@@ -34,6 +35,7 @@ const ShiftHandoversTab = dynamic(() => import('@/components/ShiftHandoversTab')
 
 export default function ActivitiesMonitor(p: ActivitiesMonitorProps) {
   const s = useActivitiesMonitorState(p);
+  const router = useRouter();
   const [followUpSource, setFollowUpSource] = useState<FollowUpModalSource | null>(null);
   const [editingJo, setEditingJo] = useState<JobOrderRow | null>(null);
   const [reopeningJo, setReopeningJo] = useState<JobOrderRow | null>(null);
@@ -439,6 +441,7 @@ export default function ActivitiesMonitor(p: ActivitiesMonitorProps) {
                   if (ok) setFollowUpSource({ act: { ...target, status: 'flagged', review_note: reason || target.review_note }, initialReason: reason, fromFlag: true });
                 });
               } : undefined}
+              isAdmin={p.isAdmin} onTimeCorrected={(date) => { if (date === p.date) router.refresh(); else s.navigateDate(date); }}
               followUps={selectedFollowUps} opBy={s.opBy} attemptsByJoId={attemptsByJoId} canLogActivity={p.canLogActivity}
               canManageFollowUp={canCreateFollowUp} onFulfillJobOrder={handleFulfillJo}
               onEditFollowUp={setEditingJo} onCancelFollowUp={(jo) => handleFollowUpStatus(jo, 'cancelled', 'Cancelled')} onReopenFollowUp={canCreateFollowUp ? setReopeningJo : undefined}

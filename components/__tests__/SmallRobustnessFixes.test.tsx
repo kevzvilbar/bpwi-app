@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { manilaToday } from '@/lib/date';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { fetchMissingReportSignatures } from '@/lib/accomplishment-api';
 import {
@@ -63,7 +64,7 @@ describe('submitActivityLoggerForm failure handling', () => {
     const onClose = vi.fn();
     const params = {
       props: {
-        orgId: 'org', userId: 'u', date: '2026-12-12', role: 'operator', operatorId: 'op',
+        orgId: 'org', userId: 'u', date: manilaToday(), role: 'operator', operatorId: 'op',
         editingActivity: null, gensets: [], onSaved, onClose, ...over,
       },
       activityType: 'pump_monitoring', isPaviaOnlyActivity: false, paviaPlantSiteName: 'Pavia Plant',

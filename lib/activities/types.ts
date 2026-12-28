@@ -75,7 +75,7 @@ export type DailyActivityRow = {
   verified_signature_data?: string | null;
   verified_by: string | null;
   verified_at: string | null;
-  review_note: string | null;
+  review_note: string | null; revision_count?: number;
   is_sample?: boolean;
   sample_expires_at?: string | null;
   created_at: string;
@@ -211,7 +211,7 @@ export interface ActivityDetailFieldsState extends PumpRegisterFields {
   hotspotFound: 'No' | 'Yes';
   outageEvent: 'shutdown' | 'restoration';
   outageCause: string;
-  outageCauseOther: string;
+  outageCauseOther: string; outageDate: string; outageTime: string;
   swlMeters: string;
   pwlMeters: string;
 

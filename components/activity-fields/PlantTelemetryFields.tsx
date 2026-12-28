@@ -1,6 +1,7 @@
 'use client';
 
 import type { ActivityDetailFieldsState } from '@/lib/activity-logger-details';
+import { manilaToday } from '@/lib/date';
 import {
   PUMP_VFD_FIELD_KEYS,
   PUMP_VFD_FIELD_SPECS,
@@ -338,7 +339,7 @@ export function WaterSamplingFields({ fields, setFields, siteOrWell }: PlantFiel
   );
 }
 
-export function FacilityOutageFields({ fields, setFields }: PlantFieldSetProps) {
+export function FacilityOutageFields({ fields, setFields, activityDate, editingId }: PlantFieldSetProps) {
   const causes = FACILITY_OUTAGE_CAUSES[fields.outageEvent];
   const changeEvent = (event: FacilityOutageEvent) =>
     setFields((prev) => ({
@@ -389,8 +390,30 @@ export function FacilityOutageFields({ fields, setFields }: PlantFieldSetProps) 
           />
         </FormField>
       )}
+      <div className="field-row">
+        <FormField label="Date it happened *">
+          <input
+            className="input"
+            type="date"
+            required
+            disabled={Boolean(editingId)}
+            max={manilaToday()}
+            value={fields.outageDate || activityDate || ''}
+            onChange={(e) => setFields((prev) => ({ ...prev, outageDate: e.target.value }))}
+          />
+        </FormField>
+        <FormField label="Time it happened *">
+          <input
+            className="input"
+            type="time"
+            required
+            value={fields.outageTime}
+            onChange={(e) => setFields((prev) => ({ ...prev, outageTime: e.target.value }))}
+          />
+        </FormField>
+      </div>
       <p className="text-secondary-xs">
-        The time of this event is the Completion Time below. Log a Restoration when the facility is back online.
+        Use the time the facility actually stopped or restarted, not the time you are logging it. Log a Restoration when it is back online.
       </p>
     </FieldSection>
   );

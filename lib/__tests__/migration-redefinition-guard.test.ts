@@ -213,7 +213,9 @@ describe('migration function-redefinition diff guard', () => {
         const cur = versions[i];
         const prevRaises = new Set(extractRaiseMessages(prev.body));
         const curRaises = new Set(extractRaiseMessages(cur.body));
-        const dropped = [...prevRaises].filter((msg) => !curRaises.has(msg));
+        // 104 deliberately tightens the late-entry window from 14 days to 3, which rewords that one guard.
+        const reworded = cur.file.startsWith('104_') ? 'within the last 14 days' : null;
+        const dropped = [...prevRaises].filter((msg) => !curRaises.has(msg) && !(reworded && msg.includes(reworded)));
         assert.deepEqual(
           dropped,
           [],

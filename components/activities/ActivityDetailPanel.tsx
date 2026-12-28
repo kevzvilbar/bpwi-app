@@ -18,6 +18,8 @@ import { Badge, DropdownMenu, type DropdownMenuItem } from '@/components/ui';
 import { SampleBadge } from '@/components/SampleBadge';
 import { canVerifyActivityRow } from '@/lib/sample-logs';
 import MiniLocationMap from '@/components/MiniLocationMap';
+import TimeCorrection, { TimeCorrectionEntry } from './TimeCorrection';
+import { isLoggedLate } from '@/lib/late-entry';
 import DetailFlagBox from './DetailFlagBox';
 import DetailFollowUpSection from './DetailFollowUpSection';
 import { RawImage } from '@/components/ui/RawImage';
@@ -38,6 +40,7 @@ export interface ActivityDetailPanelProps {
   opBy?: Map<string, { full_name: string }>;
   attemptsByJoId?: Map<string, DailyActivityRow[]>;
   canLogActivity?: boolean; canManageFollowUp?: boolean;
+  isAdmin?: boolean; onTimeCorrected?: (date: string) => void;
   onFulfillJobOrder?: (jo: JobOrderRow) => void;
   onEditFollowUp?: (jo: JobOrderRow) => void; onCancelFollowUp?: (jo: JobOrderRow) => Promise<void> | void; onReopenFollowUp?: (jo: JobOrderRow) => void; onVerifyFollowUp?: (jo: JobOrderRow) => Promise<void> | void; onReturnFollowUp?: (jo: JobOrderRow) => Promise<void> | void;
 }
@@ -81,14 +84,14 @@ export function ActivityDetailPanel({
   onCancelFlag,
   followUps, opBy, attemptsByJoId, canLogActivity, canManageFollowUp,
   onFulfillJobOrder, onEditFollowUp, onCancelFollowUp, onReopenFollowUp, onVerifyFollowUp, onReturnFollowUp,
-}: ActivityDetailPanelProps) {
+  isAdmin, onTimeCorrected }: ActivityDetailPanelProps) {
   const [revResult, setRevResult] = useState<{ actId: string; rows: ActivityRevisionRow[] } | null>(null);
   const def = ACTIVITY_BY_ID[act.activity_type];
   const telemetry = formatTelemetrySummary(act);
   const expDays = daysUntil(act.photos_expires_at);
   const statusTone = act.status === 'verified' ? 'ok' : act.status === 'flagged' ? 'danger' : 'info';
   const isResubmitted = act.status === 'submitted' && Boolean(act.review_note);
-  const shouldLoadRevisions = isResubmitted || act.status === 'flagged' || Boolean(act.review_note);
+  const shouldLoadRevisions = isResubmitted || act.status === 'flagged' || Boolean(act.review_note) || (act.revision_count ?? 0) > 0;
 
   useEffect(() => {
     if (!isFlagging) return;
@@ -112,7 +115,7 @@ export function ActivityDetailPanel({
     return () => {
       active = false;
     };
-  }, [act.id, shouldLoadRevisions]);
+  }, [act.id, act.revision_count, shouldLoadRevisions]);
 
   const revisions = revResult?.actId === act.id ? revResult.rows : null;
   const revLoading = shouldLoadRevisions && revisions === null;
@@ -182,6 +185,7 @@ export function ActivityDetailPanel({
           <span className="detail-meta-value tabular-nums">
             {formatShortDayDate(act.activity_date)} · {fmtTimeManila(act.completed_at ?? act.created_at)}
           </span>
+          {isLoggedLate(act) && <Badge size="sm" tone="warn">Logged late</Badge>}
         </div>
         {crewNames.length > 0 && (
           <div className="detail-meta-item u-grid-column-1-1">
@@ -197,6 +201,7 @@ export function ActivityDetailPanel({
         )}
       </div>
 
+      {isAdmin && <TimeCorrection key={act.id} act={act} onCorrected={onTimeCorrected} />}
       {/* Field Telemetry & Observations */}
       {(telemetry.length > 0 || act.notes) && (
         <div className="detail-section">
@@ -375,6 +380,7 @@ export function ActivityDetailPanel({
           )}
 
           {revisions && revisions.map((rev) => {
+            if (rev.correction_reason) return <TimeCorrectionEntry key={rev.id} rev={rev} />;
             const priorLines = formatTelemetryFromRegistry({
               ...act,
               site_or_well: rev.previous_site_or_well,

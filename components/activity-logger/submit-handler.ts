@@ -9,7 +9,8 @@ import {
   buildActivitySubmitPayload,
   type ActivitySubmitPayload,
 } from '@/lib/activity-logger-submit';
-import type { ActivityDetailFieldsState } from '@/lib/activity-logger-details';
+import { toManilaTimestampIso, type ActivityDetailFieldsState } from '@/lib/activity-logger-details';
+import { manilaToday as manilaTodayKey } from '@/lib/date';
 import { validateActivityDetails } from '@/lib/activities/registry';
 import {
   resolveSavedLocation,
@@ -22,6 +23,8 @@ import {
 } from '@/lib/gensets';
 import { newClientId, OFFLINE_BLOB_PREFIX } from '@/lib/offline-sync-core';
 import { deleteActivityDraft, deleteOfflinePhotoBlobs } from '@/lib/offline-queue';
+import { eventTimeError, lateEntryError } from '@/lib/late-entry';
+import { FACILITY_OUTAGE_ACTIVITY_TYPE } from '@/lib/facility-outage';
 import { isPaviaPlantSite } from '@/lib/chemical-dosing';
 import { DESLUDGING_ACTIVITY_TYPE } from '@/lib/desludging';
 import type { ActivityPhotoEntry } from '@/components/ActivityMediaCapture';
@@ -211,10 +214,21 @@ async function runActivityLoggerSubmit(params: SubmitActivityLoggerParams): Prom
     resolvedGensetAssignedAt = p.gensets?.find((g) => g.id === selectedGensetId)?.assigned_at ?? p.gensetSnapshotAt ?? null;
   }
 
+  // Shutdown/restoration logs say when it happened, which may be an earlier day than the one on screen.
+  const isOutage = activityType === FACILITY_OUTAGE_ACTIVITY_TYPE;
+  const logDate = p.editingActivity?.activity_date || (isOutage && details.outageDate) || p.date;
+  const timeError = (p.editingActivity || isSample ? null : lateEntryError(logDate, manilaTodayKey(), p.role))
+    ?? (isOutage ? eventTimeError(toManilaTimestampIso(logDate, details.outageTime)) : null);
+  if (timeError) {
+    setSubmitting(false);
+    setErrMsg(timeError);
+    return;
+  }
+
   const { payload, resolvedCompletedAt, effectiveIsSample } = buildActivitySubmitPayload({
     orgId: p.orgId,
     userId: p.userId,
-    date: p.date,
+    date: logDate,
     activityType,
     leadOpId,
     crewOpIds,
@@ -227,8 +241,8 @@ async function runActivityLoggerSubmit(params: SubmitActivityLoggerParams): Prom
     gensetId: resolvedGensetId,
     gensetAssignedAt: resolvedGensetAssignedAt,
     blockLot,
-    startedHHMM,
-    completedHHMM,
+    startedHHMM: isOutage ? '' : startedHHMM,
+    completedHHMM: isOutage ? details.outageTime : completedHHMM,
     notes,
     details,
     meterCalc,
@@ -333,7 +347,7 @@ async function runActivityLoggerSubmit(params: SubmitActivityLoggerParams): Prom
       operatorId: p.operatorId,
       leadOpId,
       crewOpIds,
-      date: p.date,
+      date: logDate,
       activityType,
       notes,
       editingActivity: p.editingActivity,

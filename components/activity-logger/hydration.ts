@@ -120,7 +120,10 @@ export function computeEditFormHydration(ea: DailyActivityRow): EditFormHydratio
     }),
     startedHHMM: toManilaHHMM(ea.started_at),
     completedHHMM: toManilaHHMM(ea.completed_at) || currentManilaHHMM(),
-    details: hydrated,
+    // A shutdown log keeps its own time field, which is never pre-filled with the current time.
+    details: ea.activity_type === 'facility_outage'
+      ? { ...hydrated, outageDate: ea.activity_date, outageTime: toManilaHHMM(ea.completed_at) }
+      : hydrated,
   };
 }
 

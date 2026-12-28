@@ -139,6 +139,9 @@ function makeSavedRow(overrides: Partial<DailyActivityRow> = {}): DailyActivityR
 
 describe('PM completion opt-in co-operator attribution', () => {
   beforeEach(() => {
+    // Scenarios are dated 2026-12-13; pin "today" to it so the late-entry limit does not apply.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-13T12:00:00+08:00'));
     activityInsertPayloads.length = 0;
     pmUpdatePayloads.length = 0;
     activityInsertSingleMock.mockReset();
@@ -148,6 +151,7 @@ describe('PM completion opt-in co-operator attribution', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     cleanup();
   });
 

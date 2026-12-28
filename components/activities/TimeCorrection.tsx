@@ -1,0 +1,75 @@
+'use client';
+
+import { useState } from 'react';
+import { correctActivityTime } from '@/lib/browser/activity-ops-api';
+import type { ActivityRevisionRow } from '@/lib/activity-ops-api';
+import { toManilaTimestampIso } from '@/lib/activity-logger-details';
+import { eventTimeError } from '@/lib/late-entry';
+import { addIsoDays, fmtTimeManila, formatShortDayDate } from '@/lib/date';
+import { toManilaHHMM } from '@/components/activity-logger/types';
+import type { DailyActivityRow } from '@/lib/activity-types';
+import { FormField } from '@/components/ui';
+
+/** Report types keep their dates inside the report form, so they are corrected there. */
+const FORM_DATED = new Set(['well_pull_out', 'tank_cleaning']);
+
+export default function TimeCorrection({ act, onCorrected }: { act: DailyActivityRow; onCorrected?: (date: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [date, setDate] = useState(act.activity_date);
+  const [start, setStart] = useState(toManilaHHMM(act.started_at));
+  const [time, setTime] = useState(toManilaHHMM(act.completed_at));
+  const [reason, setReason] = useState('');
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  if (act.status === 'verified' || FORM_DATED.has(act.activity_type)) return null;
+
+  if (!open) return <button type="button" className="btn btn-sm" onClick={() => setOpen(true)}>Correct date/time</button>;
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    const completedAt = toManilaTimestampIso(date, time);
+    // A start later than the completion time began the evening before.
+    const startDate = start && start > time ? addIsoDays(date, -1) : date;
+    const problem = eventTimeError(completedAt) ?? (reason.trim().length < 3 ? 'Give a reason for the change.' : null);
+    if (problem || !completedAt) { setError(problem ?? ''); return; }
+    setSaving(true);
+    setError('');
+    const failed = await correctActivityTime({
+      activityId: act.id, date, completedAt, startedAt: start ? toManilaTimestampIso(startDate, start) : null, reason: reason.trim(),
+    }).catch(() => 'Could not save. Check your connection and try again.');
+    setSaving(false);
+    if (failed) { setError(failed); return; }
+    setOpen(false);
+    onCorrected?.(date);
+  }
+
+  return (
+    <form onSubmit={save} className="stack-md" aria-label="Correct date and time">
+      <FormField label="Date *"><input className="input" type="date" required value={date} onChange={(e) => setDate(e.target.value)} /></FormField>
+      <FormField label="Start time"><input className="input" type="time" value={start} onChange={(e) => setStart(e.target.value)} /></FormField>
+      <FormField label="Completion time *"><input className="input" type="time" required value={time} onChange={(e) => setTime(e.target.value)} /></FormField>
+      <FormField label="Reason *"><input className="input" required maxLength={200} value={reason} placeholder="e.g. Plant stopped the night before" onChange={(e) => setReason(e.target.value)} /></FormField>
+      {error && <p role="alert" className="text-secondary-sm">{error}</p>}
+      <div className="row-wrap">
+        <button type="submit" className="btn btn-primary btn-sm" disabled={saving}>{saving ? 'Saving…' : 'Save correction'}</button>
+        <button type="button" className="btn btn-sm" onClick={() => { setOpen(false); setError(''); }}>Cancel</button>
+      </div>
+    </form>
+  );
+}
+
+export function TimeCorrectionEntry({ rev }: { rev: ActivityRevisionRow }) {
+  const was = [
+    rev.previous_activity_date ? formatShortDayDate(rev.previous_activity_date) : '',
+    rev.previous_completed_at ? fmtTimeManila(rev.previous_completed_at) : '',
+  ].filter(Boolean).join(' · ');
+  return (
+    <div className="detail-timeline-item">
+      <span className="detail-timeline-dot is-warn" aria-hidden="true" />
+      <div className="font-bold">Date/time corrected by admin</div>
+      <div className="text-secondary-xs tabular-nums">{fmtTimeManila(rev.created_at)}</div>
+      <div className="text-secondary-xs">Was: {was}</div>
+      <div className="text-secondary-xs">Reason: {rev.correction_reason}</div>
+    </div>
+  );
+}

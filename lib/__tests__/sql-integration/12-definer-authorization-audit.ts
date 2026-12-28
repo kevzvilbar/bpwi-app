@@ -29,6 +29,7 @@ const ACCESS: Record<string, Access> = {
 
   approve_change_request: { kind: 'roles', roles: ['admin'] },
   assign_user_to_position: { kind: 'roles', roles: ['admin'] },
+  correct_activity_time: { kind: 'roles', roles: ['admin'] },
   consolidate_station_codes_for_org: { kind: 'roles', roles: ['admin'] },
   create_bulk_job_orders: { kind: 'roles', roles: ['admin', 'manager'], note: 'same roles as the job_orders insert policy' },
   generate_accomplishment_reminders: { kind: 'roles', roles: ['admin'] },

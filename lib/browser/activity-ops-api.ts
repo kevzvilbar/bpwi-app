@@ -1,6 +1,7 @@
 import * as api from '@/lib/activity-ops-api';
 import { browserQuery } from './operation';
 
+export const correctActivityTime = browserQuery(() => api.correctActivityTime);
 export const deleteDailyActivityRow = browserQuery(() => api.deleteDailyActivityRow);
 export const fetchActivityRevisions = browserQuery(() => api.fetchActivityRevisions);
 export const fetchPumpFrequencyActivities = browserQuery(() => api.fetchPumpFrequencyActivities);

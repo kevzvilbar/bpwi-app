@@ -1634,6 +1634,10 @@ export type Database = {
           previous_notes: string | null;
           previous_details: Record<string, unknown>;
           created_at: string;
+          previous_activity_date: string | null;
+          previous_started_at: string | null;
+          previous_completed_at: string | null;
+          correction_reason: string | null;
         };
         Insert: {
           id?: string;
@@ -1647,6 +1651,10 @@ export type Database = {
           previous_notes?: string | null;
           previous_details?: Record<string, unknown>;
           created_at?: string;
+          previous_activity_date?: string | null;
+          previous_started_at?: string | null;
+          previous_completed_at?: string | null;
+          correction_reason?: string | null;
         };
         Update: {
           id?: string;
@@ -1660,6 +1668,10 @@ export type Database = {
           previous_notes?: string | null;
           previous_details?: Record<string, unknown>;
           created_at?: string;
+          previous_activity_date?: string | null;
+          previous_started_at?: string | null;
+          previous_completed_at?: string | null;
+          correction_reason?: string | null;
         };
         Relationships: [];
       };
@@ -2466,6 +2478,16 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      correct_activity_time: {
+        Args: {
+          p_activity_id: string;
+          p_date: string;
+          p_started_at: string | null;
+          p_completed_at: string;
+          p_reason: string;
+        };
+        Returns: undefined;
+      };
       submit_change_request: {
         Args: {
           p_request_id: string;

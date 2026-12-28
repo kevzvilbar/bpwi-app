@@ -97,7 +97,7 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
         }
         subtitle={
           <>
-            Date: <b>{p.date}</b> (Manila) · Auto-linked to Roster Shift &amp; Area
+            Date: <b>{(f.activityType === 'facility_outage' && !p.editingActivity && f.details.outageDate) || p.date}</b> (Manila) · Auto-linked to Roster Shift &amp; Area
           </>
         }
         footer={
@@ -350,7 +350,7 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
           savedSiteNames={f.locationCatalog.map((l) => l.name)}
         />
 
-        {f.activityType !== 'well_pull_out' && f.activityType !== 'tank_cleaning' && (
+        {f.activityType !== 'well_pull_out' && f.activityType !== 'tank_cleaning' && f.activityType !== 'facility_outage' && (
           <>
             <div className="field-row">
               <FormField label={f.activityType === 'backwash' ? 'Start Time *' : 'Start Time (optional)'}>

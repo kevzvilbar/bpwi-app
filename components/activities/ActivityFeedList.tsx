@@ -1,4 +1,5 @@
 'use client';
+import { isLoggedLate } from '@/lib/late-entry';
 import { ActivityTypeFilter } from './ActivityTypeField';
 
 import type { ReactNode } from 'react';
@@ -253,6 +254,7 @@ export default function ActivityFeedList(p: Props) {
                     </span>
                     <span className="row-xs">
                       {isResubmitted && <Badge size="sm" tone="warn">Revised</Badge>}
+                      {isLoggedLate(act) && <Badge size="sm" tone="neutral">Logged late</Badge>}
                       {(p.openFollowUpByActId?.get(act.id) ?? 0) > 0 && (
                         <Badge size="sm" tone="warn">Follow-up Pending</Badge>
                       )}

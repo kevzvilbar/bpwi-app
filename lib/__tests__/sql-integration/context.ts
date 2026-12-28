@@ -305,3 +305,20 @@ export function recentDate(offsetFromThursday = 0, now: Date = new Date()): stri
   const weekday = new Date(`${yesterday}T00:00:00Z`).getUTCDay(); // 4 = Thursday
   return shiftDate(yesterday, -((weekday - 4 + 7) % 7) + offsetFromThursday);
 }
+
+/**
+ * Some scenarios date logs on a fixed weekday up to 12 days back to test reminders and repair links. They are not
+ * about the 3-day late-entry limit (104, covered in late-entry.ts), so the window is widened while they run.
+ */
+export async function withWideEntryWindow(db: PGlite, run: () => Promise<void>): Promise<void> {
+  const def = (await db.query<{ def: string }>(
+    "select pg_get_functiondef('public.touch_daily_activities_updated_at'::regproc) as def")).rows[0].def;
+  assert.ok(def.includes('v_manila_today - 3'), 'late-entry window not found in the trigger');
+  await db.exec(def.replace('v_manila_today - 3', 'v_manila_today - 14'));
+  try {
+    await run();
+  } finally {
+    await db.exec('reset role;');
+    await db.exec(def);
+  }
+}

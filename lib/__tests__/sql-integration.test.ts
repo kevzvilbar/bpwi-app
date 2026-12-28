@@ -3,10 +3,12 @@ import { before, describe, it } from 'node:test';
 import { checkPmSiteIdentity } from './sql-integration/pm-site-identity.ts';
 import { checkRegisters } from './sql-integration/field-registers.ts';
 import { checkLowPressureAlerts, checkPressure } from './sql-integration/pressure.ts';
+import { checkLateEntry } from './sql-integration/late-entry.ts';
 import { checkShiftHistory } from './sql-integration/pavia-shift-history.ts';
 import { runRecoveryDrill } from './sql-integration/recovery.ts';
 import {
   createMigratedTestContext,
+  withWideEntryWindow,
   replayAllMigrationsInOrder,
   type SqlIntegrationContext,
 } from './sql-integration/context.ts';
@@ -97,15 +99,15 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
   });
 
   it('enforces JO timestamp bounds, self-verify lock, viewer phone privacy, GPS bounds, and org chart RPCs (071–072)', async () => {
-    await runSecurityHardeningAndOrgChart(ctx);
+    await withWideEntryWindow(ctx.db, () => runSecurityHardeningAndOrgChart(ctx));
   });
 
   it('enforces Pavia meter remarks, incident report lifecycle/reviewer guards, and end-state policy audit (074–077)', async () => {
-    await runMeterRemarksIncidentsAndFinalPolicyAudit(ctx);
+    await withWideEntryWindow(ctx.db, () => runMeterRemarksIncidentsAndFinalPolicyAudit(ctx));
   });
 
   it('enforces post-shift accomplishment reminders, 90m grace window, deep links, auto-read, and supervisor nudge RPC (078)', async () => {
-    await runAccomplishmentRemindersAndNudge(ctx);
+    await withWideEntryWindow(ctx.db, () => runAccomplishmentRemindersAndNudge(ctx));
   });
 
   it('generates enriched consumable movement notes across activity triggers and backfills legacy Auto notes (089)', async () => {
@@ -136,6 +138,8 @@ describe('PGlite SQL migrations (all) execution & security invariants', () => {
     await checkPressure(ctx);
     await checkLowPressureAlerts(ctx);
   });
+
+  it('limits late entry to 3 days and lets admins correct times (104)', async () => checkLateEntry(ctx));
 
   it('uses site IDs and commits the PM and log together (100)', async () => checkPmSiteIdentity(ctx));
   it('enforces daily readings, NWRB boundaries and genset tank events (098)', async () => checkRegisters(ctx));

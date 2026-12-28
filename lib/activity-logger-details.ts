@@ -209,7 +209,7 @@ export const INITIAL_ACTIVITY_DETAIL_FIELDS: ActivityDetailFieldsState = {
   hotspotFound: 'No',
   outageEvent: 'shutdown',
   outageCause: 'grid_outage',
-  outageCauseOther: '',
+  outageCauseOther: '', outageDate: '', outageTime: '',
   swlMeters: '',
   pwlMeters: '',
   wellPullout: INITIAL_WELL_PULLOUT_DETAILS,

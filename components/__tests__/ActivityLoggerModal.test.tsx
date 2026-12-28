@@ -162,6 +162,9 @@ describe('ActivityLoggerModal', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    // The scenarios log on 2026-04-10; pin "today" to it so the late-entry limit does not apply.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-04-10T12:00:00+08:00'));
     activityInsertPayloads.length = 0;
     pmLocationInsertPayloads.length = 0;
     pmUpdateEqMock.mockResolvedValue({ error: null });
@@ -173,6 +176,7 @@ describe('ActivityLoggerModal', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     if (originalOnLineDescriptor) {
       Object.defineProperty(Navigator.prototype, 'onLine', originalOnLineDescriptor);
     } else {

@@ -18,6 +18,10 @@ export interface ActivityRevisionRow {
   previous_notes: string | null;
   previous_details: Record<string, unknown>;
   created_at: string;
+  /** Set when an admin corrected the date or time (migration 104), with what it was before. */
+  correction_reason?: string | null;
+  previous_activity_date?: string | null;
+  previous_completed_at?: string | null;
 }
 
 export interface PumpFrequencyActivityRow {
@@ -36,7 +40,7 @@ export async function fetchActivityRevisions(
     const { data, error } = await getClient()
       .from('daily_activity_revisions')
       .select(
-        'id, revision_no, previous_status, previous_review_note, previous_site_or_well, previous_notes, previous_details, created_at',
+        'id, revision_no, previous_status, previous_review_note, previous_site_or_well, previous_notes, previous_details, created_at, correction_reason, previous_activity_date, previous_completed_at',
       )
       .eq('activity_id', activityId)
       .order('revision_no', { ascending: false });
@@ -46,6 +50,22 @@ export async function fetchActivityRevisions(
   } catch {
     return [];
   }
+}
+
+export interface ActivityTimeCorrection {
+  activityId: string;
+  date: string;
+  startedAt: string | null;
+  completedAt: string;
+  reason: string;
+}
+
+/** Admin-only; the database checks the role and keeps the previous values. Returns an error message or null. */
+export async function correctActivityTime(getClient: ActivityOpsClientFactory, c: ActivityTimeCorrection): Promise<string | null> {
+  const { error } = await getClient().rpc('correct_activity_time', {
+    p_activity_id: c.activityId, p_date: c.date, p_started_at: c.startedAt, p_completed_at: c.completedAt, p_reason: c.reason,
+  });
+  return error ? error.message : null;
 }
 
 export async function fetchSampleCleanupHealth(

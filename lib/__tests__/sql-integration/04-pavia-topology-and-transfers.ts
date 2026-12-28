@@ -561,7 +561,7 @@ export async function runPaviaChemicalsAndTransfers(ctx: SqlIntegrationContext) 
     ['Pavia Plant', 'transfer_out', -25],
   ]);
 
-  // 14-day backdate limit: operator cannot insert activity_date 20 days ago
+  // 3-day late-entry limit (104): operator cannot insert activity_date 20 days ago
   await assert.rejects(
     () =>
       runAs(subUserId, () =>
@@ -571,7 +571,7 @@ export async function runPaviaChemicalsAndTransfers(ctx: SqlIntegrationContext) 
           [orgId, subUserId, oldBackdateSql],
         ),
       ),
-    /within the last 14 days/i,
+    /within the last 3 days/i,
   );
 
   // Flagged log resubmission captures immutable revision snapshot in daily_activity_revisions

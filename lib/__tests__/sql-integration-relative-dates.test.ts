@@ -14,7 +14,7 @@ describe('relative scenario dates for the SQL tests', () => {
       const back = (Date.parse(`${today}T00:00:00Z`) - Date.parse(`${thursday}T00:00:00Z`)) / 86400000;
       assert.ok(back >= 1 && back <= 7, `${today} is ${back} days after ${thursday}`);
       const oldest = (Date.parse(`${today}T00:00:00Z`) - Date.parse(`${recentDate(-5, now)}T00:00:00Z`)) / 86400000;
-      assert.ok(oldest <= 12, 'the oldest offset used by a scenario stays inside the 14-day activity window');
+      assert.ok(oldest <= 12, 'the oldest offset used by a scenario stays inside the window that withWideEntryWindow() allows');
     }
   });
 
@@ -24,7 +24,7 @@ describe('relative scenario dates for the SQL tests', () => {
   });
 
   it('keeps literal activity dates out of the scenarios that insert activities', () => {
-    // The database only accepts an activity date within the last 14 days, so a literal date goes stale. Use recentDate().
+    // The database only accepts recent activity dates from non-admins, so a literal date goes stale. Use recentDate().
     const dir = path.resolve('lib/__tests__/sql-integration');
     const allowed = new Set(['field-registers.ts']); // deliberately ancient, tests the "too old" rule
     const offenders: string[] = [];
