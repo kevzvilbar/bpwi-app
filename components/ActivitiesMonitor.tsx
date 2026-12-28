@@ -325,6 +325,7 @@ export default function ActivitiesMonitor(p: ActivitiesMonitorProps) {
       {(p.canLogActivity || p.canLogSampleActivity) && s.loggerOpen && (
         <ActivityLoggerModal
           initialActivityType={p.openPressure ? 'pressure_monitoring' : undefined}
+          onTimeCorrected={(date) => { if (date === p.date) router.refresh(); else s.navigateDate(date); }}
           open={s.loggerOpen} role={p.role} sampleOnly={!p.canLogActivity} canLogSample={Boolean(p.canLogSampleActivity)}
           onClose={() => { s.setLoggerOpen(false); s.setLinkedJoForLog(null); s.setEditingActivity(null); }}
           onQueuedOffline={async (
@@ -470,7 +471,7 @@ export default function ActivitiesMonitor(p: ActivitiesMonitorProps) {
 
       <ConfirmDialog
         open={s.pendingDeleteAct !== null} title="Delete activity log?"
-        description="This permanently removes the activity log from the feed. This action cannot be undone."
+        description={`Permanently delete the ${s.pendingDeleteAct?.status ?? ""} log for ${s.pendingDeleteAct?.site_or_well || "this site"} on ${s.pendingDeleteAct?.activity_date}? This cannot be undone.`}
         confirmLabel={s.deletingAct ? 'Deleting…' : 'Delete log'} tone="danger" busy={s.deletingAct}
         onCancel={() => s.setPendingDeleteAct(null)}
         onConfirm={() => { if (s.pendingDeleteAct) void s.handleDeleteActivity(s.pendingDeleteAct); }}

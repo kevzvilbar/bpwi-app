@@ -46,6 +46,7 @@ export type ActivityLoggerModalProps = {
   linkedPmTask?: LinkedPmTask | null;
   pmActivityTypes?: Array<{ code: string; label: string; short_label?: string }>;
   linkedJobOrder?: LinkedJobOrder | null;
+  onTimeCorrected?: (date: string) => void;
   editingActivity?: DailyActivityRow | null;
   editingReviewerName?: string | null;
   pmLocations?: PmLocationRow[];

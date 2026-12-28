@@ -90,6 +90,15 @@ const baseJo: JobOrderRow = {
 };
 
 describe('Follow-up Task Flow', () => {
+  it('offers direct deletion of a verified log to an authorized admin', async () => {
+    const onDelete = vi.fn();
+    render(<ActivityDetailFooter act={{ ...baseAct, status: 'verified' }} isAdmin canDelete
+      currentUserId="admin" canVerifyActivity canEdit={false} isFlagging={false}
+      onVerify={vi.fn()} onToggleFlag={vi.fn()} onPrint={vi.fn()} onEdit={vi.fn()} onDelete={onDelete} />);
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Delete log' }));
+    expect(onDelete).toHaveBeenCalledOnce();
+  });
+
   beforeEach(() => {
     createJobOrderRowMock.mockReset();
     createJobOrderRowMock.mockResolvedValue({ data: baseJo, error: null });

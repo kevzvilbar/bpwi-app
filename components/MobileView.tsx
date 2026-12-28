@@ -425,6 +425,7 @@ export default function MobileView(p: {
 
       {(p.canLogActivity || p.canLogSampleActivity) && p.orgId && loggerOpen && (
         <ActivityLoggerModal
+          onTimeCorrected={(date) => { if (date === p.date) router.refresh(); else router.push(`/field?d=${date}`); }}
           open={loggerOpen} sampleOnly={!p.canLogActivity} canLogSample={Boolean(p.canLogSampleActivity)}
           onClose={() => { setLoggerOpen(false); setLinkedPmForLog(null); setEditingActivity(null); }}
           onQueuedOffline={async (

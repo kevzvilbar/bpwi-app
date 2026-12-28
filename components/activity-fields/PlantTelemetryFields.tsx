@@ -339,7 +339,7 @@ export function WaterSamplingFields({ fields, setFields, siteOrWell }: PlantFiel
   );
 }
 
-export function FacilityOutageFields({ fields, setFields, activityDate, editingId }: PlantFieldSetProps) {
+export function FacilityOutageFields({ fields, setFields, activityDate, editingId, dateCorrection }: PlantFieldSetProps & { dateCorrection?: React.ReactNode }) {
   const causes = FACILITY_OUTAGE_CAUSES[fields.outageEvent];
   const changeEvent = (event: FacilityOutageEvent) =>
     setFields((prev) => ({
@@ -393,11 +393,11 @@ export function FacilityOutageFields({ fields, setFields, activityDate, editingI
       <div className="field-row">
         <FormField
           label="Date it happened *"
-          hint={!editingId && fields.outageDate && fields.outageDate !== activityDate
+          hint={editingId && !dateCorrection ? 'Ask an admin to correct the date.' : !editingId && fields.outageDate && fields.outageDate !== activityDate
             ? 'Changing the date keeps the selected shift and area. Check both before saving.'
             : undefined}
         >
-          <input
+          {dateCorrection || <input
             className="input"
             type="date"
             required
@@ -405,7 +405,7 @@ export function FacilityOutageFields({ fields, setFields, activityDate, editingI
             max={manilaToday()}
             value={fields.outageDate || activityDate || ''}
             onChange={(e) => setFields((prev) => ({ ...prev, outageDate: e.target.value }))}
-          />
+          />}
         </FormField>
         <FormField label="Time it happened *">
           <input

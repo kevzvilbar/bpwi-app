@@ -1,4 +1,5 @@
 'use client';
+import TimeCorrection, { canCorrectActivityTime } from './activities/TimeCorrection';
 import ActivityTypeField from './activities/ActivityTypeField';
 import { usePmSelection } from './activity-logger/usePmSelection';
 import { currentMeterType } from '@/lib/meter-registry';
@@ -52,17 +53,35 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
   const f = useActivityLoggerForm(p);
   const pm = usePmSelection(p, f);
   const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
+  const [correcting, setCorrecting] = useState(false);
   const [sigModalOpen, setSigModalOpen] = useState(false);
 
   useEffect(() => {
     if (!p.open) {
       setConfirmDiscardOpen(false);
+      setCorrecting(false);
       setSigModalOpen(false);
     }
   }, [p.open]);
 
   if (!p.open) return null;
 
+  const edit = p.role === 'admin' ? p.editingActivity : null;
+  const correctable = edit && canCorrectActivityTime(edit);
+  if (correcting && correctable) {
+    return <TimeCorrection act={edit} onDismiss={() => setCorrecting(false)} onCorrected={(date) => {
+      setCorrecting(false);
+      p.onClose();
+      p.onTimeCorrected?.(date);
+    }} />;
+  }
+  const outage = f.activityType === 'facility_outage';
+  const correction = correctable && (
+    <button type="button" className={outage ? 'input row-between-wrap' : 'btn btn-sm'}
+      disabled={f.isDirty || f.submitting || f.uploadingPhoto} onClick={() => setCorrecting(true)}>
+      {outage ? <>{edit.activity_date}<span className="font-bold">Change date</span></> : 'Correct date/time'}
+    </button>
+  );
   const selArea = f.stationAreas.find((a) => a.id === f.areaCodeId);
   const subSites = selArea?.sub_sites ?? [];
   const logDate = p.editingActivity?.activity_date || (f.activityType === 'facility_outage' && f.details.outageDate) || p.date;
@@ -101,6 +120,8 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
             Date: <b>{logDate}</b> (Manila) · {logDate === p.date
               ? 'Auto-linked to Roster Shift & Area'
               : 'Check shift and area for the event date'}
+            {!outage && correction}
+            {correctable && f.isDirty && <span> Save or discard your edits before correcting the date.</span>}
           </>
         }
         footer={
@@ -342,7 +363,7 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
           sigDrawingRef={f.sigDrawingRef}
           setHasSignature={f.setHasSignature}
           activityDate={p.date}
-          editingId={p.editingActivity?.id} gensetId={f.effectiveGensetId}
+          dateCorrection={correction} editingId={p.editingActivity?.id} gensetId={f.effectiveGensetId}
           meterLocation={f.locationCatalog.find(x => x.name === f.siteOrWell)?.id}
           leadOpName={f.leadOpName}
           performedBySummary={f.performedBySummary}

@@ -53,6 +53,7 @@ interface ActivityCategoryFieldsProps {
   setHasSignature: (v: boolean) => void;
   activityDate?: string;
   editingId?: string;
+  dateCorrection?: React.ReactNode;
   gensetId?: string | null;
   meterLocation?: string;
   leadOpName?: string;
@@ -165,7 +166,7 @@ const ACTIVITY_FIELD_RENDERERS: Record<string, FieldRenderer> = {
   [DESLUDGING_ACTIVITY_TYPE]: (p) => <DesludgingFields fields={p.fields} setFields={p.setFields} />,
   [PLANT_METER_REPAIR_ACTIVITY_TYPE]: (p) => <PlantMeterRepairFields fields={p.fields} setFields={p.setFields} />,
   [EQUIPMENT_REPAIR_ACTIVITY_TYPE]: (p) => <EquipmentRepairFields fields={p.fields} setFields={p.setFields} />,
-  facility_outage: (p) => <FacilityOutageFields fields={p.fields} setFields={p.setFields} activityDate={p.activityDate} editingId={p.editingId} />,
+  facility_outage: (p) => <FacilityOutageFields dateCorrection={p.dateCorrection} fields={p.fields} setFields={p.setFields} activityDate={p.activityDate} editingId={p.editingId} />,
   thermal_scanning: (p) => <ThermalScanningFields fields={p.fields} setFields={p.setFields} />,
   water_level_monitoring: (p) => <WaterLevelFields fields={p.fields} setFields={p.setFields} />,
   well_pull_out: (p) => (

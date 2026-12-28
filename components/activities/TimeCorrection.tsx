@@ -8,12 +8,16 @@ import { eventTimeError } from '@/lib/late-entry';
 import { addIsoDays, manilaToday, fmtTimeManila, formatShortDayDate } from '@/lib/date';
 import { toManilaHHMM } from '@/components/activity-logger/types';
 import type { DailyActivityRow } from '@/lib/activity-types';
-import { FormField } from '@/components/ui';
+import { FormField, Modal } from '@/components/ui';
 
 /** Report types keep their dates inside the report form, so they are corrected there. */
 const FORM_DATED = new Set(['well_pull_out', 'tank_cleaning']);
 
-export default function TimeCorrection({ act, onCorrected }: { act: DailyActivityRow; onCorrected?: (date: string) => void }) {
+export function canCorrectActivityTime(act: DailyActivityRow) {
+  return act.status !== 'verified' && !FORM_DATED.has(act.activity_type);
+}
+
+export default function TimeCorrection({ act, onCorrected, onDismiss }: { onDismiss?: () => void; act: DailyActivityRow; onCorrected?: (date: string) => void }) {
   const [open, setOpen] = useState(false);
   const [date, setDate] = useState(act.activity_date);
   const [start, setStart] = useState(toManilaHHMM(act.started_at));
@@ -21,9 +25,9 @@ export default function TimeCorrection({ act, onCorrected }: { act: DailyActivit
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
-  if (act.status === 'verified' || FORM_DATED.has(act.activity_type)) return null;
+  if (!canCorrectActivityTime(act)) return null;
 
-  if (!open) return (
+  if (!open && !onDismiss) return (
     <button type="button" className="btn btn-sm" onClick={() => {
       setDate(act.activity_date);
       setStart(toManilaHHMM(act.started_at));
@@ -54,7 +58,7 @@ export default function TimeCorrection({ act, onCorrected }: { act: DailyActivit
     onCorrected?.(date);
   }
 
-  return (
+  const form = (
     <form onSubmit={save} className="stack-md" aria-label="Correct date and time">
       <FormField label="Date *"><input className="input" type="date" max={manilaToday()} required value={date} onChange={(e) => setDate(e.target.value)} /></FormField>
       {date !== act.activity_date && <p className="text-secondary-xs">The original shift and area will stay on this log.</p>}
@@ -64,10 +68,15 @@ export default function TimeCorrection({ act, onCorrected }: { act: DailyActivit
       {error && <p role="alert" className="text-secondary-sm">{error}</p>}
       <div className="row-wrap">
         <button type="submit" className="btn btn-primary btn-sm" disabled={saving}>{saving ? 'Saving…' : 'Save correction'}</button>
-        <button type="button" className="btn btn-sm" disabled={saving} onClick={() => { setOpen(false); setError(''); }}>Cancel</button>
+        <button type="button" className="btn btn-sm" disabled={saving} onClick={() => { setOpen(false); setError(''); onDismiss?.(); }}>Cancel</button>
       </div>
     </form>
   );
+  return onDismiss ? (
+    <Modal open onClose={onDismiss} busy={saving} size="sm" title="Correct date/time" titleId="correct-time-title" subtitle={act.site_or_well}>
+      {form}
+    </Modal>
+  ) : form;
 }
 
 export function TimeCorrectionEntry({ rev }: { rev: ActivityRevisionRow }) {

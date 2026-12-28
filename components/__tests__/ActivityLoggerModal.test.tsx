@@ -20,6 +20,7 @@ type PmLocationInsertResult = Promise<{
 }>;
 type UpdateResult = Promise<{ error: { message: string } | null }>;
 
+const rpc = vi.fn();
 const activityInsertSingleMock = vi.fn<() => InsertResult>();
 const activityInsertPayloads: Record<string, unknown>[] = [];
 const pmLocationInsertSingleMock = vi.fn<() => PmLocationInsertResult>();
@@ -35,6 +36,7 @@ const joUpdateMock = vi.fn((_values: Record<string, unknown>) => ({
 
 vi.mock('@/lib/supabase/client', () => ({
   supabaseBrowser: () => ({
+    rpc,
     from: (table: string) => {
       if (table === 'daily_activities') {
         return {
@@ -185,6 +187,36 @@ describe('ActivityLoggerModal', () => {
         value: true,
       });
     }
+  });
+
+  function renderOutage(role: string) {
+    const onClose = vi.fn(), onTimeCorrected = vi.fn(), onSaved = vi.fn();
+    render(<ActivityLoggerModal open onClose={onClose} onSaved={onSaved} onTimeCorrected={onTimeCorrected}
+      orgId="org-1" userId="user-1" role={role} operatorId="op-1" date="2026-04-10"
+      operators={OPERATORS} areas={AREAS} shifts={SHIFTS} assignments={ASSIGNMENTS}
+      editingActivity={makeSavedRow({ activity_type: 'facility_outage' })} />);
+    return { onClose, onTimeCorrected, onSaved };
+  }
+
+  it('corrects an outage through the admin RPC separately from normal edits', async () => {
+    rpc.mockResolvedValue({ error: null });
+    const { onClose, onTimeCorrected, onSaved } = renderOutage('admin');
+    fireEvent.click(await screen.findByText('Change date'));
+    fireEvent.change(screen.getByLabelText(/^Date /), { target: { value: '2026-04-09' } });
+    fireEvent.change(screen.getByLabelText(/^Reason/), { target: { value: 'Wrong day' } });
+    fireEvent.click(screen.getByText('Save correction'));
+    await waitFor(() => expect(onTimeCorrected).toHaveBeenCalledWith('2026-04-09'));
+    expect(rpc).toHaveBeenCalledWith('correct_activity_time', expect.objectContaining({
+      p_activity_id: 'act-1', p_date: '2026-04-09', p_reason: 'Wrong day',
+    }));
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(onSaved).not.toHaveBeenCalled();
+  });
+
+  it('keeps the date locked for the operator who logged an outage', async () => {
+    renderOutage('operator');
+    expect(await screen.findByLabelText(/Date it happened/)).toBeDisabled();
+    expect(screen.queryByText('Change date')).toBeNull();
   });
 
   async function selectLocation(user: ReturnType<typeof userEvent.setup>, name = 'Well 1') {

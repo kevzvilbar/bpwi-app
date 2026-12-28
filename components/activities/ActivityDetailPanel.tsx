@@ -453,7 +453,7 @@ export function ActivityDetailFooter({
     ...(specialPrint
       ? [{ id: 'special-print', label: specialPrint.label, onSelect: () => onPrint(specialPrint.mode) }]
       : []),
-    ...(canDelete
+    ...(canDelete && !isAdmin
       ? [{ id: 'delete', label: 'Delete Log', danger: true, onSelect: onDelete }]
       : []),
   ];
@@ -479,11 +479,8 @@ export function ActivityDetailFooter({
         <button type="button" className="btn btn-sm" onClick={() => onPrint('activity')}>
           Print Report
         </button>
-        {canEdit && (
-          <button type="button" className="btn btn-sm" onClick={onEdit}>
-            Edit
-          </button>
-        )}
+        {canEdit && <button type="button" className="btn btn-sm" onClick={onEdit}>Edit</button>}
+        {isAdmin && canDelete && <button type="button" className="btn btn-sm btn-danger-soft" onClick={onDelete}>Delete log</button>}
       </div>
       {menuItems.length > 0 && (
         <DropdownMenu
