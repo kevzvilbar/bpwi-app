@@ -22,6 +22,7 @@ import {
   formatReportPrintedTs,
   type PrintStatusTone,
 } from '@/components/ReportSheetPrimitives';
+import OutageTimes from '@/components/print/OutageTimes';
 
 type LookupOp = { id: string; full_name: string; position: string | null };
 type LookupArea = { id: string; code: string; name: string | null };
@@ -104,6 +105,12 @@ export default function StandardActivitySheet({
         : rawStatus === 'in_progress' || rawStatus === 'pending'
           ? 'warn'
           : 'info';
+  // An outage log stores the event time, so it gets its own time rows instead of Started / Completed.
+  const outage = act && !jo && act.activity_type === 'facility_outage' ? act : null;
+  const ongoingWork = !jo && (det.workOngoing === true || det.workOngoing === 'true');
+  const parameters = outage
+    ? telemetryEntries.filter(({ key }) => key !== 'outageCauseOther' && key !== 'shutdownActivityId')
+    : telemetryEntries;
   const rawDate = act?.activity_date ?? (jo?.created_at ? jo.created_at.slice(0, 10) : '');
 
   return (
@@ -122,18 +129,20 @@ export default function StandardActivitySheet({
         <div className="paper-meta">
           <div><b>Activity / Job:</b> {actDef?.label ?? jo?.title ?? act?.activity_type}</div>
           <div className="paper-activity-status">
-            <b>Status:</b> <PrintStatusTag label={statusLabel} tone={statusTone} />
+            <b>{outage ? 'Review Status:' : 'Status:'}</b> <PrintStatusTag label={statusLabel} tone={statusTone} />
           </div>
           <div><b>Area / Station:</b> {areaObj ? `${areaObj.code}${areaObj.name ? ` · ${areaObj.name}` : ''}` : 'N/A'}</div>
           <div><b>Site / Well / Location:</b> {[act?.site_or_well ?? jo?.site_or_well, act?.block_lot ?? jo?.block_lot].filter(Boolean).join(' · ') || 'N/A'}</div>
           <div><b>Lead Operator:</b> {leadOp?.full_name ?? 'Unspecified'}</div>
           <div><b>Crew Tagged:</b> {crewOps.length > 0 ? crewOps.join(', ') : 'None'}</div>
           <div><b>Shift:</b> {shiftObj ? `${formatShiftCode(shiftObj.code)}${shiftObj.description ? ` (${shiftObj.description})` : ''}` : 'N/A'}</div>
-          <div className="paper-tabular">
-            <b>Turnaround Time:</b> {calcTatHours(jo?.created_at ?? act?.started_at, jo?.completed_at ?? act?.completed_at) ?? 'N/A'}
-          </div>
-          <div><b>Started / Created:</b> {fmtTs(jo?.created_at ?? act?.started_at ?? act?.created_at)}</div>
-          <div><b>Completed:</b> {fmtTs(jo?.completed_at ?? act?.completed_at)}</div>
+          {outage ? <OutageTimes activity={outage} /> : <>
+            <div className="paper-tabular">
+              <b>Turnaround Time:</b> {(!ongoingWork && calcTatHours(jo?.created_at ?? act?.started_at, jo?.completed_at ?? act?.completed_at)) || 'N/A'}
+            </div>
+            <div><b>Started / Created:</b> {fmtTs(jo?.created_at ?? act?.started_at ?? act?.created_at)}</div>
+            <div><b>Completed:</b> {ongoingWork ? 'Ongoing when logged' : fmtTs(jo?.completed_at ?? act?.completed_at)}</div>
+          </>}
           {verifier && (
             <>
               <div>
@@ -292,7 +301,7 @@ export default function StandardActivitySheet({
           </div>
         )}
 
-        {act && telemetryEntries.length > 0 && (
+        {act && parameters.length > 0 && (
           <div>
             <PrintSectionHeader title="Recorded Field Telemetry & Parameters" />
             <table className="paper-table paper-table-large">
@@ -303,7 +312,7 @@ export default function StandardActivitySheet({
                 </tr>
               </thead>
               <tbody>
-                {telemetryEntries.map(({ key, label, value }) => (
+                {parameters.map(({ key, label, value }) => (
                   <tr key={key}>
                     <td className="paper-label">{label}</td>
                     <td>{value}</td>
