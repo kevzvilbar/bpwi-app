@@ -8,7 +8,7 @@ import fs from 'node:fs';
  *  - literal font sizes under 12px: use var(--text-xs) or var(--text-2xs). What remains is print and
  *    paper-form type, plus markers smaller than 9px.
  */
-const BUDGET = { important: 223, smallText: 150, lines: 15805 };
+const BUDGET = { important: 223, smallText: 150, lines: 15786 };
 
 test('stylesheet debt does not grow', () => {
   const files = fs.readdirSync('app/styles').filter((f) => f.endsWith('.css'));

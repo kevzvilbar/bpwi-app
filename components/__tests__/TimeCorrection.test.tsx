@@ -19,6 +19,7 @@ describe('TimeCorrection', () => {
     render(<TimeCorrection act={act} onCorrected={onCorrected} />);
     fireEvent.click(screen.getByRole('button', { name: 'Correct date/time' }));
     fireEvent.change(screen.getByLabelText(/^Date/), { target: { value: '2026-12-27' } });
+    expect(screen.getByText(/original shift and area/)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/Completion time/), { target: { value: '22:00' } });
     fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: 'Stopped last night' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save correction' }));
@@ -27,6 +28,17 @@ describe('TimeCorrection', () => {
       activityId: 'a1', date: '2026-12-27', startedAt: null, reason: 'Stopped last night',
       completedAt: new Date('2026-12-27T22:00:00+08:00').toISOString(),
     });
+  });
+
+  it('discards abandoned corrections when reopened', () => {
+    render(<TimeCorrection act={act} />);
+    fireEvent.click(screen.getByText('Correct date/time'));
+    fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: 'Discard me' } });
+    fireEvent.change(screen.getByLabelText(/Completion time/), { target: { value: '14:05' } });
+    fireEvent.click(screen.getByText('Cancel'));
+    fireEvent.click(screen.getByText('Correct date/time'));
+    expect(screen.getByLabelText(/Reason/)).toHaveValue('');
+    expect(screen.getByLabelText(/Completion time/)).toHaveValue('08:30');
   });
 
   it('is not offered on a verified log', () => {

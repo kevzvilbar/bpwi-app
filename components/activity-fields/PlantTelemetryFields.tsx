@@ -391,7 +391,12 @@ export function FacilityOutageFields({ fields, setFields, activityDate, editingI
         </FormField>
       )}
       <div className="field-row">
-        <FormField label="Date it happened *">
+        <FormField
+          label="Date it happened *"
+          hint={!editingId && fields.outageDate && fields.outageDate !== activityDate
+            ? 'Changing the date keeps the selected shift and area. Check both before saving.'
+            : undefined}
+        >
           <input
             className="input"
             type="date"

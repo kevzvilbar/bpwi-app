@@ -12,6 +12,7 @@ describe('late entry rules', () => {
 
   it('requires an event time that has already happened', () => {
     const now = Date.parse('2026-12-28T08:00:00+08:00');
+    assert.match(eventTimeError('invalid', now) ?? '', /Enter the time/);
     assert.match(eventTimeError(null, now) ?? '', /Enter the time/);
     assert.match(eventTimeError('2026-12-28T22:00:00+08:00', now) ?? '', /future/);
     assert.equal(eventTimeError('2026-12-27T22:00:00+08:00', now), null);

@@ -65,6 +65,7 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
 
   const selArea = f.stationAreas.find((a) => a.id === f.areaCodeId);
   const subSites = selArea?.sub_sites ?? [];
+  const logDate = p.editingActivity?.activity_date || (f.activityType === 'facility_outage' && f.details.outageDate) || p.date;
   const modalSize = STRUCTURED_MODAL_ACTIVITY_TYPES.has(f.activityType) ? 'lg' : 'md';
 
   function handleAttemptClose() {
@@ -97,7 +98,9 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
         }
         subtitle={
           <>
-            Date: <b>{(f.activityType === 'facility_outage' && !p.editingActivity && f.details.outageDate) || p.date}</b> (Manila) · Auto-linked to Roster Shift &amp; Area
+            Date: <b>{logDate}</b> (Manila) · {logDate === p.date
+              ? 'Auto-linked to Roster Shift & Area'
+              : 'Check shift and area for the event date'}
           </>
         }
         footer={

@@ -21,6 +21,7 @@ export interface ActivityRevisionRow {
   /** Set when an admin corrected the date or time (migration 104), with what it was before. */
   correction_reason?: string | null;
   previous_activity_date?: string | null;
+  previous_started_at?: string | null;
   previous_completed_at?: string | null;
 }
 
@@ -40,7 +41,7 @@ export async function fetchActivityRevisions(
     const { data, error } = await getClient()
       .from('daily_activity_revisions')
       .select(
-        'id, revision_no, previous_status, previous_review_note, previous_site_or_well, previous_notes, previous_details, created_at, correction_reason, previous_activity_date, previous_completed_at',
+        'id, revision_no, previous_status, previous_review_note, previous_site_or_well, previous_notes, previous_details, created_at, correction_reason, previous_activity_date, previous_started_at, previous_completed_at',
       )
       .eq('activity_id', activityId)
       .order('revision_no', { ascending: false });

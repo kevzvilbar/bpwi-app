@@ -416,52 +416,10 @@ textarea:focus-visible {
   background: var(--surface);
 }
 
-.desktop-nav {
-  display: flex;
-  gap: 2px;
-  padding: 3px;
-  background: var(--nav-rail-bg);
-  border: 1px solid var(--border-light);
-  border-radius: 12px;
-}
-
-.desktop-nav-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border-radius: 8px;
-  font-size: 13px;
-  font-weight: 600;
-  white-space: nowrap;
-  text-decoration: none;
-  color: var(--text-secondary);
-  border: 1px solid transparent;
-  transition: background-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
-}
-
-.desktop-nav-link:hover:not([aria-current='page']) {
-  background: var(--surface-hover);
-  color: var(--text);
-}
-
-.desktop-nav-link[aria-current='page'] {
-  background: var(--primary);
-  color: var(--primary-fg);
-  font-weight: 700;
-  box-shadow: var(--shadow-xs);
-}
-
 @media (min-width: 1025px) and (max-width: 1366px) {
   .app-topbar {
     padding: 8px 12px;
     gap: 6px;
-  }
-
-  .desktop-nav-link {
-    padding: 5px 8px;
-    font-size: 12px;
-    gap: 4px;
   }
 }
 

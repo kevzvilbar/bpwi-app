@@ -16,7 +16,7 @@ export function lateEntryError(logDate: string, today: string, role: string | nu
 
 /** Why a shutdown or restoration time is unusable, or null when it is fine. */
 export function eventTimeError(iso: string | null, now = Date.now()): string | null {
-  if (!iso) return 'Enter the time it happened.';
+  if (!iso || !Number.isFinite(Date.parse(iso))) return 'Enter the time it happened.';
   if (Date.parse(iso) > now + FUTURE_SLACK_MS) return 'That time is in the future. If it happened last night, choose yesterday’s date.';
   return null;
 }
