@@ -291,12 +291,6 @@ function SectionDetailTables({ sec }: { sec: AreaReportSection }) {
               <tr><td>Downtime · restored</td><td className="num bold">{(outages.restoredMs / 3600000).toFixed(2)} h</td></tr>
               <tr><td>Downtime · ongoing at cutoff ({outages.ongoingCount})</td><td className="num bold">{(outages.ongoingMs / 3600000).toFixed(2)} h</td></tr>
             </>}
-            {outages.events.slice(0, 6).map((ev, i) => (
-              <tr key={`${ev.date}-${ev.site}-${i}`}>
-                <td className="muted">{ev.date} · {ev.site || 'Site'} ({ev.event})</td>
-                <td className="num muted">{ev.cause}</td>
-              </tr>
-            ))}
             {subUnitEntries.map(([unit, c]) => (
               <tr key={unit}>
                 <td>{unit} (Disc / Reconn)</td>
@@ -306,6 +300,33 @@ function SectionDetailTables({ sec }: { sec: AreaReportSection }) {
           </tbody>
         </table>
       </div>
+    </div>
+  );
+}
+
+function OutageHistory({ sec }: { sec: AreaReportSection }) {
+  const { events } = sec.current.outages;
+  if (!events.length) return null;
+  return (
+    <div className="ar-block">
+      <h3 className="ar-block-title">Shutdowns &amp; restorations · {sec.label}</h3>
+      <table className="ar-table ar-events">
+        <thead>
+          <tr><th scope="col">Date</th><th scope="col">Site</th><th scope="col">Event</th><th scope="col">Cause or action</th></tr>
+        </thead>
+        <tbody>
+          {events.map((ev, i) => (
+            <tr key={i}>
+              <td>{ev.date}</td>
+              <td>{ev.site || '—'}</td>
+              <td className={ev.event === 'shutdown' ? 'is-down' : 'is-restored'}>
+                {ev.event === 'shutdown' ? 'Shutdown' : 'Restoration'}
+              </td>
+              <td>{ev.cause || '—'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }
@@ -348,6 +369,7 @@ function AreaSection({
       <PressureReport sec={sec} />
       <WaterQualityAndLossBlock sec={sec} />
       <SectionDetailTables sec={sec} />
+      <OutageHistory sec={sec} />
     </section>
   );
 }

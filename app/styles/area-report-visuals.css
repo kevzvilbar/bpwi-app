@@ -92,7 +92,7 @@ circle.ar-tone-5 { stroke: var(--ar-slate); }
   display: block;
 }
 
-.ar-viz-block > * + * {
+.ar-viz-block > :not(:first-child) {
   margin-top: 10px;
 }
 
@@ -534,7 +534,7 @@ circle.ar-tone-5 { stroke: var(--ar-slate); }
 }
 
 /* ── Narrow preview ── */
-@media (max-width: 720px) {
+@media screen and (max-width: 720px) {
   .ar-viz-row,
   .ar-viz-row.is-three { grid-template-columns: minmax(0, 1fr); }
   .ar-donut-wrap { flex-direction: column; align-items: stretch; }
@@ -543,9 +543,6 @@ circle.ar-tone-5 { stroke: var(--ar-slate); }
 
 @media print {
   .ar-viz-block { overflow: visible !important; }
-  .ar-viz-row { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
-  .ar-viz-row.is-three { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
-  .ar-donut-wrap { flex-direction: row !important; }
   .ar-viz-card { box-shadow: none; overflow: visible !important; }
 }
 
