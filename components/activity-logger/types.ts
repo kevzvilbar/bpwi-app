@@ -41,6 +41,7 @@ export type ActivityLoggerModalProps = {
   assignments: LoggerAssignment[];
   initialActivityType?: string;
   initialSiteOrWell?: string;
+  restoring?: import('@/lib/facility-outage').FacilityStatus | null;
   initialPlantMeterKey?: string;
   initialLeadOperatorId?: string | null;
   linkedPmTask?: LinkedPmTask | null;

@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { addIsoDays as addDays, fmtTimeManila, formatShortDayDate, manilaNowMinutes } from '@/lib/date';
 import ActivitySections from './activities/ActivitySections';
 import { isValidCoordinate } from '@/lib/route-footprints';
+import { OngoingWork, WorkDetail, useRestoration } from './activities/OngoingWork';
 import { ACTIVITY_BY_ID, canDeleteActivity, canEditActivity, type DailyActivityRow, type JobOrderRow } from '@/lib/activity-types';
 import { updateJobOrderStatusRow } from '@/lib/browser/field-ops-api';
 import { resolveActivityReviewer } from '@/lib/activity-report-parameters';
@@ -39,6 +40,12 @@ export default function ActivitiesMonitor(p: ActivitiesMonitorProps) {
   const [followUpSource, setFollowUpSource] = useState<FollowUpModalSource | null>(null);
   const [editingJo, setEditingJo] = useState<JobOrderRow | null>(null);
   const [reopeningJo, setReopeningJo] = useState<JobOrderRow | null>(null);
+  const restoration = useRestoration();
+  const restore = p.canLogActivity && p.date === p.today ? (facility: import('@/lib/facility-outage').FacilityStatus) => {
+    restoration.start(facility);
+    s.setEditingActivity(null);
+    s.openNewLogger();
+  } : undefined;
   const canCreateFollowUp = p.canDispatchJobOrders;
   const openFollowUpByActId = useMemo(() => buildOpenFollowUpMap(s.jobOrders), [s.jobOrders]);
   const selectedFollowUps = useMemo(
@@ -52,6 +59,7 @@ export default function ActivitiesMonitor(p: ActivitiesMonitorProps) {
     const patch = nextStatus === 'completed' ? { status: nextStatus, completed_at: jo.completed_at ?? new Date().toISOString(), verified_signature_data: s.mySignature ?? null } : { status: nextStatus, completed_at: null, verified_signature_data: null };
     const { data: updated, error } = await updateJobOrderStatusRow(jo.id, patch);
     if (error || !updated) { s.handleExternalBannerMsg(`${verb} error: ${error ?? 'Update failed'}`); return; }
+    if (updated.source_activity_id) router.refresh();
     s.setJobOrders((prev) => prev.map((x) => (x.id === updated.id ? updated : x))); s.handleExternalBannerMsg(`✓ ${verb} ${updated.jo_number}.`);
   };
   const nonWorkingAreaIds = useMemo(
@@ -82,19 +90,9 @@ export default function ActivitiesMonitor(p: ActivitiesMonitorProps) {
           })
         : null,
     [
-      p.canVerifyActivity,
-      p.date,
-      p.today,
-      p.nowManilaMinutes,
-      p.operators,
-      p.userLinks,
-      p.shifts,
-      p.complianceAssignments,
-      p.adjacentComplianceActivities,
-      s.dateAssignments,
-      s.activities,
-      p.dailyReports,
-      nonWorkingAreaIds,
+      p.canVerifyActivity, p.date, p.today, p.nowManilaMinutes, p.operators, p.userLinks,
+      p.shifts, p.complianceAssignments, p.adjacentComplianceActivities, p.dailyReports,
+      s.dateAssignments, s.activities, nonWorkingAreaIds,
     ],
   );
 
@@ -168,7 +166,7 @@ export default function ActivitiesMonitor(p: ActivitiesMonitorProps) {
         paviaLogHref="/pavia-plant?log=1"
         today={p.today}
         onDismissPavia={() => s.setPaviaReminderDismissed(true)}
-        facilityStatuses={p.facilityStatuses ?? []}
+        facilityStatuses={p.facilityStatuses ?? []} onRestore={restore}
         myFlagged={s.myFlagged}
         firstFlaggedReviewer={s.firstFlaggedReviewer}
         onFixFlagged={s.openEditLogger}
@@ -207,6 +205,9 @@ export default function ActivitiesMonitor(p: ActivitiesMonitorProps) {
         }}
       />
 
+      {s.tab === 'monitor' && p.date === p.today && <OngoingWork unassigned={p.unassignedWork}
+        onOpen={a => a.activity_date === p.date ? s.openActivityDetail(a.id) : router.push(`/activities?d=${a.activity_date}&detail=${a.id}`)}
+        orders={s.jobOrders.filter(o => !o.is_sample)} onOrders={() => s.handleTabChange('job-orders')} />}
       {s.tab === 'monitor' && (
         <div className="stack-sm">
           {p.canVerifyActivity && (
@@ -324,10 +325,10 @@ export default function ActivitiesMonitor(p: ActivitiesMonitorProps) {
 
       {(p.canLogActivity || p.canLogSampleActivity) && s.loggerOpen && (
         <ActivityLoggerModal
-          initialActivityType={p.openPressure ? 'pressure_monitoring' : undefined}
+          initialActivityType={p.openPressure ? 'pressure_monitoring' : undefined} {...restoration.fields}
           onTimeCorrected={(date) => { if (date === p.date) router.refresh(); else s.navigateDate(date); }}
           open={s.loggerOpen} role={p.role} sampleOnly={!p.canLogActivity} canLogSample={Boolean(p.canLogSampleActivity)}
-          onClose={() => { s.setLoggerOpen(false); s.setLinkedJoForLog(null); s.setEditingActivity(null); }}
+          onClose={() => { restoration.reset(); s.setLoggerOpen(false); s.setLinkedJoForLog(null); s.setEditingActivity(null); }}
           onQueuedOffline={async (
             payload: Record<string, unknown>,
             opts?: { editingId?: string | null; expectedUpdatedAt?: string | null },
@@ -335,6 +336,7 @@ export default function ActivitiesMonitor(p: ActivitiesMonitorProps) {
             await enqueueOfflineActivity(payload, p.userId, opts);
           }}
           onSaved={(act, opts) => {
+            if (!opts?.offline && (act.activity_type === 'facility_outage' || act.details?.workOngoing || s.editingActivity?.details?.workOngoing)) router.refresh();
             if (!opts?.offline) {
               s.setActivities((prev) => (prev.some((x) => x.id === act.id) ? prev.map((x) => (x.id === act.id ? act : x)) : [act, ...prev]));
               s.handleExternalBannerMsg(opts?.linkedWarning ?? (s.editingActivity ? 'Activity updated.' : 'Activity logged.'));
@@ -419,6 +421,7 @@ export default function ActivitiesMonitor(p: ActivitiesMonitorProps) {
               isFlagging={s.flaggingId === s.selectedActivity.id}
               swipeState={s.detailQueue.swipeState}
             />
+            <WorkDetail unassigned={p.unassignedWork} act={s.selectedActivity} orders={selectedFollowUps} facilities={p.facilityStatuses} restore={restore} />
             <ActivityDetailPanel
               act={s.selectedActivity}
               area={s.selectedActivity.area_code_id ? s.areaBy.get(s.selectedActivity.area_code_id) : undefined}
@@ -481,7 +484,7 @@ export default function ActivitiesMonitor(p: ActivitiesMonitorProps) {
         open={followUpSource !== null || editingJo !== null} source={followUpSource} editingJobOrder={editingJo}
         orgId={p.orgId} userId={p.userId} userSignatureData={s.mySignature} operators={p.operators} areas={s.stationAreas}
         onClose={() => { setFollowUpSource(null); setEditingJo(null); }} onError={s.handleExternalBannerMsg}
-        onCreated={(jo) => { s.setJobOrders((prev) => [jo, ...prev]); s.handleExternalBannerMsg(`✓ Pending follow-up task created (${jo.jo_number}).`); }}
+        onCreated={(jo) => { router.refresh(); s.setJobOrders((prev) => [jo, ...prev]); s.handleExternalBannerMsg(`✓ Pending follow-up task created (${jo.jo_number}).`); }}
         onUpdated={(jo) => { s.setJobOrders((prev) => prev.map((x) => (x.id === jo.id ? jo : x))); s.handleExternalBannerMsg(`✓ Updated ${jo.jo_number}.`); }}
       />
       <ReopenJobOrderModal

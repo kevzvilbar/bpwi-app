@@ -219,6 +219,27 @@ describe('ActivityLoggerModal', () => {
     expect(screen.queryByText('Change date')).toBeNull();
   });
 
+  it('opens a restoration for the affected site with no shutdown completion field', async () => {
+    render(<ActivityLoggerModal open onClose={vi.fn()} onSaved={vi.fn()} orgId="org-1" userId="user-1"
+      role="operator" operatorId="op-1" date="2026-04-10" initialSiteOrWell="Well 1" initialActivityType="facility_outage"
+      operators={OPERATORS} areas={AREAS} shifts={SHIFTS} assignments={ASSIGNMENTS}
+      restoring={{ site: 'Well 1', state: 'shutdown', since: '2026-04-09T23:00:00+08:00', activityId: 'a', cause: '' }} />);
+    expect(await screen.findByLabelText(/Restoration time/)).toBeRequired();
+    expect(screen.getByDisplayValue('Well 1')).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Completion Time/)).toBeNull();
+  });
+
+  it('keeps a standalone repair marked ongoing when editing its visit', async () => {
+    render(<ActivityLoggerModal open onClose={vi.fn()} onSaved={vi.fn()} orgId="org-1" userId="user-1"
+      role="operator" operatorId="op-1" date="2026-04-10" operators={OPERATORS} areas={AREAS} shifts={SHIFTS}
+      assignments={ASSIGNMENTS} editingActivity={makeSavedRow({ activity_type: 'equipment_repair', details: { workOngoing: true } })} />);
+    const check = await screen.findByRole('checkbox', { name: /Work ongoing/ });
+    expect(check).toBeChecked();
+    expect(screen.getByLabelText(/Visit end time/)).not.toBeRequired();
+    fireEvent.click(check);
+    expect(screen.getByLabelText(/Completion Time/)).toBeInTheDocument();
+  });
+
   async function selectLocation(user: ReturnType<typeof userEvent.setup>, name = 'Well 1') {
     const input = screen.getByLabelText(/Well \/ Pump \/ Site \*/i);
     await user.clear(input);

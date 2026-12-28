@@ -18,6 +18,9 @@ export function canCorrectActivityTime(act: DailyActivityRow) {
 }
 
 export default function TimeCorrection({ act, onCorrected, onDismiss }: { onDismiss?: () => void; act: DailyActivityRow; onCorrected?: (date: string) => void }) {
+  const outage = act.activity_type === 'facility_outage';
+  const eventLabel = act.details?.outageEvent === 'restoration' ? 'Restoration time' : 'Shutdown time';
+  const visit = act.details?.workOngoing === true || Boolean(act.job_order_id);
   const [open, setOpen] = useState(false);
   const [date, setDate] = useState(act.activity_date);
   const [start, setStart] = useState(toManilaHHMM(act.started_at));
@@ -50,7 +53,7 @@ export default function TimeCorrection({ act, onCorrected, onDismiss }: { onDism
     setSaving(true);
     setError('');
     const failed = await correctActivityTime({
-      activityId: act.id, date, completedAt, startedAt: start ? toManilaTimestampIso(startDate, start) : null, reason: reason.trim(),
+      activityId: act.id, date, completedAt, startedAt: !outage && start ? toManilaTimestampIso(startDate, start) : null, reason: reason.trim(),
     }).catch(() => 'Could not save. Check your connection and try again.');
     setSaving(false);
     if (failed) { setError(failed); return; }
@@ -62,8 +65,8 @@ export default function TimeCorrection({ act, onCorrected, onDismiss }: { onDism
     <form onSubmit={save} className="stack-md" aria-label="Correct date and time">
       <FormField label="Date *"><input className="input" type="date" max={manilaToday()} required value={date} onChange={(e) => setDate(e.target.value)} /></FormField>
       {date !== act.activity_date && <p className="text-secondary-xs">The original shift and area will stay on this log.</p>}
-      <FormField label="Start time"><input className="input" type="time" value={start} onChange={(e) => setStart(e.target.value)} /></FormField>
-      <FormField label="Completion time *"><input className="input" type="time" required value={time} onChange={(e) => setTime(e.target.value)} /></FormField>
+      {!outage && <FormField label="Start time"><input className="input" type="time" value={start} onChange={(e) => setStart(e.target.value)} /></FormField>}
+      <FormField label={outage ? eventLabel + ' *' : visit ? 'Visit end time *' : 'Completion time *'}><input className="input" type="time" required value={time} onChange={(e) => setTime(e.target.value)} /></FormField>
       <FormField label="Reason *"><input className="input" required maxLength={200} value={reason} placeholder="e.g. Plant stopped the night before" onChange={(e) => setReason(e.target.value)} /></FormField>
       {error && <p role="alert" className="text-secondary-sm">{error}</p>}
       <div className="row-wrap">

@@ -123,7 +123,7 @@ export function computeEditFormHydration(ea: DailyActivityRow): EditFormHydratio
     // A shutdown log keeps its own time field, which is never pre-filled with the current time.
     details: ea.activity_type === 'facility_outage'
       ? { ...hydrated, outageDate: ea.activity_date, outageTime: toManilaHHMM(ea.completed_at) }
-      : hydrated,
+      : ea.details?.workOngoing === true ? { ...hydrated, ongoingRepairType: ea.activity_type } : hydrated,
   };
 }
 
@@ -234,6 +234,10 @@ export function computeNewFormDefaults(
     }
   } else if (props.initialSiteOrWell) {
     initialSite = props.initialSiteOrWell;
+    if (props.restoring) {
+      legacyAllowed = [initialSite];
+      details = { ...details, outageEvent: 'restoration', outageCause: '' };
+    }
   } else if (resolvedInitAct === DESLUDGING_ACTIVITY_TYPE) {
     initialSite = paviaPlantSiteName;
   }

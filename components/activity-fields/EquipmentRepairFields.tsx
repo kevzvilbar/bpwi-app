@@ -20,6 +20,9 @@ export function EquipmentRepairFields({ fields, setFields }: EquipmentRepairFiel
     setFields((prev) => ({
       ...prev,
       equipmentRepair: { ...prev.equipmentRepair, ...updates },
+      ...(updates.statusAfterRepair ? {
+        ongoingRepairType: updates.statusAfterRepair === 'Still Down / Needs Parts' ? 'equipment_repair' : undefined,
+      } : {}),
     }));
 
   return (

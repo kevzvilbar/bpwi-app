@@ -196,6 +196,8 @@ export default function FieldOfflineShell() {
         tasks={snapshot.tasks}
         activityTypes={snapshot.activityTypes}
         initialActivities={effectiveActivities}
+        onWorkChanged={() => { if (navigator.onLine) void refreshOnlineData(liveToday); }}
+        unassignedWork={snapshot.unassignedWork} facilityStatuses={snapshot.facilityStatuses} ongoingOrders={snapshot.ongoingOrders}
         initialReviewQueue={pruneReviewWindow(snapshot.reviewQueue ?? [], liveToday)}
         pmLocations={snapshot.pmLocations ?? []}
         gensets={snapshot.gensets ?? []}

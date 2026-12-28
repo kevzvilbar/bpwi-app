@@ -65,13 +65,13 @@ export async function fetchAreaReportBundle(
       fetchAllPaged<AreaReportActivity>((from, to) =>
         sb
           .from('daily_activities')
-          .select('id, activity_date, activity_type, status, site_or_well, started_at, completed_at, is_sample, details')
+          .select('id, activity_date, activity_type, status, site_or_well, created_at, started_at, completed_at, is_sample, details')
           .eq('organization_id', orgId)
           .eq('is_sample', false)
           .neq('status', 'draft')
-          .gte('activity_date', fromDate)
+          .or(`activity_date.gte.${fromDate},activity_type.eq.facility_outage`)
           .lte('activity_date', toDate)
-          .order('activity_date', { ascending: true })
+          .order('activity_date', { ascending: true }).order('id')
           .range(from, to),
       ),
       fetchAllPaged<AreaReportJobOrder>((from, to) =>

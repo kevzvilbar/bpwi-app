@@ -287,6 +287,10 @@ function SectionDetailTables({ sec }: { sec: AreaReportSection }) {
             <tr><td>Job orders (Opened / Completed / Open)</td><td className="num bold">{jobOrders.opened} / {jobOrders.completed} / {jobOrders.openAtEnd}</td></tr>
             <tr><td>Incidents (Noted / Pending / Returned)</td><td className="num bold">{incidents.noted} / {incidents.pendingNote} / {incidents.returned}</td></tr>
             <tr><td>Outages (Shutdowns / Restorations)</td><td className="num bold">{outages.shutdowns} / {outages.restorations}</td></tr>
+            {(outages.ongoingCount > 0 || outages.restoredMs > 0) && <>
+              <tr><td>Downtime · restored</td><td className="num bold">{(outages.restoredMs / 3600000).toFixed(2)} h</td></tr>
+              <tr><td>Downtime · ongoing at cutoff ({outages.ongoingCount})</td><td className="num bold">{(outages.ongoingMs / 3600000).toFixed(2)} h</td></tr>
+            </>}
             {outages.events.slice(0, 6).map((ev, i) => (
               <tr key={`${ev.date}-${ev.site}-${i}`}>
                 <td className="muted">{ev.date} · {ev.site || 'Site'} ({ev.event})</td>

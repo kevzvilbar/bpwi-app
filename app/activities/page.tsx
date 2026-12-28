@@ -1,7 +1,7 @@
 import { describeFailedLoads } from '@/lib/load-errors';
 import { reviewWindowStart } from '@/lib/activity-review-queue';
 import { redirect } from 'next/navigation';
-import { deriveFacilityStatuses } from '@/lib/facility-outage';
+import type { FacilityStatus } from '@/lib/facility-outage';
 import { getProfile } from '@/lib/profile';
 import { manilaNowMinutes, manilaToday } from '@/lib/date';
 import {
@@ -60,7 +60,7 @@ async function fetchAllOpenJobOrders(
     const primary = await sb
       .from('job_orders')
       .select(JOB_ORDER_COLUMNS)
-      .in('status', ['pending', 'in_progress'])
+      .in('status', ['pending', 'in_progress', 'submitted'])
       .order('created_at', { ascending: false })
       .order('id', { ascending: true })
       .range(from, to);
@@ -70,7 +70,7 @@ async function fetchAllOpenJobOrders(
       const legacy = await sb
         .from('job_orders')
         .select(JOB_ORDER_COLUMNS_LEGACY)
-        .in('status', ['pending', 'in_progress'])
+        .in('status', ['pending', 'in_progress', 'submitted'])
         .order('created_at', { ascending: false })
         .order('id', { ascending: true })
         .range(from, to);
@@ -88,7 +88,7 @@ async function fetchAllOpenJobOrders(
 export default async function ActivitiesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ d?: string; tab?: string; op?: string; log?: string }>;
+  searchParams: Promise<{ d?: string; tab?: string; op?: string; log?: string; detail?: string }>;
 }) {
   const sp = await searchParams;
   const p = await getProfile();
@@ -110,7 +110,7 @@ export default async function ActivitiesPage({
   const nextDate = addDays(date, 1);
   const complianceDates = [prevDate, date, nextDate];
 
-  const [areasPrimary, opsRes, staffPhonesRes, profilesRes, shiftsRes, asgRes, standbyRes, pmPrimary, actRes, openJoRes, recentClosedJoRes, hoRes, locationsRes, routeBasesRes, paviaTodayRes, recentActsTrendRes, paviaTrendRes, gensetsRes, openAsgRes, outageRes, reviewQueueRes, dailyReportsRes, adjacentActsRes] = await Promise.all([
+  const [areasPrimary, opsRes, staffPhonesRes, profilesRes, shiftsRes, asgRes, standbyRes, pmPrimary, actRes, openJoRes, recentClosedJoRes, hoRes, locationsRes, routeBasesRes, paviaTodayRes, recentActsTrendRes, paviaTrendRes, gensetsRes, openAsgRes, outageRes, unassignedRes, reviewQueueRes, dailyReportsRes, adjacentActsRes] = await Promise.all([
     p.sb
       .from('area_codes')
       .select('id, code, name, category, background_color, text_color, sub_sites')
@@ -159,7 +159,7 @@ export default async function ActivitiesPage({
       const primary = await p.sb
         .from('job_orders')
         .select(JOB_ORDER_COLUMNS)
-        .not('status', 'in', '(pending,in_progress)')
+        .not('status', 'in', '(pending,in_progress,submitted)')
         .gte('created_at', `${joFrom}T00:00:00Z`)
         .order('created_at', { ascending: false })
         .limit(150);
@@ -167,7 +167,7 @@ export default async function ActivitiesPage({
         const legacy = await p.sb
           .from('job_orders')
           .select(JOB_ORDER_COLUMNS_LEGACY)
-          .not('status', 'in', '(pending,in_progress)')
+          .not('status', 'in', '(pending,in_progress,submitted)')
           .gte('created_at', `${joFrom}T00:00:00Z`)
           .order('created_at', { ascending: false })
           .limit(150);
@@ -213,16 +213,8 @@ export default async function ActivitiesPage({
       .from('genset_assignments')
       .select('genset_id, effective_from')
       .is('effective_to', null),
-    // Latest shutdown/restoration events (any date) so the monitor can show who is down right now.
-    p.sb
-      .from('daily_activities')
-      .select('id, activity_type, activity_date, site_or_well, started_at, completed_at, created_at, is_sample, details')
-      .eq('activity_type', 'facility_outage')
-      .eq('is_sample', false)
-      .gte('activity_date', addDays(date, -60))
-      .lte('activity_date', date)
-      .order('created_at', { ascending: false })
-      .limit(300),
+    p.sb.rpc('facility_status_at', { p_day: today }),
+    p.sb.rpc('work_needing_follow_up'),
     // Flagged + resubmitted logs from the last 14 days (any day, not just the one on screen) so nothing
     // needing correction or re-review is hidden by navigating to another date.
     (() => {
@@ -340,6 +332,7 @@ export default async function ActivitiesPage({
 
   // Errors not already covered by schemaWarning above.
   const loadWarning = describeFailedLoads([
+    ['repairs needing follow-up', unassignedRes.error],
     ['facility outage status', outageRes.error],
     ['logs needing review', reviewQueueRes.error],
     ['today\u2019s Pavia reading', paviaTableReady && paviaTodayRes.error],
@@ -359,6 +352,7 @@ export default async function ActivitiesPage({
       date={date}
       today={today}
       initialTab={initialTab}
+      initialLog={sp.detail} unassignedWork={unassignedRes.data ?? []}
       initialOpId={initialOpId} openPressure={p.canLogActivity && sp.log === 'pressure'}
       orgId={p.orgId}
       orgName={p.orgName}
@@ -408,7 +402,7 @@ export default async function ActivitiesPage({
       canManagePmLocations={p.canEdit}
       paviaTodayReadingLogged={paviaTodayReadingLogged}
       trends={{ activitiesDaily, plantDistDaily }}
-      facilityStatuses={deriveFacilityStatuses((outageRes.data ?? []) as Parameters<typeof deriveFacilityStatuses>[0])}
+      facilityStatuses={(outageRes.data ?? []) as FacilityStatus[]}
       schemaWarning={schemaWarning}
       loadWarning={loadWarning}
     />

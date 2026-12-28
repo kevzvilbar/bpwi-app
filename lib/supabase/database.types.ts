@@ -2478,6 +2478,8 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      work_needing_follow_up: { Args: Record<string, never>; Returns: import('../ongoing-work').UnassignedWork[] };
+      facility_status_at: { Args: { p_day: string }; Returns: import('../facility-outage').FacilityStatus[] };
       correct_activity_time: {
         Args: {
           p_activity_id: string;
@@ -2489,10 +2491,7 @@ export type Database = {
         Returns: undefined;
       };
       submit_change_request: {
-        Args: {
-          p_request_id: string;
-          p_note?: string | null;
-        };
+        Args: { p_request_id: string; p_note?: string | null };
         Returns: Json;
       };
       approve_change_request: {

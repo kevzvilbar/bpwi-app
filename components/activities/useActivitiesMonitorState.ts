@@ -81,7 +81,7 @@ export function useActivitiesMonitorState(p: ActivitiesMonitorProps) {
   const [filterOpId, setFilterOpId] = useState(p.initialOpId ?? '');
   const [filterStatus, setFilterStatus] = useState<ActivityStatusFilter>('all');
   const [activityView, setActivityView] = useState<'list' | 'cards'>('list');
-  const [selectedActivityId, setSelectedActivityId] = useState<string | null>(null);
+  const [selectedActivityId, setSelectedActivityId] = useState<string | null>(p.initialLog ?? null);
   const [matrixExpanded, setMatrixExpanded] = useState(false);
 
   const [loggerOpen, setLoggerOpen] = useState(Boolean(p.openPressure));
@@ -443,6 +443,7 @@ export function useActivitiesMonitorState(p: ActivitiesMonitorProps) {
       }
       setActivities((prev) => prev.filter((x) => x.id !== act.id));
       if (selectedActivityId === act.id) setSelectedActivityId(null);
+      if (act.activity_type === 'facility_outage' || act.details?.workOngoing) router.refresh();
       showSuccess('Activity deleted.');
     } finally {
       setDeletingAct(false);

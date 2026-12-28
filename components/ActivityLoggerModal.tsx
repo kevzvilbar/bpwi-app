@@ -1,4 +1,5 @@
 'use client';
+import { REPAIR_TYPES } from '@/lib/ongoing-work';
 import TimeCorrection, { canCorrectActivityTime } from './activities/TimeCorrection';
 import ActivityTypeField from './activities/ActivityTypeField';
 import { usePmSelection } from './activity-logger/usePmSelection';
@@ -75,6 +76,9 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
       p.onTimeCorrected?.(date);
     }} />;
   }
+  const standaloneRepair = REPAIR_TYPES.has(f.activityType) && !p.linkedJobOrder && !p.linkedPmTask &&
+    !p.editingActivity?.job_order_id && !p.editingActivity?.pm_task_id && !f.isSample && !p.sampleOnly;
+  const ongoing = standaloneRepair && f.details.ongoingRepairType === f.activityType;
   const outage = f.activityType === 'facility_outage';
   const correction = correctable && (
     <button type="button" className={outage ? 'input row-between-wrap' : 'btn btn-sm'}
@@ -143,7 +147,7 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
                     : p.linkedPmTask
                       ? 'Log Activity & Complete PM'
                       : p.linkedJobOrder
-                        ? (f.keepJobOrderOpen ? 'Log Attempt (Keep JO Open)' : 'Log Activity & Submit JO')
+                        ? (f.keepJobOrderOpen ? 'Log visit · Keep open' : 'Log Activity & Submit JO')
                         : 'Submit Activity Log'}
               </button>
             </div>
@@ -374,6 +378,16 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
           savedSiteNames={f.locationCatalog.map((l) => l.name)}
         />
 
+        {standaloneRepair && <label className="alert alert-info stack-xs">
+          <span className="row-sm font-bold">
+            <input type="checkbox" checked={ongoing} onChange={e => {
+              const checked = e.target.checked;
+              f.setDetails(d => ({ ...d, ongoingRepairType: checked ? f.activityType : undefined }));
+            }} />
+            Work ongoing · Needs follow-up
+          </span>
+          {ongoing && <span className="text-secondary-xs">Log this visit now. A supervisor can issue a follow-up from the log.</span>}
+        </label>}
         {f.activityType !== 'well_pull_out' && f.activityType !== 'tank_cleaning' && f.activityType !== 'facility_outage' && (
           <>
             <div className="field-row">
@@ -393,7 +407,7 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
                   }}
                 />
               </FormField>
-              <FormField label={f.activityType === 'backwash' ? 'Completion Time *' : 'Completion Time'}>
+              <FormField label={f.activityType === 'backwash' ? 'Completion Time *' : ongoing || (p.linkedJobOrder && f.keepJobOrderOpen) ? 'Visit end time (optional)' : 'Completion Time'}>
                 <input
                   className="input"
                   type="time"
@@ -479,7 +493,7 @@ export default function ActivityLoggerModal(p: ActivityLoggerModalProps) {
                 checked={f.keepJobOrderOpen}
                 onChange={(e) => f.setKeepJoOpenOverride(e.target.checked)}
               />
-              <span>Keep {p.linkedJobOrder.jo_number} open as In Progress (work ongoing / unresolved)</span>
+              <span>Work ongoing · Keep {p.linkedJobOrder.jo_number} open</span>
             </span>
             {f.activityType === 'equipment_repair' && f.details.equipmentRepair.statusAfterRepair === 'Still Down / Needs Parts' && (
               <span>Auto-checked because Status After Repair is “Still Down / Needs Parts”. Your repair attempt will be saved while keeping this job order open.</span>

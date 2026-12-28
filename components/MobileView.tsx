@@ -1,6 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { OngoingWork, useRestoration } from './activities/OngoingWork';
+import type { FacilityStatus } from '@/lib/facility-outage';
 import { useRouter } from 'next/navigation';
 import ActivityLoggerModal, { type LinkedPmTask } from '@/components/ActivityLoggerModal';
 import PmCompleteModal from '@/components/PmCompleteModal';
@@ -53,6 +55,10 @@ export default function MobileView(p: {
   standby: MobileStandby[];
   tasks: MobileTask[];
   activityTypes: MobileActType[];
+  onWorkChanged?: () => void;
+  unassignedWork?: import('@/lib/ongoing-work').UnassignedWork[];
+  facilityStatuses?: FacilityStatus[];
+  ongoingOrders?: import('@/lib/ongoing-work').WorkOrder[];
   initialActivities?: DailyActivityRow[];
   /** Flagged + resubmitted logs from the last 14 days (any day), for the field banner. */
   initialReviewQueue?: DailyActivityRow[];
@@ -70,6 +76,7 @@ export default function MobileView(p: {
   const [tasks, setTasks] = useState<MobileTask[]>(p.tasks);
   const [activities, setActivities] = useState<DailyActivityRow[]>(p.initialActivities ?? []);
   const [pmLocations, setPmLocations] = useState<PmLocationRow[]>(p.pmLocations ?? []);
+  const restoration = useRestoration();
   const [loggerOpen, setLoggerOpen] = useState(false);
   const [linkedPmForLog, setLinkedPmForLog] = useState<LinkedPmTask | null>(null);
   const [editingActivity, setEditingActivity] = useState<DailyActivityRow | null>(null);
@@ -103,12 +110,7 @@ export default function MobileView(p: {
   const handleRefreshRoute = useCallback(() => router.refresh(), [router]);
 
   useMobileViewSync({
-    date: p.date,
-    today: p.today,
-    orgId: p.orgId,
-    userId: p.userId,
-    role: p.role,
-    operatorId: p.operatorId,
+    date: p.date, today: p.today, orgId: p.orgId, userId: p.userId, role: p.role, operatorId: p.operatorId,
     canClosePm: p.canClosePm,
     canLogActivity: p.canLogActivity,
     canLogSampleActivity: p.canLogSampleActivity,
@@ -317,15 +319,7 @@ export default function MobileView(p: {
   const effectiveLogDate = editingActivity ? editingActivity.activity_date : isStaleOfflineDate ? liveToday : p.date;
   const showFieldQuickBar = p.role === 'operator' || Boolean(p.operatorId);
   const { myStandby, myIsOff, myShiftLabel, myGreeting } = computeMyShiftSummary({
-    operatorId: p.operatorId,
-    date: p.date,
-    asgBy,
-    shiftBy,
-    areaBy,
-    sbBy,
-    opBy,
-    formatShortDayDate,
-    formatShiftCode,
+    operatorId: p.operatorId, date: p.date, asgBy, shiftBy, areaBy, sbBy, opBy, formatShortDayDate, formatShiftCode,
   });
   const nextUpTask = delayedTasks[0] ?? upcomingTasks[0] ?? null;
   const remainingMobileTasks =
@@ -349,6 +343,8 @@ export default function MobileView(p: {
     <div className="tasks-shell stack-sm">
       <h1 className="sr-only">Tasks, Field Logs and Schedule</h1>
 
+      {tab !== 'schedule' && <OngoingWork unassigned={p.unassignedWork} facilities={p.facilityStatuses} orders={p.ongoingOrders}
+        restore={p.canLogActivity ? facility => { restoration.start(facility); setLinkedPmForLog(null); setLoggerOpen(true); } : undefined} />}
       <MobileViewHeaderAndTasks
         date={p.date}
         today={p.today}
@@ -418,16 +414,16 @@ export default function MobileView(p: {
           canLogActivity={p.canLogActivity} canLogSampleActivity={p.canLogSampleActivity}
           scopedActivities={scopedActivities} scheduleList={scheduleList} opBy={opBy} areaBy={areaBy} profiles={p.profiles}
           onEditActivity={(act) => { setLinkedPmForLog(null); setEditingActivity(act); setLoggerOpen(true); }}
-          onActivityDeleted={(actId) => setActivities((prev) => prev.filter((x) => x.id !== actId))}
+          onActivityDeleted={(actId) => { setActivities(prev => prev.filter(x => x.id !== actId)); p.onWorkChanged?.(); }}
           onNavigateDate={(nextDate) => router.push(`/field?d=${nextDate}`)} onError={setMsg}
         />
       )}
 
       {(p.canLogActivity || p.canLogSampleActivity) && p.orgId && loggerOpen && (
-        <ActivityLoggerModal
-          onTimeCorrected={(date) => { if (date === p.date) router.refresh(); else router.push(`/field?d=${date}`); }}
+        <ActivityLoggerModal {...restoration.fields}
+          onTimeCorrected={(date) => { if (p.onWorkChanged) p.onWorkChanged(); else if (date === p.date) router.refresh(); else router.push(`/field?d=${date}`); }}
           open={loggerOpen} sampleOnly={!p.canLogActivity} canLogSample={Boolean(p.canLogSampleActivity)}
-          onClose={() => { setLoggerOpen(false); setLinkedPmForLog(null); setEditingActivity(null); }}
+          onClose={() => { restoration.reset(); setLoggerOpen(false); setLinkedPmForLog(null); setEditingActivity(null); }}
           onQueuedOffline={async (
             payload: Record<string, unknown>,
             opts?: { editingId?: string | null; expectedUpdatedAt?: string | null },
@@ -436,6 +432,7 @@ export default function MobileView(p: {
           }}
           onSaved={(act, opts) => {
             if (!opts?.offline) {
+              if (act.activity_type === 'facility_outage' || act.details?.workOngoing || editingActivity?.details?.workOngoing) p.onWorkChanged?.();
               if (act.activity_date === p.date) {
                 setActivities((prev) => (prev.some((x) => x.id === act.id) ? prev.map((x) => (x.id === act.id ? act : x)) : [act, ...prev]));
               }

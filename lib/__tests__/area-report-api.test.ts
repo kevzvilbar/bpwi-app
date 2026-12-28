@@ -27,6 +27,7 @@ function fakeClient(opts?: { missingPavia?: boolean }): () => SupabaseClient {
         const chain: Record<string, unknown> = {
           select: () => chain,
           eq: () => chain,
+          or: (filter: string) => { assert.match(filter, /activity_type.eq.facility_outage/); return chain; },
           neq: () => chain,
           gte: () => chain,
           lte: () => chain,

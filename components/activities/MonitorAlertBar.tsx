@@ -18,7 +18,7 @@ import { describeSampleCleanupHealth } from '@/lib/sample-logs';
 import type { SetupIssue } from '@/lib/setup-health';
 
 const STATE_LABEL: Record<FacilityPowerState, string> = {
-  shutdown: 'Shut down',
+  shutdown: 'Ongoing shutdown',
   on_genset: 'Online · genset',
   on_grid: 'Online · grid',
   restored: 'Restored',
@@ -46,6 +46,7 @@ export interface MonitorAlertBarProps {
   paviaLogHref?: string;
   today: string;
   onDismissPavia: () => void;
+  onRestore?: (facility: FacilityStatus) => void;
   facilityStatuses: readonly FacilityStatus[];
   myFlagged: readonly DailyActivityRow[];
   firstFlaggedReviewer: ActivityResolvedReview | null;
@@ -74,7 +75,7 @@ export default function MonitorAlertBar({
   paviaLogHref = '/pavia-plant?log=1',
   today,
   onDismissPavia,
-  facilityStatuses,
+  facilityStatuses, onRestore,
   myFlagged,
   firstFlaggedReviewer,
   onFixFlagged,
@@ -230,6 +231,7 @@ export default function MonitorAlertBar({
                 since {formatManila(s.since)}
                 {now !== null ? ` · ${formatElapsed(s.since, now)}` : ''}
               </span>
+              {onRestore && s.state === 'shutdown' && <button type="button" className="btn btn-sm" onClick={() => onRestore(s)}>Log restoration</button>}
             </li>
           ))}
         </ul>

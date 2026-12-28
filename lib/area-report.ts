@@ -1,3 +1,4 @@
+import { outageIntervals } from './outage-intervals.ts';
 /**
  * Weekly / monthly / custom Area Report: pure roll-up of existing log data for one or more areas.
  *
@@ -45,6 +46,7 @@ export interface AreaReportActivity {
   activity_type: string;
   status: 'draft' | 'submitted' | 'verified' | 'flagged' | string;
   site_or_well: string | null;
+  created_at?: string;
   started_at?: string | null;
   completed_at?: string | null;
   is_sample?: boolean | null;
@@ -111,7 +113,7 @@ export interface AreaMetrics {
   jobOrders: { opened: number; completed: number; openAtEnd: number; overdue: number };
   pm: { scheduled: number; done: number; postponed: number; planned: number; completionPct: number | null };
   incidents: { total: number; noted: number; pendingNote: number; returned: number };
-  outages: { shutdowns: number; restorations: number; byCause: Record<string, number>; events: OutageEvent[] };
+  outages: { ongoingMs: number; restoredMs: number; ongoingCount: number; shutdowns: number; restorations: number; byCause: Record<string, number>; events: OutageEvent[] };
   connections: {
     disconnections: number;
     reconnections: number;
@@ -163,7 +165,7 @@ export function emptyMetrics(): AreaMetrics {
     jobOrders: { opened: 0, completed: 0, openAtEnd: 0, overdue: 0 },
     pm: { scheduled: 0, done: 0, postponed: 0, planned: 0, completionPct: null },
     incidents: { total: 0, noted: 0, pendingNote: 0, returned: 0 },
-    outages: { shutdowns: 0, restorations: 0, byCause: {}, events: [] },
+    outages: { ongoingMs: 0, restoredMs: 0, ongoingCount: 0, shutdowns: 0, restorations: 0, byCause: {}, events: [] },
     connections: { disconnections: 0, reconnections: 0, bySubUnit: {} },
     waterQuality: emptyWaterQuality(),
     waterLoss: emptyWaterLoss(),
@@ -223,6 +225,14 @@ function computePeriod(
     get(resolveRecordArea({sites:[row.site]},catalog)).wells.push(within ? row : {...row,volume_m3:null});
   }
   const judgeAt = asOf && asOf < period.end ? asOf : period.end;
+
+  for (const interval of outageIntervals(data.activities, period.start, judgeAt, Date.now())) {
+    const outages = get(resolveRecordArea({ sites: [interval.site] }, catalog)).outages;
+    if (interval.ongoing) {
+      outages.ongoingMs += interval.ms;
+      outages.ongoingCount++;
+    } else outages.restoredMs += interval.ms;
+  }
 
   for (const a of data.activities) {
     if (a.is_sample || a.status === 'draft') continue;
@@ -363,6 +373,9 @@ export function sumMetrics(list: readonly AreaMetrics[]): AreaMetrics {
     out.incidents.noted += m.incidents.noted;
     out.incidents.pendingNote += m.incidents.pendingNote;
     out.incidents.returned += m.incidents.returned;
+    out.outages.ongoingMs += m.outages.ongoingMs;
+    out.outages.restoredMs += m.outages.restoredMs;
+    out.outages.ongoingCount += m.outages.ongoingCount;
     out.outages.shutdowns += m.outages.shutdowns;
     out.outages.restorations += m.outages.restorations;
     for (const [k, v] of Object.entries(m.outages.byCause)) {

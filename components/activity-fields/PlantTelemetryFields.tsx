@@ -407,7 +407,7 @@ export function FacilityOutageFields({ fields, setFields, activityDate, editingI
             onChange={(e) => setFields((prev) => ({ ...prev, outageDate: e.target.value }))}
           />}
         </FormField>
-        <FormField label="Time it happened *">
+        <FormField label={fields.outageEvent === 'shutdown' ? 'Shutdown time *' : 'Restoration time *'}>
           <input
             className="input"
             type="time"

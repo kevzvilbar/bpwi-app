@@ -1,3 +1,4 @@
+import { REPAIR_TYPES } from './ongoing-work.ts';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import type { DailyActivityRow, LinkedJobOrder, LinkedPmTask } from '@/lib/activity-types';
 import { getErrorMessage } from '@/lib/error-utils';
@@ -178,7 +179,12 @@ export function buildActivitySubmitPayload(input: BuildActivitySubmitPayloadInpu
     gps_lat: safeGpsLat,
     gps_lng: safeGpsLng,
     notes: resolvedNotes,
-    details: { ...baseDetails, ...gpsMetaPayload },
+    details: { ...baseDetails, ...gpsMetaPayload,
+      ...(REPAIR_TYPES.has(activityType) && details.ongoingRepairType === activityType &&
+        !input.linkedJobOrder && !input.linkedPmTask && !effectiveIsSample ? { workOngoing: true } : {}),
+      ...(activityType === 'facility_outage' && input.editingActivity?.details?.shutdownActivityId
+        ? { shutdownActivityId: input.editingActivity.details.shutdownActivityId } : {}),
+    },
     photo_urls: input.photos.map((ph) => ph.url),
     photo_storage_paths: input.photos.map((ph) => ph.storagePath).filter((sp): sp is string => Boolean(sp)),
     photos_expires_at: input.photos.length > 0 ? preservedExpiry : null,

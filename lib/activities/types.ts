@@ -210,10 +210,10 @@ export interface ActivityDetailFieldsState extends PumpRegisterFields {
   maxTempC: string;
   hotspotFound: 'No' | 'Yes';
   outageEvent: 'shutdown' | 'restoration';
-  outageCause: string;
-  outageCauseOther: string; outageDate: string; outageTime: string;
-  swlMeters: string;
-  pwlMeters: string;
+  outageCause: string; outageCauseOther: string;
+  outageDate: string; outageTime: string;
+  ongoingRepairType?: string;
+  swlMeters: string; pwlMeters: string;
 
   // 9. Deep Well Pump & Motor Pull-Out
   wellPullout: WellPulloutFormDetails;

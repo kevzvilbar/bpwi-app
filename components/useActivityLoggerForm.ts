@@ -173,9 +173,9 @@ export function useActivityLoggerForm(p: ActivityLoggerModalProps) {
             editingId: p.editingActivity?.id,
             linkedPmTaskId: p.linkedPmTask?.id,
             linkedJobOrderId: p.linkedJobOrder?.id,
-          }) + (p.initialPlantMeterKey ? `:${p.initialPlantMeterKey}` : '')
+          }) + (p.restoring ? ':restore:' + p.restoring.activityId : '') + (p.initialPlantMeterKey ? `:${p.initialPlantMeterKey}` : '')
         : '',
-    [p.userId, p.editingActivity?.id, p.linkedPmTask?.id, p.linkedJobOrder?.id, p.initialPlantMeterKey],
+    [p.userId, p.editingActivity?.id, p.linkedPmTask?.id, p.linkedJobOrder?.id, p.initialPlantMeterKey, p.restoring],
   );
   const newLogIdRef = useRef('');
   const initCtxRef = useRef({ p, asgByOp, stationAreas, stationIdSet, resetParsedAccount: loc.resetParsedAccount });

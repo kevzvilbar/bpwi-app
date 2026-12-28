@@ -181,7 +181,7 @@ export function ActivityDetailPanel({
           <span className="detail-meta-value">{leadName ?? 'Unspecified'}</span>
         </div>
         <div className="detail-meta-item">
-          <span className="detail-meta-label">Logged At</span>
+          <span className="detail-meta-label">{act.activity_type === 'facility_outage' ? (act.details?.outageEvent === 'restoration' ? 'Restoration time' : 'Shutdown time') : 'Logged At'}</span>
           <span className="detail-meta-value tabular-nums">
             {formatShortDayDate(act.activity_date)} · {fmtTimeManila(act.completed_at ?? act.created_at)}
           </span>

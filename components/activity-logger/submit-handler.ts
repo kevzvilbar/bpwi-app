@@ -216,6 +216,12 @@ async function runActivityLoggerSubmit(params: SubmitActivityLoggerParams): Prom
 
   // Shutdown/restoration logs say when it happened, which may be an earlier day than the one on screen.
   const isOutage = activityType === FACILITY_OUTAGE_ACTIVITY_TYPE;
+  if (p.restoring && (!isOutage || details.outageEvent !== 'restoration' ||
+      siteOrWell.trim().toLowerCase() !== p.restoring.site.trim().toLowerCase())) {
+    setSubmitting(false);
+    setErrMsg('Log a restoration at the selected facility. For other work, open a new log.');
+    return;
+  }
   const logDate = p.editingActivity?.activity_date || (isOutage && details.outageDate) || p.date;
   const timeError = (p.editingActivity || isSample ? null : lateEntryError(logDate, manilaTodayKey(), p.role))
     ?? (isOutage ? eventTimeError(toManilaTimestampIso(logDate, details.outageTime)) : null);
@@ -225,6 +231,11 @@ async function runActivityLoggerSubmit(params: SubmitActivityLoggerParams): Prom
     return;
   }
 
+  if (p.restoring && Date.parse(toManilaTimestampIso(logDate, details.outageTime) ?? '') <= Date.parse(p.restoring.since)) {
+    setSubmitting(false);
+    setErrMsg('Restoration must be after the shutdown.');
+    return;
+  }
   const { payload, resolvedCompletedAt, effectiveIsSample } = buildActivitySubmitPayload({
     orgId: p.orgId,
     userId: p.userId,
@@ -263,6 +274,7 @@ async function runActivityLoggerSubmit(params: SubmitActivityLoggerParams): Prom
     linkedJobOrder: p.linkedJobOrder,
   });
 
+  if (p.restoring) payload.details.shutdownActivityId = p.restoring.activityId;
   if (!effectiveIsSample && p.linkedJobOrder?.id && !keepJobOrderOpen) {
     const joDateErr = validateJobOrderCompletedAt(resolvedCompletedAt, p.linkedJobOrder.created_at);
     if (joDateErr) {

@@ -43,6 +43,8 @@ export type ActivitiesMonitorProps = {
   date: string;
   today: string;
   initialTab?: ActivitiesTabId;
+  unassignedWork?: import('@/lib/ongoing-work').UnassignedWork[];
+  initialLog?: string;
   initialOpId?: string;
   openPressure?: boolean;
   orgId: string;

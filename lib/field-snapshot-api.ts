@@ -124,7 +124,7 @@ export async function fetchAndPersistFieldSnapshot(
     paviaTodayRes,
     gensetsRes,
     openGensetAsgRes,
-    reviewQueueRes,
+    facilityRes, ongoingRes, unassignedRes, reviewQueueRes,
   ] = await Promise.all([
     sb.from('area_codes').select('id, code, name, category, sub_sites'),
     sb
@@ -168,6 +168,11 @@ export async function fetchAndPersistFieldSnapshot(
       .select('id, control_no, brand_model, kva_rating, fuel_type, status, current_location, notes')
       .order('control_no'),
     sb.from('genset_assignments').select('genset_id, effective_from').is('effective_to', null),
+    sb.rpc('facility_status_at', { p_day: targetDate }),
+    sb.from('job_orders').select('id, jo_number, title, site_or_well, source_activity_id, status, assigned_operator_ids')
+      .eq('is_sample', false).in('status', ['pending', 'in_progress', 'submitted'])
+      .or('source_activity_id.not.is.null,status.eq.in_progress').order('created_at'),
+    sb.rpc('work_needing_follow_up'),
     // Flagged + resubmitted logs from the last 14 days (any day) so the field banner is not limited to today.
     (() => {
       let q = sb
@@ -204,6 +209,8 @@ export async function fetchAndPersistFieldSnapshot(
   }
 
   const partialWarnings = [
+    facilityRes.error ? 'facility status (check migration 106)' : '',
+    ongoingRes.error || unassignedRes.error ? 'ongoing tasks' : '',
     actTypes.error ? `activity types (${actTypes.error.message})` : '',
     dailyActs.error ? `recent activities (${dailyActs.error.message})` : '',
     locationsRes.error && !isMissingPmLocationsTableError(locationsRes.error)
@@ -273,6 +280,9 @@ export async function fetchAndPersistFieldSnapshot(
     activityTypes: actTypes.error
       ? (cachedForUser?.activityTypes ?? [])
       : ((actTypes.data ?? []) as FieldReferenceSnapshot['activityTypes']),
+    unassignedWork: unassignedRes.data ?? [],
+    facilityStatuses: facilityRes.data ?? [],
+    ongoingOrders: (ongoingRes.data ?? []) as import('./ongoing-work.ts').WorkOrder[],
     recentActivities: dailyActs.error
       ? (cachedForUser?.recentActivities ?? [])
       : ((dailyActs.data ?? []) as DailyActivityRow[]),

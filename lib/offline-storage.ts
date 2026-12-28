@@ -97,6 +97,9 @@ export interface FieldReferenceSnapshot {
   standby: FieldSnapshotStandby[];
   tasks: FieldSnapshotTask[];
   activityTypes: FieldSnapshotActType[];
+  unassignedWork?: import('./ongoing-work.ts').UnassignedWork[];
+  facilityStatuses?: import('./facility-outage.ts').FacilityStatus[];
+  ongoingOrders?: import('./ongoing-work.ts').WorkOrder[];
   recentActivities: DailyActivityRow[];
   /** Flagged + resubmitted logs from the last 14 days (any day). Missing in snapshots saved by older versions. */
   reviewQueue?: DailyActivityRow[];

@@ -27,6 +27,33 @@ export async function checkLateEntry({ db, orgId, adminId, assignedUserId }: Sql
     await rejects(() => correct(own, 'wrong day'), /Only admins/);
 
     await as(adminId);
+    const event = (kind: string, hours: number, site = 'Test Station', shutdownActivityId?: string) => db.query(`
+      insert into daily_activities (organization_id,logged_by,activity_type,site_or_well,activity_date,completed_at,status,details)
+      select $1,$2,'facility_outage',$3,(t at time zone 'Asia/Manila')::date,t,'submitted',$4::jsonb
+      from (select now() - $5 * interval '1 hour' as t) times`,
+      [orgId, adminId, site, JSON.stringify({ outageEvent: kind, outageCause: 'other', outageCauseOther: 'private', shutdownActivityId }), hours]);
+    await event('shutdown', 7);
+    await rejects(() => event('shutdown', 6, ' test   STATION '), /shutdown already/);
+    await rejects(() => event('shutdown', 8), /shutdown already/);
+    await as(assignedUserId);
+    const status = await db.query(`select state, cause from facility_status_at(${day(0)}) where site='Test Station'`);
+    assert.deepEqual(status.rows, [{ state: 'shutdown', cause: '' }]);
+    await as(adminId);
+    const down = await db.query<{id:string}>(`select "activityId" as id from facility_status_at(${day(0)}) where site='Test Station'`);
+    await event('restoration', 5, 'Test Station', down.rows[0].id);
+    await rejects(() => event('restoration', 4, 'Test Station', down.rows[0].id), /no longer active/);
+    await event('shutdown', 4);
+    const repair = await db.query<{id:string}>(`
+      insert into daily_activities (organization_id,logged_by,activity_type,site_or_well,activity_date,status,details)
+      values ($1,$2,'equipment_repair','Test Station',${day(4)},'submitted','{"workOngoing":true}') returning id`, [orgId, adminId]);
+    const repairId = repair.rows[0].id;
+    const needsDispatch = async () => (await db.query('select id from work_needing_follow_up() where id=$1', [repairId])).rows.length;
+    assert.equal(await needsDispatch(), 1);
+    await db.query(`insert into job_orders (organization_id,jo_number,title,created_by,source_activity_id)
+      values ($1,'AUTO','Replace coupling',$2,$3)`, [orgId,adminId,repairId]);
+    assert.equal(await needsDispatch(), 0);
+    await db.query("update job_orders set status='cancelled' where source_activity_id=$1", [repairId]);
+    assert.equal(await needsDispatch(), 1);
     await add(adminId, 30);
     await rejects(() => add(adminId, -1), /future/);
     await rejects(() => db.query(`
