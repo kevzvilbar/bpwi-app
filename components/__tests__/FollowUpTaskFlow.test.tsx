@@ -235,6 +235,9 @@ describe('Follow-up Task Flow', () => {
 
     const typeSelect = screen.getByLabelText('Repair / Activity Type') as HTMLSelectElement;
     expect(typeSelect.value).toBe('equipment_repair');
+    const titleRow = screen.getByLabelText('Task Title *').closest('.field-row-pair');
+    expect(titleRow).toHaveClass('field-row');
+    expect(titleRow).toContainElement(typeSelect);
     expect((screen.getByLabelText('Site / Well / Plant') as HTMLInputElement).value).toBe('Pavia Plant');
 
     await user.click(screen.getByRole('button', { name: 'Create Pending Task' }));

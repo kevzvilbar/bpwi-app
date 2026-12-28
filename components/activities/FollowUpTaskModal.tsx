@@ -276,7 +276,7 @@ export default function FollowUpTaskModal({
       <div className="stack-sm">
         {errMsg && <AlertBanner tone="danger">{errMsg}</AlertBanner>}
 
-        <div className="form-grid-sm">
+        <div className="field-row field-row-pair">
           <FormField label="Task Title *">
             <input
               className="input"
@@ -289,7 +289,7 @@ export default function FollowUpTaskModal({
           <ActivityTypeField label="Repair / Activity Type" value={activityType} onChange={handleActivityTypeChange} />
         </div>
 
-        <div className="form-grid-sm">
+        <div className="field-row field-row-pair">
           <FormField label="Priority">
             <select
               className="input"
@@ -313,7 +313,7 @@ export default function FollowUpTaskModal({
           </FormField>
         </div>
 
-        <div className="form-grid-sm">
+        <div className="field-row field-row-pair">
           <FormField label="Site / Well / Plant">
             <input
               className="input"
